@@ -1,0 +1,16 @@
+{
+  "name": "bike-game",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Explore a real city by bike and find your own lower-stress routes",
+  "type": "module",
+  "engines": { "node": ">=22.15" },
+  "scripts": {
+    "check": "node scripts/check.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "layers": "node scripts/check-layers.mjs",
+    "harness": "node scripts/check-harness.mjs",
+    "data:audit": "node --use-bundled-ca scripts/data-audit.mjs"
+  }
+}
