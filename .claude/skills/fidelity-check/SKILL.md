@@ -1,0 +1,31 @@
+---
+name: fidelity-check
+description: Compare the game world with the real city at sampled places and report an error rate. Use after pipeline, map or rendering changes, and in every critique cycle.
+---
+
+# Fidelity check
+
+1. **Sample** before looking: 10 random junctions and 10 random blocks in the area (write down the seed), plus these known hard places:
+   - Duboce Ave at Church St: streetcar tracks, a car-free path and a tunnel portal together.
+   - The Wiggle's turns: Steiner, Waller, Pierce, Haight, Scott, Fell.
+   - Fell and Oak at the Panhandle: one-way arterials beside a path.
+   - Market St at Octavia: freeway ramp traffic.
+   - Valencia St, 15th to 19th: rebuilt in May 2025. Old data shows a centre lane.
+2. **Evidence** at each: an official record not used for that property, or dated, openly viewable photos. Write the date.
+3. **Compare**, in this order:
+
+   | Check | Right means |
+   |---|---|
+   | Allowed directions and access | exact |
+   | Bikeway type on each side | exact |
+   | Signal, stop or nothing; which approaches | exact |
+   | Number of travel lanes | exact |
+   | Grade over the block | within 1 percentage point |
+   | Kerb-to-kerb width | within 1 m |
+   | Building height at the street | within 2 m, or one storey if undated |
+   | Tracks, trees, parking | present on the right side |
+
+4. **Classify**: source / pipeline / rendering / out of date / unknown shown as known.
+5. **Report** wrong out of checked for each row, with a table of places. Fix the cause in the pipeline, never in the built pack. Report source errors to the source.
+
+The tolerances are starting targets. Change them with a reason, not to pass.

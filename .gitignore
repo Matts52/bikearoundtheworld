@@ -1,2 +1,9 @@
 .DS_Store
 .env
+node_modules/
+dist/
+artifacts/
+# Downloaded source data and built city packs: large, and rebuilt by the pipeline
+data/raw/
+data/packs/
+.claude/settings.local.json

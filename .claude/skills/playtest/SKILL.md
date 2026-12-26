@@ -1,0 +1,21 @@
+---
+name: playtest
+description: Play the built game as several kinds of rider and report where it delights, confuses or loses them. Use in the critique cycle or after changes to riding, camera, HUD or goals.
+---
+
+# Playtest
+
+Needs a build that runs. If there is none, report "blocked: nothing to play". Do not imagine a session.
+
+1. Build it as a player gets it, start clean with no saved data, and record seed and commit.
+2. For each rider in the `playtester` agent's list, play these with real inputs, capturing a screenshot every few seconds:
+   - **First two minutes**, no instructions.
+   - **The Wiggle**, Market St to the Panhandle, once by the direct hill and once by the bends. Is the difference felt?
+   - **Make a route**, change it after riding, export it.
+   - **Something goes wrong**: collision, wrong turn, dead end.
+3. Log: time to first pedal, wrong turns, stops, resets, longest stretch with nothing to decide, and text not understood.
+4. Look at the screenshots in order. Could you tell where to go, who has right of way and why the street is stressful?
+5. Report the best moment, the moment each rider would quit, and the top three changes.
+6. Write a short script for a **human** tester covering what you cannot judge: fun, nausea, sense of speed, and "does this feel like the real street?".
+
+Human feedback outranks yours. Say in the report whether any human played.

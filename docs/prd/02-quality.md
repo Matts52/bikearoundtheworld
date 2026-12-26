@@ -1,0 +1,42 @@
+# PRD 2: Quality
+
+These are targets. Nothing here has been measured yet.
+
+## Performance
+
+Reference machine: a base Apple silicon laptop at 1920x1080. Record the exact model when first measured.
+
+| What | Budget |
+|---|--:|
+| Median frame | 16.7 ms (60 a second) |
+| 99th percentile frame | 33 ms |
+| Simulation step, normal traffic | 4 ms |
+| Time to first pedal on a 50 Mbit/s line | 10 s |
+| First download | 30 MB |
+| Memory after 30 minutes | no growth trend |
+
+WebGL 2 fallback: 30 frames a second is enough.
+
+## Reliability
+
+- Rides and routes survive a crash, a reload and a new city pack.
+- The same seed and inputs give the same ride.
+- A pack build is repeatable from pinned inputs.
+
+## Fidelity
+
+Tolerances are in the `fidelity-check` skill; status is in the [fidelity matrix](fidelity-matrix.md). Any wrong direction, bikeway type or right of way on a rideable street is a blocker.
+
+## Accessibility
+
+Full keyboard and gamepad use; remappable controls; no meaning by colour alone; captions or signs for sounds that matter; reduced motion.
+
+## Evidence
+
+| Claim | Needs |
+|---|---|
+| "Works" | A test or a recorded run |
+| "Looks right" | Screenshots someone looked at |
+| "Matches the city" | A sampled fidelity check |
+| "Fast enough" | A performance check on a named machine |
+| "Fun", "comfortable" | A human who played it |

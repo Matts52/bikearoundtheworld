@@ -1,0 +1,53 @@
+{
+  "area": {
+    "name": "San Francisco: the Wiggle",
+    "south": 37.761,
+    "west": -122.448,
+    "north": 37.777,
+    "east": -122.418
+  },
+  "taken": "2026-12-26",
+  "results": {
+    "DataSF buildings (ynuv-fyni)": 8497,
+    "DataSF buildings with median height": 8497,
+    "DataSF bikeway segments by class (ygmz-vaxd)": {
+      "CLASS III": 229,
+      "CLASS II": 87,
+      "CLASS IV": 63,
+      "CLASS I": 6
+    },
+    "DataSF speed limit segments (3t7b-gebn)": {
+      "0": 558,
+      "20": 74,
+      "25": 142,
+      "30": 6,
+      "99": 2
+    },
+    "DataSF traffic signals (ybh5-27n2)": 135,
+    "DataSF bicycle green-wave signals (a5zr-cehj)": 7,
+    "DataSF stop signs (4542-gpa3)": 436,
+    "DataSF sidewalk width segments (4g86-grxu)": 820,
+    "DataSF curbs and islands (emxt-b6yg)": 340,
+    "DataSF continental crosswalks (g9zy-srvv)": 486,
+    "DataSF street trees (tkzw-k3nq)": 10816,
+    "DataSF injury crashes with a bicyclist since 2021 (ubvf-ztfx)": 437,
+    "OpenStreetMap (Overpass)": {
+      "buildings": 8521,
+      "buildings with height": 7438,
+      "roads": 1006,
+      "roads with lanes": 771,
+      "roads with maxspeed": 420,
+      "roads with any cycleway tag": 664,
+      "roads with width": 0,
+      "separate cycleways": 53,
+      "traffic signal nodes": 202,
+      "trees": 572
+    },
+    "USGS elevation, 3x3 grid (EPQS)": {
+      "samples": 9,
+      "source resolution (m)": 1,
+      "lowest sample (m)": 7,
+      "highest sample (m)": 133
+    }
+  }
+}
