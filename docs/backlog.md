@@ -13,8 +13,8 @@ Ordered. The `game-director` agent moves items into a cycle.
 9. Electron app and smart trainers (HW-1)
 10. A second city (CITY-3)
 
-## Questions for the user
+## Answered by the user, 2026-12-26
 
-- Who is the first player: you, newcomers to San Francisco, or anyone?
-- Will the game be sold? It affects how much licence advice to buy.
-- Can someone who rides the Wiggle check it in person? It is the best test there is.
+- **First player:** Matt himself.
+- **Money:** none. The game is free and open.
+- **A local to check the Wiggle in person:** nobody. Accuracy rests on records and dated photos; see the `fidelity-check` skill.

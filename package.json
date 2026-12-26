@@ -2,6 +2,7 @@
   "name": "bike-game",
   "version": "0.0.0",
   "private": true,
+  "license": "MIT",
   "description": "Explore a real city by bike and find your own lower-stress routes",
   "type": "module",
   "engines": { "node": ">=22.15" },

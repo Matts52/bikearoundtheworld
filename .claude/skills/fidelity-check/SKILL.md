@@ -25,7 +25,8 @@ description: Compare the game world with the real city at sampled places and rep
    | Building height at the street | within 2 m, or one storey if undated |
    | Tracks, trees, parking | present on the right side |
 
+   No local rider is available to check in person. Use two independent kinds of evidence for each "exact" row, prefer photos under two years old, and mark a place `unverified` if you have only one. Unverified is not a pass.
 4. **Classify**: source / pipeline / rendering / out of date / unknown shown as known.
-5. **Report** wrong out of checked for each row, with a table of places. Fix the cause in the pipeline, never in the built pack. Report source errors to the source.
+5. **Report** wrong, unverified and checked counts for each row, with a table of places. Fix the cause in the pipeline, never in the built pack. Report source errors to the source.
 
 The tolerances are starting targets. Change them with a reason, not to pass.

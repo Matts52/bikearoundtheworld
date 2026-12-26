@@ -2,7 +2,9 @@
 
 **Promise:** ride a real city before you ride it, and leave with a route you trust.
 
-**For** people new to a city or to city cycling, and riders curious about streets they have never tried. Fitness and racing come later, if at all.
+**First player:** Matt, who is making it. When a choice is unclear, build what he would want to ride next, and ask him. Newcomers to a city or to city cycling come second; design for them only where it costs little. Fitness and racing come later, if at all.
+
+**Free and open source.** No price, accounts, adverts or tracking, and nothing that needs a paid service to play or to build.
 
 ## Loop
 

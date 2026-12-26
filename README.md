@@ -21,4 +21,4 @@ npm run data:audit   # what public data holds for the pilot area
 
 With Claude Code, ask it to "start cycle 1". The `sdlc-cycle` skill plans and builds with specialist agents; the `critique-cycle` skill has independent critics judge the result.
 
-Map data © OpenStreetMap contributors (ODbL). City data from DataSF; elevation from USGS.
+Free and open source under the [MIT licence](LICENSE). Data keeps its own licences: map data © OpenStreetMap contributors (ODbL). City data from DataSF; elevation from USGS.

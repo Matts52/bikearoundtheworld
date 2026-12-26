@@ -6,7 +6,7 @@ Status: proposed, 2026-12-26. Accepted when the cycle 1 gates pass. Reasons: [pl
 
 | # | Decision | Why | Rejected |
 |---|---|---|---|
-| 1 | TypeScript, Three.js `WebGPURenderer` with its WebGL 2 fallback. Browser first, Electron later | Fast build-see-critique loop; routes shared by link; no royalty | Unreal, Unity, Godot, CesiumJS |
+| 1 | TypeScript, Three.js `WebGPURenderer` with its WebGL 2 fallback. Browser first, Electron later | Fast build-see-critique loop; routes shared by link; open source throughout | Unreal, Unity, Godot, CesiumJS |
 | 2 | **City packs** built offline from public data; the game never calls live map services | Works offline, repeatable, testable, no fees | Streaming Google or Cesium ion tiles |
 | 3 | A **lane graph** is the core model. Road surface, traffic, stress scores and routing all derive from it | They cannot disagree about where the bike lane is | Separate drawn and routed roads |
 | 4 | Simulation is fixed-step, seeded and free of rendering | Replays, tests, and an engine change that keeps most code | Behaviour in scene objects |

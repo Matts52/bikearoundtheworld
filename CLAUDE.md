@@ -1,6 +1,6 @@
 # Bike game
 
-Explore a real city by bike and find your own lower-stress routes. First city: San Francisco, starting with the Wiggle. **Status: planning. There is no game code yet**; `docs/cycles/cycle-1.md` is the first build.
+Explore a real city by bike and find your own lower-stress routes. First city: San Francisco, starting with the Wiggle. First player: Matt, the user. Free and open source (MIT). **Status: planning. There is no game code yet**; `docs/cycles/cycle-1.md` is the first build.
 
 ## Commands
 - `npm run check`: layers, harness and tests, in seconds. Run after every change.

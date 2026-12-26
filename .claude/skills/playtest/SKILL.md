@@ -16,6 +16,6 @@ Needs a build that runs. If there is none, report "blocked: nothing to play". Do
 3. Log: time to first pedal, wrong turns, stops, resets, longest stretch with nothing to decide, and text not understood.
 4. Look at the screenshots in order. Could you tell where to go, who has right of way and why the street is stressful?
 5. Report the best moment, the moment each rider would quit, and the top three changes.
-6. Write a short script for a **human** tester covering what you cannot judge: fun, nausea, sense of speed, and "does this feel like the real street?".
+6. Write a five-minute script for **Matt**, the first player and the human tester, covering what you cannot judge: fun, nausea, sense of speed, and "would you ride it again tomorrow?".
 
 Human feedback outranks yours. Say in the report whether any human played.

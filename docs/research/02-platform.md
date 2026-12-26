@@ -4,7 +4,7 @@ Read December 2026. **Recommendation: TypeScript and Three.js (`WebGPURenderer`)
 
 ## Options
 
-Judged for this project: one person with coding agents, open data, street-level riding, routes meant to be shared.
+Judged for this project: one person with coding agents, a free and open-source game, open data, street-level riding, routes meant to be shared.
 
 | | Three.js | Unity | Unreal | Godot | CesiumJS |
 |---|---|---|---|---|---|
@@ -23,7 +23,8 @@ Ratings without a link are judgement, not measurement. No engine was benchmarked
 2. **The hard part is not rendering.** It is turning messy public data into correct lanes, slopes and junctions, and simulating traffic. None of the engines does that for us, and that code stays free of the engine.
 3. **Sharing a route is sharing a link.**
 4. **Smart trainers work** through Web Bluetooth in [Chrome on macOS, Windows, Android and ChromeOS](https://github.com/WebBluetoothCG/web-bluetooth/blob/main/implementation-status.md), and so in Electron. Not in Safari or Firefox.
-5. Quillody already proves the same stack: TypeScript, Electron, layered checks, browser tests.
+5. **Open all the way down.** The game is free and open source, and so is every part of this stack. Price does not separate the options, since the others would also cost nothing at no revenue; closed or restricted engines would limit who can build and change it.
+6. Quillody already proves the same stack: TypeScript, Electron, layered checks, browser tests.
 
 ## What it costs us
 

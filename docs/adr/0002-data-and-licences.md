@@ -1,6 +1,6 @@
 # ADR 0002: Data and licences
 
-Status: proposed, 2026-12-26. This is an engineering reading of the licences, not legal advice. Get advice before selling the game.
+Status: proposed, 2026-12-26. This is an engineering reading of the licences, not legal advice.
 
 ## Decisions
 
@@ -12,7 +12,12 @@ Status: proposed, 2026-12-26. This is an engineering reading of the licences, no
 6. **Attribution** is in the game and on every shared picture or page: "© OpenStreetMap contributors", plus thanks to DataSF and USGS.
 7. Every new source passes the `data-audit` skill first. Mapillary or Commons photos may be looked at to check our work; storing them needs its own decision (share-alike).
 
+8. **The game is free and open source.** Code and docs are [MIT](../../LICENSE); third-party data keeps its own licence, so OpenStreetMap-derived pack files stay ODbL.
+9. **No non-commercial or no-derivatives data or art**, even though we do not sell: MIT lets others reuse the game commercially, and such terms would break that.
+
 ## Consequences
+
+- Being free does not relax ODbL or Google's terms. Attribution and share-alike apply all the same.
 
 - Some gaps stay visible because we may not patch them from the other source.
 - Players' rides are personal data. They stay on the device unless exported.
