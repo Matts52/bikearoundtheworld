@@ -36,7 +36,7 @@ const boxes = new WeakMap<Vec[], [number, number, number, number]>()
 const boxOf = (pts: Vec[]) => { let b = boxes.get(pts); if (!b) { b = [Infinity, Infinity, -Infinity, -Infinity]; for (const p of pts) { b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]) } boxes.set(pts, b) } return b }
 /** Steepness of each street, and which end is higher. */
 const steep = new WeakMap<Edge, number>()
-const gradeOf = (game: Game, e: Edge) => { let g = steep.get(e); if (g === undefined) { const a = e.line.place(0).p, b = e.line.place(e.line.length).p, h = game.city.ground; g = (h.height(b[0], b[1]) - h.height(a[0], a[1])) / Math.max(20, e.line.length); steep.set(e, g) } return g }
+const gradeOf = (game: Game, e: Edge) => { let g = steep.get(e); if (g === undefined) { const a = e.line.place(0).p, b = e.line.place(e.line.length).p, h = game.city.ground; g = (h.on(e.id, b) - h.on(e.id, a)) / Math.max(20, e.line.length); steep.set(e, g) } return g }
 
 export function drawMap(ctx: CanvasRenderingContext2D, game: Game, w: number, hgt: number, cam: Camera, extra: Partial<Extras> = {}) {
   const { city, router } = game, g = city.graph, dpr = ctx.canvas.width / w, k = cam.k

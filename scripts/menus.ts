@@ -1,5 +1,5 @@
 // Uses every menu in Chrome from end to end, once with keys alone and once with a simulated gamepad alone, then looks at each screen in several window sizes.
-// Usage: npm run play:menus -- [--out artifacts/menus] [--only keys|gamepad|returning|found|1280x720...]    Pictures go there. Stops with an error if a step fails, or if something is cut off or covered.
+// Usage: npm run play:menus -- [--out artifacts/menus] [--only keys|gamepad|returning|found|cities|1280x720...]    Pictures go there. Stops with an error if a step fails, or if something is cut off or covered.
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { chromium, type Browser, type Page } from 'playwright-core'
@@ -139,7 +139,21 @@ async function returning() {
   assert.deepEqual({ ...(await state(p)), cars: 0 }, { state: 'riding', cars: 0, traffic: 'light,light,normal', name: 'Haight Street to Fell Street', route: true })
   await p.context().close(); console.log('ok   a saved route in two presses; an older save opens')
 }
-const jobs = ([['keys', keys], ['gamepad', pad], ['returning', returning], ['found', found], ...([[1280, 720], [1280, 720, true], [1024, 640], [768, 900], [600, 800], [390, 780]] as [number, number, boolean?][]).map((a): [string, () => Promise<void>] => [a.join('x'), () => look(...a)])] as [string, () => Promise<void>][]).filter(([name]) => !only || name === only)
+/** The second city from an older save: its own ride, places, units and lists, and San Francisco as it was left. */
+async function cities() {
+  const p = await open([1280, 720], { ...SAVE, settings: { traffic: 'light', units: 'mph' } }), ready = async (id: string) => { await p.waitForFunction((x) => document.documentElement.dataset.ready === 'yes' && (window as any).game?.id === x, id, { timeout: 25_000 }); await p.waitForSelector('.title') }, title = () => p.locator('.title').innerText()
+  await p.getByRole('button', { name: 'Saskatoon', exact: true }).click(); await ready('saskatoon'); await p.waitForTimeout(500); await p.screenshot({ path: `${out}/saskatoon-title.png` })
+  assert.match(await title(), /Ride over the river[\s\S]* km/); assert.doesNotMatch(await title(), /Your routes|Ride again|Wiggle does| mi\b/, 'nothing of San Francisco here')
+  await p.getByRole('button', { name: /^Plan/ }).click(); assert.doesNotMatch(await p.locator('.side').innerText(), /Haight/); await p.locator('#to').fill('remai modern'); await p.keyboard.press('Enter'); await p.waitForSelector('.option')
+  assert.match(await p.locator('.side').innerText(), /Starting by the river/); assert.match(await p.locator('.credit').first().innerText(), /City of Saskatoon[\s\S]*Open Government Licence/); await p.screenshot({ path: `${out}/saskatoon-map.png` })
+  await p.getByRole('button', { name: 'Save', exact: true }).click(); await p.getByRole('button', { name: 'Close' }).click()
+  await p.getByRole('button', { name: 'Settings' }).click(); assert.ok(await p.locator('input[name=units]').nth(1).isChecked(), 'kilometres in Saskatoon'); await p.getByRole('button', { name: 'Done' }).click()
+  await p.getByRole('button', { name: /^Your routes/ }).click(); assert.equal(await p.getByRole('button', { name: /^Delete/ }).count(), 1); assert.match(await p.locator('.panel').innerText(), /Remai Modern/); await p.getByRole('button', { name: 'Done' }).click()
+  await p.reload(); await ready('saskatoon'); await p.getByRole('button', { name: 'San Francisco', exact: true }).click(); await ready('sf-wiggle')
+  assert.match(await title(), /Ride again: To the Panhandle[\s\S]* mi/); await p.getByRole('button', { name: /^Your routes/ }).click(); const list = await p.locator('.panel').innerText(); assert.match(list, /Haight Street to Fell Street/); assert.doesNotMatch(list, /Remai/)
+  await p.context().close(); console.log('ok   another city and back, each with its own routes, units and credits')
+}
+const jobs = ([['keys', keys], ['gamepad', pad], ['returning', returning], ['found', found], ['cities', cities], ...([[1280, 720], [1280, 720, true], [1024, 640], [768, 900], [600, 800], [390, 780]] as [number, number, boolean?][]).map((a): [string, () => Promise<void>] => [a.join('x'), () => look(...a)])] as [string, () => Promise<void>][]).filter(([name]) => !only || name === only)
 // Two at a time: each one draws the city.
 await Promise.all([0, 1].map(async () => { for (let job = jobs.shift(); job; job = jobs.shift()) await Promise.race([job[1](), new Promise<never>((_, no) => setTimeout(() => no(new Error('no end after 60 seconds')), 60_000).unref())]).catch((e: Error) => problems.push(`${job![0]}: ${e.message}\n${e.stack?.split('\n').filter((l) => /menus\.ts/.test(l)).slice(0, 3).join('\n')}`)) }))
 await browser.close(); await server.close()

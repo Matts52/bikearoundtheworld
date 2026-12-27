@@ -24,7 +24,8 @@ class Drawn {
   private grow(n: number) {
     for (this.room ||= 64; this.room < n;) this.room *= 2
     for (const m of this.meshes) { this.group.remove(m); m.dispose() }
-    const matrices = new THREE.InstancedBufferAttribute(new Float32Array(this.room * 16), 16).setUsage(THREE.DynamicDrawUsage), colours = new THREE.InstancedBufferAttribute(new Float32Array(this.room * 3).fill(1), 3).setUsage(THREE.DynamicDrawUsage)
+    // Not marked as dynamic: three.js would then send every copy to the graphics card in every frame, not only after a refill.
+    const matrices = new THREE.InstancedBufferAttribute(new Float32Array(this.room * 16), 16), colours = new THREE.InstancedBufferAttribute(new Float32Array(this.room * 3).fill(1), 3)
     this.meshes = this.parts.map((p) => { const mesh = new THREE.InstancedMesh(p.geometry, p.material, 1); mesh.instanceMatrix = matrices; if (p.tinted) mesh.instanceColor = colours; mesh.frustumCulled = false; mesh.castShadow = this.shadow; mesh.matrixAutoUpdate = false; this.group.add(mesh); return mesh })
   }
 }

@@ -1,5 +1,6 @@
 // A box to type a street, a crossing or a place in, with a list to choose from.
 import type { Named } from '../route/search.ts'
+import type { CitySettings } from '../world/cities.ts'
 import { h } from './dom.ts'
 
 let held = false
@@ -15,14 +16,14 @@ export class PlaceBox {
   private was = ''
   private id: string
 
-  constructor(id: string, label: string, hint: string, find: (text: string) => Named[], onPick: (n: Named | null, stay?: boolean) => void) {
+  constructor(id: string, label: string, hint: string, city: CitySettings, find: (text: string) => Named[], onPick: (n: Named | null, stay?: boolean) => void) {
     this.id = id
     this.list = h('ul.found' as 'ul', { id: `${id}-list`, role: 'listbox', 'aria-label': label, hidden: true })
     const pick = (i: number, stay = false) => { const n = this.found[i]; if (!n) return; this.was = n.name; this.input.value = n.name; this.close(); onPick(n, stay) }
     const search = () => {
       this.found = find(this.input.value); this.at = this.found.length && this.input.value.trim() ? 0 : -1
       this.list.replaceChildren(...this.found.map((n, i) => h('li', { id: `${id}-${i}`, role: 'option', onpointerdown: (e: Event) => e.preventDefault() /* keeps the typing place */, onclick: () => pick(i) }, n.name, h('span', {}, n.detail))))
-      this.list.hidden = !this.found.length; this.said.textContent = this.found.length || !this.input.value.trim() ? '' : 'Nothing by that name on this map, which runs from the Mission to Ocean Beach and leaves out downtown. Try a street, two streets such as "haight scott", or click the map.'
+      this.list.hidden = !this.found.length; this.said.textContent = this.found.length || !this.input.value.trim() ? '' : `Nothing by that name here. The map covers only ${city.covers}. Try a street, two streets such as "${city.crossing}", or click the map.`
       this.mark()
     }
     this.input = h('input', { id, type: 'text', role: 'combobox', placeholder: hint, autocomplete: 'off', spellcheck: 'false', 'aria-autocomplete': 'list', 'aria-expanded': 'false', 'aria-controls': `${id}-list`,

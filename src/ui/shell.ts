@@ -7,7 +7,7 @@ import { h } from './dom.ts'
 
 /** What a screen can ask for. Each screen lives in a file of its own and knows only this. */
 export interface Screens {
-  game: Game; shell: Shell; wiggle: Route
+  game: Game; shell: Shell; /** The city's own ride. */ suggested: Route
   go(where: Route | Vec, name: string, goal?: Place | null, look?: number): void
   wander(): void
   resume(): void
@@ -15,6 +15,8 @@ export interface Screens {
   leave(): void
   /** Opens the map, on a route or on places to join. `back` is where closing it leads. */
   map(on?: Route | Vec[], back?: () => void, goal?: Place | null): void
+  /** Opens another city. */
+  move(city: string): void
   /** The screen that belongs to the state of the game. */
   main(): void
   settings(): void; controls(): void; library(): void

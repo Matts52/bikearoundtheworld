@@ -15,6 +15,8 @@ export interface Route {
   /** All distances are along `pts`, the line the rider follows. `stopsAt` is where each stop falls on it. */
   mode: Mode; stops: Vec[]; stopsAt: number[]; runs: Run[]; pts: Vec[]; length: number; seconds: number; climb: number; steepest: number; descent: number
   byLevel: Record<Level, number>; atLeast: boolean; worst: (Stress & { where: string }) | null; steps: Step[]; watch: Watch[]
+  /** Height of the street it starts on: it may be a bridge. */
+  z0: number
 }
 interface Snap { edge: Edge; s: number; p: Vec; dir?: Dir }
 /** Why no route joins some stops: which one is the trouble, what is wrong there, and the nearest place that works. */
@@ -67,21 +69,22 @@ export class Router {
       t = 0
       for (let i = 0; i < n; i++) {
         const a = e.line.place(i * step).p, b = e.line.place((i + 1) * step).p
-        const grade = (dir * (this.city.ground.height(b[0], b[1]) - this.city.ground.height(a[0], a[1]))) / step
+        const grade = (dir * (this.city.ground.on(e.id, b) - this.city.ground.on(e.id, a))) / step
         t += step / steadySpeed(motor ? watts : watts * hillPush(grade), grade, motor ? 9 : 8, RIDER, motor)
       }
       this.secs.set(k, t)
     }
     return t
   }
-  private wait(e: Edge, dir: Dir) { const c = this.city.graph.approachOf(e.id, dir)?.control; return c === 'signal' ? 10 : c === 'stop' ? 4 : 0 }
-  snap(p: Vec): Snap | null {
+  private wait(e: Edge, dir: Dir) { const c = this.city.graph.approachOf(e.id, dir)?.control; return c === 'signal' ? 10 : c === 'stop' ? 4 : c === 'yield' ? 2 : 0 }
+  /** The nearest place to ride, on the same level as height `z` if given: not the path under the bridge one is on. */
+  snap(p: Vec, z = NaN): Snap | null {
     let best: Snap | null = null, score = 80
     for (const r of [15, 40, 80]) {
       for (const e of this.city.graph.near(p[0] - r, p[1] - r, p[0] + r, p[1] + r)) {
         if (!e.src.bikeOk || (e.inner && e.line.length < 12)) continue
         const h = e.line.nearest(p)
-        if (h.d < score && this.within(h.p)) { score = h.d; best = { edge: e, s: clamp(h.s, 1, Math.max(1, e.line.length - 1)), p: h.p } }
+        if (h.d < score && this.within(h.p) && this.city.ground.level(e.id, h.p, z)) { score = h.d; best = { edge: e, s: clamp(h.s, 1, Math.max(1, e.line.length - 1)), p: h.p } }
       }
       if (best) return best
     }
@@ -151,7 +154,7 @@ export class Router {
   private effort(e: Edge, dir: Dir): number {
     const s = this.stressOf(e, dir), marked = this.city.graph.bike(e, dir)?.type === 'shared' ? 0.08 : 0
     // A little extra for climbs over 5%: they cost more than time.
-    const a = e.line.place(0).p, b = e.line.place(e.line.length).p, up = (dir * (this.city.ground.height(b[0], b[1]) - this.city.ground.height(a[0], a[1]))) / Math.max(20, e.line.length)
+    const a = e.line.place(0).p, b = e.line.place(e.line.length).p, up = (dir * (this.city.ground.on(e.id, b) - this.city.ground.on(e.id, a))) / Math.max(20, e.line.length)
     const factor = (e.src.loose ? 0.3 : 0) + CALM[s.level] + (s.atLeast ? 0.08 : 0) - marked + Math.max(0, up - 0.05) * 6
     return this.ride(e, dir) * factor + (this.tracked.has(e.id) ? 0.15 * e.line.length * 0.15 : 0)
   }
@@ -249,9 +252,9 @@ export class Router {
   }
   private lengthOf(runs: Run[]) { return runs.reduce((s, r) => s + Math.abs(r.s1 - r.s0), 0) }
   private seconds(runs: Run[], pace?: ReturnType<Router['pace']>) { return runs.reduce((sum, r, i) => { const e = this.city.graph.edges[r.edge]; return sum + (this.ride(e, r.dir, pace) * Math.abs(r.s1 - r.s0)) / e.line.length + (i < runs.length - 1 ? this.wait(e, r.dir) : 0) }, 0) }
-  /** A route through the given points in order, or null when one of them cannot be reached by bike. */
-  find(stops: Vec[], mode: Mode): Route | null {
-    const snaps = stops.map((p) => this.snap(p))
+  /** A route through the given points in order, or null when one of them cannot be reached by bike. `z`: the height of whoever starts it. */
+  find(stops: Vec[], mode: Mode, z?: number): Route | null {
+    const snaps = stops.map((p, i) => this.snap(p, i ? undefined : z))
     if (snaps.length < 2 || snaps.some((s) => !s)) return null
     const legs: Run[][] = []
     for (let i = 1; i < snaps.length; i++) {
@@ -302,7 +305,7 @@ export class Router {
     // A few metres on a cross street, to carry on along the same one, is not two turns.
     const plain = runs.filter((r) => { const e = g.edges[r.edge]; return !e.inner && Math.abs(r.s1 - r.s0) - e.trimA - e.trimB > 4 }), jog = new Set(plain.filter((r, i) => i > 0 && i < plain.length - 1 && Math.abs(r.s1 - r.s0) < 40 && nameOf(g.edges[plain[i - 1].edge]) === nameOf(g.edges[plain[i + 1].edge]) && nameOf(g.edges[r.edge]) !== nameOf(g.edges[plain[i + 1].edge])))
     const longest: Partial<Record<Level, { metres: number; stress: Stress; name: string }>> = {} // short pieces count too, when nothing longer is as hard
-    const decks: [number, number][] = [], loose: { at: number; metres: number } = { at: 0, metres: 0 }
+    const spans: [number, number][] = [], loose: { at: number; metres: number } = { at: 0, metres: 0 }
     let before: Level | 0 = 0 // taking out a doubled-back corner can shorten the piece before
     let sidestep: { at: number; run: Run; edge: Edge } | null = null
     runs.forEach((r, i) => {
@@ -318,7 +321,7 @@ export class Router {
       }
       const ridden = length - was
       byLevel[ridden < 0 && before ? before : stress.level] += ridden; before = stress.level; atLeast ||= stress.atLeast
-      if (e.src.bridge && ridden > 1) decks.push([was, length])
+      if (e.src.bridge && ridden > 1 && !ground.decks.has(e.id)) spans.push([was, length]) // where the pack has no height for the bridge itself
       if (e.src.loose && ridden > 0) { loose.at ||= was || 1; loose.metres += ridden }
       if (ends.has(i)) { stopsAt.push(length); fixed = pts.length - 1 }
       if (ridden > 5 && ridden > (longest[stress.level]?.metres ?? 0)) longest[stress.level] = { metres: ridden, stress, name }
@@ -361,13 +364,13 @@ export class Router {
     for (const level of [3, 4] as Level[]) { const l = longest[level], w = worst as Route['worst']; if (l && (!w || w.level < level)) { worst = { ...l.stress, where: l.name }; atLeast ||= l.stress.atLeast; note('stress', `s${l.name}${level}`, 0, `${l.name}, for a few metres: ${l.stress.reason}`) } }
     this.railCrossings(pts, (at, square, street) => note('tracks', `x${Math.round(at)}`, Math.max(0, at - 15), square ? `Streetcar tracks to cross${street}. Take them square on` : `Streetcar tracks cut across your line${street}. Slow down and turn to meet them square on`))
     if (loose.metres > 30) note('surface', 'loose', loose.at, 'Unpaved path: earth or gravel, soft or slippery after rain')
-    const profile = ground.profile(pts, 5, decks), line = new Line(pts)
+    const z0 = ground.on(runs[0].edge, pts[0]), profile = ground.profile(pts, z0, 5, spans), line = new Line(pts)
     if (profile.steepest > 0.08) note('hill', 'up', profile.steepestAt, `Steepest climb: ${Math.round(profile.steepest * 100)}%`)
     if (profile.descent > 0.08) note('hill', 'down', profile.descentAt, `Steep way down: ${Math.round(profile.descent * 100)}%. Brake before it, not on it`)
     for (const w of watch) w.p = line.place(w.at).p
     watch.sort((a, b) => a.at - b.at)
     const steps: Step[] = [...turns.map((t) => ({ ...t, p: line.place(t.at).p })), { at: length, p: pts[pts.length - 1], text: 'You have arrived', turn: 'end', street: '' }]
-    return { mode, stops, stopsAt, runs, pts, length, seconds: this.seconds(runs, this.pace()), climb: profile.climb, steepest: profile.steepest, descent: profile.descent, byLevel, atLeast, worst, steps, watch }
+    return { mode, stops, stopsAt, runs, pts, length, seconds: this.seconds(runs, this.pace()), climb: profile.climb, steepest: profile.steepest, descent: profile.descent, byLevel, atLeast, worst, steps, watch, z0 }
   }
   /** Where the line crosses rails, and whether it does so near a right angle. */
   private railCrossings(pts: Vec[], tell: (at: number, square: boolean, street: string) => void) {

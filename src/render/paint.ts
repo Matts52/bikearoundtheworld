@@ -32,15 +32,25 @@ export class Painter {
   }
   /** Takes note of what stands on a tile. Returns the square its marks on the ground reach, or null when there are none. */
   put(key: string, tile: PackTile): Box | null {
-    const buildings = tile.buildings.map((b) => ({ ring: b.ring, box: boxOf(b.ring) })), trees = tile.trees.map((t): Vec => [t[0], t[1]]), corners = [...buildings.flatMap((b): Vec[] => [[b.box[0], b.box[1]], [b.box[2], b.box[3]]]), ...trees, ...this.parks.put(key, tile.parkTrees ?? [])]
+    const buildings = tile.buildings.map((b) => ({ ring: b.ring, box: boxOf(b.ring) })), trees = tile.trees.map((t): Vec => [t[0], t[1]]).filter((p) => this.pit(p)), corners = [...buildings.flatMap((b): Vec[] => [[b.box[0], b.box[1]], [b.box[2], b.box[3]]]), ...trees, ...this.parks.put(key, tile.parkTrees ?? [])]
     if (!corners.length) return null
     const [w, s, e, n] = boxOf(corners), box: Box = [w - 2, s - 2, e + 2, n + 2]
     this.standing.set(key, { buildings, trees, box })
     return box
   }
+  /** Squares of earth are cut into sidewalks. A tree on grass has none. */
+  private pit(p: Vec) { return !this.city.settings.allTrees || [...this.city.graph.around(p, 9)].some((e) => { if (e.src.kind !== 'street' || !e.section.sidewalkL) return false; const d = e.line.nearest(p).d; return d > e.section.left && d < e.section.left + Math.max(e.section.sidewalkL, e.section.sidewalkR) }) }
   drop(key: string) { this.standing.delete(key); this.parks.drop(key) }
   /** Whether a picture this fine shows what stands on it. */
   shows(size: number, px: number) { return px / size > SHADE }
+  /** Paints a bridge's roadway. `to` turns world metres into the picture. */
+  deck(ctx: Ctx, e: Edge, to: [number, number, number, number, number, number], k: number, w: number, h: number) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = COLOUR.sidewalk; ctx.fillRect(0, 0, w, h)
+    ctx.setTransform(...to); ctx.lineJoin = 'round'; ctx.lineCap = 'butt'
+    this.stroke(ctx, e.src.pts, 2 * e.section.left, e.src.kind === 'path' ? COLOUR.path : COLOUR.asphalt); this.stroke(ctx, e.src.pts, 2 * e.section.left, (this.textures ??= textures(ctx)).asphalt)
+    if (e.src.kind === 'street') this.lanes(ctx, e, k > 6, k)
+    if (e.src.kind === 'path' && !e.src.oneway && e.line.length > 30) this.dash(ctx, e, 0, 0.1, 1, 2.5, COLOUR.yellow)
+  }
   /** Paints a square of ground with its south-west corner at x0, y0. */
   paint(ctx: Ctx, x0: number, y0: number, size: number, px: number) {
     const k = px / size, x1 = x0 + size, y1 = y0 + size, fine = k > 6
@@ -55,10 +65,11 @@ export class Painter {
     // The sea, by height: no other source here draws the shore. Water runs a little under the beach, so there is no gap.
     const cell = size / 32, low = this.city.ground
     ctx.fillStyle = COLOUR.water
-    for (let j = 0; j < 32; j++) for (let i = 0; i < 32; i++) if (low.height(x0 + (i + 0.5) * cell, y0 + (j + 0.5) * cell) < SEA) ctx.fillRect(x0 + i * cell, y0 + j * cell, cell * 1.02, cell * 1.02)
+    if (!this.city.info.base) for (let j = 0; j < 32; j++) for (let i = 0; i < 32; i++) if (low.height(x0 + (i + 0.5) * cell, y0 + (j + 0.5) * cell) < SEA) ctx.fillRect(x0 + i * cell, y0 + j * cell, cell * 1.02, cell * 1.02)
     this.parks.paint(ctx, x0, y0, size, k)
     ctx.lineCap = 'round'
-    const edges = [...this.city.graph.near(x0 - 12, y0 - 12, x1 + 12, y1 + 12)].filter((e) => e.src.kind !== 'freeway').sort((a, b) => a.id - b.id)
+    // A bridge is painted on its own deck; the ground below keeps what lies there. Where bridges stand at their height, so do freeways, and their parts on the ground are painted too.
+    const { decks } = this.city.ground, edges = [...this.city.graph.near(x0 - 12, y0 - 12, x1 + 12, y1 + 12)].filter((e) => !decks.has(e.id) && (e.src.kind !== 'freeway' || (decks.size > 0 && !e.src.bridge))).sort((a, b) => a.id - b.id)
     const streets = edges.filter((e) => e.src.kind !== 'path'), paths = edges.filter((e) => e.src.kind === 'path')
     for (const e of streets) if (e.section.sidewalkL > 0) this.stroke(ctx, e.src.pts, 2 * (e.section.left + Math.max(e.section.sidewalkL, e.section.sidewalkR)), COLOUR.sidewalk)
     for (const e of paths) this.stroke(ctx, e.src.pts, 2 * e.section.left + 0.5, COLOUR.walk)

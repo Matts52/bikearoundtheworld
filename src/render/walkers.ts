@@ -29,7 +29,7 @@ export class Walkers {
       const w = list[i], x = w.was[0] + (w.p[0] - w.was[0]) * alpha, y = w.was[1] + (w.p[1] - w.was[1]) * alpha
       let dh = w.heading - w.wasHeading; if (dh > Math.PI) dh -= 2 * Math.PI; if (dh < -Math.PI) dh += 2 * Math.PI
       let now: THREE.Matrix4
-      const h = w.wasHeading + dh * alpha, step = (w.walked / (0.75 * w.tall)) * Math.PI, bob = Math.abs(Math.cos(step)) * 0.025, z = g.height(x, y) + bob, k = w.tall, swing = Math.sin(step) * 0.42 * Math.min(1, w.v * 1.5), at = (m: THREE.InstancedMesh, j: number, c: string) => { m.setMatrixAt(j, now); m.setColorAt(j, C.set(c)); (m.geometry.attributes.fade as THREE.InstancedBufferAttribute).setX(j, w.fade) }
+      const h = w.wasHeading + dh * alpha, step = (w.walked / (0.75 * w.tall)) * Math.PI, bob = Math.abs(Math.cos(step)) * 0.025, z = g.height(x, y, w.z) + bob, k = w.tall, swing = Math.sin(step) * 0.42 * Math.min(1, w.v * 1.5), at = (m: THREE.InstancedMesh, j: number, c: string) => { m.setMatrixAt(j, now); m.setColorAt(j, C.set(c)); (m.geometry.attributes.fade as THREE.InstancedBufferAttribute).setX(j, w.fade) }
       const shirt = from(SHIRTS, w.tint), cos = Math.cos(h), sin = Math.sin(h)
       now = pose(x, z, y, h, 0, 0, k); at(p.top, i, shirt); at(p.head, i, from(SKIN, w.tint * 7.3 % 1)); at(p.hair, i, from(HAIR, w.tint * 13.7 % 1))
       for (const s of [0, 1]) {

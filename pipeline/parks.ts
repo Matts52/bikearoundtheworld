@@ -2,7 +2,7 @@
 import type { Vec } from '../src/geo/coords.ts'
 import { clamp, dist, Grid, inside, Line, simplify } from '../src/geo/polyline.ts'
 import { hash, rng } from '../src/geo/random.ts'
-import type { Area, AreaKind, Barrier, ParkThing, ParkTree, Thing, TreeKind } from '../src/world/pack.ts'
+import type { Area, AreaKind, Barrier, ParkThing, ParkTree, Thing, TreeKind, PackTile } from '../src/world/pack.ts'
 import type { Standing } from '../src/world/standing.ts'
 import type { Canopy } from './canopy.ts'
 import { ELSEWHERE, type Mix, PLANTING } from './planting.ts'
@@ -135,7 +135,7 @@ const draw = (mix: Mix, chance: number): TreeKind => {
   return all[0][0]
 }
 /** Gives each tree a kind and a place for its trunk. `city` are the city's own trees, which stay the source for the streets. */
-export function plant(found: ReturnType<typeof findTrees>, areas: Area[], city: [number, number, number, number][], stand: Standing, poles: Vec[] = [], broad: Vec[] = []) {
+export function plant(found: ReturnType<typeof findTrees>, areas: Area[], city: PackTile['trees'], stand: Standing, poles: Vec[] = [], broad: Vec[] = []) {
   const known = areas.filter((a) => a.name in PLANTING), rock = areas.filter((a) => a.kind === 'rock').map((a) => ({ a, edge: new Line([...a.ring, a.ring[0]]) })), streets = new Grid<Vec>(10), left = { 'on the city\'s list': 0, 'a mapped lamp, mast or flagpole': 0, 'no room for a trunk': 0, 'trunk moved off a path or court': 0 }, trees: ParkTree[] = []
   for (const t of city) streets.add([t[0], t[1]], t[0], t[1])
   for (const { p, h, r } of found) {

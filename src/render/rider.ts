@@ -24,7 +24,7 @@ export class Rider {
     this.roll = angleDiff(this.roll + (Math.sign(b.v) * Math.max(0, b.odometer - this.ridden)) / BONES.wheel, 0); this.ridden = b.odometer
     // At a stop the bike tips towards the foot that is down.
     const lean = -b.lean * (calm ? 0.4 : 1) + 0.07 * this.down
-    M.compose(P.set(b.p[0], ground.height(b.p[0], b.p[1]), -b.p[1]), Q.setFromEuler(E.set(lean, b.heading, Math.atan(b.grade), 'YZX')), ONE)
+    M.compose(P.set(b.p[0], ground.height(b.p[0], b.p[1], b.z), -b.p[1]), Q.setFromEuler(E.set(lean, b.heading, Math.atan(b.grade), 'YZX')), ONE)
     this.one.begin()
     this.one.add(M, { crank: b.crank, roll: this.roll, steer: this.steer, down: this.down, look: clamp(this.steer * 1.4 + b.yaw * 0.25, -0.6, 0.6) }, { ...YOU, motor }, firstPerson)
     this.one.end()

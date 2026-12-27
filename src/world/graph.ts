@@ -1,6 +1,7 @@
 // The lane graph: the one model that drawing, traffic, scores and routing all read.
 import type { Vec } from '../geo/coords.ts'
 import { angleDiff, clamp, dist, Grid, Line } from '../geo/polyline.ts'
+import type { CitySettings } from './cities.ts'
 import type { PackBike, PackCity, PackEdge, PackStreets } from './pack.ts'
 import { type Section, sectionOf, type Strip } from './section.ts'
 
@@ -16,8 +17,11 @@ export interface Edge {
   /** Travel lanes from kerb to kerb, counting the other side of a divided street, which the map draws as a line of its own. */
   whole: number; divided: boolean
 }
-export type Control = 'signal' | 'stop' | 'none'
-export interface Approach { edge: number; dir: Dir; heading: number; control: Control; group: number; junction: number }
+export type Control = 'signal' | 'stop' | 'yield' | 'none'
+/** `button`: a signal stands there that only turns red when someone presses a button. The game does not run it. */
+/** `unsure`: no record says whether there is a sign. It is driven like 'none' and never shown as one. */
+export interface Approach { edge: number; dir: Dir; heading: number; control: Control; unsure: boolean; button: boolean; group: number; junction: number }
+export type Rules = Pick<CitySettings, 'units' | 'speed'> & Partial<Pick<CitySettings, 'bikeways'>>
 export interface Junction { id: number; nodes: number[]; p: Vec; radius: number; signal: boolean; groups: number; approaches: Approach[]; marked: boolean }
 export interface OnStreet { edge: Edge; s: number; side: number; d: number; heading: number }
 
@@ -31,7 +35,12 @@ export class LaneGraph {
   private approach = new Map<string, Approach>()
   private bans = new Map<string, boolean>()
 
-  constructor(streets: PackStreets, city: PackCity) {
+  /** What the signs show here, and the speed to assume where no limit is recorded. */
+  readonly rules: Rules
+  /** The city records street ends without a sign too, so 'none' there is a fact and not a gap. */
+  readonly complete: boolean
+  constructor(streets: PackStreets, city: PackCity, rules: Rules = { units: 'mph', speed: 25 }) {
+    this.rules = rules; this.complete = city.unsure !== undefined
     this.nodes = streets.nodes
     for (const b of city.bans) { const k = `${b.node}:${b.from}>${b.to}`; this.bans.set(k, b.bikes || !!this.bans.get(k)) }
     this.at = streets.nodes.map(() => [])
@@ -138,7 +147,7 @@ export class LaneGraph {
     }
     const members = new Map<number, number[]>()
     this.nodes.forEach((_, n) => { const r = root(n); members.set(r, [...(members.get(r) ?? []), n]) })
-    const stops = new Set(city.stops.map((s) => `${s.edge}:${s.node}`))
+    const keys = (list: PackCity['stops'] = []) => new Set(list.map((s) => `${s.edge}:${s.node}`)), stops = keys(city.stops), yields = keys(city.yields), unsure = keys(city.unsure), buttons = keys(city.buttons)
     const roots = new Set([...signalled].map(root))
     for (const [r, nodes] of members) {
       const ends = nodes.flatMap((n) => this.at[n].map((id) => ({ e: this.edges[id], n }))).filter(({ e }) => e.src.kind !== 'freeway' && !(nodes.includes(e.a) && nodes.includes(e.b)))
@@ -155,8 +164,8 @@ export class LaneGraph {
           group = axes.findIndex((x) => off(x) < 0.61)
           if (group < 0) { group = axes.length < 3 ? axes.push(heading) - 1 : axes.map(off).indexOf(Math.min(...axes.map(off))) }
         }
-        const control: Control = stops.has(`${e.id}:${n}`) ? 'stop' : signal ? 'signal' : 'none' // a side road beside a signal can have its own sign
-        return { edge: e.id, dir, heading, control, group, junction: id }
+        const key = `${e.id}:${n}`, control: Control = stops.has(key) ? 'stop' : yields.has(key) ? 'yield' : signal ? 'signal' : 'none' // a side road beside a signal can have its own sign
+        return { edge: e.id, dir, heading, control, unsure: unsure.has(key), button: buttons.has(key), group, junction: id }
       })
       const radius = Math.max(...ends.map(({ e, n }) => dist(this.nodes[n], p) + (e.a === n ? e.trimA : e.trimB)))
       const marked = signal || city.crosswalks.some((c) => dist(c, p) < Math.max(14, radius))
@@ -176,13 +185,20 @@ export class LaneGraph {
   carMay(e: Edge, dir: Dir) { return e.src.kind === 'street' && (dir === 1 ? e.src.fwd > 0 : e.src.back > 0) }
   /** Not the wrong way, and not where the only lane that way is for buses, unless the city records a bikeway there. */
   bikeMay(e: Edge, dir: Dir) { return e.src.bikeOk && (dir === 1 ? e.src.fwd > 0 || e.bikeF !== null || e.src.kind !== 'street' : !e.src.oneway ? e.src.back > 0 || e.bikeB !== null || e.src.kind !== 'street' : e.src.bikeBack && (!e.src.busB || e.bikeB !== null)) }
+  /** The posted limit, mph, or a guess that never makes a main road look calm: most streets have the city's usual limit, but unposted main roads run faster. */
+  speedOf(e: Edge): number {
+    if (e.speed) return e.speed.mph
+    // Not posted here: the next pieces of the same street are a better guess than its class. The higher of them, and still called assumed.
+    const next = e.src.name ? [e.a, e.b].flatMap((n) => this.at[n]).map((id) => this.edges[id]).filter((o) => o !== e && o.speed && o.src.name === e.src.name).map((o) => o.speed!.mph) : []
+    return next.length ? Math.max(...next) : Math.max(this.rules.speed, /^(trunk|primary)/.test(e.src.cls) ? 35 : e.src.cls.startsWith('secondary') ? 30 : 0)
+  }
   /** The street a bike is riding the wrong way on, or null. Streets and paths run side by side, so one that allows it is enough. */
-  against(p: Vec, heading: number): Edge | null {
+  against(p: Vec, heading: number, ok: (e: Edge) => boolean = () => true): Edge | null {
     let wrong: Edge | null = null
     for (const e of this.around(p, 0)) for (const n of [e.a, e.b]) if (this.at[n].length > 2 && dist(this.nodes[n], p) < 13) return null // still sorting out a junction
     for (const e of this.around(p, 0)) {
       const h = e.line.nearest(p), cos = Math.cos(angleDiff(h.heading, heading))
-      if (e.src.kind === 'freeway' || h.d > e.section.left + 0.5) continue
+      if (e.src.kind === 'freeway' || h.d > e.section.left + 0.5 || !ok(e)) continue
       if (Math.abs(cos) < 0.8 || e.inner || h.s < e.trimA || h.s > e.line.length - e.trimB) { if (Math.abs(cos) < 0.8) return null; continue } // crossing or turning
       if (this.bikeMay(e, cos > 0 ? 1 : -1)) return null
       wrong = e

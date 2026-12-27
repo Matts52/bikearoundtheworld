@@ -1,11 +1,12 @@
 // Starts the game in Chrome, rides a fixed route with the pilot, saves pictures and prints what happened.
-// Usage: npm run play:shots -- [--keys] [--ride wiggle|shortest|lon,lat] [--every 15] [--for 60] [--webgl] [--window] [--out artifacts/shots] [--query "a=b"]
+// Usage: npm run play:shots -- [--keys] [--ride wiggle|shortest|lon,lat] [--every 15] [--for 60] [--webgl] [--window] [--city saskatoon] [--out artifacts/shots] [--query "a=b"]
 //        npm run play:shots -- --tour   pictures of every screen and of the known hard places in the fidelity-check skill
 //        --tour --only castro,title     only places or screens whose name holds one of these words; 'place-' is all places, no screens
 // --light day|golden|fog|dusk and --quality low|medium|high set those choices first.
 //        npm run play:shots -- --places   finds a cafe by name, rides to it, and takes the landmarks and some shop fronts
 //        npm run play:shots -- --parks   every large park, without words on the screen
 //        npm run play:shots -- --closeup   the rider, other cyclists and every kind of vehicle from close by
+//        npm run play:shots -- --trees   every kind of tree side by side, in colour and in grey, and streets where the city records them
 // --free lifts the 60 Hz limit, so frameMs shows the real cost of a frame. Compare it only with another --free run on the same machine.
 // --keys rides with real key presses, as a player would, instead of the built-in pilot. It needs a route, and it is clumsier.
 // Uses the installed Google Chrome. --window shows it: only then do frame times describe a player's machine.
@@ -14,18 +15,29 @@ import { chromium, type Page } from 'playwright-core'
 import { createServer } from 'vite'
 
 /** The known hard places, with the way to look (degrees, 0 east, 90 north). */
-const PLACES: [string, number, number, number][] = [
+const PLACES: Record<string, [string, number, number, number][]> = {
+  'sf-wiggle': [
   ['duboce-church', -122.42945, 37.76937, 172], ['steiner-waller', -122.43225, 37.7709, 85], ['scott-fell', -122.4354, 37.7731, 85], ['fell-divisadero', -122.4368, 37.77405, 172], ['panhandle', -122.4425, 37.77312, 172],
   ['market-octavia', -122.4238, 37.7715, 40], ['valencia-16th', -122.42178, 37.7646, 265], ['market-church', -122.4288, 37.7675, 40], ['alamo-square', -122.4326, 37.7761, 200], ['castro', -122.4349, 37.7625, 265], ['duboce-mural', -122.4279, 37.76948, 184],
   ['jfk-promenade', -122.4580, 37.7713, 180], ['blue-heron-lake', -122.4745, 37.7702, 200], ['ocean-beach', -122.5098, 37.7645, 175], ['irving-9th', -122.4664, 37.7641, 180], ['mission-24th', -122.4184, 37.7523, 90], ['twin-peaks', -122.4470, 37.7530, 60], ['cesar-chavez', -122.4180, 37.7482, 0],
-]
+  ],
+  saskatoon: [
+    ['broadway-bridge', -106.6585, 52.1216, 125], ['broadway-walkway', -106.65945, 52.12235, 310], ['traffic-bridge', -106.6640, 52.1222, 300], ['university-bridge', -106.6485, 52.1300, 330], ['under-broadway-bridge', -106.6602, 52.1236, 30],
+    ['five-corners', -106.6566, 52.1193, 90], ['broadway-10th', -106.65655, 52.1180, 90], ['meewasin-bessborough', -106.65737, 52.12594, 50], ['23rd-3rd', -106.6600, 52.1296, 180], ['spadina-20th', -106.6640, 52.1246, 60], ['idylwyld-trail', -106.6690, 52.1214, 0], ['8th-broadway', -106.6565, 52.1146, 180], ['19th-underpass', -106.6684, 52.12435, 180], ['downtown', -106.6640, 52.1246, 60], ['14th-bike-street', -106.6500, 52.1218, 0],
+  ],
+}
 /** Landmarks and shopping streets: where to stand, and which way to look. The camera is a few metres behind. */
 const FRONTS: [string, number, number, number][] = [
   ['painted-ladies', -122.43315, 37.77622, -8], ['painted-ladies-street', -122.43289, 37.7759, 75], ['castro-theatre', -122.4352, 37.76178, 42], ['castro-street', -122.4351, 37.7613, 85], ['mission-dolores', -122.42604, 37.76418, 165], ['mission-dolores-street', -122.42623, 37.7634, 105],
   ['haight-shops', -122.4318, 37.7719, 190], ['valencia-shops', -122.4217, 37.7648, 265],
 ]
+/** Streets where the city records many trees of one kind. */
+const GROVES: [string, number, number, number][] = [
+  ['dolores-palms', -122.42623, 37.7634, 85], ['duboce-park', -122.4329, 37.7694, 0],
+]
 const flag = (name: string, fallback = '') => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? fallback : process.argv[i + 1] ?? '' }
 const has = (name: string) => process.argv.includes(`--${name}`)
+const city = flag('city', 'sf-wiggle')
 const out = flag('out', 'artifacts/shots'), every = Number(flag('every', '15')), length = Number(flag('for', '60'))
 mkdirSync(out, { recursive: true })
 const server = await createServer({ server: { port: 5199, strictPort: false }, logLevel: 'error' })
@@ -62,7 +74,7 @@ async function keys() {
     await page.waitForTimeout(50)
   }
 }
-const base = `${server.resolvedUrls!.local[0]}?seed=1${has('webgl') ? '&webgl' : ''}`, ready = (p: Page) => p.waitForFunction(() => document.documentElement.dataset.ready === 'yes', undefined, { timeout: 90_000 }), only = flag('only').split(',').filter(Boolean)
+const base = `${server.resolvedUrls!.local[0]}?city=${city}&seed=1${has('webgl') ? '&webgl' : ''}`, ready = (p: Page) => p.waitForFunction(() => document.documentElement.dataset.ready === 'yes', undefined, { timeout: 90_000 }), only = flag('only').split(',').filter(Boolean)
 /** Types a name as a player would, rides there, and looks at the landmarks from a standstill. */
 async function places() {
   await page.goto(base); await ready(page); await page.getByRole('button', { name: /Plan a route/ }).click()
@@ -105,7 +117,7 @@ async function screens() {
 }
 /** Screens and places side by side, three pages at a time: more would only fight over the graphics chip. */
 async function tour() {
-  const left = PLACES.filter(([name]) => !only.length || only.some((w) => `place-${name}`.includes(w))), wanted = !only.length || only.some((w) => w === 'title' || w === 'screens')
+  const left = PLACES[city].filter(([name]) => !only.length || only.some((w) => `place-${name}`.includes(w))), wanted = !only.length || only.some((w) => w === 'title' || w === 'screens')
   const places = async () => { const p = await open(); for (let next = left.shift(); next; next = left.shift()) { const [name, lon, lat, look] = next; await p.goto(`${base}&ride=${lon},${lat}&look=${look}`); await ready(p); await p.waitForTimeout(3500); await p.screenshot({ path: `${out}/place-${name}.png` }) } }
   await Promise.all([wanted ? screens() : places(), places(), places()])
 }
@@ -149,13 +161,20 @@ async function closeup() {
   await look('car0-side', [0, -6.4, 1.2], [0, 0, 0.7], 42, 'car0'); await look('car2-side', [0, -6.4, 1.2], [0, 0, 0.7], 42, 'car2')
   for (const kind of ['bike6', 'bike7', 'bike8']) await look(`${kind}-side`, [1.6, -3.2, 1.4], [0, 0, 0.92], 36, kind)
 }
+/** Every kind of tree in rows, young to old, then real streets known for one kind. */
+async function trees() {
+  await page.goto(base); await ready(page)
+  for (const [name, kinds, grey] of [['1', 0, false], ['2', 9, false], ['grey', 0, true], ['grey-2', 9, true]] as const) { await page.evaluate(async ([from, grey]) => { const url = '/scripts/tree-sheet.ts'; await (await import(url)).sheet(from, grey) }, [kinds, grey] as const); await shot(`trees-${name}`) }
+  for (const [name, lon, lat, look] of GROVES) { await page.goto(`${base}&ride=${lon},${lat}&look=${look}`); await ready(page); await page.waitForTimeout(2500); await shot(`grove-${name}`) }
+}
 try {
+  if (has('trees')) { await trees(); console.log(problems.length ? [...new Set(problems)].join('\n') : `Pictures are in ${out}`); throw null }
   if (has('places')) { await places(); console.log(problems.length ? [...new Set(problems)].join('\n') : `Pictures are in ${out}`); throw null }
   if (has('parks')) { await parks(); console.log(problems.length ? [...new Set(problems)].join('\n') : `Pictures are in ${out}`); throw null }
   if (has('closeup')) { await closeup(); console.log(problems.length ? [...new Set(problems)].join('\n') : `Pictures are in ${out}`); throw null }
   if (has('tour')) { await tour(); console.log(problems.length ? [...new Set(problems)].join('\n') : `Pictures are in ${out}`); throw null }
   const ride = flag('ride', 'wiggle'), t0 = Date.now()
-  await page.goto(`${server.resolvedUrls!.local[0]}?ride=${ride}${has('keys') ? '' : '&auto'}${has('webgl') ? '&webgl' : ''}${flag('query') ? `&${flag('query')}` : ''}`)
+  await page.goto(`${server.resolvedUrls!.local[0]}?city=${city}&ride=${ride}${has('keys') ? '' : '&auto'}${has('webgl') ? '&webgl' : ''}${flag('query') ? `&${flag('query')}` : ''}`)
   await page.waitForFunction(() => document.documentElement.dataset.ready === 'yes', undefined, { timeout: 90_000 })
   const ready = Date.now() - t0, log: unknown[] = []
   await page.evaluate(() => { const gaps: number[] = ((window as any).gaps = []); let was = performance.now(); const tick = (now: number) => { gaps.push(now - was); was = now; requestAnimationFrame(tick) }; requestAnimationFrame(tick) })

@@ -2,25 +2,27 @@
 import * as THREE from 'three/webgpu'
 import { smoothstep, uv as spot } from 'three/tsl'
 import type { Vec } from '../geo/coords.ts'
-import { rng } from '../geo/random.ts'
 import { light } from '../sim/signals.ts'
 import type { City } from '../world/city.ts'
 import type { Dir, Edge, Junction } from '../world/graph.ts'
 import { type PackTile, tileOf } from '../world/pack.ts'
 import type { Parked } from '../world/solid.ts'
+import { streetTrees } from '../world/street-trees.ts'
 import { air, modelMaterial } from './air.ts'
 import { furniture } from './furniture.ts'
 import { ParkedCars } from './movers.ts'
 import { pose } from './place.ts'
 import { type AddPool, type Item, Pool, Pools } from './pool.ts'
 import { Meadow, ParkThings } from './parks.ts'
+import { StreetPools } from './street-trees.ts'
 import { ParkTrees } from './trees.ts'
 import { standing } from '../world/standing.ts'
-import { bin, box, hydrant, lampPost, merge, rod, treeShapes, utilityPole } from './shapes.ts'
+import { bin, box, hydrant, lampPost, merge, rod, utilityPole } from './shapes.ts'
 
 const kerbSide = (n: number, w: number) => (n >= 0 ? n + w : n - w)
 
-const lift = (city: City, q: { p: Vec }, heading = 0) => pose(q.p[0], city.ground.height(...q.p), q.p[1], heading).clone()
+/** Where something beside a street stands: on a bridge, at its height. */
+const lift = (city: City, e: Edge, q: { p: Vec }, heading = 0) => pose(q.p[0], city.ground.on(e.id, q.p), q.p[1], heading).clone()
 
 /** What stands on one tile and is drawn as a whole: `near` close by only, `mid` a little further. Trees and small things go to the pools instead. */
 export interface Block { near: THREE.Mesh[]; mid: (THREE.Mesh | THREE.LineSegments)[] }
@@ -32,8 +34,8 @@ export class Still {
   readonly pools = new Pools()
   readonly parked: ParkedCars
   private thin = modelMaterial({ least: 0.12 })
-  private kinds: Record<'posts' | 'poles' | 'signs' | 'lamps' | 'wood' | 'bins' | 'hydrants' | 'glow', Pool>
-  private trees: Pool[][]
+  private kinds: Record<'posts' | 'poles' | 'signs' | 'yields' | 'lamps' | 'wood' | 'bins' | 'hydrants' | 'glow', Pool>
+  private trees: StreetPools
   private wire = new THREE.LineBasicNodeMaterial({ color: '#3a3f44', transparent: true, opacity: 0.55 })
   private stone = new THREE.MeshLambertNodeMaterial({ color: '#c6c1b6', side: THREE.DoubleSide })
   private sheet: { at: Map<string, number>; material: THREE.Material }
@@ -55,12 +57,14 @@ export class Still {
     const plate = new THREE.CircleGeometry(0.4, 8, Math.PI / 8).rotateY(-Math.PI / 2).translate(-0.05, 2.5, 0), back = new THREE.CircleGeometry(0.4, 8, Math.PI / 8).rotateY(Math.PI / 2).translate(-0.04, 2.5, 0)
     const shine = new THREE.MeshBasicNodeMaterial({ color: '#ffcf8a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 })
     shine.opacityNode = smoothstep(0.5, 0, spot().sub(0.5).length()).mul(air.night).mul(0.34)
-    this.trees = treeShapes().map((set) => set.map((s) => pool([{ geometry: s.fine, material: leafy, tinted: true }], { reach: 640, farShadow: false, far: [{ geometry: s.far, material: farLeafy, tinted: true }] })))
-    const stand = standing(city.graph, city.streets, []); this.parkTrees = new ParkTrees(city, pool, leafy, farLeafy, modelMaterial()); this.parks = new ParkThings(city, pool, stand); this.meadow = new Meadow(city, pool, this.pools, stand)
+    const matt = modelMaterial(), down = (r: number, x: number) => new THREE.CircleGeometry(r, 3, -Math.PI / 2).rotateY(-Math.PI / 2).translate(x, 2.45, 0), flat = (color: string) => new THREE.MeshLambertNodeMaterial({ color, emissive: color, emissiveIntensity: 0.12, side: THREE.DoubleSide })
+    this.trees = new StreetPools(city.ground, pool, { leafy, farLeafy, wood: thin, farWood: matt })
+    const stand = standing(city.graph, city.streets, []); this.parkTrees = new ParkTrees(city, pool, leafy, farLeafy, matt); this.parks = new ParkThings(city, pool, stand); this.meadow = new Meadow(city, pool, this.pools, stand)
     this.kinds = {
-      posts: pool([{ geometry: merge([rod([0, 0, 0], [0, 0.95, 0], 0.045, '#f3f1ea'), rod([0, 0.62, 0], [0, 0.72, 0], 0.048, '#c9ccd0')]), material: modelMaterial() }], still),
+      posts: pool([{ geometry: merge([rod([0, 0, 0], [0, 0.95, 0], 0.045, '#f3f1ea'), rod([0, 0.62, 0], [0, 0.72, 0], 0.048, '#c9ccd0')]), material: matt }], still),
       poles: pool([{ geometry: rod([0, 0, 0], [0, 2.75, 0], 0.035, '#9a9da0'), material: thin }], still),
       signs: pool([{ geometry: plate, material: new THREE.MeshLambertNodeMaterial({ map, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: 0.12 }) }, { geometry: back, material: new THREE.MeshLambertNodeMaterial({ color: '#8f9396' }) }], still),
+      yields: pool([{ geometry: down(0.5, -0.04), material: flat('#c0271d') }, { geometry: down(0.3, -0.055), material: flat('#ffffff') }], still), // white with a red edge, point down
       lamps: pool([{ geometry: lampPost(), material: thin }], { reach: 420 }), wood: pool([{ geometry: utilityPole(), material: thin }], { reach: 420 }),
       bins: pool([{ geometry: bin(), material: thin }], { reach: 160 }), hydrants: pool([{ geometry: hydrant(), material: thin }], { reach: 120 }),
       glow: pool([{ geometry: new THREE.PlaneGeometry(15, 15).rotateX(-Math.PI / 2), material: shine }], { reach: 200, shadow: false }),
@@ -69,21 +73,18 @@ export class Still {
   *build(key: string, tile: PackTile, parked: Parked[]): Generator<void, Block> {
     const { city } = this, { graph, ground } = city, near: Block['near'] = [], mid: Block['mid'] = [], edges = this.edges.get(key) ?? []
     const cars = yield* this.parked.build(parked); near.push(...cars.flatMap((c) => c.meshes))
-    const planted = this.trees.map((set) => set.map((): Item[] => []))
     // Street trees are the city's records. Those in parks come from the laser survey: see trees.ts.
-    for (const x of tile.trees) {
-      const r = rng(Math.round(x[0] * 100 + x[1])), size = 0.5 + Math.min(1, (x[2] || 5) / 24) * 0.75 + r() * 0.2, set = planted[x[3]] ?? planted[0], turn = r() * 6.28, c = new THREE.Color().setHSL(0.09 + r() * 0.12, 0.25, 0.84 + r() * 0.1)
-      set[Math.floor(r() * set.length)].push({ p: [x[0], x[1]], m: pose(x[0], ground.height(x[0], x[1]), x[1], turn, 0, 0, size).clone(), c })
-    }
+    const planted = this.trees.items(streetTrees(city, tile.trees))
     yield
     // Posts beside separated bikeways, stop signs, street names, kerbs.
-    const posts: Item[] = [], signs: Item[] = []
+    const posts: Item[] = [], poles: Item[] = [], signs: Item[] = [], yields: Item[] = []
     for (const e of edges) {
       if (e.inner) continue
-      for (const s of e.section.strips) if (s.guard === 'posts') for (let way = (e.section.strips.find((b) => b.kind === 'bike' && (Math.abs(b.to - s.from) < 0.05 || Math.abs(b.from - s.to) < 0.05))?.dir || 1) as Dir, d = e.trimA + graph.mixing(e, -1, way); d < e.line.length - e.trimB - graph.mixing(e, 1, way); d += 4) { const q = e.line.place(d, (s.from + s.to) / 2); posts.push({ p: q.p, m: lift(city, q) }) }
-      for (const dir of [1, -1] as Dir[]) if (graph.approachOf(e.id, dir)?.control === 'stop') {
+      for (const s of e.section.strips) if (s.guard === 'posts') for (let way = (e.section.strips.find((b) => b.kind === 'bike' && (Math.abs(b.to - s.from) < 0.05 || Math.abs(b.from - s.to) < 0.05))?.dir || 1) as Dir, d = e.trimA + graph.mixing(e, -1, way); d < e.line.length - e.trimB - graph.mixing(e, 1, way); d += 4) { const q = e.line.place(d, (s.from + s.to) / 2); posts.push({ p: q.p, m: lift(city, e, q) }) }
+      for (const dir of [1, -1] as Dir[]) if (['stop', 'yield'].includes(graph.approachOf(e.id, dir)?.control ?? '')) {
         const q = e.line.place(dir === 1 ? e.line.length - e.trimB - 3 : e.trimA + 3, dir === 1 ? -e.section.right - 0.7 : e.section.left + 0.7)
-        signs.push({ p: q.p, m: lift(city, q, q.heading + (dir === 1 ? 0 : Math.PI)) })
+        const post: Item = { p: q.p, m: lift(city, e, q, q.heading + (dir === 1 ? 0 : Math.PI)) }
+        poles.push(post); (graph.approachOf(e.id, dir)!.control === 'stop' ? signs : yields).push(post)
       }
     }
     yield
@@ -96,21 +97,21 @@ export class Still {
     mid.push(...this.kerbs(edges)); yield
     const grown = yield* this.parkTrees.build(tile.parkTrees ?? []), parks = yield* this.parks.build(key, tile); mid.push(...parks.meshes)
     // Last, so that they come with the rest of their tile.
-    this.parked.add(key, cars); this.trees.forEach((set, k) => set.forEach((p, i) => this.pools.put(p, key, planted[k][i])))
-    for (const [pool, items] of [...grown, ...parks.items]) this.pools.put(pool, key, items)
-    for (const [k, items] of Object.entries({ posts, poles: signs, signs, lamps: extra.lamps, wood: extra.poles, bins: extra.bins, hydrants: extra.hydrants, glow })) this.pools.put(this.kinds[k as 'posts'], key, items)
+    this.parked.add(key, cars)
+    for (const [pool, items] of [...planted, ...grown, ...parks.items]) this.pools.put(pool, key, items)
+    for (const [k, items] of Object.entries({ posts, poles, signs, yields, lamps: extra.lamps, wood: extra.poles, bins: extra.bins, hydrants: extra.hydrants, glow })) this.pools.put(this.kinds[k as 'posts'], key, items)
     return { near, mid }
   }
   drop(key: string) { this.parked.drop(key); this.pools.drop(key) }
   /** Grows grass around a place for some milliseconds. True when all of it is there. */
   tend(p: Vec, reach: number, ms: number) { return this.meadow.grow(p, reach, ms) }
-  /** White street-name blades at junctions, as in San Francisco. */
+  /** White street-name blades at junctions, as in San Francisco. Other cities have others; theirs are not drawn yet. */
   private names(junctions: Junction[]): THREE.Mesh[] {
     const { city } = this, g = city.graph, pos: number[] = [], nor: number[] = [], uv: number[] = [], poles: THREE.BufferGeometry[] = []
     for (const j of junctions) {
       const street = j.approaches.filter((a) => g.edges[a.edge].src.kind === 'street' && g.edges[a.edge].src.name)
       if (new Set(street.map((a) => g.edges[a.edge].src.name)).size < 2) continue
-      const a0 = street[0], e = g.edges[a0.edge], q = e.line.place(a0.dir === 1 ? e.line.length - e.trimB : e.trimA, a0.dir === 1 ? -e.section.right - 0.9 : e.section.left + 0.9), z = city.ground.height(...q.p), done = new Set<string>()
+      const a0 = street[0], e = g.edges[a0.edge], q = e.line.place(a0.dir === 1 ? e.line.length - e.trimB : e.trimA, a0.dir === 1 ? -e.section.right - 0.9 : e.section.left + 0.9), z = city.ground.on(e.id, q.p), done = new Set<string>()
       poles.push(rod([q.p[0], z, -q.p[1]], [q.p[0], z + 3.7, -q.p[1]], 0.04, '#8f9396', 5))
       for (const a of street) {
         const name = g.edges[a.edge].src.name, i = this.sheet.at.get(name)
@@ -134,7 +135,7 @@ export class Still {
       if (e.src.kind !== 'street' || e.inner || e.src.cls === 'service' || e.line.length - e.trimA - e.trimB < 6) continue
       for (const side of [e.section.left, -e.section.right]) {
         const s0 = e.trimA + 1, s1 = e.line.length - e.trimB - 1, rows = [[0, -0.02], [0, 0.13], [0.16, 0.13], [0.7, 0.01]].map(([o, h]) => ({ pts: e.line.offset(kerbSide(side, o), s0, s1, 5), h })), start = pos.length / 3, n = rows[0].pts.length
-        rows.forEach(({ pts, h }, r) => pts.forEach((p) => { pos.push(p[0], city.ground.height(p[0], p[1]) + h, -p[1]); nor.push(0, r === 0 ? 0.35 : 1, 0) }))
+        rows.forEach(({ pts, h }, r) => pts.forEach((p) => { pos.push(p[0], city.ground.on(e.id, p) + h, -p[1]); nor.push(0, r === 0 ? 0.35 : 1, 0) }))
         for (let r = 0; r < 3; r++) for (let i = 0; i < n - 1; i++) { const a = start + r * n + i, b = a + 1, d = a + n, f = d + 1; ids.push(...(side > 0 ? [a, b, f, a, f, d] : [a, f, b, a, d, f])) }
       }
     }
@@ -178,7 +179,7 @@ export class Signals {
       const e = g.edges[a.edge]
       if (!g.carMay(e, a.dir) && !g.bikeMay(e, a.dir)) continue
       for (const side of e.src.kind === 'path' ? [1] : [1, -1]) {
-        const q = e.line.place(a.dir === 1 ? e.line.length - e.trimB + 0.2 : e.trimA - 0.2, a.dir * -side * (e.section.left + 0.7)), z = this.city.ground.height(...q.p)
+        const q = e.line.place(a.dir === 1 ? e.line.length - e.trimB + 0.2 : e.trimA - 0.2, a.dir * -side * (e.section.left + 0.7)), z = this.city.ground.on(e.id, q.p)
         poles.push(pose(q.p[0], z, q.p[1], a.heading).clone())
         heads.push({ junction: j, group: a.group, first: bulbs.length, shown: '' })
         for (let k = 0; k < 3; k++) { const back = 0.17; bulbs.push(pose(q.p[0] - Math.cos(a.heading) * back, z + 3.75 - k * 0.3, q.p[1] - Math.sin(a.heading) * back, a.heading).clone()) }

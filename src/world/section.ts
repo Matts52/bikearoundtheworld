@@ -1,5 +1,5 @@
 // The cross-section of a street: what lies where between the kerbs. Everything that draws, drives or scores a street reads this.
-// No source gives lane widths in San Francisco, so widths are INFERRED from the values below and squeezed to fit between buildings.
+// No source used here gives lane widths, so widths are INFERRED from the values below and squeezed to fit between buildings.
 import type { PackBike, PackEdge } from './pack.ts'
 
 export type StripKind = 'drive' | 'turn' | 'bike' | 'buffer' | 'park' | 'path' | 'bus'
@@ -36,7 +36,7 @@ export function sectionOf(e: PackEdge, f: PackBike | null, b: PackBike | null): 
     return { strips: [{ kind: 'bus', from: -h, to: h, dir: e.oneway ? 1 : 0 }], left: h, right: h, sidewalkL: 0, sidewalkR: 0, squeezed: false }
   }
   const alley = e.cls === 'service'
-  const parkL = alley ? false : e.parkL ?? true, parkR = alley ? false : e.parkR ?? true
+  const parkL = alley ? false : e.parkL ?? !e.bridge, parkR = alley ? false : e.parkR ?? !e.bridge // nobody is assumed to park on a bridge
   const attempt = (keepL: boolean, keepR: boolean, drive: number): Part[] => {
     const lanes = (n: number, dir: 1 | -1): Part[] => Array.from({ length: n }, () => ['drive', drive, dir])
     const bus = (n: number, dir: 1 | -1): Part[] => Array.from({ length: n }, () => ['bus', drive, dir])

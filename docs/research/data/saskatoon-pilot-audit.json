@@ -1,0 +1,86 @@
+{
+  "area": {
+    "id": "saskatoon",
+    "raw": "saskatoon",
+    "name": "Saskatoon: the river and Broadway",
+    "south": 52.1135,
+    "west": -106.683,
+    "north": 52.1345,
+    "east": -106.64
+  },
+  "taken": "2026-12-27",
+  "results": {
+    "City road network: speed limit": {
+      "20": 481,
+      "30": 56,
+      "40": 23,
+      "50": 1640,
+      "70": 28,
+      "90": 2
+    },
+    "City road network: speed zone type": {
+      "0": 2144,
+      "1": 86
+    },
+    "City road network: control at the start (15 yield, 20 stop, 25 signal, 30 button signal, 10 none, 0 unknown)": {
+      "0": 2,
+      "10": 1890,
+      "15": 61,
+      "20": 137,
+      "25": 82,
+      "30": 11,
+      "32": 5,
+      "40": 2,
+      "50": 9,
+      "70": 3,
+      "80": 3,
+      "86": 25
+    },
+    "City road network: control at the end": {
+      "0": 7,
+      "10": 1599,
+      "15": 111,
+      "20": 162,
+      "25": 258,
+      "30": 28,
+      "31": 2,
+      "32": 14,
+      "40": 5,
+      "50": 8,
+      "60": 8,
+      "70": 4,
+      "80": 3,
+      "86": 21
+    },
+    "City road network: direction": {
+      "0": 1372,
+      "1": 858
+    },
+    "OpenStreetMap (Overpass)": {
+      "buildings": 6434,
+      "buildings with height": 68,
+      "roads": 607,
+      "roads with lanes": 361,
+      "roads with maxspeed": 344,
+      "roads with any cycleway tag": 25,
+      "roads with width": 7,
+      "separate cycleways": 27,
+      "traffic signal nodes": 296,
+      "trees": 230,
+      "buildings with floors": 185,
+      "stop sign nodes": 29,
+      "yield sign nodes": 3,
+      "marked or signalled crossings": 685,
+      "roads and paths on bridges": 34,
+      "roads with parking tags": 39
+    },
+    "Lidar bare ground, 2021 (NRCan)": {
+      "MB": 3407,
+      "last changed": "2026-01-20"
+    },
+    "Lidar surface, 2021 (NRCan)": {
+      "MB": 3502,
+      "last changed": "2026-01-20"
+    }
+  }
+}

@@ -11,7 +11,7 @@ Ordered. The `game-director` agent moves items into a cycle.
 7. Buses with routes and stops
 8. Junction by junction review of the ten hard places against dated photos, and how bikeways really end there
 9. Gamepad and sound checked by someone with a pad and ears, menus too: FRQ-6 waits for it, and for Matt's verdict
-10. Exploration rewards beyond the filled-in map (EXPL-1)
+10. Exploration rewards beyond the filled-in map (EXPL-1). Three ideas to try, not yet chosen by anyone but their author: [design record](design/exploration-rewards.md)
 11. Part-time rules: turn bans, transit lanes and parking lanes by hour
 12. Ground where the survey sees walls (Palm Lane), and 2 m steps over 30% on 17th Street
 13. Oak Street's protected lane, planned for 2026-27: watch for new records
@@ -22,15 +22,24 @@ Ordered. The `game-director` agent moves items into a cycle.
 18. Fidelity leftovers: Saturn at Temple, an all-way stop by its signs but not in the stop records; Church's transit lane from 16th to Market; the Market path held twice; two halves of Market overlapping near -122.4335, 37.7638
 19. A message when a download stalls. Menu leftovers: the planner's sheet at 600 by 800, arrival's many buttons, plainer words for "at least"
 20. Electron app and smart trainers (HW-1)
-21. A second city (CITY-3)
-22. Places leftovers: 42 at the map edge with no street a rider can reach and leave, some of them on Castro at 18th; about 100 shops with no street wall near enough for a sign; shops the map still lists after they closed; an independent look at the landmarks
-23. Graphics leftovers: the player's view of the new pictures; frame times on a base laptop; an independent look at fog and dusk
-24. Movers leftovers: Matt's verdict on the new rider and cars in motion; choosing your own rider; dark vans that are hard to make out; a plain face; posing cyclists without making objects every frame; frame times at heavy traffic and in a visible window
-25. Parks leftovers: Matt's verdict; a second blind look at Corona Heights; houses that face Duboce Park, now blank walls; undergrowth and earth steps in Buena Vista; the dome and artwork on Patricia's Green; a larger McKinley on round steps; hill edges taken for bushes; one hoop where the map says one; hard bends in the Panhandle path; a second or two of extra loading
-26. Speed leftovers: two seconds of unbroken work under "Planting trees" while loading, and about 580 MB of script memory just after it; an automatic 30-minute memory run; the delay from key to screen; load time on a quiet machine. `npm run perf:load` shows the first two
-27. Downtown, the next step of the larger map ([FRQ-2](frq/frq-2-richer-san-francisco.md)). Matt's verdict on the routes comes first
-28. Larger map leftovers, from its [critique](critiques/cycle-2-larger-map.md): the auditor's look at Harrison and Harriet; bridges that dip during the ride; dense tiles that take up to 48 ms to open; lanes unknown on Judah and 9th Street; starts and doors beside one-way bikeways; 166 bikeway and 83 stop sign records not placed; the list of places the records do not settle; frame times on a quiet machine; a few lamps swallowed by walls at tile edges
-29. Touching at walking pace when squeezing past a queue, by the test pilot
+21. Places leftovers: 42 at the map edge with no street a rider can reach and leave, some of them on Castro at 18th; about 100 shops with no street wall near enough for a sign; shops the map still lists after they closed; an independent look at the landmarks
+22. Graphics leftovers: the player's view of the new pictures; frame times on a base laptop; an independent look at fog and dusk
+23. Movers leftovers: Matt's verdict on the new rider and cars in motion; choosing your own rider; dark vans that are hard to make out; a plain face; posing cyclists without making objects every frame; frame times at heavy traffic and in a visible window
+24. Parks leftovers: Matt's verdict; a second blind look at Corona Heights; houses that face Duboce Park, now blank walls; undergrowth and earth steps in Buena Vista; the dome and artwork on Patricia's Green; a larger McKinley on round steps; hill edges taken for bushes; one hoop where the map says one; hard bends in the Panhandle path; a second or two of extra loading
+25. Speed leftovers: two seconds of unbroken work under "Planting trees" while loading, and about 580 MB of script memory just after it; an automatic 30-minute memory run; the delay from key to screen; load time on a quiet machine. `npm run perf:load` shows the first two
+26. Saskatoon: 19th at Avenue B, a signal or stop signs? And critics who did not build it, and someone who knows the streets. Dated photos of the stop signs, which only 26 places could check
+27. Saskatoon: signed on-road bike routes that the map lacks (64 blocks in the city's guide), by asking the city to list its guide or by mapping them
+28. Saskatoon: use the city's traffic counts, so quiet residential streets need not score "busy"
+29. Dirt and rough trails on the riverbank count as calm paths, though some climb 20% and more: tell surface and steepness
+30. Button signals and flashing crossings that work; Nutrien Tower, missing from both surveys; street-name signs as they look in Saskatoon
+31. The electric bike helps up to 40 km/h when pushed; Canada's limit is 32 km/h
+32. Places in Saskatoon: say why a find matters, as in San Francisco; 41 places with no street a rider can reach; `check:places` against a record of its own
+33. Winter
+34. Trees leftovers: Matt's verdict on how they look; a jacaranda with its June flowers (80 trees); naming the tree when the player asks about a street; near-to-far changes judged in motion; heights checked against dated photos
+35. Saskatoon's trees have measured heights but no species: no open record names them, so they are drawn as plain trees. Find a source for its elms, ashes and spruces
+36. Downtown, the next step of the larger map ([FRQ-2](frq/frq-2-richer-san-francisco.md)). Matt's verdict on the routes comes first
+37. Larger map leftovers, from its [critique](critiques/cycle-2-larger-map.md): the auditor's look at Harrison and Harriet; bridges that dip during the ride; dense tiles that take up to 48 ms to open; lanes unknown on Judah and 9th Street; starts and doors beside one-way bikeways; 166 bikeway and 83 stop sign records not placed; the list of places the records do not settle; frame times on a quiet machine; a few lamps swallowed by walls at tile edges
+38. Touching at walking pace when squeezing past a queue, by the test pilot
 
 ## Answered by the user, 2026-12-26
 

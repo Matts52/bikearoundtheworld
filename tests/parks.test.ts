@@ -99,3 +99,9 @@ test('park trees are as tall as the survey says, and carry its date', { skip }, 
   assert.match(c.data.dates.parkTrees, /^2023-/); assert.ok(c.info.sources.parkTrees.licence)
   const kinds = new Set<TreeKind>(stood.parkTrees.map((t) => t[4])); for (const k of ['palm', 'cypress', 'eucalyptus', 'oak'] as const) assert.ok(kinds.has(k), k)
 })
+test('an island in a lake is land: trees stand on it, and none in the water around it', { skip }, () => {
+  const { areas } = load().streets, at = areas.findIndex((a) => a.kind === 'water'), last = (p: Vec) => areas.slice(at).findLast((a) => inside(p, a.ring))
+  const trees = everything().parkTrees.map((t): Vec => [t[0], t[1]]), on = trees.map(last)
+  assert.ok(on.filter((a) => a && a.kind !== 'water').length > 200, `${on.filter((a) => a && a.kind !== 'water').length} trees on islands`)
+  assert.equal(on.filter((a) => a?.kind === 'water').length, 0)
+})

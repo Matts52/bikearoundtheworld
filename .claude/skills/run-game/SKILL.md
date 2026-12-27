@@ -5,12 +5,12 @@ description: Build the city, start the game, ride a route and take screenshots w
 
 # Run the game
 
-First time in a checkout (about 920 MB to download, 780 MB of it the laser survey of the parks, of which 20 MB is kept; then a minute or two):
+First time in a checkout (about 1 GB to download, 780 MB of it the laser survey of San Francisco's parks, of which 20 MB is kept; or 65 MB with `-- --city saskatoon`; then a minute or two):
 
 ```
 npm install
 npm run data:get      # pinned public data into data/raw
-npm run data:build    # the city pack into data/packs
+npm run data:build    # the city packs into data/packs
 npm run dev           # play at http://localhost:5173
 ```
 
@@ -22,12 +22,14 @@ Look at it without playing. This needs Google Chrome; pictures and `log.json` go
 - `npm run play:shots -- --parks` takes every large park without words on the screen, for a blind test, in about half a minute.
 - `npm run play:shots -- --for 540 --every 30` lets the pilot ride the Wiggle, about 8 minutes, and logs street, stress, speed, grade and signals.
 - `npm run play:shots -- --closeup` takes the rider, other cyclists and every vehicle from close by. Use it after a change to a model.
+- `npm run play:shots -- --trees` takes every kind of tree side by side, in colour and in grey, then Dolores and Duboce. Use it after a change to a tree.
 - `--free` lifts the 60 Hz limit, to compare what a frame costs before and after a change on one machine.
 - `--keys` rides with real key presses instead. `--ride shortest` takes the direct hill; `--ride -122.4218,37.7646` starts at a place.
+- `--city saskatoon` works with all of these; its own ride is over the river.
 - `--window` shows the browser. Only then are `frameMs` a player's frame times. `--webgl` forces the fallback.
 
 `npm run play:menus` goes through every menu, by keys alone and by a simulated gamepad alone, then photographs each screen in six window sizes and fails if something is cut off or covers the route. `-- --only keys` runs one part; the parts are listed at the top of `scripts/menus.ts`.
 
-In the address bar: `?ride=wiggle`, `?ride=lon,lat&look=degrees` (0 east, 90 north), `&auto`, `?webgl`, `?seed=2`. In the console, `game` and `scout` are the running game and map.
+In the address bar: `?city=saskatoon`, `?ride=wiggle` (or `river`: the city's own ride), `?ride=lon,lat&look=degrees` (0 east, 90 north), `&auto`, `?webgl`, `?seed=2`. In the console, `game` and `scout` are the running game and map.
 
 A picture taken is not a picture checked: open it.

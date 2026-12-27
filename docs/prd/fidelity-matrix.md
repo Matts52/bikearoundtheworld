@@ -20,7 +20,7 @@ What the real street has and what the game shows. The counterpart of Quillody's 
 | Buildings | Finding your way | DataSF (2010) | partial: 2010 outlines and heights |
 | Roof shapes, facades | Recognition | Inferred | partial: invented. The mural on Duboce is on record; its wall is inferred and its picture is our own |
 | Lamp posts, poles, wires, bins, hydrants on streets | Look | None used | invented: placed by rule, clear of lanes and paths |
-| Street trees | Look, shade | DataSF | partial: city list, sizes partly assumed, shape by kind of tree |
+| Street trees | Look, shade, finding your way | DataSF | partial: place, species and trunk from the city list, drawn as 18 kinds; height and width estimated, crowns pruned by us ([record](../cycles/cycle-3-trees.md)) |
 | Park trees | Look, finding your way | USGS laser survey of 2023; kinds assumed | partial: place, height and width measured, some trunks moved off paths. 76% and 90% of the trees mapped one by one in Alamo Square and Duboce Park have their own within 5 m; 34% and 24% by chance ([record](../cycles/cycle-2-parks.md)) |
 | Park ground, courts, fences, furniture | Look, finding your way | OpenStreetMap | partial: what the map has; heights assumed; colours by eye |
 | Shops and landmarks | Finding your way | OpenStreetMap | partial: searchable, with date; names on shop fronts, on a wall chosen by us; four landmarks modelled by eye. 2 of 20 sampled places wrong, 3 unsettled ([record](../cycles/cycle-2-places.md)) |
@@ -30,3 +30,20 @@ What the real street has and what the game shows. The counterpart of Quillody's 
 | Road surface | Comfort, tracks | OpenStreetMap | partial: unpaved paths warned about; streets not |
 | Lakes, sea and beach | Finding your way | OpenStreetMap; the sea from ground height | partial: drawn flat, no waves or tide |
 | Wind, fog, dusk | Feel, visibility | None used | partial: fog, late afternoon and dusk as a choice, not from weather or clock; no wind in the riding |
+
+## Saskatoon
+
+Checked by the builder, not by an independent critic: [critique 2](../critiques/cycle-2-saskatoon.md). Rows not listed are as in San Francisco.
+
+| Feature | Source | Status |
+|---|---|---|
+| Ground and grade | NRCan lidar, 2021 | partial: 13 of 13 blocks within 1 point of the 2019 flight |
+| Bridges | NRCan lidar, 2021 | partial: four crossings at their surveyed height; everything below the roadway is invented |
+| Travel lanes and directions | OpenStreetMap | partial: lanes differ from the city's count on 7% of blocks |
+| Bikeways | OpenStreetMap | partial: signed on-road routes largely missing; the game says "on the map" |
+| Speed limits | City | partial: 8% differ from the map |
+| Traffic signals | City; timings assumed | partial: 66 of 67; button signals not simulated |
+| Stop and yield signs | City | partial: unverified for most stops; unknown where records are missing or disagree |
+| Buildings | OpenStreetMap, NRCan lidar | partial: 63% within 2 m of mapped heights; Nutrien Tower missing |
+| Shops and landmarks | OpenStreetMap | partial: searchable, with date; names on shop fronts; no sample checked, no landmark modelled |
+| Trees | NRCan lidar, 2021 | partial: inferred from the height of crowns |
