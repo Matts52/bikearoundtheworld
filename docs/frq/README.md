@@ -15,9 +15,17 @@ Written 2026-12-26, then revised against the first playable version (pull reques
 | [FRQ-7](frq-7-realistic-riders-and-vehicles.md) | More realistic riders and vehicles | CITY-1, LIFE-1 | Medium | No; was FRQ-5 slice 6 | built in [cycle 2, movers](../cycles/cycle-2-movers.md), waiting for the player's verdict |
 | [FRQ-8](frq-8-better-parks.md) | Parks that feel like the real ones | CITY-1, EXPL-1 | Medium | No | built in [cycle 2, parks](../cycles/cycle-2-parks.md), waiting for the player's verdict |
 | [FRQ-9](frq-9-load-as-you-ride.md) | Load the city as you ride | RIDE-1, CITY-1, CITY-3 | Medium, in parts | No; continues FRQ-2 part B | requested; scoped in [ADR 0003](../adr/0003-load-the-city-in-tiles.md) |
-| [FRQ-10](frq-10-baku.md) | A map of Baku | CITY-3 | Large, in parts | No | requested; waits for a test of the ground heights |
+| [FRQ-10](frq-10-baku.md) | A map of Baku | CITY-3 | Large, in five stages | 40, as one line | requested; planned in [the Baku lifecycle](../cycles/baku-lifecycle.md); waits for a test of the ground heights |
+| [FRQ-11](frq-11-hills-from-rough-heights.md) | Hills from rough heights | RIDE-1, CITY-1, CITY-2 | Spike: small. The rest: large | No | requested, for Baku |
+| [FRQ-12](frq-12-a-source-for-each-fact.md) | Every fact names its own source | CITY-2 | Medium | No | requested, for Baku |
+| [FRQ-13](frq-13-a-mostly-unknown-city.md) | A city that is mostly unknown | ROUTE-1, ROUTE-4, LIFE-1 | Large | No | requested, for Baku |
+| [FRQ-14](frq-14-names-in-two-languages.md) | Names in two languages | CITY-2, EXPL-1 | Medium | No | requested, for Baku |
+| [FRQ-15](frq-15-streets-for-walking.md) | Streets for walking | RIDE-1 | A: small. B: large | No | requested, for Baku; only part A is planned |
+| [FRQ-16](frq-16-buildings-and-trees-without-a-survey.md) | Buildings and trees where nobody surveyed them | CITY-1 | Medium | No | requested, for Baku |
 
 Sizes are guesses. Requirements are in [the product PRD](../prd/01-product.md).
+
+**FRQ-11 to FRQ-16 were not asked for by the player one by one.** The player asked for Baku. These are the parts of FRQ-10 that a player would notice, split out on 2026-12-27 so each can be scoped, built and judged alone. What the game does wrong is in [bugs](../bugs/README.md); work nobody plays is in [chores](../chores/README.md).
 
 ## Suggested order
 
@@ -31,7 +39,7 @@ A suggestion for the `game-director` agent; the [backlog](../backlog.md) has not
 | Alongside | Other FRQ-5 slices | Each ships alone |
 | Later | FRQ-2 part B, then FRQ-1 | Both need the game to handle more than one small area. Doing the larger area first tests that in a city we already know |
 | With FRQ-2 part B | FRQ-9 | It builds on the loader made there, and keeps the start small as the map grows |
-| Any time | FRQ-10 part 0 | Small, and it decides whether Baku is worth building. The rest comes after a yes; its small area does not need FRQ-9 |
+| Any time | FRQ-10 stage 0, beside stage A | Stage 0 keeps no code and decides whether Baku is worth building. Stage A fixes six latent bugs and is worth doing either way. The rest comes after a yes, in the order of [the lifecycle](../cycles/baku-lifecycle.md); its small area does not need FRQ-9 |
 
 The gate also said what comes before any release to others: a person judging ten minutes of riding, and the safety, code and fidelity critics looking at the final build. No request here replaces that.
 
