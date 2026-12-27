@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
-const paint = (g: THREE.BufferGeometry, colour: string) => {
+export const paint = (g: THREE.BufferGeometry, colour: string) => {
   const flat = g.index ? g.toNonIndexed() : g, c = new THREE.Color(colour), n = flat.attributes.position.count, a = new Float32Array(n * 3)
   for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3)
   flat.setAttribute('color', new THREE.BufferAttribute(a, 3)); flat.deleteAttribute('uv')

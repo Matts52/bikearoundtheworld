@@ -7,6 +7,7 @@ Explore a real city by bike and find your own lower-stress routes. First city: S
 - `npm run data:get`, then `npm run data:build`: download the public data, then build the city pack. Rebuild after any change in `pipeline/`.
 - `npm run dev`: play at http://localhost:5173. `npm run build` makes the version to publish.
 - `npm run play:shots -- --tour`: pictures of every screen and hard place. The `run-game` skill has the rest.
+- `npm run check:places`: 20 random places beside the city's own records, live, for you to judge.
 - `npm run data:audit`: counts what public data holds for the pilot area, live. Add `-- --write` to save it.
 
 Add new commands here when they exist, not before.

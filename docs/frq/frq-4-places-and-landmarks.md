@@ -1,12 +1,14 @@
 # FRQ-4: Places and landmarks
 
-Status: requested, 2026-12-26. Requirements: CITY-1, EXPL-1.
+Status: done in [cycle 2, places](../cycles/cycle-2-places.md), 2026-12-26, not yet judged by an independent critic. Requirements: CITY-1, EXPL-1.
 
 ## Request
 
 Show places and landmarks, perhaps from Google Places or something else that makes sense.
 
 ## Today
+
+Before the work, as first requested:
 
 - The pack holds 78 named places: 25 transit stops, 23 parks, and 30 sights and artworks. The 53 that are not stops can be "found" by riding near them, and "Wander" points to the nearest one not found yet.
 - There are no cafes, shops, schools or libraries, and you cannot search: a route starts by clicking a street.
