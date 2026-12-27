@@ -52,27 +52,38 @@ const cranks = () => { const parts = [bar([0, 0, -0.07], [0, 0, 0.075], 0.014, S
 const pedal = () => join([blob([0.045, 0.011, 0.04], [0, 0, 0], DARK, 'plastic', 7, 10)])
 
 /** Side-on S of the back: [along the spine, half depth, half width, forward]. */
-const torso = () => tube([[-0.06, 0.126, 0.171, 0.002], [0.0, 0.122, 0.166, -0.003], [0.06, 0.112, 0.155, -0.01], [0.12, 0.1, 0.142, -0.022], [0.22, 0.102, 0.146, -0.036], [0.32, 0.112, 0.166, -0.04], [0.4, 0.108, 0.182, -0.032], [0.455, 0.09, 0.182, -0.018], [0.49, 0.07, 0.14, -0.006], [0.515, 0.055, 0.085, 0.006], [0.53, 0.05, 0.06, 0.012]], '#fff', 'cloth', 20, 2.3)
+const SPINE: [number, number, number, number][] = [[-0.075, 0.136, 0.184, 0.004], [0.0, 0.128, 0.174, -0.002], [0.06, 0.112, 0.155, -0.01], [0.12, 0.1, 0.142, -0.022], [0.22, 0.102, 0.146, -0.036], [0.32, 0.112, 0.166, -0.04], [0.4, 0.108, 0.182, -0.032], [0.455, 0.09, 0.182, -0.018], [0.49, 0.07, 0.14, -0.006], [0.515, 0.055, 0.085, 0.006], [0.53, 0.05, 0.06, 0.012]]
+const torso = () => tube(SPINE, '#fff', 'cloth', 28, 2.3)
+/** A point on the shirt, `off` metres out: height along the spine, and the angle from the chest (0) round to the back (pi). */
+const onShirt = (y: number, a: number, w: number, off: number): P3 => { const i = clamp(SPINE.findIndex((r) => r[0] >= y), 1, SPINE.length - 1), p = SPINE[i - 1], q = SPINE[i], t = (y - p[0]) / (q[0] - p[0]), [, d, h, x] = p.map((v, k) => v + (q[k] - v) * t), bend = (v: number) => Math.sign(v) * Math.abs(v) ** (2 / 2.3); return [x + bend(Math.cos(a)) * (d + off), y, w * bend(Math.sin(a)) * (h + off)] }
 const pelvis = () => join([tube([[-0.1, 0.075, 0.1, 0.02], [-0.06, 0.112, 0.15, 0.004], [0, 0.108, 0.15, -0.008], [0.05, 0.085, 0.125, -0.006], [0.07, 0.07, 0.11, -0.004]], '#fff', 'cloth', 18, 2.3)])
-const bag = () => join([blob([0.085, 0.215, 0.145], [-0.215, 0.26, 0], '#fff', 'cloth', 4.5, 18), blob([0.035, 0.1, 0.115], [-0.292, 0.17, 0], '#fff', 'cloth', 4.5, 14), bar([-0.25, 0.465, -0.03], [-0.25, 0.465, 0.03], 0.012, DARK, 'cloth', 6)])
-const straps = () => join([...[1, -1].map((w) => sheet([-0.022, 0.022].map((d) => ([[-0.14, 0.44], [-0.05, 0.5], [0.05, 0.475], [0.096, 0.4], [0.098, 0.3], [0.075, 0.2], [-0.03, 0.12], [-0.13, 0.09]] as [number, number][]).map(([x, y], i): P3 => [x, y, w * ((i > 4 ? 0.115 + (i - 4) * 0.018 : 0.115) + d)])), '#23272b', 'cloth')), sheet([[-0.329, 0.2, -0.1], [-0.329, 0.2, 0.1]].map(([x, y, z]) => [[x, y, z], [x, y + 0.022, z]] as P3[]), '#e6e9ea', 'lamp')])
+const bag = () => join([...[blob([0.085, 0.215, 0.145], [-0.196, 0.26, 0], '#fff', 'cloth', 4.5, 18), blob([0.035, 0.1, 0.115], [-0.273, 0.17, 0], '#fff', 'cloth', 4.5, 14)].map(leaned)])
+/** The bag leans with the upper back. */
+const leaned = (g: THREE.BufferGeometry) => g.translate(0.196, -0.26, 0).rotateZ(-0.13).translate(-0.196, 0.26, 0)
+const straps = () => {
+  const path: [number, number][] = [[0.38, 2.55], [0.45, 2.3], [0.49, 1.75], [0.485, 1.2], [0.44, 0.85], [0.37, 0.72], [0.29, 0.75], [0.22, 0.95], [0.17, 1.35], [0.14, 1.85], [0.13, 2.4]], n = 30
+  const on = (i: number) => { const f = (clamp(i, 0, n) / n) * (path.length - 1), k = Math.min(path.length - 2, Math.floor(f)); return [0, 1].map((j) => path[k][j] + (path[k + 1][j] - path[k][j]) * (f - k)) }
+  const ribbon = (w: number) => sheet([-0.019, 0, 0.019].map((side) => Array.from({ length: n + 1 }, (_, i) => { const [y, a] = on(i), [y0, a0] = on(i - 1), [y1, a1] = on(i + 1), dy = y1 - y0, da = (a1 - a0) * 0.13, l = Math.hypot(dy, da); return onShirt(y - (da / l) * side, a + ((dy / l) * side) / 0.13, w, 0.007) })), '#23272b', 'cloth')
+  const patch = leaned(sheet([[-0.31, 0.2, -0.1], [-0.31, 0.2, 0.1]].map(([x, y, z]) => [[x, y, z], [x, y + 0.022, z]] as P3[]), '#e6e9ea', 'lamp'))
+  return join([ribbon(1), ribbon(-1), patch])
+}
 /** Head, neck and face; the origin is the base of the neck. */
-const head = () => join([tube([[-0.05, 0.056, 0.06, -0.012], [0.03, 0.05, 0.052, 0.002], [0.09, 0.05, 0.05, 0.012]], '#fff', 'skin', 14),
+const head = () => join([tube([[-0.03, 0.044, 0.05, -0.008], [0.03, 0.05, 0.052, 0.002], [0.09, 0.05, 0.05, 0.012]], '#fff', 'skin', 14),
   tube([[0.05, 0.03, 0.028, 0.085], [0.062, 0.055, 0.044, 0.062], [0.095, 0.082, 0.06, 0.04], [0.14, 0.092, 0.069, 0.03], [0.185, 0.097, 0.074, 0.024], [0.23, 0.094, 0.072, 0.018], [0.265, 0.07, 0.054, 0.014], [0.28, 0.03, 0.025, 0.012]], '#fff', 'skin', 18, 2.2),
-  blob([0.02, 0.026, 0.013], [0.122, 0.136, 0], '#fff', 'skin', 2.2, 8), ...[1, -1].map((w) => blob([0.018, 0.03, 0.009], [0.012, 0.155, w * 0.076], '#fff', 'skin', 2.3, 8))])
+  blob([0.017, 0.025, 0.012], [0.119, 0.138, 0], '#fff', 'skin', 2.2, 8), ...[1, -1].map((w) => blob([0.018, 0.03, 0.009], [0.012, 0.155, w * 0.076], '#fff', 'skin', 2.3, 8))])
 const hair = () => tube([[0.085, 0.045, 0.052, -0.026], [0.12, 0.066, 0.068, -0.026], [0.18, 0.082, 0.0785, -0.012], [0.225, 0.088, 0.08, 0.0]], '#fff', 'cloth', 16, 2.2)
 /** Helmet straps, glasses. */
-const face = () => join([sheet([0.158, 0.176, 0.196].map((y) => Array.from({ length: 13 }, (_, i): P3 => { const a = ((i / 12) * 2 - 1) * 1.35; return [0.026 + Math.cos(a) * 0.1, y, Math.sin(a) * 0.081] })), '#22282d', 'glass'), ...[1, -1].flatMap((w) => [bar([0.03, 0.2, w * 0.081], [0.06, 0.07, w * 0.05], 0.0045, DARK, 'cloth', 4), bar([-0.045, 0.19, w * 0.077], [0.045, 0.1, w * 0.066], 0.0045, DARK, 'cloth', 4)]), bar([0.06, 0.07, -0.05], [0.06, 0.07, 0.05], 0.0045, DARK, 'cloth', 4)])
+const face = () => join([bar([0.114, 0.103, -0.02], [0.114, 0.103, 0.02], 0.0055, '#7d4038', 'skin', 6), sheet([0.164, 0.177, 0.19].map((y) => Array.from({ length: 13 }, (_, i): P3 => { const a = ((i / 12) * 2 - 1) * 1.15; return [0.026 + Math.cos(a) * 0.1, y, Math.sin(a) * 0.081] })), '#22282d', 'glass'), ...[1, -1].flatMap((w) => [bar([0.03, 0.2, w * 0.081], [0.06, 0.07, w * 0.05], 0.0045, DARK, 'cloth', 4), bar([-0.045, 0.19, w * 0.077], [0.045, 0.1, w * 0.066], 0.0045, DARK, 'cloth', 4)]), bar([0.06, 0.07, -0.05], [0.06, 0.07, 0.05], 0.0045, DARK, 'cloth', 4)])
 /** A point on the helmet: along from brow (0) to nape (1), across from -1 to 1. */
 const shell = (t: number, u: number, off = 0): P3 => { const a = -0.02 + t * (Math.PI + 0.3), b = u * 1.5, r = 1 + off, tall = 0.112 * (1 - 0.1 * Math.cos(a)); return [0.006 - 0.012 + Math.cos(a) * 0.146 * r * Math.cos(b * 0.35), 0.198 + Math.max(-0.028, Math.sin(a) * tall * Math.cos(b * 0.92)) * r, Math.sin(b) * 0.104 * r * (0.42 + 0.58 * Math.sqrt(Math.max(0, Math.sin(clamp(a, 0, Math.PI)))))] }
 const helmet = () => sheet(Array.from({ length: 19 }, (_, i) => Array.from({ length: 15 }, (_, k) => shell(i / 18, k / 7 - 1))), '#fff', 'paint')
 const vents = () => join([-0.62, -0.31, 0, 0.31, 0.62].flatMap((u) => ([[0.13, 0.33], [0.4, 0.58], [0.65, 0.8]] as const).map(([a, b]) => sheet(Array.from({ length: 6 }, (_, i) => [-1, 0, 1].map((k) => shell(a + ((b - a) * i) / 5, u * (1 - 0.15 * Math.abs(i - 2.5) / 2.5) + k * 0.055 * Math.sin(((i + 0.6) / 6.2) * Math.PI), 0.018))), '#17191b', 'plastic'))))
 // Limbs hang down from their joint.
 const thigh = () => tube([[0.03, 0.05, 0.05], [0, 0.078, 0.074], [-0.1, 0.082, 0.075, 0.006], [-0.24, 0.069, 0.063, 0.008], [-0.36, 0.055, 0.053, 0.004], [-0.44, 0.053, 0.05, 0.004], [-0.475, 0.035, 0.035, 0.002]], '#fff', 'skin', 14)
-const shorts = () => tube([[0.05, 0.055, 0.055], [0.01, 0.092, 0.086], [-0.1, 0.095, 0.087, 0.006], [-0.22, 0.086, 0.079, 0.008], [-0.3, 0.08, 0.075, 0.007]], '#fff', 'cloth', 16)
+const shorts = () => tube([[0.03, 0.05, 0.05], [0.0, 0.084, 0.078], [-0.1, 0.095, 0.087, 0.006], [-0.22, 0.086, 0.079, 0.008], [-0.3, 0.08, 0.075, 0.007]], '#fff', 'cloth', 16)
 const shin = () => tube([[0.02, 0.035, 0.035], [0, 0.05, 0.047, 0.003], [-0.07, 0.05, 0.046, -0.004], [-0.15, 0.056, 0.051, -0.016], [-0.24, 0.047, 0.043, -0.012], [-0.34, 0.034, 0.031, -0.002], [-0.42, 0.031, 0.028], [-0.45, 0.02, 0.02]], '#fff', 'skin', 14)
 /** Sock and shoe; the origin is the ankle, and the ball of the foot is over the pedal. */
-const shoe = () => { const sole: P3 = [0.052, -0.076, 0]; return join([tube([[0.075, 0.037, 0.034], [0.06, 0.039, 0.036], [0, 0.041, 0.037], [-0.03, 0.045, 0.036, 0.005]], '#e9e7e0', 'cloth', 12), blob([0.135, 0.032, 0.043], [0.052, -0.05, 0], '#30353b', 'cloth', 3.2, 14), blob([0.075, 0.042, 0.037], [0.0, -0.028, 0], '#30353b', 'cloth', 2.6, 12), blob([0.14, 0.013, 0.046], sole, '#eceae4', 'rubber', 4.5, 14)]) }
+const shoe = () => { const sole: P3 = [0.052, -0.076, 0]; return join([tube([[0.085, 0.045, 0.042], [0.06, 0.044, 0.041], [0, 0.042, 0.038], [-0.03, 0.045, 0.036, 0.005]], '#e9e7e0', 'cloth', 12), blob([0.135, 0.032, 0.043], [0.052, -0.05, 0], '#30353b', 'cloth', 3.2, 14), blob([0.075, 0.042, 0.037], [0.0, -0.028, 0], '#30353b', 'cloth', 2.6, 12), blob([0.14, 0.013, 0.046], sole, '#eceae4', 'rubber', 4.5, 14)]) }
 const sleeve = () => tube([[0.055, 0.03, 0.03], [0.035, 0.058, 0.055], [0, 0.064, 0.06], [-0.07, 0.056, 0.052], [-0.15, 0.052, 0.049], [-0.215, 0.053, 0.05]], '#fff', 'cloth', 14)
 const arm = () => tube([[0, 0.045, 0.042], [-0.12, 0.042, 0.04], [-0.24, 0.036, 0.035], [-0.29, 0.036, 0.034], [-0.315, 0.022, 0.022]], '#fff', 'skin', 12)
 const forearm = () => tube([[0.015, 0.026, 0.026], [0, 0.036, 0.035], [-0.06, 0.04, 0.036], [-0.15, 0.032, 0.029], [-0.235, 0.024, 0.027], [-0.275, 0.022, 0.026]], '#fff', 'skin', 12)
@@ -86,7 +97,7 @@ const PARTS: Record<string, { make: () => THREE.BufferGeometry; tint: Tint; each
   shorts: { make: shorts, tint: 'shorts', each: 2, body: true }, thigh: { make: thigh, tint: 'legs', each: 2, body: true }, shin: { make: shin, tint: 'legs', each: 2, body: true }, shoe: { make: shoe, tint: null, each: 2, body: true },
   sleeve: { make: sleeve, tint: 'shirt', each: 2, body: true }, arm: { make: arm, tint: 'skin', each: 2, body: true }, forearm: { make: forearm, tint: 'skin', each: 2 }, hand: { make: hand, tint: null, each: 2 },
 }
-export const PART_NAMES = Object.keys(PARTS)
+export const PART_COUNTS = Object.fromEntries(Object.entries(PARTS).map(([name, p]) => [name, p.each ?? 1]))
 
 // ---------- The pose
 const V = (p: P3) => new THREE.Vector3(...p), Y = new THREE.Vector3(), X = new THREE.Vector3(), Z = new THREE.Vector3(), SIDEWAYS = new THREE.Vector3(0, 0, 1), ONE = new THREE.Vector3(1, 1, 1)
@@ -141,8 +152,9 @@ export function pose(p: Posture, put: (part: string, m: THREE.Matrix4) => void =
 
 // ---------- Drawing
 let shapes: Map<string, THREE.BufferGeometry> | null = null
-const parts = () => (shapes ??= new Map(PART_NAMES.map((n) => [n, PARTS[n].make()])))
+const parts = () => (shapes ??= new Map(Object.entries(PARTS).map(([n, p]) => [n, p.make()])))
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0), W = new THREE.Matrix4(), C = new THREE.Color()
+const known = new Map<string, THREE.Color>(), colourOf = (c: string) => { let k = known.get(c); if (!k) known.set(c, (k = new THREE.Color(c))); return k }
 export class Cyclists {
   readonly group = new THREE.Group()
   private meshes = new Map<string, { mesh: THREE.InstancedMesh; used: number }>()
@@ -159,10 +171,21 @@ export class Cyclists {
   add(place: THREE.Matrix4, posture: Posture, outfit: Outfit, eyes = false) {
     if (this.meshes.get('frame')!.used >= this.max) return
     pose(posture, (name, local) => {
-      const { tint, body } = PARTS[name], slot = this.meshes.get(name)!, gone = (eyes && body) || (name === 'battery' && !outfit.motor) || ((name === 'bag' || name === 'straps') && !outfit.pack)
+      const { tint, body } = PARTS[name], slot = this.meshes.get(name)!, gone = (eyes && body) || (name === 'battery' && !outfit.motor) || ((name === 'bag' || name === 'straps') && !outfit.pack) || (name === 'shorts' && outfit.legs === outfit.shorts)
       slot.mesh.setMatrixAt(slot.used, gone ? HIDDEN : W.multiplyMatrices(place, local))
-      slot.mesh.setColorAt(slot.used++, C.set((tint && outfit[tint]) || '#fff'))
+      slot.mesh.setColorAt(slot.used++, colourOf((tint && outfit[tint]) || '#fff'))
     })
   }
   end() { for (const { mesh, used } of this.meshes.values()) { mesh.count = used; mesh.visible = used > 0; if (used) { mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor!.needsUpdate = true } } }
+}
+
+/** Someone on a bike far away, in two pieces: the shirt, which takes a colour, and the rest. A few hundred triangles, and it does not pedal. */
+export function farCyclist(): { shirt: THREE.BufferGeometry; rest: THREE.BufferGeometry } {
+  const b = pose({ crank: 0.6, roll: 0, steer: 0, down: 0, look: 0 }), p = (v: THREE.Vector3): P3 => [v.x, v.y, v.z], line = (x: THREE.Vector3, y: THREE.Vector3, r: number, colour: string) => bar(p(x), p(y), r, colour, 'cloth', 5)
+  const rest = [REAR, FRONT].map((a) => hollow(0.32, 0.024, '#1c1d1f', 'rubber', 14, 3).translate(...a)), two = [0, 1]
+  for (const [a, c] of [[HUB, [0.38, 0.8, 0]], [[-0.21, 0.83, 0], [0.36, 0.86, 0]], [HUB, [-0.25, 0.97, 0]], [HUB, REAR], [REAR, [-0.21, 0.82, 0]], [[0.34, 1.02, 0], FRONT], [[0.335, 1.05, -0.3], [0.335, 1.05, 0.3]]] as [P3, P3][]) rest.push(bar(a, c, 0.018, '#33373c', 'paint', 4))
+  for (const k of two) rest.push(line(b.hips[k], b.knees[k], 0.072, '#39414f'), line(b.knees[k], b.ankles[k], 0.045, '#8f6a50'), line(b.elbows[k], b.wrists[k], 0.034, '#8f6a50'), blob([0.13, 0.04, 0.045], [b.ankles[k].x + 0.05, b.ankles[k].y - 0.05, b.ankles[k].z], '#30353b', 'cloth', 3, 6))
+  const neck: P3 = [0.03, 1.56, 0]
+  rest.push(blob([0.085, 0.13, 0.07], [neck[0] + 0.03, neck[1] + 0.13, 0], '#a87d5e', 'skin', 2.2, 8), blob([0.145, 0.08, 0.1], [neck[0], neck[1] + 0.24, 0], '#e6e4dc', 'paint', 2.2, 8), blob([0.12, 0.09, 0.16], [-0.245, 1.07, 0], '#39414f', 'cloth', 2.4, 8), blob([0.012, 0.03, 0.02], [-0.29, 0.885, 0], '#ff3a2a', 'lamp', 3, 5))
+  return { shirt: join([bar([-0.22, 1.08, 0], [0.0, 1.5, 0], 0.145, '#fff', 'cloth', 8), blob([0.12, 0.1, 0.2], [-0.01, 1.48, 0], '#fff', 'cloth', 2.4, 8), ...two.map((k) => line(b.shoulders[k], b.elbows[k], 0.052, '#fff'))]), rest: join(rest) }
 }

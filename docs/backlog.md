@@ -23,6 +23,7 @@ Ordered. The `game-director` agent moves items into a cycle.
 19. The map legend covers part of the route at 1280 by 720; layout below 800 px wide, and a message when a download stalls
 20. Electron app and smart trainers (HW-1)
 21. A second city (CITY-3)
+22. Movers leftovers: Matt's verdict on the new rider and cars in motion; choosing your own rider; dark vans that are hard to make out; a plain face; posing cyclists without making objects every frame; frame times at heavy traffic and in a visible window
 
 ## Answered by the user, 2026-12-26
 

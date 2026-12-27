@@ -50,7 +50,7 @@ const SPECS: Spec[] = [
   { // bus
     L: 5.94, W: 1.25, sill: 0.34, corner: 0.09, axles: [-3.1, 3.55], r: 0.48, arch: 0.58, kind: 'bus',
     top: [[-5.94, 1.22], [5.94, 1.22]],
-    cabin: { a0: 5.87, a1: 5.76, b1: -5.84, b0: -5.89, roof: 3.05, lean: 0.965, drop: 0 }, panes: [[0.012, 0.09], [0.1, 0.215], [0.225, 0.34], [0.35, 0.465], [0.475, 0.59], [0.6, 0.715], [0.725, 0.84], [0.85, 0.955]], sash: [0.05, 0.74], rear: [0.8, 0.2, 0.7],
+    cabin: { a0: 5.87, a1: 5.76, b1: -5.84, b0: -5.89, roof: 3.05, lean: 0.965, drop: 0 }, panes: [[0.019, 0.112], [0.122, 0.232], [0.242, 0.349], [0.359, 0.452], [0.462, 0.57], [0.58, 0.69], [0.7, 0.82], [0.83, 0.955]], sash: [0.05, 0.74], rear: [0.8, 0.2, 0.7],
     doors: [], head: [0.72, 1.12, 0.66, 0.84], tail: [0.86, 1.17, 0.92, 1.14], signal: [0.86, 1.17, 0.5, 0.62], rearSignal: [0.86, 1.17, 0.74, 0.9], mirror: 5.7,
   },
 ]
@@ -83,8 +83,10 @@ function build(s: Spec, fine: boolean) {
   const top = (x: number) => [-0.09, -0.045, 0, 0.045, 0.09].reduce((t, d) => t + between(s.top, clamp(x + d, -L, L)), 0) / 5
   const plan = (x: number) => { const u = Math.abs(x) / L, e = clamp((u - (1 - 0.36 / L)) / (0.36 / L), 0, 1); return W * (1 - 0.03 * u * u - s.corner * e ** 2.3) }
   const out = (f: number) => { for (let i = 1; i < 9; i++) if (f <= SIDE[i][1]) return between([[SIDE[i - 1][1], SIDE[i - 1][0]], [SIDE[i][1], SIDE[i][0]]], f); return f > 1 ? 0 : 0.84 }
+  /** How far the ends lean in at the top. Hardly at all where the glasshouse stands right above them. */
+  const lip = (x: number) => (s.kind === 'bus' || (x < 0 && c.b0 < -L + 0.2) ? 0.03 : 0.14)
   /** Bumpers stand out furthest a third of the way up; above and below, the ends draw back. */
-  const tuck = (x: number, f: number) => { const e = clamp((Math.abs(x) - L * 0.8) / (L * 0.2), 0, 1) ** 2; return x - Math.sign(x) * e * 0.14 * (f - 0.33) ** 2 / 0.45 }
+  const tuck = (x: number, f: number) => { const e = clamp((Math.abs(x) - L * 0.8) / (L * 0.2), 0, 1) ** 2; return x - Math.sign(x) * e * lip(x) * (f - 0.33) ** 2 / 0.45 }
   const height = (x: number, y: number) => (y - sill) / (top(x) - sill)
   const archTop = (x: number) => Math.max(sill, ...s.axles.map((a) => (Math.abs(x - a) < s.arch ? s.r + Math.sqrt(s.arch ** 2 - (x - a) ** 2) : 0)))
   /** A point on the side of the body, `off` metres proud of it. */
@@ -98,7 +100,7 @@ function build(s: Spec, fine: boolean) {
     return [tuck(e * a, height(e * a, y)) + e * off, y, z + Math.sign(z) * off * 0.6]
   }
   const patchSide = (x0: number, x1: number, y0: number, y1: number, way: number, off: number, colour: string, stuff: Stuff, cuts = 1) => sheet(spread(0, 1, n(8, 2)).map((t) => spread(x0, x1, cuts).map((x) => side(x, y0 + (y1 - y0) * t, way, off))), colour, stuff)
-  const patchEnd = (e: number, z0: number, z1: number, y0: number, y1: number, off: number, colour: string, stuff: Stuff, cuts = n(10, 2)) => sheet(spread(y0, y1, n(6, 1)).map((y) => spread(z0, z1, cuts).map((z) => end(e, z, y, off))), colour, stuff)
+  const patchEnd = (e: number, z0: number, z1: number, y0: number, y1: number, off: number, colour: string, stuff: Stuff, cuts = n(12, 5)) => sheet(spread(y0, y1, n(6, 2)).map((y) => spread(0, 1, cuts).map((t) => end(e, z0 + (z1 - z0) * (Math.abs(z1) > W * 0.8 ? Math.sin((t * Math.PI) / 2) : t), y, off))), colour, stuff) // closer together towards the corner, where the skin turns away
   const pair = (e: number, [z0, z1, y0, y1]: Box, off: number, colour: string, stuff: Stuff) => [1, -1].map((w) => patchEnd(e, w * z0, w * z1, y0, y1, off, colour, stuff))
 
   // The skin. Stations crowd together at the ends and round the wheel arches, where the shape changes fastest.
@@ -114,29 +116,31 @@ function build(s: Spec, fine: boolean) {
   const wall = (t: number, h: number, way: number, off: number): P3 => { const x0 = foot(t), w = wide(x0) + (roofWide(t) - wide(x0)) * h + 0.022 * Math.sin(Math.PI * h); return [x0 + (rim(t) - x0) * h, top(x0) - 0.012 + (roofAt(t) - top(x0) + 0.012) * h, way * (w + off)] }
   /** The windscreen (end 1) and rear window (end -1), bowed outwards. u runs across from -1 to 1. */
   const screen = (e: number, u: number, h: number, off: number): P3 => { const p = wall(e === 1 ? 0 : 1, h, 1, 0), bow = (1 - u * u) * (s.kind === 'bus' ? 0.045 : s.kind === 'van' && e === -1 ? 0.02 : 0.13 - 0.07 * h); return [p[0] + e * (bow + off), p[1] + (1 - u * u) * 0.035 * h + off * 0.5, p[2] * u] }
-  const pane = (t0: number, t1: number, h0: number, h1: number, way: number, off: number, colour: string, stuff: Stuff) => sheet(spread(h0, h1, n(4, 1)).map((h) => spread(t0, t1, n(3, 1)).map((t) => wall(t, h, way, off))), colour, stuff)
+  const pane = (t0: number, t1: number, h0: number, h1: number, way: number, off: number, colour: string, stuff: Stuff) => sheet(spread(h0, h1, n(4, 1)).map((h) => spread(t0, t1, Math.ceil((t1 - t0) * n(24, 6))).map((t) => wall(t, h, way, off))), colour, stuff)
   const glaze = (e: number, u: number, h0: number, h1: number, off: number, colour: string, stuff: Stuff) => sheet(spread(h0, h1, n(4, 1)).map((h) => spread(-u, u, n(10, 4)).map((v) => screen(e, v, h, off))), colour, stuff)
   for (const w of [1, -1]) {
-    body.push(sheet(spread(0, 1, n(5, 2)).map((h) => spread(0, 1, n(12, 3)).map((t) => wall(t, h, w, 0))), PAINT, 'paint'))
+    body.push(sheet(spread(0, 1, n(5, 2)).map((h) => spread(0, 1, n(24, 6)).map((t) => wall(t, h, w, 0))), PAINT, 'paint'))
     const first = s.panes[0][0], last = s.panes[s.panes.length - 1][1]
     if (fine) rest.push(pane(first - 0.012, last + 0.012, s.sash[0] - 0.03, s.sash[1] + 0.03, w, 0.004, TRIM, 'plastic'))
     for (const [t0, t1] of s.panes) rest.push(pane(t0, t1, s.sash[0], s.sash[1], w, n(0.008, 0.02), GLASS, 'glass'))
   }
-  for (const e of [1, -1]) body.push(sheet(spread(0, 1, n(4, 1)).map((h) => spread(-1, 1, n(10, 4)).map((u) => screen(e, u, h, 0))), PAINT, 'paint'))
+  for (const e of [1, -1]) body.push(sheet(spread(0, 1, n(5, 2)).map((h) => spread(-1, 1, n(10, 4)).map((u) => screen(e, u, h, 0))), PAINT, 'paint'))
   const wind = s.kind === 'bus' ? 0.7 : 0.93
   if (fine) rest.push(glaze(1, 0.95, 0.03, wind + 0.03, 0.005, TRIM, 'plastic'), glaze(-1, s.rear[0] + 0.04, s.rear[1] - 0.03, s.rear[2] + 0.03, 0.005, TRIM, 'plastic'))
   rest.push(glaze(1, 0.92, 0.06, wind, n(0.011, 0.02), GLASS, 'glass'), glaze(-1, s.rear[0], s.rear[1], s.rear[2], n(0.011, 0.02), GLASS, 'glass'))
-  body.push(sheet(spread(0, 1, n(10, 3)).map((t) => spread(-1, 1, n(10, 4)).map((u): P3 => { const bow = (1 - u * u) * (s.kind === 'bus' ? 0.045 : 0.06); return [rim(t) + bow * (s.kind === 'van' ? 1 - 1.333 * t : 1 - 2 * t), roofAt(t) + (1 - u * u) * 0.035, u * roofWide(t)] })), PAINT, 'paint'))
+  body.push(sheet(spread(0, 1, n(24, 6)).map((t) => spread(-1, 1, n(10, 4)).map((u): P3 => { const bow = (1 - u * u) * (s.kind === 'bus' ? 0.045 : 0.06); return [rim(t) + bow * (s.kind === 'van' ? 1 - 1.333 * t : 1 - 2 * t), roofAt(t) + (1 - u * u) * 0.035, u * roofWide(t)] })), PAINT, 'paint'))
 
   // Lamps, plates and grilles.
-  rest.push(...pair(1, s.head, 0.008, LENS, 'lamp'), ...pair(-1, s.tail, n(0.012, 0.02), RED, 'lamp'))
+  rest.push(...pair(1, s.head, 0.008, fine ? '#262c31' : LENS, 'lamp'), ...pair(-1, s.tail, n(0.012, 0.02), RED, 'lamp'))
   const cars = s.kind !== 'bus', chin = sill + (s.kind === 'car' ? 0.03 : 0.05)
   rest.push(patchEnd(1, -W * 0.62, W * 0.62, chin, chin + (cars ? 0.13 : 0.1), 0.006, TRIM, 'plastic'), patchEnd(-1, -W * 0.62, W * 0.62, chin, chin + 0.13, 0.006, TRIM, 'plastic'))
   if (cars) rest.push(patchEnd(1, -s.head[0] * 0.92, s.head[0] * 0.92, s.head[2] - 0.05, s.head[3] - 0.035, 0.007, TRIM, 'plastic'))
   rest.push(patchEnd(-1, -0.155, 0.155, s.rearSignal[2] - 0.1, s.rearSignal[2] + 0.05, 0.02, '#e9e7df', 'plastic', 1))
   if (fine) {
     rest.push(patchEnd(1, -0.155, 0.155, chin + 0.09, chin + 0.24, 0.022, '#e9e7df', 'plastic', 1), ...pair(1, s.signal, 0.007, '#c9b9a0', 'lamp'), ...pair(-1, s.rearSignal, 0.007, '#a5672f', 'lamp'))
-    const [z0, z1, y0, y1] = s.head, mid = (y0 + y1) / 2 // a dark inside to the headlamps, with two bright units
+    const [z0, z1, y0, y1] = s.head, mid = (y0 + y1) / 2, unit = z0 + (z1 - z0) * 0.42 // a dark lens with one bright unit under a thin strip
+    for (const w of [1, -1]) rest.push(patchEnd(1, w * (z0 + 0.015), w * (z1 - 0.02), y1 - 0.028, y1 - 0.012, 0.013, '#f4f7f8', 'lamp'), patchEnd(1, w * (unit - 0.04), w * (unit + 0.04), mid - 0.04, mid + 0.018, 0.013, '#c3ccd1', 'metal', 3))
+    if (s.kind === 'van') rest.push(patchEnd(-1, -0.006, 0.006, sill + 0.17, 1.17, 0.006, TRIM, 'plastic', 1), sheet(spread(0, 0.95, 6).map((h) => [-0.007, 0.007].map((u) => screen(-1, u, h, 0.016))), TRIM, 'plastic')) // two doors at the back
     for (const w of [1, -1]) { rest.push(patchEnd(1, w * (z0 + 0.02), w * (z1 - 0.03), y0 + 0.02, y1 - 0.025, 0.011, '#3a4148', 'glass')); for (const k of [0.3, 0.64]) { const z = z0 + (z1 - z0) * k; rest.push(patchEnd(1, w * (z - 0.035), w * (z + 0.035), mid - 0.035, mid + 0.03, 0.015, '#ffffff', 'lamp', 2)) } }
     for (const w of [1, -1]) {
       for (const x of s.doors) rest.push(patchSide(x - 0.005, x + 0.005, Math.max(archTop(x), sill) + 0.07, top(x) - 0.03, w, 0.004, TRIM, 'plastic'))
@@ -148,16 +152,16 @@ function build(s: Spec, fine: boolean) {
   }
   if (s.kind === 'bus') {
     for (const w of [1, -1]) {
-      for (const [a, b] of [[-L + 0.4, s.axles[0] - s.arch - 0.04], [s.axles[0] + s.arch + 0.04, s.axles[1] - s.arch - 0.04], [s.axles[1] + s.arch + 0.04, L - 0.4]]) rest.push(patchSide(a, b, 0.42, 1.0, w, n(0.005, 0.015), '#a8362e', 'paint', 2))
-      rest.push(patchSide(-L + 0.4, L - 0.4, 1.1, 1.16, w, n(0.005, 0.015), '#d9a03a', 'paint', 2))
+      for (const [a, b] of [[-L + 0.4, s.axles[0] - s.arch - 0.04], [s.axles[0] + s.arch + 0.04, s.axles[1] - s.arch - 0.04], [s.axles[1] + s.arch + 0.04, L - 0.4]]) rest.push(patchSide(a, b, 0.42, 1.0, w, n(0.005, 0.015), '#a8362e', 'paint', n(14, 6)))
+      rest.push(patchSide(-L + 0.4, L - 0.4, 1.1, 1.16, w, n(0.005, 0.015), '#4a4f55', 'paint', n(24, 10)))
     }
     rest.push(glaze(1, 0.8, 0.79, 0.93, 0.02, '#14171a', 'glass')) // where the destination would be: left blank, as no route is on record
-    for (const x of [4.55, 0.55]) { rest.push(patchSide(x, x + 1.1, 0.4, 1.2, 1, 0.02, GLASS, 'glass')); if (fine) rest.push(patchSide(x + 0.535, x + 0.565, 0.4, 1.2, 1, 0.026, TRIM, 'plastic')) } // doors on the kerb side
+    for (const x of [4.55, 0.55]) { rest.push(patchSide(x, x + 1.1, 0.4, 1.17, 1, 0.022, GLASS, 'glass', 4), pane((c.a0 - x - 1.1) / (c.a0 - c.b0), (c.a0 - x) / (c.a0 - c.b0), 0, s.sash[0] + 0.02, 1, 0.024, GLASS, 'glass')); if (fine) rest.push(patchSide(x + 0.535, x + 0.565, 0.4, 1.2, 1, 0.026, TRIM, 'plastic')) } // doors on the kerb side
     body.push(blob([1.1, 0.13, 0.75], [-2.6, c.roof + 0.09, 0], '#d8d7d2', 'plastic', 5))
   }
-  // Mirrors are the one thing that reaches past the box the simulation uses, by about 8 cm, as real ones do.
+  // Mirrors are the one thing that reaches past the box the simulation uses, by less than 5 cm: real ones reach further, but here a bike could ride through them.
   if (fine) for (const w of [1, -1]) {
-    const y = top(s.mirror) + (s.kind === 'bus' ? 0.9 : s.kind === 'van' ? 0.2 : 0.085), z = w * (W + (s.kind === 'bus' ? 0.0 : -0.005)), big = s.kind === 'van' || s.kind === 'bus' ? 0.15 : 0.065
+    const y = top(s.mirror) + (s.kind === 'bus' ? 0.9 : s.kind === 'van' ? 0.2 : 0.085), z = w * (W + (s.kind === 'bus' ? -0.02 : -0.055)), big = s.kind === 'van' || s.kind === 'bus' ? 0.15 : 0.065
     body.push(blob([0.05, big, 0.085], [s.mirror, y, z], s.kind === 'bus' ? TRIM : PAINT, 'paint', 3, 10)); rest.push(blob([0.012, big * 0.8, 0.07], [s.mirror - 0.043, y, z], '#8fa3b0', 'metal', 5, 8), bar([s.mirror, y - 0.02, z - w * 0.16], [s.mirror, y - 0.02, z], 0.018, TRIM, 'plastic', 5))
   }
   // Underneath: dark, so daylight never shows through the arches.
@@ -168,8 +172,10 @@ function build(s: Spec, fine: boolean) {
   }
   const lit = (e: number, box: Box, w: number) => patchEnd(e, w * box[0], w * box[1], box[2], box[3], 0.024, '#ffffff', 'lamp')
   const high = s.kind === 'bus' ? [0.8, 0.86] : s.kind === 'van' ? [0.9, 0.95] : [0.91, 0.97]
+  /** The glow of an indicator spreads past its lens, so it can be read from a distance: a hand's height and a foot across. */
+  const glow = (e: number, [, z1, y0, y1]: Box, w: number) => { const mid = (y0 + y1) / 2, far = Math.min(z1, W * 0.9); return patchEnd(e, w * (far - 0.33), w * far, mid - 0.08, mid + 0.08, 0.03, '#ffffff', 'lamp') }
   const brake = [lit(-1, s.tail, 1), lit(-1, s.tail, -1), glaze(-1, s.kind === 'bus' ? 0.2 : 0.28, high[0], high[1], 0.03, '#ffffff', 'lamp')]
-  const signal = (w: number) => [lit(1, s.signal, w), lit(-1, s.rearSignal, w), patchSide(s.axles[1] - s.arch - 0.22, s.axles[1] - s.arch - 0.08, top(0) * 0.78, top(0) * 0.78 + 0.05, w, 0.012, '#ffffff', 'lamp')]
+  const signal = (w: number) => [glow(1, s.signal, w), glow(-1, s.rearSignal, w), patchSide(s.axles[1] - s.arch - 0.22, s.axles[1] - s.arch - 0.08, top(0) * 0.78, top(0) * 0.78 + 0.05, w, 0.012, '#ffffff', 'lamp')]
   return { body: join(body), rest: join(rest), lamps: () => ({ brake: join(brake), left: join(signal(-1)), right: join(signal(1)) }) }
 }
 
