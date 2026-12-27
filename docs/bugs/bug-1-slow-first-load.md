@@ -1,6 +1,6 @@
 # BUG-1: The first loading screen is far too slow
 
-Status: open, reported by Matt, the player, 2026-12-26. Severity: high. **Matt's verdict: far too slow, and unacceptable.** **Partly better since the city loads in tiles ([larger map](../cycles/cycle-2-larger-map.md)): first pedal 4.5 s, from 6.1; longest block 0.6 s, from 1.8. Not fixed: the targets below are not met.** Timed again on 2026-12-27, title screen and Saskatoon included: see "Measured again" below. The lasting fix is [FRQ-18](../frq/frq-18-instant-start.md). The sections between describe the state before the city loaded in tiles.
+Status: open, reported by Matt, the player, 2026-12-26. Severity: high. **Matt's verdict: far too slow, and unacceptable.** **Partly better since the city loads in tiles ([larger map](../cycles/cycle-2-larger-map.md)): first pedal 4.5 s, from 6.1; longest block 0.6 s, from 1.8. Not fixed: the targets below are not met.** Timed again on 2026-12-27, title screen and Saskatoon included: see "Measured again" below. The lasting fix is [FRQ-25](../frq/frq-25-instant-start.md). The sections between describe the state before the city loaded in tiles.
 
 ## What happens
 
@@ -45,7 +45,7 @@ The second wait comes from `begin` in `src/app/game.ts`: it runs `settle` again 
 
 ## Measured again, 2026-12-27
 
-Commit `de14df6`, the same machine and line, still busy (load 6 to 36 over two sittings). Three runs each time, by `node scripts/probes/first-visit.ts`. From [research 8, finding 7](../research/08-performance-investigation.md#7-the-start).
+Commit `de14df6`, the same machine and line, still busy (load 6 to 36 over two sittings). Three runs each time, by `node scripts/probes/first-visit.ts`. From [research 9, finding 7](../research/09-performance-investigation.md#7-the-start).
 
 | Seconds | San Francisco | Saskatoon | Target below |
 |---|--:|--:|--:|
@@ -95,4 +95,4 @@ Suggestions, not tried:
 
 ## Not tested
 
-A quiet computer, a base laptop, a visible window, WebGL 2, Safari, Firefox and a real network. A second visit was timed on 2026-12-27, on a local server that sends no caching rules; a real host may differ ([CHORE-20](../chores/chore-20-choose-a-host.md)).
+A quiet computer, a base laptop, a visible window, WebGL 2, Safari, Firefox and a real network. A second visit was timed on 2026-12-27, on a local server that sends no caching rules; a real host may differ ([CHORE-21](../chores/chore-21-choose-a-host.md)).

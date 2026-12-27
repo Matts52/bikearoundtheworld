@@ -2,7 +2,7 @@
 
 Work nobody plays: reading a licence or a law, a tool, a test fixture, a document, a letter. A chore has an owner and an end, and leaves something behind that the next person can check. What the player would notice is a [feature request](../frq/README.md). What the game does wrong is a [bug](../bugs/README.md).
 
-Started 2026-12-27 for [the Baku lifecycle](../cycles/baku-lifecycle.md), which the first twelve below belong to. CHORE-13 to CHORE-20, in the second table, belong to [FRQ-17](../frq/frq-17-world-class-speed.md), world-class speed.
+Started 2026-12-27 for [the Baku lifecycle](../cycles/baku-lifecycle.md), which CHORE-1 to CHORE-12 belong to. CHORE-13 comes from the [design and feel critique](../critiques/cycle-3-design-and-feel.md). CHORE-14 to CHORE-21, in the second table, belong to [FRQ-24](../frq/frq-24-world-class-speed.md), world-class speed.
 
 | ID | Chore | Stage | Owner | Status |
 |---|---|---|---|---|
@@ -18,19 +18,20 @@ Started 2026-12-27 for [the Baku lifecycle](../cycles/baku-lifecycle.md), which 
 | [CHORE-10](chore-10-errors-back-to-the-map.md) | Send map errors back to OpenStreetMap | D | Listed by the `fidelity-auditor` agent, sent by Matt | open |
 | [CHORE-11](chore-11-city-researcher-agent.md) | A researcher for a city's own sources | 0 | The main session | open, a suggestion |
 | [CHORE-12](chore-12-release-checklist.md) | The release checklist for a new city | D | `release-critic` agent | open |
+| [CHORE-13](chore-13-checks-for-design.md) | Checks for what the design audit found by eye | Not Baku | `qa-engineer` agent | open |
 
-Measuring and hosting for world-class speed. From the [performance investigation](../research/08-performance-investigation.md): two of the six budgets in [the quality PRD](../prd/02-quality.md) have no command at all, and the two frame budgets are read without the graphics card. CHORE-13 to CHORE-16 come first, since every fix needs a before and an after. A chore that adds a command also adds it to `CLAUDE.md` and the `perf-check` skill, and deletes the probe it replaces from [`scripts/probes`](../../scripts/probes/README.md).
+Measuring and hosting for world-class speed. From the [performance investigation](../research/09-performance-investigation.md): two of the six budgets in [the quality PRD](../prd/02-quality.md) have no command at all, and the two frame budgets are read without the graphics card. CHORE-14 to CHORE-17 come first, since every fix needs a before and an after. A chore that adds a command also adds it to `CLAUDE.md` and the `perf-check` skill, and deletes the probe it replaces from [`scripts/probes`](../../scripts/probes/README.md).
 
-| ID | Chore | Wave of FRQ-17 | Owner | Needed before | Status |
+| ID | Chore | Wave of FRQ-24 | Owner | Needed before | Status |
 |---|---|---|---|---|---|
-| [CHORE-13](chore-13-time-the-graphics-card.md) | Time the graphics card, and a sharp screen | 0 | `performance-engineer` agent | FRQ-19, FRQ-20, FRQ-24, RQ-4, RQ-5 | open |
-| [CHORE-14](chore-14-measure-the-start-the-player-gets.md) | Measure the start the player gets | 0 | `performance-engineer` agent | BUG-1, FRQ-18 | open |
-| [CHORE-15](chore-15-a-memory-command.md) | A memory command | 0 | `performance-engineer` agent | BUG-8, BUG-10, BUG-12 | open |
-| [CHORE-16](chore-16-a-simulation-benchmark.md) | A simulation benchmark | 0 | `traffic-engineer` agent | BUG-14 | open |
-| [CHORE-17](chore-17-a-gate-on-counts.md) | A gate on counts: draw calls, triangles, bytes | 3 | `performance-engineer` agent | Everything after the first fixes | open |
-| [CHORE-18](chore-18-name-the-machines.md) | Name the machines, and a quiet baseline | 0 | `performance-engineer` agent, with Matt | Agreeing the budgets in FRQ-17 | open |
-| [CHORE-19](chore-19-frame-parts-without-wrapping.md) | Frame parts without wrapping | 0 | `gameplay-engineer` agent | CHORE-17 | open |
-| [CHORE-20](chore-20-choose-a-host.md) | Choose a host | 3 | `architect` agent | FRQ-18 part D, FRQ-22 | open |
+| [CHORE-14](chore-14-time-the-graphics-card.md) | Time the graphics card, and a sharp screen | 0 | `performance-engineer` agent | FRQ-26, FRQ-27, FRQ-31, RQ-4, RQ-5 | open |
+| [CHORE-15](chore-15-measure-the-start-the-player-gets.md) | Measure the start the player gets | 0 | `performance-engineer` agent | BUG-1, FRQ-25 | open |
+| [CHORE-16](chore-16-a-memory-command.md) | A memory command | 0 | `performance-engineer` agent | BUG-17, BUG-19, BUG-21 | open |
+| [CHORE-17](chore-17-a-simulation-benchmark.md) | A simulation benchmark | 0 | `traffic-engineer` agent | BUG-23 | open |
+| [CHORE-18](chore-18-a-gate-on-counts.md) | A gate on counts: draw calls, triangles, bytes | 3 | `performance-engineer` agent | Everything after the first fixes | open |
+| [CHORE-19](chore-19-name-the-machines.md) | Name the machines, and a quiet baseline | 0 | `performance-engineer` agent, with Matt | Agreeing the budgets in FRQ-24 | open |
+| [CHORE-20](chore-20-frame-parts-without-wrapping.md) | Frame parts without wrapping | 0 | `gameplay-engineer` agent | CHORE-18 | open |
+| [CHORE-21](chore-21-choose-a-host.md) | Choose a host | 3 | `architect` agent | FRQ-25 part D, FRQ-29 | open |
 
 ## Life of a chore
 

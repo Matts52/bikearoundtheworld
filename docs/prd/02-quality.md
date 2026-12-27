@@ -17,7 +17,7 @@ Reference machine: a base Apple silicon laptop at 1920x1080. Record the exact mo
 
 WebGL 2 fallback: 30 frames a second is enough.
 
-Stricter budgets, and budgets for things this table leaves out (the title screen, a single slow frame, draw calls, garbage, memory on the graphics card), are proposed in [FRQ-17](../frq/frq-17-world-class-speed.md). **They are not agreed, and this table stands until they are.** No reference machine has been named or measured yet: [CHORE-18](../chores/chore-18-name-the-machines.md).
+Stricter budgets, and budgets for things this table leaves out (the title screen, a single slow frame, draw calls, garbage, memory on the graphics card), are proposed in [FRQ-24](../frq/frq-24-world-class-speed.md). **They are not agreed, and this table stands until they are.** No reference machine has been named or measured yet: [CHORE-19](../chores/chore-19-name-the-machines.md).
 
 ## Reliability
 

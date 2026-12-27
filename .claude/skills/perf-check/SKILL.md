@@ -20,7 +20,7 @@ Run `npm run build` first. Results go to `artifacts/perf/`.
 
 `npm run perf:tiles` covers loading and memory: it crosses the map at 45 m/s so tiles arrive faster than in play, then pans the whole map. `--for 30`, `--webgl` and `--window` change one thing. `framesHeldForTiles` should be 0.
 
-**What these commands cannot see** (`docs/research/08-performance-investigation.md`, finding 9; `docs/chores/README.md` has the fixes):
+**What these commands cannot see** (`docs/research/09-performance-investigation.md`, finding 9; `docs/chores/README.md` has the fixes):
 
 - **The graphics card.** With the limit off, the time between frames stayed within 0.4 ms of `script` when the picture had four times the dots. Read `median` as script time; say "graphics card not measured".
 - **A sharp screen.** Every command draws one dot per pixel; a MacBook's screen has two.
