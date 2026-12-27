@@ -34,4 +34,4 @@ Scout > Ride > Notice > Refine > Take it outside. Reasons are in [the product re
 - Say "lower stress", never "safe".
 - Never reward dangerous riding. Collisions teach; no gore.
 - Unknown is shown as unknown.
-- Not in scope: multiplayer, racing, photoreal facades, live traffic, turn-by-turn use while riding outside.
+- Not in scope: multiplayer, racing, photoreal facades, live traffic, turn-by-turn use while riding outside. (A change to "photoreal facades" is proposed, not agreed: [FRQ-34](../frq/frq-34-photoreal-city.md).)

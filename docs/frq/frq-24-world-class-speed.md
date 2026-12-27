@@ -157,3 +157,5 @@ Thirty-two, in four kinds: eight chores, nine research questions, eight bugs and
 ## Not tested
 
 Everything in research 9's own list: a quiet machine, a base laptop, a visible window, the graphics card, WebGL 2, other browsers and systems, a real network, thirty minutes. No fix here has been built, except one line tried from outside the game for BUG-17. The proposed budgets have not been shown to be reachable.
+
+**Added 2026-12-27:** [FRQ-34](frq-34-photoreal-city.md), a photoreal city, asks for more graphics memory and a larger download than the budgets proposed here. It proposes to keep these budgets at the lowest picture level and to spend more above it. Matt decides: [CHORE-26](../chores/chore-26-agree-direction-and-budgets.md).
