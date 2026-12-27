@@ -1,6 +1,6 @@
 # CHORE-27: A map area made of several boxes
 
-Status: in [cycle 3, downtown](../cycles/cycle-3-downtown.md), 2026-12-27. For [FRQ-50](../frq/frq-50-downtown-and-the-embarcadero.md). Owner: the `geospatial-engineer` agent; the `architect` agent reviews the format.
+Status: done in [cycle 3, downtown](../cycles/cycle-3-downtown.md), 2026-12-27. For [FRQ-50](../frq/frq-50-downtown-and-the-embarcadero.md). Owner: the `geospatial-engineer` agent; the `architect` agent reviews the format.
 
 ## Why
 

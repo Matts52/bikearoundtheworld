@@ -148,7 +148,7 @@ for (const way of ways) {
     ...(way.kind === 'path' && t.segregated !== 'yes' && t.foot !== 'no' && (t.highway !== 'cycleway' || ['yes', 'designated'].includes(t.foot)) ? { shared: true as const } : {}),
     bikeLeft: sameSide ? sameSide === 'left' : oneway && ['track', 'lane', 'separate'].includes(t['cycleway:left']) && !['track', 'lane', 'separate'].includes(t['cycleway:right']) && (t['oneway:bicycle'] !== 'no' || one === 'left'),
     ...(sameSide ?? both ? { bikeBoth: sameSide ?? both } : {}), ...(records.sides && ['left', 'right'].some((s) => TOLD.includes(sideTag(s))) ? { told: true } : {}),
-    parkL: parking(t, turned ? 'right' : 'left'), parkR: parking(t, turned ? 'left' : 'right'), bridge: t.bridge !== undefined && t.bridge !== 'no', ...(way.kind === 'street' && noCars(t) ? { noCars: true as const } : {}), ...(LOOSE.has(t.surface) ? { loose: true as const } : {}),
+    parkL: parking(t, turned ? 'right' : 'left'), parkR: parking(t, turned ? 'left' : 'right'), bridge: t.bridge !== undefined && t.bridge !== 'no', ...(way.kind === 'street' && noCars(t) ? { noCars: true as const, ...(t['rideshare:conditional'] ? { hail: true as const } : {}) } : {}), ...(LOOSE.has(t.surface) ? { loose: true as const } : {}),
   }
   // Is the lane beside the bikeway a turn lane? Bus and bike lanes at that edge are skipped.
   const across = (side: 'forward' | 'backward' | '', left: boolean) => {
@@ -238,7 +238,7 @@ let joined = 0
     for (let n = 0; n < nodes.length; n++) {
       if (at[n].size !== 2) continue
       let [p, q] = [...at[n]]
-      if (p.a === p.b || q.a === q.b || p.kind !== q.kind || p.kind === 'freeway' || p.name !== q.name || p.oneway !== q.oneway || p.bridge !== q.bridge || p.loose !== q.loose || p.noCars !== q.noCars || p.bikeOk !== q.bikeOk || (records.tell && records.tell(p) !== records.tell(q))) continue
+      if (p.a === p.b || q.a === q.b || p.kind !== q.kind || p.kind === 'freeway' || p.name !== q.name || p.oneway !== q.oneway || p.bridge !== q.bridge || p.loose !== q.loose || p.noCars !== q.noCars || p.hail !== q.hail || p.bikeOk !== q.bikeOk || (records.tell && records.tell(p) !== records.tell(q))) continue
       const [p0, q0] = [p, q]
       if (p.oneway) { if (p.b !== n) [p, q] = [q, p]; if (p.b !== n || q.a !== n) continue } else { if (p.b !== n) p = turned(p); if (q.a !== n) q = turned(q) }
       if (p.a === q.b) continue // would close a loop

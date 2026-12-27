@@ -41,7 +41,7 @@ export const CITIES: CitySettings[] = [
     sidewalk: 'In San Francisco nobody over 12 may ride on the sidewalk.', doors: 'four to five feet',
     // Duboce path by Market; the signed Wiggle uses Haight between Pierce and Scott; the Panhandle path near Lyon.
     ride: { name: 'The Wiggle', button: 'Ride the Wiggle', detail: (l) => `Market Street to the Panhandle, ${l}`, stops: [[-122.42723, 37.76935], [-122.4344, 37.772], [-122.4425, 37.773]] },
-    more: { embarcadero: { name: 'The Embarcadero', button: 'Ride the Embarcadero', detail: (l) => `The bay shore from the ballpark to Fisherman's Wharf, mostly on a promenade shared with people walking, ${l}`, stops: [[-122.38775, 37.7788], [-122.4078, 37.8077], [-122.4147, 37.8083]] } },
+    more: { embarcadero: { name: 'The Embarcadero', button: 'Ride the Embarcadero', detail: (l) => `The bay shore from the ballpark to Pier 39, mostly on a promenade shared with people walking, ${l}`, stops: [[-122.38775, 37.7788], [-122.4078, 37.8077], [-122.41, 37.8083]] } },
     scene: [[-122.43215, 37.77085], [-122.4344, 37.772], [-122.4425, 37.773]], fogBank: true, // the middle of the Wiggle
     wander: { at: [-122.4331, 37.76935], look: 0, detail: 'Start by Duboce Park, go anywhere, find places' },
     start: 'where the Wiggle does, by Market Street', covers: 'downtown, and the Mission to Ocean Beach', crossing: 'haight scott',

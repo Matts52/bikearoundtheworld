@@ -1,6 +1,6 @@
 # FRQ-52: The bay shore: water, piers, bridges and freeways
 
-Status: in [cycle 3, downtown](../cycles/cycle-3-downtown.md). Written 2026-12-27 as the third part of [FRQ-50](frq-50-downtown-and-the-embarcadero.md). Requirements: CITY-1, RIDE-1.
+Status: built in [cycle 3, downtown](../cycles/cycle-3-downtown.md), waiting for the player to ride it. Written 2026-12-27 as the third part of [FRQ-50](frq-50-downtown-and-the-embarcadero.md). Requirements: CITY-1, RIDE-1.
 
 ## Request
 

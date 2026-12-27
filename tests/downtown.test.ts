@@ -91,6 +91,7 @@ test('one-way streets count twice their lanes, as the method says, and the card 
   const { graph: g } = load(), plain = (n: number) => g.edges.filter((e) => e.src.kind === 'street' && e.src.oneway && !e.divided && !e.src.noCars && e.src.fwd === n && !e.src.busF && !e.src.busB && e.src.lanesKnown && !g.bike(e, 1) && e.speed?.mph === 25)
   for (const [n, level] of [[1, 2], [2, 3], [3, 4]] as const) { const l = plain(n); assert.ok(l.length > 10, `${l.length} with ${n}`); for (const e of l) assert.equal(streetStress(g, e, 1).level, level, `${e.src.name}, ${n} lanes`) }
   assert.match(streetStress(g, plain(3)[0], 1).reason, /3 lanes, all one way/)
+  for (const e of g.edges) if (e.src.noCars) for (const d of [1, -1] as const) { const s = streetStress(g, e, d); if (/ride-hail/.test(s.reason)) assert.ok(e.src.hail, `${e.src.name}: the map lets no hired cars in`); if (['lane', 'buffered'].includes(g.bike(e, d)?.type ?? '') && e.src.parkL === null && e.src.parkR === null) assert.ok(!/no parking/.test(s.reason), e.src.name) }
   for (const e of g.edges) if (e.divided && !g.bike(e, 1) && e.src.fwd === 1 && e.whole === 2 && e.speed?.mph === 25 && !e.src.noCars && e.src.lanesKnown) assert.equal(streetStress(g, e, 1).level, 2, 'a divided street is counted across both sides already')
 })
 test('a bikeway for both directions lies at one kerb', { skip }, () => {
@@ -124,8 +125,7 @@ test('T-6: bridges meet their streets without a step, and no bike gets on to a f
 test('T-8: the Embarcadero ride is planned, stays by the bay, and the pilot can ride it to its end', { skip }, async () => {
   const g = await open(), ride = g.city.settings.more!.embarcadero, r = g.suggest(ride)!
   assert.ok(r); assert.equal(g.suggest(ride), r); assert.ok(r.length > 4000 && r.length < 6000, `${r.length.toFixed(0)} m`); assert.ok(r.climb < 25, `${r.climb.toFixed(0)} m of climb`)
-  // The last few metres, where the Embarcadero turns into Jefferson Street, are three lanes one way. The ride says so.
-  assert.ok(r.byLevel[1] > r.length * 0.9 && r.byLevel[3] + r.byLevel[4] < 100, `metres by level: ${JSON.stringify(r.byLevel)}`); assert.ok(r.watch.some((w) => w.kind === 'stress'))
+  assert.ok(r.byLevel[1] > r.length * 0.9 && r.byLevel[3] + r.byLevel[4] === 0, `metres by level: ${JSON.stringify(r.byLevel)}`)
   assert.ok(r.watch.some((w) => /shared with people on foot/.test(w.text)))
   await g.begin(r, ride.name); const pilot = new Pilot(g.city.graph, r.pts)
   for (let i = 0; i < 60 * 60 * 25 && g.state === 'riding'; i++) g.step(pilot.input(g.bike, g.traffic, 1 / 60))

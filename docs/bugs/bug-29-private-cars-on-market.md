@@ -1,6 +1,6 @@
 # BUG-29: Private cars drive on Market Street, where they are not allowed
 
-Status: in [cycle 3, downtown](../cycles/cycle-3-downtown.md). Found 2026-12-27 by reading map tags and `kindOf` in `pipeline/build.ts`. Severity: major today, a blocker with downtown. Owners: the `geospatial-engineer` agent for the pack, the `traffic-engineer` agent for `src/sim`.
+Status: fixed in [cycle 3, downtown](../cycles/cycle-3-downtown.md). Found 2026-12-27 by reading map tags and `kindOf` in `pipeline/build.ts`. Severity: major today, a blocker with downtown. Owners: the `geospatial-engineer` agent for the pack, the `traffic-engineer` agent for `src/sim`.
 
 ## What happens
 

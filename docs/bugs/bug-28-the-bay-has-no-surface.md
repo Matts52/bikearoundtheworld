@@ -1,6 +1,6 @@
 # BUG-28: The bay has no surface, and nothing stops a rider at the shore
 
-Status: in [cycle 3, downtown](../cycles/cycle-3-downtown.md). Found 2026-12-27 by reading heights from the ground survey for [FRQ-50](../frq/frq-50-downtown-and-the-embarcadero.md). Severity: blocks FRQ-50. Owner: the `geospatial-engineer` agent, then the `gameplay-engineer` agent.
+Status: fixed in [cycle 3, downtown](../cycles/cycle-3-downtown.md). Found 2026-12-27 by reading heights from the ground survey for [FRQ-50](../frq/frq-50-downtown-and-the-embarcadero.md). Severity: blocks FRQ-50. Owner: the `geospatial-engineer` agent, then the `gameplay-engineer` agent.
 
 ## What happens
 

@@ -1,6 +1,6 @@
 # FRQ-51: Buildings as tall, and as shaped, as the real ones
 
-Status: in [cycle 3, downtown](../cycles/cycle-3-downtown.md). Requested by Matt, 2026-12-27, as part of [FRQ-50](frq-50-downtown-and-the-embarcadero.md). Requirements: CITY-1, CITY-2.
+Status: built in [cycle 3, downtown](../cycles/cycle-3-downtown.md), waiting for the player to ride it. Requested by Matt, 2026-12-27, as part of [FRQ-50](frq-50-downtown-and-the-embarcadero.md). Requirements: CITY-1, CITY-2.
 
 ## Request
 

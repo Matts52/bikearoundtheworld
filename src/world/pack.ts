@@ -55,6 +55,8 @@ export interface PackEdge {
   bridge: boolean
   /** Closed to private cars, though buses and taxis run. */
   noCars?: true
+  /** Hired cars that a closed street lets in at some hours. Only where the map says so. */
+  hail?: true
   /** A path the map also gives to people on foot, with no line between. */
   shared?: true
   /** The map says the surface is earth, gravel or the like. Absent means paved or not said. */

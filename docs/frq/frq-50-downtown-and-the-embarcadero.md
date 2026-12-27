@@ -1,6 +1,6 @@
 # FRQ-50: Downtown San Francisco and the Embarcadero
 
-Status: in [cycle 3, downtown](../cycles/cycle-3-downtown.md). Requested by Matt, the player, 2026-12-27. Requirements: CITY-1, RIDE-1, ROUTE-1, EXPL-1. Continues [FRQ-2](frq-2-richer-san-francisco.md) part B.
+Status: built in [cycle 3, downtown](../cycles/cycle-3-downtown.md), waiting for the player to ride it. Requested by Matt, the player, 2026-12-27. Requirements: CITY-1, RIDE-1, ROUTE-1, EXPL-1. Continues [FRQ-2](frq-2-richer-san-francisco.md) part B.
 
 ## Request
 
@@ -44,4 +44,4 @@ Its two companions: [FRQ-51](frq-51-towers.md), buildings with the right height 
 Not asked; what was assumed is in *italics*.
 
 - Which neighbourhood next? *The Marina, Pacific Heights and Russian Hill's west side would close the gap in the L.*
-- Is the Embarcadero ride the one you want on the title screen? *Yes: ballpark to Fisherman's Wharf.*
+- Is the Embarcadero ride the one you want on the title screen? *Yes: from the ballpark to Pier 39. It stops before Jefferson Street, which has three one-way lanes there.*

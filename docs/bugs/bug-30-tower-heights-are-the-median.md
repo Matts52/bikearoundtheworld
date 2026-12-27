@@ -1,6 +1,6 @@
 # BUG-30: A tower on a wide base gets the height of its base
 
-Status: in [cycle 3, downtown](../cycles/cycle-3-downtown.md), for the downtown part of the map only. Found 2026-12-27 in the city's records. Severity: major downtown, minor elsewhere. Owner: the `geospatial-engineer` agent.
+Status: fixed in [cycle 3, downtown](../cycles/cycle-3-downtown.md), for the downtown part of the map only. Found 2026-12-27 in the city's records. Severity: major downtown, minor elsewhere. Owner: the `geospatial-engineer` agent.
 
 ## What happens
 

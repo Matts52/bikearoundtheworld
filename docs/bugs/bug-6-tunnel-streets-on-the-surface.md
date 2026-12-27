@@ -1,6 +1,6 @@
 # BUG-6: A street in a tunnel is drawn on the surface
 
-Status: in [cycle 3, downtown](../cycles/cycle-3-downtown.md), 2026-12-27: with downtown it is no longer latent. The Broadway Tunnel (585 m, on Broadway between Hyde and Powell) and the Stockton Tunnel (277 m, between Bush and Sacramento) are in the new area. First written as open, latent. Found by reading the code for [the Baku lifecycle](../cycles/baku-lifecycle.md), 2026-12-27. **Nobody has seen it happen**, and whether San Francisco or Saskatoon holds such a street was not checked. Severity: low. Owner: the `geospatial-engineer` agent.
+Status: fixed in [cycle 3, downtown](../cycles/cycle-3-downtown.md), 2026-12-27: with downtown it is no longer latent. The Broadway Tunnel (585 m, on Broadway between Hyde and Powell) and the Stockton Tunnel (277 m, between Bush and Sacramento) are in the new area. First written as open, latent. Found by reading the code for [the Baku lifecycle](../cycles/baku-lifecycle.md), 2026-12-27. **Nobody has seen it happen**, and whether San Francisco or Saskatoon holds such a street was not checked. Severity: low. Owner: the `geospatial-engineer` agent.
 
 ## What happens
 

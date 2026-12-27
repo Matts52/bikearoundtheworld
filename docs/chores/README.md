@@ -19,8 +19,8 @@ Started 2026-12-27 for [the Baku lifecycle](../cycles/baku-lifecycle.md), which 
 | [CHORE-11](chore-11-city-researcher-agent.md) | A researcher for a city's own sources | 0 | The main session | open, a suggestion |
 | [CHORE-12](chore-12-release-checklist.md) | The release checklist for a new city | D | `release-critic` agent | open |
 | [CHORE-13](chore-13-checks-for-design.md) | Checks for what the design audit found by eye | Not Baku | `qa-engineer` agent | open |
-| [CHORE-27](chore-27-areas-of-several-boxes.md) | A map area made of several boxes | Downtown | `geospatial-engineer` agent | in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
-| [CHORE-28](chore-28-a-source-for-tall-buildings.md) | Choose and check a source for tall buildings | Downtown | `geospatial-engineer` agent | in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
+| [CHORE-27](chore-27-areas-of-several-boxes.md) | A map area made of several boxes | Downtown | `geospatial-engineer` agent | done in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
+| [CHORE-28](chore-28-a-source-for-tall-buildings.md) | Choose and check a source for tall buildings | Downtown | `geospatial-engineer` agent | done in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
 
 Measuring and hosting for world-class speed. From the [performance investigation](../research/09-performance-investigation.md): two of the six budgets in [the quality PRD](../prd/02-quality.md) have no command at all, and the two frame budgets are read without the graphics card. CHORE-14 to CHORE-17 come first, since every fix needs a before and an after. A chore that adds a command also adds it to `CLAUDE.md` and the `perf-check` skill, and deletes the probe it replaces from [`scripts/probes`](../../scripts/probes/README.md).
 
