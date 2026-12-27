@@ -1,9 +1,12 @@
 # Bike game
 
-Explore a real city by bike and find your own lower-stress routes. First city: San Francisco, starting with the Wiggle. First player: Matt, the user. Free and open source (MIT). **Status: planning. There is no game code yet**; `docs/cycles/cycle-1.md` is the first build.
+Explore a real city by bike and find your own lower-stress routes. First city: San Francisco, starting with the Wiggle. First player: Matt, the user. Free and open source (MIT). **Status: a first playable prototype**, built in `docs/cycles/cycle-1.md`.
 
 ## Commands
-- `npm run check`: layers, harness and tests, in seconds. Run after every change.
+- `npm run check`: types, layers, harness and tests, about half a minute. Run after every change.
+- `npm run data:get`, then `npm run data:build`: download the public data, then build the city pack. Rebuild after any change in `pipeline/`.
+- `npm run dev`: play at http://localhost:5173. `npm run build` makes the version to publish.
+- `npm run play:shots -- --tour`: pictures of every screen and hard place. The `run-game` skill has the rest.
 - `npm run data:audit`: counts what public data holds for the pilot area, live. Add `-- --write` to save it.
 
 Add new commands here when they exist, not before.

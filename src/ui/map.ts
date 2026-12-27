@@ -1,0 +1,76 @@
+// The city from above, coloured by stress. The same drawing serves the big map and the small one on the handlebars.
+import type { Game } from '../app/game.ts'
+import type { Vec } from '../geo/coords.ts'
+import type { Route } from '../route/router.ts'
+import type { Level } from '../route/stress.ts'
+import type { Edge } from '../world/graph.ts'
+
+export const LINE: Record<Level, { colour: string; width: number; dash: number[] }> = { 1: { colour: '#16805f', width: 4.2, dash: [] }, 2: { colour: '#6fa53a', width: 2.6, dash: [] }, 3: { colour: '#e08a1e', width: 3.4, dash: [9, 3] }, 4: { colour: '#b5303a', width: 4.6, dash: [2.5, 3] } }
+export interface Camera { x: number; y: number; k: number; turn: number }
+export interface Extras { routes: { route: Route; on: boolean }[]; stops: Vec[]; picked: Edge | null; names: boolean }
+
+/** Steepness of each street, and which end is higher. */
+const steep = new WeakMap<Edge, number>()
+const gradeOf = (game: Game, e: Edge) => { let g = steep.get(e); if (g === undefined) { const a = e.line.place(0).p, b = e.line.place(e.line.length).p, h = game.city.ground; g = (h.height(b[0], b[1]) - h.height(a[0], a[1])) / Math.max(20, e.line.length); steep.set(e, g) } return g }
+
+export function drawMap(ctx: CanvasRenderingContext2D, game: Game, w: number, hgt: number, cam: Camera, extra: Partial<Extras> = {}) {
+  const { city, router } = game, g = city.graph, dpr = ctx.canvas.width / w, k = cam.k
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#eceae2'; ctx.fillRect(0, 0, w, hgt)
+  ctx.translate(w / 2, hgt / 2); ctx.rotate(cam.turn); ctx.scale(k, -k); ctx.translate(-cam.x, -cam.y)
+  const reach = Math.hypot(w, hgt) / 2 / k + 20
+  const path = (pts: Vec[]) => { ctx.beginPath(); for (const p of pts) ctx.lineTo(p[0], p[1]) }
+  for (const a of city.streets.areas) if (a.kind === 'park' || a.kind === 'wood') { path(a.ring); ctx.fillStyle = '#cfe0bb'; ctx.fill() }
+  ctx.lineJoin = 'round'; ctx.lineCap = 'butt'
+  const edges = [...g.near(cam.x - reach, cam.y - reach, cam.x + reach, cam.y + reach)]
+  for (const e of edges) if (e.src.kind !== 'path') { path(e.src.pts); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(e.section.left * 2, 7 / k); ctx.stroke() }
+  for (const t of city.streets.tracks) { path(t); ctx.strokeStyle = '#a9afb3'; ctx.lineWidth = 1 / k; ctx.stroke() }
+  for (const e of edges) {
+    if (!e.src.bikeOk) continue
+    const a = g.bikeMay(e, 1) ? router.stressOf(e, 1) : null, b = g.bikeMay(e, -1) ? router.stressOf(e, -1) : null, worse = !a ? b : !b || a.level >= b.level ? a : b, s = worse && { level: worse.level, atLeast: !!(a?.atLeast || b?.atLeast) }
+    if (!s) continue
+    const l = LINE[s.level]
+    path(e.src.pts); ctx.strokeStyle = l.colour; ctx.lineWidth = l.width / k; ctx.setLineDash(l.dash.map((d) => d / k)); ctx.stroke()
+    if (s.atLeast) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = (l.width * 0.36) / k; ctx.stroke() } // hollow: could be worse, something is unknown
+    ctx.setLineDash([])
+  }
+  // Arrows point uphill: one for 5% or more, two for 10%, three for 15%.
+  if (extra.names) for (const e of edges) {
+    const grade = gradeOf(game, e), n = Math.min(3, Math.floor(Math.abs(grade) / 0.05)), up = grade > 0 ? 1 : -1, size = 4.5 / k
+    if (!n || e.src.kind === 'freeway' || e.line.length * k < 34) continue
+    ctx.strokeStyle = '#2a3540'; ctx.lineWidth = 1.5 / k
+    for (let i = 0; i < n; i++) { const q = e.line.place(e.line.length / 3 + up * i * size * 1.1), c = Math.cos(q.heading) * up, s = Math.sin(q.heading) * up; ctx.beginPath(); ctx.moveTo(q.p[0] - c * size - s * size, q.p[1] - s * size + c * size); ctx.lineTo(q.p[0], q.p[1]); ctx.lineTo(q.p[0] - c * size + s * size, q.p[1] - s * size - c * size); ctx.stroke() }
+  }
+  for (const e of edges) if (game.wasRidden(e)) { path(e.line.offset(6 / k)); ctx.strokeStyle = '#7a4fb5'; ctx.lineWidth = 2 / k; ctx.stroke() }
+  if (extra.picked) { path(extra.picked.src.pts); ctx.strokeStyle = 'rgba(22,32,43,.45)'; ctx.lineWidth = 12 / k; ctx.lineCap = 'round'; ctx.stroke(); ctx.lineCap = 'butt' }
+  for (const { route, on } of [...extra.routes ?? []].sort((a, b) => Number(a.on) - Number(b.on))) {
+    path(route.pts); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = (on ? 9 : 6) / k; ctx.stroke(); ctx.strokeStyle = on ? '#1f6fe5' : '#7f97b8'; ctx.lineWidth = (on ? 5.5 : 3) / k; ctx.setLineDash(on ? [] : [8 / k, 5 / k]); ctx.stroke(); ctx.setLineDash([])
+  }
+  // Labels and marks are drawn in screen pixels.
+  const cos = Math.cos(cam.turn), sin = Math.sin(cam.turn), at = (p: Vec): Vec => { const x = (p[0] - cam.x) * k, y = -(p[1] - cam.y) * k; return [w / 2 + x * cos - y * sin, hgt / 2 + x * sin + y * cos] }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+  const text = (s: string, x: number, y: number, font: string, colour: string) => { ctx.font = font; ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.strokeText(s, x, y); ctx.fillStyle = colour; ctx.fillText(s, x, y) }
+  if (extra.names) {
+    const taken: [number, number, number, number][] = [], free = (x: number, y: number, rw: number, rh: number) => { if (taken.some((t) => Math.abs(t[0] - x) < t[2] + rw && Math.abs(t[1] - y) < t[3] + rh)) return false; taken.push([x, y, rw, rh]); return true }
+    for (const p of city.streets.places) { if (p.kind === 'stop') continue; const [x, y] = at(p.p); if (x < 0 || y < 0 || x > w || y > hgt || (p.kind !== 'park' && k < 0.75)) continue; const known = game.store.data.found.includes(p.name); if (free(x, y, p.name.length * 3.3, 8)) text(known ? `${p.name} ✓` : p.name, x, y, '600 12px system-ui', p.kind === 'park' ? '#3f6b2c' : '#6a4a8c') }
+    const last = new Map<string, Vec[]>()
+    for (const e of edges.slice().sort((a, b) => b.line.length - a.line.length)) {
+      if (!e.src.name || e.line.length * k < 60 || e.src.kind === 'freeway') continue
+      const m = e.line.place(e.line.length / 2), [x, y] = at(m.p), was = last.get(e.src.name) ?? []
+      if (was.some((q) => Math.hypot(q[0] - x, q[1] - y) < 330) || x < 0 || y < 0 || x > w || y > hgt) continue
+      let a = -m.heading + cam.turn; if (Math.cos(a) < 0) a += Math.PI
+      const half = e.src.name.length * 3.1
+      if (!free(x, y, half * Math.abs(Math.cos(a)) + 6, half * Math.abs(Math.sin(a)) + 6)) continue
+      last.set(e.src.name, [...was, [x, y]]); ctx.save(); ctx.translate(x, y); ctx.rotate(a); text(e.src.name.replace(/ Street$/, ' St').replace(/ Avenue$/, ' Ave'), 0, 0, '600 11.5px system-ui', '#2a3540'); ctx.restore()
+    }
+  }
+  for (const pin of game.store.data.pins) {
+    const [x, y] = at(game.local(pin.at)); ctx.fillStyle = pin.kind === 'liked' ? '#2f9e5b' : '#d1493b'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath()
+    if (pin.kind === 'liked') ctx.arc(x, y, 6, 0, 7); else ctx.rect(x - 5.5, y - 5.5, 11, 11)
+    ctx.fill(); ctx.stroke()
+  }
+  extra.stops?.forEach((p, i, all) => {
+    const [x, y] = at(p), end = i === all.length - 1 && i > 0, via = i > 0 && !end; ctx.beginPath(); ctx.arc(x, y, via ? 8 : 12, 0, 7); ctx.fillStyle = via ? '#fff' : '#1f6fe5'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = via ? '#1f6fe5' : '#fff'; ctx.stroke()
+    if (!via) { ctx.fillStyle = '#fff'; ctx.font = '700 13px system-ui'; ctx.fillText(end ? 'B' : 'A', x, y + 1) }
+  })
+  if (!game.auto && game.ride) { const b = game.bike, [x, y] = at(b.p); ctx.save(); ctx.translate(x, y); ctx.rotate(-b.heading + cam.turn); ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-8, 7.5); ctx.lineTo(-4, 0); ctx.lineTo(-8, -7.5); ctx.closePath(); ctx.fillStyle = '#16202b'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.stroke(); ctx.fill(); ctx.restore() }
+}

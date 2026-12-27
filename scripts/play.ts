@@ -1,0 +1,80 @@
+// Starts the game in Chrome, rides a fixed route with the pilot, saves pictures and prints what happened.
+// Usage: npm run play:shots -- [--keys] [--ride wiggle|shortest|lon,lat] [--every 15] [--for 60] [--webgl] [--window] [--out artifacts/shots] [--query "a=b"]
+//        npm run play:shots -- --tour   pictures of every screen and of the known hard places in the fidelity-check skill
+// --keys rides with real key presses, as a player would, instead of the built-in pilot. It needs a route, and it is clumsier.
+// Uses the installed Google Chrome. --window shows it: only then do frame times describe a player's machine.
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { chromium } from 'playwright-core'
+import { createServer } from 'vite'
+
+/** The known hard places, with the way to look (degrees, 0 east, 90 north). */
+const PLACES: [string, number, number, number][] = [
+  ['duboce-church', -122.42945, 37.76937, 172], ['steiner-waller', -122.43225, 37.7709, 85], ['scott-fell', -122.4354, 37.7731, 85], ['fell-divisadero', -122.4368, 37.77405, 172], ['panhandle', -122.4425, 37.77312, 172],
+  ['market-octavia', -122.4238, 37.7715, 40], ['valencia-16th', -122.42178, 37.7646, 265], ['market-church', -122.4288, 37.7675, 40], ['alamo-square', -122.4326, 37.7761, 200], ['castro', -122.4349, 37.7625, 265],
+]
+const flag = (name: string, fallback = '') => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? fallback : process.argv[i + 1] ?? '' }
+const has = (name: string) => process.argv.includes(`--${name}`)
+const out = flag('out', 'artifacts/shots'), every = Number(flag('every', '15')), length = Number(flag('for', '60'))
+mkdirSync(out, { recursive: true })
+const server = await createServer({ server: { port: 5199, strictPort: false }, logLevel: 'error' })
+await server.listen()
+const browser = await chromium.launch({ channel: 'chrome', headless: !has('window'), args: ['--enable-unsafe-webgpu', '--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu'] })
+const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 })
+const problems: string[] = []
+page.on('pageerror', (e) => problems.push(`error: ${e.message}`))
+page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) problems.push(`${m.type()}: ${m.text()}`) })
+const shot = (name: string) => page.screenshot({ path: `${out}/${name}.png` })
+/** Looks at the road ahead twenty times a second and presses W, A, S and D. */
+async function keys() {
+  const down = new Set<string>(), press = async (k: string, on: boolean) => { if (on !== down.has(k)) { if (on) { down.add(k); await page.keyboard.down(k) } else { down.delete(k); await page.keyboard.up(k) } } }
+  for (;;) {
+    const s = await page.evaluate(() => {
+      const g = (window as any).game, b = g.bike, l = g.guide?.line, wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
+      if (!l || g.state !== 'riding') return null
+      const near = l.nearest(b.p), aim = l.place(Math.min(l.length, near.s + 4 + b.v * 0.8)).p, bend = Math.max(...[6, 12, 18].map((d) => Math.abs(wrap(l.place(Math.min(l.length, near.s + d)).heading - b.heading))))
+      let gap = 99
+      for (const v of g.traffic.vehicles) { const x = v.p[0] - b.p[0], y = v.p[1] - b.p[1], fore = x * Math.cos(b.heading) + y * Math.sin(b.heading); if (fore > 0 && fore < 16 && Math.abs(-x * Math.sin(b.heading) + y * Math.cos(b.heading)) < v.width / 2 + 1) gap = Math.min(gap, fore - v.len / 2) }
+      return { v: b.v, off: wrap(Math.atan2(aim[1] - b.p[1], aim[0] - b.p[0]) - b.heading), bend, gap, signal: g.hud.signal, stop: g.hud.stopSign }
+    })
+    if (!s) { for (const k of [...down]) await press(k, false); return }
+    const red = s.signal && s.signal.light !== 'green' && s.signal.metres > 0.3 && s.signal.metres < 4 + (s.v * s.v) / 4, sign = s.stop !== null && s.stop < 2 + (s.v * s.v) / 5 && s.v > 1.2, slow = (s.bend > 0.5 && s.v > 3.6) || s.gap < 3 + (s.v * s.v) / 4
+    const brake = (red || sign || slow) && s.v > 0.4
+    await press('KeyS', brake); await press('KeyW', !brake && !red && s.gap >= 3); await press('KeyA', s.off > 0.07); await press('KeyD', s.off < -0.07)
+    await page.waitForTimeout(50)
+  }
+}
+async function tour() {
+  const base = `${server.resolvedUrls!.local[0]}?seed=1${has('webgl') ? '&webgl' : ''}`, ready = () => page.waitForFunction(() => document.documentElement.dataset.ready === 'yes', undefined, { timeout: 90_000 })
+  await page.goto(base); await ready(); await page.waitForTimeout(2500); await shot('1-title')
+  await page.getByRole('button', { name: /Plan a route/ }).click(); await page.waitForTimeout(400); await shot('2-map')
+  await page.mouse.click(1100, 560); await page.waitForTimeout(200); await page.getByRole('button', { name: 'How do we know?' }).click(); await shot('3-street')
+  await page.evaluate(() => { const { scout, game } = window as any; const r = game.route; scout.open([r.stops[0], r.stops.at(-1)]) }); await page.waitForTimeout(300); await shot('4-compare')
+  await page.getByRole('button', { name: 'Ride this' }).click(); await page.waitForTimeout(2500); await page.keyboard.down('KeyW'); await page.waitForTimeout(4000); await page.keyboard.up('KeyW'); await shot('5-riding')
+  await page.keyboard.press('KeyI'); await page.waitForTimeout(200); await shot('6-info'); await page.keyboard.press('Escape'); await page.waitForTimeout(100); await shot('7-paused')
+  await page.getByRole('button', { name: 'Settings' }).click(); await shot('8-settings'); await page.getByRole('button', { name: 'Done' }).click(); await page.getByRole('button', { name: 'Controls' }).click(); await shot('9-controls')
+  await page.getByRole('button', { name: 'Done' }).click(); await page.getByRole('button', { name: 'Keep riding' }).click(); await page.evaluate(() => (window as any).game.finish(true)); await page.waitForTimeout(200); await shot('10-arrived')
+  for (const [name, lon, lat, look] of PLACES) {
+    await page.goto(`${base}&ride=${lon},${lat}&look=${look}`); await ready(); await page.waitForTimeout(3500); await shot(`place-${name}`)
+  }
+}
+try {
+  if (has('tour')) { await tour(); console.log(problems.length ? [...new Set(problems)].join('\n') : `Pictures are in ${out}`); throw null }
+  const ride = flag('ride', 'wiggle'), t0 = Date.now()
+  await page.goto(`${server.resolvedUrls!.local[0]}?ride=${ride}${has('keys') ? '' : '&auto'}${has('webgl') ? '&webgl' : ''}${flag('query') ? `&${flag('query')}` : ''}`)
+  await page.waitForFunction(() => document.documentElement.dataset.ready === 'yes', undefined, { timeout: 90_000 })
+  const ready = Date.now() - t0, log: unknown[] = []
+  await page.evaluate(() => { const gaps: number[] = ((window as any).gaps = []); let was = performance.now(); const tick = (now: number) => { gaps.push(now - was); was = now; requestAnimationFrame(tick) }; requestAnimationFrame(tick) })
+  if (has('keys')) void keys().catch(() => {})
+  for (let t = 0; t <= length; t += every) {
+    if (t) await page.waitForTimeout(every * 1000)
+    await page.screenshot({ path: `${out}/${String(t).padStart(3, '0')}.png` })
+    const now = await page.evaluate(() => { const g = (window as any).game; return { state: g.state, street: g.hud.street, stress: g.hud.stress?.level, speed: +g.bike.v.toFixed(1), grade: Math.round(g.bike.grade * 100), signal: g.hud.signal?.light, metres: Math.round(g.ride?.metres ?? 0), left: Math.round(g.hud.left?.metres ?? 0), vehicles: g.traffic.vehicles.length, notes: g.notes.map((n: any) => n.text) } })
+    log.push({ t, ...now }); console.log(JSON.stringify({ t, ...now }))
+    if (now.state === 'arrived') break
+  }
+  const stats = await page.evaluate(() => { const g = (window as any).game, f = g.frames.slice().sort((a: number, b: number) => a - b); const w = (window as any).gaps.slice(5).sort((a: number, b: number) => a - b), at = (l: number[], q: number) => +l[Math.min(l.length - 1, Math.floor(l.length * q))].toFixed(1); return { backend: g.view.backend, ...g.view.info, scriptMs: { median: at(f, 0.5), p99: at(f, 0.99), worst: at(f, 1) }, frameMs: { median: at(w, 0.5), p95: at(w, 0.95), p99: at(w, 0.99), worst: at(w, 1), over33: w.filter((x: number) => x > 34).length }, frames: w.length, heapMB: Math.round(((performance as any).memory?.usedJSHeapSize ?? 0) / 1e6) } })
+  const summary = { ready, ...stats, pack: 'see data/packs', problems: [...new Set(problems)].slice(0, 12) }
+  writeFileSync(`${out}/log.json`, JSON.stringify({ summary, log }, null, 1))
+  console.log(JSON.stringify(summary, null, 1))
+} catch (error) { if (error) { console.error(error); process.exitCode = 1; await shot('failed').catch(() => {}) } } finally { await browser.close(); await server.close() }
+process.exit()

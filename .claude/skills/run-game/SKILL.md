@@ -1,0 +1,26 @@
+---
+name: run-game
+description: Build the city, start the game, ride a route and take screenshots with one command. Use whenever a change must be seen in the running game, or to play it.
+---
+
+# Run the game
+
+First time in a checkout (about 25 MB to download, then seconds):
+
+```
+npm install
+npm run data:get      # pinned public data into data/raw
+npm run data:build    # the city pack into data/packs
+npm run dev           # play at http://localhost:5173
+```
+
+Look at it without playing. This needs Google Chrome; pictures and `log.json` go to `artifacts/`:
+
+- `npm run play:shots -- --tour` takes every screen and the known hard places. Look at them all after a drawing or UI change.
+- `npm run play:shots -- --for 540 --every 30` lets the pilot ride the Wiggle, about 8 minutes, and logs street, stress, speed, grade and signals.
+- `--keys` rides with real key presses instead. `--ride shortest` takes the direct hill; `--ride -122.4218,37.7646` starts at a place.
+- `--window` shows the browser. Only then are `frameMs` a player's frame times. `--webgl` forces the fallback.
+
+In the address bar: `?ride=wiggle`, `?ride=lon,lat&look=degrees` (0 east, 90 north), `&auto`, `?webgl`, `?seed=2`. In the console, `game` and `scout` are the running game and map.
+
+A picture taken is not a picture checked: open it.

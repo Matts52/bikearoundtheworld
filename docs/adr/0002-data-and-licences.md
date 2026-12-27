@@ -6,7 +6,7 @@ Status: proposed, 2026-12-26. This is an engineering reading of the licences, no
 
 1. **Only data we may store, change and ship.** In use: DataSF (PDDL), USGS (public domain), OpenStreetMap (ODbL). Nothing from Google, Apple or Bing, including by tracing.
 2. **One source per property per city.** For example, bikeway type comes only from DataSF and lane count only from OpenStreetMap. The OpenStreetMap Foundation's [guideline](https://osmfoundation.org/wiki/Licence/Community_Guidelines/Collective_Database_Guideline_Guideline) treats that as a collection of independent databases, which keeps share-alike to the OpenStreetMap part. Filling gaps in one source from another may not qualify. It also makes errors traceable.
-3. **OpenStreetMap-derived layers are separate files** in a pack, offered under ODbL together with how they were made.
+3. **OpenStreetMap-derived layers are separate files** in a pack, offered under ODbL together with how they were made. *Cycle 1:* bikeways, speeds and signs are matched to OpenStreetMap streets, and the ground is smoothed along them, so `streets.json`, `city.json` and `ground.bin` are all offered under ODbL. Only `far.bin` is free of it.
 4. Disagreements between sources are **reported** by the pipeline, not blended.
 5. Each feature keeps `source`, `observed` date and `measured`, `inferred` or `unknown`.
 6. **Attribution** is in the game and on every shared picture or page: "© OpenStreetMap contributors", plus thanks to DataSF and USGS.

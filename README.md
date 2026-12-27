@@ -2,23 +2,39 @@
 
 Ride a real city before you ride it, and leave with a route you trust. San Francisco first.
 
-**Status:** researched and planned; nothing to play yet.
+**Status:** first playable version, for one area: the Wiggle and the streets around it.
+
+## Play
+
+Needs Node 22.18 or later and a current browser.
+
+```
+npm install
+npm run data:get     # downloads public data, about 25 MB
+npm run data:build   # builds the city, a few seconds
+npm run dev          # then open http://localhost:5173
+```
+
+Start with **Ride the Wiggle**. You ride an electric bike; Settings has an ordinary one. W pedals, S brakes, A and D steer, M opens the map, I explains the street you are on, Esc pauses. A gamepad works too, though nobody has tried one yet.
+
+Streets, hills, bikeways, signals and stop signs come from public records. Traffic, light timings, parked cars and house fronts are invented. Stress scores are estimates: what you see outside wins.
+
+## Read more
 
 - What it is: [product](docs/prd/01-product.md), [prior art](docs/research/01-product-and-prior-art.md)
 - What it is built with, and why: [platform](docs/research/02-platform.md), [architecture](docs/adr/0001-platform-and-architecture.md)
 - The real city: [San Francisco data](docs/research/03-san-francisco-data.md), [licences](docs/adr/0002-data-and-licences.md)
 - Traffic and stress: [research](docs/research/04-traffic-and-safety.md)
-- Next: [cycle 1](docs/cycles/cycle-1.md)
+- Progress: [cycle 1](docs/cycles/cycle-1.md), [backlog](docs/backlog.md)
 
 ## Working on it
 
-Needs Node 22.15 or later. No install step yet.
-
 ```
-npm run check        # layers, harness, tests
+npm run check        # types, layers, harness, tests
+npm run play:shots   # rides the game and takes pictures (needs Google Chrome)
 npm run data:audit   # what public data holds for the pilot area
 ```
 
-With Claude Code, ask it to "start cycle 1". The `sdlc-cycle` skill plans and builds with specialist agents; the `critique-cycle` skill has independent critics judge the result.
+With Claude Code, ask it to "start the next cycle". The `sdlc-cycle` skill plans and builds with specialist agents; the `critique-cycle` skill has independent critics judge the result.
 
 Free and open source under the [MIT licence](LICENSE). Data keeps its own licences: map data © OpenStreetMap contributors (ODbL). City data from DataSF; elevation from USGS.

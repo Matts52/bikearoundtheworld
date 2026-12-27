@@ -3,7 +3,7 @@
 // Runs with --use-bundled-ca: some Node builds read a system certificate file that lacks the root data.sf.gov uses.
 // Any source that cannot be reached is reported as unavailable and the command exits 1; it is never counted as zero.
 import { writeFile } from 'node:fs/promises'
-import { PILOT as P } from './pilot-area.mjs'
+import { PILOT as P } from '../pipeline/pilot-area.ts'
 
 const TIMEOUT = 20_000
 const box = `${P.north},${P.west},${P.south},${P.east}`
