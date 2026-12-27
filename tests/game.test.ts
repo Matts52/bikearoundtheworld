@@ -111,6 +111,7 @@ test('saving: two tabs keep each other\'s rides, and trouble is said out loud', 
   a.data.pins.push(pin('1')); a.data.routes.push(route('r1')); a.write(); b.data.pins.push(pin('2')); b.data.found.push('Park'); b.write(); a.data.pins.push(pin('3')); a.write()
   const now = new Store(shared).data
   assert.deepEqual(now.pins.map((p) => p.street).sort(), ['1', '2', '3']); assert.deepEqual(now.found, ['Park']); assert.equal(now.routes.length, 1)
+  const old = new Store(box({ 'bike-game': JSON.stringify({ version: 1, settings: { units: 'km/h' }, routes: [route('old'), { ...route('new'), mode: 'direct' }, { ...route('odd'), mode: 'teleport' }] }) })); assert.deepEqual([old.data.settings.way, ...old.data.routes.map((r) => r.mode)], ['calm', 'calm', 'direct', 'calm'], 'old saves open, and an unknown kind of route becomes lower stress')
   a.forget('r1'); assert.equal(new Store(shared).data.routes.length, 0)
   a.write(); b.write(); assert.equal(new Store(shared).data.routes.length, 0, 'the other tab does not bring a deleted route back')
   b.data.settings.units = 'km/h'; b.write(); a.write(); assert.equal(new Store(shared).data.settings.units, 'km/h', 'a setting changed in one tab stays changed')

@@ -6,7 +6,7 @@ import type { Route } from '../route/router.ts'
 import type { Level } from '../route/stress.ts'
 import { h, metres, minutes, rise } from './dom.ts'
 import { HudView, badge, levelName } from './hud.ts'
-import { credit, factTable, levels, Scout } from './scout.ts'
+import { credit, factTable, levels, Scout, WAYS } from './scout.ts'
 
 const ui = document.getElementById('ui')!, canvas = document.getElementById('view') as HTMLCanvasElement, ask = new URLSearchParams(location.search)
 const bar = h('i'), what = h('p', {}, 'Starting'), loading = h('div.loading', {}, h('h1', {}, 'Wiggle'), h('div.bar', {}, bar), what)
@@ -53,7 +53,7 @@ async function start() {
   function titleScreen() {
     const last = store.data.rides.filter((r) => r.done).at(-1), choice = (label: string, detail: string, f: () => void, main = false) => h(main ? 'button.main' : 'button', { onclick: () => { game.sound.start(); f() } }, label, h('span', {}, detail))
     layer.replaceChildren(h('div.title.card', {}, h('h1', {}, 'Wiggle'), h('p', {}, 'Ride the real streets of San Francisco. Find your own calmer way across town.'),
-      h('div.choices', {}, choice('Ride the Wiggle', `Market Street to the Panhandle, ${metres(wiggle.length, game.settings.units)}, around the hills`, () => void go(wiggle, 'The Wiggle'), true), choice('Plan a route', 'See every street by stress, and compare two ways', () => openMap()), choice('Wander', 'Start by Duboce Park, go anywhere, find places', () => void go(toLocal(-122.4331, 37.76935), 'Wander', 0))),
+      h('div.choices', {}, choice('Ride the Wiggle', `Market Street to the Panhandle, ${metres(wiggle.length, game.settings.units)}, around the hills`, () => void go(wiggle, 'The Wiggle'), true), choice('Plan a route', 'See every street by stress, and compare three ways', () => openMap()), choice('Wander', 'Start by Duboce Park, go anywhere, find places', () => void go(toLocal(-122.4331, 37.76935), 'Wander', 0))),
       h('div.row', {}, button('Settings', () => settings()), button('Controls', () => controls())),
       last ? h('p.small', {}, `Last ride: ${last.name}, ${metres(last.metres, game.settings.units)}.`) : null,
       store.problem || store.notice ? h('p.small', { role: 'alert' }, [store.problem, store.notice].filter(Boolean).join(' ')) : null,
@@ -70,15 +70,15 @@ async function start() {
       (r.unknown ?? 0) > 30 ? h('div.small', {}, `On ${metres(r.unknown!, u)} of it some facts are missing, so stress may be higher than shown.`) : null)
   }
   function arrived() {
-    const r = game.planned, ride = game.ride!, ends = r && [r.stops[0], r.stops[r.stops.length - 1]], other = r && ends ? (r.mode === 'calm' ? game.plan(ends, 'shortest') : game.plan(ends, 'calm')) : null, x = game.explored(), pins = store.data.pins.filter((p) => p.made >= ride.made)
+    const r = game.planned, ride = game.ride!, ends = r && [r.stops[0], r.stops[r.stops.length - 1]], others = r && ends ? (r.mode === 'calm' ? ['direct', 'shortest'] as const : ['calm'] as const).map((m) => game.plan(ends, m)) : [], other = others.find((o) => o && Math.abs(o.length - r!.length) > 15) ?? null, x = game.explored(), pins = store.data.pins.filter((p) => p.made >= ride.made)
     panel(h('h2', {}, `You made it: ${ride.name}`), rideFacts(),
       r?.worst ? h('div.row', { style: 'flex-wrap:nowrap' }, badge(r.worst), h('div', {}, h('b', {}, `Hardest part: ${r.worst.where}`), h('div.small', {}, `${levelName(r.worst)}. ${r.worst.reason}`))) : null,
-      r && other && Math.abs(other.length - r.length) + Math.abs(other.climb - r.climb) > 15 ? h('table', {}, h('tr', {}, h('th', {}, ''), h('th', {}, 'This way'), h('th', {}, `${r.mode === 'calm' ? 'Shortest' : 'Lower stress'}${r.stops.length > 2 ? ', start to end' : ''}`)),
+      r && other && Math.abs(other.length - r.length) + Math.abs(other.climb - r.climb) > 15 ? h('table', {}, h('tr', {}, h('th', {}, ''), h('th', {}, 'This way'), h('th', {}, `${WAYS[other.mode].name}${r.stops.length > 2 ? ', start to end' : ''}`)),
         ...([['Distance', (q: Route) => metres(q.length, game.settings.units)], ['Climb', (q: Route) => rise(q.climb, game.settings.units)], ['Steepest', (q: Route) => `${Math.round(q.steepest * 100)}%`], [game.settings.bike === 'electric' ? 'Time by e-bike' : 'Riding time', (q: Route) => minutes(q.seconds)], ['On busy streets', (q: Route) => metres(q.byLevel[3] + q.byLevel[4], game.settings.units)]] as [string, (q: Route) => string][]).map(([k, f]) => h('tr', {}, h('th', {}, k), h('td', {}, f(r)), h('td', {}, f(other))))) : null,
       ride.notes.length ? h('div', {}, h('h3', {}, 'What the street taught'), h('ul', { style: 'margin:.3rem 0 0;padding-left:1.1rem' }, ...ride.notes.slice(0, 4).map((n) => h('li.small', {}, n)))) : null,
       h('p.small', {}, `${pins.length ? `You pinned ${pins.length} place${pins.length > 1 ? 's' : ''}. ` : ''}You have now ridden ${metres(x.done * 1000, game.settings.units)} of streets.${store.problem ? ` ${store.problem}` : ''}`),
       h('p.small', {}, 'Before you ride this for real: drivers here give way more than real ones do, light timings are made up, and streets change. What you see outside wins.'),
-      h('div.row', {}, button('Change this route', () => openMap(r ? [...r.stops] : undefined), true), button('Ride it again', () => r && void go(r, ride.name)), r && other ? button(`Try the ${r.mode === 'calm' ? 'shortest' : 'lower-stress'} way${other.worst ? ` (hardest part: ${levelName(other.worst).toLowerCase()})` : ''}`, () => void go(other, `${ride.name.replace(/, (shortest|lower-stress) way$/, '')}, ${r.mode === 'calm' ? 'shortest' : 'lower-stress'} way`)) : null, button('Done', () => void title())))
+      h('div.row', {}, button('Change this route', () => openMap(r ? [...r.stops] : undefined), true), button('Ride it again', () => r && void go(r, ride.name)), r && other ? button(`Try the ${WAYS[other.mode].way} way${other.worst ? ` (hardest part: ${levelName(other.worst).toLowerCase()})` : ''}`, () => void go(other, `${ride.name.replace(/, (shortest|direct|lower-stress) way$/, '')}, ${WAYS[other.mode].way} way`)) : null, button('Done', () => void title())))
   }
   function info() {
     if (game.state === 'paused') { if (layer.querySelector('.about-street')) resume(); return }

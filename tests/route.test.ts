@@ -5,7 +5,7 @@ import { angleDiff, Line } from '../src/geo/polyline.ts'
 import { rng } from '../src/geo/random.ts'
 import { fromGpx, toGpx } from '../src/route/gpx.ts'
 import type { Dir } from '../src/world/graph.ts'
-import { EDGE, type Route, Router } from '../src/route/router.ts'
+import { DIRECT, EDGE, type Mode, MODES, type Route, Router } from '../src/route/router.ts'
 import { streetStress } from '../src/route/stress.ts'
 import { drag, steadySpeed } from '../src/world/effort.ts'
 import type { Edge, LaneGraph } from '../src/world/graph.ts'
@@ -31,7 +31,7 @@ test('no route goes against a one-way street or where bikes may not go', { skip 
   const c = load(), router = new Router(c), chance = rng(9), [w, s, e, n] = c.info.bounds
   let found = 0
   for (let i = 0; i < 60; i++) {
-    const p = (): Vec => [w + chance() * (e - w), s + chance() * (n - s)], r = router.find([p(), p()], i % 2 ? 'calm' : 'shortest')
+    const p = (): Vec => [w + chance() * (e - w), s + chance() * (n - s)], r = router.find([p(), p()], MODES[i % 3])
     if (!r) continue
     found++
     r.runs.forEach((run, k) => {
@@ -55,7 +55,7 @@ test('nobody following a route is told they ride the wrong way, and going the wr
   assert.equal(c.graph.against(q.p, q.heading + Math.PI)?.src.name, 'Oak Street'); assert.equal(c.graph.against(q.p, q.heading), null)
 })
 /** Routes between random places. The same ones every time. */
-const some = (n: number, seed: number, mode: 'calm' | 'shortest' = 'calm') => {
+const some = (n: number, seed: number, mode: Mode = 'calm') => {
   const c = load(), router = new Router(c), chance = rng(seed), [w, s, e, n2] = c.info.bounds, out: Route[] = []
   for (let i = 0; i < n; i++) { const p = (): Vec => [w + chance() * (e - w), s + chance() * (n2 - s)], r = router.find([p(), p()], mode); if (r) out.push(r) }
   return out
@@ -63,7 +63,7 @@ const some = (n: number, seed: number, mode: 'calm' | 'shortest' = 'calm') => {
 test('the words for a turn agree with the line you ride, where you ride it', { skip }, () => {
   let turns = 0, back = 0
   const vague: string[] = []
-  const all = [...some(120, 21), ...some(120, 24, 'shortest'), ...some(120, 31337), ...some(120, 31338, 'shortest')]
+  const all = [...some(120, 21), ...some(120, 24, 'shortest'), ...some(120, 31337), ...some(120, 31338, 'shortest'), ...some(120, 41, 'direct')]
   for (const r of all) {
     const line = new Line(r.pts), at = r.steps.map((s) => s.at)
     assert.ok(Math.abs(line.length - r.length) < 0.01 && Math.abs(at[at.length - 1] - line.length) < 0.01)
@@ -90,12 +90,12 @@ test('the words for a turn agree with the line you ride, where you ride it', { s
 })
 test('routes stay where one can ride, inside the edge of the map', { skip }, () => {
   const [w, s, e, n] = load().info.bounds
-  for (const r of [...some(150, 777), ...some(150, 778, 'shortest')]) for (const p of r.pts) assert.ok(p[0] > w + EDGE - 2 && p[0] < e - EDGE + 2 && p[1] > s + EDGE - 2 && p[1] < n - EDGE + 2, `${r.steps.map((x) => x.street).join(' > ')} leaves the map`)
+  for (const r of [...some(150, 777), ...some(150, 778, 'shortest'), ...some(150, 779, 'direct')]) for (const p of r.pts) assert.ok(p[0] > w + EDGE - 2 && p[0] < e - EDGE + 2 && p[1] > s + EDGE - 2 && p[1] < n - EDGE + 2, `${r.steps.map((x) => x.street).join(' > ')} leaves the map`)
 })
 test('no route makes a turn the signs forbid', { skip }, () => {
   const c = load(), bans = new Set(c.data.bans.filter((b) => b.bikes).map((b) => `${b.node}:${b.from}>${b.to}`))
   assert.ok(bans.size > 100)
-  for (const mode of ['calm', 'shortest'] as const) for (const r of some(100, 33, mode)) r.runs.forEach((run, i) => { const b = r.runs[i - 1]; if (b && b.edge !== run.edge) assert.ok(!bans.has(`${c.graph.end(c.graph.edges[b.edge], b.dir)}:${b.edge}>${run.edge}`), `banned turn onto ${c.graph.edges[run.edge].src.name}`) })
+  for (const mode of MODES) for (const r of some(100, 33, mode)) r.runs.forEach((run, i) => { const b = r.runs[i - 1]; if (b && b.edge !== run.edge) assert.ok(!bans.has(`${c.graph.end(c.graph.edges[b.edge], b.dir)}:${b.edge}>${run.edge}`), `banned turn onto ${c.graph.edges[run.edge].src.name}`) })
   // Church southbound to 14th: the sign says no left turn, except Muni.
   const church = place(-122.42892, 37.76774)
   assert.ok(c.data.bans.some((b) => Math.hypot(c.graph.nodes[b.node][0] - church[0], c.graph.nodes[b.node][1] - church[1]) < 25))
@@ -124,6 +124,50 @@ test('lower stress stays off busy streets when there is another way', { skip }, 
   // Both sides of a divided street count.
   for (const name of ['Divisadero Street', 'Guerrero Street', 'Dolores Street']) { const halves = g.edges.filter((e) => e.src.name === name && e.divided); assert.ok(halves.length > 3, name); for (const e of halves) if (e.whole >= 4 && !g.bike(e, 1)) assert.ok(streetStress(g, e, 1).level >= 3, `${name} ${e.whole} lanes`) }
 })
+/** 300 trips between the game's named places, at least 500 m apart. The same ones every time. */
+const trips = () => {
+  const c = load(), router = new Router(c), chance = rng(2), places = c.streets.places, out: { line: number; calm: Route; direct: Route; shortest: Route }[] = []
+  for (let n = 0; n < 300;) {
+    const [a, b] = [0, 0].map(() => places[Math.floor(chance() * places.length)])
+    if (Math.hypot(a.p[0] - b.p[0], a.p[1] - b.p[1]) < 500) continue
+    n++
+    const ends = [router.aim(a.p)!.p, router.aim(b.p)!.p], [calm, direct, shortest] = MODES.map((m) => router.find(ends, m))
+    assert.ok(calm && direct && shortest, `${a.name} to ${b.name}: no route`)
+    out.push({ line: Math.hypot(ends[0][0] - ends[1][0], ends[0][1] - ends[1][1]), calm, direct, shortest })
+  }
+  return out
+}
+test('FRQ-2: direct is direct, and calmer than the shortest', { skip }, () => {
+  const all = trips(), at = (f: (t: (typeof all)[number]) => number, share: number) => all.map(f).sort((a, b) => a - b)[Math.floor(all.length * share)], busy = (r: Route) => r.byLevel[3] + r.byLevel[4], sum = (f: (t: (typeof all)[number]) => number) => all.reduce((s, t) => s + f(t), 0)
+  assert.ok(at((t) => t.direct.length / t.shortest.length, 0.9) <= DIRECT, 'within a tenth of the shortest for nine trips in ten')
+  assert.ok(all.every((t) => t.direct.length <= t.shortest.length * (DIRECT + 0.03) + 15), 'and hardly more for the rest')
+  assert.ok(sum((t) => busy(t.direct)) < 0.85 * sum((t) => busy(t.shortest)), 'less busy street than the shortest')
+  assert.ok(sum((t) => busy(t.calm)) < sum((t) => busy(t.direct)), 'lower stress still has the least')
+  // The first table of the request. These may get better, not worse.
+  assert.ok(at((t) => t.shortest.length / t.line, 0.5) < 1.4 && at((t) => t.direct.length / t.line, 0.5) < 1.45 && at((t) => t.calm.length / t.line, 0.5) < 1.55)
+})
+test('FRQ-2: every named place can be reached from every other', { skip }, () => {
+  const c = load(), router = new Router(c), hub = place(...HAIGHT)
+  for (const p of c.streets.places) {
+    const end = router.aim(p.p)
+    assert.ok(end, `${p.name}: nowhere to ride to`)
+    // There and back by way of one place joins it to all the others.
+    assert.ok(router.find([hub, end.p], 'shortest'), `no way to ${p.name}`); assert.ok(router.find([end.p, hub], 'shortest'), `no way from ${p.name}`)
+  }
+})
+test('FRQ-2: when there is no route, the game says which end is the trouble and what works', { skip }, () => {
+  const c = load(), router = new Router(c), hub = place(...HAIGHT), alamo = place(-122.43465, 37.77635)
+  assert.equal(router.trouble([hub, place(...END)]), null)
+  const park = router.trouble([hub, alamo])!; assert.deepEqual([park.stop, park.what], [1, 'nowhere to ride']); assert.ok(router.find([hub, park.near!.p], 'calm'))
+  let told = 0
+  for (const e of c.graph.edges) {
+    if (!e.src.bikeOk || e.inner || told > 5) continue
+    const p = e.line.place(e.line.length / 2).p, from = router.trouble([p, hub]), to = router.trouble([hub, p])
+    if (from) { told++; assert.equal(from.stop, 0, e.src.name); assert.ok(router.find([from.near!.p, hub], 'calm')) }
+    if (to) { told++; assert.equal(to.stop, 1, e.src.name); assert.ok(router.find([hub, to.near!.p], 'calm')) }
+  }
+  assert.ok(told > 0)
+})
 test('the line keeps clear of car doors', { skip }, () => {
   const g = load().graph
   for (const e of g.edges) for (const dir of [1, -1] as const) {
@@ -140,7 +184,7 @@ test('GPX out and in gives the same ride', { skip }, () => {
   const plain = fromGpx(c, router, text); assert.ok(Math.abs(fromGpx(c, router, text.replace(/<trkpt lat="([^"]+)" lon="([^"]+)">/g, "<gpx:trkpt lon = '$2' lat='$1'>").replace('<trkseg>', '<trkseg><!-- <trkpt lat="37.76" lon="-122.43"/> -->')).route.length - plain.route.length) < 1)
   const off: string[] = []
   let n = 0
-  for (const [i, x] of [r, ...some(100, 8), ...some(60, 9, 'shortest')].entries()) {
+  for (const [i, x] of [r, ...some(100, 8), ...some(60, 9, 'shortest'), ...some(40, 10, 'direct')].entries()) {
     if (x.length < 150) continue
     n++
     try { const { route, missed } = fromGpx(c, router, toGpx(c, x, 'x')); if (Math.abs(route.length - x.length) > 40 || missed > 40) off.push(`${i}: ${x.length.toFixed(0)} > ${route.length.toFixed(0)}, missed ${missed}`) } catch (e) { off.push(`${i}: ${(e as Error).message}`) }
