@@ -4,10 +4,11 @@ import type { Vec } from '../geo/coords.ts'
 import { hash, rng } from '../geo/random.ts'
 import type { City } from '../world/city.ts'
 import type { Dir, Edge } from '../world/graph.ts'
+import { Parkland } from './parkland.ts'
 
 type Ctx = CanvasRenderingContext2D
 export const COLOUR = {
-  yard: '#8f9a70', park: '#779f55', wood: '#66874b', pitch: '#86b05c', playground: '#c9b48a', walk: '#cfc7b6', sidewalk: '#bdb8ad', joint: '#aaa59a',
+  yard: '#8f9a70', walk: '#cfc7b6', sidewalk: '#bdb8ad', joint: '#aaa59a',
   asphalt: '#5b5d62', alley: '#66686b', parking: 'rgba(150,152,158,.13)', path: '#6d6f70', bike: '#4a7c62', separated: '#3a8a5f', white: '#eceae2', yellow: '#e0b03a', bus: 'rgba(30,32,42,.16)', rail: '#8d9196', railbed: '#51535a',
 }
 export class Painter {
@@ -15,14 +16,12 @@ export class Painter {
   private textures: Record<'grass' | 'asphalt' | 'concrete', CanvasPattern> | null = null
   private buildings: { ring: Vec[]; box: [number, number, number, number] }[]
   private trees: Vec[]
-  private parks: { ring: Vec[]; kind: string; box: [number, number, number, number] }[]
-  private walks: { pts: Vec[]; box: [number, number, number, number] }[]
+  private parks: Parkland
   private tracks: { pts: Vec[]; box: [number, number, number, number] }[]
   constructor(city: City) {
     this.city = city
     const box = (pts: Vec[]): [number, number, number, number] => [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))]
-    this.parks = city.streets.areas.map((a) => ({ ring: a.ring, kind: a.kind, box: box(a.ring) }))
-    this.walks = city.streets.walks.map((pts) => ({ pts, box: box(pts) }))
+    this.parks = new Parkland(city)
     this.buildings = city.data.buildings.map((b) => ({ ring: b.ring, box: box(b.ring) })); this.trees = city.data.trees.map((t): Vec => [t[0], t[1]])
     this.tracks = city.streets.tracks.map((pts) => ({ pts, box: box(pts) }))
   }
@@ -35,11 +34,10 @@ export class Painter {
     ctx.setTransform(k, 0, 0, -k, -x0 * k, y1 * k)
     ctx.lineJoin = 'round'
     const hits = (b: [number, number, number, number], pad = 4) => b[0] < x1 + pad && b[2] > x0 - pad && b[1] < y1 + pad && b[3] > y0 - pad
-    for (const a of this.parks) if (hits(a.box)) { ctx.fillStyle = COLOUR[a.kind as 'park']; this.fill(ctx, a.ring) }
     // Patterns are fixed to the ground, not to the tile, so neighbouring tiles agree.
     ctx.fillStyle = wear.grass; ctx.fillRect(x0, y0, size, size)
+    this.parks.paint(ctx, x0, y0, size, k)
     ctx.lineCap = 'round'
-    for (const w of this.walks) if (hits(w.box)) this.stroke(ctx, w.pts, 2.2, COLOUR.walk)
     const edges = [...this.city.graph.near(x0 - 12, y0 - 12, x1 + 12, y1 + 12)].filter((e) => e.src.kind !== 'freeway').sort((a, b) => a.id - b.id)
     const streets = edges.filter((e) => e.src.kind !== 'path'), paths = edges.filter((e) => e.src.kind === 'path')
     for (const e of streets) if (e.section.sidewalkL > 0) this.stroke(ctx, e.src.pts, 2 * (e.section.left + Math.max(e.section.sidewalkL, e.section.sidewalkR)), COLOUR.sidewalk)

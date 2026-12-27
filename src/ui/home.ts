@@ -22,6 +22,6 @@ export function home(s: Screens) {
       choose('Plan a route', 'Search or click, and compare two ways by stress', () => s.map()), choose('Wander', 'Start by Duboce Park, go anywhere, find places', () => s.wander())),
     h('div.row', {}, shell.button('Settings', () => s.settings()), shell.button('Controls', () => s.controls())),
     game.store.problem || game.store.notice ? h('p.small', { role: 'alert' }, [game.store.problem, game.store.notice].filter(Boolean).join(' ')) : null,
-    h('p.small', {}, 'Streets, hills and bikeways come from public records; some are old or incomplete. Traffic, people, light timings, house fronts, street furniture and the mural\'s picture are invented, and drivers here are more careful than real ones.')))
+    h('p.small', {}, 'Streets, hills and bikeways come from public records; some are old or incomplete. Traffic, people, light timings, house fronts, street furniture and the mural\'s picture are invented, kinds of park tree and heights of fences are assumed, and drivers here are more careful than real ones.')))
   shell.focus()
 }
