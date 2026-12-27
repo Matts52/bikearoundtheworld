@@ -21,7 +21,7 @@ const box = (was: Record<string, string> = {}) => ({ was, getItem: (k: string) =
 const open = (store = new Store(box())) => {
   Object.assign(globalThis, { window: { addEventListener() {} } })
   const g = new Game(load(), store, 1)
-  g.view = { settle: async () => {}, setRoute() {}, setMarkers() {}, cut() {} } as unknown as Game['view']
+  g.view = { settle: async () => {}, setRoute() {}, setMarkers() {}, setLabels() {}, cut() {} } as unknown as Game['view']
   return g
 }
 const aside = (p: Vec) => ({ p: [p[0] + 9, p[1] + 9] as Vec, heading: 0, v: 0 })

@@ -20,7 +20,7 @@ What the real street has and what the game shows. The counterpart of Quillody's 
 | Buildings | Finding your way | DataSF (2010) | partial: 2010 outlines and heights |
 | Roof shapes, facades | Recognition | Inferred | partial: invented |
 | Street trees | Look, shade | DataSF | partial: city list, sizes partly assumed |
-| Shops and landmarks | Finding your way | OpenStreetMap | partial: names on the map only |
+| Shops and landmarks | Finding your way | OpenStreetMap | partial: searchable, with date; names on shop fronts, on a wall chosen by us; four landmarks modelled by eye. 2 of 20 sampled places wrong, 3 unsettled ([record](../cycles/cycle-2-places.md)) |
 | Cars | Stress | Volumes assumed | partial: volumes assumed |
 | Buses and streetcars | Stress, hazards | To be found (Muni schedules) | partial: buses as large cars, no routes or stops; no streetcars |
 | Cyclists and people | Life, hazards | Volumes assumed | partial: cyclists, and people on sidewalks and crosswalks. How many is assumed; sidewalks are where the street data says or assumes them |

@@ -15,9 +15,9 @@ npm run data:build   # builds the city, a few seconds
 npm run dev          # then open http://localhost:5173
 ```
 
-Start with **Ride the Wiggle**. You ride an electric bike; Settings has an ordinary one. W pedals, S brakes, A and D steer, M opens the map, I explains the street you are on, Esc pauses. A gamepad works too, though nobody has tried one yet.
+Start with **Ride the Wiggle**, or **Plan a route** and type the name of a place. You ride an electric bike; Settings has an ordinary one. W pedals, S brakes, A and D steer, M opens the map, I explains the street you are on, Esc pauses. A gamepad works too, though nobody has tried one yet.
 
-Streets, hills, bikeways, signals and stop signs come from public records. Traffic, people on foot, light timings, parked cars and house fronts are invented. Stress scores are estimates: what you see outside wins.
+Streets, hills, bikeways, signals and stop signs come from public records. Traffic, people on foot, light timings, parked cars and nearly all house fronts are invented. Shop names come from OpenStreetMap, and shops close and move. Stress scores are estimates: what you see outside wins.
 
 ## Read more
 
@@ -25,7 +25,7 @@ Streets, hills, bikeways, signals and stop signs come from public records. Traff
 - What it is built with, and why: [platform](docs/research/02-platform.md), [architecture](docs/adr/0001-platform-and-architecture.md)
 - The real city: [San Francisco data](docs/research/03-san-francisco-data.md), [licences](docs/adr/0002-data-and-licences.md)
 - Traffic and stress: [research](docs/research/04-traffic-and-safety.md)
-- Progress: [cycle 1](docs/cycles/cycle-1.md), [backlog](docs/backlog.md)
+- Progress: [cycle 1](docs/cycles/cycle-1.md), [cycle 2, places](docs/cycles/cycle-2-places.md), [backlog](docs/backlog.md)
 
 ## Working on it
 

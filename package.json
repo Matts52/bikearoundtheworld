@@ -21,6 +21,7 @@
     "layers": "node scripts/check-layers.mjs",
     "harness": "node scripts/check-harness.mjs",
     "traffic:report": "node scripts/traffic.ts",
+    "check:places": "node --use-bundled-ca scripts/places-check.ts",
     "data:audit": "node --use-bundled-ca scripts/data-audit.mjs"
   },
   "dependencies": {

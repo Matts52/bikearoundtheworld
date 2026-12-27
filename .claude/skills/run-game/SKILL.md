@@ -17,6 +17,7 @@ npm run dev           # play at http://localhost:5173
 Look at it without playing. This needs Google Chrome; pictures and `log.json` go to `artifacts/`:
 
 - `npm run play:shots -- --tour` takes every screen and the known hard places. Look at them all after a drawing or UI change.
+- `npm run play:shots -- --places` finds a cafe by name, routes to it, arrives, and pictures the landmarks and some shop fronts.
 - `npm run play:shots -- --for 540 --every 30` lets the pilot ride the Wiggle, about 8 minutes, and logs street, stress, speed, grade and signals.
 - `--keys` rides with real key presses instead. `--ride shortest` takes the direct hill; `--ride -122.4218,37.7646` starts at a place.
 - `--window` shows the browser. Only then are `frameMs` a player's frame times. `--webgl` forces the fallback.
