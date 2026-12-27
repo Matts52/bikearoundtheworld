@@ -23,7 +23,12 @@ export const PLACES: Record<string, Places> = {
     // From the hard places of the fidelity-check skill, at the junctions of the built pack.
     junctions: [['Broadway and 12th, Five Corners', -106.65671, 52.11984], ['Broadway and 8th', -106.65676, 52.11463], ['University Bridge, west end', -106.65336, 52.13029], ['University Bridge, east end', -106.6435, 52.12891], ['19th under the freeway', -106.66814, 52.12438], ['3rd and Spadina, the roundabout', -106.66397, 52.12471]],
   },
-  // Baku goes here in stage B (docs/cycles/baku-lifecycle.md): `baku: { scenes: [...], junctions: [...] }`, with places read off its built pack.
+  baku: {
+    // The Old City's lanes and walls; the densest shops; the long view of the seafront and the Flame Towers; the ride by the sea.
+    scenes: [['old-city', 'ride=49.83612,40.36632&look=90', 4], ['nizami', 'ride=49.83778,40.37227&look=20', 4], ['seafront', 'ride=49.8417,40.36877&look=200', 4], ['sea-ride', 'ride=wiggle&auto', 10]],
+    // Read off the built pack: a roundabout with lights, a cycleway beside turning traffic, two where nobody knows who must stop, four lanes that become one.
+    junctions: [['Azneft, the roundabout', 49.83528, 40.36248], ['Bülbül and 28 May', 49.84332, 40.37507], ['Bülbül and Neftçilər', 49.84559, 40.37028], ['Behbudov and Hacıbəyli', 49.84738, 40.37321], ['Ələsgərov and Əliyeva, no signs known', 49.84418, 40.37669], ['İstiqlaliyyət by the Old City', 49.83469, 40.36915]],
+  },
 }
 
 /** The word after --name. */
