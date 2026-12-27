@@ -1,37 +1,5 @@
-// Whole rides by the pilot, in traffic.
-import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { Vec } from '../src/geo/coords.ts'
-import { angleDiff } from '../src/geo/polyline.ts'
-import { rng } from '../src/geo/random.ts'
-import { Router } from '../src/route/router.ts'
-import { newBike, stepBike } from '../src/sim/bike.ts'
-import { Pilot } from '../src/sim/pilot.ts'
-import { Traffic } from '../src/sim/traffic.ts'
-import { outOfBox } from '../src/world/solid.ts'
-import { load, skip } from './load.ts'
+import { skip } from './load.ts'
+import { randomRides } from './random-rides.ts'
 
-test('over random rides nobody drives into a rider or squeezes past, and nobody waits for ever', { skip }, () => {
-  const c = load(), router = new Router(c), chance = rng(77), [w, s, e, n] = c.info.bounds
-  let rides = 0, passes = 0
-  for (let i = 0; rides < 7; i++) {
-    const p = (): Vec => [w + chance() * (e - w), s + chance() * (n - s)], r = router.find([p(), p()], 'calm')
-    if (!r || r.length < 600 || r.length > 2200) continue
-    rides++
-    const electric = rides % 2 === 0, pilot = new Pilot(c.graph, r.pts), q = pilot.line.place(2), b = newBike(q.p, q.heading), t = new Traffic(c.graph, i + 1, 80, 14); t.fill(b); if (electric) pilot.top = 8.9
-    for (let time = 0; !pilot.done; time += 1 / 30) {
-      assert.ok(time < r.length / 1.5 + 300, `ride ${i} stuck after ${Math.round(pilot.s)} of ${Math.round(r.length)} m`)
-      for (let k = 0; k < 2; k++) stepBike(b, pilot.input(b, t, 1 / 60), 1 / 60, c.ground, 'road', 175, null, electric)
-      t.step(1 / 30, b)
-      for (const v of t.vehicles) {
-        const dx = b.p[0] - v.p[0], dy = b.p[1] - v.p[1]
-        if (v.kind === 'bike' || Math.abs(dx) > 9 || Math.abs(dy) > 9 || v.v < 1) continue
-        assert.ok(!outOfBox(b.p, 0.25, v.p, v.heading, v.len, v.width), `ride ${i}: a ${v.kind} at ${v.v.toFixed(1)} m/s hit the rider at ${Math.round(pilot.s)} m`)
-        const x = dx * Math.cos(v.heading) + dy * Math.sin(v.heading), y = Math.abs(-dx * Math.sin(v.heading) + dy * Math.cos(v.heading))
-        // Three feet is owed to a rider holding their line. One who steers toward a car must still not be touched, which is checked above.
-        if (v.v > 2 && v.v > b.v + 0.5 && y < 4 && Math.abs(x) < v.v / 60 + 0.02 && Math.abs(angleDiff(v.heading, b.heading)) < 0.1) { passes++; assert.ok(y - v.width / 2 - 0.3 > 0.9, `ride ${i}: passed with ${(y - v.width / 2 - 0.3).toFixed(2)} m at ${Math.round(pilot.s)} m`) }
-      }
-    }
-  }
-  assert.ok(passes > 15, `${passes} passes`)
-})
+test('over random rides 1 to 3 nobody drives into a rider or squeezes past, and nobody waits for ever', { skip }, () => randomRides(1, 3))

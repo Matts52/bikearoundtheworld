@@ -13,6 +13,7 @@ import { pose } from './place.ts'
 import { box, merge, rod, treeShapes } from './shapes.ts'
 
 const lambert = () => new THREE.MeshLambertNodeMaterial({ vertexColors: true })
+/** Paint for things that come and go: each instance has its own `fade`, drawn as a fine scatter of holes, so nothing needs sorting. */
 const kerbSide = (n: number, w: number) => (n >= 0 ? n + w : n - w)
 
 /** Instances sorted into squares, so far ones cost nothing. */

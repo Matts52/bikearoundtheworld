@@ -1,4 +1,4 @@
-// The Wiggle itself, end to end. Apart from the other rides so the two run side by side.
+// The signed Wiggle, end to end, by the pilot, in traffic and among people.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { projection } from '../src/geo/coords.ts'
@@ -13,7 +13,7 @@ const place = (lon: number, lat: number) => projection(load().info.origin).toLoc
 test('W-6: the Wiggle can be ridden end to end, in traffic, without leaving the road or touching anyone', { skip }, () => {
   const c = load(), r = new Router(c).find([place(-122.42723, 37.76935), place(-122.4344, 37.772), place(-122.4425, 37.773)], 'calm')!, q = new Pilot(c.graph, r.pts)
   for (const [seed, electric] of [[1, true], [2, false], [156, true]] as [number, boolean][]) {
-    const start = q.line.place(2), b = newBike(start.p, start.heading), t = new Traffic(c.graph, seed, 80, 14), pilot = new Pilot(c.graph, r.pts); t.fill(b); if (electric) pilot.top = 8.9
+    const start = q.line.place(2), b = newBike(start.p, start.heading), t = new Traffic(c.graph, seed, 80, 14, 90), pilot = new Pilot(c.graph, r.pts); t.fill(b); if (electric) pilot.top = 8.9
     let time = 0, off = 0, hits = 0
     for (; time < 1200 && !pilot.done; time += 1 / 60) {
       stepBike(b, pilot.input(b, t, 1 / 60), 1 / 60, c.ground, 'road', 175, null, electric)

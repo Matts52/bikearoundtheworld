@@ -13,7 +13,7 @@ import { saskatoon } from './load.ts'
 const box = (was: Record<string, string> = {}) => ({ was, getItem: (k: string) => was[k] ?? null, setItem: (k: string, v: string) => { was[k] = v } }) as unknown as Storage & { was: Record<string, string> }
 const open = (store: Store, city = home.load()) => {
   Object.assign(globalThis, { window: { addEventListener() {} } })
-  const g = new Game(city, store, 1); g.settings.traffic = 'none'
+  const g = new Game(city, store, 1); Object.assign(g.settings, { cars: 'off', bikes: 'off', people: 'off' })
   g.view = { settle: async () => {}, setRoute() {}, setMarkers() {}, setLabels() {}, cut() {} } as unknown as Game['view']
   return g
 }

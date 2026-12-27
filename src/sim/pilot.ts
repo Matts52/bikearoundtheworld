@@ -53,16 +53,42 @@ export class Pilot {
     }
     // Ready to give way: slow enough to stop when someone comes.
     for (const x of this.lines) { const to = x.at - this.s; if (x.ap.control === 'yield' && to > -1.5 && to < 40) top = Math.min(top, Math.sqrt(2.6 ** 2 + 2 * 1.5 * Math.max(0, to))) }
+    // People on a crossing go first: stop short of where they will be.
+    const way: Vec[] = []
+    for (const w of traffic.people.list) {
+      if (w.going || apart(w.z, b.z) || Math.abs(w.p[0] - b.p[0]) > 30 || Math.abs(w.p[1] - b.p[1]) > 30) continue
+      if (!way.length) for (let d = 1; d < 26; d++) way.push(this.line.place(Math.min(this.line.length, this.s + d), this.dodge).p)
+      if (!w.way.cross && !w.go) continue
+      const h = (w.way.cross ? w.way : w.next!).line.place(0).heading, cos = Math.cos(h), sin = Math.sin(h)
+      const at = way.findIndex(([px, py], i) => { const x = px - w.p[0], y = py - w.p[1], fore = x * cos + y * sin; return Math.abs(-x * sin + y * cos) < 1 && fore > -1.1 && fore < 1.3 + w.pace * Math.min(4, (i + 1) / Math.max(2, b.v) + 0.8) })
+      if (at >= 0) stop = Math.min(stop, Math.max(0, at + 1 - 2.4))
+    }
     const held = stop < 1.5
-    const around = traffic.vehicles.filter((v) => !apart(v.z, b.z))
-    for (const v of around) for (let d = 1.5; d < 14; d += 1.5) {
-      const q = this.line.place(Math.min(this.line.length, this.s + d), this.dodge).p, t = d / Math.max(2, b.v), cos = Math.cos(v.heading), sin = Math.sin(v.heading), x = q[0] - v.p[0] - cos * v.v * t, y = q[1] - v.p[1] - sin * v.v * t
-      if (Math.abs(x * cos + y * sin) < v.len / 2 + 0.8 && Math.abs(-x * sin + y * cos) < v.width / 2 + 0.6) { stop = Math.min(stop, d - 2.5); break }
+    // On foot, not crossing: on a sidewalk that a bike path crosses, or beside the road. Look along the path, and along the line really ridden, which cuts bends.
+    const reach = Math.hypot(aim[0] - b.p[0], aim[1] - b.p[1])
+    for (const w of traffic.people.list) {
+      if (w.going || apart(w.z, b.z) || w.way.cross || w.go || Math.abs(w.p[0] - b.p[0]) > 30 || Math.abs(w.p[1] - b.p[1]) > 30) continue
+      const at = way.findIndex((q) => Math.hypot(q[0] - w.p[0], q[1] - w.p[1]) < 0.85)
+      if (at >= 0) stop = Math.min(stop, Math.max(0, at + 1 - 2.4))
+      const dx = w.p[0] - b.p[0], dy = w.p[1] - b.p[1], fore = dx * Math.cos(want) + dy * Math.sin(want)
+      if (fore > 0 && fore < reach && Math.abs(-dx * Math.sin(want) + dy * Math.cos(want)) < 0.75) stop = Math.min(stop, Math.max(0, fore - 1.6))
+    }
+    const path = Array.from({ length: 9 }, (_, i) => { const d = 1.5 * (i + 1); return { d, q: this.line.place(Math.min(this.line.length, this.s + d), this.dodge).p } })
+    for (const v of traffic.vehicles) {
+      if (apart(v.z, b.z) || Math.abs(v.p[0] - b.p[0]) > 60 || Math.abs(v.p[1] - b.p[1]) > 60) continue
+      const wide = v.width / 2 + 0.6, long = v.len / 2 + 0.8
+      const meets = (q: Vec, p: Vec, heading: number) => { const x = q[0] - p[0], y = q[1] - p[1], cos = Math.cos(heading), sin = Math.sin(heading); return Math.abs(x * cos + y * sin) < long && Math.abs(-x * sin + y * cos) < wide }
+      const hit = path.find(({ d, q }) => {
+        const far = (v.v * d) / Math.max(2, b.v)
+        if (v.leg.run) return meets(q, [v.p[0] + Math.cos(v.heading) * far, v.p[1] + Math.sin(v.heading) * far], v.heading)
+        return [1, 0.45].some((k) => { const o = traffic.later(v, far * k); return meets(q, o.p, o.heading) }) // someone turning follows the corner, and may brake half way round it
+      })
+      if (hit) stop = Math.min(stop, hit.d - 2.5)
     }
     // Two people each waiting for the other: after a while, go round.
     this.still = b.v < 0.2 && !held && stop < 2.5 ? this.still + dt : 0
     if (this.still > 7) {
-      const free = (side: number) => Math.min(...around.filter((v) => Math.hypot(v.p[0] - b.p[0], v.p[1] - b.p[1]) < 16).map((v) => { let gap = 9; for (let d = 1; d < 8; d += 1) { const q = this.line.place(Math.min(this.line.length, this.s + d), side * Math.min(1, d / 2)).p, x = Math.abs((q[0] - v.p[0]) * Math.cos(v.heading) + (q[1] - v.p[1]) * Math.sin(v.heading)) - v.len / 2, y = Math.abs(-(q[0] - v.p[0]) * Math.sin(v.heading) + (q[1] - v.p[1]) * Math.cos(v.heading)) - v.width / 2; gap = Math.min(gap, Math.max(x, y)) } return gap }), 9)
+      const free = (side: number) => Math.min(...traffic.vehicles.filter((v) => !apart(v.z, b.z) && Math.hypot(v.p[0] - b.p[0], v.p[1] - b.p[1]) < 16).map((v) => { let gap = 9; for (let d = 1; d < 8; d += 1) { const q = this.line.place(Math.min(this.line.length, this.s + d), side * Math.min(1, d / 2)).p, x = Math.abs((q[0] - v.p[0]) * Math.cos(v.heading) + (q[1] - v.p[1]) * Math.sin(v.heading)) - v.len / 2, y = Math.abs(-(q[0] - v.p[0]) * Math.sin(v.heading) + (q[1] - v.p[1]) * Math.cos(v.heading)) - v.width / 2; gap = Math.min(gap, Math.max(x, y)) } return gap }), ...traffic.people.list.filter((w) => !apart(w.z, b.z) && Math.hypot(w.p[0] - b.p[0], w.p[1] - b.p[1]) < 12).map((w) => Math.min(...[1, 2, 3, 4, 5, 6, 7].map((d) => { const q = this.line.place(Math.min(this.line.length, this.s + d), side * Math.min(1, d / 2)).p; return Math.hypot(q[0] - w.p[0], q[1] - w.p[1]) - 0.3 }))), 9)
       const way = [1.2, -1.2, 2, -2, 3, -3, 4, -4].find((side) => free(side) > 0.65 && [2, 4, 6, 8].every((d) => this.paved(this.line.place(Math.min(this.line.length, this.s + d), side).p)))
       if (way !== undefined) { this.dodge = way; this.until = this.s + 9 }
       this.still = 0
@@ -70,11 +96,12 @@ export class Pilot {
     // Keep a gap behind anyone ahead going the same way.
     if (this.dodge) top = Math.min(top, 1.8)
     const here = this.line.place(this.s).heading
-    for (const v of around) {
+    for (const v of traffic.vehicles) {
+      if (apart(v.z, b.z)) continue
       const dx = v.p[0] - b.p[0], dy = v.p[1] - b.p[1], fore = dx * Math.cos(here) + dy * Math.sin(here), side = Math.abs(-dx * Math.sin(here) + dy * Math.cos(here)), gap = fore - v.len / 2 - 0.9
-      if (fore > 0.5 && gap < 14 && side < v.width / 2 + 0.6 && Math.cos(angleDiff(v.heading, here)) > 0.5) top = Math.min(top, Math.max(0, v.v + (gap - 1 - v.v * 0.6) * 0.7))
+      if (fore > 0.5 && gap < 26 && side < v.width / 2 + 0.6 && Math.cos(angleDiff(v.heading, here)) > 0.5) { const room = gap - 1.5 - v.v * 0.8; top = Math.min(top, Math.max(0, v.v + room * 0.7), Math.sqrt(v.v * v.v + 2 * 1.8 * Math.max(0, room))) }
     }
     top = Math.min(top, Math.sqrt(2 * 1.8 * Math.max(0, stop)))
-    return { steer: clamp(off * 2.2, -1, 1), pedal: b.v < top && stop > 0.4 ? 1 : 0, brake: b.v > top + 0.5 ? clamp((b.v - top) * 0.6, 0.15, 1) : stop < 0.4 && b.v > 0.05 ? 0.45 : 0, push: false }
+    return { steer: clamp(off * 2.2, -1, 1), pedal: b.v < top && stop > 0.4 ? 1 : 0, brake: stop < 0.4 && b.v > 0.05 ? clamp(0.45 + b.v * 0.35, 0, 1) : b.v > top + 0.5 ? clamp((b.v - top) * 0.6, 0.15, 1) : 0, push: false }
   }
 }

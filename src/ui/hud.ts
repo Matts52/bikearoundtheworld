@@ -8,7 +8,7 @@ import { drawMap } from './map.ts'
 export class HudView {
   readonly el = h('div.hud')
   private game: Game
-  private name = h('div.name'); private stress = h('div.stress.card'); private empty = h('div.empty.card.small', {}, 'Traffic is off here, not in real life'); private turn = h('div.turn.card'); private signal = h('div.signal.card')
+  private name = h('div.name'); private stress = h('div.stress.card'); private missing = h('div.missing.card', { hidden: true }); private turn = h('div.turn.card'); private signal = h('div.signal.card')
   private speed = h('span'); private unit = h('small'); private grade = h('span'); private slope = icon('M2 14 22 14', 2.6, '0 0 24 16'); private legs = h('i'); private legsRow = h('div.legs', {}, 'Legs', h('div.bar', {}, this.legs))
   private mini = h('canvas'); private behind = h('div.behind'); private notes = h('div.notes', { 'aria-live': 'polite' }); private waiting = h('div.waiting.card'); private keys = h('div.keys.card', { hidden: true })
   private was: Record<string, string> = {}
@@ -17,14 +17,14 @@ export class HudView {
   constructor(game: Game) {
     this.game = game
     this.mini.width = this.mini.height = 416
-    this.el.append(h('div.blade', {}, this.name, this.stress, this.empty), this.turn, this.signal,
+    this.el.append(h('div.blade', {}, this.name, this.stress, this.missing), this.turn, this.signal,
       h('div.dials.card', {}, h('div.big', {}, this.speed, this.unit), h('div.grade', {}, this.slope as unknown as Node, this.grade), this.legsRow),
       h('div.mini.card', {}, this.mini), this.behind, this.notes, this.waiting, this.keys)
   }
   /** The first ride shows the keys; they go once the rider is moving. */
   hint(on: boolean) {
     const c = this.game.controls, key = (a: keyof typeof ACTIONS) => (c.keysFor(a)[0] ?? 'none').replace(/^Key|^Digit/, '').replace('ShiftLeft', 'Shift').replace('Escape', 'Esc').replace('Arrow', '')
-    this.keys.replaceChildren(...(on ? (['pedal', 'brake', 'left', 'right', 'push', 'look', 'camera', 'info', 'like', 'rewind', 'map', 'pause'] as const).flatMap((a) => [h('kbd', {}, key(a)), h('span', {}, ACTIONS[a].name)]) : [])); this.keys.hidden = !on
+    this.keys.replaceChildren(...(on ? (['pedal', 'brake', 'left', 'right', 'push', 'look', 'camera', 'info', 'like', 'rewind', 'cars', 'map', 'pause'] as const).flatMap((a) => [h('kbd', {}, key(a)), h('span', {}, ACTIONS[a].name)]) : [])); this.keys.hidden = !on
   }
   private once(slot: string, value: string, set: () => void) { if (this.was[slot] !== value) { this.was[slot] = value; set() } }
   update(now: number) {
@@ -35,14 +35,15 @@ export class HudView {
     this.legs.style.width = `${d.legs * 100}%`; this.legsRow.classList.toggle('low', d.legs < 0.25)
     this.once('street', d.street, () => { this.name.textContent = d.street; this.name.hidden = !d.street })
     this.once('stress', d.stress ? d.stress.level + d.stress.reason : '', () => { this.stress.hidden = !d.stress; if (d.stress) this.stress.replaceChildren(badge(d.stress), h('div', {}, h('b', {}, levelName(d.stress)), h('span.small', {}, d.stress.reason))) })
-    this.once('empty', s.traffic, () => { this.empty.hidden = s.traffic !== 'none' })
+    const missing = this.game.missing()
+    this.once('missing', missing, () => { this.missing.hidden = !missing; this.missing.textContent = `Switched off: ${missing}. The stress level is still the real street's.` })
     const next = d.offRoute ? { text: 'Off your line. A new one is coming', turn: 'on', metres: -1 } : d.next
     this.once('turn', next ? `${next.text}${next.metres < 0 ? '' : metres(next.metres, u)}` : '', () => {
       this.turn.hidden = !next
       if (next) this.turn.replaceChildren(icon(TURNS[next.turn] ?? TURNS.on) as unknown as Node, h('div', {}, next.metres < 0 ? null : h('div.far', {}, metres(next.metres, u)), h('div', {}, next.text), d.left && !d.offRoute ? h('div.small', {}, `${metres(d.left.metres, u)}, about ${minutes(d.left.seconds)} to go`) : null))
     })
-    const sign = d.signal ? d.signal.light : d.stopSign !== null ? 'stop' : d.giveWay ?? ''
-    this.once('signal', sign, () => { this.signal.hidden = !sign; this.signal.className = `signal card ${sign === 'stop' ? 'red' : sign === 'yield' || sign === 'unsure' ? 'yellow' : sign}`; if (sign) this.signal.replaceChildren(h('i'), { red: 'Red light', yellow: 'Yellow light', green: 'Green light', stop: 'Stop sign', yield: 'Yield sign', unsure: 'Not known who must stop' }[sign] ?? '') })
+    const sign = d.signal ? d.signal.light : d.stopSign !== null ? 'stop' : d.giveWay ?? '', foot = d.onFoot !== null
+    this.once('signal', `${sign}${foot}`, () => { this.signal.hidden = !sign && !foot; this.signal.className = `signal card ${sign === 'stop' ? 'red' : sign === 'yield' || sign === 'unsure' ? 'yellow' : sign || 'foot'}`; this.signal.replaceChildren(sign ? h('i') : '', [sign ? { red: 'Red light', yellow: 'Yellow light', green: 'Green light', stop: 'Stop sign', yield: 'Yield sign', unsure: 'Not known who must stop' }[sign] : null, foot ? 'People ahead' : null].filter(Boolean).join('. ')) })
     const back = d.behind === null ? '' : `Car behind, ${metres(Math.round(d.behind / 3) * 3, u)}`
     this.once('behind', back, () => { this.behind.hidden = !back; this.behind.textContent = back })
     this.once('waiting', String(d.waiting), () => { this.waiting.hidden = !d.waiting; this.waiting.textContent = 'Ready when you are. Pedal to go on.' })

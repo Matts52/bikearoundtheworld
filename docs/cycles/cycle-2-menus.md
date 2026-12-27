@@ -19,12 +19,12 @@ Goal: build [FRQ-6](../frq/frq-6-better-menus.md): get to a ride, a kept route o
 - **Search:** `src/route/search.ts`, from the city pack alone. With nothing typed it lists the places, so a gamepad can plan too.
 - **Ride again:** rides now keep their route. Older ones are matched from the places they passed.
 - **One search:** [cycle 2, places](cycle-2-places.md) was built at the same time, with a search box of its own. Joined here: From and To find its places as well as crossings, and its Find a place box is gone. Its kinds, stories, record dates and "Go here" on the map stay. Choosing only To starts at Market Street, and the game says so.
-- **Traffic during a ride:** less takes the farthest away first; more comes in out of sight. Going back five seconds does not bring back what was turned off. With traffic off, the ride says so.
+- **Traffic during a ride:** less takes the farthest away first; more comes in out of sight. With traffic off, the ride says so. Joined later with [cycle 2, traffic and people](cycle-2-traffic-and-people.md): three choices instead of one, whoever is near fades, and going back five seconds now does bring back the level of that moment, as FRQ-3 asks.
 - **Settings** sit beside the street, not over it. Comfort comes before Picture, not last, so it is in view without scrolling.
 
 ## Not this cycle
 
-- A switch for people: there are none yet (FRQ-3 part B). Cars and cyclists still share one setting (FRQ-3 part A).
+- A switch for people, and one each for cars and cyclists: added when FRQ-3 was joined in.
 - A third route card (FRQ-2), a choice of city (FRQ-1).
 
 ## Result

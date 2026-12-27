@@ -7,7 +7,7 @@ import type { City } from '../world/city.ts'
 import type { Ground } from '../world/ground.ts'
 import type { Parked } from '../world/solid.ts'
 import { BONES, Cyclists, farCyclist, type Outfit } from './cyclists.ts'
-import { finish } from './finish.ts'
+import { dissolving, finish } from './finish.ts'
 import { pose } from './place.ts'
 import { BASE } from './rider.ts'
 import { type Model, modelFor, vehicleModels } from './vehicles.ts'
@@ -26,9 +26,22 @@ class Batch {
   constructor(group: THREE.Group, g: THREE.BufferGeometry, material: THREE.Material, max: number, shadow: boolean) {
     this.mesh = new THREE.InstancedMesh(g, material, max); this.mesh.setColorAt(0, WHITE); this.mesh.castShadow = shadow; this.mesh.frustumCulled = false; this.mesh.count = 0; this.mesh.visible = false; group.add(this.mesh)
   }
+  get size() { return this.n }
   begin() { this.n = 0 }
   add(m: THREE.Matrix4, c: THREE.Color = WHITE) { if (this.n >= this.mesh.instanceMatrix.count) return; this.mesh.setMatrixAt(this.n, m); this.mesh.setColorAt(this.n++, c) }
   end() { this.mesh.count = this.n; this.mesh.visible = this.n > 0; if (this.n) { this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor!.needsUpdate = true } }
+}
+
+/** The same, for those on their way out: they dissolve. Shares the shape, and keeps how much is left of each beside it. */
+class Leaving extends Batch {
+  private left: THREE.InstancedBufferAttribute
+  constructor(group: THREE.Group, g: THREE.BufferGeometry, max: number) {
+    const own = new THREE.BufferGeometry(), left = new THREE.InstancedBufferAttribute(new Float32Array(max), 1)
+    for (const [k, a] of Object.entries(g.attributes)) own.setAttribute(k, a)
+    own.setIndex(g.index); own.setAttribute('fade', left.setUsage(THREE.DynamicDrawUsage)); own.boundingSphere = g.boundingSphere
+    super(group, own, dissolving(), max, true); this.left = left
+  }
+  put(m: THREE.Matrix4, c: THREE.Color, fade: number) { const i = this.size; if (i < this.left.count) { this.left.setX(i, fade); this.left.needsUpdate = true } this.add(m, c) }
 }
 
 /** Parked cars, in squares so far ones cost nothing. Those beside the rider are swapped for full models. */
@@ -95,6 +108,7 @@ export class Movers {
   private sets: Record<'body' | 'rest' | 'wheel' | 'farBody' | 'farRest' | 'brake' | 'left' | 'right', Batch>[]
   private people: Cyclists
   private distant: { shirt: Batch; rest: Batch }
+  private leaving: { body: Leaving; rest: Leaving }[]
   private of: Traffic | null = null
   private moves = new Map<number, Motion>()
   private city: City
@@ -104,6 +118,7 @@ export class Movers {
     const lit = (c: string) => new THREE.MeshBasicNodeMaterial({ color: c, side: THREE.DoubleSide }), red = lit('#ff2a1a'), amber = lit('#ffa21a')
     this.sets = models().map((m) => { const one = (g: THREE.BufferGeometry, material: THREE.Material = finish(), shadow = true, n = max) => new Batch(this.group, g, material, n, shadow); return { body: one(m.body), rest: one(m.rest), wheel: one(m.wheel, finish(), true, max * 4), farBody: one(m.farBody), farRest: one(m.farRest), brake: one(m.brake, red, false), left: one(m.left, amber, false), right: one(m.right, amber, false) } })
     const d = farCyclist(); this.distant = { shirt: new Batch(this.group, d.shirt, finish(), 40, true), rest: new Batch(this.group, d.rest, finish(), 40, true) }
+    this.leaving = [...models().map((m) => ({ body: m.body, rest: m.whole })), { body: d.shirt, rest: d.rest }].map((m) => ({ body: new Leaving(this.group, m.body, max), rest: new Leaving(this.group, m.rest, max) })) // cyclists last
     this.people = new Cyclists(40); this.group.add(this.people.group)
   }
   update(traffic: Traffic, alpha: number, eye: Vec, dt: number) {
@@ -111,18 +126,21 @@ export class Movers {
     this.frame++
     if (traffic !== this.of) { this.of = traffic; this.moves.clear() } // a new ride counts its vehicles from one again
     for (const s of this.sets) for (const b of Object.values(s)) b.begin()
+    for (const l of this.leaving) { l.body.begin(); l.rest.begin() }
     this.people.begin(); this.distant.shirt.begin(); this.distant.rest.begin()
     for (const v of traffic.vehicles) {
       const x = v.was[0] + (v.p[0] - v.was[0]) * alpha, y = v.was[1] + (v.p[1] - v.was[1]) * alpha, h = v.wasHeading + angleDiff(v.heading, v.wasHeading) * alpha
       const z = g.height(x, y, v.z), pitch = Math.atan(g.grade(x, y, h, Math.max(2, v.len * 0.6), v.z)), move = this.follow(v, x, y, h, dt), away = Math.hypot(x - eye[0], y - eye[1])
       if (v.kind === 'bike') {
         const look = (move.outfit ??= outfitOf(v))
+        if (v.going) { const m = pose(x, z, y, h, pitch), l = this.leaving[this.leaving.length - 1]; l.body.put(m, SHIRT.set(look.shirt), v.fade); l.rest.put(m, WHITE, v.fade); continue }
         if (away > CLOSE_BIKE) { const m = pose(x, z, y, h, pitch); this.distant.shirt.add(m, SHIRT.set(look.shirt)); this.distant.rest.add(m); continue }
         const lean = clamp(Math.atan(v.v * v.v * move.bend / 9.81), -0.4, 0.4), steer = clamp(Math.atan(BASE * move.bend), -0.6, 0.6)
         this.people.add(pose(x, z, y, h, pitch, -lean + 0.07 * move.down), { crank: move.crank, roll: (move.rolled / BONES.wheel) % (Math.PI * 2), steer, down: move.down, look: clamp(steer * 1.6, -0.6, 0.6) }, look)
         continue
       }
       const k = modelFor(v.kind === 'bus' ? 'bus' : v.kind === 'van' ? 2 : (v.tint * 10) % 1 < 0.5 ? 0 : 1, v.tint), set = this.sets[k], model = models()[k], tint = v.kind === 'bus' ? WHITE : paintOf((v.tint * 7.3) % 1)
+      if (v.going) { const m = pose(x, z, y, h, pitch); this.leaving[k].body.put(m, tint, v.fade); this.leaving[k].rest.put(m, WHITE, v.fade); continue }
       if (away < CLOSE) {
         const road = ROAD.copy(pose(x, z, y, h, pitch)), steer = clamp(Math.atan((model.axles[1] - model.axles[0]) * move.bend), -0.6, 0.6)
         model.axles.forEach((ax, i) => { for (const w of [1, -1]) set.wheel.add(WHEEL.copy(road).multiply(LOCAL.compose(AT.set(ax, model.r, w * model.track), TURN.setFromEuler(ANGLES.set(0, (i ? steer : 0) + (w < 0 ? Math.PI : 0), -w * ((move.rolled / model.r) % (Math.PI * 2)), 'YZX')), UNIT))) })
@@ -134,6 +152,7 @@ export class Movers {
       if (v.blink && blinkOn) (v.blink === 1 ? set.left : set.right).add(m)
     }
     for (const s of this.sets) for (const b of Object.values(s)) b.end()
+    for (const l of this.leaving) { l.body.end(); l.rest.end() }
     this.people.end(); this.distant.shirt.end(); this.distant.rest.end()
     if (this.frame % 120 === 0) for (const [id, m] of this.moves) if (this.frame - m.seen > 120) this.moves.delete(id)
   }

@@ -5,7 +5,7 @@ import type * as THREE from 'three/webgpu'
 import { Movers } from '../src/render/movers.ts'
 import { Rider } from '../src/render/rider.ts'
 import { newBike } from '../src/sim/bike.ts'
-import { SIZE, type Traffic, type Vehicle } from '../src/sim/traffic.ts'
+import { SIZE, Traffic, type Vehicle } from '../src/sim/traffic.ts'
 import { crossing } from './crossing.ts'
 import { saskatoon } from './load.ts'
 
@@ -41,4 +41,11 @@ test('cars, cyclists and the rider are drawn on the bridge they are on, not at t
     movers.update({ time: 0, vehicles: [v] } as unknown as Traffic, 0, eye, 1 / 60); on(movers.group, kind)
   }
   const rider = new Rider(); rider.update(newBike(p, heading, z), ground, 1 / 60, false, false, true); on(rider.group, 'the rider')
+})
+test('someone on foot below a bridge is no concern of a rider on it', { skip }, () => {
+  const { ground, graph } = load(), t = new Traffic(graph, 5, 0, 0, 60, ground), deck = [...ground.decks.values()].filter((d) => !d.closed).sort((a, b) => b.line.length - a.line.length)[0], mid = deck.line.length / 2, { p, heading } = deck.line.place(mid), top = ground.on(deck.edge, p), land = ground.height(...p)
+  const start = deck.line.place(mid - 6).p, rider = newBike(start, heading, top), town = load().streets.places.find((x) => x.name === 'Five Corners')!.p
+  t.fill({ p: town, heading: 0, v: 0 }); const who = t.people.list[0]; assert.ok(who && who.z !== undefined, 'people know how high they are'); t.people.list.splice(1)
+  Object.assign(who, { p, was: p, z: land }); assert.equal(t.people.ahead(rider, 20), null)
+  who.z = top; assert.notEqual(t.people.ahead(rider, 20), null, 'on the bridge they count')
 })

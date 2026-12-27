@@ -24,7 +24,7 @@ async function open(size: [number, number], save?: object, before?: () => void) 
   await page.goto(base); await page.waitForFunction(() => document.documentElement.dataset.ready === 'yes', undefined, { timeout: 25_000 })
   return page
 }
-const state = (p: Page) => p.evaluate(() => { const g = (window as any).game; return { state: g.state, cars: g.traffic.vehicles.length, traffic: g.settings.traffic, name: g.ride?.name ?? '', route: !!g.route } })
+const state = (p: Page) => p.evaluate(() => { const g = (window as any).game; return { state: g.state, cars: g.traffic.vehicles.length, traffic: [g.settings.cars, g.settings.bikes, g.settings.people].join(), name: g.ride?.name ?? '', route: !!g.route } })
 const until = (p: Page, s: string) => p.waitForFunction((x) => (window as any).game.state === x, s, { timeout: 20_000 })
 /** What has the focus, and whether a ring shows it. */
 const focus = (p: Page) => p.evaluate(() => { const e = document.activeElement as HTMLElement, ring = e.matches('.pick input') ? e.nextElementSibling! : e; return { text: (e.textContent || (e as HTMLInputElement).value || e.id || e.tagName).trim(), id: e.id || (e as HTMLInputElement).name || '', ring: getComputedStyle(ring).outlineStyle !== 'none' || e.tagName === 'CANVAS', body: e === document.body } })
@@ -41,9 +41,10 @@ async function round(p: Page, kind: string, step: Step, on: string, next: string
   await step(ok); await until(p, 'riding') // a new player: one press
   assert.ok((await state(p)).cars > 20)
   await step('pause'); await until(p, 'paused'); assert.equal((await focus(p)).text, 'Keep riding')
-  await reach(p, step, next, /^traffic$/); await step(left); await step(left)
-  let s = await state(p); assert.equal(s.traffic, 'none'); assert.equal(s.cars, 0, 'traffic goes at once')
-  await step(right); await step(right); s = await state(p); assert.equal(s.traffic, 'normal'); assert.ok(s.cars > 20, 'traffic comes back at once'); await step(left); await step(left)
+  for (const k of [/^cars$/, /^bikes$/, /^people$/]) { await reach(p, step, next, k); await step(left); await step(left) }
+  let s = await state(p); assert.equal(s.traffic, 'off,off,off')
+  await p.waitForFunction(() => { const t = (window as any).game.traffic; return t.vehicles.length + t.people.list.length === 0 }, undefined, { timeout: 4000 }) // gone while still paused
+  await step(right); await step(right); s = await state(p); assert.equal(s.traffic, 'off,off,normal'); assert.ok(await p.evaluate(() => (window as any).game.traffic.people.list.length) > 20, 'people come back at once'); await step(left); await step(left)
   await reach(p, step, next, /^Settings$/); await step(ok); assert.match(await p.locator('#panel-title').innerText(), /Settings/)
   await reach(p, step, next, /^units$/); await step(right); assert.equal(await p.evaluate(() => (window as any).game.settings.units), 'km/h')
   await reach(p, step, next, /^calm$/); await step(kind === 'pad' ? ok : 'Space'); assert.equal(await p.evaluate(() => document.documentElement.classList.contains('calm')), true)
@@ -51,7 +52,7 @@ async function round(p: Page, kind: string, step: Step, on: string, next: string
   await step(back); assert.match(await p.locator('#panel-title').innerText(), /Paused/, 'back leads from settings to the pause screen')
   await reach(p, step, next, /^Controls$/); await step(ok); await reach(p, step, next, /^Done$/); await step(ok)
   await reach(p, step, next, /^Map$/); await step(ok); await p.waitForSelector('.map'); await step(back); assert.match(await p.locator('#panel-title').innerText(), /Paused/, 'the map leads back to the pause screen')
-  await step(back); await until(p, 'riding'); assert.ok(await p.locator('.empty').isVisible(), 'the ride says that traffic is off')
+  await step(back); await until(p, 'riding'); assert.ok(await p.locator('.missing').isVisible(), 'the ride says what is off')
   await step('pause'); await until(p, 'paused'); await reach(p, step, next, /^End ride$/); await step(ok); await until(p, 'title'); await p.waitForSelector('.title')
   // Plan by name alone.
   await reach(p, step, next, /^Plan a route/); await step(ok); await p.waitForSelector('.map'); assert.equal((await focus(p)).id, 'from')
@@ -64,7 +65,7 @@ async function round(p: Page, kind: string, step: Step, on: string, next: string
   await step(back); await p.waitForSelector('.title')
   await reach(p, step, next, /^Your routes and rides/); await step(ok); await p.waitForSelector('.list'); await reach(p, step, next, /, saved /); await step(ok); await until(p, 'riding'); assert.ok((await state(p)).route)
   await p.evaluate(() => (window as any).game.finish(true)); await until(p, 'arrived'); await reach(p, step, next, /^Done$/); await step(ok); await until(p, 'title')
-  await p.reload(); await p.waitForFunction(() => document.documentElement.dataset.ready === 'yes'); s = await state(p); assert.equal(s.traffic, 'none', 'the choice survives a reload')
+  await p.reload(); await p.waitForFunction(() => document.documentElement.dataset.ready === 'yes'); s = await state(p); assert.equal(s.traffic, 'off,off,off', 'the choice survives a reload')
 }
 async function keys() {
   const p = await open([1280, 720])
@@ -135,7 +136,7 @@ async function found() {
 async function returning() {
   const p = await open([1280, 720], SAVE); assert.match((await focus(p)).text, /^Ride again: To the Panhandle/)
   await p.getByRole('button', { name: /^Your routes/ }).click(); await p.getByRole('button', { name: /^Haight Street to Fell Street/ }).click(); await until(p, 'riding')
-  assert.deepEqual({ ...(await state(p)), cars: 0 }, { state: 'riding', cars: 0, traffic: 'light', name: 'Haight Street to Fell Street', route: true })
+  assert.deepEqual({ ...(await state(p)), cars: 0 }, { state: 'riding', cars: 0, traffic: 'light,light,normal', name: 'Haight Street to Fell Street', route: true })
   await p.context().close(); console.log('ok   a saved route in two presses; an older save opens')
 }
 /** The second city from an older save: its own ride, places, units and lists, and San Francisco as it was left. */
