@@ -1,0 +1,396 @@
+{
+  "area": {
+    "id": "baku",
+    "raw": "baku",
+    "name": "Baku: the Old City, the seafront and the Flame Towers",
+    "south": 40.356,
+    "west": 49.823,
+    "north": 40.3816,
+    "east": 49.862
+  },
+  "taken": "2026-12-27",
+  "results": {
+    "OpenStreetMap streets, by length inside the area (Overpass)": {
+      "every way with a highway tag": {
+        "ways": 3443,
+        "km": 287.2
+      },
+      "kept as streets": {
+        "ways": 763,
+        "km": 85.8
+      },
+      "kept as paths": {
+        "ways": 110,
+        "km": 17.5,
+        "km by kind": {
+          "cycleway": 17.3,
+          "footway": 0.2
+        }
+      },
+      "left out": {
+        "ways": 2570,
+        "km": 183.9,
+        "km by kind": {
+          "footway": 123.9,
+          "path": 0.6,
+          "pedestrian": 8,
+          "raceway": 1.4,
+          "service": 46.2,
+          "steps": 3.7,
+          "track": 0.2
+        }
+      },
+      "streets, km by class": {
+        "living_street": 2.1,
+        "primary": 17.8,
+        "primary_link": 2,
+        "residential": 41.6,
+        "secondary": 8.6,
+        "secondary_link": 0,
+        "service": 2.2,
+        "tertiary": 3.4,
+        "trunk": 7.8,
+        "trunk_link": 0.3
+      },
+      "speed limit, km by value": {
+        "20": 1.6,
+        "30": 5.1,
+        "40": 0.5,
+        "50": 2.9,
+        "60": 25.8,
+        "unknown": 49.9
+      },
+      "speed limit on residential streets, km by value": {
+        "20": 0.4,
+        "30": 4.2,
+        "40": 0.5,
+        "50": 0.5,
+        "60": 8.3,
+        "unknown": 27.9
+      },
+      "lane count": {
+        "ways": 247,
+        "km": 24.3
+      },
+      "one-way": {
+        "ways": 590,
+        "km": 68
+      },
+      "bus lane": {
+        "ways": 111,
+        "km": 10.9
+      },
+      "parking tag": {
+        "ways": 48,
+        "km": 6.5
+      },
+      "sidewalk tag": {
+        "ways": 77,
+        "km": 9.6
+      },
+      "sidewalks drawn apart": {
+        "ways": 239,
+        "km": 36.7
+      },
+      "paved in stone": {
+        "ways": 21,
+        "km": 3
+      },
+      "any access tag": {
+        "ways": 3,
+        "km": 0.1
+      },
+      "in a tunnel": {
+        "ways": 2,
+        "km": 0.1
+      },
+      "through a building": {
+        "ways": 7,
+        "km": 0.1
+      },
+      "on a bridge": {
+        "ways": 0,
+        "km": 0
+      },
+      "turn bans": 92,
+      "joined up": {
+        "parts": 13,
+        "km in the largest": 98.8,
+        "km in all": 103.3
+      },
+      "bikeways": {
+        "cycleways apart from streets": {
+          "ways": 108,
+          "km": 17.3
+        },
+        "of them shared with people on foot": {
+          "ways": 37,
+          "km": 5.4
+        },
+        "lanes on streets": {
+          "ways": 74,
+          "km": 7
+        },
+        "tracks on streets": {
+          "ways": 45,
+          "km": 4.2
+        },
+        "lane or track on streets": {
+          "ways": 119,
+          "km": 11.2
+        },
+        "shoulder only": {
+          "ways": 87,
+          "km": 6.8
+        },
+        "one-way street, bikeway on the left only, with the traffic": {
+          "ways": 37,
+          "km": 3.6
+        },
+        "one-way street, a bikeway on one side for both ways": {
+          "ways": 28,
+          "km": 3
+        },
+        "one-way street, bicycles allowed against the traffic with no lane or track": {
+          "ways": 20,
+          "km": 1.7
+        },
+        "width, buffer or what separates it is mapped": {
+          "ways": 0,
+          "km": 0
+        }
+      },
+      "pedestrian streets": {
+        "ways": 58,
+        "km": 8,
+        "silent about bicycles": {
+          "ways": 56,
+          "km": 7.7
+        }
+      },
+      "footways and paths silent about bicycles": {
+        "ways": 1621,
+        "km": 124.3
+      },
+      "underpasses on foot": {
+        "ways": 47,
+        "km": 1.9
+      },
+      "steps": {
+        "ways": 222,
+        "km": 3.7,
+        "say which way is up": 102,
+        "say how many steps": 18,
+        "note a ramp, or that there is none": 48
+      },
+      "junctions": {
+        "three or more street arms": 442,
+        "a signal within 30 m": 67,
+        "a stop or give-way sign within 30 m, no signal": 27,
+        "nothing mapped": 348
+      },
+      "signals, stop signs, give-way signs": [
+        93,
+        21,
+        11
+      ],
+      "crossings": {
+        "all": 630,
+        "with lights": 114,
+        "without lights": 167,
+        "not said": 348
+      },
+      "streets marked as priority roads": 0,
+      "gates and bollards": {
+        "all": 103,
+        "on a street": 6
+      },
+      "street names": {
+        "all": 119,
+        "hold ə, ı or İ": 114,
+        "also in English": 108,
+        "also in Russian": 103,
+        "with an old name": 6,
+        "end in küçəsi": 95,
+        "end in prospekti": 7,
+        "in Cyrillic": 1
+      },
+      "streets without a name": {
+        "ways": 104,
+        "km": 6.8
+      }
+    },
+    "OpenStreetMap buildings, trees and water (Overpass)": {
+      "buildings": 1658,
+      "with height": 28,
+      "with floors": 850,
+      "with either": 862,
+      "with neither": 796,
+      "Flame Towers, height (m)": {
+        "Tower 1": 181.8,
+        "Tower 2": 164.6,
+        "Tower 3": 160.8
+      },
+      "single trees": 391,
+      "trees with a height": 1,
+      "trees with a kind": 0,
+      "rows of trees": 95,
+      "pieces of coastline": 2,
+      "points with a height": 2,
+      "funicular ways": 6
+    },
+    "Heights from orbit along the streets, as published (OpenTopography)": {
+      "Copernicus": {
+        "the sea reads (m)": -28,
+        "street points below 0 m (%)": 59,
+        "lowest and highest street point (m)": [
+          -28.9,
+          115.2
+        ],
+        "grade over 30 m steeper than 8% (%)": 29.3
+      },
+      "SRTM": {
+        "the sea reads (m)": -29,
+        "street points below 0 m (%)": 59,
+        "lowest and highest street point (m)": [
+          -28,
+          106.3
+        ],
+        "grade over 30 m steeper than 8% (%)": 15.7
+      },
+      "AW3D30": {
+        "the sea reads (m)": 0,
+        "street points below 0 m (%)": 54,
+        "lowest and highest street point (m)": [
+          -26,
+          113
+        ],
+        "grade over 30 m steeper than 8% (%)": 35.2
+      },
+      "two sources agree on the grade within 1 point (% of points)": {
+        "Copernicus and SRTM": 11.7,
+        "Copernicus and AW3D30": 10.1,
+        "SRTM and AW3D30": 10.9
+      }
+    },
+    "Canopy height map, version 1 (Meta and WRI)": {
+      "canopy 3 m or taller (ha)": 65.2,
+      "share of the area (%)": 6.9,
+      "crown tops": 4737,
+      "mapped trees with canopy within 3 m": 161,
+      "of mapped trees": 391,
+      "random points with canopy within 3 m (%)": 11
+    },
+    "Photos on Wikimedia Commons": {
+      "counted": "2026-12-27",
+      "photos": 4492,
+      "by year taken": {
+        "1900": 8,
+        "1903": 4,
+        "1910": 1,
+        "1964": 1,
+        "1970": 33,
+        "2004": 5,
+        "2005": 2,
+        "2006": 2,
+        "2007": 12,
+        "2008": 17,
+        "2009": 35,
+        "2010": 50,
+        "2011": 78,
+        "2012": 132,
+        "2013": 544,
+        "2014": 412,
+        "2015": 275,
+        "2016": 810,
+        "2017": 67,
+        "2018": 45,
+        "2019": 195,
+        "2020": 122,
+        "2021": 15,
+        "2022": 53,
+        "2023": 136,
+        "2024": 418,
+        "2025": 103,
+        "2026": 908,
+        "no date": 9
+      }
+    },
+    "Photos on Panoramax": {
+      "photos": 191,
+      "by year taken": {
+        "2020": 191
+      }
+    },
+    "Photos on KartaView": {
+      "photos": 2139,
+      "drives": 11,
+      "by year taken": {
+        "2019": 2139
+      }
+    },
+    "ICESat-2 land points (ATL08)": {
+      "counted": "2026-12-27",
+      "passes listed": 48,
+      "passes that could be read": 26,
+      "passes with points in the area": 13,
+      "points": 585,
+      "points by pass": {
+        "ATL08_20181120222909_08140106_007_01.h5": "nothing served",
+        "ATL08_20181122101317_08370102_007_01.h5": "nothing served",
+        "ATL08_20190221055311_08370202_007_01.h5": 5,
+        "ATL08_20190521134838_08140306_007_01.h5": "nothing served",
+        "ATL08_20190523013248_08370302_007_01.h5": 50,
+        "ATL08_20190820092826_08140406_007_01.h5": 0,
+        "ATL08_20190919194840_12790402_007_01.h5": 0,
+        "ATL08_20200218004802_08140606_007_01.h5": "nothing served",
+        "ATL08_20200219123212_08370602_007_01.h5": 56,
+        "ATL08_20200817160737_08140806_007_01.h5": 36,
+        "ATL08_20200819035147_08370802_007_01.h5": "nothing served",
+        "ATL08_20201116114726_08140906_007_01.h5": "nothing served",
+        "ATL08_20201117233137_08370902_007_01.h5": "nothing served",
+        "ATL08_20210215072720_08141006_007_01.h5": "nothing served",
+        "ATL08_20210216191130_08371002_007_01.h5": "nothing served",
+        "ATL08_20210815224704_08141206_007_01.h5": 0,
+        "ATL08_20211114182706_08141306_007_01.h5": "nothing served",
+        "ATL08_20211116061115_08371302_007_01.h5": "nothing served",
+        "ATL08_20220213140652_08141406_007_01.h5": 0,
+        "ATL08_20221113010623_08141706_007_01.h5": 54,
+        "ATL08_20221114125033_08371702_007_01.h5": "nothing served",
+        "ATL08_20230211204612_08141806_007_01.h5": 0,
+        "ATL08_20230213083028_08371802_007_01.h5": 56,
+        "ATL08_20230515041004_08371902_007_01.h5": "nothing served",
+        "ATL08_20230812120506_08142006_007_01.h5": 53,
+        "ATL08_20230813234917_08372002_007_01.h5": 55,
+        "ATL08_20231111074441_08142106_007_01.h5": "nothing served",
+        "ATL08_20231112192856_08372102_007_01.h5": 0,
+        "ATL08_20240210032410_08142206_007_01.h5": 0,
+        "ATL08_20240211150821_08372202_007_01.h5": 57,
+        "ATL08_20240809184336_08142406_007_01.h5": 0,
+        "ATL08_20240811062757_08372402_007_01.h5": "nothing served",
+        "ATL08_20241108142302_08142506_007_01.h5": 3,
+        "ATL08_20241110020718_08372502_007_01.h5": 55,
+        "ATL08_20250207100300_08142606_007_01.h5": "nothing served",
+        "ATL08_20250208214701_08372602_007_01.h5": "nothing served",
+        "ATL08_20250509054219_08142706_007_01.h5": 0,
+        "ATL08_20250510172623_08372702_007_01.h5": 0,
+        "ATL08_20250808012124_08142806_007_01.h5": 0,
+        "ATL08_20250809130536_08372802_007_01.h5": 47,
+        "ATL08_20251106210108_08142906_007_01.h5_KOiFgTqo": "nothing served",
+        "ATL08_20260205164055_08143006_007_01.h5_KOiFgTqo": "nothing served",
+        "ATL08_20260207042503_08373002_007_01.h5_KOiFgTqo": "nothing served",
+        "ATL08_20260408134442_03723106_007_01.h5_KOiFgTqo": 0,
+        "ATL08_20260509000454_08373102_007_01.h5_KOiFgTqo": "nothing served",
+        "ATL08_20260606224056_12793102_007_01.h5_KOiFgTqo": "nothing served",
+        "ATL08_20260806080046_08143206_007_01.h5_KOiFgTqo": 0,
+        "ATL08_20260807194457_08373202_007_01.h5_KOiFgTqo": 58
+      }
+    },
+    "GEDI ground footprints (GEDI02_A)": {
+      "files whose outline touches the area": 50,
+      "first": "2019-05-15",
+      "last": "2026-08-07",
+      "points": "not counted: the files need an account"
+    }
+  }
+}
