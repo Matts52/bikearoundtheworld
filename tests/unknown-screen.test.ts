@@ -6,6 +6,8 @@ import { Names } from '../src/app/names.ts'
 import { DEFAULTS, Store } from '../src/app/save.ts'
 import { goesRound, walkingOf } from '../src/app/walking.ts'
 import type { Vec } from '../src/geo/coords.ts'
+import type { Line } from '../src/geo/polyline.ts'
+import { rng } from '../src/geo/random.ts'
 import { fromGpx } from '../src/route/gpx.ts'
 import { MODES, type Route, Router } from '../src/route/router.ts'
 import { isOpen } from '../src/route/stress.ts'
@@ -181,4 +183,19 @@ test('the city\'s words on arrival come after its own ride and after no other', 
   const stops: Vec[] = [[0, 0], [900, 0]], city = { settings: { ride: { arrive: 'Get off and push.', name: 'The sea', stops } } } as unknown as City, end = (name: string, done: boolean, last: Vec) => toldAtEnd({ city, ride: { name, done } as Game['ride'], planned: { stops: [[0, 0], last] } as Route, local: (p) => p as Vec })
   assert.equal(end('The sea', true, [905, 0]), 'Get off and push.'); assert.equal(end('The sea', false, [900, 0]), null, 'not finished'); assert.equal(end('Wander', true, [900, 0]), null); assert.equal(end('The sea', true, [300, 0]), null, 'changed on the way')
   assert.equal(toldAtEnd({ city: { settings: { ride: { name: 'The Wiggle', stops } } } as unknown as City, ride: { name: 'The Wiggle', done: true } as Game['ride'], planned: { stops } as Route, local: (p) => p as Vec }), null)
+})
+test('a rider who gets off and pushes at a turn, or where it may be right to, is followed, not sent back and not told off', { skip: baku.skip }, async () => {
+  const g = open(baku), chance = rng(3), [w, s, e, n] = g.city.info.bounds, some = (): Vec => [w + chance() * (e - w), s + chance() * (n - s)], inside = g as unknown as { step(i: unknown): void; watch(on: 'road'): void; guide: { s: number; line: Line } }
+  for (const mark of ['push', 'walk'] as const) {
+    let r: Route | null = null, at = 0
+    for (let i = 0; i < 150 && !at; i++) { r = g.router.find([some(), some()], 'direct'); at = r?.steps.find((x) => x[mark] && x.at > 60 && x.at < r!.length - 80)?.at ?? 0 }
+    assert.ok(r && at, `a trip with a ${mark} step`); await g.begin(r, 'x'); g.notes = []
+    // On foot across the junction: at 1.2 m/s, 9 m to the side of the line, for 25 seconds.
+    for (let i = 0; i < 250; i++) {
+      const s = at - 15 + i * 0.12, q = inside.guide.line.place(s, -9); Object.assign(g.bike, { p: [...q.p], heading: q.heading, v: 1.2 }); g.traffic.vehicles.length = 0
+      ;(g as unknown as { locate(): void }).locate(); inside.watch('road')
+    }
+    assert.equal(g.route, r, `${mark}: the same route`); assert.equal(g.hud.offRoute, false); assert.ok(inside.guide.s > at, `${mark}: the line went on, ${inside.guide.s.toFixed(0)} of ${at.toFixed(0)} m`)
+    assert.deepEqual(g.notes.filter((x) => x.kind === 'teach' || /New line/.test(x.text)).map((x) => x.text), [])
+  }
 })

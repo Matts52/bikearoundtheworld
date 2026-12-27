@@ -464,7 +464,7 @@ export class Router {
           // What the law asks is told apart from what is only our caution: docs/design/baku-safety-ruling.md, section F.
           const own = dir === 1 && out.src.oneway && out.src.bikeLeft && ownBikeway(out.bikeF) && unstated(g, out, 1) !== 'open' // on the left already, with nothing to push across
           const soft = off === 'maybe' && !isMain(out), what = round ? 'U-turn' : 'left', foot = own ? 'Get off, then' : 'Get off and push across, then', push = soft ? { walk: true as const } : off ? { push: off } : {}
-          const cond = soft ? `. If ${out === last.edge || !out.src.name ? 'this street' : out.src.name} has two lanes your way, get off${own ? ' first' : ' and push across'}: the law ${own ? 'may ban' : 'bans'} that ${what} from the saddle` : ''
+          const cond = soft ? `. If ${out === last.edge || !out.src.name ? 'the street you are on' : out.src.name} has two lanes your way, get off${own ? ' first' : ' and push across'}: the law ${own ? 'may ban' : 'bans'} that ${what} from the saddle` : ''
           if (off && !soft) note('law', `p${at}`, Math.max(0, last.end - 40), own ? `The law does not say whether its ban on this ${round ? 'U-turn' : 'left turn'} holds on a bikeway on the left: get off to be sure` : off === 'maybe' ? `The map does not count the lanes here. A main road probably has two your way, and then the law bans this ${what} from the saddle` : `The law bans this ${round ? 'U-turn' : 'left turn'} from the saddle`)
           if (soft) off = undefined
           if (over) {
