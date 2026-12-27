@@ -1,20 +1,23 @@
 // Starts the game in Chrome, rides a fixed route with the pilot, saves pictures and prints what happened.
 // Usage: npm run play:shots -- [--keys] [--ride wiggle|shortest|lon,lat] [--every 15] [--for 60] [--webgl] [--window] [--out artifacts/shots] [--query "a=b"]
 //        npm run play:shots -- --tour   pictures of every screen and of the known hard places in the fidelity-check skill
+//        --tour --only castro,title     only places or screens whose name holds one of these words; 'place-' is all places, no screens
+// --light day|golden|fog|dusk and --quality low|medium|high set those choices first.
 //        npm run play:shots -- --places   finds a cafe by name, rides to it, and takes the landmarks and some shop fronts
+//        npm run play:shots -- --parks   every large park, without words on the screen
 //        npm run play:shots -- --closeup   the rider, other cyclists and every kind of vehicle from close by
 //        npm run play:shots -- --trees   every kind of tree side by side, in colour and in grey, and streets where the city records them
 // --free lifts the 60 Hz limit, so frameMs shows the real cost of a frame. Compare it only with another --free run on the same machine.
 // --keys rides with real key presses, as a player would, instead of the built-in pilot. It needs a route, and it is clumsier.
 // Uses the installed Google Chrome. --window shows it: only then do frame times describe a player's machine.
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { chromium } from 'playwright-core'
+import { chromium, type Page } from 'playwright-core'
 import { createServer } from 'vite'
 
 /** The known hard places, with the way to look (degrees, 0 east, 90 north). */
 const PLACES: [string, number, number, number][] = [
   ['duboce-church', -122.42945, 37.76937, 172], ['steiner-waller', -122.43225, 37.7709, 85], ['scott-fell', -122.4354, 37.7731, 85], ['fell-divisadero', -122.4368, 37.77405, 172], ['panhandle', -122.4425, 37.77312, 172],
-  ['market-octavia', -122.4238, 37.7715, 40], ['valencia-16th', -122.42178, 37.7646, 265], ['market-church', -122.4288, 37.7675, 40], ['alamo-square', -122.4326, 37.7761, 200], ['castro', -122.4349, 37.7625, 265],
+  ['market-octavia', -122.4238, 37.7715, 40], ['valencia-16th', -122.42178, 37.7646, 265], ['market-church', -122.4288, 37.7675, 40], ['alamo-square', -122.4326, 37.7761, 200], ['castro', -122.4349, 37.7625, 265], ['duboce-mural', -122.4279, 37.76948, 184],
 ]
 /** Landmarks and shopping streets: where to stand, and which way to look. The camera is a few metres behind. */
 const FRONTS: [string, number, number, number][] = [
@@ -32,10 +35,16 @@ mkdirSync(out, { recursive: true })
 const server = await createServer({ server: { port: 5199, strictPort: false }, logLevel: 'error' })
 await server.listen()
 const browser = await chromium.launch({ channel: 'chrome', headless: !has('window'), args: ['--enable-unsafe-webgpu', '--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu', ...(has('free') ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : [])] })
-const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 })
-const problems: string[] = []
-page.on('pageerror', (e) => problems.push(`error: ${e.message}`))
-page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) problems.push(`${m.type()}: ${m.text()}`) })
+const problems: string[] = [], choices = Object.fromEntries(['light', 'quality'].filter(has).map((k) => [k, flag(k)]))
+async function open() {
+  // A context each, so pages opened side by side do not share a save.
+  const page = await (await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 })).newPage()
+  page.on('pageerror', (e) => problems.push(`error: ${e.message}`))
+  page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) problems.push(`${m.type()}: ${m.text()}`) })
+  if (Object.keys(choices).length) await page.addInitScript((s) => { if (!localStorage.getItem('bike-game')) localStorage.setItem('bike-game', JSON.stringify({ version: 1, settings: s })) }, choices)
+  return page
+}
+const page = await open()
 const shot = (name: string) => page.screenshot({ path: `${out}/${name}.png` })
 /** Looks at the road ahead twenty times a second and presses W, A, S and D. */
 async function keys() {
@@ -57,10 +66,10 @@ async function keys() {
     await page.waitForTimeout(50)
   }
 }
-const base = `${server.resolvedUrls!.local[0]}?seed=1${has('webgl') ? '&webgl' : ''}`, ready = () => page.waitForFunction(() => document.documentElement.dataset.ready === 'yes', undefined, { timeout: 90_000 })
+const base = `${server.resolvedUrls!.local[0]}?seed=1${has('webgl') ? '&webgl' : ''}`, ready = (p: Page) => p.waitForFunction(() => document.documentElement.dataset.ready === 'yes', undefined, { timeout: 90_000 }), only = flag('only').split(',').filter(Boolean)
 /** Types a name as a player would, rides there, and looks at the landmarks from a standstill. */
 async function places() {
-  await page.goto(base); await ready(); await page.getByRole('button', { name: /Plan a route/ }).click()
+  await page.goto(base); await ready(page); await page.getByRole('button', { name: /Plan a route/ }).click()
   await page.locator('#to').fill('grind'); await page.waitForTimeout(200); await shot('find-1-typed'); await page.keyboard.press('Enter'); await page.waitForTimeout(300); await shot('find-2-route')
   await page.getByRole('button', { name: 'Ride this' }).click(); await page.waitForTimeout(1500)
   await page.evaluate(() => { const { game } = window as any, l = game.guide.line, q = l.place(l.length - 26); game.bike.p = [...q.p]; game.bike.heading = q.heading; game.guide.s = l.length - 26; game.traffic.vehicles.length = 0; game.view.cut() })
@@ -71,8 +80,24 @@ async function places() {
     await page.waitForTimeout(900); await shot(`front-${name}`)
   }
 }
-async function tour() {
-  await page.goto(base); await ready(); await page.waitForTimeout(2500); await shot('1-title')
+/** Parks: from the nearest street or path, or from the spot itself where the name ends in top. */
+const PARKS: [string, number, number, number][] = [
+  ['panhandle', -122.4425, 37.77312, 172], ['mckinley', -122.44108, 37.77316, 183], ['buena-vista-east', -122.4392, 37.7699, 200], ['buena-vista-north', -122.4412, 37.7705, 230], ['alamo-square', -122.4327, 37.7765, 190], ['alamo-square-top', -122.4346, 37.7763, 200],
+  ['duboce', -122.4325, 37.7694, 160], ['duboce-scott', -122.4350, 37.7699, 330], ['corona-heights-top', -122.43915, 37.76530, 228], ['corona-path-top', -122.4388, 37.7648, 60], ['dolores', -122.4262, 37.7614, 215], ['patricias-green', -122.42425, 37.77625, 165],
+]
+/** Parks without words on the screen, so a critic can say which is which. Cars are taken out so they do not hide what is being looked at. */
+async function parks() {
+  await page.goto(base); await ready(page)
+  for (const [name, lon, lat, look] of PARKS) {
+    await page.evaluate(async ({ at: [lon, lat, look], free }) => { const { game } = window as any, p = game.local([lon, lat]), h = (look * Math.PI) / 180; document.querySelector('.layer')!.replaceChildren(); await game.begin(p, 'x', false, h); if (free) game.bike.p = p; game.bike.heading = h; await game.view.settle(game.bike.p); game.traffic.vehicles.length = 0; game.view.setLabels([]); game.view.setLabels = () => {}; game.view.cut() }, { at: [lon, lat, look], free: name.endsWith('-top') })
+    await page.addStyleTag({ content: 'body * { visibility: hidden } #view { visibility: visible !important }' })
+    await page.waitForTimeout(700); await shot(`park-${name}`)
+  }
+}
+/** Every screen, one after another, in one page. */
+async function screens() {
+  await page.goto(base); await ready(page); await page.waitForTimeout(2500); await shot('1-title')
+  if (only.length && !only.includes('screens')) return
   await page.getByRole('button', { name: /Plan a route/ }).click(); await page.waitForTimeout(400); await shot('2-map')
   await page.mouse.click(1100, 560); await page.waitForTimeout(200); await page.getByRole('button', { name: 'How do we know?' }).click(); await shot('3-street')
   await page.evaluate(() => { const { scout, game } = window as any; const r = game.route; scout.open([r.stops[0], r.stops.at(-1)]) }); await page.waitForTimeout(300); await shot('4-compare')
@@ -80,9 +105,12 @@ async function tour() {
   await page.keyboard.press('KeyI'); await page.waitForTimeout(200); await shot('6-info'); await page.keyboard.press('Escape'); await page.waitForTimeout(100); await shot('7-paused')
   await page.getByRole('button', { name: 'Settings' }).click(); await shot('8-settings'); await page.getByRole('button', { name: 'Done' }).click(); await page.getByRole('button', { name: 'Controls' }).click(); await shot('9-controls')
   await page.getByRole('button', { name: 'Done' }).click(); await page.getByRole('button', { name: 'Keep riding' }).click(); await page.evaluate(() => (window as any).game.finish(true)); await page.waitForTimeout(200); await shot('10-arrived')
-  for (const [name, lon, lat, look] of PLACES) {
-    await page.goto(`${base}&ride=${lon},${lat}&look=${look}`); await ready(); await page.waitForTimeout(3500); await shot(`place-${name}`)
-  }
+}
+/** Screens and places side by side, three pages at a time: more would only fight over the graphics chip. */
+async function tour() {
+  const left = PLACES.filter(([name]) => !only.length || only.some((w) => `place-${name}`.includes(w))), wanted = !only.length || only.some((w) => w === 'title' || w === 'screens')
+  const places = async () => { const p = await open(); for (let next = left.shift(); next; next = left.shift()) { const [name, lon, lat, look] = next; await p.goto(`${base}&ride=${lon},${lat}&look=${look}`); await ready(p); await p.waitForTimeout(3500); await p.screenshot({ path: `${out}/place-${name}.png` }) } }
+  await Promise.all([wanted ? screens() : places(), places(), places()])
 }
 /** Lines the movers up on a real street, stops the world and walks a camera round them. Placed for the picture: not how traffic behaves. */
 async function closeup() {
@@ -126,13 +154,14 @@ async function closeup() {
 }
 /** Every kind of tree in rows, young to old, then real streets known for one kind. */
 async function trees() {
-  await page.goto(base); await ready()
+  await page.goto(base); await ready(page)
   for (const [name, kinds, grey] of [['1', 0, false], ['2', 9, false], ['grey', 0, true], ['grey-2', 9, true]] as const) { await page.evaluate(async ([from, grey]) => { const url = '/scripts/tree-sheet.ts'; await (await import(url)).sheet(from, grey) }, [kinds, grey] as const); await shot(`trees-${name}`) }
-  for (const [name, lon, lat, look] of GROVES) { await page.goto(`${base}&ride=${lon},${lat}&look=${look}`); await ready(); await page.waitForTimeout(2500); await shot(`grove-${name}`) }
+  for (const [name, lon, lat, look] of GROVES) { await page.goto(`${base}&ride=${lon},${lat}&look=${look}`); await ready(page); await page.waitForTimeout(2500); await shot(`grove-${name}`) }
 }
 try {
   if (has('trees')) { await trees(); console.log(problems.length ? [...new Set(problems)].join('\n') : `Pictures are in ${out}`); throw null }
   if (has('places')) { await places(); console.log(problems.length ? [...new Set(problems)].join('\n') : `Pictures are in ${out}`); throw null }
+  if (has('parks')) { await parks(); console.log(problems.length ? [...new Set(problems)].join('\n') : `Pictures are in ${out}`); throw null }
   if (has('closeup')) { await closeup(); console.log(problems.length ? [...new Set(problems)].join('\n') : `Pictures are in ${out}`); throw null }
   if (has('tour')) { await tour(); console.log(problems.length ? [...new Set(problems)].join('\n') : `Pictures are in ${out}`); throw null }
   const ride = flag('ride', 'wiggle'), t0 = Date.now()

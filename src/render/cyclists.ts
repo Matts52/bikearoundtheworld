@@ -64,7 +64,7 @@ const straps = () => {
   const path: [number, number][] = [[0.38, 2.55], [0.45, 2.3], [0.49, 1.75], [0.485, 1.2], [0.44, 0.85], [0.37, 0.72], [0.29, 0.75], [0.22, 0.95], [0.17, 1.35], [0.14, 1.85], [0.13, 2.4]], n = 30
   const on = (i: number) => { const f = (clamp(i, 0, n) / n) * (path.length - 1), k = Math.min(path.length - 2, Math.floor(f)); return [0, 1].map((j) => path[k][j] + (path[k + 1][j] - path[k][j]) * (f - k)) }
   const ribbon = (w: number) => sheet([-0.019, 0, 0.019].map((side) => Array.from({ length: n + 1 }, (_, i) => { const [y, a] = on(i), [y0, a0] = on(i - 1), [y1, a1] = on(i + 1), dy = y1 - y0, da = (a1 - a0) * 0.13, l = Math.hypot(dy, da); return onShirt(y - (da / l) * side, a + ((dy / l) * side) / 0.13, w, 0.007) })), '#23272b', 'cloth')
-  const patch = leaned(sheet([[-0.31, 0.2, -0.1], [-0.31, 0.2, 0.1]].map(([x, y, z]) => [[x, y, z], [x, y + 0.022, z]] as P3[]), '#e6e9ea', 'lamp'))
+  const patch = leaned(sheet([[-0.31, 0.2, -0.1], [-0.31, 0.2, 0.1]].map(([x, y, z]) => [[x, y, z], [x, y + 0.022, z]] as P3[]), '#e6e9ea', 'lens'))
   return join([ribbon(1), ribbon(-1), patch])
 }
 /** Head, neck and face; the origin is the base of the neck. */
@@ -159,10 +159,10 @@ export class Cyclists {
   readonly group = new THREE.Group()
   private meshes = new Map<string, { mesh: THREE.InstancedMesh; used: number }>()
   private max: number
-  constructor(max: number) {
+  constructor(max: number, material: THREE.Material = finish()) {
     this.max = max
     for (const [name, g] of parts()) {
-      const mesh = new THREE.InstancedMesh(g, finish(), max * (PARTS[name].each ?? 1)); mesh.castShadow = true; mesh.frustumCulled = false; mesh.count = 0
+      const mesh = new THREE.InstancedMesh(g, material, max * (PARTS[name].each ?? 1)); mesh.castShadow = true; mesh.frustumCulled = false; mesh.count = 0
       mesh.setColorAt(0, C.set('#fff')); mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.group.add(mesh); this.meshes.set(name, { mesh, used: 0 })
     }
   }

@@ -1,0 +1,32 @@
+// Where something may stand without getting in anyone's way.
+import type { Vec } from '../geo/coords.ts'
+import { Grid, inside, Line } from '../geo/polyline.ts'
+import type { LaneGraph } from './graph.ts'
+import type { PackStreets } from './pack.ts'
+
+export type Standing = ReturnType<typeof standing>
+/** Half the width a walk is drawn and kept clear. A road in a park is one the map gives no lanes for. */
+export const halfWidth = (kind: PackStreets['walks'][number]['kind']) => (kind === 'road' ? 1.75 : 1.1)
+/** Says whether something may stand at a place: not on a street, a path, a walk or a court, nor in a building. `also` are more lines to keep clear, such as mapped sidewalks. */
+export function standing(graph: LaneGraph, streets: Pick<PackStreets, 'walks' | 'areas'>, buildings: { ring: Vec[] }[], also: Vec[][] = []) {
+  const walls = new Grid<Vec[]>(25), walks = new Grid<{ line: Line; half: number }>(25), courts = new Grid<Vec[]>(25)
+  const add = <T>(g: Grid<T>, item: T, pts: Vec[]) => { const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]); g.add(item, Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)) }
+  for (const b of buildings) add(walls, b.ring, b.ring)
+  for (const w of streets.walks) add(walks, { line: new Line(w.pts), half: halfWidth(w.kind) }, w.pts)
+  for (const pts of also) add(walks, { line: new Line(pts), half: 1.1 }, pts)
+  for (const a of streets.areas) if (a.kind === 'pitch' || a.kind === 'playground') add(courts, a.ring, a.ring)
+  /** Clear of everything that moves, with `pad` metres to spare. */
+  const clear = (p: Vec, pad: number) => ![...graph.near(p[0] - 16, p[1] - 16, p[0] + 16, p[1] + 16)].some((e) => e.src.kind !== 'freeway' && e.line.nearest(p).d < Math.max(e.section.left, e.section.right) + pad) && ![...walks.around(p, 3 + pad)].some((w) => w.line.nearest(p).d < w.half + pad)
+  /** Off the sidewalks too, as wide as we take them to be. */
+  const offWalk = (p: Vec, pad: number) => ![...graph.around(p, 20)].some((e) => { if (e.src.kind !== 'street') return false; const q = e.line.nearest(p), s = e.section; return q.d < Math.max(s.left, s.right) + Math.max(s.sidewalkL, s.sidewalkR) + pad * 0.3 })
+  /** Off every way and sidewalk and out of buildings, though perhaps on a court. */
+  const aside = (p: Vec, pad: number) => clear(p, pad) && offWalk(p, pad) && ![...walls.around(p, 1)].some((ring) => inside(p, ring))
+  const open = (p: Vec, pad: number) => aside(p, pad) && ![...courts.around(p, 1)].some((ring) => inside(p, ring))
+  /** The nearest free place within reach, or null. */
+  const nudge = (p: Vec, pad: number, reach: number, ok = open): Vec | null => {
+    if (ok(p, pad)) return p
+    for (let r = 0.5; r <= reach; r += 0.5) for (let k = 0; k < 16; k++) { const q: Vec = [p[0] + r * Math.cos((k * Math.PI) / 8), p[1] + r * Math.sin((k * Math.PI) / 8)]; if (ok(q, pad)) return q }
+    return null
+  }
+  return { clear, aside, open, nudge }
+}

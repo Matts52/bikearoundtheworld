@@ -2,6 +2,8 @@
 // Usage: npm run data:get [-- --force]. A pack is built only from these pinned files, never from the live services.
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { parkBoxes, surveyCanopy, SURVEY } from './canopy.ts'
+import { parksQuery } from './parks.ts'
 import { PILOT as P } from './pilot-area.ts'
 import { placesQuery } from './places.ts'
 
@@ -84,6 +86,11 @@ const overpass = (name: string, query: string) => {
 }
 await overpass('osm.json', query)
 await overpass('places.json', placesQuery(area))
+await overpass('parks.json', parksQuery(area))
+{
+  const boxes = parkBoxes(JSON.parse(readFileSync(new URL('osm.json', DIR), 'utf8')).elements), asked = createHash('sha256').update(JSON.stringify([P, boxes])).digest('hex').slice(0, 8)
+  await save('canopy.bin.gz', `${SURVEY}/ept.json#${asked}`, () => surveyCanopy(P, boxes, get))
+}
 
 // USGS 3DEP, resampled by its image service. Degrees, so the game's local metres convert exactly the same way as every other source.
 const dem = (name: string, w: number, s: number, e: number, n: number, size: string) => {

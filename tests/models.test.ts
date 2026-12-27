@@ -4,6 +4,7 @@ import * as THREE from 'three/webgpu'
 import { BONES, PART_COUNTS, pose } from '../src/render/cyclists.ts'
 import { angleDiff } from '../src/geo/polyline.ts'
 import { Movers, outfitOf } from '../src/render/movers.ts'
+import { STUFF } from '../src/render/finish.ts'
 import { modelFor, vehicleModels } from '../src/render/vehicles.ts'
 import { SIZE, type Traffic, type Vehicle } from '../src/sim/traffic.ts'
 import type { City } from '../src/world/city.ts'
@@ -72,4 +73,16 @@ test('FRQ-7: every part is posed as often as it is drawn, and people look the sa
   const seen: Record<string, number> = {}; pose({ crank: 0, roll: 0, steer: 0, down: 0, look: 0 }, (p) => { seen[p] = (seen[p] ?? 0) + 1 }); assert.deepEqual(seen, PART_COUNTS)
   assert.deepEqual(outfitOf({ id: 7, tint: 0.3 }), outfitOf({ id: 7, tint: 0.3 })); assert.ok(new Set(Array.from({ length: 20 }, (_, id) => JSON.stringify(outfitOf({ id, tint: 0.5 })))).size > 15)
   assert.deepEqual([modelFor(1, 0.5), modelFor(2, 0.5), modelFor('bus', 0.5)], [2, 3, 4])
+})
+test('FRQ-5: at dusk head and tail lamps light up, and no car seems to signal', () => {
+  models.forEach((m, k) => {
+    for (const g of [m.rest, m.farRest]) {
+      const f = g.attributes.finish, c = g.attributes.color, p = g.attributes.position, ends = new Set<number>()
+      for (let i = 0; i < f.count; i++) if (Math.abs(f.getX(i) - STUFF.lamp[0]) < 0.004) {
+        const red = c.getY(i) < 0.06, white = Math.min(c.getX(i), c.getY(i), c.getZ(i)) > 0.7
+        assert.ok(red || white, `model ${k}: an amber lamp would glow`); assert.equal(red, p.getX(i) < 0, `model ${k}: white in front, red behind`); ends.add(Math.sign(p.getX(i)))
+      }
+      assert.equal(ends.size, 2, `model ${k}: lamps at both ends`)
+    }
+  })
 })

@@ -1,6 +1,6 @@
 # FRQ-5: Better graphics
 
-Status: requested, 2026-12-26. Requirement: CITY-1. Budget: [the quality PRD](../prd/02-quality.md).
+Status: built, 2026-12-26, in [cycle 2, graphics](../cycles/cycle-2-graphics.md); slice 6, movers, was taken over by [FRQ-7](frq-7-realistic-riders-and-vehicles.md). Not done until the player has looked at the pictures and prefers them. "Today" below describes the game before. Requirement: CITY-1. Budget: [the quality PRD](../prd/02-quality.md).
 
 ## Request
 

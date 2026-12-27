@@ -125,7 +125,9 @@ One fixed time of year: long light, full leaf, and the game's green parks. Flowe
 - **Not flowering**: cherries, plums and pears flower from about January to April, so in June they are leaves only. Strawberry tree is not flowering either. No autumn colour on ginkgo, sweet gum or pear.
 - Small June flowers on Brisbane box, water gum and privet are too small to see at riding speed; left out. Jacaranda does flower in June, but is drawn as an elm: see "Not this cycle".
 
-### 6. Park trees (invented)
+### 6. Park trees (not used)
+
+**Overtaken:** [cycle 2, parks](cycle-2-parks.md) was merged while this was being built. It takes park trees from a laser survey, which is better than the mix below, so its trees stay and this section was dropped.
 
 No source maps them. Same spots as now; kind by chance, diameter 8 to 36 evenly.
 
@@ -151,18 +153,18 @@ No palms, plums or cherries: a player would take them for a real landmark. Share
 
 ### Words
 
-Home note, added sentence: "Street trees stand where the city records them; their size is estimated, and park trees are invented." No other words on screen.
+Home note, added sentence: "Street trees stand where the city records them, at sizes estimated from their trunks." No other words on screen.
 
 ## Not this cycle
 
-- Fading trees that hide the rider (PR #6). T5 helps, but does not replace it.
+- Park trees, and fading trees that hide the rider: both came from other work and are kept.
 - Naming a tree when the player asks about a street; the pack should keep enough to add it.
 - A jacaranda model with purple flowers (80 trees, mostly young). First to add if the budget allows.
 - Seasons, wind, falling leaves, empty tree beds and stumps.
 
 ## Result
 
-![Before and after: Valencia, Market at Church, the Panhandle, Waller](cycle-3-trees.jpg)
+![Before and after: Valencia, Market at Church and Waller](cycle-3-trees.jpg)
 
 ![All 18 kinds at trunks of 3, 9, 18 and 24 inches, with posts 1.75 m tall](cycle-3-trees-kinds.jpg)
 
@@ -175,30 +177,33 @@ Back row first: plain, sycamore, Brisbane box, magnolia, fig; round evergreen, p
 | T3 | Met by the builder's count only: 15 of 18 in grey. The designer counted 11 on the first version and gave new shapes for the rest; nobody independent has recounted. Plain, plum and round evergreen are the closest |
 | T4 | Met. Tests: at one trunk size, height and width each vary by more than 1.2 times and do not move together |
 | T5 | Met by a test over all street trees, except that no crown is made narrower than 1.2 m |
-| T6 | Nearly. 0.64 M triangles at the worst place on a 150 m grid, against 0.6; at most 80 draws. Frame time is level with before, below |
-| T7 | Met. Pictures, and a test for the kinds |
+| T6 | Met, just. 0.5 to 1 ms more a frame, below. All triangles on screen went down by about a tenth |
+| T7 | Dropped: see section 6 |
 | T8 | Met, on the title screen |
-| T9 | Met, and for every kind |
+| T9 | Met: the five commonest kinds, and red ones with and without flowers |
 
 **Changed while building**
 
-- Trees are kept in one batch per model, filled again as the rider moves, instead of map squares per kind. So 18 kinds cost no more draws than 4 did.
+- Each model is one pool, filled again as the rider moves, from the graphics cycle. So 18 kinds cost about 40 draws more than the nine looks they replace, and not hundreds.
+- Leaves use the graphics cycle's material: they sway, darken at dusk and fade in front of the rider.
 - A crown cut narrow is also cut lower, or it looks like a spire.
 - Red flowers are left off within 40 m before a signal or stop sign, on the designer's advice: they could be taken for a red light.
 - Young trees with leaves under 2.4 m reach at most 0.3 m past the kerb, and not at all beside a lane. The table in section 4 did not cover them.
 - Clump shapes, leaf sizes and some colours in the code are later than the table in section 2.
 
-Frame time with the 60 Hz limit lifted (`--free`), median / 99th percentile in ms, riding the Wiggle for 15 s, old and new in turn:
+Middle frame / 99th percentile in ms, `npm run perf`, high detail, by day, WebGPU:
 
-| | Before | After |
+| Scene | Before, two runs | After, two runs |
 |---|--:|--:|
-| WebGPU | 8.8 / 12.3 and 8.6 / 26.1 | 9.0 / 26.5 and 8.0 / 25.5 |
-| WebGL 2 | 9.8 / 35.0 and 9.3 / 16.0 | 8.7 / 22.5 and 8.2 / 11.2 |
+| Valencia | 7.5 / 9.1 and 7.8 / 13.1 | 8.6 / 11.8 and 10.7 / 15.3 |
+| Market | 8.8 / 15.6 and 9.3 / 12.0 | 10.2 / 17.6 and 10.4 / 46.1 |
+| Scott | 9.4 / 13.6 and 9.3 / 34.3 | 9.5 / 11.6 and 9.5 / 13.1 |
+| Riding the Wiggle | 11.9 / 29.6 and 12.2 / 17.2 | 12.8 / 29.4 and 13.3 / 32.9 |
 
-Other work kept the machine very busy (load above 90), so read this as "no slower that we can see". The 99th percentiles say more about that load than about trees.
+WebGL 2, after only, one run: 7.9 to 12.6 ms in the middle, 23.8 at most at the 99th percentile. Other work kept the machine very busy (load near 200), so the size of the difference is rough. The middle frame is inside the budget of 16.7 everywhere; Market once went over 33 at the 99th percentile, and so did Scott before the change.
 
-Measured on: Apple M1 Pro, macOS 27, headless Chrome, 1920 by 1080, pack `890f13788ac5`, before = `6b9f515`, seed 1.
+Measured on: Apple M1 Pro, macOS 27, headless Chrome, 1920 by 1080, pack `98612dbbbdcb`, before = `2198750`, seed 1.
 
-Not tested: a person's verdict, anything in motion (near-to-far changes most of all), a base laptop, a visible window, Safari, Firefox, and heights or species against photos or in person.
+Not tested: a person's verdict, anything in motion (near-to-far changes most of all), trees at dusk and in fog, a base laptop, a visible window, Safari, Firefox, and heights or species against photos or in person. The designer reviewed the version before the merge.
 
-Surprises: the city's list names the species of 98 in 100 trees, and the first version threw that away. It also lists stumps and paved-over sites, which had been growing as trees.
+Surprises: the city's list names the species of nearly every tree, and the first version threw that away. It also lists stumps and paved-over sites, which had been growing as trees.

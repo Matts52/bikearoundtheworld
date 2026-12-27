@@ -3,13 +3,18 @@
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { fromArrayBuffer } from 'geotiff'
+import { readCanopy } from './canopy.ts'
+import { PLANTING } from './planting.ts'
+import { areaKind, findTrees, type ParkRecord, plant, readParks } from './parks.ts'
 import { PILOT } from './pilot-area.ts'
 import { giveDoors, openStreets, readPlaces } from './places.ts'
 import { projection, type Vec } from '../src/geo/coords.ts'
 import { angleDiff, area, dist, Grid, inside, Line, simplify } from '../src/geo/polyline.ts'
 import { type Bikeway, PACK_VERSION, type PackBike, type PackCity, type PackEdge, type PackInfo, type PackStreets } from '../src/world/pack.ts'
-import { treeKind } from '../src/world/trees.ts'
+import { treeKind } from '../src/world/street-trees.ts'
 import { LaneGraph } from '../src/world/graph.ts'
+import { Ground } from '../src/world/ground.ts'
+import { standing } from '../src/world/standing.ts'
 
 const RAW = new URL('../data/raw/sf/', import.meta.url), OUT = new URL('../data/packs/sf-wiggle/', import.meta.url)
 if (!existsSync(new URL('manifest.json', RAW))) { console.error('No downloaded data. Run: npm run data:get'); process.exit(1) }
@@ -236,10 +241,12 @@ for (const edge of edges) {
 }
 const ringOf = (g: { lat: number; lon: number }[]) => simplify(g.map((q) => pt([q.lon, q.lat])), 0.3)
 const areas: PackStreets['areas'] = []
-for (const o of osm) {
+const parkRecords: ParkRecord[] = JSON.parse(raw('parks.json').toString()).elements
+for (const o of [...osm, ...parkRecords.filter((r) => r.tags?.natural === 'bare_rock' || r.tags?.natural === 'shrubbery') as Osm[]]) {
   const t = o.tags
   if (!t) continue
-  const kind = t.natural === 'wood' || t.natural === 'scrub' ? 'wood' : t.leisure === 'pitch' ? 'pitch' : t.leisure === 'playground' ? 'playground' : t.leisure || t.landuse || t.natural ? 'park' : null
+  // A garden on top of a building is not at street level.
+  const kind = t['building:part'] || t.location === 'roof' ? null : areaKind(t)
   if (!kind) continue
   const outers = o.type === 'way' && o.geometry ? [o.geometry] : (o.members ?? []).filter((m) => m.role === 'outer' && m.geometry).map((m) => m.geometry!)
   if (o.type === 'relation') { // Join the pieces of a park outline end to end.
@@ -258,13 +265,21 @@ for (const o of osm) {
     }
     outers.splice(0, outers.length, ...rings)
   }
-  for (const g of outers) { const ring = ringOf(g); if (ring.length >= 4 && Math.abs(area(ring)) > 30) areas.push({ kind, name: t.name ?? '', ring }) }
+  for (const g of outers) { const ring = ringOf(g); if (ring.length >= 4 && Math.abs(area(ring)) > 30) areas.push({ kind, name: t.name ?? '', ring, ...(kind === 'pitch' && t.sport ? { sport: t.sport } : {}), ...(t.surface ? { surface: t.surface } : {}) }) }
 }
 areas.sort((a, b) => Math.abs(area(b.ring)) - Math.abs(area(a.ring)))
-const walks = osm.filter((o) => o.type === 'way' && o.geometry && (o.tags?.highway === 'steps' || (['footway', 'path', 'pedestrian'].includes(o.tags?.highway ?? '') && !['sidewalk', 'crossing', 'traffic_island'].includes(o.tags?.footway ?? '') && o.tags?.indoor !== 'yes')))
-  .map((o) => ringOf(o.geometry!)).filter((g) => g.length > 1 && g.every((p) => inArea(p)))
+// Walks, and roads inside parks that the map gives no lanes for. A way that leaves the area is cut at its edge.
+const inGreen = (p: Vec) => areas.some((a) => a.kind !== 'grass' && a.kind !== 'pitch' && inside(p, a.ring))
+const within = (pts: Vec[], ok: (p: Vec) => boolean) => { const runs: Vec[][] = [[]]; for (const p of pts) if (ok(p)) runs[runs.length - 1].push(p); else if (runs[runs.length - 1].length) runs.push([]); return runs.filter((r) => r.length > 1) }
+const mapped = osm.filter((o) => o.type === 'way' && o.geometry && o.tags?.highway && !(Number(o.tags.layer) < 0) && !['yes', 'building_passage'].includes(o.tags.tunnel ?? '')), FOOT = ['footway', 'path', 'pedestrian']
+const footing = (t: Record<string, string>) => (t.highway === 'steps' ? 'steps' : t.highway === 'service' ? 'road' : !t.surface ? 'unknown' : t.surface === 'asphalt' ? 'asphalt' : /^(dirt|ground|earth|gravel|fine_gravel|compacted|woodchips|sand|unpaved)$/.test(t.surface) ? 'dirt' : 'paved')
+const sidewalk = (t: Record<string, string>) => ['sidewalk', 'crossing', 'traffic_island'].includes(t.footway ?? '')
+const walks = mapped.filter(({ tags: t }) => t!.highway === 'steps' || (FOOT.includes(t!.highway) && !sidewalk(t!) && t!.indoor !== 'yes') || t!.highway === 'service')
+  .flatMap((o) => within(ringOf(o.geometry!), inArea).map((pts): PackStreets['walks'][number] => ({ pts, kind: footing(o.tags!) }))).filter((w) => w.kind !== 'road' || w.pts.some(inGreen))
+/** Sidewalks mapped as lines of their own. The game draws sidewalks from its streets; these only keep things out of the way. */
+const sidewalks = mapped.filter((o) => FOOT.includes(o.tags!.highway) && sidewalk(o.tags!)).flatMap((o) => within(ringOf(o.geometry!), inArea))
 const tracks = osm.filter((o) => o.type === 'way' && o.geometry && o.tags?.railway && o.tags.tunnel !== 'yes' && !(Number(o.tags.layer) < 0)).map((o) => o.geometry!.map((g) => pt([g.lon, g.lat])).filter((p) => inArea(p, 100))).filter((g) => g.length > 1)
-const streets: PackStreets = { nodes, edges, tracks, areas, walks, places: [] }
+const streets: PackStreets = { nodes, edges, tracks, areas, walks, things: [], barriers: [], places: [] }
 
 // ---------- City records joined to streets by name, position and direction
 const plain = (name: string) => name.toLowerCase().replace(/\b(street|st|avenue|ave|av|boulevard|blvd|road|rd|terrace|ter|lane|ln|alley|al|place|pl|terr|way|wy|drive|dr|court|ct|park)\b\.?/g, '').replace(/\b0+(\d)/g, '$1').replace(/[^a-z0-9]/g, '')
@@ -292,7 +307,7 @@ const toBike = (p: Record<string, string | null>): PackBike => ({
   type: p.facility_t === 'CLASS I' ? 'path' : p.facility_t === 'CLASS IV' ? 'separated' : p.facility_t === 'CLASS III' ? 'shared' : p.buffered === 'YES' ? 'buffered' : 'lane',
   parkingBarrier: /PARKING/.test(p.barrier ?? ''), barrier: (p.barrier ?? '').toLowerCase(), year: Math.max(Number(p.update_yr) || 0, Number(p.install_yr) || 0), disputed: false, date: day(p),
 })
-const data: PackCity = { bike: {}, speed: {}, signals: [], stops: [], crosswalks: [], buildings: [], trees: [], species: [], bans: [], dates: { bikeways: '', speeds: '', stops: '', signals: '', buildings: '2010' } }
+const data: PackCity = { bike: {}, speed: {}, signals: [], stops: [], crosswalks: [], buildings: [], trees: [], species: [], parkTrees: [], bans: [], dates: { parkTrees: '', bikeways: '', speeds: '', stops: '', signals: '', buildings: '2010' } }
 /** The date most rows carry. The newest would make old records look fresh. */
 const asOf = (fs: Feature[]) => { const c = count(fs, (f) => day(f.properties)); return Object.keys(c).sort((a, b) => c[b] - c[a] || a.localeCompare(b))[0] ?? '' }
 const bikeRows = features('bikeways'), speedRows = features('speeds')
@@ -426,6 +441,13 @@ data.trees = treeRows.map((f) => {
   return [p[0], p[1], inchesOf(f), speciesAt.get(String(f.properties.species ?? '').trim())!] as [number, number, number, number]
 }).filter((t) => inArea([t[0], t[1]], 0)).sort((a, b) => a[0] - b[0] || a[1] - b[1])
 
+// ---------- Parks: trees from the laser survey, everything else from OpenStreetMap
+const stand = standing(graph, streets, data.buildings, sidewalks), parks = readParks(parkRecords, pt, (p) => inArea(p, 100), areas, stand)
+streets.things = parks.things; streets.barriers = parks.barriers
+const polesAt = (ok: (t: Record<string, string>) => boolean) => parkRecords.filter((o) => o.type === 'node' && ok(o.tags ?? {})).map((o) => pt([o.lon!, o.lat!]))
+const canopy = readCanopy(raw('canopy.bin.gz')), bare = new Ground(z, ground), planted = plant(findTrees(canopy, (x, y) => bare.height(x, y), areas, data.buildings), areas, data.trees, stand, polesAt((t) => t.man_made === 'mast' || t.man_made === 'flagpole' || t.highway === 'street_lamp'), polesAt((t) => t.natural === 'tree' && t.leaf_type === 'broadleaved'))
+data.parkTrees = planted.trees; data.dates.parkTrees = canopy.observed[1]
+
 // ---------- Places (OpenStreetMap only), each with a spot on a street a rider can reach
 const { places, left: placesLeft } = readPlaces(JSON.parse(raw('places.json').toString()).elements, pt, (p) => inArea(p, 0))
 giveDoors(places, graph, openStreets(graph, bounds))
@@ -454,6 +476,12 @@ report['junctions'] = { signal: graph.junctions.filter((j) => j.signal).length, 
 report['signal timings'] = 'assumed'
 report['buildings'] = { kept: data.buildings.length, 'removed, on a street today': gone }
 report['trees'] = { street: data.trees.length, 'moved to the kerb': treesMoved, 'left out': treesLeft, 'trunk size unknown': data.trees.filter((t) => !t[2]).length, species: data.species.length, kinds: count(data.trees, (t) => { const k = treeKind(data.species[t[3]]); return k === 'unnamed' ? 'plain' : k }) }
+report['park trees'] = { ...count(data.parkTrees, (t) => t[4]), ...planted.left }
+report['park tree kinds'] = 'assumed from the mix written for each park in pipeline/planting.ts'
+report['park trees where we have read nothing about the park'] = data.parkTrees.filter((t) => !areas.some((a) => a.name in PLANTING && inside([t[0], t[1]], a.ring))).length
+report['heights of fences and walls'] = 'assumed where the map gives none'
+report['walks'] = count(walks, (w) => w.kind)
+report['things in parks'] = { ...count(streets.things, (t) => t.kind), ...count(streets.barriers, (b) => b.kind), ...parks.left }
 report['places'] = count(places, (p) => p.kind)
 report['places worth finding'] = places.filter((p) => p.find).length
 report['places with no street a rider can reach'] = places.filter((p) => !p.door).length
@@ -465,12 +493,14 @@ const info: PackInfo = {
     streets: { name: '© OpenStreetMap contributors', licence: 'ODbL 1.0', taken: manifest['osm.json'].taken, url: 'https://www.openstreetmap.org/copyright' },
     city: { name: 'DataSF, City and County of San Francisco', licence: 'PDDL', taken: manifest['bikeways.geojson'].taken, url: 'https://data.sf.gov' },
     ground: { name: 'USGS 3D Elevation Program', licence: 'Public domain', taken: manifest['ground.tif'].taken, url: 'https://www.usgs.gov/3d-elevation-program' },
+    parks: { name: '© OpenStreetMap contributors, things in parks', licence: 'ODbL 1.0', taken: manifest['parks.json'].taken, url: 'https://www.openstreetmap.org/copyright' },
+    parkTrees: { name: 'USGS 3D Elevation Program, laser survey CA_SanFrancisco_1_B23', licence: 'Public domain', taken: manifest['canopy.bin.gz'].taken, url: 'https://www.usgs.gov/3d-elevation-program' },
   },
 }
 const files: Record<string, Buffer> = {
   'streets.json': Buffer.from(JSON.stringify(streets)), 'city.json': Buffer.from(JSON.stringify(data)),
   'ground.bin': Buffer.from(z.buffer), 'far.bin': Buffer.from(zFar.buffer),
-  'LICENCE.txt': Buffer.from('streets.json, city.json and ground.bin contain information from OpenStreetMap, © OpenStreetMap contributors, and are available under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).\ncity.json is DataSF records (Public Domain Dedication and License) joined and fitted to OpenStreetMap streets. ground.bin is USGS 3D Elevation Program heights (public domain) shaped along OpenStreetMap streets.\nfar.bin: USGS 3D Elevation Program, public domain.\nMade by pipeline/build.ts in the project this pack comes with.\n'),
+  'LICENCE.txt': Buffer.from('streets.json, city.json and ground.bin contain information from OpenStreetMap, © OpenStreetMap contributors, and are available under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).\ncity.json is DataSF records (Public Domain Dedication and License) joined and fitted to OpenStreetMap streets, and park trees found in a USGS 3D Elevation Program laser survey (public domain). ground.bin is USGS 3D Elevation Program heights (public domain) shaped along OpenStreetMap streets.\nfar.bin: USGS 3D Elevation Program, public domain.\nMade by pipeline/build.ts in the project this pack comes with.\n'),
 }
 const digest = createHash('sha256')
 for (const name of Object.keys(files).sort()) digest.update(name).update(files[name])

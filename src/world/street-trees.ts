@@ -1,17 +1,17 @@
 // Which kind each street tree is, and how big. The species, place and trunk are the city's records; the size is
-// ESTIMATED from the trunk, with a seeded spread, and then pruned to leave the street in view. Park trees are INVENTED.
+// ESTIMATED from the trunk, with a seeded spread, and then pruned to leave the street in view. Park trees are another matter: see pipeline/planting.ts.
 // The numbers come from docs/cycles/cycle-3-trees.md, where every size is marked as a guess.
 import type { Vec } from '../geo/coords.ts'
-import { area, clamp, Grid, inside } from '../geo/polyline.ts'
+import { clamp, Grid } from '../geo/polyline.ts'
 import { hash, rng, type Rng } from '../geo/random.ts'
 import type { City } from './city.ts'
 import type { PackCity } from './pack.ts'
 
-export const TREE_KINDS = ['plain', 'sycamore', 'box', 'magnolia', 'fig', 'evergreen', 'plum', 'cherry', 'narrow', 'elm', 'red', 'weeping', 'olive', 'gum', 'strawberry', 'conifer', 'feather', 'fan'] as const
-export type TreeKind = (typeof TREE_KINDS)[number]
+export const STREET_KINDS = ['plain', 'sycamore', 'box', 'magnolia', 'fig', 'evergreen', 'plum', 'cherry', 'narrow', 'elm', 'red', 'weeping', 'olive', 'gum', 'strawberry', 'conifer', 'feather', 'fan'] as const
+export type StreetKind = (typeof STREET_KINDS)[number]
 
 /** First match wins. Trees are grouped by look, not by family. */
-const NAMES: [TreeKind | 'none' | 'unnamed', RegExp][] = [
+const NAMES: [StreetKind | 'none' | 'unnamed', RegExp][] = [
   ['none', /^(stump|planting site|potential site|paved?\b|basin|shrub|landscape plants|ornamental not tree|bambusa)/],
   ['unnamed', /^(\(none\)|other|tree(\(s\))?)?$/],
   ['feather', /^(phoenix|syagrus|howea|archontophoenix|jubaea|dypsis)/],
@@ -35,7 +35,7 @@ const NAMES: [TreeKind | 'none' | 'unnamed', RegExp][] = [
 /** The city writes `Latin name :: Common name`. */
 const latin = (species: string) => species.split('::')[0].trim().toLowerCase()
 /** 'none' is a stump or an empty site, 'unnamed' a tree nobody named. A name we do not know is a plain tree. */
-export function treeKind(species: string): TreeKind | 'none' | 'unnamed' {
+export function treeKind(species: string): StreetKind | 'none' | 'unnamed' {
   const name = latin(species)
   return NAMES.find(([, pattern]) => pattern.test(name))?.[0] ?? 'plain'
 }
@@ -49,7 +49,7 @@ const factorOf = (species: string): [number, number] => { const f = FACTORS.find
 /** Metres at a 2 inch trunk and at a `full` one, the bare trunk's share of the height, and the seeded spread of height and width. */
 interface Growth { h: [number, number]; w: [number, number]; full: number; clear: number; spread: [number, number]; lean: number; /** How far the trunk shows into the crown. */ into: number; stems?: boolean }
 const grows = (h: [number, number], w: [number, number], full: number, clear: number, spread: [number, number], more: Partial<Growth> = {}): Growth => ({ h, w, full, clear, spread, lean: 3, into: 0.35, ...more })
-const GROWTH: Record<Exclude<TreeKind, 'feather' | 'fan'>, Growth> = {
+const GROWTH: Record<Exclude<StreetKind, 'feather' | 'fan'>, Growth> = {
   plain: grows([3.5, 9], [1.8, 6.5], 18, 0.32, [0.15, 0.15]),
   sycamore: grows([4.5, 15], [2, 9], 20, 0.32, [0.15, 0.18]),
   box: grows([4, 12], [1.6, 6], 18, 0.3, [0.12, 0.15]),
@@ -69,10 +69,10 @@ const GROWTH: Record<Exclude<TreeKind, 'feather' | 'fan'>, Growth> = {
 }
 /** Larger trunks than this are taken for a slip in the records, except on palms. Inches. */
 const BIGGEST = 45
-export const isPalm = (kind: TreeKind) => kind === 'feather' || kind === 'fan'
+export const isPalm = (kind: StreetKind) => kind === 'feather' || kind === 'fan'
 
 export interface Tree {
-  p: Vec; kind: TreeKind
+  p: Vec; kind: StreetKind
   /** Metres: top, crown width, lowest leaves, top of the trunk, trunk radius. */
   h: number; w: number; clear: number; trunk: number; r: number
   stems: boolean
@@ -84,15 +84,14 @@ export interface Tree {
   look: 0 | 1
   /** The trunk was missing from the records, or not to be believed. */
   assumed: boolean
-  park: boolean
 }
 const between = (r: Rng, a: number, b: number) => a + r() * (b - a)
 
 /** Height and width are drawn apart, so two trees with the same trunk still differ in both. */
-function grown(p: Vec, kind: TreeKind, inches: number, assumed: boolean, [fh, fw]: [number, number], park: boolean): Tree {
+function grown(p: Vec, kind: StreetKind, inches: number, assumed: boolean, [fh, fw]: [number, number]): Tree {
   const r = rng(hash(`${p[0]},${p[1]}`)), a = r(), b = r(), turn = r() * Math.PI * 2, toward = r() * Math.PI * 2, tilt = r()
   const tint: Tree['tint'] = [between(r, 0.88, 1.06), between(r, 0.97, 1.03), between(r, 0.97, 1.03)], look = r() < 0.45 ? 0 : 1
-  const base = { p, kind, turn, toward, tint, look, assumed, park, r: clamp(inches * 0.0127, 0.04, 0.45) } as const
+  const base = { p, kind, turn, toward, tint, look, assumed, r: clamp(inches * 0.0127, 0.04, 0.45) } as const
   if (kind === 'feather' || kind === 'fan') {
     // The trunk does not tell a palm's height.
     const young = inches < 6, [h0, h1, w0, w1] = kind === 'feather' ? (young ? [3, 5, 3, 4] : [6, 13, 6, 8]) : young ? [3, 6, 2.6, 3.4] : [8, 20, 2.6, 3.4]
@@ -131,7 +130,7 @@ export function kerbsBy(city: City, p: Vec): { kerbs: Kerb[]; road: Vec | null }
   }
   return { kerbs, road }
 }
-const SLIM = new Set<TreeKind>(['narrow', 'gum', 'conifer', 'box', 'sycamore'])
+const SLIM = new Set<StreetKind>(['narrow', 'gum', 'conifer', 'box', 'sycamore'])
 /** Lifts and narrows a street tree so that signs, signals and riders stay in view. The trunk never moves. */
 function prune(t: Tree, kerbs: Kerb[], road: Vec | null, wall: number) {
   // Red flowers beside a red light could be taken for one.
@@ -153,16 +152,16 @@ function prune(t: Tree, kerbs: Kerb[], road: Vec | null, wall: number) {
 const toEdge = (p: Vec, a: Vec, b: Vec) => { const ex = b[0] - a[0], ey = b[1] - a[1], t = clamp(((p[0] - a[0]) * ex + (p[1] - a[1]) * ey) / (ex * ex + ey * ey || 1), 0, 1); return Math.hypot(p[0] - a[0] - ex * t, p[1] - a[1] - ey * t) }
 
 /** Trunks we believe, in inches, or 0. */
-const believed = (inches: number, kind: TreeKind) => (inches > BIGGEST && !isPalm(kind) ? 0 : inches)
+const believed = (inches: number, kind: StreetKind) => (inches > BIGGEST && !isPalm(kind) ? 0 : inches)
 export function streetTrees(city: City): Tree[] {
   const { trees, species } = city.data, kinds = species.map((s) => { const k = treeKind(s); return k === 'none' || k === 'unnamed' ? 'plain' : k }), factors = species.map(factorOf)
-  const known = new Map<TreeKind, number[]>(), walls = new Grid<PackCity['buildings'][number]>(20)
+  const known = new Map<StreetKind, number[]>(), walls = new Grid<PackCity['buildings'][number]>(20)
   for (const [, , inches, s] of trees) { const d = believed(inches, kinds[s]); if (d) (known.get(kinds[s]) ?? known.set(kinds[s], []).get(kinds[s])!).push(d) }
   const middle = new Map([...known].map(([k, l]) => [k, l.sort((a, b) => a - b)[l.length >> 1]]))
   for (const b of city.data.buildings) { const xs = b.ring.map((p) => p[0]), ys = b.ring.map((p) => p[1]); walls.add(b, Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)) }
   return trees.map(([x, y, inches, s]) => {
     const p: Vec = [x, y], kind = kinds[s], d = believed(inches, kind), guess = d || (middle.get(kind) ?? 6) * between(rng(hash(`trunk ${x},${y}`)), 0.7, 1.4)
-    const tree = grown(p, kind, guess, !d, factors[s], false), { kerbs, road } = kerbsBy(city, p)
+    const tree = grown(p, kind, guess, !d, factors[s]), { kerbs, road } = kerbsBy(city, p)
     let wall = 99
     for (const b of walls.around(p, 6)) if (b.h > tree.clear) b.ring.forEach((q, i) => { wall = Math.min(wall, toEdge(p, q, b.ring[(i + 1) % b.ring.length])) })
     prune(tree, kerbs, road, wall)
@@ -171,29 +170,5 @@ export function streetTrees(city: City): Tree[] {
 }
 const finished = (t: Tree) => { if (!isPalm(t.kind)) t.trunk = t.clear + (t.h - t.clear) * GROWTH[t.kind as keyof typeof GROWTH].into; return t }
 
-/** What grows in the city's parks, by share. No palms, plums or cherries: a player would take those for something real. */
-const PARK: Record<'park' | 'wood', [TreeKind, number][]> = {
-  park: [['conifer', 0.25], ['gum', 0.2], ['plain', 0.2], ['fig', 0.15], ['evergreen', 0.1], ['elm', 0.05], ['red', 0.05]],
-  wood: [['gum', 0.4], ['conifer', 0.35], ['plain', 0.1], ['fig', 0.1], ['evergreen', 0.05]],
-}
-/** Trees SCATTERED over parks: no source here maps them one by one. */
-export function parkTrees(city: City): Tree[] {
-  const out: Tree[] = [], chance = rng(5), { areas, walks } = city.streets, open = areas.filter((o) => o.kind === 'pitch' || o.kind === 'playground'), paths = new Grid<[Vec, Vec]>(20)
-  for (const l of walks) l.forEach((q, i) => { if (i) { const o = l[i - 1]; paths.add([o, q], Math.min(o[0], q[0]), Math.min(o[1], q[1]), Math.max(o[0], q[0]), Math.max(o[1], q[1])) } })
-  for (const a of areas) {
-    if ((a.kind !== 'park' && a.kind !== 'wood') || Math.abs(area(a.ring)) < 900) continue
-    const xs = a.ring.map((p) => p[0]), ys = a.ring.map((p) => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0, gap = a.kind === 'wood' ? 9 : 17
-    for (let i = 0; i < (w * h) / (gap * gap); i++) {
-      const p: Vec = [x0 + chance() * w, y0 + chance() * h], inches = 8 + chance() * 28
-      let pick = chance()
-      if (!inside(p, a.ring) || [...city.graph.around(p, 6)].some((e) => e.line.nearest(p).d < e.section.left + 3)) continue
-      if ([...paths.around(p, 2)].some(([a, b]) => toEdge(p, a, b) < 2) || open.some((o) => inside(p, o.ring))) continue
-      const kind = PARK[a.kind].find(([, share]) => (pick -= share) < 0)?.[0] ?? 'plain', t = grown(p, kind, inches, true, [1, 1], true)
-      t.h = Math.max(t.h, 5); t.clear = Math.max(t.clear, 3)
-      out.push(finished(t))
-    }
-  }
-  return out
-}
 /** One tree on its own, away from any street: for pictures and tests. */
-export const sampleTree = (p: Vec, kind: TreeKind, inches: number): Tree => finished(grown(p, kind, inches, false, [1, 1], false))
+export const sampleTree = (p: Vec, kind: StreetKind, inches: number): Tree => finished(grown(p, kind, inches, false, [1, 1]))

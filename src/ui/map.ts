@@ -24,7 +24,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, game: Game, w: number, hg
   ctx.translate(w / 2, hgt / 2); ctx.rotate(cam.turn); ctx.scale(k, -k); ctx.translate(-cam.x, -cam.y)
   const reach = Math.hypot(w, hgt) / 2 / k + 20
   const path = (pts: Vec[]) => { ctx.beginPath(); for (const p of pts) ctx.lineTo(p[0], p[1]) }
-  for (const a of city.streets.areas) if (a.kind === 'park' || a.kind === 'wood') { path(a.ring); ctx.fillStyle = '#cfe0bb'; ctx.fill() }
+  for (const a of city.streets.areas) if (a.kind !== 'pitch' && a.kind !== 'playground') { path(a.ring); ctx.fillStyle = a.kind === 'rock' ? '#dcc6ae' : a.kind === 'wood' ? '#bfd6a8' : '#cfe0bb'; ctx.fill() }
   ctx.lineJoin = 'round'; ctx.lineCap = 'butt'
   const edges = [...g.near(cam.x - reach, cam.y - reach, cam.x + reach, cam.y + reach)]
   for (const e of edges) if (e.src.kind !== 'path') { path(e.src.pts); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(e.section.left * 2, 7 / k); ctx.stroke() }

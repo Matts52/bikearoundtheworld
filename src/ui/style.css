@@ -29,14 +29,15 @@ h1, h2, h3, p { margin: 0 } h2 { font-size: 1.3rem; line-height: 1.2 } h3 { font
 .title .choices { display: grid; gap: .5rem } .title .choices button { padding: .6rem 1rem } .title .choices button { overflow-wrap: anywhere }
 
 /* Riding */
-.hud .blade { left: 1.2rem; top: 1.2rem; max-width: 23rem }
+/* The street card and the turn card keep to a third of the window each, so long words never meet. */
+.hud .blade { left: 1.2rem; top: 1.2rem; max-width: min(23rem, calc(33vw - 1.2rem)) }
 .hud { inset: 0 } .hud > * { position: absolute }
 .blade .name { display: inline-block; background: #fff; color: #111; border: 2px solid #111; border-radius: .25rem; padding: .3rem .8rem; font-weight: 700; font-size: 1.25rem; letter-spacing: .01em; box-shadow: 0 2px 8px rgba(0, 0, 0, .25) }
 .stress { display: flex; gap: .6rem; align-items: center; margin-top: .5rem; padding: .5rem .8rem .5rem .5rem; width: fit-content; max-width: 23rem }
 .badge { flex: none; display: grid; place-items: center; min-width: 2.2rem; height: 2.2rem; padding: 0 .3rem; color: #fff; font-weight: 700; font-size: 1.15rem; border-radius: 50% }
 .badge.l1 { background: var(--l1) } .badge.l2 { background: #4f7f22; border-radius: .7rem } .badge.l3 { background: #a85f06; border-radius: .2rem } .badge.l4 { background: var(--l4); border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); padding-top: .7rem; min-width: 2.7rem; height: 2.5rem }
 .stress b { display: block; line-height: 1.15 }
-.turn { top: 1.2rem; left: 50%; transform: translateX(-50%); display: flex; gap: .9rem; align-items: center; padding: .6rem 1.2rem .6rem .8rem; min-width: 15rem }
+.turn { top: 1.2rem; left: 50%; transform: translateX(-50%); display: flex; gap: .9rem; align-items: center; padding: .6rem 1.2rem .6rem .8rem; min-width: 15rem; max-width: calc(34vw - 1rem) }
 .turn svg { width: 2.6rem; height: 2.6rem; flex: none } .turn .far { font-size: 1.5rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums }
 .signal { top: 6.6rem; left: 50%; transform: translateX(-50%); padding: .35rem 1rem; font-weight: 700; display: flex; gap: .55rem; align-items: center }
 .signal i { width: 1rem; height: 1rem; border-radius: 50%; border: 2px solid #111 } .signal.red i { background: #e33124; border-radius: 0 } .signal.yellow i { background: #f2b51c; transform: rotate(45deg); border-radius: 0 } .signal.green i { background: #1faa66 }
@@ -100,7 +101,7 @@ summary { cursor: pointer; font-weight: 600; border-radius: .3rem }
 .goal { display: grid; gap: .3rem }
 
 /* Narrow windows: the street name, the turn and the dials each get a row, and the planner becomes a sheet under the map */
-@media (max-width: 900px) { .mini { width: 9rem; height: 9rem } .stress { max-width: 15rem } .stress .small { display: none } .keys { display: none } .turn { top: auto; bottom: 11rem } .blade { max-width: calc(100vw - 2.4rem) } }
+@media (max-width: 900px) { .mini { width: 9rem; height: 9rem } .stress { max-width: 15rem } .stress .small { display: none } .keys { display: none } .turn { top: auto; bottom: 11rem; max-width: none } .blade { max-width: calc(100vw - 2.4rem) } }
 @media (max-width: 800px) {
   .title { left: 50%; transform: translate(-50%, -50%) }
   .side { left: 0; right: 0; bottom: 0; top: 48%; width: 100%; border-radius: .8rem .8rem 0 0 }

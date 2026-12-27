@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as THREE from 'three/webgpu'
-import { crownModels, MOST, MOST_TRUNKS, NEAR, BACK, placed, trunkModels } from '../src/render/trees.ts'
-import { Grid } from '../src/geo/polyline.ts'
-import { isPalm, kerbsBy, parkTrees, reachOver, sampleTree, streetTrees, type Tree, TREE_KINDS, treeKind } from '../src/world/trees.ts'
+import { crownModels, placed, trunkModels } from '../src/render/street-trees.ts'
+import { isPalm, kerbsBy, reachOver, sampleTree, streetTrees, type Tree, STREET_KINDS, treeKind } from '../src/world/street-trees.ts'
 import { load, skip } from './load.ts'
 
 test('the city\'s names sort into kinds, whatever their spelling, and stumps are no trees', () => {
@@ -17,7 +16,7 @@ test('the city\'s names sort into kinds, whatever their spelling, and stumps are
   for (const [name, kind] of cases) assert.equal(treeKind(name), kind, name)
 })
 test('two trees of one kind and one trunk differ in height and in width, and the same tree is always the same', () => {
-  for (const kind of TREE_KINDS) {
+  for (const kind of STREET_KINDS) {
     const some = Array.from({ length: 200 }, (_, i) => sampleTree([i * 7.3, i * 3.1], kind, 14)), spread = (f: (t: Tree) => number) => { const l = some.map(f); return Math.max(...l) / Math.min(...l) }
     assert.ok(spread((t) => t.h) > 1.2, `${kind} height ${spread((t) => t.h)}`); assert.ok(spread((t) => t.w) > 1.2, `${kind} width ${spread((t) => t.w)}`)
     const mean = (f: (t: Tree) => number) => some.reduce((a, t) => a + f(t), 0) / some.length, h = mean((t) => t.h), w = mean((t) => t.w), sd = (f: (t: Tree) => number, m: number) => Math.sqrt(mean((t) => (f(t) - m) ** 2))
@@ -44,7 +43,7 @@ test('the crown sits on the ground it is given, as high as the tree says', () =>
 test('in the city: every tree has a kind, and none hangs too low or too far over the road', { skip }, () => {
   const city = load(), trees = streetTrees(city), low: string[] = []
   assert.ok(city.data.species.every((s) => treeKind(s) !== 'none'), 'a stump got through')
-  assert.equal(new Set(trees.map((t) => t.kind)).size, TREE_KINDS.length)
+  assert.equal(new Set(trees.map((t) => t.kind)).size, STREET_KINDS.length)
   let wide = 0
   for (const t of trees) {
     assert.ok([t.h, t.w, t.clear, t.trunk, t.r].every((v) => Number.isFinite(v) && v > 0), JSON.stringify(t)); assert.ok(t.h > t.clear && t.trunk > t.clear && t.trunk < t.h, JSON.stringify(t))
@@ -57,15 +56,4 @@ test('in the city: every tree has a kind, and none hangs too low or too far over
   // Dolores Street is known for the palms down its middle.
   const dolores = trees.filter((t) => t.kind === 'feather' || t.kind === 'fan').filter((t) => [...city.graph.around(t.p, 12)].some((e) => e.src.name === 'Dolores Street'))
   assert.ok(dolores.length > 60, `${dolores.length} palms on Dolores`)
-  const parks = parkTrees(city)
-  assert.ok(new Set(parks.map((t) => t.kind)).size >= 5); assert.ok(parks.every((t) => !isPalm(t.kind) && t.kind !== 'plum' && t.kind !== 'cherry' && t.clear >= 3 && t.assumed))
-  // No place needs more full models of one kind than there is room for.
-  const all = [...trees, ...parks], most = new Map<string, number>(), cell = 60, near = new Grid<Tree>(100)
-  for (const t of all) near.add(t, t.p[0], t.p[1])
-  for (const key of new Set(all.map((t) => `${Math.floor(t.p[0] / cell)},${Math.floor(t.p[1] / cell)}`))) {
-    const [x, y] = key.split(',').map((v) => (Number(v) + 0.5) * cell), here = new Map<string, number>()
-    for (const t of near.around([x, y], BACK + cell)) if (Math.hypot(t.p[0] - x, t.p[1] - y) < BACK + cell) for (const k of [`${t.kind} ${t.look}`, isPalm(t.kind) ? 'palm trunks' : t.stems ? 'stems' : t.kind === 'sycamore' ? 'patched' : 'trunks']) here.set(k, (here.get(k) ?? 0) + 1)
-    for (const [k, n] of here) most.set(k, Math.max(most.get(k) ?? 0, n))
-  }
-  assert.ok(NEAR < BACK); for (const [k, n] of most) assert.ok(n <= (k.includes(' ') && k !== 'palm trunks' ? MOST : MOST_TRUNKS), `${k}: ${n}`)
 })
