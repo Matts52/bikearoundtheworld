@@ -50,11 +50,11 @@ Checked by the builder, not by an independent critic: [critique 2](../critiques/
 
 ## Baku
 
-**Not built.** Planned in [the Baku lifecycle](../cycles/baku-lifecycle.md); sources from [research 7](../research/07-baku-data.md), counted for one central box on 2026-12-27. No licence has been read and no street has been looked at in a photo. There is no official record for any row, so a check here rests on dated photos and on a second height source.
+**Being built, hidden in the game.** Planned in [the Baku lifecycle](../cycles/baku-lifecycle.md); sources from [research 7](../research/07-baku-data.md), counted for one central box on 2026-12-27. Licences: [CHORE-1](../chores/chore-1-licences-for-baku.md). Open photos settled 1 of 56 exact rows at the hard places ([research 7, photos](../research/07-baku-photos.md)). There is no official record for any row, so a check here rests on dated photos and on a second height source.
 
 | Feature | Planned source | Status |
 |---|---|---|
-| Ground and grade | Copernicus 30 m radar, fitted to the streets; SRTM and AW3D30 only to set an error band | none: a block's grade would be an estimate with a band. As published, two sources agree within 1 point at one place in ten along the streets |
+| Ground and grade | Copernicus 30 m radar, fitted to the streets, which also gives the band; NASADEM and AW3D30 only check | none yet in the pack. In the [trial](../research/07-baku-heights.md) the band held at 19 of 20 blocks, typically plus or minus 2.7 points. The gate of 1 point at 9 blocks in 10 is out of reach: hills are estimates |
 | Travel lanes and directions | OpenStreetMap | none: a lane count on 31% of street length; 82% one-way |
 | Bikeways | OpenStreetMap | none: 10.0 km on streets and 14.3 km apart; no width or barrier; 3.0 km are two-way on a one-way street |
 | Speed limits | OpenStreetMap; the law's default where nothing is posted | none: unknown on 54% of street length |

@@ -1,8 +1,8 @@
 # ADR 0004: Cities without official records
 
-Status: proposed, 2026-12-27. For Baku ([FRQ-10](../frq/frq-10-baku.md)), and any city like it. Adds to [ADR 0002](0002-data-and-licences.md), changes none of it. An engineering reading, not legal advice.
+Status: **proposed**, 2026-12-27. For Baku ([FRQ-10](../frq/frq-10-baku.md)), and any city like it. Adds to [ADR 0002](0002-data-and-licences.md), changes none of it. An engineering reading, not legal advice.
 
-**Open:** every licence row below, the height source, and the numbers of the ground gate. They wait for [CHORE-1](../chores/chore-1-licences-for-baku.md) and the ground spike of [FRQ-11](../frq/frq-11-hills-from-rough-heights.md). **No pack is built from a source whose row is open.** The types in decisions 2 to 8 are in `src/world` and tested; nothing uses them for Baku yet.
+**Every source has a verdict, and the height source is chosen.** What keeps this from "accepted": duties of the Copernicus licence that the game does not meet yet, marked **not met** [below](#what-the-copernicus-licence-asks), and the ground gate, which was measured on a trial and not on the pack. Hidden or not, a published pack is a published pack: no build with Baku in it goes out before those duties are met.
 
 ## Why
 
@@ -12,7 +12,7 @@ The game knew one owner of records for each city and took ground from a laser su
 
 | # | Decision | Why | Rejected |
 |---|---|---|---|
-| 1 | **Three roles for heights, never mixed.** One source gives the value. One sets the band. One only checks, and is kept out of both | A check that also set the band would pass itself | Averaging the sources: against ADR 0002 points 2 and 4, and no error could be traced |
+| 1 | **Copernicus 30 m gives the ground and, with the map, its own band. NASADEM and AW3D30 only check**, and shape nothing we ship | The most accurate of the files tried, and Matt's choice, [below](#the-height-source). A check that also set the band would pass itself | NASADEM as the value: no restrictions, less accurate. It is the fallback. A second source in the band: it changed little and brings its own terms. A band from AW3D30: JAXA wants to hear of commercial use first, which MIT cannot pass on. Averaging: against ADR 0002 points 2 and 4 |
 | 2 | **One source for each kind of fact**, in the city's settings (`facts`): name, kind, date where the pack has none, and what silence means | The words follow from the kind. Changing a source is one line | One name for each city, as before. A source on every street piece: the same words thousands of times, and a changed pack for the other cities |
 | 3 | **Silence has three meanings.** `none`: the list is complete. `unlisted`: none is listed, which proves nothing. `unknown`: said as not known | San Francisco lists stop signs but not street ends without one. Saskatoon lists both. A map promises nothing | Two meanings: San Francisco would have to claim more, or say less, than it does today |
 | 4 | **The sea is inside the mapped coastline.** The pack carries its outline and one level with a source and a date. San Francisco keeps "lower than 0.7 m" as its own setting. `Ground.isSea` is the only answer | 69% of central Baku's street length lies below 0 m | A lower number for Baku: a dry hollow lower than the shore would flood, and the Caspian is falling. A mapped coast for San Francisco now: it would change that pack |
@@ -48,41 +48,108 @@ A game older than these fields would open such a pack and miss them. Game and pa
 
 ## Sources
 
-| Source | Proposed role | Licence |
+Clauses and links: [CHORE-1](../chores/chore-1-licences-for-baku.md).
+
+| Source | Role | Verdict |
 |---|---|---|
-| OpenStreetMap | Streets, bikeways, limits, signals, signs, names, coastline, building outlines, floors | ODbL, as in ADR 0002 |
-| The Law on Road Traffic, No. 517-IQ | The limit where none is posted; who gives way | **Open**: article and date from [CHORE-2](../chores/chore-2-read-the-law.md) |
-| Copernicus 30 m heights | Gives the value, if it may be shipped fitted to OpenStreetMap streets under ODbL | **Open** |
-| SRTM, NASA's reworked version | Sets the band. Gives the value if Copernicus may not | **Open** |
-| AW3D30 | Only checks | **Open** |
-| Canopy height map, Meta and WRI | Places trees or checks the map's, not both | **Open** |
-| Commons, Mapillary, KartaView | Looked at, never stored (ADR 0002 point 7) | **Open**: how to cite one |
-| Yandex panoramas, opendata.az, outlines by Microsoft or Google | None proposed | **Open**: to be ruled on in CHORE-1 |
+| OpenStreetMap | Streets, bikeways, limits, signals, signs, names, coastline, building outlines, heights and floors, trees, places | **Use.** ODbL, as in ADR 0002 |
+| Copernicus 30 m heights (GLO-30) | The ground, its band, the level of the sea, the far land | **Use, with every duty below.** That it may stand beside ODbL is our own reading |
+| NASADEM | Checks. The fallback | **Use.** No restrictions; NASA asks to be cited |
+| SRTM | Nothing. The same flight as NASADEM, so not a second check | Use |
+| AW3D30 | Checks, in our reports only | **Check only.** Credit beside any published comparison |
+| ICESat-2 | Checked the trial | **Check only** |
+| The Law on Road Traffic, No. 517-IQ | The limit where none is posted, and the rules in the settings | Read at the source ([research 7](../research/07-baku-data.md#the-law-read-at-the-source)). We keep numbers, articles and dates in our own words. **Nobody looked up terms for quoting its text**, which only our research does |
+| Canopy height map, Meta and WRI | Nothing | Use, in a file of its own. CC BY 4.0 may not be mixed into an ODbL file, so it is no mask for the ground either |
+| Commons, Mapillary, KartaView | Looked at, never stored | **Check only.** Cite the page, author, licence, date taken, date looked at, and what was seen |
+| Yandex panoramas | Nothing, looking included | **Out.** Personal, non-commercial use only |
+| opendata.az | Nothing | **Out.** Does not allow changes |
+| Outlines by Microsoft or Google | Nothing | **Out** by ADR 0002 point 1: made from Bing's and Google's pictures |
 
-If SRTM has to give the value, another source must set the band or check, and this table is written again.
+## The height source
 
-**Files and credits, if the rows allow it.** `streets.json`, `city.json`, `ground.bin` and the tiles under ODbL, as today. `far.bin` holds heights alone, so it carries the height source's own terms. The credit lines are written when the licences are read.
+**Matt chose Copernicus on 2026-12-27**, as the main session recorded it. He was told that:
+
+- NASADEM has no restrictions;
+- Copernicus is more accurate: 55% of San Francisco's blocks within 1 point of our laser survey against 45%, and a typical band of 2.7 points against 3.2;
+- its terms put liability towards the EU on whoever publishes;
+- fitting it beside ODbL is our own reading.
+
+He answered that he wants the Copernicus readings. **That is all he decided.** He has not ridden these hills, and he has not reviewed the licence reading itself.
+
+**Our reading, not a lawyer's.** The licence lets us copy, share, change and combine, for free, and shuts out no use (Articles 4 and 5). ODbL covers the database and not every right in what it holds (2.4), and asks that notices stay (4.2 c). So the files are offered under ODbL **and** say that their heights stay under the Copernicus licence. Nobody we found has said that the two fit, and the OpenStreetMap Foundation calls licences with such duties incompatible for data *added to OpenStreetMap*. We add nothing there: **no height or slope from this ground may go back to the map.**
+
+**The way back is NASADEM**: one setting in `pipeline/baku-ground.ts`, the same name in `facts.ground` in `src/world/cities.ts`, then a download and a build. Hills get less sure and the bands wider. If we break a duty and the licence is ended, this is what we do.
+
+### What the Copernicus licence asks
+
+From the [licence](https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM/resources/license/License-COPDEM-30.pdf), read in full. State on 2026-12-27, by reading the code in the working tree; the build was still being changed.
+
+| Article | Duty | Where it is met | State |
+|---|---|---|---|
+| 1 | Whoever uses it accepts the terms | The publisher does, by publishing | Matt chose the source. He has not reviewed the terms |
+| 6 (a) | A notice with data passed on unchanged | Nowhere needed: we ship only fitted heights. `far.bin` is thinned to 60 m with a flat sea, which we also count as changed | Does not arise |
+| 6 (b) | With changed data, the notice "produced using Copernicus WorldDEM-30 ©...", word for word | The pack's `LICENCE.txt` | Written in `pipeline/baku-ground.ts` |
+| 6 (b) | The same, to the player | The credits on screen | **Not met:** the pack now carries the words (`sources.ground.notice`), but `credit` in `src/ui/facts.ts` shows only the name of the source |
+| 6 (b), (c) | The same two texts with an exported ride: its heights come from this ground | `src/route/gpx.ts` | **Not met:** the file says "Heights estimated from Copernicus GLO-30" and no more |
+| 6 (c) | The sentence that the Copernicus organisations carry no liability, word for word or translated | `LICENCE.txt`, and the credits on screen | Written in `LICENCE.txt`. **Not met** on screen |
+| 6 (d) | Never look endorsed by the EU, ESA or Airbus | No logo and no such words anywhere | Met. Keep it so |
+| 6 (e) | Whoever may pass the heights on is bound by the same | `LICENCE.txt`: keep the words, and ask the same of the next | Written in `pipeline/baku.ts` |
+| 6 (e) | They must know which files | `LICENCE.txt` | **Not met:** it names all but the tiles, whose shop signs hold a height |
+| 7 | "As is". The user protects the EU, ESA, Airbus and the others against claims from its use | Nothing in the code can meet this. **It falls on whoever publishes the game, and on anyone who publishes a copy with Baku in it** | Matt was told. **Not met:** the README does not tell those who copy the game |
+| 9, rights | The names may be used to say what the data is, the logos not | Names only | Met |
+| 9, ending | Break a duty and all rights end | The fallback above | |
+
+[OpenTopography](https://opentopography.org/citations), where the file comes from, adds a duty of its own: a formal citation. It stands in the same notice. **If the fallback is ever used, its notice needs OpenTopography's citation too; today it names only NASA.**
+
+### The words
+
+> Ground heights: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.
+
+> European Space Agency (2024). Copernicus Global Digital Elevation Model. Distributed by OpenTopography. https://doi.org/10.5069/G9028PQB. Accessed 2026-12-27.
+
+> © OpenStreetMap contributors
+
+For the fallback:
+
+> NASA JPL (2021). NASADEM Merged DEM Global 1 arc second V001. Distributed by OpenTopography. https://doi.org/10.5069/G93T9FD9. Accessed 2026-12-27.
+
+### Which file carries what
+
+| File | Licence | Holds from Copernicus |
+|---|---|---|
+| `ground.bin` | ODbL, and the Copernicus terms | Heights fitted to the streets |
+| `far.bin` | ODbL, and the Copernicus terms. **Not free of ODbL as in the other cities**: the map's shore shapes it | Heights, 60 m apart |
+| `city.json` | ODbL, and the Copernicus terms | The band of each street piece |
+| `tiles` | ODbL, and the Copernicus terms | How high each shop sign hangs above zero, which is ground height |
+| `pack.json` | ODbL, and the Copernicus terms | The level of the sea |
+| `streets.json` | ODbL | Nothing |
 
 ## The ground gate
 
-Gate G3 of [ADR 0001](0001-platform-and-architecture.md) asks for grades within 1 point of real on 10 blocks. **Where no true grade exists, it cannot be passed, and must not be reported as passed.** For such a city this takes its place. G3 stays as it is for the other two.
+Gate G3 of [ADR 0001](0001-platform-and-architecture.md) asks for streets smooth and within 1 point of real grade on 10 blocks. San Francisco was passed at 9 of 10. **Baku does not pass G3, and no 30 m file can.** Where the truth is known, in San Francisco, the best fit puts 55% of blocks within 1 point. In Baku nobody can say, because no true grade exists. G3 is not lowered: it stands as it is, and is written down as not met here. **That is why every hill in Baku is marked as an estimate.**
 
-- At blocks sampled before looking, the checking source's grade lies inside the game's band. Proposed: 18 of 20.
-- The width of the bands is reported beside that, or a band wide enough would always pass.
-- No street point below the sea, and no step a wheel can feel.
-- Every grade and climb on screen is marked as an estimate, and not by colour alone.
+What a city without a survey must show instead. It is a check that we are honest about the error, not that the error is small:
 
-The numbers are open until the spike has reported. Matt has not ridden any of it.
+| Asked | Result of the trial ([research 7, heights](../research/07-baku-heights.md)) |
+|---|---|
+| At 20 blocks drawn before looking, a source kept out of ground and band lies inside the band at 18 or more | **19** by AW3D30, **18** by NASADEM. Of all 742 blocks, 87% and 86% |
+| The width of the band is told beside it | Half the blocks under 2.7 points |
+| What a flat city would score is told beside it | **11 of 20. The test is easy** |
+| No street point below the sea | None |
+| No step a wheel can feel | Grade changes by less than 0.84 points in 10 m at 99% of places. **Nobody has ridden it** |
+| Every grade and climb on screen is marked as an estimate, not by colour alone | Not judged here |
+
+**These are numbers of the trial, not of the pack.** The build joins and drops pieces of street, so they must be taken again on it.
 
 ## Consequences
 
+- **Whoever publishes a copy of the game with Baku in it takes on Article 7.** MIT covers our code, not these heights. San Francisco and Saskatoon carry nothing of the kind.
 - A city's settings are longer: eight sources instead of two names.
-- `records`, `ground` and `bikeways` in the settings now say the same as `facts`. They stay until `src/route` and `src/ui` read `facts`, then go. A test holds them equal.
 - The band is about grade. How sure a whole route's climb is does not follow from it, because errors along a street are not independent. If the screen must give a band for climb, that is a new number from the fit.
 - Saskatoon draws one storey where no survey saw a roof, and its pack does not say which buildings. Marking them would change the pack: not done.
 
 ## Not checked
 
-- Any licence in the table, at its source.
+- Whether ODbL and the Copernicus licence fit together, by anyone but us. Nobody was asked.
+- Which heights over Baku the makers of Copernicus and NASADEM took from other models to fill gaps. Both do so in places, and AW3D30 is among what they used. The checks may be less independent than they look.
 - What a mapped shore costs a frame. The coast of the downloaded area has 972 points, before it is closed into rings and cut.
-- The types on real Baku data. The tests use made-up streets and ground.

@@ -13,9 +13,9 @@ All read on 2026-12-27. The clauses are quoted under the table. **Use** means it
 | Source | Verdict | Why |
 |---|---|---|
 | Copernicus 30 m heights (GLO-30) | **Use**, with two notices | We may copy, change, combine and share it, free of charge. That the result may *also* carry ODbL is our reading; no text says so |
-| NASADEM, SRTM 30 m | **Use** | No restrictions. The fallback if ADR 0004 refuses the reading above |
+| NASADEM, SRTM 30 m | **Use** | No restrictions. The fallback, and a check: Matt chose Copernicus on 2026-12-27 (ADR 0004) |
 | AW3D30 | **Check only** | Comparing and publishing are fine with a credit. Commercial users must tell JAXA first, which MIT cannot pass on |
-| ICESat-2, GEDI | **Check only** | Free to use. The files need a NASA account, and we make none |
+| ICESat-2, GEDI | **Check only** | Free to use. NASA's own files need an account, and we make none. ICESat-2 points came from OpenAltimetry's public service without one |
 | Canopy height map, Meta and WRI, versions 1 and 2 | **Use, in a file of its own**; checking is free | CC BY 4.0, both versions. Do not mix it into an ODbL file |
 | Wikimedia Commons | **Check only** | Each photo has its own licence. Look and cite |
 | Mapillary, KartaView | **Check only** | Photos are CC BY-SA 4.0. Mapillary bans scraping |
