@@ -1,6 +1,6 @@
 # ADR 0003: Load the city in tiles
 
-Status: proposed, 2026-12-26. The technical scoping for [FRQ-9](../frq/frq-9-load-as-you-ride.md). Accepted when part A meets its gate. Builds on the loader in the unmerged FRQ-2 branch (`9cbcaa8`); file names below are that branch's unless they say `main`.
+Status: proposed, 2026-12-26. The technical scoping for [FRQ-9](../frq/frq-9-load-as-you-ride.md). Accepted when part A meets its gate. Builds on the loader of [FRQ-2](../frq/frq-2-richer-san-francisco.md). **Done with FRQ-2:** parks, bridges, street trees and sidewalks by tile, and the pack's hash in tile addresses (decision 7). **Not done:** holding a ride without touching its speed, and everything in parts A to C. The text below was written before that merge; its file names are the FRQ-2 branch's (`9cbcaa8`) unless they say `main`.
 
 ## What exists
 

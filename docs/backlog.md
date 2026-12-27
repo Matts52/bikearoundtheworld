@@ -37,9 +37,9 @@ Ordered. The `game-director` agent moves items into a cycle.
 33. Winter
 34. Trees leftovers: Matt's verdict on how they look; a jacaranda with its June flowers (80 trees); naming the tree when the player asks about a street; near-to-far changes judged in motion; heights checked against dated photos; about 460 trunks inside building outlines in San Francisco
 35. Saskatoon's trees have measured heights but no species: no open record names them, so they are drawn as plain trees. Find a source for its elms, ashes and spruces
-36. Sidewalk leftovers: see the joints in motion at 25 mph; the kerb hook at McCoppin; wandering joints at Castro; people cutting rounded corners; over a second of extra loading; a second look by the designer in the new light; Matt's verdict
+36. Sidewalk leftovers: six ramps in 13,444 start with a step of up to 9 cm, most on Judah; see the joints in motion at 25 mph; the kerb hook at McCoppin; wandering joints at Castro; people cutting rounded corners; over a second of extra loading; a second look by the designer in the new light; Matt's verdict
 37. Downtown, the next step of the larger map ([FRQ-2](frq/frq-2-richer-san-francisco.md)). Matt's verdict on the routes comes first
-38. Larger map leftovers, from its [critique](critiques/cycle-2-larger-map.md): the auditor's look at Harrison and Harriet; bridges that dip during the ride; dense tiles that take up to 48 ms to open; lanes unknown on Judah and 9th Street; starts and doors beside one-way bikeways; 166 bikeway and 83 stop sign records not placed; the list of places the records do not settle; frame times on a quiet machine; a few lamps swallowed by walls at tile edges
+38. Larger map leftovers, from its [critique](critiques/cycle-2-larger-map.md): the auditor's look at Harrison and Harriet; bridges that dip during the ride; frames of 25 to 45 ms while tiles open just after a start; script memory of 390 to 590 MB on a fast ride; critics on the merged build; lanes unknown on Judah and 9th Street; starts and doors beside one-way bikeways; 166 bikeway and 83 stop sign records not placed; the list of places the records do not settle; frame times on a quiet machine; a few lamps swallowed by walls at tile edges
 39. Touching at walking pace when squeezing past a queue, by the test pilot
 
 ## Answered by the user, 2026-12-26
