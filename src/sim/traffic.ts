@@ -192,7 +192,7 @@ export class Traffic {
   step(dt: number, rider: Rider) {
     this.time += dt
     this.refreshStarts(rider.p)
-    for (let i = this.vehicles.length - 1; i >= 0; i--) { const v = this.vehicles[i]; const d = dist(v.p, rider.p); if (d > KEEP + 30 || (v.stuck > GIVE_UP && (d > 60 || (!v.next && v.leg.run && (d > 35 || (v.p[0] - rider.p[0]) * Math.cos(rider.heading) + (v.p[1] - rider.p[1]) * Math.sin(rider.heading) < -4)) || (v.stuck > GIVE_UP * 2 && d > 12)))) this.vehicles.splice(i, 1) }
+    for (let i = this.vehicles.length - 1; i >= 0; i--) { const v = this.vehicles[i]; const d = dist(v.p, rider.p); if (d > KEEP + 30 || v.held > 45 /* two people waiting for each other: the driver finds another way */ || (v.stuck > GIVE_UP && (d > 60 || (!v.next && v.leg.run && (d > 35 || (v.p[0] - rider.p[0]) * Math.cos(rider.heading) + (v.p[1] - rider.p[1]) * Math.sin(rider.heading) < -4)) || v.stuck > GIVE_UP + 30))) this.vehicles.splice(i, 1) }
     this.byLeg.clear(); this.inside.clear(); this.into.clear(); this.leaving.clear()
     const put = <K>(map: Map<K, Vehicle[]>, key: K, v: Vehicle) => { const l = map.get(key); if (l) l.push(v); else map.set(key, [v]) }
     for (const v of this.vehicles) {

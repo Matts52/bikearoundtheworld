@@ -4,7 +4,7 @@ import { projection, type Vec } from '../geo/coords.ts'
 import { angleDiff, clamp, dist, Line } from '../geo/polyline.ts'
 import type { Look, Marker } from '../render/view.ts'
 import { View } from '../render/view.ts'
-import { type Mode, type Route, Router, type Watch } from '../route/router.ts'
+import { EDGE, type Mode, type Route, Router, type Watch } from '../route/router.ts'
 import type { Stress } from '../route/stress.ts'
 import { type Bike, EFFORT, type Input, newBike, REST, stepBike } from '../sim/bike.ts'
 import { Pilot } from '../sim/pilot.ts'
@@ -239,7 +239,7 @@ export class Game {
     return 'off'
   }
   private stay(b: Bike) {
-    const [w, s, e, n] = this.city.info.bounds, x = clamp(b.p[0], w + 5, e - 5), y = clamp(b.p[1], s + 5, n - 5)
+    const [w, s, e, n] = this.city.info.bounds, x = clamp(b.p[0], w + EDGE, e - EDGE), y = clamp(b.p[1], s + EDGE, n - EDGE)
     if (x !== b.p[0] || y !== b.p[1]) { b.p[0] = x; b.p[1] = y; b.v = Math.min(b.v, 0.5); this.say('This is the edge of the map for now. Turn around, or press M to pick another place.', 'info', 'edge', 8) }
   }
   private touch(b: Bike, before: Vec) {

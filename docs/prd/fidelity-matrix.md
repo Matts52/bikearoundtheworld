@@ -6,7 +6,7 @@ What the real street has and what the game shows. The counterpart of Quillody's 
 
 | Feature | Matters because | Best source | Status |
 |---|---|---|---|
-| Ground and grade | Effort, route choice | USGS 1 m | partial: 10 of 10 test blocks within 1 point; Palm Lane off by 5 where the survey sees a wall |
+| Ground and grade | Effort, route choice | USGS 1 m | partial: 9 of 10 sampled blocks within 1 point; Palm Lane is off by 5 where the survey sees a wall |
 | Road and junction shape | Everything | OpenStreetMap | partial: centre lines real, corners approximate, widths inferred (median 1.4 m narrower than the city's kerbs) |
 | Travel lanes and directions | Stress, traffic | OpenStreetMap | partial: from the map, transit lanes and turn bans included; not re-audited since the cycle 1 fixes |
 | Bikeway type and barrier | Stress | DataSF | partial: city record by class and direction; how it ends at a junction is unknown; Slow Streets not shown |

@@ -40,11 +40,12 @@ A playable prototype. Measured on an Apple M1 Pro with 32 GB, macOS 27, Chrome, 
 
 | Item | Result | Evidence |
 |---|---|---|
+| W-1 | Met | The pack rebuilds byte for byte (gate), also from a fresh clone |
 | W-2 | Met, just | Fidelity critic: 8 of 10 hard junctions right; Fell at Baker wrong, Market at Octavia unsettled |
 | W-3 | Partly | 9 of 10 blocks within 1 point. Palm Lane is 5.25 out, where walls confuse the survey |
-| W-4 | Met | 16.7 ms median, 16.8 ms at the 99th percentile over 30 s, WebGPU and WebGL 2, no browser window shown. Not tried on a slower laptop |
+| W-4 | Met here; not on the reference machine | The budget names a base laptop, and this is an M1 Pro. 16.7 ms median, 16.8 ms at the 99th percentile over 30 s, WebGPU and WebGL 2, no browser window shown.  |
 | W-5 | Met | Test: within 5% of the power calculation, for the ordinary bike |
-| W-6 | Met by script | 40 of 40 scripted rides (QA) and key presses from end to end. Gamepad only simulated |
+| W-6 | Met by script | 76 of 76 scripted rides on the electric bike, and key presses from end to end. Gamepad only simulated |
 | W-7 | Met | Fidelity critic: Valencia separated on both sides |
 | W-8 | Met | `npm run play:shots`, `run-game` skill |
 | W-9 | Partly | Same seed, same traffic. 3 of about 19,600 entries come over 5 s into red. Vehicles still overlap at times |

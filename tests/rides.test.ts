@@ -19,10 +19,10 @@ test('over random rides nobody drives into a rider or squeezes past, and nobody 
     const p = (): Vec => [w + chance() * (e - w), s + chance() * (n - s)], r = router.find([p(), p()], 'calm')
     if (!r || r.length < 600 || r.length > 2200) continue
     rides++
-    const pilot = new Pilot(c.graph, r.pts), q = pilot.line.place(2), b = newBike(q.p, q.heading), t = new Traffic(c.graph, i + 1, 80, 14); t.fill(b)
+    const electric = rides % 2 === 0, pilot = new Pilot(c.graph, r.pts), q = pilot.line.place(2), b = newBike(q.p, q.heading), t = new Traffic(c.graph, i + 1, 80, 14); t.fill(b); if (electric) pilot.top = 8.9
     for (let time = 0; !pilot.done; time += 1 / 30) {
       assert.ok(time < r.length / 1.5 + 300, `ride ${i} stuck after ${Math.round(pilot.s)} of ${Math.round(r.length)} m`)
-      for (let k = 0; k < 2; k++) stepBike(b, pilot.input(b, t, 1 / 60), 1 / 60, c.ground, 'road', 175, null)
+      for (let k = 0; k < 2; k++) stepBike(b, pilot.input(b, t, 1 / 60), 1 / 60, c.ground, 'road', 175, null, electric)
       t.step(1 / 30, b)
       for (const v of t.vehicles) {
         const dx = b.p[0] - v.p[0], dy = b.p[1] - v.p[1]
@@ -38,11 +38,11 @@ test('over random rides nobody drives into a rider or squeezes past, and nobody 
 })
 test('W-6: the Wiggle can be ridden end to end, in traffic, without leaving the road or touching anyone', { skip }, () => {
   const c = load(), r = new Router(c).find([place(-122.42723, 37.76935), place(-122.4344, 37.772), place(-122.4425, 37.773)], 'calm')!, q = new Pilot(c.graph, r.pts)
-  for (const seed of [1, 2]) {
-    const start = q.line.place(2), b = newBike(start.p, start.heading), t = new Traffic(c.graph, seed, 80, 14), pilot = new Pilot(c.graph, r.pts); t.fill(b)
+  for (const [seed, electric] of [[1, true], [2, false], [156, true]] as [number, boolean][]) {
+    const start = q.line.place(2), b = newBike(start.p, start.heading), t = new Traffic(c.graph, seed, 80, 14), pilot = new Pilot(c.graph, r.pts); t.fill(b); if (electric) pilot.top = 8.9
     let time = 0, off = 0, hits = 0
     for (; time < 1200 && !pilot.done; time += 1 / 60) {
-      stepBike(b, pilot.input(b, t, 1 / 60), 1 / 60, c.ground, 'road', 175, null)
+      stepBike(b, pilot.input(b, t, 1 / 60), 1 / 60, c.ground, 'road', 175, null, electric)
       if (Math.round(time * 60) % 2) t.step(1 / 30, b)
       if (![...c.graph.around(b.p, 0)].some((e) => e.line.nearest(b.p).d < e.section.left + 0.3)) off++
       if (b.v > 0.5 && t.vehicles.some((v) => outOfBox(b.p, 0.25, v.p, v.heading, v.len, v.width))) hits++

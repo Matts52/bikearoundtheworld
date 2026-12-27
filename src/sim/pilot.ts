@@ -41,7 +41,7 @@ export class Pilot {
     const aim = this.line.place(Math.min(this.line.length, this.s + 3 + b.v * 0.55), this.dodge).p, want = Math.atan2(aim[1] - b.p[1], aim[0] - b.p[0]), off = angleDiff(want, b.heading)
     // Slow for bends ahead.
     let top = this.top
-    for (let d = 4; d < 26; d += 4) { const h = this.line.place(Math.min(this.line.length, this.s + d)).heading, turn = Math.abs(angleDiff(h, b.heading)); top = Math.min(top, Math.sqrt((turn > 0.5 ? 2.6 : this.top) ** 2 + 2 * 1.5 * Math.max(0, d - 5))) }
+    for (let d = 4; d < 26; d += 4) { const h = this.line.place(Math.min(this.line.length, this.s + d)).heading, turn = Math.abs(angleDiff(h, b.heading)); top = Math.min(top, Math.sqrt((turn > 0.5 ? 2.6 : turn > 0.2 ? Math.min(5.5, this.top) : this.top) ** 2 + 2 * 1.5 * Math.max(0, d - 5))) }
     let stop = this.line.length - this.s
     for (const x of this.lines) {
       const to = x.at - this.s

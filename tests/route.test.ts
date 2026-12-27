@@ -5,7 +5,7 @@ import { angleDiff, Line } from '../src/geo/polyline.ts'
 import { rng } from '../src/geo/random.ts'
 import { fromGpx, toGpx } from '../src/route/gpx.ts'
 import type { Dir } from '../src/world/graph.ts'
-import { type Route, Router } from '../src/route/router.ts'
+import { EDGE, type Route, Router } from '../src/route/router.ts'
 import { streetStress } from '../src/route/stress.ts'
 import { drag, steadySpeed } from '../src/world/effort.ts'
 import type { Edge, LaneGraph } from '../src/world/graph.ts'
@@ -61,26 +61,36 @@ const some = (n: number, seed: number, mode: 'calm' | 'shortest' = 'calm') => {
   return out
 }
 test('the words for a turn agree with the line you ride, where you ride it', { skip }, () => {
-  let turns = 0
-  const wrong: string[] = []
-  for (const r of some(120, 21)) {
+  let turns = 0, back = 0
+  const vague: string[] = []
+  const all = [...some(120, 21), ...some(120, 24, 'shortest'), ...some(120, 31337), ...some(120, 31338, 'shortest')]
+  for (const r of all) {
     const line = new Line(r.pts), at = r.steps.map((s) => s.at)
     assert.ok(Math.abs(line.length - r.length) < 0.01 && Math.abs(at[at.length - 1] - line.length) < 0.01)
     r.steps.forEach((s, i) => {
       if (s.turn === 'start' || s.turn === 'end') return
       if (/, then /.test(s.text)) { // across and on: the first bend goes the way it says, and the line ends up straight again
         const h = (d: number) => line.place(Math.max(0, Math.min(line.length, s.at + d))).heading, sides = [...Array(40)].map((_, k) => (angleDiff(h(k - 6), h(-12)) * 180) / Math.PI), far = sides.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a))
-        turns++; if (s.turn === 'left' ? far < 22 : far > -22) wrong.push(`${s.text}: ${far.toFixed(0)} degrees`)
+        turns++; if (s.turn === 'left' ? far < 22 : far > -22) vague.push(`${s.text}: ${far.toFixed(0)} degrees`)
         return
       }
-      if (at[i] - at[i - 1] < 45 || at[i + 1] - at[i] < 45) return // two turns in one bend cannot be told apart from outside
-      turns++
-      const bend = (angleDiff(line.place(Math.min(line.length, s.at + 24)).heading, line.place(Math.max(0, s.at - 24)).heading) * 180) / Math.PI
-      const says = s.turn === 'left' ? bend > 22 : s.turn === 'right' ? bend < -22 : Math.abs(bend) < 50
-      if (!says) wrong.push(`${s.text}: ${bend.toFixed(0)} degrees`)
+      // Added up step by step, so a U-turn keeps its side. No further than a third of the way to the turns before and after.
+      const reach = Math.max(6, Math.min(24, (at[i] - at[i - 1]) / 3, (at[i + 1] - at[i]) / 3)), h = (d: number) => line.place(Math.max(0, Math.min(line.length, s.at + d))).heading
+      let bend = 0
+      for (let d = -reach; d < reach; d += 0.5) bend += (angleDiff(h(d + 0.5), h(d)) * 180) / Math.PI
+      turns++; if (/U-turn/.test(s.text)) back++
+      const tell = `${s.text}: ${bend.toFixed(0)} degrees`
+      assert.ok(s.turn === 'left' ? bend > -5 : s.turn === 'right' ? bend < 5 : true, `the wrong side: ${tell}`)
+      if (!(s.turn === 'left' ? bend > 15 : s.turn === 'right' ? bend < -15 : Math.abs(bend) < 60)) vague.push(tell)
     })
   }
-  assert.ok(turns > 300); assert.ok(wrong.length <= turns * 0.01, `${wrong.length} of ${turns}: ${wrong.join('; ')}`)
+  assert.ok(turns > 2000 && back > 5, `${turns} turns, ${back} back`); assert.ok(vague.length <= turns * 0.005, `${vague.length} of ${turns}: ${vague.join('; ')}`)
+  const castro = new Router(load()).find([place(-122.441871, 37.761604), place(-122.434634, 37.76379)], 'shortest')!
+  assert.ok(!castro.steps.some((s) => /Right to stay on Market/.test(s.text)), 'Market at Castro: the way back is to the left')
+})
+test('routes stay where one can ride, inside the edge of the map', { skip }, () => {
+  const [w, s, e, n] = load().info.bounds
+  for (const r of [...some(150, 777), ...some(150, 778, 'shortest')]) for (const p of r.pts) assert.ok(p[0] > w + EDGE - 2 && p[0] < e - EDGE + 2 && p[1] > s + EDGE - 2 && p[1] < n - EDGE + 2, `${r.steps.map((x) => x.street).join(' > ')} leaves the map`)
 })
 test('no route makes a turn the signs forbid', { skip }, () => {
   const c = load(), bans = new Set(c.data.bans.filter((b) => b.bikes).map((b) => `${b.node}:${b.from}>${b.to}`))

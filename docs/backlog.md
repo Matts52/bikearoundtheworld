@@ -15,11 +15,11 @@ Ordered. The `game-director` agent moves items into a cycle.
 11. Part-time rules: turn bans, transit lanes and parking lanes by hour
 12. Ground where the survey sees walls (Palm Lane), and 2 m steps over 30% on 17th Street
 13. Oak Street's protected lane, planned for 2026-27: watch for new records
-14. GPX files that wander: 2 of about 150 round trips take a longer way, and say so
+14. GPX files that wander: up to 2 in 100 round trips take a longer way, and not all of them say so
 15. Playtest leftovers: trees and poles that hide the rider, larger small print, painted murals on blank walls, a livelier first two minutes, dead ends that say so
 16. Traffic leftovers: vehicles overlapping (Castro worst), cars stopping across bike lanes when they turn, queues that lock at Market and Church
 17. Fidelity leftovers: Saturn at Temple, an all-way stop by its signs but not in the stop records; Church's transit lane from 16th to Market; the Market path held twice; two halves of Market overlapping near -122.4335, 37.7638
-18. Layout below 800 px wide, and a message when a download stalls
+18. The map legend covers part of the route at 1280 by 720; layout below 800 px wide, and a message when a download stalls
 19. Electron app and smart trainers (HW-1)
 20. A second city (CITY-3)
 
