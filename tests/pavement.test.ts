@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import type { Vec } from '../src/geo/coords.ts'
+import { inside } from '../src/geo/polyline.ts'
+import { Slabs } from '../src/render/pavement.ts'
+import { clip, pavementOf, SLAB } from '../src/world/pavement.ts'
+import { walksOf } from '../src/world/walks.ts'
+import { load, skip } from './load.ts'
+
+const blocks = () => { const city = load(); return city.graph.edges.filter((e) => e.src.kind === 'street' && e.src.cls !== 'service' && !e.inner && e.line.length - e.trimA - e.trimB > 20) }
+
+test('clip keeps the part of a square where the value is positive', () => {
+  const square = (f: number[]) => clip([[0, 0], [1, 0], [1, 1], [0, 1]].map((p, i) => ({ p: p as Vec, f: f[i] })))
+  assert.equal(square([1, 1, 1, 1]).edge, null); assert.equal(square([-1, -1, -1, -1]).ring.length, 0)
+  assert.deepEqual(square([1, -1, -1, 1]), { ring: [[0, 0], [0.5, 0], [0.5, 1], [0, 1]], edge: [[0.5, 0], [0.5, 1]] })
+})
+test('sidewalks: nothing is raised on a road, a bikeway or a path', { skip }, () => {
+  const city = load(), walk = pavementOf(city)
+  for (const e of city.graph.edges) {
+    if (e.src.kind === 'freeway') continue
+    for (let s = 0; s < e.line.length; s += 7) for (const share of [-0.98, -0.5, 0, 0.5, 0.98]) { const p = e.line.place(s, share * e.section.left).p; assert.equal(walk.lift(...p), 0, `raised on ${e.src.name || e.src.kind} ${e.id} at ${s}`) }
+  }
+})
+test('sidewalks: people walk on the slab, not in the road', { skip }, () => {
+  const city = load(), walk = pavementOf(city)
+  let all = 0, off = 0
+  for (const ways of walksOf(city.graph).blocks.values()) for (const w of ways) for (let d = 0; d < w.line.length; d += 4) { all++; if (!walk.lift(...w.line.place(d).p)) off++ }
+  assert.ok(all > 10000); assert.ok(off / all < 0.01, `${off} of ${all} places on foot are not on a sidewalk`)
+})
+test('sidewalks: a crosswalk meets a ramp that starts at the road and climbs to the slab', { skip }, () => {
+  const city = load(), walk = pavementOf(city), { bounds: [x0, y0, x1, y1] } = city.info, ramps = [...walk.ramps(Math.min(x0, -400), Math.min(y0, -400), Math.min(x1, 400), Math.min(y1, 400))]
+  assert.ok(ramps.length > 50, `${ramps.length} ramps`)
+  for (const r of ramps) { const low = walk.at(...r.p), h = walk.rise(...r.p, Math.max(0, low.road)); assert.ok(h < 0.05, `a step of ${h} m at a ramp`) }
+  for (const e of blocks().slice(0, 200)) { const p = e.line.place(e.line.length / 2, e.section.left + 0.8).p, at = walk.at(...p); if (at.road > 0.5 && at.walk < -0.5) assert.ok(walk.lift(...p) <= SLAB.high) }
+})
+test('sidewalks: paving reaches a wall close behind it, and never a mapped park', { skip }, () => {
+  const city = load(), walk = pavementOf(city)
+  let carried = 0
+  for (const e of blocks()) for (const side of [1, -1] as const) for (let i = 5; i < e.line.length - 5; i += 10) {
+    const own = side > 0 ? e.section.sidewalkL : e.section.sidewalkR, back = walk.back(e, side, i)
+    assert.ok(back <= SLAB.widest + 0.01)
+    if (back > own + 0.5) carried++
+  }
+  assert.ok(carried > 200, `${carried}`)
+})
+test('sidewalks: poles that a corner or a wide junction left in the road are moved on to the slab', { skip }, () => {
+  const city = load(), walk = pavementOf(city)
+  let moved = 0, stuck = 0
+  for (const e of blocks()) for (const [s, side] of [[e.trimA, 1], [e.line.length - e.trimB, -1]] as const) {
+    const p = e.line.place(s, side * (e.section.left + 0.9)).p, q = walk.clear(p)
+    if (!q) { stuck++; continue }
+    const at = walk.at(...q); assert.ok(!at.cut && !at.open)
+    if (q !== p) { moved++; assert.ok(at.road >= 0.4 && at.walk <= -0.4) }
+  }
+  assert.ok(moved > 20, `${moved} moved`); assert.ok(stuck < 40, `${stuck} have nowhere to stand`)
+})
+test('sidewalks: the painter fills what a rounded corner gives to the road', { skip }, () => {
+  const city = load(), walk = pavementOf(city)
+  let cut = 0, bare = 0
+  for (const j of city.graph.junctions.filter((j) => j.approaches.length > 2).slice(0, 60)) for (let x = -14; x <= 14; x += 0.7) for (let y = -14; y <= 14; y += 0.7) {
+    const p: Vec = [j.p[0] + x, j.p[1] + y]
+    if (!walk.at(...p, false).cut) continue
+    cut++
+    if (!walk.cuts(p[0] - 0.3, p[1] - 0.3, p[0] + 0.3, p[1] + 0.3).some((r) => inside(p, r))) bare++
+  }
+  assert.ok(cut > 200, `${cut}`); assert.ok(bare / cut < 0.03, `${bare} of ${cut} left unpainted`)
+})
+test('sidewalks: the slab near a rider stays within its budget', { skip }, () => {
+  const slabs = new Slabs(load())
+  assert.equal(slabs.update(0, 0, () => false), 0)
+  const meshes = slabs.group.children as unknown as { geometry: { attributes: Record<string, { count: number; array: ArrayLike<number> }> } }[]
+  assert.ok(meshes.length <= 60, `${meshes.length} meshes`); assert.ok(meshes.reduce((n, m) => n + m.geometry.attributes.position.count / 3, 0) < 250_000)
+  for (const m of meshes) for (const a of Object.values(m.geometry.attributes)) assert.ok(Array.prototype.every.call(a.array, Number.isFinite), 'a broken corner')
+})

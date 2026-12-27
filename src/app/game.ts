@@ -14,6 +14,7 @@ import { Traffic } from '../sim/traffic.ts'
 import { type City, openCity } from '../world/city.ts'
 import type { Dir, Edge, OnStreet } from '../world/graph.ts'
 import { foundIds, type Place } from '../world/places.ts'
+import { pavementOf } from '../world/pavement.ts'
 import { outOfBox, Solid } from '../world/solid.ts'
 import { Controls } from './input.ts'
 import { type Action, type Amount, type Life, LIFE, type Ride, type SavedRoute, Store } from './save.ts'
@@ -256,7 +257,9 @@ export class Game {
     for (const e of this.city.graph.around(p, 0)) if (e.src.kind !== 'freeway' && e.line.nearest(p).d < e.section.left + 0.15) return 'road'
     // The middle of a junction is road too, between the streets that meet there.
     if (this.city.graph.junctions.some((j) => j.approaches.length > 2 && dist(j.p, p) < j.radius)) return 'road'
-    return 'off'
+    // So is the ground a rounded corner gives to it, and the gaps between the links inside one.
+    const spot = pavementOf(this.city).at(p[0], p[1])
+    return spot.cut || spot.open ? 'road' : 'off'
   }
   private stay(b: Bike) {
     const [w, s, e, n] = this.city.info.bounds, x = clamp(b.p[0], w + EDGE, e - EDGE), y = clamp(b.p[1], s + EDGE, n - EDGE)
