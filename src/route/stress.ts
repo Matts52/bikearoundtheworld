@@ -56,12 +56,18 @@ export const isMain = (e: Edge) => /^(trunk|primary|secondary)/.test(e.src.cls)
 /** Lanes your way at least: a main road whose lanes nobody counted is not taken for a small one. */
 const fewest = (e: Edge) => (!e.src.lanesKnown && isMain(e) ? 2 : 1)
 const FOLLOW = 150 // metres along the same street: a choice, not measured
-/** Does an earlier or later piece of this one-way street mark its left side as running against the cars? */
-function turned(g: LaneGraph, e: Edge): boolean {
-  const seen = new Set([e.id]), queue: [node: number, metres: number][] = [[e.a, 0], [e.b, 0]]
+/** The pieces of this one-way street that carry the same lane on the left: touching, and with its direction left out too. One lane does not turn round in mid-block. */
+function sameLane(g: LaneGraph, e: Edge): Edge[] {
+  const run = [e], left = (o: Edge) => o.src.oneway && o.src.bikeLeft && !o.src.bikeTogether && g.unstated.has(o.id) && ownBikeway(o.bikeF)
+  for (const x of run) for (const n of [x.a, x.b]) for (const id of g.at[n]) { const o = g.edges[id]; if (!run.includes(o) && e.src.name && o.src.name === e.src.name && left(o)) run.push(o) }
+  return run
+}
+/** Does the same street, a little before or after this lane, mark its left side as running against the cars? */
+function turned(g: LaneGraph, run: Edge[]): boolean {
+  const { name } = run[0].src, seen = new Set(run.map((e) => e.id)), queue: [node: number, metres: number][] = run.flatMap((e): [number, number][] => [[e.a, 0], [e.b, 0]])
   for (const [n, metres] of queue) for (const id of g.at[n]) {
     const o = g.edges[id]
-    if (seen.has(id) || !o.src.oneway || !e.src.name || o.src.name !== e.src.name) continue
+    if (seen.has(id) || !o.src.oneway || !name || o.src.name !== name) continue
     seen.add(id)
     if (ownBikeway(o.bikeB) && !o.src.bikeTogether && !o.src.bikeLeft) return true
     if (metres + o.line.length < FOLLOW) queue.push([o.a === n ? o.b : o.a, metres + o.line.length])
@@ -75,13 +81,14 @@ export function unstated(g: LaneGraph, e: Edge, dir: Dir): Unstated | null {
   if (!e.src.oneway || !g.unstated.has(e.id) || !ownBikeway(g.bike(e, dir))) return null
   if (dir === -1) return e.src.bikeTogether ? 'against' : null
   if (!e.src.bikeLeft || e.src.bikeTogether) return null
-  let how = directions.get(e)
-  if (how === undefined) directions.set(e, (how = turned(g, e) ? 'open' : 'left'))
-  return how
+  if (!directions.has(e)) { const run = sameLane(g, e), how = turned(g, run) ? 'open' : 'left'; for (const o of run) directions.set(o, how) }
+  return directions.get(e)!
 }
 const WAY = 'which way the bikeway runs'
 export function streetStress(g: LaneGraph, e: Edge, dir: Dir): Stress {
-  const how = unstated(g, e, dir), as = scored(g, e, dir)
+  const how = unstated(g, e, dir), as = scored(g, e, dir), bike = g.bike(e, dir)
+  // Nothing contradicts here, nothing is said: a range.
+  if (e.src.kind === 'path' && bike?.disputed && bike.unsaid) return { ...as, low: 1 }
   if (!how) return as
   const unknown = [...as.unknown, WAY]
   if (how !== 'open') return { ...as, atLeast: true, unknown }
@@ -91,6 +98,7 @@ export function streetStress(g: LaneGraph, e: Edge, dir: Dir): Stress {
 }
 /** The levels a street with a range may have, each with its share, together 1: by the usual limits where its own is missing, and half with and half without a bikeway that may run the other way. */
 export function chances(g: LaneGraph, e: Edge, dir: Dir): [Level, number][] {
+  if (e.src.kind === 'path') return [[scored(g, e, dir).level, 1]] // at its worst, so that no route seeks it on a guess
   const mix: [number, number][] = hasLimit(g, e) ? [[g.speedOf(e), 1]] : usualLimits(g, e).mix, bikes = unstated(g, e, dir) === 'open' ? [g.bike(e, dir), null] : [g.bike(e, dir)]
   return mix.flatMap(([mph, share]) => bikes.map((b): [Level, number] => [stressAt(g, e, dir, mph, '', b).level, share / bikes.length]))
 }
@@ -104,8 +112,11 @@ function scored(g: LaneGraph, e: Edge, dir: Dir, bike = g.bike(e, dir)): Stress 
 }
 function stressAt(g: LaneGraph, e: Edge, dir: Dir, mph: number, speed: string, bike: PackBike | null): Stress {
   const unknown: string[] = []
-  // Drawn apart, and either tagged as a painted lane too or beside the cars with nothing said of what parts them. As the harder of the two until someone looks.
-  if (e.src.kind === 'path' && bike?.disputed) return { level: 3, atLeast: true, reason: bike.unsaid ? 'The map draws this bikeway beside the cars and does not say what parts the two' : 'The map calls this both a painted lane and a cycleway of its own', unknown: ['bikeway type'] }
+  // Drawn apart, and either tagged as a painted lane too or beside the cars with nothing said of what parts them. As the harder of the two until someone looks, and that is the most it can be: a kerb or posts would make it Calm.
+  if (e.src.kind === 'path' && bike?.disputed) return { level: 3, atLeast: false, reason: bike.unsaid ? 'The map draws this bikeway beside the cars and does not say what parts the two' : 'The map calls this both a painted lane and a cycleway of its own. Scored as paint, the harder of the two', unknown: ['bikeway type'] }
+  if (e.src.kind === 'path' && bike?.carfree) return { level: 1, atLeast: false, reason: 'Painted bikeway on a street closed to cars, says the map', unknown }
+  // The road itself is judged where the path meets it. Here only: this is not away from traffic.
+  if (e.src.kind === 'path' && e.src.crosses) return { level: 1, atLeast: true, reason: 'The bikeway crosses a road here. Look for cars coming through and cars turning', unknown: ['how cars meet the bikeway'] }
   if (e.src.kind === 'path' && bike?.type === 'separated') return { level: 1, atLeast: false, reason: 'Separated bikeway. Junctions and driveways still need care', unknown }
   if (e.src.kind === 'path') return { level: 1, atLeast: false, reason: 'Path away from traffic', unknown }
   const disputed = bike?.disputed ?? false

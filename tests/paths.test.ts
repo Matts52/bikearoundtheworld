@@ -1,0 +1,45 @@
+// What a route says about the paths it takes in a city read from a map: docs/design/baku-safety-ruling.md, amendment 3. Built from what the pack holds, never from a street's name.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import type { Vec } from '../src/geo/coords.ts'
+import { MODES, Router } from '../src/route/router.ts'
+import { streetStress } from '../src/route/stress.ts'
+import type { PackBike } from '../src/world/pack.ts'
+import { made, type Street } from './made-city.ts'
+
+const path = (pts: Vec[], more: Partial<Street> = {}): Street => ({ pts, kind: 'path', cls: 'cycleway', name: '', ...more })
+/** A path over an avenue in two halves, 12 metres apart. */
+const avenue = (more: Partial<Street> = {}): Street[] => [path([[0, -200], [0, -10]]), path([[0, -10], [0, 0]], { crosses: true }), path([[0, 0], [0, 12]], { crosses: true }), path([[0, 12], [0, 22]], { crosses: true }), path([[0, 22], [0, 200]]),
+  ...([[-200, 0], [0, 200]] as const).map(([a, b]): Street => ({ pts: [[a, 0], [b, 0]], name: 'Broad', cls: 'trunk', oneway: true, fwd: 2, busF: 1, kmh: 60, ...more })), ...([[200, 0], [0, -200]] as const).map(([a, b]): Street => ({ pts: [[a, 12], [b, 12]], name: 'Broad', cls: 'trunk', oneway: true, fwd: 3, kmh: 60, ...more }))]
+const words = (list: Street[], from: Vec, to: Vec, { lit = [], sea, bike }: { lit?: Vec[]; sea?: Vec[][]; bike?: Partial<PackBike> } = {}, z?: (x: number, y: number) => number) => {
+  const c = made(list, { z, signals: lit }); if (sea) c.streets.sea = sea
+  if (bike) for (const e of c.graph.edges) if (e.src.kind === 'path' && !e.src.crosses) e.bikeF = e.bikeB = { type: 'lane', parkingBarrier: false, barrier: '', year: 0, disputed: false, date: '', ...bike }
+  return MODES.map((m) => new Router(c).find([from, to], m)!.watch)[0]
+}
+const said = (...a: Parameters<typeof words>) => words(...a).filter((w) => w.kind === 'crossing' || w.kind === 'bikeway').map((w) => w.text)
+
+test('a road crossed on a path at lights: its lanes counted once each, those for buses named, and what to watch for', () => {
+  const at = { lit: [[0, 0], [0, 12]] as Vec[] }, line = 'Cross Broad at the lights. Six lanes, one for buses. Wait for green, and watch for turning cars', all = words(avenue(), [0, -150], [0, 150], at)
+  assert.equal(all.filter((w) => w.text === line).length, 1); const w = all.find((x) => x.text === line)!; assert.equal(w.kind, 'crossing'); assert.ok(Math.abs(w.at - 140) < 6, `${w.at} m`); assert.ok(said(avenue(), [0, 150], [0, -150], at).includes(line), 'the other way too')
+  assert.ok(said(avenue({ name: '', busF: 0 }), [0, -150], [0, 150], at).some((t) => t.startsWith('Cross the street at the lights. Five lanes. Wait'))); assert.ok(said(avenue({ lanesKnown: false }), [0, -150], [0, 150], at).some((t) => /at the lights\. The map does not say how many lanes\. Wait/.test(t)))
+  assert.ok(!said(avenue(), [0, -150], [0, 150]).some((t) => /at the lights/.test(t)), 'no signal on the map, no lights in the words'); assert.ok(!said(avenue().map((s) => ({ ...s, crosses: undefined })), [0, -150], [0, 150], at).some((t) => /at the lights/.test(t)), 'the pack must say that the path crosses')
+})
+test('along the sea is said where nothing but a park lies between, and once', () => {
+  const list = [path([[0, 0], [150, 0]]), path([[150, 0], [400, 0]])], shore = (y: number): Vec[][] => [[[-900, y], [900, y], [900, y - 900], [-900, y - 900]]], line = 'Bike path along the sea. People may be walking on it: give them room', go = (l: Street[], sea?: Vec[][]) => said(l, [5, 0], [395, 0], { sea })
+  assert.deepEqual(go(list, shore(-170)), [line]); assert.deepEqual(go(list, shore(-260)), []); assert.deepEqual(go(list), []); assert.deepEqual(go([...list, { pts: [[-50, -60], [450, -60]], kmh: 60 }], shore(-170)), [], 'a street lies between'); assert.deepEqual(go([...list, { pts: [[-50, 60], [450, 60]], kmh: 60 }], shore(-170)), [line], 'a street behind does not matter')
+  assert.equal(words(list, [5, 0], [395, 0], { sea: shore(-170) })[0].at, 0)
+})
+test('a bikeway painted on a street closed to cars is Calm, and says what it is and how it climbs', () => {
+  const list = [path([[0, 0], [300, 0]])], bike = { carfree: true as const }, all = words(list, [5, 0], [295, 0], { bike }, (x) => x * 0.08); assert.ok(!all.some((w) => w.kind === 'stress'))
+  assert.deepEqual(said(list, [5, 0], [295, 0], { bike }), ['A painted bikeway on a street closed to cars, says the map. People may be walking in it'])
+  const hill: Street[] = [{ ...list[0], band: 0.02 }]; assert.deepEqual(said(hill, [5, 0], [295, 0], { bike }, (x) => x * 0.08), ['A painted bikeway on a street closed to cars, says the map. People may be walking in it. It climbs, about 8% at the steepest']); assert.doesNotMatch(said(hill, [295, 0], [5, 0], { bike }, (x) => x * 0.08)[0], /climbs/, 'not on the way down')
+})
+test('its reason is its own, not that of a path away from traffic', () => {
+  const c = made([path([[0, 0], [100, 0]], { bike: ['lane', 'lane'] })]), e = c.graph.edges[0]; e.bikeF!.carfree = true; const s = streetStress(c.graph, e, 1); assert.deepEqual([s.level, s.atLeast, s.reason], [1, false, 'Painted bikeway on a street closed to cars, says the map'])
+})
+test('a bikeway the map does not settle names the cars beside it, their lanes and the side', () => {
+  const road = (more: Partial<Street> = {}): Street => ({ pts: [[0, -10], [300, -10]], name: 'Big', oneway: true, fwd: 3, kmh: 60, ...more }), go = (r: Street, p: Partial<Street> = {}) => said([path([[0, 0], [300, 0]], p), r], [5, 0], [295, 0], { bike: { disputed: true } })
+  assert.deepEqual(go(road()), ['Bikeway on the left of three lanes of cars. The map does not settle whether paint or more parts you from them. Bikes come both ways: drivers turning may not look your way'])
+  assert.match(go(road({ pts: [[300, -10], [0, -10]] }))[0], /^Bikeway on the right of three lanes of cars\./); assert.match(go(road({ oneway: false, fwd: 1, back: 1 }))[0], /^Bikeway beside two lanes of cars\./); assert.match(go(road({ lanesKnown: false }))[0], /^Bikeway on the left of the cars\./)
+  assert.doesNotMatch(go(road(), { oneway: true, back: 0 })[0], /both ways/); assert.equal(said([path([[0, 0], [150, 0]]), path([[150, 0], [300, 0]]), road()], [5, 0], [295, 0], { bike: { disputed: true } }).length, 1, 'once for both pieces')
+})

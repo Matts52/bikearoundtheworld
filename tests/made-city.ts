@@ -13,8 +13,8 @@ const settings = (kmh: number, law?: CityLaw): CitySettings => ({ ...CITIES[1], 
 const type = (t: Bikeway): PackBike => ({ type: t, parkingBarrier: false, barrier: '', year: 0, disputed: false, date: '' })
 export type Street = Partial<PackEdge> & { pts: Vec[]; kmh?: number; bike?: [Bikeway | null, Bikeway | null]; band?: number }
 /** A city from a list of streets, joined where their ends meet. */
-export function made(list: Street[], { kmh = DEFAULT, stops = [], z = () => 0, law }: { law?: CityLaw; kmh?: number; stops?: [edge: number, at: Vec][]; z?: (x: number, y: number) => number } = {}): City {
-  const nodes: Vec[] = [], node = (p: Vec) => { const i = nodes.findIndex((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.5); return i < 0 ? nodes.push(p) - 1 : i }, data: PackCity = { bike: {}, speed: {}, signals: [], stops: [], bans: [], crosswalks: [], treeShapes: {}, species: [], dates: { parkTrees: '', bikeways: '', speeds: '', stops: '', signals: '', buildings: '' } }
+export function made(list: Street[], { kmh = DEFAULT, stops = [], signals = [], z = () => 0, law }: { law?: CityLaw; signals?: Vec[]; kmh?: number; stops?: [edge: number, at: Vec][]; z?: (x: number, y: number) => number } = {}): City {
+  const nodes: Vec[] = [], node = (p: Vec) => { const i = nodes.findIndex((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.5); return i < 0 ? nodes.push(p) - 1 : i }, data: PackCity = { bike: {}, speed: {}, signals, stops: [], bans: [], crosswalks: [], treeShapes: {}, species: [], dates: { parkTrees: '', bikeways: '', speeds: '', stops: '', signals: '', buildings: '' } }
   const edges = list.map(({ kmh: limit, bike, band, ...s }, i): PackEdge => {
     if (limit) data.speed[i] = { mph: limit / KM, assumedDefault: false, date: '2026-12-27' }
     if (bike) data.bike[i] = { f: bike[0] && type(bike[0]), b: bike[1] && type(bike[1]) }
