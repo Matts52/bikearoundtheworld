@@ -17,11 +17,12 @@ Ordered. The `game-director` agent moves items into a cycle.
 13. Oak Street's protected lane, planned for 2026-27: watch for new records
 14. GPX files that wander: up to 2 in 100 round trips take a longer way, and not all of them say so
 15. Playtest leftovers: trees and poles that hide the rider, larger small print, painted murals on blank walls, a livelier first two minutes, dead ends that say so
-16. Traffic leftovers: vehicles overlapping (Castro worst), cars stopping across bike lanes when they turn, queues that lock at Market and Church
-17. Fidelity leftovers: Saturn at Temple, an all-way stop by its signs but not in the stop records; Church's transit lane from 16th to Market; the Market path held twice; two halves of Market overlapping near -122.4335, 37.7638
-18. The map legend covers part of the route at 1280 by 720; layout below 800 px wide, and a message when a download stalls
-19. Electron app and smart trainers (HW-1)
-20. A second city (CITY-3)
+16. A few reversals on divided streets are still told as a plain left, without the warning
+17. Traffic leftovers: a blocking car that vanishes after 45 seconds instead of driving round; tests for standoffs and for passing the electric bike; vehicles overlapping (Castro worst), cars stopping across bike lanes when they turn, queues that lock at Market and Church
+18. Fidelity leftovers: Saturn at Temple, an all-way stop by its signs but not in the stop records; Church's transit lane from 16th to Market; the Market path held twice; two halves of Market overlapping near -122.4335, 37.7638
+19. The map legend covers part of the route at 1280 by 720; layout below 800 px wide, and a message when a download stalls
+20. Electron app and smart trainers (HW-1)
+21. A second city (CITY-3)
 
 ## Answered by the user, 2026-12-26
 

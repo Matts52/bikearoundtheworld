@@ -86,7 +86,7 @@ test('the words for a turn agree with the line you ride, where you ride it', { s
   }
   assert.ok(turns > 2000 && back > 5, `${turns} turns, ${back} back`); assert.ok(vague.length <= turns * 0.005, `${vague.length} of ${turns}: ${vague.join('; ')}`)
   const castro = new Router(load()).find([place(-122.441871, 37.761604), place(-122.434634, 37.76379)], 'shortest')!
-  assert.ok(!castro.steps.some((s) => /Right to stay on Market/.test(s.text)), 'Market at Castro: the way back is to the left')
+  assert.ok(castro.steps.some((s) => s.text === 'U-turn to the left, back along Market Street'), castro.steps.map((s) => s.text).join('; '))
 })
 test('routes stay where one can ride, inside the edge of the map', { skip }, () => {
   const [w, s, e, n] = load().info.bounds

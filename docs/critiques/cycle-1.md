@@ -91,13 +91,18 @@ Final gate, on source `9ab89d777045`, pack `3813cb75085b`, Apple M1 Pro 32 GB, C
 |---|--:|---|
 | Ride | 2 | A key-press ride of the Wiggle on the electric bike arrived in about 6.5 minutes, 18 mph on Haight. 55 of 55 piloted rides at 20 mph arrived, at 17 km/h on average with stops. But the only human verdict is "make the bike faster", given before the change. Nobody has said ten minutes feels good, and nobody has judged the electric bike |
 | Truth | 3 | Stop signs against the city's records at 172 junctions: 151 agree at once, and those of the other 21 looked up on the map were explained by split junctions or streets leaving the junction. Valencia, Fell and Duboce look as recorded. Not checked by the gate: lane counts, photos. By the fidelity critic: 8 of 10 hard junctions, widths 1.4 m narrow |
-| Route honesty | 2 | 283 random routes: none against a one-way, none through a turn ban the pack holds. Reasons, dates and "at least" are shown. But the open blocker gives the wrong side, and 2.4% of routes leave the rideable map |
+| Route honesty | 3 (2 before the fixes) | 283 random routes: none against a one-way, none through a turn ban the pack holds. Reasons, dates and "at least" are shown. But the open blocker gives the wrong side, and 2.4% of routes leave the rideable map |
 | Street life | 2 | 5,118 signal entries: 25 more than 1 s into red, 1 more than 5 s. 0.22% of close pairs overlap. 60 minutes of climbs: 4 touches, none told as being hit from behind. Against that: two endless waits, nobody on foot though LIFE-1 asks for people, no moving streetcars |
 | Comfort and clarity | 2 | Street, reason, next turn and signals read well in pictures at 1920 by 1080. At 1280 by 720 the legend hides the route. A real gamepad, screen readers, sound and motion comfort are untested |
 | Performance and reliability | 3 | 16.7 ms median and 16.8 ms at the 99th percentile: 60 s on WebGPU, 30 s on WebGL 2, and 23,639 frames over the whole key-press ride. Ready in under 2 s from this machine; the built game is 3.8 MB packed. A saved route and settings survived a reload; saved rides were checked only by tests. The budget names a base Apple laptop, and this is not one. 30 minutes of memory was not measured |
 | Engineering | 3 | `npm run check` passes in 34 s. The pack rebuilt byte for byte in a copy. The game contacted no outside host. Licences and attribution are present. But the default bike is missing from the ride tests, and a tolerance hid a blocker |
 
-**Decision: another cycle.** One blocker is open: wrong turn directions where a route turns back across a divided street.
+**Decision: another cycle.** One blocker was open: wrong turn directions where a route turns back across a divided street.
+
+**Rechecked by the gate** on source `0dbf58f80b58`: the blocker is closed and none is open. The decision stands: a playable prototype, not ready for others, because nobody has judged ten minutes of riding and the safety, code and fidelity critics have not seen this build. No U-turn is told the wrong side in 3,351 routes, no route leaves the map, and 68 of 68 electric Wiggle rides arrived. What it still found:
+- Major: some reversals read "Left to stay on Dolores Street" with no warning: 29 of 28,875 lower-stress routes, 133 of 74,583 shortest. Four of those shortest say "Continue on Market Street".
+- A car that blocks the rider for 45 seconds is removed, even in plain view. It ends the wait but is not believable.
+- The ride tests do not guard the lock-up itself, and the scripted rider was also slowed in bends to stay on the road. The passing test has no electric bike.
 
 - **(a) A playable prototype? Yes.** It can be planned, ridden end to end, changed and saved, and the signed Wiggle itself is not affected by the blocker.
 - **(b) Ready to release to others? No.** Not while the blocker is open, and not before the safety critic, code reviewer and fidelity critic have looked at this build: they last saw earlier ones.
