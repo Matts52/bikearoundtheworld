@@ -105,6 +105,7 @@ async function look(w: number, hgt: number, big = false) {
   await press('Settings'); await shot('3-settings'); await press('Done'); await press('Controls'); await shot('4-controls'); await press('Done')
   await press(/^Plan a route/); await p.locator('#from').fill('church'); await shot('5-search'); await p.keyboard.press('Escape')
   await p.evaluate(() => { const { scout, game } = window as any, r = game.route; scout.open([r.stops[0], r.stops.at(-1)]) }); await shot('6-compare')
+  if (w >= 1280 && !big) { const r = (await p.getByRole('button', { name: 'Ride this' }).boundingBox())!; if (r.y + r.height > hgt - 16) problems.push(`${at}: Ride this is below the fold`) }
   await press('Ride this'); await until(p, 'riding'); await p.waitForTimeout(500)
   // The fullest the ride screen gets: a light, a car behind and a long note at once.
   await p.evaluate(() => { const g = (window as any).game; g.notes = []; g.say('That light was red. Wait behind the line: drivers with a green are not expecting you.', 'teach', 'x', 0); const on = (c: string, t: string) => { const e = document.querySelector<HTMLElement>(c)!; e.hidden = false; e.append(t) }; on('.signal', 'Yellow light'); on('.behind', 'Car behind, 12 m') }); await shot('7-riding')

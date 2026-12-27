@@ -154,7 +154,7 @@ export class Scout {
   }
   private option(mode: Mode, r: Route) {
     const w = r.worst
-    return h('button.option', { 'data-k': mode, 'aria-pressed': this.mode === mode, onclick: () => { this.mode = mode; this.render() } }, h('b', {}, `${mode === 'calm' ? 'Lower stress' : 'Shortest'}${r.stops.length > 2 ? ', by your stops' : ''}`), this.figures(r), levels(r), w ? h('span.small', {}, `Hardest part: ${w.where}, ${levelName(w).toLowerCase()}`) : null, r.atLeast ? h('span.small', {}, 'Some facts are missing: parts may be busier than shown') : null)
+    return h('button.option', { 'data-k': mode, 'aria-pressed': this.mode === mode, onclick: () => { this.mode = mode; this.render() } }, h('b', {}, `${mode === 'calm' ? 'Lower stress' : 'Shortest'}${r.stops.length > 2 ? ', by your stops' : ''}`), this.figures(r), levels(r), w ? h('span.small', {}, `Hardest part: ${w.where}, ${levelName(w).toLowerCase()}`) : null, r.atLeast ? h('span.small', {}, 'Some facts are missing: may be busier') : null)
   }
   private figures(r: Route) { const u = this.game.settings.units; return h('div.facts', {}, ...([[metres(r.length, u), 'distance'], [minutes(r.seconds), this.game.settings.bike === 'electric' ? 'by e-bike' : 'riding'], [rise(r.climb, u), 'climb'], [`${Math.round(r.steepest * 100)}%`, 'steepest']]).map(([v, l]) => h('span.small', {}, h('b', {}, v), l))) }
   private trade(a: Route, b: Route) {
@@ -201,8 +201,8 @@ export class Scout {
       this.message ? h('p', { role: 'status' }, this.message) : null,
       this.imported ? h('div.option', {}, h('b', {}, 'This ride'), this.figures(this.imported), levels(this.imported)) : null,
       this.found.calm ? this.option('calm', this.found.calm) : null, this.found.shortest ? this.option('shortest', this.found.shortest) : null,
-      this.found.calm && this.found.shortest ? h('p.small', {}, this.trade(this.found.calm, this.found.shortest)) : null,
       r ? h('div.row', {}, live ? button('main', 'Follow this from here', () => { if (!live(r, this.name(r))) { this.message = 'No rideable way joins it from where you are.'; this.render() } }, 'main') : null, button(live ? 'again' : 'main', live ? 'Start again at A' : 'Ride this', () => this.onRide(r, this.name(r)), live ? '' : 'main'), button('save', 'Save', () => this.save(r)), button('gpx', 'Export GPX', () => this.gpx(r))) : null,
+      this.found.calm && this.found.shortest ? h('p.small', {}, this.trade(this.found.calm, this.found.shortest)) : null,
       r ? this.details(r) : null,
       r && !this.imported ? h('p.small', {}, 'To change it, click a street and choose Go through here, or drag A, B or a stop.') : null,
       !r && (g.store.data.routes.length || this.said) ? h('div.list', {}, h('h3', {}, 'Your routes'), this.said, ...routeList(g, [{ label: 'Open', f: (s) => this.load(s) }], (said) => { this.said = said; this.render(); this.side.querySelector<HTMLElement>('.said button, .list button')?.focus() })) : null,
