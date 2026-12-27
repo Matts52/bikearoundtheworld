@@ -27,7 +27,8 @@ Ordered. The `game-director` agent moves items into a cycle.
 23. Graphics leftovers: the player's view of the new pictures; frame times on a base laptop; an independent look at fog and dusk
 24. Movers leftovers: Matt's verdict on the new rider and cars in motion; choosing your own rider; dark vans that are hard to make out; a plain face; posing cyclists without making objects every frame; frame times at heavy traffic and in a visible window
 25. Parks leftovers: Matt's verdict; a second blind look at Corona Heights; houses that face Duboce Park, now blank walls; undergrowth and earth steps in Buena Vista; the dome and artwork on Patricia's Green; a larger McKinley on round steps; hill edges taken for bushes; one hoop where the map says one; hard bends in the Panhandle path; a second or two of extra loading
-26. Sidewalk leftovers: see the joints in motion at 25 mph; the kerb hook at McCoppin; wandering joints at Castro; people cutting rounded corners; slower worst frames while riding; a second look by the designer in the new light; Matt's verdict
+26. Speed leftovers: two seconds of unbroken work under "Planting trees" while loading, and about 580 MB of script memory just after it; an automatic 30-minute memory run; the delay from key to screen; load time on a quiet machine. `npm run perf:load` shows the first two
+27. Sidewalk leftovers: see the joints in motion at 25 mph; the kerb hook at McCoppin; wandering joints at Castro; people cutting rounded corners; over a second of extra loading; a second look by the designer in the new light; Matt's verdict
 
 ## Answered by the user, 2026-12-26
 

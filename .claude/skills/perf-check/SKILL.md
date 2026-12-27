@@ -1,17 +1,26 @@
 ---
 name: perf-check
-description: Measure frame time, loading and memory against budget on a repeatable ride. Use after rendering, simulation or city pack changes, or when the game feels slow.
+description: Measure load time, download size, frame time, stutter and memory against budget on repeatable runs. Use after rendering, simulation, start-up or city pack changes, or when the game feels slow or loads slowly.
 ---
 
 # Performance check
 
-Budgets are in `docs/prd/02-quality.md`.
+Budgets are in `docs/prd/02-quality.md`. The `performance-engineer` agent runs this and acts on it.
 
-`npm run build`, then `npm run perf` rides four fixed scenes with the 60 Hz limit off, so it shows the time left over. `--webgl`, `--quality low`, `--light dusk` and `--window` change one thing; `--url` measures another build, for old against new in turns. Results go to `artifacts/perf/`. It does not cover loading, memory or the camera sweep.
+Run `npm run build` first. Results go to `artifacts/perf/`.
+
+| Question | Command | Read |
+|---|---|---|
+| Is riding smooth? | `npm run perf` | `median`, then `p99` and `worst` for stutter; `script` is our own share |
+| Is starting quick? | `npm run perf:load` | First pedal, the slowest step, the longest block, MB by file |
+| What does the simulation cost? | A profile of the ride, or a timed `step` in a throwaway script | Milliseconds a step at normal and heavy traffic |
+| Does memory grow? | Nothing automatic yet. Ride for 30 minutes, reading script memory and `game.view.renderer.info.memory` every few minutes, after a forced collection | The trend, not one number |
+
+`npm run perf` rides four fixed scenes with the 60 Hz limit off, so it shows the time left over. `npm run perf:load` starts the game three times with an empty cache on a 50 Mbit/s line, straight into a ride, without the title screen. Its script memory is one reading just after loading. In both, `--webgl`, `--quality low` and `--window` change one thing, and `--url` measures another build, for old against new in turns. `npm run perf` also takes `--light dusk`. Neither covers the camera sweep, graphics memory or the delay from key to screen.
 
 1. Production build, window at the budget's resolution, plugged in, nothing else heavy running. Record machine, browser, backend (WebGPU or WebGL 2) and pack version.
 2. Use one fixed, recorded ride through the densest streets at normal traffic, plus a fast camera sweep that forces loading. About a minute each.
-3. Record median, 95th and 99th percentile frame time, longest frame, draw calls, triangles, GPU and script memory, bytes downloaded, and time to first pedal.
+3. Record median, 95th and 99th percentile frame time, longest frame, draw calls, triangles, GPU and script memory, MB downloaded, time to first pedal and the longest block while loading. Write "not measured" for the rest.
 4. Repeat three times. If runs differ by more than 10%, find out why before comparing.
 5. Compare with the last recorded run, not with memory. Change one thing at a time.
 6. Repeat with WebGPU off.

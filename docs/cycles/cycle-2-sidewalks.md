@@ -45,18 +45,19 @@ Eight tests are in `tests/pavement.test.ts`. No raised paving was found on any r
 
 **After the merge with the new graphics and parks,** the slab takes the same light as the ground, including at dusk, darkens a little at the foot of a wall, and carries the new lamps, poles, bins and hydrants. The brightness figures and the designer's verdicts above are from before that merge; since then only the builder has looked, at seven places by day and one at dusk.
 
-**Cost,** milliseconds a frame at 1920 by 1080, high picture, from `npm run perf`: `main` (`2198750`) and this version, two runs each in turn, WebGPU. The computer was busy (load 73 to 113).
+**Cost,** milliseconds a frame at 1920 by 1080, high picture, from `npm run perf` on WebGPU: this version and `main` (`2198750`), two runs each in turn. The load on the computer was 9 to 19.
 
 | Scene | Median, `main` | here | 99th, `main` | here |
 |---|---|---|---|---|
-| Valencia | 7.8 to 8.2 | 8.1 to 8.6 | 10.1 to 17.0 | 10.7 to 16.4 |
-| Market | 8.8 to 9.2 | 9.0 to 9.3 | 10.8 to 12.8 | 12.4 to 15.9 |
-| Scott | 8.7 to 9.0 | 7.6 to 8.5 | 12.7 to 14.2 | 9.4 to 11.0 |
-| Wiggle ride | 11.8 to 12.9 | 11.2 to 12.2 | 18.4 to 21.9 | **25.1 to 30.1** |
+| Valencia | 7.7 to 7.8 | 6.5 to 7.5 | 9.2 to 9.8 | 8.0 to 9.1 |
+| Market | 8.6 to 8.9 | 7.5 to 8.2 | 10.3 to 10.8 | 9.7 to 10.5 |
+| Scott | 8.4 to 8.5 | 7.3 to 8.1 | 10.1 to 10.4 | 8.7 to 9.7 |
+| Wiggle ride | 10.5 to 11.7 | 10.1 to 11.6 | 14.3 to 16.1 | 14.0 to 16.3 |
 
-- Middle frames cost about the same. **The slowest frames of a ride got slower**, still inside the 33 ms budget. Building the slab ahead of the rider is the likely cause; that was not proved.
-- The worst single frame of the ride was 52 ms, against 34 on `main`.
-- One run on WebGL 2 with a quiet computer: medians 6.4 to 9.0, 99th percentile up to 16.0.
+- **No difference larger than the noise.** The runs move by more than the two versions differ.
+- Before the last change the ride had one frame of about 49 ms in most runs, because the painter worked out rounded corners in one go. The slab builder now does that ahead of time in small pieces, and the worst frame of the ride was 17 and 18 ms.
+- **Starting takes about 1.3 s longer:** first pedal after 6.0 s against 4.7, from `npm run perf:load`, two runs each. The budget is 10. The paving around the start is built before the first picture.
+- WebGL 2, one run before that last change: medians 6.4 to 9.0, 99th percentile up to 16.0.
 
 Measured on: Apple M1 Pro, Chrome without a window, pack `ae9b62398239`, seed 1.
 

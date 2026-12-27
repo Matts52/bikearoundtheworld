@@ -113,6 +113,8 @@ export class Slabs {
       if (!holds(p, d, half, half, 0.05)) continue
       patch(p, d, half, half, TINT.rim, 0.012, 0); patch(p, d, half - 0.08, half - 0.08, TINT.soil, 0.018, 0)
     }
+    // The painter needs the curves of these corners soon (paint.ts). Worked out here they cost no single frame much.
+    for (let x = x0; x < x0 + SIZE; x += 8) for (let y = y0; y < y0 + SIZE; y += 8) for (const step of [0.25, 0.5]) { shape.cuts(x, y, x + 8, y + 8, step); yield }
     yield
     if (!out.pos.length) return null
     const g = new THREE.BufferGeometry()

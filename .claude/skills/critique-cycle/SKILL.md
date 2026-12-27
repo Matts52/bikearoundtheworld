@@ -17,7 +17,7 @@ The critics must not have built the thing, and must not see each other's finding
    | `playtester` agent | `playtest` skill | Would anyone keep riding? |
    | `qa-engineer` agent | | What breaks? |
    | `code-reviewer` agent | | What is wrong in the code? |
-   | `rendering-engineer` agent, only if it did not build this | `perf-check` skill | Is it within budget? |
+   | `performance-engineer` agent, only if it did not build this | `perf-check` skill | Is it within budget, and slower than before? |
 
    Skip a critic only if nothing in its area changed, and say so.
 3. **Merge** into `docs/critiques/cycle-N.md` from the template. Reproduce each blocker before accepting it. Keep disagreements visible; do not average them.

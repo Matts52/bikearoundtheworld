@@ -101,7 +101,7 @@ export class View {
     }
   }
   /** Paints every tile needed around a place at once, for the start of a ride. */
-  async settle(p: Vec) { while (this.land.update(p[0], p[1], 6) + this.slabs.update(p[0], p[1], within(12))) await new Promise((ok) => setTimeout(ok)); this.fresh = true }
+  async settle(p: Vec) { while (this.land.update(p[0], p[1], 6) + this.slabs.update(p[0], p[1], within(40))) await new Promise((ok) => setTimeout(ok)); this.fresh = true }
   /** The graphics device went away: nothing more can be drawn until the page is loaded again. */
   onLost: () => void = () => {}
   setRoute(pts: Vec[] | null) {
