@@ -121,9 +121,9 @@ export const LANDMARKS: Record<string, Landmark> = {
   'Old Mission Dolores': { at: [-122.42670, 37.76420], street: 'Dolores Street', build: chapel }, 'Mission Dolores Basilica': { at: [-122.42670, 37.76439], street: 'Dolores Street', build: basilica },
 }
 let paintwork: THREE.Material | null = null
-/** The landmarks that stand on these buildings. `skip` are the buildings they take the place of. */
-export function landmarks(city: City, buildings: PackTile['buildings']): { meshes: THREE.Mesh[]; skip: Set<number> } {
-  const { toLocal } = projection(city.info.origin), meshes: THREE.Mesh[] = [], skip = new Set<number>(); paintwork ??= new THREE.MeshLambertNodeMaterial({ vertexColors: true, side: THREE.DoubleSide })
+/** The landmarks that stand on these buildings. `skip` are the buildings they take the place of, and those in `gone`, which are drawn elsewhere. */
+export function landmarks(city: City, buildings: PackTile['buildings'], gone: Set<number> = new Set()): { meshes: THREE.Mesh[]; skip: Set<number> } {
+  const { toLocal } = projection(city.info.origin), meshes: THREE.Mesh[] = [], skip = new Set(gone); paintwork ??= new THREE.MeshLambertNodeMaterial({ vertexColors: true, side: THREE.DoubleSide })
   for (const [name, mark] of Object.entries(LANDMARKS)) {
     const at = toLocal(...mark.at), b = buildings.find((b) => inside(at, b.ring)); if (!b) continue
     const street = city.graph.edges.filter((e) => e.src.name === mark.street).map((e) => e.line.nearest(at)).sort((a, b) => a.d - b.d)[0]

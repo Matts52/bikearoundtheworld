@@ -42,6 +42,10 @@ export interface CitySettings {
   language?: string
   /** The colour of the line between the two directions, on streets and on two-way bike paths. Left out: yellow, as in North America. */
   centreLine?: 'white'
+  /** What house fronts are drawn as, all INVENTED. Left out: painted wood and stucco with garages, as in San Francisco. */
+  walls?: 'stone'
+  /** No wooden poles or overhead wires are invented on the smaller streets. */
+  wires?: false
   /** ASSUMED where the city has no record: what the law says where nothing is posted, mph. */
   speed: number
   /** What the traffic law asks of a cyclist here that the game must follow. Left out where nobody has put it in. */
@@ -99,10 +103,11 @@ export const CITIES: CitySettings[] = [
     // 60 km/h in a town where nothing is posted: Article 50, part II, point 1. A new law may make it 50.
     id: 'baku', name: 'Baku', hidden: true, language: 'az', units: 'km/h', speed: 60 / 1.609344, allTrees: true,
     // White on the two-way bikeway of Əziz Əliyev Street in a photo of 2025-03-14. ASSUMED for the line between cars going opposite ways: no photo seen, and the law's rule not read.
-    centreLine: 'white',
+    // Stone fronts: docs/research/07-baku-photos.md, Buildings. No wires: none in the few photos looked at, which is no proof.
+    centreLine: 'white', walls: 'stone', wires: false,
     unchecked: 'Not checked on the street. Baku here is what the map says; almost none of it could be compared with recent photos. Do not plan a real ride on it alone.',
     // No record of the city's may be used, and there is no survey of the ground (docs/adr/0004-cities-without-official-records.md).
-    facts: { ground: { name: 'NASA, NASADEM', kind: 'model', date: '2000-02', silence: 'unknown' }, bikeways: osm, speeds: osm, usual: { name: LAW_517.name, kind: 'law', date: LAW_517.asOf, silence: 'unknown' }, signals: osm, signs: osm, buildings: osm, trees: osm },
+    facts: { ground: { name: 'Copernicus GLO-30', kind: 'model', date: '2011 to 2015', silence: 'unknown' }, bikeways: osm, speeds: osm, usual: { name: LAW_517.name, kind: 'law', date: LAW_517.asOf, silence: 'unknown' }, signals: osm, signs: osm, buildings: osm, trees: osm },
     law: {
       ...LAW_517, rules: {
         pushLeft: { article: 'Article 46, part II, point 4', since: '1998' },

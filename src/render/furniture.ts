@@ -22,7 +22,7 @@ function standable(city: City, trees: Grid<Vec>, walls: Grid<Vec[]>, p: Vec, own
 }
 /** What stands on one tile: along the streets whose middle is in it. */
 export function furniture(city: City, tile: PackTile, edges: Edge[], place: Place): Furniture {
-  const out: Furniture = { lamps: [], poles: [], bins: [], hydrants: [], wires: [] }, trees = new Grid<Vec>(8), walls = new Grid<Vec[]>(30), ground = city.ground
+  const out: Furniture = { lamps: [], poles: [], bins: [], hydrants: [], wires: [] }, trees = new Grid<Vec>(8), walls = new Grid<Vec[]>(30), ground = city.ground, american = city.settings.wires !== false
   for (const t of [...tile.trees, ...(tile.parkTrees ?? [])]) trees.add([t[0], t[1]], t[0], t[1])
   for (const { ring } of tile.buildings) { const x = ring.map((p) => p[0]), y = ring.map((p) => p[1]); walls.add(ring, Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)) }
   // Where there are bridges, nothing stands under one, in the water or on a freeway.
@@ -36,8 +36,8 @@ export function furniture(city: City, tile: PackTile, edges: Edge[], place: Plac
     const kerb = (side: number, out: number) => (side > 0 ? e.section.left + out : -e.section.right - out)
     // Lamps on both sides in turn, their arms over the street.
     for (let s = s0 + 4, side = chance() < 0.5 ? 1 : -1; s < s1; s += busy ? 24 : 31, side = -side) { const q = e.line.place(s, kerb(side, 0.62)); put(out.lamps, q.p, q.heading + (side > 0 ? -Math.PI / 2 : Math.PI / 2), e) }
-    // About half of the smaller streets still have their wires overhead.
-    if (!busy && hash(`wires${e.src.name}`) % 100 < 50) {
+    // About half of the smaller streets still have their wires overhead, and hydrants stand here and there: both only where the city has them.
+    if (american && !busy && hash(`wires${e.src.name}`) % 100 < 50) {
       const side = hash(`side${e.src.name}`) % 2 ? 1 : -1, n = Math.max(1, Math.round((s1 - s0) / 33))
       let last: [Vec, number, number] | null = null
       for (let i = 0; i <= n; i++) {
@@ -51,7 +51,7 @@ export function furniture(city: City, tile: PackTile, edges: Edge[], place: Plac
       }
     }
     if (busy) for (const s of [s0 + 1, s1 - 1]) { const q = e.line.place(s, kerb(chance() < 0.5 ? 1 : -1, 0.7)); if (chance() < 0.7) put(out.bins, q.p, q.heading, e) }
-    if (chance() < 0.4) { const q = e.line.place(s0 + chance() * 3, kerb(chance() < 0.5 ? 1 : -1, 0.5)); put(out.hydrants, q.p, q.heading, e) }
+    if (american && chance() < 0.4) { const q = e.line.place(s0 + chance() * 3, kerb(chance() < 0.5 ? 1 : -1, 0.5)); put(out.hydrants, q.p, q.heading, e) }
   }
   return out
 }

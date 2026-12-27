@@ -7,6 +7,7 @@ import type { Dir, Edge } from '../world/graph.ts'
 import type { PackTile } from '../world/pack.ts'
 import { pavementOf, TRACK } from '../world/pavement.ts'
 import { Parkland } from './parkland.ts'
+import { blocks } from './stones.ts'
 
 type Ctx = CanvasRenderingContext2D
 type Box = [number, number, number, number]
@@ -15,7 +16,7 @@ const boxOf = (pts: Vec[]): Box => [Math.min(...pts.map((p) => p[0])), Math.min(
 const SHADE = 1.2
 export const COLOUR = {
   yard: '#8f9a70', water: '#7f9fb0', sidewalk: '#a29e93', kerb: '#b5b0a4', pathside: '#a5a196',
-  asphalt: '#5b5d62', alley: '#66686b', parking: 'rgba(150,152,158,.13)', path: '#6d6f70', bike: '#4a7c62', separated: '#3a8a5f', white: '#eceae2', yellow: '#e0b03a', bus: 'rgba(30,32,42,.16)', rail: '#8d9196', railbed: '#51535a',
+  asphalt: '#5b5d62', alley: '#66686b', stone: '#85817a', parking: 'rgba(150,152,158,.13)', path: '#6d6f70', bike: '#4a7c62', separated: '#3a8a5f', white: '#eceae2', yellow: '#e0b03a', bus: 'rgba(30,32,42,.16)', rail: '#8d9196', railbed: '#51535a',
 }
 export class Painter {
   private city: City
@@ -26,8 +27,10 @@ export class Painter {
   private tracks: { pts: Vec[]; box: Box }[]
   /** Pieces of track that run in a street, where the paving keeps clear of them. */
   private inStreet: { pts: Vec[]; box: Box }[]
+  /** The colour of the line between the two directions. */
+  private middle: string
   constructor(city: City) {
-    this.city = city
+    this.city = city; this.middle = COLOUR[city.settings.centreLine ?? 'yellow']
     const box = boxOf
     this.parks = new Parkland(city)
     this.tracks = city.streets.tracks.map((pts) => ({ pts, box: box(pts) }))
@@ -53,7 +56,7 @@ export class Painter {
     ctx.setTransform(...to); ctx.lineJoin = 'round'; ctx.lineCap = 'butt'
     this.stroke(ctx, e.src.pts, 2 * e.section.left, e.src.kind === 'path' ? COLOUR.path : COLOUR.asphalt); this.stroke(ctx, e.src.pts, 2 * e.section.left, (this.textures ??= textures(ctx)).asphalt)
     if (e.src.kind === 'street') this.lanes(ctx, e, k > 6, k)
-    if (e.src.kind === 'path' && !e.src.oneway && e.line.length > 30) this.dash(ctx, e, 0, 0.1, 1, 2.5, COLOUR.yellow)
+    if (e.src.kind === 'path' && !e.src.oneway && e.line.length > 30) this.dash(ctx, e, 0, 0.1, 1, 2.5, this.middle)
   }
   /** Paints a square of ground with its south-west corner at x0, y0. */
   paint(ctx: Ctx, x0: number, y0: number, size: number, px: number) {
@@ -87,19 +90,24 @@ export class Painter {
     const here = k > SHADE ? [...this.standing.values()].filter((t) => hits(t.box)) : []
     for (const t of here) this.shade(ctx, t.buildings, hits)
     for (const e of paths) this.stroke(ctx, e.src.pts, 2 * e.section.left, COLOUR.path)
-    for (const e of streets) if (e.src.cls === 'service') this.stroke(ctx, e.src.pts, 2 * e.section.left, COLOUR.alley)
-    for (const e of streets) if (e.src.cls !== 'service') this.stroke(ctx, e.src.pts, 2 * e.section.left, COLOUR.asphalt)
-    for (const e of edges) this.stroke(ctx, e.src.pts, 2 * e.section.left, wear.asphalt)
-    if (fine) for (const e of streets) this.worn(ctx, e)
+    for (const e of streets) if (e.src.cls === 'service') this.stroke(ctx, e.src.pts, 2 * e.section.left, e.src.stone ? COLOUR.stone : COLOUR.alley)
+    for (const e of streets) if (e.src.cls !== 'service') this.stroke(ctx, e.src.pts, 2 * e.section.left, e.src.stone ? COLOUR.stone : COLOUR.asphalt)
+    const stony = edges.some((e) => e.src.stone), setts = stony && fine ? blocks(ctx, 'setts') : null
+    for (const e of edges) this.stroke(ctx, e.src.pts, 2 * e.section.left, (e.src.stone && setts) || wear.asphalt)
+    if (fine) for (const e of streets) if (!e.src.stone) this.worn(ctx, e)
     ctx.lineCap = 'butt'
     // Rounded corners give a little ground to the road. The hair of stroke closes the seams between squares.
-    if (size <= 128) { ctx.fillStyle = ctx.strokeStyle = COLOUR.asphalt; ctx.lineWidth = 0.04; for (const ring of pavementOf(this.city).cuts(x0, y0, x1, y1, size > 32 ? 0.5 : 0.25)) { this.fill(ctx, ring); ctx.stroke(); ctx.fillStyle = wear.asphalt; this.fill(ctx, ring); ctx.fillStyle = COLOUR.asphalt } }
+    if (size <= 128) { ctx.lineWidth = 0.04; for (const ring of pavementOf(this.city).cuts(x0, y0, x1, y1, size > 32 ? 0.5 : 0.25)) {
+      // A corner has the stones of the street it belongs to, where all the streets round it are stone.
+      const round = stony ? [...this.city.graph.around(ring[0], 4)] : [], stone = round.length > 0 && round.every((e) => e.src.stone)
+      ctx.fillStyle = ctx.strokeStyle = stone ? COLOUR.stone : COLOUR.asphalt; this.fill(ctx, ring); ctx.stroke(); ctx.fillStyle = (stone && setts) || wear.asphalt; this.fill(ctx, ring)
+    } }
     for (const t of this.tracks) if (hits(t.box)) {
       this.stroke(ctx, t.pts, 2.3, COLOUR.railbed)
       if (k > 2) for (const side of [-0.72, 0.72]) this.stroke(ctx, shift(t.pts, side), Math.max(0.09, 1 / k), COLOUR.rail)
     }
     if (k > 1.2) for (const e of streets) this.lanes(ctx, e, fine, k)
-    if (fine) for (const e of paths) if (!e.src.oneway && !e.inner && e.line.length > 30) this.dash(ctx, e, 0, 0.1, 1, 2.5, COLOUR.yellow)
+    if (fine) for (const e of paths) if (!e.src.oneway && !e.inner && e.line.length > 30) this.dash(ctx, e, 0, 0.1, 1, 2.5, this.middle)
   }
   /** Darker ground where walls meet it, so buildings stand on the street and do not float. */
   private shade(ctx: Ctx, buildings: { ring: Vec[]; box: Box }[], hits: (b: Box) => boolean) {
@@ -142,7 +150,8 @@ export class Painter {
     const endA = g.approachOf(e.id, -1), endB = g.approachOf(e.id, 1)
     const back = (x: typeof endA) => { const j = x && g.junctions[x.junction]; return j && j.approaches.length > 2 && j.marked ? 4.6 : 0.8 }
     const a1 = a + (trimA > 0 ? back(endA) : 0), b1 = b - (trimB > 0 ? back(endB) : 0)
-    if (b1 - a1 < 2) return
+    // No lines on a small street of stone: photos of Böyük Qala Street, 2019 and 2020, show none.
+    if (b1 - a1 < 2 || (e.src.stone && !['trunk', 'primary', 'secondary', 'tertiary'].includes(e.src.cls))) return
     for (let i = 0; i < sec.strips.length; i++) {
       const s = sec.strips[i], n = sec.strips[i + 1]
       if (s.kind === 'buffer') {
@@ -151,11 +160,13 @@ export class Painter {
       }
       if (!n) continue
       const at = s.from, pair = `${s.kind}/${n.kind}`
-      if (pair === 'drive/drive' && s.dir !== n.dir) { if (e.src.cls !== 'residential' || sec.strips.filter((x) => x.kind === 'drive').length > 2) for (const o of [-0.13, 0.13]) this.band(ctx, e, at + o - thin / 2, at + o + thin / 2, a1, b1, COLOUR.yellow) }
+      if (pair === 'drive/drive' && s.dir !== n.dir) { if (e.src.cls !== 'residential' || sec.strips.filter((x) => x.kind === 'drive').length > 2) for (const o of [-0.13, 0.13]) this.band(ctx, e, at + o - thin / 2, at + o + thin / 2, a1, b1, this.middle) }
+      // Two bikeways side by side, one each way: broken white, as on Əziz Əliyev Street in a photo of 2025.
+      else if (pair === 'bike/bike' && s.dir !== n.dir) this.dash(ctx, e, at, thin, 1, 2, COLOUR.white, a1, b1)
       else if (pair === 'drive/drive') this.dash(ctx, e, at, thin, 3, 6, COLOUR.white, a1, b1)
-      else if ((pair === 'drive/bus' || pair === 'bus/drive') && s.dir !== n.dir) for (const o of [-0.13, 0.13]) this.band(ctx, e, at + o - thin / 2, at + o + thin / 2, a1, b1, COLOUR.yellow)
+      else if ((pair === 'drive/bus' || pair === 'bus/drive') && s.dir !== n.dir) for (const o of [-0.13, 0.13]) this.band(ctx, e, at + o - thin / 2, at + o + thin / 2, a1, b1, this.middle)
       else if (pair === 'drive/bus' || pair === 'bus/drive') this.band(ctx, e, at - thin / 2, at + thin / 2, a1, b1, COLOUR.white)
-      else if (pair === 'drive/turn' || pair === 'turn/drive') this.band(ctx, e, at - thin / 2, at + thin / 2, a1, b1, COLOUR.yellow)
+      else if (pair === 'drive/turn' || pair === 'turn/drive') this.band(ctx, e, at - thin / 2, at + thin / 2, a1, b1, this.middle)
       else if ((s.kind === 'bike') !== (n.kind === 'bike') && s.kind !== 'buffer' && n.kind !== 'buffer') this.band(ctx, e, at - thin / 2, at + thin / 2, a1, b1, COLOUR.white)
       else if (fine && (s.kind === 'park' || n.kind === 'park') && s.kind !== 'buffer' && n.kind !== 'buffer') this.dash(ctx, e, at, 0.08, 0.5, 5.4, COLOUR.white, a1, b1)
     }

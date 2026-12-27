@@ -4,14 +4,19 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import * as THREE from 'three/webgpu'
 import type { Vec } from '../src/geo/coords.ts'
+import { inside } from '../src/geo/polyline.ts'
+import { raise } from '../src/render/buildings.ts'
+import { furniture } from '../src/render/furniture.ts'
 import { Land } from '../src/render/land.ts'
+import { monuments } from '../src/render/monuments.ts'
 import { COLOUR, Painter } from '../src/render/paint.ts'
 import { signFor, signText } from '../src/render/things.ts'
 import { cityOf } from '../src/world/cities.ts'
+import { roofOf } from '../src/world/fronts.ts'
 import { type City, openCity } from '../src/world/city.ts'
 import { PACK_VERSION, type PackCity, packHeights, type PackInfo, type PackStreets } from '../src/world/pack.ts'
 import { bakuCase, bakuOsm } from './baku-fixture.ts'
-import { saskatoon, skip } from './load.ts'
+import { load, pack, saskatoon, skip } from './load.ts'
 
 const LEVEL = -28, FAR = { x: -3000, y: -3000, stepX: 60, stepY: 60, nx: 101, ny: 101 }, NEAR = { x: -256, y: -256, step: 2, nx: 257, ny: 257 }
 /** Water east of a line through x = 41, past the far land, with an island in it near the shore. */
@@ -69,4 +74,34 @@ test('the signs of San Francisco and Saskatoon say what they said', { skip: skip
     assert.equal(language, undefined); assert.ok(edges.length > 1000); for (const e of edges) assert.equal(signText(e.name, language), before(e.name))
   }
   assert.equal(signText('Divisadero Street'), 'DIVISADERO ST')
+})
+
+const baku = pack('baku'), corner = (m: THREE.Mesh) => { const p = m.geometry.attributes.position; return Array.from({ length: p.count }, (_, i): [number, number, number] => [p.getX(i), -p.getZ(i), p.getY(i)]) }
+test('the Flame Towers and the Maiden Tower stand from the start, once each, on their outlines and as high as the pack says', { skip: baku.skip }, () => {
+  const city = baku.load(), { meshes, skip: gone } = monuments(city), marks = city.streets.landmarks!, of = (m: THREE.Mesh) => marks.find((l) => l.name === m.name)!
+  assert.deepEqual(meshes.map((m) => m.name).sort(), ['Qız Qalası', 'Tower 1', 'Tower 2', 'Tower 3'])
+  assert.deepEqual([...gone].sort(), marks.filter((l) => l.kind === 'tower').map((l) => l.building).sort())
+  for (const m of meshes) {
+    const l = of(m), all = corner(m), top = Math.max(...all.map((p) => p[2])), foot = Math.min(...l.pts.map((p) => city.ground.height(...p)))
+    assert.ok(Math.abs(top - roofOf(city.ground, l.pts, l.h).top) < 0.05, `${m.name}: ${top}`); assert.ok(Math.min(...all.map((p) => p[2])) < foot, `${m.name} floats`)
+    for (const v of [...m.geometry.attributes.position.array, ...m.geometry.attributes.normal.array]) assert.ok(Number.isFinite(v))
+  }
+  // Each point stands over the corner of its own outline that is furthest from the other two towers.
+  const flames = meshes.filter((m) => m.name.startsWith('Tower')), mid = (pts: Vec[]): Vec => [pts.reduce((t, p) => t + p[0], 0) / pts.length, pts.reduce((t, p) => t + p[1], 0) / pts.length], hub = mid(flames.map((m) => mid(of(m).pts)))
+  for (const m of flames) { const tip = corner(m).reduce((a, b) => (b[2] > a[2] ? b : a)), own = mid(of(m).pts); assert.ok(inside([tip[0], tip[1]], of(m).pts), m.name); assert.ok(Math.hypot(tip[0] - hub[0], tip[1] - hub[1]) > Math.hypot(own[0] - hub[0], own[1] - hub[1]) + 8, m.name) }
+  // The allowance: 15,000 triangles for the three, 60,000 for all sights, one mesh each on one material that cars use already.
+  const triangles = (l: THREE.Mesh[]) => l.reduce((t, m) => t + m.geometry.attributes.position.count / 3, 0)
+  assert.ok(triangles(flames) <= 15_000, `${triangles(flames)}`); assert.ok(triangles(meshes) <= 60_000); assert.equal(new Set(meshes.map((m) => m.material)).size, 1)
+})
+test('a city without sights in its pack has none drawn', { skip: skip || saskatoon.skip }, () => { for (const c of [load(), saskatoon.load()]) assert.deepEqual(monuments(c), { meshes: [], skip: new Set() }) })
+test('Baku has no boards, garages, bays, wooden poles, wires or hydrants, and a shop front only where a shop is on record', { skip: baku.skip }, () => {
+  const city = baku.load(), looks = new Proxy({}, { get: (_, k) => ({ name: k }) }) as Parameters<typeof raise>[2]; let shops = 0
+  assert.equal(city.settings.walls, 'stone')
+  for (const key of city.info.tiles.have) {
+    const tile = baku.tile(key), work = raise(city, tile, looks, 1, new Set()); let s = work.next(); while (!s.done) s = work.next()
+    const made = s.value.some((m) => (m.material as unknown as { name: string }).name === 'shop'); if (made) { shops++; assert.ok(tile.signs?.length, key) }
+    const f = furniture(city, tile, city.graph.edges, () => new THREE.Matrix4()); assert.deepEqual([f.poles.length, f.wires.length, f.hydrants.length], [0, 0, 0])
+    if (shops > 3) break
+  }
+  assert.ok(shops > 0)
 })

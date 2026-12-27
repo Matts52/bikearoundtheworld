@@ -18,6 +18,7 @@ import { landmarks } from './landmarks.ts'
 import { type Label, Labels, shopBoards } from './names.ts'
 import { type Air, type Level, LEVELS, type Quality, SKIES } from './presets.ts'
 import { Rider } from './rider.ts'
+import { monuments } from './monuments.ts'
 import { Movers } from './movers.ts'
 import { Slabs } from './pavement.ts'
 import { type Block, Signals, Still } from './things.ts'
@@ -47,6 +48,8 @@ export class View {
   private signals!: Signals
   private still!: Still
   private looks!: ReturnType<typeof materials>
+  /** Sights seen from far away, there from the start. */
+  private stand!: ReturnType<typeof monuments>
   private tiles = new Map<string, Standing>()
   /** Tiles being built, a little in every frame. */
   private work = new Map<string, Generator<void, Standing>>()
@@ -87,15 +90,16 @@ export class View {
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap
     const a = Math.min(16, this.renderer.getMaxAnisotropy())
     await tell(0.45, 'Laying out the streets'); this.land = new Land(this.city, a); this.slabs = new Slabs(this.city); this.scene.add(this.land.group, this.slabs.group)
-    await tell(0.55, 'Mixing the paint'); this.looks = materials(a); this.slant = a; this.still = new Still(this.city, a)
+    await tell(0.55, 'Mixing the paint'); this.looks = materials(a, this.city.settings.walls); this.slant = a; this.still = new Still(this.city, a)
     // Bridges are few and seen from afar, so they stand from the start and not tile by tile.
     if (this.city.ground.decks.size) { await tell(0.58, 'Building the bridges'); this.scene.add(bridges(this.city, rails, this.land.painter, a)) }
+    this.stand = monuments(this.city); for (const m of this.stand.meshes) this.scene.add(m)
     await tell(0.6, 'Timing the lights'); this.signals = new Signals(this.city); this.movers = new Movers(this.city); this.walkers = new Walkers(this.city); this.scene.add(this.movers.group, this.walkers.group, this.still.group)
   }
   /** Starts building what stands on a tile. It appears when it is done, a few frames later. */
   raise(key: string, tile: PackTile, parked: Parked[]) { this.raze(key); this.slabs.open(key, tile); this.land.open(key, tile); this.work.set(key, this.build(key, tile, parked)) }
   private *build(key: string, tile: PackTile, parked: Parked[]): Generator<void, Standing> {
-    const marks = landmarks(this.city, tile.buildings), houses = yield* raise(this.city, tile, this.looks, this.slant, marks.skip), boards = shopBoards(tile.signs ?? [], this.slant), { near, mid } = yield* this.still.build(key, tile, parked), lights = this.signals.build(key), group = new THREE.Group(), size = this.city.info.tiles.size, [i, j] = key.split(',').map(Number)
+    const marks = landmarks(this.city, tile.buildings, this.stand.skip), houses = yield* raise(this.city, tile, this.looks, this.slant, marks.skip), boards = shopBoards(tile.signs ?? [], this.slant), { near, mid } = yield* this.still.build(key, tile, parked), lights = this.signals.build(key), group = new THREE.Group(), size = this.city.info.tiles.size, [i, j] = key.split(',').map(Number)
     for (const m of [...houses, ...marks.meshes, ...boards, ...near, ...mid, ...lights]) group.add(m)
     group.matrixAutoUpdate = false
     return { group, near, mid: [...mid, ...boards], x: (i + 0.5) * size, y: (j + 0.5) * size }
