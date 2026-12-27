@@ -22,6 +22,9 @@ Written 2026-12-26, then revised against the first playable version (pull reques
 | [FRQ-14](frq-14-names-in-two-languages.md) | Names in two languages | CITY-2, EXPL-1 | Medium | No | requested, for Baku |
 | [FRQ-15](frq-15-streets-for-walking.md) | Streets for walking | RIDE-1 | A: small. B: large | No | requested, for Baku; only part A is planned |
 | [FRQ-16](frq-16-buildings-and-trees-without-a-survey.md) | Buildings and trees where nobody surveyed them | CITY-1 | Medium | No | requested, for Baku |
+| [FRQ-17](frq-17-downtown-and-the-embarcadero.md) | Downtown San Francisco and the Embarcadero | CITY-1, RIDE-1, ROUTE-1, EXPL-1 | Large | 37, as one line | in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
+| [FRQ-18](frq-18-towers.md) | Buildings as tall, and as shaped, as the real ones | CITY-1, CITY-2 | Large | No | in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
+| [FRQ-19](frq-19-the-bay-shore.md) | The bay shore: water, piers, bridges and freeways | CITY-1, RIDE-1 | Medium | No | in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
 
 Sizes are guesses. Requirements are in [the product PRD](../prd/01-product.md).
 

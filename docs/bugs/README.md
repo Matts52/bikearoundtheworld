@@ -9,10 +9,14 @@ Something the game does wrong today. A bug says what happens, what should happen
 | [BUG-3](bug-3-low-land-drawn-as-sea.md) | Land lower than 0.7 m is drawn as sea | Reading the code | Blocks Baku | open, latent |
 | [BUG-4](bug-4-search-misses-letters.md) | Search cannot find names with ə or ı | Reading the code, then run | Blocks Baku | open, latent |
 | [BUG-5](bug-5-street-signs-wrong-capitals.md) | Street signs write Azerbaijani names with the wrong capital I | Reading the code, then run | Medium | open, latent |
-| [BUG-6](bug-6-tunnel-streets-on-the-surface.md) | A street in a tunnel is drawn on the surface | Reading the code | Low | open, latent |
+| [BUG-6](bug-6-tunnel-streets-on-the-surface.md) | A street in a tunnel is drawn on the surface | Reading the code | Low; blocks downtown | in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
 | [BUG-7](bug-7-two-way-bikeway-one-direction.md) | A two-way bikeway on a one-way street serves one direction only | Reading the code | Blocks Baku | open, latent |
+| [BUG-8](bug-8-the-bay-has-no-surface.md) | The bay has no surface, and nothing stops a rider at the shore | Reading the survey | Blocks downtown | in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
+| [BUG-9](bug-9-private-cars-on-market.md) | Private cars drive on Market Street, where they are not allowed | Reading map tags | Blocks downtown | in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
+| [BUG-10](bug-10-tower-heights-are-the-median.md) | A tower on a wide base gets the height of its base | Reading the records | Major downtown | in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
+| [BUG-11](bug-11-bridges-and-freeways-lie-on-the-ground.md) | In San Francisco, bridges dip and freeways are missing | An earlier critique | Major | in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
 
-**Latent** means the fault is in the code and cannot be met in San Francisco or Saskatoon as they are built today. Each of these would show in Baku. BUG-2 to BUG-7 belong to [the Baku lifecycle](../cycles/baku-lifecycle.md), stage A.
+**Latent** means the fault is in the code and cannot be met in San Francisco or Saskatoon as they are built today. Each of these would show in Baku. BUG-2 to BUG-7 belong to [the Baku lifecycle](../cycles/baku-lifecycle.md), stage A. BUG-6 left that list on 2026-12-27: the Broadway and Stockton tunnels are downtown.
 
 ## Life of a bug
 
