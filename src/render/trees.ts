@@ -5,7 +5,8 @@ import { rng } from '../geo/random.ts'
 import type { City } from '../world/city.ts'
 import type { TreeKind } from '../world/pack.ts'
 import { merge, paint } from './shapes.ts'
-import { pose, type Put, scatter } from './things.ts'
+import { pose } from './place.ts'
+import { type Put, scatter } from './things.ts'
 
 /** Drawn 10 m tall with a crown 3 m in radius, then stretched to fit. `base` is where the leaves begin, as a share of the height. */
 interface Shape { base: number; build: (chance: () => number, fine: boolean) => THREE.BufferGeometry }
@@ -59,7 +60,7 @@ export const TREES: Record<TreeKind, Shape> = {
   blossom: { base: 0.27, build: (c, f) => merge([stem([0, -1, 0], [0, 4.2, 0], 0.17, 0.12, '#594840', 6), ...layer(5, 5, 1.8, 1.25, 1, ['#7d5261', '#915f70'], c, f), ...layer(4, 7.2, 1.3, 1.4, 1, ['#a06d80', '#b9899a'], c, f)]) },
   bush: { base: 0, build: (c, f) => merge([...layer(4, 3.5, 1.6, 1.5, 0.95, ['#4c5f35', '#5a6d3c', '#66703f'], c, f), leaves([0, 6, 0], 1.9, 0.95, '#66794a', c, f)]) },
   // Chert lies in tilted beds: slabs that lean the same way, most of each one under the ground.
-  boulder: { base: 0, build: (c) => { const n = Math.floor(c() * 99); return merge(['#a0694a', '#87533a', '#b3835e', '#94593d', '#a87350'].map((tint, i) => { const s = 1 - i * 0.12; return boulder(n + i, tint).scale(2.9 * s, 5.2 * s, 1.1).rotateX(0.5).translate((c() - 0.5) * 1.6, 1.6 - i * 0.5, (i - 2) * 1.15) })) } },
+  boulder: { base: 0, build: (c) => { const n = Math.floor(c() * 99); return merge(['#a0694a', '#87533a', '#b3835e', '#94593d', '#a87350'].map((tint, i) => { const s = 1 - i * 0.12; return boulder(n + i, tint).scale(2.3 * s, 9 * s, 1.35).rotateX(0.22).translate((c() - 0.5) * 1.2, 1 - i * 0.6, (i - 2) * 0.95) })) } },
   // Canary Island date palm: a thick trunk and a round head of arching fronds.
   palm: { base: 0.55, build: (c, f) => merge([stem([0, -1, 0], [0, 7.4, 0], 0.40, 0.28, '#7d6b57', f ? 9 : 6), stem([0, 7, 0], [0, 7.9, 0], 0.62, 0.43, '#8a6f45', f ? 9 : 6),
     ...Array.from({ length: f ? 26 : 12 }, (_, i) => { const up = [0.95, 0.45, -0.1][i % 3], a = i * 2.4 + c() * 0.3, L = 3, half = f ? 0.24 : 0.42, colour = pick(['#5d7a3c', '#6b8944', '#4f6b36'], c)

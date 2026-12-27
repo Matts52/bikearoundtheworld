@@ -1,6 +1,6 @@
 # FRQ-8: Parks that feel like the real ones
 
-Status: in [cycle 2, parks](../cycles/cycle-2-parks.md), 2026-12-26. Requirements: CITY-1, EXPL-1. Budget: [the quality PRD](../prd/02-quality.md).
+Status: built in [cycle 2, parks](../cycles/cycle-2-parks.md), 2026-12-26, waiting for the player's verdict. Requirements: CITY-1, EXPL-1. Budget: [the quality PRD](../prd/02-quality.md).
 
 ## Request
 
@@ -22,9 +22,9 @@ From pictures and the pack before this work (`11bfc2807e94`):
 | Panhandle | Very tall old eucalyptus, pine and cypress over open lawn, two paths, the McKinley memorial at the east end | [Wikipedia](https://en.wikipedia.org/wiki/Panhandle_(San_Francisco)) |
 | Buena Vista | A steep dark wood, coast live oak on the north side, stairs and dirt trails | [Wikipedia](https://en.wikipedia.org/wiki/Buena_Vista_Park), [tree tour, 2021](https://michael-sullivan-5sbn.squarespace.com/blog/2021/3/1/buena-vista-social-distancing-tree-tour-2-28-21) |
 | Corona Heights | A bare hill of red chert | [Wikipedia](https://en.wikipedia.org/wiki/Corona_Heights_Park) |
-| Alamo Square | Lawn on a hill with big Monterey cypresses, about two thirds of its trees | [Project page](https://www.sfrecpark.org/540/Alamo-Square-Improvement-Project) |
+| Alamo Square | Lawn on a hill with large dark conifers, which we take for Monterey cypress | [Photos](https://commons.wikimedia.org/wiki/Category:Alamo_Square,_San_Francisco) |
 | Duboce Park | A small open lawn with trees round the edge, plums on the Scott Street side | [Friends of Duboce Park](https://friendsofdubocepark.org/archive/the-trees-of-duboce-park/) |
-| Dolores Park | Open sloping lawn, palms, tennis courts | [Wikipedia](https://en.wikipedia.org/wiki/Mission_Dolores_Park) |
+| Dolores Park | Open sloping lawn, palms, tennis courts | [Wikipedia](https://en.wikipedia.org/wiki/Mission_Dolores_Park), [a blog on its trees, 2009](https://burritojustice.com/2009/07/31/know-your-trees) |
 
 ## Where the data should come from
 

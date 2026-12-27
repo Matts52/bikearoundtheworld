@@ -1,9 +1,8 @@
 // Places on the map: search by name, choose which kinds show, and say what is known about one.
 import type { Game } from '../app/game.ts'
 import type { Vec } from '../geo/coords.ts'
-import { dist } from '../geo/polyline.ts'
-import { findPlaces, type Kind, KINDS, type Place } from '../world/places.ts'
-import { h, metres } from './dom.ts'
+import { type Kind, KINDS, type Place } from '../world/places.ts'
+import { h } from './dom.ts'
 
 const said = (p: Place) => p.what[0].toUpperCase() + p.what.slice(1)
 /** A date as people write it: 10 July 2026. */
@@ -13,7 +12,7 @@ export const story = (p: Place) => p.why ? h('p', {}, `${p.why.text} `, h('a.sma
 
 /** What a click on a place shows, before what can be done there. */
 export function placeFacts(game: Game, p: Place) {
-  return [h('h3', {}, p.name), h('div.small', {}, `${said(p)}${p.address ? `, ${p.address}` : p.street ? `, on ${p.street}` : ''}${p.find ? (game.wasFound(p) ? '. You found it' : '. Not found yet') : ''}`), story(p), p.kind === 'park' && game.city.data.dates.parkTrees ? h('div.small', {}, `Trees in parks: place, height and width from a USGS laser survey of ${written(game.city.data.dates.parkTrees)}. Their kinds are assumed.`) : null, p.door ? null : h('div.small', { role: 'status' }, 'No route goes here: the streets beside it lead off this map.'), record(p)].filter((x) => x !== null)
+  return [h('h3', {}, p.name), h('div.small', {}, `${said(p)}${p.address ? `, ${p.address}` : p.street ? `, on ${p.street}` : ''}${p.find ? (game.wasFound(p) ? '. You found it' : '. Not found yet') : ''}`), story(p), p.kind === 'park' && game.city.data.dates.parkTrees ? h('div.small', {}, `Trees in parks: found in a USGS laser survey of ${written(game.city.data.dates.parkTrees)}, with their height and width. Some trunks are moved off paths, and the kinds of tree are assumed.`) : null, p.door ? null : h('div.small', { role: 'status' }, 'No route goes here: the streets beside it lead off this map.'), record(p)].filter((x) => x !== null)
 }
 
 /** Marks and names for the kinds that are switched on. Returns what was drawn, so a click can find it. */
@@ -42,31 +41,8 @@ function inOrder(game: Game, rank: (p: Place) => number, picked: Place | null): 
   return order.list
 }
 
-/** The search box and the switches. Built once, so typing is not disturbed when the panel around it changes. */
-export class Finder {
-  readonly el: HTMLElement
-  readonly box: HTMLInputElement
-  private list = h('div.found', { role: 'group', 'aria-label': 'Places found' })
-  private none = h('p.small', { role: 'status', hidden: true })
-  constructor(game: Game, on: { near: () => Vec; pick: (p: Place) => void; away: () => void }) {
-    const show = () => {
-      const near = on.near(), hits = findPlaces(game.city.streets.places, this.box.value, near), typed = this.box.value.trim()
-      this.none.hidden = !typed || hits.length > 0; this.none.textContent = `Nothing on this map fits “${typed}”. It may be missing from the map data, or outside this area.`
-      this.list.replaceChildren(...hits.map((p) => h('button', { onclick: () => { this.box.value = p.name; this.list.replaceChildren(); on.pick(p) } }, h('b', {}, p.name), h('span.small', {}, `${said(p)}${p.address ? `, ${p.address}` : p.street ? `, ${p.street}` : ''}, ${metres(dist(p.p, near), game.settings.units)} away`))))
-    }
-    this.box = h('input', { id: 'find', type: 'search', placeholder: 'Cafe, park, toilets, a name', autocomplete: 'off', spellcheck: false, oninput: show, onkeydown: (e: KeyboardEvent) => {
-      const first = this.list.querySelector('button')
-      if (e.key === 'Enter' && first) { e.preventDefault(); first.click() } else if (e.key === 'ArrowDown' && first) { e.preventDefault(); first.focus() } else if (e.key === 'Escape') { e.preventDefault(); if (this.box.value) { this.box.value = ''; show() } else on.away() }
-    } })
-    this.list.onkeydown = (e) => {
-      const all = [...this.list.querySelectorAll('button')], i = all.indexOf(document.activeElement as HTMLButtonElement)
-      if (e.key === 'ArrowDown') { e.preventDefault(); all[Math.min(all.length - 1, i + 1)]?.focus() } else if (e.key === 'ArrowUp') { e.preventDefault(); (i > 0 ? all[i - 1] : this.box).focus() }
-    }
-    const kinds = h('details', {}, h('summary', {}, 'Places shown on the map'), h('div.kinds', {}, ...(Object.keys(KINDS) as Kind[]).map((k) => {
-      const b = h('button.kind', { 'aria-pressed': game.settings.kinds.includes(k), onclick: () => { const on = game.settings.kinds.includes(k); game.settings.kinds = on ? game.settings.kinds.filter((x) => x !== k) : [...game.settings.kinds, k]; b.setAttribute('aria-pressed', String(!on)); game.store.write() } }, h('i', { style: `background:${KINDS[k].colour}`, 'aria-hidden': true }, KINDS[k].mark), KINDS[k].name)
-      return b
-    })), h('p.small', {}, 'Zoom in to see shops and names.'))
-    this.el = h('div.finder', {}, h('label', { for: 'find' }, 'Find a place'), this.box, this.list, this.none, kinds)
-  }
-  clear() { this.box.value = ''; this.list.replaceChildren(); this.none.hidden = true }
-}
+/** Which kinds of place the map shows. Built once, so it stays open when the panel around it changes. */
+export const kindSwitches = (game: Game) => h('details', {}, h('summary', {}, 'Places shown on the map'), h('div.kinds', {}, ...(Object.keys(KINDS) as Kind[]).map((k) => {
+  const b = h('button.kind', { 'aria-pressed': game.settings.kinds.includes(k), onclick: () => { const on = game.settings.kinds.includes(k); game.settings.kinds = on ? game.settings.kinds.filter((x) => x !== k) : [...game.settings.kinds, k]; b.setAttribute('aria-pressed', String(!on)); game.store.write() } }, h('i', { style: `background:${KINDS[k].colour}`, 'aria-hidden': true }, KINDS[k].mark), KINDS[k].name)
+  return b
+})), h('p.small', {}, 'Zoom in to see shops and names.'))
