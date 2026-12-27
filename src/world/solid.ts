@@ -82,6 +82,12 @@ export class Solid {
         if ([0, 0.25, 0.5, 0.75, 1].every((k) => { const from = za + (zb - za) * k; return [RIM + 0.02, RIM + 0.15, 0.65, 0.8].every((out) => { const p = at((i + k) * step, out); return Math.abs(ground.height(p[0], p[1], from) - from) < 0.7 }) })) continue
         this.wall(a, b, z, true); this.rails.push({ a, b, za, zb })
       }
+      // And across an end that leads nowhere.
+      const src = graph.edges[d.edge]
+      for (const [node, s] of [[src.a, 0], [src.b, d.line.length]] as const) if (graph.at[node].length === 1) {
+        const a = d.line.place(s, d.left).p, b = d.line.place(s, -d.right).p, z = ground.on(d.edge, graph.nodes[node])
+        if (z - ground.height(...graph.nodes[node]) > 1) { this.wall(a, b, z, true); this.rails.push({ a, b, za: z, zb: z }) }
+      }
     }
     for (const w of areas) if (w.kind === 'water') w.ring.forEach((a, i) => { const b = w.ring[(i + 1) % w.ring.length], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 20)), at = (k: number): Vec => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]; for (let k = 0; k < n; k++) {
       // The map's water line is rough: a path that crosses it stays open.

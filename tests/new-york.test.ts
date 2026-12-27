@@ -93,7 +93,10 @@ test('a bikeway is on the side of the street, and goes the ways, that the record
   for (const [id, left] of [[40837877, true], [1136699157, false]] as const) for (const e of way(id)) { assert.equal(bikes(e).length, 2); assert.ok(bikes(e).every((s) => left ? s.from > 0 : s.to < 0), e.src.name); assert.deepEqual(new Set(bikes(e).map((s) => s.dir)), new Set([1, -1])); assert.ok(graph.rideSide(e, 1) < graph.rideSide(e, -1), 'everyone keeps right') }
   // Pieces of 1st Avenue for which the map gives no side.
   for (const id of [654560924, 954955253, 954955255, 420872176, 954178925]) for (const e of way(id)) assert.ok(e.src.bikeLeft && bikes(e).every((s) => s.from > 0), `1st Avenue, way ${id}`)
-  assert.ok((data.sideUnsure?.length ?? 0) < 10)
+  assert.ok(data.sideUnsure!.every((i) => graph.edges[i].bikeF), 'what is assumed is a side, not a bikeway')
+  // Two-way tracks do not change kerbs between one piece of a street and the next.
+  const kerb = (e: (typeof graph.edges)[number]) => { const s = bikes(e)[0], h = e.line.place(e.line.length / 2).heading, out = s.from > 0 ? 1 : -1; return [-Math.sin(h) * out, Math.cos(h) * out] }
+  for (const name of ['Chrystie Street', 'Kent Avenue']) { const two = graph.edges.filter((e) => e.src.name === name && e.src.bikeBoth && bikes(e).length === 2 && e.line.length > 20); assert.ok(two.length > 5); for (const e of two) for (const o of two) if (e !== o && [o.a, o.b].some((n) => n === e.a || n === e.b)) { const [p, q] = [kerb(e), kerb(o)]; assert.ok(p[0] * q[0] + p[1] * q[1] > 0.5, `${name}, ways ${e.src.way} and ${o.src.way}`) } }
   assert.ok(way(78288188).some((e) => e.bikeF?.type === 'lane'), 'Flushing Avenue has a lane beside its path')
   const alley = way(507432922)[0]; assert.match(streetStress(graph, alley, 1).reason, /not known/)
 })
@@ -104,5 +107,5 @@ test('no route goes against a one-way bikeway, and Delancey Street is open both 
 })
 test('streets do not climb what stands over them', { skip }, () => {
   const { graph, ground } = load(), climb = (name: RegExp) => Math.max(...graph.edges.filter((e) => name.test(e.src.name) && e.src.kind === 'street' && !e.src.bridge).flatMap((e) => Array.from({ length: Math.max(0, Math.ceil((e.line.length - 20) / 4)) }, (_, i) => Math.abs(ground.on(e.id, e.line.place(i * 4 + 20).p) - ground.on(e.id, e.line.place(i * 4).p)) / 20)))
-  assert.ok(climb(/^East Houston Street$/) < 0.08, 'over the highway'); assert.ok(climb(/^Broadway$/) < 0.15, 'beside the elevated railway')
+  assert.ok(climb(/^East Houston Street$/) < 0.08, 'over the highway'); assert.ok(climb(/^(Broadway|Borinquen Place)$/) < 0.1, 'beside the elevated railway')
 })

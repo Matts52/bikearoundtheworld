@@ -1,6 +1,6 @@
 # Critique, cycle 3: New York
 
-Build: commit `5e1c33c`, New York pack `cb0c76b9db33`. Three critics who had not built it, working apart: fidelity, cycling safety, code. **Skipped:** playtest, quality engineer and the release gate, so nothing here says whether it is fun.
+Build: commit `5e1c33c`, New York pack `cb0c76b9db33`. Three critics who had not built it, working apart: fidelity, cycling safety, code. **Skipped:** playtest, quality engineer and the release gate, so nothing here says whether it is fun. All three looked a second time, at commit `7b5ebca`; what they found then is in the table.
 
 ## Findings
 
@@ -9,11 +9,11 @@ Build: commit `5e1c33c`, New York pack `cb0c76b9db33`. Three critics who had not
 | Blocker | Rivington Street through the park: bikes run west only; a calm route went east | Fixed: `oneway:bicycle` is read. Test |
 | Blocker | Delancey Street: two-way bikeway missing westbound, riders put on a level 4 roadway | Fixed: the path stays where its street goes one way. The trip is 407 m, all on it. Test |
 | Blocker | A nameless link at Centre Street, and 28 streets: "No bike lane" where nobody had looked it up | Fixed: "not known". Test |
-| Blocker | Kent, Chrystie, Clinton and others, 7 km: both directions are on one kerb; shown split over two | Fixed. Test |
-| Blocker | 1st Avenue and others, 7.7 km: the side of the bikeway was not on the map and drawn as fact; it jumped sides | Fixed: the side comes from the next piece of the street. 224 m are left, and say the side is assumed. Test |
+| Blocker | Kent, Chrystie, Clinton and others, 7 km: both directions are on one kerb; shown split over two | Fixed. The first repair put 139 m of Chrystie Street on the wrong kerb, which all three critics found, and drew East 20th Street's bikeway twice. Both fixed. Test |
+| Blocker | 1st Avenue and others, 7.7 km: the side of the bikeway was not on the map and drawn as fact; it jumped sides | Fixed: the side comes from the nearest piece of the street that has one, and the game says it is assumed. Hiding each known side and guessing it was wrong 8 times in 691. Test |
 | Blocker | Flushing Avenue: the eastbound lane denied | Fixed: the city's second column is read. Test |
-| Major | All three bridges: riders steering into a railing fell into the river, 209 of 2,172 tries | Fixed: 0. It could happen in Saskatoon too, 11 of 86 on one path. Test |
-| Major | Broadway climbs onto the elevated railway, 51% on a route | Fixed in part: 14% is the steepest left. Test |
+| Major | All three bridges: riders steering into a railing fell into the river, 209 of 2,172 tries | Fixed for these: 0. It happened in Saskatoon too, 11 of 86 on one path. Of 12,024 harder tries over every deck, 19 still fell, 14 of them off ends that now have a railing. Backlog 46. Test |
+| Major | Broadway climbs onto the elevated railway, 51% on a route | Fixed: under 10%. The first repair left 14%, and a bump on Borinquen Place. Test |
 | Major | East Houston at the FDR, over 50% | Fixed. The critic took the high part for the error; the survey shows the dip was, cut down to the highway under the street. Test |
 | Major | Lafayette, 4th Avenue, Avenue B: the map lets bikes go against the cars and shows a lane; the city lists none that way | Said, not solved: the route tells you no lane is on record. Backlog 47 |
 | Major | 21 stop signs lost: at lights, or where only two streets meet | Backlog 47 |

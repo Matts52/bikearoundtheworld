@@ -1,4 +1,4 @@
-// Nobody falls off a bridge. A rider who steers into the railing, from every few metres of every bike path over a river, stays up there.
+// Railings hold. A rider who steers into the railing, from every few metres of every long bike path on a bridge, stays up there. Not the first 10 and last 20 m, nor the roadways.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Vec } from '../src/geo/coords.ts'

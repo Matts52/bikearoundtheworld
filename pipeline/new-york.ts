@@ -55,6 +55,8 @@ export async function newYork({ raw, taken, pt, toLonLat, inArea, osm }: Frame):
   // Where a highway dives under a street the survey has cut the street away, down to the highway. There the ground runs straight from one rim to the other.
   const sunk = new Grid<Line>(40)
   for (const o of osm) if (o.type === 'way' && o.geometry && /^(motorway|trunk)/.test(o.tags?.highway ?? '') && (o.tags!.tunnel ?? 'no') !== 'no') { const l = new Line(o.geometry.map((g) => pt([g.lon, g.lat]))), xs = l.pts.map((p) => p[0]), ys = l.pts.map((p) => p[1]); sunk.add(l, Math.min(...xs) - 14, Math.min(...ys) - 14, Math.max(...xs) + 14, Math.max(...ys) + 14) }
+  // The highway itself is under the ground there, and is left out: the game draws no tunnels.
+  for (const { tags: t } of osm) if (/^(motorway|trunk)/.test(t?.highway ?? '') && (t!.tunnel ?? 'no') !== 'no') delete t!.highway
   const surface = (x: number, y: number) => {
     const z = bare(x, y); let best = z
     for (const l of sunk.near(x, y, x, y)) {
@@ -115,10 +117,10 @@ export async function newYork({ raw, taken, pt, toLonLat, inArea, osm }: Frame):
         usedBike.add(row)
         const p = bikeRows[row].f.properties
         // Off the road, the second kind is what is on the road beside it.
-        const off = !onRoad(p), both = !off && p.ft_facilit === 'Protected' && p.tf_facilit === 'Protected'
-        // Both directions on one line, and this street goes one way for bikes too: the map draws that bikeway as a path of its own, which stays.
-        if (off || (both && edge.oneway && !edge.bikeBack && pathBeside(edge))) besideOnly.add(id)
-        if (!off && besideOnly.has(id) && both) continue
+        // Both directions on one line, and the map draws that bikeway as a path of its own, which stays: then it is not on the road as well.
+        const off = !onRoad(p), apart = !off && !edge.bikeBoth && p.ft_facilit === 'Protected' && p.tf_facilit === 'Protected' && pathBeside(edge)
+        if (off || apart) besideOnly.add(id)
+        if (apart) continue
         for (const [side, dir] of [[off ? p.ft2facilit : p.ft_facilit, way], [off ? p.tf2facilit : p.tf_facilit, -way]] as const) {
           if (!side) continue
           const type = FACILITY[side]

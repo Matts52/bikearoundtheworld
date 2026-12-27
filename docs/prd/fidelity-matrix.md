@@ -57,7 +57,7 @@ Checked by independent critics against a second record, not against photos: [cri
 | Ground and grade | USGS 1 m | partial: a few streets far too steep, up to 21%, where the survey misreads them |
 | Bridges | USGS laser survey, 2014 | partial: decks at their surveyed height; no towers or cables |
 | Travel lanes and directions | OpenStreetMap | partial: 74% of ways have a lane count; not checked |
-| Bikeways | City; side from OpenStreetMap | partial: side assumed on 224 m; lanes against the cars missing on a few streets |
+| Bikeways | City; side from OpenStreetMap | partial: side assumed on 7 km, and said to be; lanes against the cars missing on a few streets |
 | Speed limits | City | partial: 1% differ from the map |
 | Traffic signals | OpenStreetMap; timings assumed | partial: the city publishes no list |
 | Stop signs | City | partial: 255 street ends unknown; 21 signs known to be missing |

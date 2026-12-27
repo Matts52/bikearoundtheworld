@@ -27,8 +27,8 @@ function edgeOf(bike: PackBike | null, dir: 1 | -1, parked: boolean): Part[] {
 
 const LANE = new Set(['path', 'separated', 'buffered', 'lane'])
 /** Both directions beside one kerb, from the lanes outward. Everyone keeps right, so on the left side the riders nearest the cars go the way of the street, and on the right side against it. */
-function pairOf(f: PackBike, b: PackBike, side: 'left' | 'right', parked: boolean): Part[] {
-  const near = side === 'left' ? 1 : -1, lanes: Part[] = [['bike', WIDTH.both, near], ['bike', WIDTH.both, -near as 1 | -1]], park: Part[] = parked ? [['park', WIDTH.park, near]] : []
+function pairOf(f: PackBike, b: PackBike, side: 'left' | 'right', cars: 1 | -1, parked: boolean): Part[] {
+  const near = side === 'left' ? 1 : -1, lanes: Part[] = [['bike', WIDTH.both, near], ['bike', WIDTH.both, -near as 1 | -1]], park: Part[] = parked ? [['park', WIDTH.park, cars]] : []
   if (![f, b].some((x) => x.type === 'separated' || x.type === 'path')) return [...lanes, ...park]
   return [f, b].some((x) => x.parkingBarrier) && parked ? [...park, ['buffer', WIDTH.buffer, 0, 'parking'], ...lanes] : [['buffer', WIDTH.buffer, 0, 'posts'], ...lanes]
 }
@@ -50,7 +50,7 @@ export function sectionOf(e: PackEdge, f: PackBike | null, b: PackBike | null): 
     const bus = (n: number, dir: 1 | -1): Part[] => Array.from({ length: n }, () => ['bus', drive, dir])
     if (e.bikeBoth && f && b && LANE.has(f.type) && LANE.has(b.type) && (!e.oneway || e.bikeBack)) {
       const L = keepL && parkL, R = keepR && parkR, onLeft = e.bikeBoth === 'left'
-      return [...(onLeft ? pairOf(f, b, 'left', L) : edgeOf(null, -1, L)).reverse(), ...bus(e.busB, -1), ...lanes(e.back, -1), ...(e.mid ? [['turn', WIDTH.turn, 0] as Part] : []), ...lanes(e.fwd, 1), ...bus(e.busF, 1), ...(onLeft ? edgeOf(null, 1, R) : pairOf(f, b, 'right', R))]
+      return [...(onLeft ? pairOf(f, b, 'left', e.oneway ? 1 : -1, L) : edgeOf(null, -1, L)).reverse(), ...bus(e.busB, -1), ...lanes(e.back, -1), ...(e.mid ? [['turn', WIDTH.turn, 0] as Part] : []), ...lanes(e.fwd, 1), ...bus(e.busF, 1), ...(onLeft ? edgeOf(null, 1, R) : pairOf(f, b, 'right', 1, R))]
     }
     if (e.oneway) {
       const own = edgeOf(f, 1, e.bikeLeft ? keepL && parkL : keepR && parkR)

@@ -29,24 +29,24 @@ Towers and cables on the bridges, buildings that step back, tunnels, part-time c
 | Item | Result and evidence |
 |---|---|
 | N-1 | Done. Saskatoon is byte for byte what it was (`2f1638ffa0db`). San Francisco changed on five pieces of street, where the map draws both directions on one kerb and the game had split them: Transverse Drive, Lincoln Way, one unnamed link |
-| N-2 | Done. Tops at 42 to 49 m. `tests/manhattan-bridge.test.ts` rides one in traffic; `tests/railings.test.ts` steers into the railings from 2,172 places. In the build the critics saw, 209 of 2,172 fell |
+| N-2 | Done. Tops at 42 to 49 m. `tests/manhattan-bridge.test.ts` rides one in traffic; `tests/railings.test.ts` steers into the railings from 2,172 places and nobody falls; in the build the critics saw, 209 did |
 | N-3 | Done. Evidence, stress and route file name the source; 255 street ends unknown |
-| N-4 | Done: 4.8 s. The first build took 13.5 s |
-| N-5 | [Critique](../critiques/cycle-3-new-york.md): six blockers and two major faults that we treated as blockers, all fixed |
-| N-6 | Partly: 12 of the 20 places looked at |
+| N-4 | Done: 5.1 s on a busy machine. The first build took 13.5 s |
+| N-5 | [Critique](../critiques/cycle-3-new-york.md): six blockers and three major faults fixed, after two rounds |
+| N-6 | Partly: 15 places looked at, the rest not |
 
-**Speed** (`perf` scripts, before the critics' fixes; other work kept the machine busy, so compare within a line only):
+**Speed** (`perf` scripts; New York's column after the critics' first fixes; other work kept the machine busy, so compare within a line only):
 
 | | San Francisco, before | after | New York |
 |---|---|---|---|
-| First pedal, two runs | 5.5, 4.8 s | 4.7, 4.5 s | 4.8 s |
+| First pedal, two runs | 5.5, 4.8 s | 4.7, 4.5 s | 5.1 s |
 | Download at start | 6.6 MB | 6.6 MB | 4.4 MB |
-| Median frame, four scenes | 7.8 to 9.3 ms | 7.7 to 10 ms | 6.3 to 13.8 ms |
-| 99th percentile frame | | | 54 to 83 ms |
+| Median frame, four scenes | 7.8 to 9.3 ms | 7.7 to 10 ms | 5.6 to 10.4 ms |
+| 99th percentile frame | | | 13 to 32 ms |
 | Frames held for tiles | | | 0 |
 
 New York draws about 4.2 million triangles, more than San Francisco, and is the heaviest city.
 
 Measured on: Apple M1 Pro, Chrome, 2026-12-27.
-Not tested: a person riding it; frames on a quiet machine; frames again after the critics' fixes; any street against a dated photo of today.
+Not tested: a person riding it; frames on a quiet machine; San Francisco's speed after the critics' fixes; any street against a dated photo of today.
 Surprises: a survey reads as "the ground" whatever it likes. It kept a railway as Broadway, a truss as a path, and cut Houston Street down to the highway beneath it. Every one of those passed the first tests, which only asked whether streets agree where they meet.

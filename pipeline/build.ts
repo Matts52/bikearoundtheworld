@@ -211,7 +211,7 @@ let joined = 0
 {
   const at = nodes.map(() => new Set<PackEdge>())
   for (const edge of edges) { at[edge.a].add(edge); at[edge.b].add(edge) }
-  const turned = (o: PackEdge): PackEdge => ({ ...o, a: o.b, b: o.a, pts: o.pts.slice().reverse(), fwd: o.back, back: o.fwd, busF: o.busB, busB: o.busF, crossF: o.crossB, crossB: o.crossF, parkL: o.parkR, parkR: o.parkL })
+  const turned = (o: PackEdge): PackEdge => ({ ...o, a: o.b, b: o.a, pts: o.pts.slice().reverse(), fwd: o.back, back: o.fwd, busF: o.busB, busB: o.busF, crossF: o.crossB, crossB: o.crossF, parkL: o.parkR, parkR: o.parkL, ...(o.bikeBoth ? { bikeBoth: o.bikeBoth === 'left' ? 'right' : 'left' } : {}) })
   const size = (o: PackEdge) => new Line(o.pts).length
   const gone = new Set<PackEdge>()
   for (let again = true; again;) {
@@ -325,14 +325,14 @@ const unsided = new Set<PackEdge>()
 const data: PackCity = { bike: {}, speed: {}, signals: [], stops: [], crosswalks: [], bans: [], treeShapes: {}, species: [], dates: records.dates }
 if (records.sides) {
   // Which side of a one-way street the bikeway is on: where the map does not say, that of the nearest piece of the same street that does.
-  const at = nodes.map(() => [] as number[]), told = (e: PackEdge) => (e as { told?: true }).told, guess = new Map<PackEdge, boolean>()
+  const at = nodes.map(() => [] as number[]), told = (e: PackEdge) => (e as { told?: true }).told, guess = new Map<PackEdge, PackEdge>()
   edges.forEach((e, i) => { at[e.a].push(i); at[e.b].push(i) })
   for (const e of edges) if (e.kind === 'street' && e.oneway && e.name && !told(e)) {
-    const seen = new Set([e]), queue = [{ e, far: 0 }]; let best = Infinity
-    while (queue.length) { queue.sort((p, q) => p.far - q.far); const { e: x, far } = queue.shift()!; if (far > 400) break; if (told(x)) { best = far; guess.set(e, x.bikeLeft); break } for (const i of [...at[x.a], ...at[x.b]]) { const o = edges[i]; if (!seen.has(o) && o.oneway && o.kind === 'street' && o.name === e.name) { seen.add(o); queue.push({ e: o, far: far + new Line(o.pts).length }) } } }
-    if (best === Infinity) unsided.add(e)
+    const seen = new Set([e]), queue = [{ e, far: 0 }]; 
+    while (queue.length) { queue.sort((p, q) => p.far - q.far); const { e: x, far } = queue.shift()!; if (far > 400) break; if (told(x)) { guess.set(e, x); break } for (const i of [...at[x.a], ...at[x.b]]) { const o = edges[i]; if (!seen.has(o) && o.oneway && o.kind === 'street' && o.name === e.name) { seen.add(o); queue.push({ e: o, far: far + new Line(o.pts).length }) } } }
+    unsided.add(e)
   }
-  for (const [e, left] of guess) e.bikeLeft = left
+  for (const [e, x] of guess) { e.bikeLeft = x.bikeLeft; if (x.bikeBoth && e.bikeBack) e.bikeBoth = x.bikeBoth }
   for (const e of edges) delete (e as { told?: true }).told
 }
 records.fit(streets, data)

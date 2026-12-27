@@ -13,7 +13,7 @@ export function evidence(city: City, e: Edge, dir: Dir): Fact[] {
   const onMap = bikeways === 'map', litByMap = city.settings.signals === 'map'
   const n = e.src.busF + e.src.busB, bus = n ? `, ${n} for buses (taxis may use some)` : ''
   const against = e.src.oneway && dir === -1
-  out.push(bike ? { what: 'Bikeway, your way', value: BIKEWAY[bike.type] + (bike.barrier ? ` (${bike.barrier.replaceAll(';', ',')})` : '') + (bike.disputed ? '. Records disagree; the newest is shown' : '') + (city.data.sideUnsure?.includes(e.id) ? '. Which side of the street it is on is assumed' : ''), ...(onMap ? { how: 'mapped' as const, ...mapped } : { how: 'recorded' as const, source: records, date: bike.year ? `${bike.year}, record of ${bike.date}` : `record of ${bike.date}` }) }
+  out.push(bike ? { what: 'Bikeway, your way', value: BIKEWAY[bike.type] + (bike.barrier ? ` (${bike.barrier.replaceAll(';', ',')})` : '') + (bike.disputed ? '. Records disagree; the newest is shown' : '') + (city.data.sideUnsure?.includes(e.id) ? '. The map does not say which side of the street it is on: assumed' : ''), ...(onMap ? { how: 'mapped' as const, ...mapped } : { how: 'recorded' as const, source: records, date: bike.year ? `${bike.year}, record of ${bike.date}` : `record of ${bike.date}` }) }
     : onMap ? { what: 'Bikeway, your way', value: 'None on the map', how: 'mapped', ...mapped }
     : !e.src.name || e.src.cls === 'service' ? { what: 'Bikeway, your way', value: 'Not looked up: this street has no name to match', how: 'unknown', source: '', date: '' }
     : city.data.bikeUnsure?.includes(e.id) ? { what: 'Bikeway, your way', value: 'Not known: a city record runs along here, but its street name does not match', how: 'unknown', source: '', date: '' }

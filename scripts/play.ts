@@ -28,7 +28,7 @@ const PLACES: Record<string, [string, number, number, number][]> = {
   'new-york': [
     ['manhattan-bridge-path', -73.9921, 40.7101, 300], ['manhattan-bridge-foot', -73.9947, 40.7156, 0], ['brooklyn-bridge-path', -73.9975, 40.7066, 135], ['brooklyn-bridge-tower', -73.9990, 40.7078, 315], ['williamsburg-bridge-path', -73.9720, 40.7135, 340], ['under-manhattan-bridge', -73.9896, 40.7034, 150],
     ['chrystie-delancey', -73.9934, 40.7199, 240], ['1st-av-st-marks', -73.9845, 40.7272, 60], ['2nd-av-houston', -73.9907, 40.7235, 60], ['allen-delancey', -73.9900, 40.7186, 60], ['chinatown-mott-canal', -73.9983, 40.7167, 240], ['washington-square', -73.9973, 40.7308, 330],
-    ['tompkins-square', -73.9817, 40.7265, 200], ['dumbo-water-st', -73.9893, 40.7031, 200], ['kent-avenue', -73.9655, 40.7160, 60], ['bedford-grand', -73.9612, 40.7149, 60], ['navy-yard-flushing', -73.9750, 40.6980, 0], ['fdr-drive', -73.9760, 40.7135, 60], ['bqe-park-av', -73.9720, 40.6966, 0], ['park-row', -74.0010, 40.7130, 45],
+    ['tompkins-square', -73.9817, 40.7265, 200], ['dumbo-water-st', -73.9893, 40.7031, 200], ['kent-avenue', -73.96658, 40.71512, 55], ['chrystie-two-way', -73.99249, 40.72081, 65], ['bedford-grand', -73.9612, 40.7149, 60], ['navy-yard-flushing', -73.9750, 40.6980, 0], ['fdr-drive', -73.9760, 40.7135, 60], ['bqe-park-av', -73.9720, 40.6966, 0], ['park-row', -74.0010, 40.7130, 45],
   ],
 }
 /** Landmarks and shopping streets: where to stand, and which way to look. The camera is a few metres behind. */
