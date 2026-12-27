@@ -1,0 +1,36 @@
+# Feature requests
+
+What the player asked for, before it becomes work. A request says what is wanted and why, what stands in the way, and how we would know it is done. It is not a promise or a design.
+
+Written 2026-12-26, then revised against the first playable version (pull request 2, commit `50aed64`, pack `3813cb75085b`). Under "Today", measurements and pictures are from that build unless a file says otherwise.
+
+| ID | Request | Requirement | Size | Already in the backlog | Status |
+|---|---|---|---|---|---|
+| [FRQ-1](frq-1-saskatoon.md) | A map of Saskatoon | CITY-3 | Large | "A second city", last | requested |
+| [FRQ-2](frq-2-richer-san-francisco.md) | More direct routes, and a larger San Francisco | ROUTE-2, ROUTE-4, RIDE-1 | A: small. B: large | No | requested |
+| [FRQ-3](frq-3-traffic-and-people-toggles.md) | Turn traffic and pedestrians on and off | LIFE-1 | A: small. B: large | B only: "People on foot", second | requested |
+| [FRQ-4](frq-4-places-and-landmarks.md) | Places and landmarks | CITY-1, EXPL-1 | Medium | Partly: "Exploration rewards" | requested |
+| [FRQ-5](frq-5-better-graphics.md) | Better graphics | CITY-1 | Large, in slices | Partly: "Playtest leftovers" | requested |
+| [FRQ-6](frq-6-better-menus.md) | A better menu experience | RIDE-2 | Medium | Partly: map legend and narrow screens | requested |
+
+Sizes are guesses. Requirements are in [the product PRD](../prd/01-product.md).
+
+## Suggested order
+
+A suggestion for the `game-director` agent; the [backlog](../backlog.md) has not been changed.
+
+| When | What | Why |
+|---|---|---|
+| Next cycle | FRQ-2 part A, FRQ-3 part A, FRQ-5 slice 1 | Small, and the player meets them in the first minutes |
+| Next cycle, if it fits | FRQ-4 steps 1 and 2 | Naming a destination makes the better routes easy to ask for |
+| After that | FRQ-3 part B, FRQ-6 | People on foot are a P0 gap that the [final gate](../critiques/cycle-1.md) also named. Menus come once there are places and switches to put in them |
+| Alongside | Other FRQ-5 slices | Each ships alone |
+| Later | FRQ-2 part B, then FRQ-1 | Both need the game to handle more than one small area. Doing the larger area first tests that in a city we already know |
+
+The gate also said what comes before any release to others: a person judging ten minutes of riding, and the safety, code and fidelity critics looking at the final build. No request here replaces that.
+
+## Life of a request
+
+`requested` > `accepted` (in the backlog) > `in cycle N` > `done`, or `declined` with the reason. The `game-director` agent decides, and asks the player when unsure.
+
+To add one: copy the headings of an existing file, take the next number and add a row above. Numbers are never reused.
