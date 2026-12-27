@@ -84,7 +84,7 @@ export async function build(AREA: Area, city: (frame: Frame) => Promise<Records>
   // Cut before anything else sees them: a street under the ground has no height here, and meets nothing between its mouths.
   const under = allWays.filter((o) => records.noTunnels && (o.kind !== 'path' || records.noTunnels === 'paths too') && inTunnel(o.tags)), ways = allWays.filter((o) => !under.includes(o))
   const uses = new Map<number, number>()
-  for (const way of ways) way.nodes!.forEach((id, i) => uses.set(id, (uses.get(id) ?? 0) + (i === 0 || i === way.nodes!.length - 1 ? 2 : 1)))
+  for (const way of ways) way.nodes!.forEach((id, i) => uses.set(id, (uses.get(id) ?? 0) + (i === 0 || i === way.nodes!.length - 1 || records.cuts?.has(id) ? 2 : 1)))
   const nodes: Vec[] = [], nodeId = new Map<number, number>()
   const node = (id: number, p: Vec) => { if (!nodeId.has(id)) { nodeId.set(id, nodes.length); nodes.push(p) } return nodeId.get(id)! }
   const num = (v?: string) => { const x = parseInt(v ?? '', 10); return Number.isFinite(x) ? x : null }
@@ -120,7 +120,7 @@ export async function build(AREA: Area, city: (frame: Frame) => Promise<Records>
       bikeBack: bikes ? bikes.back : oneway && (t['oneway:bicycle'] === 'no' || /^opposite/.test(t.cycleway ?? t['cycleway:left'] ?? '')),
       bikeOk: way.kind !== 'freeway' && t.bicycle !== 'no' && (way.kind !== 'busway' || ['yes', 'designated'].includes(t.bicycle)),
       bikeLeft: bikes ? bikes.left : oneway && ['track', 'lane', 'separate'].includes(t['cycleway:left']) && !['track', 'lane', 'separate'].includes(t['cycleway:right']) && t['oneway:bicycle'] !== 'no', ...(bikes?.together ? { bikeTogether: true as const } : {}),
-      parkL: parking(t, turned ? 'right' : 'left'), parkR: parking(t, turned ? 'left' : 'right'), bridge: t.bridge !== undefined && t.bridge !== 'no', ...(LOOSE.has(t.surface) ? { loose: true as const } : {}), ...(records.stone && STONE.has(t.surface) ? { stone: true as const } : {}), ...(records.shared && way.kind === 'path' && t.segregated !== 'yes' && (t.segregated === 'no' || ['yes', 'designated'].includes(t.foot)) ? { shared: true as const } : {}),
+      parkL: parking(t, turned ? 'right' : 'left'), parkR: parking(t, turned ? 'left' : 'right'), bridge: t.bridge !== undefined && t.bridge !== 'no', ...(LOOSE.has(t.surface) ? { loose: true as const } : {}), ...(records.stone && STONE.has(t.surface) ? { stone: true as const } : {}), ...(records.crosses && way.kind === 'path' && t.cycleway === 'crossing' ? { crosses: true as const } : {}), ...(records.turned?.has(way.id) ? { turned: records.turned.get(way.id)! } : {}), ...(records.shared && way.kind === 'path' && t.segregated !== 'yes' && (t.segregated === 'no' || ['yes', 'designated'].includes(t.foot)) ? { shared: true as const } : {}),
     }
     // Is the lane beside the bikeway a turn lane? Bus and bike lanes at that edge are skipped.
     const across = (side: 'forward' | 'backward' | '', left: boolean) => {
@@ -200,13 +200,13 @@ export async function build(AREA: Area, city: (frame: Frame) => Promise<Records>
     for (const edge of edges) { at[edge.a].add(edge); at[edge.b].add(edge) }
     const turned = (o: PackEdge): PackEdge => ({ ...o, a: o.b, b: o.a, pts: o.pts.slice().reverse(), fwd: o.back, back: o.fwd, busF: o.busB, busB: o.busF, crossF: o.crossB, crossB: o.crossF, parkL: o.parkR, parkR: o.parkL })
     const size = (o: PackEdge) => new Line(o.pts).length
-    const gone = new Set<PackEdge>()
+    const gone = new Set<PackEdge>(), held = new Set([...records.cuts ?? []].map((k) => nodeId.get(k)))
     for (let again = true; again;) {
       again = false
       for (let n = 0; n < nodes.length; n++) {
-        if (at[n].size !== 2) continue
+        if (at[n].size !== 2 || held.has(n)) continue
         let [p, q] = [...at[n]]
-        if (p.a === p.b || q.a === q.b || p.kind !== q.kind || p.kind === 'freeway' || p.name !== q.name || p.oneway !== q.oneway || p.bridge !== q.bridge || p.loose !== q.loose || p.stone !== q.stone || p.shared !== q.shared || p.bikeOk !== q.bikeOk) continue
+        if (p.a === p.b || q.a === q.b || p.kind !== q.kind || p.kind === 'freeway' || p.name !== q.name || p.oneway !== q.oneway || p.bridge !== q.bridge || p.loose !== q.loose || p.stone !== q.stone || p.shared !== q.shared || p.crosses !== q.crosses || p.turned !== q.turned || p.bikeOk !== q.bikeOk) continue
         const [p0, q0] = [p, q]
         if (p.oneway) { if (p.b !== n) [p, q] = [q, p]; if (p.b !== n || q.a !== n) continue } else { if (p.b !== n) p = turned(p); if (q.a !== n) q = turned(q) }
         if (p.a === q.b || (records.tell && records.tell(p) !== records.tell(q))) continue // would close a loop, or lose a bikeway
@@ -405,6 +405,8 @@ export async function build(AREA: Area, city: (frame: Frame) => Promise<Records>
   report['map pieces joined'] = joined
   report['edges'] = count(edges, (x) => x.kind)
   if (records.stone) report['stone paving, km'] = km(edges.filter((x) => x.stone).map((edge) => ({ edge })))
+  if (records.crosses) report['pieces of path that cross a road'] = edges.filter((x) => x.crosses).length
+  if (records.turned) report['one-way on the map, driven the other way once'] = Object.fromEntries(edges.flatMap((x, id) => (x.turned ? [[`edge ${id}, way ${x.way}`, x.turned]] : [])))
   if (records.shared) report['paths the map says are shared with people on foot, km'] = km(edges.filter((x) => x.shared).map((edge) => ({ edge })))
   if (records.noTunnels) report['streets in a tunnel, left out, metres'] = under.reduce((sum, o) => { const m = Math.round(within(o.geometry!.map((g) => pt([g.lon, g.lat])), inArea).reduce((s, l) => s + new Line(l).length, 0)), name = o.tags.name ?? `no name, ${o.kind === 'path' ? `${o.tags.highway} ` : ''}way ${o.id}`; if (m) sum[name] = (sum[name] ?? 0) + m; return sum }, {} as Record<string, number>)
   if (records.grades) { const ridden = edges.map((edge, id) => ({ edge, id })).filter(({ edge }) => edge.kind !== 'freeway'); report['grade, km'] = { 'an estimate': km(ridden.filter(({ id }) => data.grades?.[id] !== undefined)), 'not known': km(ridden.filter(({ id }) => data.grades?.[id] === undefined)) } }

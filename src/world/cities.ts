@@ -123,11 +123,11 @@ export const CITIES: CitySettings[] = [
     tagline: 'Ride the real streets of Baku, as far as the map knows them. Find your own lower-stress way to the Caspian.',
     // Articles 1 (points 16 and 36) and 46. The room for doors is ASSUMED: the law gives none.
     sidewalk: 'In Baku the law gives no permission to ride on the sidewalk. Pushing the bike, you count as a person on foot.', doors: 'about a metre and a half',
-    // The cycleway beside Bülbül Avenue, the seafront below the Maiden Tower, the cycleway beside Əziz Əliyev Street. Not from the station itself: docs/design/baku-safety-ruling.md.
-    ride: { name: 'The sea and the Old City', button: 'Ride to the Old City', detail: (l) => `28 May Street, the seafront and the Old City, ${l}`, stops: [[49.84337, 40.37502], [49.84331, 40.36931], [49.83491, 40.36915]] },
+    // The seafront from near Azadlıq Avenue, over Neftçilər Avenue at the lights, and the painted bikeway of Əziz Əliyev Street, which is closed to cars, to the Old City wall. Not from the station: that way has Bülbül Avenue, which is Busy. docs/design/baku-safety-ruling.md, Amendment 3.
+    ride: { name: 'The sea and the Old City', button: 'Ride to the Old City', detail: (l) => `The seafront from near Azadlıq Avenue to the Old City wall, ${l}`, stops: [[49.85062, 40.37161], [49.84331, 40.36931], [49.83491, 40.36915]] },
     scene: [[49.8417, 40.36877], [49.83491, 40.36915]], fogBank: false,
     wander: { at: [49.84331, 40.36931], look: -149, detail: 'Start by the Caspian, go anywhere, find places' },
-    start: 'where 28 May Street meets Bülbül Avenue', covers: 'the centre, from 28 May station to the Old City and the Flame Towers', crossing: 'nizami azerbaycan',
+    start: 'on the seafront, near Azadlıq Avenue', covers: 'the centre, from 28 May station to the Old City and the Flame Towers', crossing: 'nizami azerbaycan',
   },
 ]
 /** The cities to offer: all but the hidden ones, and the one that is open. */

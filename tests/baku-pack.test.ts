@@ -97,9 +97,16 @@ it('no bikeway is there twice: where a cycleway runs beside a street on the side
   assert.ok(side(771232864).length + side(177431273).length > 0)
   // What parts a cycleway from the cars: a track where the street's tag says so; else nobody knows, and the pack says why. Never "away from traffic" by silence.
   const beside = g.edges.filter((e) => e.src.kind === 'path' && data.bike[e.id]), of = (way: number) => beside.filter((e) => e.src.way === way).map((e) => [e.bikeF!.type, e.bikeF!.disputed, !!e.bikeF!.unsaid])
-  assert.ok(beside.every((e) => e.src.cls === 'cycleway' && (e.bikeF!.type === 'separated' ? !e.bikeF!.disputed : e.bikeF!.type === 'lane' && e.bikeF!.disputed)))
+  assert.ok(beside.every((e) => e.src.cls === 'cycleway' && (e.bikeF!.type === 'separated' ? !e.bikeF!.disputed : e.bikeF!.type === 'lane' && e.bikeF!.disputed === !e.bikeF!.carfree)))
   assert.deepEqual(of(1445985030), [['lane', true, false]], 'beside Bülbül Avenue: painted by its tag, a line of its own'); assert.deepEqual(of(1445985043), [['separated', false, false]], 'beside Azərbaycan Avenue'); assert.deepEqual(of(1320032636), [['lane', true, true]], 'beside Parlament Avenue nothing is said')
   for (const e of beside) if (e.bikeF!.disputed) assert.ok(streetStress(g, e, 1).level > 1, `way ${e.src.way}`)
+  // Beside a street the map closes to cars, paint parts the rider from nobody: Əziz Əliyev Street.
+  // Its bikeway goes on beside two service roads the map leaves open to cars, and is cut where the closed street begins.
+  const aziz = g.edges.filter((e) => [1447551306, 1447551307, 1447551308].includes(e.src.way)), long = (free: boolean) => aziz.filter((e) => !!e.bikeF!.carfree === free).reduce((n, e) => n + e.line.length, 0)
+  assert.ok(Math.abs(long(true) - 290) < 25, `${long(true)}`); assert.ok(Math.abs(long(false) - 175) < 25, `${long(false)}`); for (const e of aziz) if (e.bikeF!.carfree) assert.equal(streetStress(g, e, 1).level, 1, `way ${e.src.way}`)
+})
+it('from the station one can still plan a way to the Old City', () => {
+  const city = baku.load(), at = projection(city.info.origin).toLocal; assert.ok(new Router(city).find([city.streets.places.find((p) => p.name === '28 May')!.door!, at(49.83491, 40.36915)], 'calm'))
 })
 it('a street through a building has a way cut for it, and piers are land', () => {
   const { buildings } = baku.everything(), { ground, info } = baku.load(), at = projection(info.origin).toLocal
@@ -133,10 +140,11 @@ it('names keep their own letters, with the English beside them, and the Old City
   // The map draws its squares for walking without a name: the one square with a name is a place.
   assert.ok(find('azadliq meydani').includes('Azadlıq Meydanı')); assert.ok(streets.walks.some((w) => w.shape === 'square') && streets.walks.some((w) => w.shape === 'street' && w.name) && streets.walks.some((w) => w.bikes === 'unsaid'))
 })
-it('the first ride is about 1.8 km on joined cycleways, with none of it Hard, over Neftçilər at the signals', () => {
-  const city = baku.load(), { graph: g } = city, at = projection(city.info.origin).toLocal, ride = new Router(city).find(city.settings.ride.stops.map((p) => at(...p)), 'calm')!
-  assert.ok(ride.length > 1700 && ride.length < 1900, `${ride.length}`); assert.equal(ride.byLevel[4], 0); assert.equal(ride.missing.open, 0)
-  for (const { edge, dir, s0, s1 } of ride.runs) if (Math.abs(s1 - s0) > 5) { const e = g.edges[edge]; assert.equal(e.src.cls, 'cycleway'); assert.ok(streetStress(g, e, dir).level < 4) }
+it('the first ride is about 1.7 km on joined cycleways, Calm but for its last 170 m, the same way however it is asked for, over Neftçilər at the signals', () => {
+  const city = baku.load(), { graph: g } = city, at = projection(city.info.origin).toLocal, router = new Router(city), stops = city.settings.ride.stops.map((p) => at(...p)), ride = router.find(stops, 'calm')!
+  assert.ok(ride.length > 1600 && ride.length < 1750, `${ride.length}`); assert.ok(ride.byLevel[1] > 1450 && ride.byLevel[3] < 200 && ride.byLevel[2] + ride.byLevel[4] < 1, JSON.stringify(ride.byLevel)); assert.equal(ride.missing.open, 0)
+  for (const mode of ['direct', 'shortest'] as const) assert.deepEqual(router.find(stops, mode)!.runs.map((r) => r.edge), ride.runs.map((r) => r.edge), mode)
+  for (const { edge, s0, s1 } of ride.runs) if (Math.abs(s1 - s0) > 5) assert.equal(g.edges[edge].src.cls, 'cycleway')
   const over = ride.runs.flatMap(({ edge, dir }) => { const own = g.approachOf(edge, dir), j = own && g.junctions[own.junction]; return j && j.approaches.some((a) => g.edges[a.edge].src.name === 'Neftçilər prospekti') ? [j] : [] })
   assert.ok(over.length && over.every((j) => j.signal))
   // One line, without a jump.
@@ -146,6 +154,14 @@ it('a grade is given with how far it can be out, or not at all: never on a bridg
   const { graph, data } = baku.load(), ridden = graph.edges.filter((e) => e.src.kind !== 'freeway'), bands = Object.entries(data.grades!), km = (l: typeof ridden) => l.reduce((n, e) => n + e.line.length, 0)
   assert.ok(bands.every(([, v]) => v >= 0.008 && v <= 0.05)); for (const e of ridden) if (e.src.bridge) assert.equal(data.grades![e.id], undefined, `way ${e.src.way}`)
   const lost = km(ridden.filter((e) => data.grades![e.id] === undefined)) / km(ridden); assert.ok(lost > 0.01 && lost < 0.15, `${lost}`)
+})
+it('a path that crosses a road says so, and a doubted one-way keeps its direction and carries the year of the doubt', () => {
+  const { graph } = baku.load(), doubted = new Set<number>()
+  for (const e of graph.edges) {
+    assert.equal(!!e.src.crosses, e.src.kind === 'path' && said(e.src.way).cycleway === 'crossing', `way ${e.src.way}`)
+    if (e.src.turned) { assert.equal(e.src.turned, 2019); assert.ok(e.src.oneway); doubted.add(e.src.way) }
+  }
+  assert.deepEqual([...doubted].sort((a, b) => a - b), [399167862, 439575238, 493137435, 1574938348])
 })
 test('the pack names its sources and its licences', { skip: baku.skip }, () => {
   const { info } = baku.load(), text = readFileSync(new URL('../data/packs/baku/LICENCE.txt', import.meta.url), 'utf8')

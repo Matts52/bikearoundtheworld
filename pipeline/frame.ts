@@ -40,6 +40,12 @@ export interface Records {
   stone?: true
   /** Mark the paths where the map says that people on foot use them too. Silence is not marked. */
   shared?: true
+  /** Mark pieces of path the map says cross a road. */
+  crosses?: true
+  /** One-way ways somebody was recorded driving the other way, with the year. */
+  turned?: ReadonlyMap<number, number>
+  /** Nodes of the map where a way is cut and stays cut, because what we say of it changes there. */
+  cuts?: ReadonlySet<number>
   /** The sea inside a mapped shore, in rings, and how high it stands where a source says. */
   sea?: { rings: Vec[][]; level?: PackInfo['sea'] }
   /** Other names, by the map's own name. Those of no street or way on foot here are left out. */

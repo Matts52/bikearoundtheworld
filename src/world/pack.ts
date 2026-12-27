@@ -54,6 +54,10 @@ export interface PackEdge {
   stone?: true
   /** A path the map says people on foot share (foot=yes or designated, or segregated=no). Absent: the map does not say. */
   shared?: true
+  /** A piece of path that crosses a road (cycleway=crossing). Absent: the map does not say. */
+  crosses?: true
+  /** One-way by the map, but a recorded drive of this year seems to have gone the other way: the street may have been turned round, or the positions may be off. */
+  turned?: number
   /** The lane next to the bikeway's side is only for turning that way at the end of the street, a to b and b to a: turning cars cross or share the bikeway. */
   crossF: boolean; crossB: boolean
 }
@@ -91,8 +95,8 @@ export interface PackStreets {
   landmarks?: Landmark[]
   places: Place[]
 }
-/** `disputed`: the records contradict each other. With `unsaid` nothing contradicts: the map draws a path beside the cars and does not say what parts the two. */
-export interface PackBike { type: Bikeway; parkingBarrier: boolean; barrier: string; year: number; disputed: boolean; unsaid?: true; date: string }
+/** `disputed`: the records contradict each other. With `unsaid` nothing contradicts: the map draws a path beside the cars and does not say what parts the two. `carfree`: painted on a street the map closes to cars, so there is nobody to part it from. */
+export interface PackBike { type: Bikeway; parkingBarrier: boolean; barrier: string; year: number; disputed: boolean; unsaid?: true; carfree?: true; date: string }
 /** From the city's open data and joined to streets by edge number. */
 export interface PackCity {
   bike: Record<number, { f: PackBike | null; b: PackBike | null }>

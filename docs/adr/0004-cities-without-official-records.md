@@ -39,6 +39,9 @@ All new fields are optional, and **the version stays 7**. A version bump would c
 | `bikeInferred` | `city.json` | No bikeway with an unknown direction is listed |
 | `edges[].stone` | `streets.json` | Not stone blocks, or the map does not say |
 | `edges[].shared` | `streets.json` | The map does not say that people on foot share the path |
+| `edges[].crosses` | `streets.json` | The map does not say that this piece of path crosses a road |
+| `bike[].f/b.unsaid`, `.carfree` | `city.json` | Nothing special about what parts a path from the cars |
+| `edges[].turned` | `streets.json` | No recorded drive speaks against the one-way direction |
 | `edges[].bikeTogether` | `streets.json` | Bikeways of a one-way street lie one on each side |
 | `grades` | `city.json` | Measured where the ground is a survey, else not known |
 | `sea` (level, source, date) | `pack.json` | Level not known |

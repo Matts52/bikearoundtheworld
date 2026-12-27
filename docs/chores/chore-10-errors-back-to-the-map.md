@@ -17,7 +17,7 @@ Seen so far, not errors until checked: one street named in Cyrillic; 321 crossin
 
 ## The list
 
-Nothing here is sent, and none of it is in the pack. Photos and their dates: `artifacts/photos/INDEX.md`, 2026-12-27, which is not in git.
+Nothing here is sent. In the pack: the four one-way ways carry `turned: 2019` and keep the map's direction, and the cycleways of the last row are marked as disputed. The barriers are not in it. Photos and their dates: `artifacts/photos/INDEX.md`, 2026-12-27, which is not in git.
 
 | Place | The map says | The evidence shows | Before anything is sent |
 |---|---|---|---|
