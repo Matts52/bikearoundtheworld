@@ -20,6 +20,8 @@ export interface Spot {
   /** Is this ground in the middle of a junction, between the short links that cross it? It counts as road. */
   open: boolean
   median: boolean
+  /** Metres to a wall that the sidewalk runs up to, or Infinity. */
+  wall: number
   /** The street this belongs to, and the one it meets at a corner. */
   a: Seen | null; b: Seen | null
 }
@@ -121,7 +123,7 @@ export class Pavement {
   /** What is at a place. With `behind` off it leaves out the back of the sidewalk, which takes longer to find. */
   at(x: number, y: number, behind = true): Spot {
     const near = this.near(x, y), sides: Side[] = [], seen: Seen[] = []
-    let road = Infinity, walk = Infinity, median = false, link = false, best = Infinity
+    let road = Infinity, walk = Infinity, median = false, wall = Infinity, link = false, best = Infinity
     for (const e of near.edges) {
       // The nearest place on the line, without making objects for every piece.
       const { pts, at } = e.line
@@ -137,8 +139,9 @@ export class Pavement {
       if (within && out < SLAB.curve) sides.push({ out, gx: -uy * side, gy: ux * side, curve: clamp(own, 1, SLAB.curve) })
       if (!behind || (e.inner && !within)) continue
       if (e.inner && out < own) link = true
-      const w = out - (within ? this.back(e, side, Math.round(clamp(s, 0, e.line.length))) : own)
+      const i = Math.round(clamp(s, 0, e.line.length)), w = out - (within ? this.back(e, side, i) : own)
       walk = Math.min(walk, w)
+      if (within && w < 0 && (this.backs.get(e.id * 2 + (side > 0 ? 1 : 0))?.[i] ?? 0) > 0) wall = Math.min(wall, Math.max(0, -w - 0.15))
       if (w < 0.8) { seen.push({ s, out, side, ux, uy }); if (out < best) { best = out; median = this.isMedian(e, side) } }
     }
     for (const [a, b] of near.tracks) road = Math.min(road, toSegment(x, y, a, b) - TRACK)
@@ -151,7 +154,7 @@ export class Pavement {
     }
     seen.sort((p, q) => p.out - q.out)
     const a = seen[0] ?? null, b = seen.find((o) => Math.abs(o.ux * a!.ux + o.uy * a!.uy) < 0.8) ?? null
-    return { road, walk, cut: plain > 0 && road <= 0, open: link && walk > 0, median, a, b }
+    return { road, walk, cut: plain > 0 && road <= 0, open: link && walk > 0, median, wall, a, b }
   }
   /** How high the slab stands at a place that is on it, `road` metres from the kerb. */
   rise(x: number, y: number, road: number) {

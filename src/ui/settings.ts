@@ -1,4 +1,4 @@
-import { type Amount, AMOUNTS, DEFAULTS, type Life, LIFE, type Settings } from '../app/save.ts'
+import { type Amount, AMOUNTS, DEFAULTS, type Life, LIFE, LIGHTS, type Settings } from '../app/save.ts'
 import { h } from './dom.ts'
 import type { Screens } from './shell.ts'
 import { choice, onOff, slider } from './widgets.ts'
@@ -15,12 +15,11 @@ export function settings(s: Screens) {
   first.dataset.first = ''
   // Dragging tells the street at once, and the save when the hand lets go.
   const live = (k: 'fov' | 'volume') => (x: number) => { v[k] = x }
-  const sharp = ([1, 0.75, 0.5] as const).reduce<number>((a, b) => (Math.abs(b - v.sharpness) < Math.abs(a - v.sharpness) ? b : a), 1)
   shell.panel('settings', 'Settings', [first,
     group('Traffic and people', ...life(s), h('p.small', {}, 'How many there are is assumed, not counted. Stress levels always describe the real street and do not change with this.')),
     group('Comfort', onOff('calm', 'Reduced motion', v.calm, set('calm')), onOff('bigText', 'Larger text', v.bigText, set('bigText'))),
     group('Picture', choice('camera', 'Camera', [['behind', 'Behind'], ['near', 'Close'], ['eyes', 'Rider\'s eyes']], v.camera, (x) => { set('camera')(x); game.view.cut() }), slider('fov', 'Field of view', [50, 85, 1], v.fov, (x) => `${x}°`, live('fov'), () => game.store.write()),
-      choice('sharpness', 'Detail', [[1, 'Sharp'], [0.75, 'Balanced'], [0.5, 'Fast']], sharp, set('sharpness')), onOff('labels', 'Names of landmarks ahead', v.labels, (x) => { set('labels')(x); game.label() }), onOff('shadows', 'Shadows', v.shadows, set('shadows'))),
+      choice('light', 'Light', LIGHTS, v.light, set('light')), choice('quality', 'Detail', [['auto', 'Automatic'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], v.quality, set('quality'), `Automatic picks for this machine: ${game.picked} at the moment. Low is the fastest.`), onOff('labels', 'Names of landmarks ahead', v.labels, (x) => { set('labels')(x); game.label() })),
     group('Sound', slider('volume', 'Volume', [0, 1, 0.05], v.volume, (x) => (x ? `${Math.round(x * 100)}%` : 'Off'), live('volume'), () => { game.store.write(); game.sound.start(); game.sound.muted = false; game.sound.volume = v.volume; if (v.volume) game.sound.pin() }))],
   [shell.button('Done', () => s.main(), 'main'), shell.button('Reset settings', () => { const { keys } = v; Object.assign(v, DEFAULTS, { kinds: [...DEFAULTS.kinds], keys }); for (const k of Object.keys(LIFE) as Life[]) game.setLife(k, v[k]); s.refresh(); settings(s) })], true)
   game.choosing = true; shell.onLeave = () => { game.choosing = false; game.store.write() }

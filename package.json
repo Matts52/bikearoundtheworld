@@ -15,6 +15,7 @@
     "data:get": "node --use-bundled-ca pipeline/download.ts",
     "data:build": "node pipeline/build.ts",
     "play:shots": "node scripts/play.ts",
+    "perf": "node scripts/perf.ts",
     "play:menus": "node scripts/menus.ts",
     "check": "node scripts/check.mjs",
     "types": "tsc --noEmit",
@@ -32,6 +33,7 @@
     "@types/node": "26.6.12",
     "@types/three": "0.188.0",
     "geotiff": "3.0.5",
+    "laz-perf": "0.0.7",
     "playwright-core": "1.66.1",
     "typescript": "7.1.2",
     "vite": "8.4.6"

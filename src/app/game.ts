@@ -4,6 +4,7 @@ import { projection, type Vec } from '../geo/coords.ts'
 import { angleDiff, clamp, dist, Line } from '../geo/polyline.ts'
 import type { Look, Marker } from '../render/view.ts'
 import { View } from '../render/view.ts'
+import { firstPick, type Quality, Tuner } from '../render/presets.ts'
 import { EDGE, type Mode, type Route, Router, type Watch } from '../route/router.ts'
 import { Search } from '../route/search.ts'
 import type { Stress } from '../route/stress.ts'
@@ -109,7 +110,13 @@ export class Game {
   }
   async show(canvas: HTMLCanvasElement, webgl: boolean, tell: (part: number, what: string) => Promise<void>) {
     this.view = new View(this.city, canvas, webgl); await this.view.open(this.solid, tell)
+    this.tuner = new Tuner(firstPick({ webgpu: this.view.backend === 'WebGPU', cores: navigator.hardwareConcurrency || 4, software: this.view.software }))
   }
+  private tuner = new Tuner('high')
+  /** How much is drawn: the player's choice, or the game's pick for this machine. */
+  get quality(): Quality { return this.settings.quality === 'auto' ? this.picked : this.settings.quality }
+  /** What Automatic picks on this machine, whether or not it is chosen. */
+  get picked(): Quality { return this.tuner.level }
   get settings() { return this.store.data.settings }
   local(at: [number, number]): Vec { return this.geo.toLocal(at[0], at[1]) }
   world(p: Vec): [number, number] { const [lon, lat] = this.geo.toLonLat(p[0], p[1]); return [Number(lon.toFixed(6)), Number(lat.toFixed(6))] }
@@ -214,6 +221,8 @@ export class Game {
   // ---------- Every frame
   frame(now: number) {
     const dt = Math.min(0.1, (now - this.last) / 1000 || STEP)
+    // The pick is only made easier behind the title screen, where a change of picture surprises nobody.
+    if (this.state === 'title' && this.settings.quality === 'auto') this.tuner.add(now - this.last)
     this.last = now
     this.controls.poll()
     const live = this.state === 'riding' || this.state === 'title'
@@ -224,7 +233,7 @@ export class Game {
       if (this.auto && this.pilot?.done) void this.begin(this.route!, '', true)
     }
     else if (this.state === 'paused') this.traffic.fade(dt, this.bike) // turned down on the pause screen: seen at once
-    const s = this.settings, look: Look = { camera: this.auto && this.state === 'title' && !this.choosing ? 'behind' : s.camera, back: this.controls.look(), fov: s.fov, calm: s.calm, motor: s.bike === 'electric', shadows: s.shadows, sharpness: s.sharpness }
+    const s = this.settings, look: Look = { camera: this.auto && this.state === 'title' && !this.choosing ? 'behind' : s.camera, back: this.controls.look(), fov: s.fov, calm: s.calm, motor: s.bike === 'electric', quality: this.quality, air: s.light }
     const next = this.route && this.guide && !this.auto ? this.route.steps.find((x) => x.at > this.guide!.s + 3 && x.turn !== 'on' && x.turn !== 'start') : null
     // The world moves in whole steps; the picture shows the moment in between, so motion is smooth at any screen rate.
     const b = this.bike, ahead = live && !this.hud.waiting ? this.bank : 0, shown: Bike = { ...b, p: [b.p[0] + Math.cos(b.heading) * b.v * ahead, b.p[1] + Math.sin(b.heading) * b.v * ahead], heading: b.heading + b.yaw * ahead, odometer: b.odometer + Math.abs(b.v) * ahead }

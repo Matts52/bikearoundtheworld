@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu'
 import { abs, attribute, float, floor, fract, fwidth, max, mix, positionView, sin, smoothstep, vec2, vec3, vec4 } from 'three/tsl'
 import type { Vec } from '../geo/coords.ts'
 import type { City } from '../world/city.ts'
+import { air } from './air.ts'
 import { clip, type Pavement, pavementOf, type Seen, SLAB, type Spot } from '../world/pavement.ts'
 
 export const STONE = { slab: '#a5a196', top: '#b5b0a4', face: '#86837c', median: '#9a968c', pad: '#c79a2b', soil: '#5f5142', rim: '#8f8b82' }
@@ -20,12 +21,15 @@ function stone() {
     const v = vec2(uv.x, uv.y.sub(SLAB.kerb)), cell = v.div(SQUARE), blur = fwidth(v), off = abs(fract(cell.add(0.5)).sub(0.5)).mul(SQUARE), id = floor(cell)
     return vec2(max(joint(off.x, blur.x), joint(off.y, blur.y)), fract(sin(id.x.mul(12.99).add(id.y.mul(78.23))).mul(4375.5)).sub(0.5).mul(0.06))
   }
-  const one = grid(a), two = grid(b), gap = a.y.sub(b.y), own = gap.lessThan(0), seam = joint(abs(gap).mul(0.7), fwidth(gap).mul(0.7))
-  const line = max(own.select(one.x, two.x), seam), tone = own.select(one.y, two.y), scored = max(look.y, 0), edge = smoothstep(float(0), max(fwidth(look.x), 0.005), look.x.sub(SLAB.kerb))
+  const one = grid(a), two = grid(b), gap = a.y.sub(b.y), first = gap.lessThan(0), seam = joint(abs(gap).mul(0.7), fwidth(gap).mul(0.7))
+  const line = max(first.select(one.x, two.x), seam), tone = first.select(one.y, two.y), scored = max(look.y, 0), edge = smoothstep(float(0), max(fwidth(look.x), 0.005), look.x.sub(SLAB.kerb))
   const squares = tint.mul(float(1).add(tone.sub(line.mul(0.11)).mul(fade).mul(scored).mul(edge)))
   const bumps = float(1).sub(smoothstep(0.02, 0.035, fract(a.div(0.06)).sub(0.5).length().mul(0.06))).mul(0.16).mul(float(1).sub(smoothstep(6, 12, away))).mul(max(look.y.negate(), 0))
   const top = vec3(...(TINT.top as [number, number, number]))
-  m.colorNode = vec4(mix(top, squares, edge).mul(float(1).add(bumps)), 1)
+  const own = mix(top, squares, edge).mul(float(1).add(bumps))
+  m.colorNode = vec4(own, 1)
+  // At dusk the painted ground throws a little light back (land.ts). So must this, or the two would part.
+  m.emissiveNode = own.mul(own.r).mul(air.night).mul(0.42)
   return m
 }
 interface Build { pos: number[]; nor: number[]; tint: number[]; a: number[]; b: number[]; look: number[] }
@@ -75,8 +79,8 @@ export class Slabs {
         if (!near.a || poly.length < 3) continue
         const see = (o: Seen | null, p: Vec) => { if (!o) return none; const dx = p[0] - c.at[0], dy = p[1] - c.at[1]; return [o.s + dx * o.ux + dy * o.uy, o.out + o.side * (dy * o.ux - dx * o.uy)] }
         const whole = poly.length === 4 && !edge, tint = near.median ? TINT.median : TINT.slab
-        const tops = poly.map((p, k) => { const road = whole ? ring[k].s.road : Math.max(0, shape.at(p[0], p[1]).road), h = shape.rise(p[0], p[1], road); return { p, road, z: ground.height(p[0], p[1]) + h, n: ground.normal(p[0], p[1]), a: see(near.a, p), b: see(near.b, p) } })
-        for (let k = 1; k < tops.length - 1; k++) for (const t of [tops[0], tops[k], tops[k + 1]]) put(t.p[0], t.p[1], t.z, t.n, tint, t.a, t.b, [t.road, near.median ? 0 : 1])
+        const tops = poly.map((p, k) => { const at = whole ? ring[k].s : shape.at(p[0], p[1]), road = Math.max(0, at.road), dark = 1 - 0.25 * Math.max(0, 1 - at.wall / 1.7), h = shape.rise(p[0], p[1], road); return { p, road, dark, z: ground.height(p[0], p[1]) + h, n: ground.normal(p[0], p[1]), a: see(near.a, p), b: see(near.b, p) } })
+        for (let k = 1; k < tops.length - 1; k++) for (const t of [tops[0], tops[k], tops[k + 1]]) put(t.p[0], t.p[1], t.z, t.n, t.dark < 1 ? tint.map((c) => c * t.dark) : tint, t.a, t.b, [t.road, near.median ? 0 : 1])
         if (edge) { // The kerb's face, or the back of the slab where no wall hides it.
           const [p, q] = edge, L = Math.hypot(q[0] - p[0], q[1] - p[1])
           if (L < 1e-4) continue

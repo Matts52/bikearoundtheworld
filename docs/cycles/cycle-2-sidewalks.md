@@ -43,9 +43,22 @@ Real kerb lines (backlog 3). Driveway cuts and coloured kerbs, which would claim
 
 Eight tests are in `tests/pavement.test.ts`. No raised paving was found on any road, bikeway or path at points sampled every 7 m.
 
-**Cost,** two 24-second rides of each version, taken in turn: 809 draw calls against 850, slightly fewer triangles, and 0.4 to 0.7 ms more script time a frame (99th percentile 2 ms more). The computer was very busy, so these are rough.
+**After the merge with the new graphics and parks,** the slab takes the same light as the ground, including at dusk, darkens a little at the foot of a wall, and carries the new lamps, poles, bins and hydrants. The brightness figures and the designer's verdicts above are from before that merge; since then only the builder has looked, at seven places by day and one at dusk.
 
-Measured on: Chrome without a window, WebGPU, pack `11bfc2807e94`, seed 1.
+**Cost,** milliseconds a frame at 1920 by 1080, high picture, from `npm run perf`: `main` (`2198750`) and this version, two runs each in turn, WebGPU. The computer was busy (load 73 to 113).
+
+| Scene | Median, `main` | here | 99th, `main` | here |
+|---|---|---|---|---|
+| Valencia | 7.8 to 8.2 | 8.1 to 8.6 | 10.1 to 17.0 | 10.7 to 16.4 |
+| Market | 8.8 to 9.2 | 9.0 to 9.3 | 10.8 to 12.8 | 12.4 to 15.9 |
+| Scott | 8.7 to 9.0 | 7.6 to 8.5 | 12.7 to 14.2 | 9.4 to 11.0 |
+| Wiggle ride | 11.8 to 12.9 | 11.2 to 12.2 | 18.4 to 21.9 | **25.1 to 30.1** |
+
+- Middle frames cost about the same. **The slowest frames of a ride got slower**, still inside the 33 ms budget. Building the slab ahead of the rider is the likely cause; that was not proved.
+- The worst single frame of the ride was 52 ms, against 34 on `main`.
+- One run on WebGL 2 with a quiet computer: medians 6.4 to 9.0, 99th percentile up to 16.0.
+
+Measured on: Apple M1 Pro, Chrome without a window, pack `ae9b62398239`, seed 1.
 
 Not tested: joints and the 130 m edge at 25 mph, a player's frame times in a visible window, Safari, Firefox, and any corner in person.
 

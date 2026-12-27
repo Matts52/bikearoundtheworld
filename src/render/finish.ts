@@ -1,11 +1,12 @@
 // One material for riders and vehicles. Colour, roughness and metalness sit on the vertices, so a whole car is one draw.
 import * as THREE from 'three/webgpu'
-import { attribute } from 'three/tsl'
+import { attribute, float } from 'three/tsl'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { air, clearOfRider } from './air.ts'
 
 export type P3 = [number, number, number]
 /** Roughness and metalness: how each stuff catches the light. */
-export const STUFF = { paint: [0.24, 0.1], glass: [0.06, 0.35], metal: [0.3, 0.85], plastic: [0.55, 0], rubber: [0.88, 0], cloth: [0.92, 0], skin: [0.62, 0], lamp: [0.12, 0.05] } as const
+export const STUFF = { paint: [0.24, 0.1], glass: [0.06, 0.35], metal: [0.3, 0.85], plastic: [0.55, 0], rubber: [0.88, 0], cloth: [0.92, 0], skin: [0.62, 0], /** Lights up at dusk. */ lamp: [0.12, 0.05], /** Looks like a lamp but never lights by itself: indicators, and cloth that only throws light back. */ lens: [0.13, 0.05] } as const
 export type Stuff = keyof typeof STUFF
 
 export function coat(g: THREE.BufferGeometry, colour: string, stuff: Stuff): THREE.BufferGeometry {
@@ -60,12 +61,20 @@ function surroundings(): THREE.Texture {
   const t = new THREE.DataTexture(data, W, H, THREE.RGBAFormat, THREE.FloatType); t.mapping = THREE.EquirectangularReflectionMapping; t.needsUpdate = true
   return t
 }
-let shared: THREE.MeshStandardNodeMaterial | null = null, leaving: THREE.MeshStandardNodeMaterial | null = null, sky: THREE.Texture | null = null
-export const finish = () => (shared ??= make())
-/** The same for things that dissolve: each instance has a `fade` of its own. */
-export const dissolving = () => { if (!leaving) { leaving = make(); leaving.opacityNode = attribute('fade', 'float'); leaving.alphaHash = true } return leaving }
-function make(): THREE.MeshStandardNodeMaterial {
-  const m = new THREE.MeshStandardNodeMaterial({ vertexColors: true, color: '#c4c4c4', side: THREE.DoubleSide, envMap: (sky ??= surroundings()), envMapIntensity: 0.55 })
+const made = new Map<string, THREE.MeshStandardNodeMaterial>()
+/** `leaving`: dissolving, by a `fade` that each instance brings. `parked`: nobody is in it, so its lamps stay dark. `moving`: half of it fades where it stands between the camera and the rider, and half stays, so nobody forgets that it is there. */
+export function finish(use: 'rider' | 'parked' | 'moving' | 'leaving' = 'rider'): THREE.MeshStandardNodeMaterial {
+  let m = made.get(use)
+  if (m) return m
+  m = new THREE.MeshStandardNodeMaterial({ vertexColors: true, color: '#c4c4c4', side: THREE.DoubleSide, envMap: (around ??= surroundings()), envMapIntensity: SHINE })
   const f = attribute<'vec2'>('finish', 'vec2'); m.roughnessNode = f.x; m.metalnessNode = f.y
+  if (use !== 'parked') m.emissiveNode = attribute<'vec3'>('color', 'vec3').mul(f.x.sub(STUFF.lamp[0]).abs().lessThan(0.004).select(float(1), float(0))).mul(air.night.mul(1.5))
+  if (use === 'moving') { m.maskNode = clearOfRider(0.5); m.maskShadowNode = float(1).greaterThan(0) }
+  if (use === 'leaving') { m.opacityNode = attribute('fade', 'float'); m.alphaHash = true }
+  made.set(use, m)
   return m
 }
+const SHINE = 0.55
+let around: THREE.Texture | null = null
+/** The reflected sky is a day sky: it dims with the light. */
+export function shineAt(night: number) { for (const use of ['rider', 'parked', 'moving', 'leaving'] as const) finish(use).envMapIntensity = SHINE * (1 - night * 0.65) }
