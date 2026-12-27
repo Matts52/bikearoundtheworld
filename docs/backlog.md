@@ -23,6 +23,7 @@ Ordered. The `game-director` agent moves items into a cycle.
 19. The map legend covers part of the route at 1280 by 720; layout below 800 px wide, and a message when a download stalls
 20. Electron app and smart trainers (HW-1)
 21. A second city (CITY-3)
+22. Places leftovers: 42 at the map edge with no street a rider can reach and leave, some of them on Castro at 18th; about 100 shops with no street wall near enough for a sign; shops the map still lists after they closed; an independent look at the landmarks
 
 ## Answered by the user, 2026-12-26
 

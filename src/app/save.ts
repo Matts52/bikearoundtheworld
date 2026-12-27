@@ -1,5 +1,6 @@
 // What the game remembers, kept on this device only. Places are stored as longitude and latitude, so they survive a new city pack.
 import { EFFORT } from '../sim/bike.ts'
+import { type Kind, KINDS } from '../world/places.ts'
 
 export type Action = 'pedal' | 'brake' | 'left' | 'right' | 'push' | 'look' | 'camera' | 'map' | 'like' | 'dislike' | 'info' | 'rewind' | 'pause' | 'mute'
 export const ACTIONS: Record<Action, { name: string; keys: string[]; pad: string }> = {
@@ -13,25 +14,25 @@ export const ACTIONS: Record<Action, { name: string; keys: string[]; pad: string
 }
 export interface Settings {
   units: 'mph' | 'km/h'; bike: 'electric' | 'ordinary'; effort: keyof typeof EFFORT; traffic: 'none' | 'light' | 'normal' | 'heavy'; camera: 'behind' | 'near' | 'eyes'
-  fov: number; calm: boolean; assist: boolean; shadows: boolean; sharpness: number; volume: number; bigText: boolean; keys: Partial<Record<Action, string[]>>
+  fov: number; calm: boolean; assist: boolean; shadows: boolean; sharpness: number; volume: number; bigText: boolean; /** Names of landmarks over the roofs while riding. */ labels: boolean; /** Kinds of place shown on the map. */ kinds: Kind[]; keys: Partial<Record<Action, string[]>>
 }
-export const DEFAULTS: Settings = { units: 'mph', bike: 'electric', effort: 'steady', traffic: 'normal', camera: 'behind', fov: 62, calm: false, assist: true, shadows: true, sharpness: 1, volume: 0.6, bigText: false, keys: {} }
-export interface SavedRoute { id: string; name: string; mode: 'calm' | 'shortest'; stops: [number, number][]; made: string }
+export const DEFAULTS: Settings = { units: 'mph', bike: 'electric', effort: 'steady', traffic: 'normal', camera: 'behind', fov: 62, calm: false, assist: true, shadows: true, sharpness: 1, volume: 0.6, bigText: false, labels: true, kinds: ['sight', 'park', 'food', 'bike', 'water'], keys: {} }
+export interface SavedRoute { id: string; name: string; mode: 'calm' | 'shortest'; stops: [number, number][]; made: string; /** The place it goes to, by record. */ to?: string }
 export interface Pin { at: [number, number]; kind: 'liked' | 'disliked'; street: string; made: string }
 export interface Ride { id: string; name: string; made: string; metres: number; climb: number; seconds: number; byLevel: [number, number, number, number]; /** Metres where some fact behind the level is missing. */ unknown?: number; path: [number, number][]; notes: string[]; done: boolean }
-export interface Saved { version: 1; settings: Settings; routes: SavedRoute[]; pins: Pin[]; rides: Ride[]; ridden: string[]; found: string[]; rodeBefore: boolean; /** Routes thrown away, so another tab does not bring them back. */ gone: string[] }
+export interface Saved { version: 1; settings: Settings; routes: SavedRoute[]; pins: Pin[]; rides: Ride[]; ridden: string[]; /** Places found, by map record; by name in saves from before. */ found: string[]; rodeBefore: boolean; /** Routes thrown away, so another tab does not bring them back. */ gone: string[] }
 
 const KEY = 'bike-game'
 /** Settings from a save, with anything the game would choke on put back to normal. */
 function checked(was: Partial<Settings> | undefined): Settings {
-  const s = { ...DEFAULTS, ...was, keys: {} as Settings['keys'] }, one = <K extends keyof Settings>(k: K, ok: Settings[K][]) => { if (!ok.includes(s[k])) s[k] = DEFAULTS[k] }, within = (k: 'fov' | 'volume' | 'sharpness', lo: number, hi: number) => { s[k] = Number.isFinite(s[k]) ? Math.min(hi, Math.max(lo, s[k])) : DEFAULTS[k] }
+  const s = { ...DEFAULTS, ...was, kinds: Array.isArray(was?.kinds) ? was.kinds.filter((k) => typeof k === 'string' && k in KINDS) : [...DEFAULTS.kinds], keys: {} as Settings['keys'] }, one = <K extends keyof Settings>(k: K, ok: Settings[K][]) => { if (!ok.includes(s[k])) s[k] = DEFAULTS[k] }, within = (k: 'fov' | 'volume' | 'sharpness', lo: number, hi: number) => { s[k] = Number.isFinite(s[k]) ? Math.min(hi, Math.max(lo, s[k])) : DEFAULTS[k] }
   one('units', ['mph', 'km/h']); one('bike', ['electric', 'ordinary']); one('effort', Object.keys(EFFORT) as Settings['effort'][]); one('traffic', ['none', 'light', 'normal', 'heavy']); one('camera', ['behind', 'near', 'eyes'])
-  for (const k of ['calm', 'assist', 'shadows', 'bigText'] as const) one(k, [true, false])
+  for (const k of ['calm', 'assist', 'shadows', 'bigText', 'labels'] as const) one(k, [true, false])
   within('fov', 50, 85); within('volume', 0, 1); within('sharpness', 0.5, 1)
   for (const a of Object.keys(ACTIONS) as Action[]) { const k = was?.keys?.[a]; if (Array.isArray(k) && k.every((x) => typeof x === 'string')) s.keys[a] = k }
   return s
 }
-const fresh = (): Saved => ({ version: 1, settings: { ...DEFAULTS, keys: {} }, routes: [], pins: [], rides: [], ridden: [], found: [], rodeBefore: false, gone: [] })
+const fresh = (): Saved => ({ version: 1, settings: { ...DEFAULTS, kinds: [...DEFAULTS.kinds], keys: {} }, routes: [], pins: [], rides: [], ridden: [], found: [], rodeBefore: false, gone: [] })
 /** Lists that are lists, holding only entries the game can use. */
 function tidy(d: Saved): Saved {
   for (const k of ['routes', 'pins', 'rides', 'ridden', 'found', 'gone'] as const) if (!Array.isArray(d[k])) d[k] = []
