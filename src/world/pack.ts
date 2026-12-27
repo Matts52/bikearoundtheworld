@@ -51,6 +51,8 @@ export interface PackEdge {
   loose?: true
   /** The map says the surface is stone blocks: sett or cobbles, not paving stones. Absent means something else or not said. */
   stone?: true
+  /** A path the map says people on foot share (foot=yes or designated, or segregated=no). Absent: the map does not say. */
+  shared?: true
   /** The lane next to the bikeway's side is only for turning that way at the end of the street, a to b and b to a: turning cars cross or share the bikeway. */
   crossF: boolean; crossB: boolean
 }

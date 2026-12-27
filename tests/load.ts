@@ -24,3 +24,5 @@ const open = (id: string) => {
 }
 export const { built, skip, load, tile, everything, paved } = open('sf-wiggle')
 export const saskatoon = open('saskatoon')
+/** Any city, by its id. */
+export const pack = open

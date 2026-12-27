@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { projection, type Vec } from '../src/geo/coords.ts'
 import { rng } from '../src/geo/random.ts'
+import { fromGpx, toGpx } from '../src/route/gpx.ts'
 import { Router } from '../src/route/router.ts'
 import { crossingStress, isOpen, lanesAcross, nobodyKnows, type Stress, streetStress, stressName, unsaid, usualLimits } from '../src/route/stress.ts'
 import type { City } from '../src/world/city.ts'
@@ -51,11 +52,11 @@ test('take a speed limit away and the score is never lower', () => {
 })
 test('from 60 to 50 is one number, and it moves the streets of a class with no 60 on the map, and no others', () => {
   const all = (kmh: number) => { const n = usual.length, c = made([...usual, ...['living_street', 'residential', 'primary'].map((cls, i): Street => ({ cls, pts: [[0, 50 * i], [100, 50 * i]] }))], { kmh }); return [0, 1, 2].map((i) => stressName(streetStress(c.graph, c.graph.edges[n + i], 1))) }
-  assert.deepEqual(all(60), ['Not known: Easy to Hard', 'Not known: Easy to Hard', 'Hard+']); assert.deepEqual(all(50), ['Not known: Easy to Busy', 'Not known: Easy to Hard', 'Hard+'])
+  assert.deepEqual(all(60), ['Not known: Easy to Hard', 'Not known: Easy to Hard', 'Hard+']); assert.deepEqual(all(50), ['Not known: Easy or Busy', 'Not known: Easy to Hard', 'Hard+'])
 })
 test('the words say what is not known, and what it would be', () => {
   const c = baku(), open = streetStress(c.graph, piece(c, 'oldCityLane'), 1), same = streetStress(c.graph, piece(c, 'twoWayLaneLeft'), 1)
-  assert.match(`${stressName(open)}. ${open.reason}`, /^Not known: Easy to Hard\. No speed limit on the map\. Easy at 30 km\/h, Hard at 60\. /); assert.match(`${stressName(same)}. ${same.reason}`, /^Busy\+\. No limit on the map; Busy at every usual limit here\. /)
+  assert.match(`${stressName(open)}. ${open.reason}`, /^Not known: Easy to Hard\. No speed limit on the map\. Easy at 30 km\/h, Hard at 60\. /); assert.equal(stressName({ ...open, low: 2, level: 3 }), 'Not known: Easy or Busy'); assert.match(`${stressName(same)}. ${same.reason}`, /^Busy\+\. No limit on the map; Busy at every usual limit here\. /)
   assert.ok(isOpen(open) && !isOpen(same)); assert.doesNotMatch(open.reason + same.reason, /assumed\) *$|km\/h \(assumed\)/)
 })
 
@@ -88,7 +89,7 @@ test('an uncounted main road is as wide as its next piece, else as wide as such 
 })
 test('where nobody knows who must stop, the rider is told, loses two seconds, and it is counted', () => {
   const list = [...small, ...big()], ride = (c: City) => new Router(c).find([[0, -150], [0, 150]], 'shortest')!, c = made(list), r = ride(c)
-  assert.ok(nobodyKnows(c.graph, c.graph.edges[0], 1)); assert.deepEqual([r.missing.junctions, r.missing.nobodyKnows], [1, 1]); assert.equal(r.watch.filter((w) => w.text.includes(unsaid(c.graph).slice(0, -1))).length, 1); assert.doesNotMatch(r.watch.map((w) => w.text).join(), /no sign\b|has a sign|does not stop/i)
+  assert.ok(nobodyKnows(c.graph, c.graph.edges[0], 1)); assert.deepEqual([r.missing.junctions, r.missing.nobodyKnows, r.missing.nobodyKnowsAt.length], [1, 1, 1]); assert.ok(Math.abs(r.missing.nobodyKnowsAt[0] - 150) < 12, `at ${r.missing.nobodyKnowsAt[0]} m`); assert.equal(r.watch.filter((w) => w.text.includes(unsaid(c.graph).slice(0, -1))).length, 1); assert.doesNotMatch(r.watch.map((w) => w.text).join(), /no sign\b|has a sign|does not stop/i)
   // Both arms of the other street have a stop sign on the map: known, and no wait.
   const signed = made(list, { stops: [[2, CROSS], [3, CROSS]] }), q = ride(signed); assert.ok(!nobodyKnows(signed.graph, signed.graph.edges[0], 1)); assert.deepEqual([q.missing.junctions, q.missing.nobodyKnows], [1, 0]); assert.ok(Math.abs(r.seconds - q.seconds - 2) < 1e-6)
   assert.ok(nobodyKnows(made(list, { stops: [[2, CROSS]] }).graph, c.graph.edges[0], 1), 'one sign of two leaves the other open')
@@ -112,8 +113,20 @@ test('hills that are estimates: only the certain part of a climb counts, and a w
   const per = (band: number | undefined) => { const r = hill(band, 0.1); return cost(r) / ride(r) }
   assert.ok(Math.abs(per(0) - per(0.03) - 0.18) < 0.01, 'three points less'); assert.ok(Math.abs(per(0) - per(undefined) - 0.3) < 0.01, 'no known grade, no surcharge'); assert.equal(per(0.05), per(0.08))
   const down = (band: number | undefined, grade: number) => { const r = hill(band, grade).find([[199, 0], [1, 0]], 'shortest')!; return { m: r.missing, text: r.watch.find((w) => w.kind === 'hill')?.text } }
-  assert.equal(down(0.03, 0.06).text, 'The way down here may be steep: about 6%, give or take 3, an estimate. Brake before it, not on it'); assert.equal(down(0.01, 0.06).text, undefined); assert.equal(down(undefined, 0.1).text, 'The way down here may be steep: nobody knows how steep. Brake before it, not on it')
-  assert.ok(Math.abs(down(0.03, 0.06).m.climbBand - 198 * 0.03) < 0.1); assert.ok(down(undefined, 0.06).m.noGrade > 190); assert.match(hill(0.02, 0.1).find([[1, 0], [199, 0]], 'shortest')!.watch.find((w) => w.kind === 'hill')!.text, /^Steepest climb: about 10%, give or take 2, an estimate$/)
+  assert.equal(down(0.03, 0.06).text, 'May be a steep way down, up to 10%. Brake before it, not on it'); assert.equal(down(0.01, 0.06).text, undefined); assert.equal(down(undefined, 0.1).text, 'May be a steep way down: how steep is not known. Brake before it, not on it')
+  assert.ok(Math.abs(down(0.03, 0.06).m.climbBand - 198 * 0.03) < 0.1); assert.ok(down(undefined, 0.06).m.noGrade > 190); assert.match(hill(0.02, 0.1).find([[1, 0], [199, 0]], 'shortest')!.watch.find((w) => w.kind === 'hill')!.text, /^Steepest climb: about 10%$/)
+})
+test('where hills are estimates the steepest is the steepest known', () => {
+  const steep = (band?: number) => new Router(made([{ pts: [[0, 0], [200, 0]], name: 'A', band: 0.02 }, { pts: [[200, 0], [400, 0]], name: 'B', band }], { z: (x) => (x < 200 ? x * 0.04 : 8 + (x - 200) * 0.12) })), up = (band?: number) => steep(band).find([[1, 0], [399, 0]], 'shortest')!.steepest, down = (band?: number) => steep(band).find([[399, 0], [1, 0]], 'shortest')!.descent
+  for (const f of [up, down]) { assert.ok(Math.abs(f(0.02) - 0.12) < 0.005); assert.ok(Math.abs(f() - 0.04) < 0.005, `${f()}`); assert.ok(Math.abs(f(0.08) - 0.04) < 0.005, 'known to 8 points is not known') }
+})
+test('a ride exported over a street of unknown grade leaves its heights out, says where the others are from, and reads back the same', () => {
+  const c = made([{ pts: [[0, 0], [200, 0]], name: 'A', band: 0.02 }, { pts: [[200, 0], [400, 0]], name: 'B' }, { pts: [[400, 0], [600, 0]], name: 'C', band: 0.02 }], { z: (x) => x * 0.1 })
+  Object.assign(c.info, { origin: { lon: 49.844, lat: 40.369 }, sources: { streets: { taken: '2026-12-27' }, ground: { taken: '2026-12-27' } } }); Object.assign(c.data.dates, { speeds: '2026-12-27', bikeways: '2026-12-27', signals: '2026-12-27', stops: '2026-12-27' })
+  const router = new Router(c), r = router.find([[590, 0], [10, 0]], 'shortest')!, text = toGpx(c, r, 'x'), { toLocal: local } = projection(c.info.origin), points = [...text.matchAll(/<(trkpt|wpt) lat="([^"]+)" lon="([^"]+)">(<ele>)?/g)].map((m) => ({ x: local(Number(m[3]), Number(m[2]))[0], ele: !!m[4] }))
+  assert.ok(points.some((p) => p.ele) && points.some((p) => !p.ele)); for (const p of points) if (Math.abs(p.x - 200) > 15 && Math.abs(p.x - 400) > 15) assert.equal(p.ele, p.x < 200 || p.x > 400, `${p.x.toFixed(0)} m`)
+  assert.match(text, /<trk><name>x<\/name><src>Heights estimated from made up, [^<]+<\/src><trkseg>/); assert.match(text, /Do not plan a hard climb on them/); assert.match(text, /May be a steep way down, up to 12%/); for (const [number] of text.matchAll(/[^>.]*\d+%/g)) assert.match(number, /about|up to/)
+  const back = fromGpx(c, router, text), streets = (q: typeof r) => q.runs.map((u) => `${u.edge}:${u.dir}`).filter((k, i, all) => k !== all[i - 1]); assert.deepEqual(streets(back.route), streets(r)); assert.ok(back.missed < 10)
 })
 test('a two-way bikeway beside a one-way street: its own score, kerb and warnings in each direction', () => {
   const west: Street = { pts: [[0, 0], [100, 0]], name: 'Two', oneway: true, bikeBack: true, bikeTogether: true, bikeLeft: true, bike: ['lane', 'lane'], kmh: 30, parkL: true, parkR: false }, side: Street[] = [0, 100, 200, 300].map((x) => ({ pts: [[x, 0], [x, 80]], kmh: 30 }))

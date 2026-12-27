@@ -119,7 +119,7 @@ test('the limit where none is posted names its law and its number, and does not 
 })
 test('an exported route and the credits name who said what', () => {
   const city = baku()
-  assert.equal(note(city, false), 'Planned in a game. Streets from OpenStreetMap, downloaded 2026-12-27; bikeways, speeds, signals and stop signs from OpenStreetMap too, which does not show them all. Speed limit: 60 km/h by law where none is posted (Law on Road Traffic, No. 517-IQ, 1998-07-03). Heights are estimates from a radar model, 2015, not measured. Streets change: check signs and conditions as you ride. Stress levels are estimates, not a promise. Turn bans come from the map and may be incomplete.')
+  assert.equal(note(city, false), 'Planned in a game. Streets from OpenStreetMap, downloaded 2026-12-27; bikeways, speeds, signals and stop signs from OpenStreetMap too, which does not show them all. Speed limit: 60 km/h by law where none is posted (Law on Road Traffic, No. 517-IQ, 1998-07-03). Heights are estimates, fitted to the streets from measurements made from orbit. Do not plan a hard climb on them. Streets change: check signs and conditions as you ride. Stress levels are estimates, not a promise. Turn bans come from the map and may be incomplete.')
   assert.equal(credits(city), '\u00a9 OpenStreetMap contributors <https://www.openstreetmap.org/copyright>. Ground, estimated: a radar model.')
   assert.match(credits(baku({ facts: { ...FACTS, trees: { name: 'a canopy map', kind: 'model', date: '2020', silence: 'unknown' } } })), /Ground, estimated: a radar model\. Trees: a canopy map\.$/)
   // Each kind keeps its own source where a city and the map share the work.

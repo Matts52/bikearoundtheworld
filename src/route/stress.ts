@@ -19,7 +19,7 @@ const worst = (...l: Level[]) => Math.max(...l) as Level
 /** Not known which level: the usual limits give more than one. Never to be counted, drawn or called as one of the four. */
 export const isOpen = (s: Stress) => s.low !== undefined && s.low < s.level
 /** The level in words: "Not known: Easy to Hard", "Hard+" (at least), "Hard". What `reason` says goes after it. */
-export const stressName = (s: Stress) => (isOpen(s) ? `Not known: ${LEVELS[s.low!].name} to ${LEVELS[s.level].name}` : `${LEVELS[s.level].name}${s.atLeast ? '+' : ''}`)
+export const stressName = (s: Stress) => (isOpen(s) ? `Not known: ${LEVELS[s.low!].name} ${s.level - s.low! === 1 ? 'or' : 'to'} ${LEVELS[s.level].name}` : `${LEVELS[s.level].name}${s.atLeast ? '+' : ''}`)
 
 // A city whose limits, lanes and signs come from a map with gaps, not from the city's records.
 export const gaps = (g: LaneGraph) => g.rules.facts?.speeds.kind === 'map'

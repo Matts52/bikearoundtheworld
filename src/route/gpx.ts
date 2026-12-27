@@ -4,7 +4,7 @@ import { dist } from '../geo/polyline.ts'
 import type { FactKind } from '../world/cities.ts'
 import type { City } from '../world/city.ts'
 import { lawful, sourceOf } from '../world/evidence.ts'
-import type { Route, Router } from './router.ts'
+import type { Match, Route, Router } from './router.ts'
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
 
@@ -18,19 +18,23 @@ function said(city: City): string {
     if (kind === 'map') return all.every((k) => k === 'bikeways') ? '' : `${words} from ${name} too, which does not show them all`
     return `${words} from ${name}, ${all[0] === 'bikeways' ? `most bikeway records dated ${date}` : `records of ${date}`}`
   }), law = lawful(city), ground = sourceOf(city, 'ground')
-  return `${['', ...parts.filter(Boolean)].join('; ')}.${law ? ` Speed limit: ${law}.` : ''}${ground.kind === 'survey' ? '' : ` Heights are estimates from ${ground.name}, ${ground.date}, not measured.`}`
+  return `${['', ...parts.filter(Boolean)].join('; ')}.${law ? ` Speed limit: ${law}.` : ''}${ground.kind === 'survey' ? '' : ` Heights are estimates, fitted to the streets from measurements made from orbit. Do not plan a hard climb on them.`}`
 }
 
 /** A GPX track with the things to watch for as waypoints. */
 export function toGpx(city: City, route: Route, name: string): string {
   const { toLonLat } = projection(city.info.origin), at = (p: Vec) => { const [lon, lat] = toLonLat(p[0], p[1]); return `lat="${lat.toFixed(6)}" lon="${lon.toFixed(6)}"` }
-  const s = city.info.sources, z = city.ground.follow(route.pts, route.z0)
+  const s = city.info.sources, z = city.ground.follow(route.pts, route.z0), ground = sourceOf(city, 'ground')
+  // Where nobody knows the grade there is no height either: the format allows a gap.
+  const gaps = route.missing?.noGradeAt ?? [], known = (at: number) => !gaps.some(([from, to]) => at > from - 0.5 && at < to + 0.5), ele = (i: number, at: number) => (known(at) ? `<ele>${z[i].toFixed(1)}</ele>` : '')
+  let along = 0
+  const metres = route.pts.map((p, i) => (along += i ? dist(p, route.pts[i - 1]) : 0))
   return `<?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="bike-game" xmlns="http://www.topografix.com/GPX/1/1">
 <metadata><name>${esc(name)}</name><desc>${esc(`Planned in a game. Streets from OpenStreetMap, downloaded ${s.streets.taken}${said(city)} Streets change: check signs and conditions as you ride. Stress levels are estimates, not a promise. ${route.atLeast ? 'Some facts were missing, so parts may be more stressful than shown. ' : ''}Turn bans come from the map and may be incomplete.`)}</desc><copyright author="OpenStreetMap contributors"><license>https://www.openstreetmap.org/copyright</license></copyright></metadata>
-${route.watch.map((w) => `<wpt ${at(w.p)}><ele>${z[route.pts.reduce((best, p, i) => (dist(p, w.p) < dist(route.pts[best], w.p) ? i : best), 0)].toFixed(1)}</ele><name>${esc(w.kind === 'stress' ? 'Busy' : w.kind === 'turn' ? 'Left turn' : w.kind[0].toUpperCase() + w.kind.slice(1))}</name><desc>${esc(w.text)}</desc></wpt>`).join('\n')}
-<trk><name>${esc(name)}</name><trkseg>
-${route.pts.map((p, i) => `<trkpt ${at(p)}><ele>${z[i].toFixed(1)}</ele></trkpt>`).join('\n')}
+${route.watch.map((w) => `<wpt ${at(w.p)}>${ele(route.pts.reduce((best, p, i) => (dist(p, w.p) < dist(route.pts[best], w.p) ? i : best), 0), w.at)}<name>${esc(w.kind === 'stress' ? 'Busy' : w.kind === 'turn' ? 'Left turn' : w.kind[0].toUpperCase() + w.kind.slice(1))}</name><desc>${esc(w.text)}</desc></wpt>`).join('\n')}
+<trk><name>${esc(name)}</name>${ground.kind === 'survey' ? '' : `<src>${esc(`Heights estimated from ${ground.name}, ${ground.date}`)}</src>`}<trkseg>
+${route.pts.map((p, i) => `<trkpt ${at(p)}>${ele(i, metres[i])}</trkpt>`).join('\n')}
 </trkseg></trk></gpx>
 `
 }
@@ -46,8 +50,8 @@ function withoutComments(text: string): string {
     at = to + 3
   }
 }
-/** Reads a GPX track or route and finds the closest rideable line in this city, with the metres of it that could not be followed. Throws with a plain reason when it cannot. */
-export function fromGpx(city: City, router: Router, text: string): { route: Route; missed: number } {
+/** Reads a GPX track or route and finds the closest rideable line in this city, with the metres of it that could not be followed: anywhere (`missed`), before the route begins and after it ends, and `outside` the area. Throws with a plain reason when it cannot. */
+export function fromGpx(city: City, router: Router, text: string): Match & { outside: number } {
   const { toLocal } = projection(city.info.origin), pts: Vec[] = []
   if (text.length > 20e6) throw new Error('This file is too large to read here.')
   // One pass, so a damaged file cannot stall the game: tags never contain "<", and comments are cut first.
@@ -58,9 +62,9 @@ export function fromGpx(city: City, router: Router, text: string): { route: Rout
     if (Math.abs(lat) <= 90 && Math.abs(lon) <= 180) pts.push(toLocal(lon, lat))
   }
   if (pts.length < 2) throw new Error('This file has no track or route points.')
-  const [w, s, e, n] = city.info.bounds, here = pts.filter((p) => p[0] > w && p[0] < e && p[1] > s && p[1] < n)
+  const [w, s, e, n] = city.info.bounds, inside = (p: Vec) => p[0] > w && p[0] < e && p[1] > s && p[1] < n, here = pts.filter(inside)
   if (here.length < 2) throw new Error('This ride is outside the area the game covers.')
   const found = router.match(here.filter((p, i) => i === 0 || dist(p, here[i - 1]) > 0.5))
   if (!found) throw new Error('No rideable line was found near this track.')
-  return found
+  return { ...found, outside: pts.reduce((m, p, i) => (i && !(inside(p) && inside(pts[i - 1])) ? m + dist(p, pts[i - 1]) : m), 0) }
 }

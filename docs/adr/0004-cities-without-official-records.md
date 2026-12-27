@@ -38,6 +38,7 @@ All new fields are optional, and **the version stays 7**. A version bump would c
 | `landmarks` | `streets.json` | No sights drawn from far away |
 | `bikeInferred` | `city.json` | No bikeway with an unknown direction is listed |
 | `edges[].stone` | `streets.json` | Not stone blocks, or the map does not say |
+| `edges[].shared` | `streets.json` | The map does not say that people on foot share the path |
 | `edges[].bikeTogether` | `streets.json` | Bikeways of a one-way street lie one on each side |
 | `grades` | `city.json` | Measured where the ground is a survey, else not known |
 | `sea` (level, source, date) | `pack.json` | Level not known |
