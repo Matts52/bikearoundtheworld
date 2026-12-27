@@ -114,11 +114,11 @@ export interface PackCity {
 /** A part of a building above its lowest roof: an outline and the height of its own roof, metres above the same ground as `h`. */
 export interface Tier { ring: Vec[]; h: number }
 /** Everything tall, for seeing it from across the city before its tile is open: the outline, heights above sea level of its foot and its roofs, and the tile it stands on. */
-export interface Tall { id: number; tile: string; ring: Vec[]; foot: number; top: number; tiers?: { ring: Vec[]; top: number }[] }
+export interface Tall { id: number; tile: string; ring: Vec[]; foot: number; top: number; tiers?: { ring: Vec[]; top: number }[]; look?: string }
 /** One square of the city: what stands on it. A building belongs to the square its first corner is in. */
 export interface PackTile {
   /** Outline, courtyards, and height of the lowest roof above ground (m). `id` is the same whatever else is loaded. `tiers` stand on that roof, lowest first. `lift`: a street runs under it, and it begins this far up, but for the walls in `legs`. */
-  buildings: { id: number; ring: Vec[]; holes?: Vec[][]; h: number; tiers?: Tier[]; lift?: number; legs?: [Vec, Vec][] }[]
+  buildings: { id: number; ring: Vec[]; holes?: Vec[][]; h: number; tiers?: Tier[]; lift?: number; legs?: [Vec, Vec][]; /** The map says it is old or a landmark, or gives its colour: then it is stone and not glass. 'stone', or that colour. */ look?: string }[]
   /** Trees, those in parks too in a city without `parkTrees`: x, y, trunk diameter as recorded (inches, 0 unknown), or with `treeHeights` the measured height in metres; then the species by its number in `species`, and metres to the nearest wall when it is close */
   trees: [x: number, y: number, size: number, species: number, wall?: number][]
   /** What stands in the parks. A barrier belongs to the square its middle is in. */

@@ -67,7 +67,7 @@ export function* raise(city: City, tile: PackTile, looks: Looks, anisotropy: num
     const tiers = (b.tiers ?? []).map((t): Mass => ({ ring: t.ring, top: top + t.h - b.h })), highest = Math.max(b.h, ...(b.tiers ?? []).map((t) => t.h))
     if (highest > TOWER && inCore(city.info, ring[0])) {
       // A tower looks the same from every side, above a ground floor that looks onto the street.
-      const holes = (b.holes ?? []).map((h) => (area(h) > 0 ? h.slice().reverse() : h)), skin = tower(m, id, { ring, top }, b.holes ?? [], base, tiers, false), edge = skin.clone().lerp(white, 0.35)
+      const holes = (b.holes ?? []).map((h) => (area(h) > 0 ? h.slice().reverse() : h)), skin = tower(m, id, { ring, top }, b.holes ?? [], base, tiers, false, b.look), edge = skin.clone().lerp(white, 0.35)
       for (const h of holes) h.forEach((p, i) => m.plain.quad(p, h[(i + 1) % h.length], base, top, skin, 1, 1))
       if (b.lift) m.plain.flat(ring, b.holes ?? [], base, dull.copy(skin).multiplyScalar(0.6), -1)
       ring.forEach((a, i) => {

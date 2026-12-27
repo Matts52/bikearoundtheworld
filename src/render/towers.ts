@@ -21,8 +21,9 @@ const SKINS: Record<Front, string[]> = {
   bands: ['#dcd7cb', '#c4bfb4', '#b5a898', '#d2cabb', '#9d9a96'],
 }
 /** What a tower is made of. Low ones downtown are mostly the older stone and brick; the highest are mostly glass. */
-export function skinOf(id: number, high: number): { front: Front; tint: THREE.Color } {
-  const chance = rng(id * 2654435761 + 11), roll = chance(), glassy = clamp((high - 40) / 220, 0.12, 0.6), front: Front = roll < glassy ? 'glass' : roll < glassy + 0.18 ? 'bands' : 'grid', list = SKINS[front]
+export function skinOf(id: number, high: number, look?: string): { front: Front; tint: THREE.Color } {
+  const chance = rng(id * 2654435761 + 11), roll = chance(), glassy = look ? 0 : clamp((high - 40) / 220, 0.12, 0.6), front: Front = roll < glassy ? 'glass' : roll < glassy + 0.18 ? 'bands' : 'grid', list = SKINS[front]
+  if (look?.startsWith('#')) return { front: 'grid', tint: new THREE.Color(look) }
   return { front, tint: new THREE.Color(list[Math.floor(chance() * list.length)]).offsetHSL((chance() - 0.5) * 0.02, 0, (chance() - 0.5) * 0.05) }
 }
 export interface Mass { ring: Vec[]; top: number }
@@ -30,8 +31,8 @@ type Meshers = Record<'tower' | 'plain', Mesher>
 const FRONTS: Front[] = ['glass', 'grid', 'bands']
 const middle = (ring: Vec[]): Vec => [ring.reduce((s, p) => s + p[0], 0) / ring.length, ring.reduce((s, p) => s + p[1], 0) / ring.length]
 /** Walls of a tower above some height, and all its roofs. `walls` false leaves out those of the lowest part, for whoever draws them otherwise. */
-export function tower(m: Meshers, id: number, base: Mass, holes: Vec[][], from: number, tiers: Mass[], walls = true) {
-  const high = Math.max(base.top, ...tiers.map((t) => t.top)) - from, { front, tint } = skinOf(id, high), roof = tint.clone().lerp(new THREE.Color('#8a8884'), 0.7).multiplyScalar(0.85), masses = [base, ...tiers]
+export function tower(m: Meshers, id: number, base: Mass, holes: Vec[][], from: number, tiers: Mass[], walls = true, look?: string) {
+  const high = Math.max(base.top, ...tiers.map((t) => t.top)) - from, { front, tint } = skinOf(id, high, look), roof = tint.clone().lerp(new THREE.Color('#8a8884'), 0.7).multiplyScalar(0.85), masses = [base, ...tiers]
   const own = id % 977; for (const s of Object.values(m)) s.seed = own; m.tower.seed = own + 1000 * FRONTS.indexOf(front)
   masses.forEach((mass, k) => {
     const ring = outline(mass.ring), at = middle(ring)
@@ -83,7 +84,7 @@ export class Skyline {
     // Landmarks with a model of their own have the survey's shape while they are far away.
     for (const b of tall) {
       const was = kinds.map((k) => m[k].pos.length / 3)
-      tower(m, b.id, { ring: b.ring, top: b.top }, [], b.foot - 1, b.tiers ?? [])
+      tower(m, b.id, { ring: b.ring, top: b.top }, [], b.foot - 1, b.tiers ?? [], true, b.look)
       if (++n % 3 === 0) yield
       kinds.forEach((k, i) => { const now = m[k].pos.length / 3; if (now > was[i]) { const l = runs[k].get(b.tile); if (l) l.push([was[i], now]); else runs[k].set(b.tile, [[was[i], now]]) } })
     }

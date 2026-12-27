@@ -160,6 +160,13 @@ function shapes(m: Uint8Array, nx: number, ny: number): { ring: Vec[]; cells: nu
 /** `newer`: outlines the survey saw no building in. Their height is the map's own, or told by its count of floors, or left at one floor. */
 export const heightsFrom = { 'the 2023 survey': 0, 'the map: built since the survey': 0, 'nothing: one floor assumed': 0 }
 export const cranes = { left: 0 }
+/** A pyramid as a stack of thin slices, from its outline to a point: the map says that it is one, the survey how high. Read as roofs it would be a few fat steps. */
+const taper = (ring: Vec[], from: number, to: number): Tier[] => {
+  const n = Math.round((to - from) / 4), mid: Vec = [ring.reduce((s, p) => s + p[0], 0) / ring.length, ring.reduce((s, p) => s + p[1], 0) / ring.length]
+  return Array.from({ length: n }, (_, i) => { const k = 1 - (i + 0.5) / n; return { ring: ring.map((p): Vec => [cm(mid[0] + (p[0] - mid[0]) * k), cm(mid[1] + (p[1] - mid[1]) * k)]), h: cm(from + ((to - from) * (i + 1)) / n) } })
+}
+/** Stone, not glass: where the map gives a colour, or says the building is old or a landmark. The colour of the pyramid is by eye. */
+const lookOf = (t: Record<string, string>) => { const c = t['building:colour'] ?? '', look = /^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : t['roof:shape'] === 'pyramidal' ? '#e4e0d6' : parseInt(t.start_date ?? '') < 1945 || t.heritage || t.historic ? 'stone' : ''; return look ? { look } : {} }
 const metres = (v = '') => { const n = parseFloat(v); return Number.isFinite(n) ? (/'|ft/.test(v) ? n * 0.3048 : n) : 0 }
 export function readBuildings(records: Osm[], pt: Frame['pt'], take: (p: Vec) => boolean, surface: Height, roof: Height): Building[] {
   const out: Building[] = [], grid = new Grid<Building>(40)
@@ -173,7 +180,7 @@ export function readBuildings(records: Osm[], pt: Frame['pt'], take: (p: Vec) =>
     // Far above what the map says of a tower: the survey met the crane that was building it.
     const tiers = told > 40 && h < told * 1.45 ? all.filter((t) => t.h < told * 1.45) : all; cranes.left += all.length - tiers.length
     heightsFrom[real ? 'the 2023 survey' : told > 2 ? 'the map: built since the survey' : 'nothing: one floor assumed']++
-    const b: Building = { ring, holes, h: real ? h : cm(told > 2 ? told : 3.2), ...(tiers.length ? { tiers } : {}) }
+    const b: Building = { ring, holes, h: real ? h : cm(told > 2 ? told : 3.2), ...(tiers.length ? { tiers: o.tags!['roof:shape'] === 'pyramidal' && Math.max(...tiers.map((t) => t.h)) > 100 ? taper(ring, h, Math.max(...tiers.map((t) => t.h))) : tiers } : {}), ...lookOf(o.tags!) }
     out.push(b); grid.add(b, w, s, e, n)
   }
   return out

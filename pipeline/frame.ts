@@ -20,7 +20,7 @@ export interface Frame {
   inArea: (p: Vec, pad?: number) => boolean
   osm: Osm[]
 }
-export interface Building { ring: Vec[]; holes: Vec[][]; h: number; tiers?: Tier[]; lift?: number; legs?: [Vec, Vec][] }
+export interface Building { ring: Vec[]; holes: Vec[][]; h: number; tiers?: Tier[]; lift?: number; legs?: [Vec, Vec][]; look?: string }
 /** One city's own records, ready to be fitted to the streets. */
 export interface Records {
   surface: Height; far: Height
