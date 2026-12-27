@@ -65,8 +65,10 @@ export function parkThings(city: City, group: THREE.Group, pool: AddPool) {
   for (const b of streets.barriers) if (b.kind === 'cliff') { const l = new Line(b.pts), c = rng(hash(`cliff${b.pts[0]}`)); for (let s = 0; s < l.length; s += 1.6) { const p = l.place(s, (c() - 0.5) * 2.4).p, size = 1 + c() * 1.5; if (stand.clear(p, size * 1.5)) heap(p, size, c) } }
   rocks.forEach((list, i) => pool(list, [{ geometry: boulder(i + 3, i ? '#a56c4a' : '#8c583d'), material: solid }], { reach: 620 }))
   // Squares of 8 m that a rider passes close to. Grass anywhere else would never be seen.
+  // Every tuft costs time to place and memory to keep. A city with several times San Francisco's parkland gets them only right beside its ways, and thinner.
+  const tries = streets.areas.reduce((n, a) => { const xs = a.ring.map((p) => p[0]), ys = a.ring.map((p) => p[1]); return n + (a.kind === 'pitch' ? 0 : lookOf(a).tuft?.[2] ?? 0) * (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys)) }, 0), thin = tries > 2e6 ? 1e6 / tries : 1, wide = thin < 1 ? 1 : 2
   const seen = new Set<number>(), square = (x: number, y: number) => Math.floor(x / 8) * 100_000 + Math.floor(y / 8)
-  for (const e of graph.edges) if (e.src.bikeOk) for (let s = 0; s <= e.line.length; s += 6) { const { p } = e.line.place(s); for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) seen.add(square(p[0] + i * 8, p[1] + j * 8)) }
+  for (const e of graph.edges) if (e.src.bikeOk) for (let s = 0; s <= e.line.length; s += 6) { const { p } = e.line.place(s); for (let i = -wide; i <= wide; i++) for (let j = -wide; j <= wide; j++) seen.add(square(p[0] + i * 8, p[1] + j * 8)) }
   // Beds of low planting, and grass that stands up close to the rider.
   const bushes: Item[] = [], grass = new Map<string, Item[]>(), tint = new THREE.Color()
   for (const a of streets.areas) {
@@ -74,7 +76,7 @@ export function parkThings(city: City, group: THREE.Group, pool: AddPool) {
     const { tuft } = lookOf(a)
     if (!tuft || a.kind === 'pitch') continue
     const [colour, high, many] = tuft, inner = streets.areas.filter((o) => o !== a && Math.abs(area(o.ring)) < Math.abs(area(a.ring)) && inside(o.ring[0], a.ring))
-    spread(a, many, 3, (p, c) => {
+    spread(a, many * thin, 3, (p, c) => {
       if (!stand.open(p, 0.3) || inner.some((o) => inside(p, o.ring))) return
       const t = put(p, c() * 6.283, 0.01), s = high * (0.7 + c() * 0.6), v = 0.85 + c() * 0.3
       t.m.scale(new THREE.Vector3(0.3 + s * 0.4, s, 0.3 + s * 0.4)); t.c = new THREE.Color(v, v, v * 0.95)

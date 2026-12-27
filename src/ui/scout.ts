@@ -1,6 +1,6 @@
 // The scout map: look at the city by stress, choose two places, compare two ways, ride one.
 import type { Game } from '../app/game.ts'
-import type { SavedRoute } from '../app/save.ts'
+import { madeIn, mark, type SavedRoute } from '../app/save.ts'
 import type { Vec } from '../geo/coords.ts'
 import { fromGpx, toGpx } from '../route/gpx.ts'
 import type { Mode, Route } from '../route/router.ts'
@@ -56,7 +56,7 @@ export class Scout {
     this.cam = { x: (w + e) / 2, y: (s + n) / 2, k: 0.4, turn: 0 }
     this.kinds = kindSwitches(game)
     // Distances tell two branches of one shop apart.
-    const near = () => this.from ?? (game.ride ? game.bike.p : this.world(...(this.middle() as [number, number]))), find = (text: string) => game.search.find(text, near()).map((n) => (text.trim() && n.place ? { ...n, detail: `${n.detail}, ${metres(dist(n.place.p, near()), game.settings.units)} away` } : n)), set = (which: 'from' | 'to') => (hit: Named | null, stay = false) => {
+    const near = () => this.from ?? (game.ride ? game.bike.p : this.world(...(this.middle() as [number, number]))), find = (text: string) => game.search.find(text, near()).map((n) => (text.trim() && n.place ? { ...n, detail: `${n.detail}, ${metres(dist(n.place.p, near()), game.units)} away` } : n)), set = (which: 'from' | 'to') => (hit: Named | null, stay = false) => {
       if (hit?.place && !hit.place.door) { this.render(); this.visit(hit.place); return }
       const p: Vec | null = hit && [...hit.p]
       if (hit) this.called.set(p!, { name: hit.name, place: hit.place ?? null })
@@ -68,13 +68,13 @@ export class Scout {
       this.render(); this.keepSeen()
       if (hit && !stay) (this.chosen ? this.side.querySelector<HTMLElement>('button.main') : (which === 'from' ? this.toBox : this.fromBox).input)?.focus()
     }
-    this.fromBox = new PlaceBox('from', 'From', 'Street, crossing or place', find, set('from')); this.toBox = new PlaceBox('to', 'To', 'Street, crossing or place', find, set('to'))
+    this.fromBox = new PlaceBox('from', 'From', 'Street, crossing or place', game.city.settings, find, set('from')); this.toBox = new PlaceBox('to', 'To', 'Street, crossing or place', game.city.settings, find, set('to'))
     const line = (l: Level) => { const c = h('canvas', { width: 92, height: 24 }), x = c.getContext('2d')!; x.strokeStyle = LINE[l].colour; x.lineWidth = LINE[l].width * 2; x.setLineDash(LINE[l].dash.map((d) => d * 2)); x.moveTo(0, 12); x.lineTo(92, 12); x.stroke(); return c }
     const hollow = h('canvas', { width: 92, height: 24 }), x = hollow.getContext('2d')!; x.strokeStyle = LINE[1].colour; x.lineWidth = 8.4; x.moveTo(0, 12); x.lineTo(92, 12); x.stroke(); x.strokeStyle = '#fff'; x.lineWidth = 2.6; x.stroke()
     // One line that stays, and the rest on request: open, it may cover the map, but only because someone asked.
     this.legend = h('details.legend.card', {}, h('summary', {}, h('b', {}, 'Stress'), ...([1, 2, 3, 4] as Level[]).map((l) => h('span', {}, line(l), `${l} ${LEVELS[l].name}`)), h('span', {}, hollow, 'At least'), h('span.key', {}, 'Key')),
       ...([1, 2, 3, 4] as Level[]).map((l) => h('div', {}, `${l} ${LEVELS[l].name}: ${LEVELS[l].who}`)), h('div', {}, 'Hollow line, or 2+: at least this. Some facts are missing'), h('div', {}, 'Arrows point uphill: \u203a 5%, \u203a\u203a 10%, \u203a\u203a\u203a 15% or more'), h('div', {}, 'Purple line: streets you have ridden'), h('div.small', {}, `Estimated from public records downloaded ${game.city.info.sources.city.taken}. Many are years older: click a street to see its dates.`))
-    this.el.append(this.canvas, this.side, this.legend, this.about, credit())
+    this.el.append(this.canvas, this.side, this.legend, this.about, credit(game))
     this.about.hidden = true
     this.bind()
   }
@@ -95,9 +95,9 @@ export class Scout {
   private hideAbout() { this.about.hidden = true; this.picked = null; this.place = null }
   private remember(goal: Place | null) { if (goal && this.to) this.called.set(this.to, { name: goal.name, place: goal }) }
   private get goal(): Place | null { return (!this.imported && this.to && this.called.get(this.to)?.place) || null }
-  /** Gives a route with only an end somewhere to start: where the rider is, or where the Wiggle does. True if that has to be said. */
+  /** Gives a route with only an end somewhere to start: where the rider is, or where the city's own ride does. True if that has to be said. */
   private startFor() { if (this.from) return false; this.from = [...(this.onChange ? this.game.bike.p : this.home)]; return !this.onChange }
-  private sayStart() { if (this.found.calm) this.message = 'Starting where the Wiggle does, by Market Street. Change From, or drag A, to start somewhere else.' }
+  private sayStart() { if (this.found.calm) this.message = `Starting ${this.game.city.settings.start}. Change From, or drag A, to start somewhere else.` }
   private set stops(all: Vec[]) { const list = all.map((p): Vec => { const q: Vec = [p[0], p[1]], name = this.called.get(p); if (name) this.called.set(q, name); return q }); this.from = list[0] ?? null; this.to = list.length > 1 ? list[list.length - 1] : null; this.via = list.slice(1, -1) }
   private get stops(): Vec[] { return [this.from, ...this.via, this.to].filter((p) => p !== null) }
   private at(m: Held) { return m === 'from' ? this.from : m === 'to' ? this.to : this.via[m] }
@@ -188,7 +188,7 @@ export class Scout {
     this.picked = snap.edge; this.place = null
     const g = this.game.city.graph, e = snap.edge, dirs = ([1, -1] as Dir[]).filter((d) => g.bikeMay(e, d)), one = dirs.map((d) => this.game.router.stressOf(e, d)), same = one.length === 2 && one[0].reason === one[1].reason
     const compass = (d: Dir) => ['east', 'north-east', 'north', 'north-west', 'west', 'south-west', 'south', 'south-east'][((Math.round((e.line.place(e.line.length / 2).heading + (d === 1 ? 0 : Math.PI)) / (Math.PI / 4)) % 8) + 8) % 8]
-    const detail = h('div'), a = this.game.city.ground.height(...e.line.place(0).p), b = this.game.city.ground.height(...e.line.place(e.line.length).p), grade = Math.round((Math.abs(b - a) / Math.max(1, e.line.length)) * 100)
+    const detail = h('div'), a = this.game.city.ground.on(e.id, e.line.place(0).p), b = this.game.city.ground.on(e.id, e.line.place(e.line.length).p), grade = Math.round((Math.abs(b - a) / Math.max(1, e.line.length)) * 100)
     this.about.replaceChildren(h('h3', {}, e.src.name || (e.src.kind === 'path' ? 'Bike path' : 'Unnamed street')),
       ...one.slice(0, same ? 1 : 2).map((s, i) => h('div.row', { style: 'flex-wrap:nowrap' }, badge(s), h('div', {}, h('b', {}, `${levelName(s)}${same || dirs.length === 1 ? '' : `, going ${compass(dirs[i])}`}`), h('div.small', {}, s.reason)))),
       h('div.small', {}, `${grade < 1 ? 'Flat' : `${grade}% on average over this block`}${this.game.router.hasTracks(e) ? '. Streetcar tracks' : ''}`),
@@ -200,9 +200,9 @@ export class Scout {
     const w = r.worst
     return h('button.option', { 'data-k': mode, 'aria-pressed': this.mode === mode, onclick: () => { this.mode = mode; this.render() } }, h('b', {}, `${mode === 'calm' ? 'Lower stress' : 'Shortest'}${r.stops.length > 2 ? ', by your stops' : ''}`), this.figures(r), levels(r), w ? h('span.small', {}, `Hardest part: ${w.where}, ${levelName(w).toLowerCase()}`) : null, r.atLeast ? h('span.small', {}, 'Some facts are missing: may be busier') : null)
   }
-  private figures(r: Route) { const u = this.game.settings.units; return h('div.facts', {}, ...([[metres(r.length, u), 'distance'], [minutes(r.seconds), this.game.settings.bike === 'electric' ? 'by e-bike' : 'riding'], [rise(r.climb, u), 'climb'], [`${Math.round(r.steepest * 100)}%`, 'steepest']]).map(([v, l]) => h('span.small', {}, h('b', {}, v), l))) }
+  private figures(r: Route) { const u = this.game.units; return h('div.facts', {}, ...([[metres(r.length, u), 'distance'], [minutes(r.seconds), this.game.settings.bike === 'electric' ? 'by e-bike' : 'riding'], [rise(r.climb, u), 'climb'], [`${Math.round(r.steepest * 100)}%`, 'steepest']]).map(([v, l]) => h('span.small', {}, h('b', {}, v), l))) }
   private trade(a: Route, b: Route) {
-    const u = this.game.settings.units, more = a.length - b.length, up = b.climb - a.climb, hard = b.byLevel[3] + b.byLevel[4] - a.byLevel[3] - a.byLevel[4], parts: string[] = []
+    const u = this.game.units, more = a.length - b.length, up = b.climb - a.climb, hard = b.byLevel[3] + b.byLevel[4] - a.byLevel[3] - a.byLevel[4], parts: string[] = []
     if (Math.abs(more) > 15) parts.push(`${metres(Math.abs(more), u)} ${more > 0 ? 'longer' : 'shorter'}`)
     if (Math.abs(up) > 2) parts.push(`${rise(Math.abs(up), u)} ${up > 0 ? 'less' : 'more'} climbing`)
     if (Math.abs(hard) > 15) parts.push(`${metres(Math.abs(hard), u)} ${hard > 0 ? 'less' : 'more'} on busy streets`)
@@ -222,17 +222,17 @@ export class Scout {
   private save(r: Route) {
     const { store } = this.game, wish = this.game.wish(r, this.goal), same = JSON.stringify(wish)
     if (store.data.routes.some((s) => JSON.stringify({ mode: s.mode, stops: s.stops, to: s.to }) === same)) this.message = 'You have saved this route already.'
-    else { store.data.routes.push({ id: `${Date.now()}`, name: this.name(r), ...wish, made: new Date().toISOString() }); store.write(); this.message = store.problem || 'Saved. It is on the title screen under Your routes and rides.' }
+    else { store.data.routes.push({ id: `${Date.now()}`, name: this.name(r), ...wish, made: new Date().toISOString(), ...mark(this.game.id) }); store.write(); this.message = store.problem || 'Saved. It is on the title screen under Your routes and rides.' }
     this.render()
   }
   private gpx(r: Route) { const name = this.name(r), a = h('a', { href: URL.createObjectURL(new Blob([toGpx(this.game.city, r, name)], { type: 'application/gpx+xml' })), download: `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.gpx` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000) }
   private async read(f: File) {
     const g = this.game
-    try { const { route, missed } = fromGpx(g.city, g.router, await f.text()); this.stops = []; this.found = {}; this.imported = route; this.message = missed > 40 ? `Matched ${f.name}, except about ${metres(missed, g.settings.units)} that could not be followed here.` : `Matched ${f.name} to these streets.` } catch (error) { this.message = (error as Error).message }
+    try { const { route, missed } = fromGpx(g.city, g.router, await f.text()); this.stops = []; this.found = {}; this.imported = route; this.message = missed > 40 ? `Matched ${f.name}, except about ${metres(missed, g.units)} that could not be followed here.` : `Matched ${f.name} to these streets.` } catch (error) { this.message = (error as Error).message }
     this.render(); if (this.imported) this.fit(this.imported)
   }
   render() {
-    const g = this.game, r = this.chosen, x = g.explored(), u = g.settings.units, on = document.activeElement as HTMLElement | null, held = this.side.contains(on) ? on : null, top = this.side.scrollTop
+    const g = this.game, r = this.chosen, x = g.explored(), u = g.units, on = document.activeElement as HTMLElement | null, held = this.side.contains(on) ? on : null, top = this.side.scrollTop
     const button = (k: string, label: string, f: () => void, kind = '') => h(kind ? `button.${kind}` as 'button' : 'button', { 'data-k': k, onclick: f }, label)
     const label = (p: Vec | null) => (p ? this.called.get(p)?.name ?? g.search.label(p) : '')
     this.fromBox.show(label(this.from)); this.toBox.show(label(this.to))
@@ -250,7 +250,7 @@ export class Scout {
       r ? this.details(r) : null,
       this.goal ? h('div.goal', {}, h('h3', {}, `About ${this.goal.name}`), story(this.goal), record(this.goal)) : null,
       r && !this.imported ? h('p.small', {}, 'To change it, click a street and choose Go through here, or drag A, B or a stop.') : null,
-      !r && (g.store.data.routes.length || this.said) ? h('div.list', {}, h('h3', {}, 'Your routes'), this.said, ...routeList(g, [{ label: 'Open', f: (s) => this.load(s) }], (said) => { this.said = said; this.render(); this.side.querySelector<HTMLElement>('.said button, .list button')?.focus() })) : null,
+      !r && (g.store.data.routes.some((s) => madeIn(s, g.id)) || this.said) ? h('div.list', {}, h('h3', {}, 'Your routes'), this.said, ...routeList(g, [{ label: 'Open', f: (s) => this.load(s) }], (said) => { this.said = said; this.render(); this.side.querySelector<HTMLElement>('.said button, .list button')?.focus() })) : null,
       this.kinds, h('div.row', {}, r || this.from || this.to ? button('clear', 'Start over', () => { this.stops = []; this.search(); this.render(); this.fromBox.input.focus() }) : null, button('import', 'Import GPX', () => file.click()), file),
       r ? null : h('p.small', {}, `You have ridden ${metres(x.done * 1000, u)} of ${metres(x.all * 1000, u)} of streets and found ${x.places} of ${x.ofPlaces} places. Streets you know have a purple line.`)].filter((c) => c !== null))
     // Everything was drawn anew: put the focus and the scroll back where they were.

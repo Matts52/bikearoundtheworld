@@ -136,7 +136,7 @@ export class Movers {
     this.people.begin(); this.distant.shirt.begin(); this.distant.rest.begin()
     for (const v of traffic.vehicles) {
       const x = v.was[0] + (v.p[0] - v.was[0]) * alpha, y = v.was[1] + (v.p[1] - v.was[1]) * alpha, h = v.wasHeading + angleDiff(v.heading, v.wasHeading) * alpha
-      const z = g.height(x, y), pitch = Math.atan(g.grade(x, y, h, Math.max(2, v.len * 0.6))), move = this.follow(v, x, y, h, dt), away = Math.hypot(x - eye[0], y - eye[1])
+      const z = g.height(x, y, v.z), pitch = Math.atan(g.grade(x, y, h, Math.max(2, v.len * 0.6), v.z)), move = this.follow(v, x, y, h, dt), away = Math.hypot(x - eye[0], y - eye[1])
       if (v.kind === 'bike') {
         const look = (move.outfit ??= outfitOf(v))
         if (v.going) { const m = pose(x, z, y, h, pitch), l = this.leaving[this.leaving.length - 1]; l.body.put(m, SHIRT.set(look.shirt), v.fade); l.rest.put(m, WHITE, v.fade); continue }

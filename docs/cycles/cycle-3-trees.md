@@ -177,7 +177,7 @@ Back row first: plain, sycamore, Brisbane box, magnolia, fig; round evergreen, p
 | T3 | Met by the builder's count only: 15 of 18 in grey. The designer counted 11 on the first version and gave new shapes for the rest; nobody independent has recounted. Plain, plum and round evergreen are the closest |
 | T4 | Met. Tests: at one trunk size, height and width each vary by more than 1.2 times and do not move together |
 | T5 | Met by a test over all street trees, except that no crown is made narrower than 1.2 m |
-| T6 | Met, just. 0.5 to 1 ms more a frame, below. All triangles on screen went down by about a tenth |
+| T6 | Met: faster than before, below. All triangles on screen went down by about a tenth |
 | T7 | Dropped: see section 6 |
 | T8 | Met, on the title screen |
 | T9 | Met: the five commonest kinds, and red ones with and without flowers |
@@ -191,20 +191,25 @@ Back row first: plain, sycamore, Brisbane box, magnolia, fig; round evergreen, p
 - Young trees with leaves under 2.4 m reach at most 0.3 m past the kerb, and not at all beside a lane. The table in section 4 did not cover them.
 - Clump shapes, leaf sizes and some colours in the code are later than the table in section 2.
 
-Middle frame / 99th percentile in ms, `npm run perf`, high detail, by day, WebGPU:
+Middle frame / 99th percentile in ms, `npm run perf`, high detail, by day, WebGPU, after joining Saskatoon:
 
-| Scene | Before, two runs | After, two runs |
+| Scene | Before | After |
 |---|--:|--:|
-| Valencia | 7.5 / 9.1 and 7.8 / 13.1 | 8.6 / 11.8 and 10.7 / 15.3 |
-| Market | 8.8 / 15.6 and 9.3 / 12.0 | 10.2 / 17.6 and 10.4 / 46.1 |
-| Scott | 9.4 / 13.6 and 9.3 / 34.3 | 9.5 / 11.6 and 9.5 / 13.1 |
-| Riding the Wiggle | 11.9 / 29.6 and 12.2 / 17.2 | 12.8 / 29.4 and 13.3 / 32.9 |
+| Valencia | 6.2 / 7.8 | 5.1 / 6.5 and 5.5 / 7.4 |
+| Market | 6.9 / 8.6 | 5.5 / 7.3 and 5.7 / 7.5 |
+| Scott | 6.5 / 8.1 | 5.9 / 7.7 and 6.7 / 59.8 |
+| Riding the Wiggle | 8.5 / 11.8 | 7.8 / 11.3 and 8.1 / 11.5 |
+| Saskatoon, Broadway | 12.2 / 14.2 | 10.0 / 12.1 and 10.0 / 12.6 |
+| Saskatoon, the trail | 8.9 / 10.8 | 6.2 / 8.3 and 6.3 / 8.0 |
+| Saskatoon, over the river | 10.5 / 15.8 | 8.3 / 12.7 and 8.6 / 13.0 |
 
-WebGL 2, after only, one run: 7.9 to 12.6 ms in the middle, 23.8 at most at the 99th percentile. Other work kept the machine very busy (load near 200), so the size of the difference is rough. The middle frame is inside the budget of 16.7 everywhere; Market once went over 33 at the 99th percentile, and so did Scott before the change.
+The trees alone made frames slower: about 1 ms in San Francisco and 2 to 3 on Saskatoon's trail, which has 24,627 trees. The cause was in the pools: marked as dynamic, every copy was sent to the graphics card in every frame. Now it is sent only after a refill, which more than pays for the trees. The 59.8 on Scott came in one run of three and was not explained. The Saskatoon scenes came from a changed copy of the script, which is not kept.
 
-Loading, `npm run perf:load`, three runs each: planting the trees takes 1.7 s against 1.6 before; the download stays at 4.9 MB.
+Loading, `npm run perf:load`, three runs each in San Francisco, before Saskatoon was joined: planting the trees takes 1.7 s against 1.6 before; the download stays at 4.9 MB.
 
-Measured on: Apple M1 Pro, macOS 27, headless Chrome, 1920 by 1080, pack `98612dbbbdcb`, before = `2198750`, seed 1.
+Measured on: Apple M1 Pro, macOS 27, headless Chrome, 1920 by 1080, pack `98612dbbbdcb`, Saskatoon `3903d4ecbdaf`, before = `8eb1e61`, seed 1.
+
+**Saskatoon** was merged while this waited. No open record names its trees, so none of the 18 kinds is claimed there: they stand as plain round or narrow trees, at the height the 2021 survey measured, stored to 0.1 m and not turned into a trunk size. Trunks and widths are estimated. Fewer than one in ten is drawn lower than measured, where the street leaves no room.
 
 Not tested: a person's verdict, anything in motion (near-to-far changes most of all), trees at dusk and in fog, a base laptop, a visible window, Safari, Firefox, and heights or species against photos or in person. The designer reviewed the version before the merge.
 

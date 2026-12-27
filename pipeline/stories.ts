@@ -20,4 +20,4 @@ export const STORIES_BY_NAME: Record<string, { text: string; source: string }> =
   'Triumph of Light': { text: 'Only the base is left of a statue Adolph Sutro gave, on a hill once taken for the middle of the city.', source: wiki('Mount_Olympus_(San_Francisco)') },
 }
 /** On the map as sights or parks, but nothing to go and find: a ball field, a second record of the same thing, a dog run, a name with no meaning. */
-export const NOT_WORTH_FINDING = /^(w970291481|Community Garden|(Koshland Park|Kid Power Park|Page & Laguna) Community Garden|United States Mint|Cityc|MURAL 2|Dog Play Area|Corona Heights Dog Play Area|Buena Vista Dog Run|SoMa West Dog Park|Clarion Alley Mural Project|Ulrich Field)$/
+export const NOT_WORTH_FINDING = /^(w970291481|n6440026713|w287770227|Community Garden|(Koshland Park|Kid Power Park|Page & Laguna) Community Garden|United States Mint|Cityc|MURAL 2|Dog Play Area|Corona Heights Dog Play Area|Buena Vista Dog Run|SoMa West Dog Park|Clarion Alley Mural Project|Ulrich Field)$/

@@ -18,8 +18,9 @@ export class Pool {
   /** `detail` stretches the distance at which the detailed model is used. Without `far` parts the detailed model is used throughout. */
   constructor(group: THREE.Group, items: Item[], fine: Part[], o: { reach: number; far?: Part[]; shadow?: boolean; /** Whether the simple model casts one too. */ farShadow?: boolean; detail?: number; /** The most ever drawn at once, for things the city holds very many of. */ most?: number }) {
     this.items = items; this.reach = o.reach; this.detail = o.far ? o.detail ?? 1 : Infinity
+    // Not marked as dynamic: three.js would then send every copy to the graphics card in every frame, not only after a refill.
     const n = Math.max(1, Math.min(items.length, o.most ?? Infinity)), make = (parts: Part[], shadow: boolean) => {
-      const matrices = new THREE.InstancedBufferAttribute(new Float32Array(n * 16), 16).setUsage(THREE.DynamicDrawUsage), colours = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3).setUsage(THREE.DynamicDrawUsage)
+      const matrices = new THREE.InstancedBufferAttribute(new Float32Array(n * 16), 16), colours = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3)
       return parts.map((p) => { const mesh = new THREE.InstancedMesh(p.geometry, p.material, 1); mesh.instanceMatrix = matrices; if (p.tinted) mesh.instanceColor = colours; mesh.count = 0; mesh.visible = false; mesh.frustumCulled = false; mesh.castShadow = shadow; mesh.matrixAutoUpdate = false; group.add(mesh); return mesh })
     }
     this.most = n; this.near = make(fine, o.shadow ?? true); if (o.far) this.far = make(o.far, o.farShadow ?? true)

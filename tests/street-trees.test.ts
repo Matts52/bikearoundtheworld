@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import * as THREE from 'three/webgpu'
 import { crownModels, placed, trunkModels } from '../src/render/street-trees.ts'
 import { isPalm, kerbsBy, reachOver, sampleTree, streetTrees, type Tree, STREET_KINDS, treeKind } from '../src/world/street-trees.ts'
-import { load, skip } from './load.ts'
+import { load, saskatoon, skip } from './load.ts'
 
 test('the city\'s names sort into kinds, whatever their spelling, and stumps are no trees', () => {
   const cases: [string, string][] = [
@@ -56,4 +56,16 @@ test('in the city: every tree has a kind, and none hangs too low or too far over
   // Dolores Street is known for the palms down its middle.
   const dolores = trees.filter((t) => t.kind === 'feather' || t.kind === 'fan').filter((t) => [...city.graph.around(t.p, 12)].some((e) => e.src.name === 'Dolores Street'))
   assert.ok(dolores.length > 60, `${dolores.length} palms on Dolores`)
+})
+test('in Saskatoon: heights are the survey\'s, no species is made up, and no tree reaches too far over the road', { skip: saskatoon.skip }, () => {
+  const city = saskatoon.load(), trees = streetTrees(city)
+  assert.equal(city.data.treeHeights, true); assert.ok(trees.every((t) => t.kind === 'plain' || t.kind === 'narrow'))
+  let lowered = 0, wide = 0
+  trees.forEach((t, i) => {
+    const h = city.data.trees[i][2]
+    assert.ok([t.h, t.w, t.clear, t.trunk, t.r].every((v) => Number.isFinite(v) && v > 0) && t.h > t.clear && t.trunk > t.clear && t.trunk < t.h, JSON.stringify(t))
+    if (t.h < h - 0.01) lowered++
+    for (const k of kerbsBy(city, t.p).kerbs) if (t.w > 1.2 && t.w / 2 - k.gap > reachOver(t, k) + 1e-6) wide++
+  })
+  assert.equal(wide, 0); assert.ok(lowered / trees.length < 0.1, `${lowered} of ${trees.length} trees drawn lower than measured`)
 })

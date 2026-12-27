@@ -7,6 +7,8 @@ import type { Traffic } from '../sim/traffic.ts'
 import type { City } from '../world/city.ts'
 import { shopSigns } from '../world/fronts.ts'
 import type { Solid } from '../world/solid.ts'
+import type { Route } from '../route/router.ts'
+import { bridges } from './bridges.ts'
 import { buildings } from './buildings.ts'
 import { air, setAir, skyDome } from './air.ts'
 import { shineAt } from './finish.ts'
@@ -49,10 +51,12 @@ export class View {
   private aim = 0
   private height = 0
   private at = new THREE.Vector3()
+  /** Height at the end of the route, which may be on a bridge. */
+  private end: number | null = null
   private fresh = true
   private world = 0
   constructor(city: City, canvas: HTMLCanvasElement, webgl: boolean) {
-    this.city = city
+    this.city = city; air.bank.value = city.settings.fogBank ? 1 : 0
     this.renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: webgl, powerPreference: 'high-performance' })
     const lost = this.renderer.onDeviceLost.bind(this.renderer)
     this.renderer.onDeviceLost = (why) => { lost(why); this.onLost() }
@@ -69,7 +73,8 @@ export class View {
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap
     const a = Math.min(16, this.renderer.getMaxAnisotropy())
     await tell(0.45, 'Laying out the streets'); this.land = new Land(this.city, a); this.scene.add(this.land.group)
-    await tell(0.55, 'Raising 8,000 buildings'); const { signs, walls } = shopSigns(this.city), marks = landmarks(this.city); this.scene.add(buildings(this.city, a, walls, marks.skip), marks.group, shopBoards(signs, a))
+    await tell(0.55, `Raising ${this.city.data.buildings.length.toLocaleString('en')} buildings`); const { signs, walls } = shopSigns(this.city), marks = landmarks(this.city); this.scene.add(buildings(this.city, a, walls, marks.skip), marks.group, shopBoards(signs, a))
+    if (this.city.ground.decks.size) { await tell(0.7, 'Building the bridges'); this.scene.add(bridges(this.city, solid, this.land.painter, a)) }
     await tell(0.75, 'Planting trees'); const still = stillThings(this.city, solid, a); this.scene.add(still.group); this.pools = still.pools; this.parked = still.parked
     await tell(0.88, 'Timing the lights'); this.signals = new Signals(this.city); this.movers = new Movers(this.city); this.walkers = new Walkers(this.city); this.scene.add(this.signals.group, this.movers.group, this.walkers.group)
   }
@@ -99,17 +104,19 @@ export class View {
   async settle(p: Vec) { while (this.land.update(p[0], p[1], 6)) await new Promise((ok) => setTimeout(ok)); this.fresh = true }
   /** The graphics device went away: nothing more can be drawn until the page is loaded again. */
   onLost: () => void = () => {}
-  setRoute(pts: Vec[] | null) {
+  setRoute(route: Route | null) {
+    const pts = route?.pts; this.end = null
     if (this.line) { this.scene.remove(this.line); this.line.geometry.dispose(); const old = this.line.material as THREE.MeshBasicMaterial; old.map?.dispose(); old.dispose(); this.line = null }
-    if (!pts || pts.length < 2) return
+    if (!route || !pts || pts.length < 2) return
     const pos: number[] = [], uv: number[] = [], ids: number[] = [], w = 0.17
     let s = 0
     const path: Vec[] = []
     pts.forEach((p, i) => { if (i) { const q = pts[i - 1], L = Math.hypot(p[0] - q[0], p[1] - q[1]), n = Math.max(1, Math.ceil(L / 2.5)); for (let k = 1; k <= n; k++) path.push([q[0] + ((p[0] - q[0]) * k) / n, q[1] + ((p[1] - q[1]) * k) / n]) } else path.push(p) })
+    const z = this.city.ground.follow(path, route.z0); this.end = z[z.length - 1]
     path.forEach((p, i) => {
       const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L
       if (i) s += Math.hypot(p[0] - path[i - 1][0], p[1] - path[i - 1][1])
-      for (const o of [w, -w]) { const x = p[0] + nx * o, y = p[1] + ny * o; pos.push(x, this.city.ground.height(x, y) + 0.05, -y); uv.push(o > 0 ? 0 : 1, s / 2.4) }
+      for (const o of [w, -w]) { const x = p[0] + nx * o, y = p[1] + ny * o; pos.push(x, this.city.ground.height(x, y, z[i]) + 0.05, -y); uv.push(o > 0 ? 0 : 1, s / 2.4) }
       if (i) { const k = i * 2; ids.push(k - 2, k - 1, k + 1, k - 2, k + 1, k) }
     })
     const c = document.createElement('canvas'); c.width = 32; c.height = 128
@@ -123,7 +130,7 @@ export class View {
     for (const m of this.markers.children as THREE.Mesh[]) { m.geometry.dispose(); (m.material as THREE.Material).dispose() }
     this.markers.clear()
     for (const m of list) {
-      const z = this.city.ground.height(m.p[0], m.p[1]), tint = { liked: '#2f9e5b', disliked: '#d1493b', end: '#1f6fe5' }[m.kind]
+      const z = m.kind === 'end' && this.end !== null ? this.end : this.city.ground.height(m.p[0], m.p[1], Infinity), tint = { liked: '#2f9e5b', disliked: '#d1493b', end: '#1f6fe5' }[m.kind]
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, m.kind === 'end' ? 7 : 3.4), new THREE.MeshLambertNodeMaterial({ color: '#f5f3ec' })); pole.position.set(m.p[0], z + (m.kind === 'end' ? 3.5 : 1.7), -m.p[1])
       // Shape as well as colour: a ball for liked, a cube for disliked, a flag for the finish.
       const head = new THREE.Mesh(m.kind === 'liked' ? new THREE.SphereGeometry(0.4, 12, 8) : m.kind === 'disliked' ? new THREE.BoxGeometry(0.62, 0.62, 0.62) : new THREE.BoxGeometry(2, 1.2, 0.06).translate(1, 0, 0), new THREE.MeshLambertNodeMaterial({ color: tint })); head.position.set(m.p[0], z + (m.kind === 'end' ? 6.3 : 3.7), -m.p[1])
@@ -145,16 +152,16 @@ export class View {
     this.movers.update(traffic, alpha, b.p, passed, level, calm); this.walkers.update(traffic.people.list, alpha); this.signals.update(traffic.time); this.pools.update(b.p, level, this.fresh); this.parked.update(b.p, level)
     air.sway.value = level.sway && !calm ? 1 : 0; air.drift.value = calm ? 0 : 1
     // Chase camera: heading follows gently, height is smoothed so kerbs and bumps do not shake it.
-    const ground = g.height(b.p[0], b.p[1]), rate = this.fresh ? 1 : 1 - Math.exp(-dt * (calm ? 2.6 : 3.6)), lift = this.fresh ? 1 : 1 - Math.exp(-dt * 7)
+    const ground = g.height(b.p[0], b.p[1], b.z), rate = this.fresh ? 1 : 1 - Math.exp(-dt * (calm ? 2.6 : 3.6)), lift = this.fresh ? 1 : 1 - Math.exp(-dt * 7)
     this.aim = this.fresh ? b.heading : this.aim + angleDiff(b.heading, this.aim) * rate; this.height += (ground - this.height) * lift
     const h = (eyes ? b.heading : this.aim) + (look.back ? Math.PI : 0), cos = Math.cos(h), sin = Math.sin(h)
-    const slope = clamp(g.grade(b.p[0], b.p[1], h, 14), -0.3, 0.3)
+    const slope = clamp(g.grade(b.p[0], b.p[1], h, 14, b.z), -0.3, 0.3)
     if (eyes) {
       this.camera.position.set(b.p[0] - Math.cos(b.heading) * 0.12, this.height + 1.68, -(b.p[1] - Math.sin(b.heading) * 0.12))
       this.at.set(b.p[0] + cos * 12, this.height + 1.25 + slope * 12, -(b.p[1] + sin * 12))
     } else {
       const far = look.camera === 'near' ? 3.6 : 5.6, up = look.camera === 'near' ? 1.95 : 2.55, x = b.p[0] - cos * far, y = b.p[1] - sin * far
-      this.camera.position.set(x, Math.max(this.height + up - slope * far * 0.8, g.height(x, y) + 1.2), -y)
+      this.camera.position.set(x, Math.max(this.height + up - slope * far * 0.8, g.height(x, y, b.z) + 1.2), -y)
       this.at.set(b.p[0] + cos * 7, this.height + 1.15 + slope * 6, -(b.p[1] + sin * 7))
     }
     this.camera.lookAt(this.at)
@@ -171,7 +178,7 @@ export class View {
     this.sun.target.position.set(sx, ground, -sy); this.sun.position.set(sx + sky.sun[0], ground + sky.sun[1], -sy + sky.sun[2])
     this.sky.position.copy(this.camera.position)
     this.arrow.visible = turn !== null
-    if (turn) this.arrow.position.set(turn[0], g.height(turn[0], turn[1]) + 4.4 + (calm ? 0 : Math.sin(clock * 3) * 0.18), -turn[1])
+    if (turn) this.arrow.position.set(turn[0], g.height(turn[0], turn[1], b.z) + 4.4 + (calm ? 0 : Math.sin(clock * 3) * 0.18), -turn[1])
     this.renderer.render(this.scene, this.camera)
     const r = this.renderer.info.render; this.info.calls = r.drawCalls; this.info.triangles = r.triangles; this.info.painted = this.land.painted
   }
