@@ -20,7 +20,7 @@ What the real street has and what the game shows. The counterpart of Quillody's 
 | Buildings | Finding your way | DataSF (2010) | partial: 2010 outlines and heights |
 | Roof shapes, facades | Recognition | Inferred | partial: invented. The mural on Duboce is on record; its wall is inferred and its picture is our own |
 | Lamp posts, poles, wires, bins, hydrants on streets | Look | None used | invented: placed by rule, clear of lanes and paths |
-| Street trees | Look, shade, finding your way | DataSF | partial: place, species and trunk from the city list, drawn as 18 kinds; height and width estimated, crowns pruned by us ([record](../cycles/cycle-3-trees.md)) |
+| Street trees | Look, shade, finding your way | DataSF | partial: place, species and trunk from the city list, drawn as 18 kinds; height and width estimated, crowns pruned by us; moved off the road where our street is too wide, and 276 records left out, many on medians we do not draw ([record](../cycles/cycle-3-trees.md)) |
 | Park trees | Look, finding your way | USGS laser survey of 2023; kinds assumed | partial: place, height and width measured, some trunks moved off paths. 76% and 90% of the trees mapped one by one in Alamo Square and Duboce Park have their own within 5 m; 34% and 24% by chance ([record](../cycles/cycle-2-parks.md)) |
 | Park ground, courts, fences, furniture | Look, finding your way | OpenStreetMap | partial: what the map has; heights assumed; colours by eye |
 | Shops and landmarks | Finding your way | OpenStreetMap | partial: searchable, with date; names on shop fronts, on a wall chosen by us; four landmarks modelled by eye. 2 of 20 sampled places wrong, 3 unsettled ([record](../cycles/cycle-2-places.md)) |

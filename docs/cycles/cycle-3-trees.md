@@ -214,3 +214,15 @@ Measured on: Apple M1 Pro, macOS 27, headless Chrome, 1920 by 1080, pack `98612d
 Not tested: a person's verdict, anything in motion (near-to-far changes most of all), trees at dusk and in fog, a base laptop, a visible window, Safari, Firefox, and heights or species against photos or in person. The designer reviewed the version before the merge.
 
 Surprises: the city's list names the species of nearly every tree, and the first version threw that away. It also lists stumps and paved-over sites, which had been growing as trees.
+
+## Later fix: trees in the road
+
+![Before, left, and after: Noe, Ashbury and Octavia](cycle-3-trees-off-road.jpg)
+
+Trees stood in the middle of the road: 415 in San Francisco and 85 in Saskatoon on a street or path as the game draws them. The rule that moved trees to the kerb left alone any within 1.5 m of a centre line or at the end of a street, and did not look again after moving one, so a tree pushed off one half of a divided street could land on the other.
+
+- Now one rule, in `pipeline/kerb.ts`, serves both cities and asks the pavement model that the game draws from. A tree on a street, path, track or junction goes straight out to the kerb, or to the nearest clear place within 5 m. A test holds this for every street tree.
+- **Left out, because there is no room beside the road:** 276 records in San Francisco and 60 in Saskatoon. Most of those in San Francisco are real trees on the medians of Octavia, Guerrero, Divisadero and Market, which our inferred street widths cover, so no median is drawn there. They can come back with measured widths (backlog 3). Another 66 are records the city lists at one single point in Haight Street, which cannot be where they stand.
+- Not tested: frame and loading times, as there are fewer trees and no new work in the game; positions against photos. About 460 San Francisco trees still have their trunk inside a building outline, as before.
+
+Packs: San Francisco `d5a06369e945`, Saskatoon `e0233e164ba9`.

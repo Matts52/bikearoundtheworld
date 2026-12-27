@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { gzipSync } from 'node:zlib'
 import { cm, count, type Frame, type Osm, type Records, type Report } from './frame.ts'
 import { AREAS, chosen, ORIGIN, PILOT, SASKATOON } from './pilot-area.ts'
+import { roadside } from './kerb.ts'
 import { areaKind, type ParkRecord, readParks, treeShapes } from './parks.ts'
 import { giveDoors, openStreets, readPlaces } from './places.ts'
 import { sanFrancisco } from './san-francisco.ts'
@@ -14,6 +15,7 @@ import { projection, type Vec } from '../src/geo/coords.ts'
 import { angleDiff, area, Grid, inside, Line, simplify } from '../src/geo/polyline.ts'
 import { packHeights, PACK_VERSION, type PackCity, type PackEdge, type PackInfo, type PackStreets, type PackTile, tileOf } from '../src/world/pack.ts'
 import { shopSigns } from '../src/world/fronts.ts'
+import { openCity } from '../src/world/city.ts'
 import { LaneGraph } from '../src/world/graph.ts'
 import { middleTrunks, treeKind, wallsBeside } from '../src/world/street-trees.ts'
 import { Ground } from '../src/world/ground.ts'
@@ -349,7 +351,7 @@ if (records.decks) data.decks = records.decks(new LaneGraph(streets, data), (x, 
   return (land[k] * (1 - fu) + land[k + 1] * fu) * (1 - fv) + (land[k + ground.nx] * (1 - fu) + land[k + ground.nx + 1] * fu) * fv
 })
 
-// ---------- Remove buildings that stand on a street today, and place trees at the kerb
+// ---------- Remove buildings that stand on a street today, and place trees beside it
 const graph = new LaneGraph(streets, data)
 let gone = 0
 const standing = buildings.filter((b) => {
@@ -363,6 +365,16 @@ const standing = buildings.filter((b) => {
   return true
 }).map((b) => (b.holes.length ? b : { ring: b.ring, h: b.h }))
 const planting = records.trees(graph, standing)
+const treesPut = { 'moved off the road': 0, 'no room beside the road': 0 }
+{
+  const place = roadside(openCity({ version: PACK_VERSION, id: AREA.id, ground, base } as PackInfo, streets, data, packHeights(z, ground.nx).buffer as ArrayBuffer, new ArrayBuffer(0)), standing)
+  planting.trees = planting.trees.flatMap((t): PackTile['trees'] => {
+    const p: Vec = [t[0], t[1]], q = place(p)
+    if (!q) { treesPut['no room beside the road']++; return [] }
+    if (q !== p) treesPut['moved off the road']++
+    return inArea(q, 0) ? [[q[0], q[1], t[2], t[3]]] : []
+  }).sort((a, b) => a[0] - b[0] || a[1] - b[1])
+}
 Object.assign(data, { species: planting.species, ...(planting.treeHeights ? { treeHeights: true } : { trunks: middleTrunks(planting.trees, planting.species) }) })
 // The wall nearest to a tree may stand on another tile, so the tree keeps how far it is.
 const trees = wallsBeside({ graph, data }, planting.trees, standing).map((wall, i): PackTile['trees'][number] => { const [x, y, size, species] = planting.trees[i]; return wall === undefined ? [x, y, size, species] : [x, y, size, species, wall] })
@@ -401,7 +413,7 @@ report['bus lanes on the map with no side given, not placed'] = busSideless
 report['junctions'] = { signal: graph.junctions.filter((j) => j.signal).length, 'with a stop sign': graph.junctions.filter((j) => j.approaches.some((a) => a.control === 'stop')).length, all: graph.junctions.length }
 report['signal timings'] = 'assumed'
 report['buildings'] = { kept: standing.length, 'removed, on a street today': gone }
-report['trees'] = { street: trees.length, ...records.tally.trees, kinds: count(trees, (t) => { const k = treeKind(data.species[t[3]]); return k === 'unnamed' ? 'plain' : k }) } as PackInfo['report'][string]
+report['trees'] = { street: trees.length, ...treesPut, ...records.tally.trees, kinds: count(trees, (t) => { const k = treeKind(data.species[t[3]]); return k === 'unnamed' ? 'plain' : k }) } as PackInfo['report'][string]
 if (records.parkTrees) Object.assign(report, { 'park trees': { ...count(parkTrees, (t) => t[4]), ...planted!.left }, 'park tree kinds': 'assumed from the mix written for each park in pipeline/planting.ts', 'park trees where we have read nothing about the park': planted!.unread })
 report['heights of fences and walls'] = 'assumed where the map gives none'
 report['walks'] = count(walks, (w) => w.kind)

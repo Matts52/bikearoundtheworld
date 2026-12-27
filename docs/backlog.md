@@ -4,7 +4,7 @@ Ordered. The `game-director` agent moves items into a cycle.
 
 1. Matt keeps playing and says what is wrong. First answer: "make the bike faster", done
 2. People on foot, and yielding to them at crosswalks: done in [cycle 2](cycles/cycle-2-traffic-and-people.md). Left: an independent look, people at stops and in groups, and whether parked cars get a switch
-3. Kerb lines and street widths from the city's own kerb data, instead of inferred ones
+3. Kerb lines and street widths from the city's own kerb data, instead of inferred ones. It would also bring back the median trees of Octavia, Guerrero, Divisadero and Market
 4. Opening car doors as something to ride clear of
 5. Slow Streets: show them, and decide how they count for stress. Several cross the larger map
 6. Streetcars that move, and tracks that catch a wheel
@@ -35,7 +35,7 @@ Ordered. The `game-director` agent moves items into a cycle.
 31. The electric bike helps up to 40 km/h when pushed; Canada's limit is 32 km/h
 32. Places in Saskatoon: say why a find matters, as in San Francisco; 41 places with no street a rider can reach; `check:places` against a record of its own
 33. Winter
-34. Trees leftovers: Matt's verdict on how they look; a jacaranda with its June flowers (80 trees); naming the tree when the player asks about a street; near-to-far changes judged in motion; heights checked against dated photos
+34. Trees leftovers: Matt's verdict on how they look; a jacaranda with its June flowers (80 trees); naming the tree when the player asks about a street; near-to-far changes judged in motion; heights checked against dated photos; about 460 trunks inside building outlines in San Francisco
 35. Saskatoon's trees have measured heights but no species: no open record names them, so they are drawn as plain trees. Find a source for its elms, ashes and spruces
 36. Sidewalk leftovers: see the joints in motion at 25 mph; the kerb hook at McCoppin; wandering joints at Castro; people cutting rounded corners; over a second of extra loading; a second look by the designer in the new light; Matt's verdict
 37. Downtown, the next step of the larger map ([FRQ-2](frq/frq-2-richer-san-francisco.md)). Matt's verdict on the routes comes first
