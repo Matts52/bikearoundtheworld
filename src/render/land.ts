@@ -1,6 +1,8 @@
 // Ground near and far. Near ground is a tree of square tiles, each with its own painted picture, finer close to the rider.
 import * as THREE from 'three/webgpu'
+import { texture as sample } from 'three/tsl'
 import type { City } from '../world/city.ts'
+import { air } from './air.ts'
 import { Painter } from './paint.ts'
 
 const TOP = 512, LEAF = 32
@@ -58,7 +60,10 @@ export class Land {
     this.painter.paint(canvas.getContext('2d')!, x, y, size, px)
     const texture = new THREE.CanvasTexture(canvas)
     texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = this.anisotropy; texture.generateMipmaps = true; texture.minFilter = THREE.LinearMipmapLinearFilter
-    const mesh = new THREE.Mesh(this.geometry(x, y, size), new THREE.MeshLambertNodeMaterial({ map: texture }))
+    const material = new THREE.MeshLambertNodeMaterial({ map: texture }), own = sample(texture)
+    // Road paint throws light back at dusk, as the real thing does, so lanes stay plain to see. Dark asphalt hardly changes.
+    material.emissiveNode = own.rgb.mul(own.r).mul(air.night).mul(0.42)
+    const mesh = new THREE.Mesh(this.geometry(x, y, size), material)
     mesh.receiveShadow = true; mesh.matrixAutoUpdate = true
     this.group.add(mesh); this.painted++
     const t = { x, y, size, mesh, texture, used: this.frame }

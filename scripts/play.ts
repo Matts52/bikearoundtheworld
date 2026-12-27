@@ -1,16 +1,18 @@
 // Starts the game in Chrome, rides a fixed route with the pilot, saves pictures and prints what happened.
 // Usage: npm run play:shots -- [--keys] [--ride wiggle|shortest|lon,lat] [--every 15] [--for 60] [--webgl] [--window] [--out artifacts/shots] [--query "a=b"]
 //        npm run play:shots -- --tour   pictures of every screen and of the known hard places in the fidelity-check skill
+//        --tour --only castro,title     only places or screens whose name holds one of these words; 'place-' is all places, no screens
+// --light day|golden|fog|dusk and --quality low|medium|high set those choices first.
 // --keys rides with real key presses, as a player would, instead of the built-in pilot. It needs a route, and it is clumsier.
 // Uses the installed Google Chrome. --window shows it: only then do frame times describe a player's machine.
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { chromium } from 'playwright-core'
+import { chromium, type Page } from 'playwright-core'
 import { createServer } from 'vite'
 
 /** The known hard places, with the way to look (degrees, 0 east, 90 north). */
 const PLACES: [string, number, number, number][] = [
   ['duboce-church', -122.42945, 37.76937, 172], ['steiner-waller', -122.43225, 37.7709, 85], ['scott-fell', -122.4354, 37.7731, 85], ['fell-divisadero', -122.4368, 37.77405, 172], ['panhandle', -122.4425, 37.77312, 172],
-  ['market-octavia', -122.4238, 37.7715, 40], ['valencia-16th', -122.42178, 37.7646, 265], ['market-church', -122.4288, 37.7675, 40], ['alamo-square', -122.4326, 37.7761, 200], ['castro', -122.4349, 37.7625, 265],
+  ['market-octavia', -122.4238, 37.7715, 40], ['valencia-16th', -122.42178, 37.7646, 265], ['market-church', -122.4288, 37.7675, 40], ['alamo-square', -122.4326, 37.7761, 200], ['castro', -122.4349, 37.7625, 265], ['duboce-mural', -122.4279, 37.76948, 184],
 ]
 const flag = (name: string, fallback = '') => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? fallback : process.argv[i + 1] ?? '' }
 const has = (name: string) => process.argv.includes(`--${name}`)
@@ -19,10 +21,16 @@ mkdirSync(out, { recursive: true })
 const server = await createServer({ server: { port: 5199, strictPort: false }, logLevel: 'error' })
 await server.listen()
 const browser = await chromium.launch({ channel: 'chrome', headless: !has('window'), args: ['--enable-unsafe-webgpu', '--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu'] })
-const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 })
-const problems: string[] = []
-page.on('pageerror', (e) => problems.push(`error: ${e.message}`))
-page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) problems.push(`${m.type()}: ${m.text()}`) })
+const problems: string[] = [], choices = Object.fromEntries(['light', 'quality'].filter(has).map((k) => [k, flag(k)]))
+async function open() {
+  // A context each, so pages opened side by side do not share a save.
+  const page = await (await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 })).newPage()
+  page.on('pageerror', (e) => problems.push(`error: ${e.message}`))
+  page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) problems.push(`${m.type()}: ${m.text()}`) })
+  if (Object.keys(choices).length) await page.addInitScript((s) => { if (!localStorage.getItem('bike-game')) localStorage.setItem('bike-game', JSON.stringify({ version: 1, settings: s })) }, choices)
+  return page
+}
+const page = await open()
 const shot = (name: string) => page.screenshot({ path: `${out}/${name}.png` })
 /** Looks at the road ahead twenty times a second and presses W, A, S and D. */
 async function keys() {
@@ -43,9 +51,11 @@ async function keys() {
     await page.waitForTimeout(50)
   }
 }
-async function tour() {
-  const base = `${server.resolvedUrls!.local[0]}?seed=1${has('webgl') ? '&webgl' : ''}`, ready = () => page.waitForFunction(() => document.documentElement.dataset.ready === 'yes', undefined, { timeout: 90_000 })
-  await page.goto(base); await ready(); await page.waitForTimeout(2500); await shot('1-title')
+const base = `${server.resolvedUrls!.local[0]}?seed=1${has('webgl') ? '&webgl' : ''}`, ready = (p: Page) => p.waitForFunction(() => document.documentElement.dataset.ready === 'yes', undefined, { timeout: 90_000 }), only = flag('only').split(',').filter(Boolean)
+/** Every screen, one after another, in one page. */
+async function screens() {
+  await page.goto(base); await ready(page); await page.waitForTimeout(2500); await shot('1-title')
+  if (only.length && !only.includes('screens')) return
   await page.getByRole('button', { name: /Plan a route/ }).click(); await page.waitForTimeout(400); await shot('2-map')
   await page.mouse.click(1100, 560); await page.waitForTimeout(200); await page.getByRole('button', { name: 'How do we know?' }).click(); await shot('3-street')
   await page.evaluate(() => { const { scout, game } = window as any; const r = game.route; scout.open([r.stops[0], r.stops.at(-1)]) }); await page.waitForTimeout(300); await shot('4-compare')
@@ -53,9 +63,12 @@ async function tour() {
   await page.keyboard.press('KeyI'); await page.waitForTimeout(200); await shot('6-info'); await page.keyboard.press('Escape'); await page.waitForTimeout(100); await shot('7-paused')
   await page.getByRole('button', { name: 'Settings' }).click(); await shot('8-settings'); await page.getByRole('button', { name: 'Done' }).click(); await page.getByRole('button', { name: 'Controls' }).click(); await shot('9-controls')
   await page.getByRole('button', { name: 'Done' }).click(); await page.getByRole('button', { name: 'Keep riding' }).click(); await page.evaluate(() => (window as any).game.finish(true)); await page.waitForTimeout(200); await shot('10-arrived')
-  for (const [name, lon, lat, look] of PLACES) {
-    await page.goto(`${base}&ride=${lon},${lat}&look=${look}`); await ready(); await page.waitForTimeout(3500); await shot(`place-${name}`)
-  }
+}
+/** Screens and places side by side, three pages at a time: more would only fight over the graphics chip. */
+async function tour() {
+  const left = PLACES.filter(([name]) => !only.length || only.some((w) => `place-${name}`.includes(w))), wanted = !only.length || only.some((w) => w === 'title' || w === 'screens')
+  const places = async () => { const p = await open(); for (let next = left.shift(); next; next = left.shift()) { const [name, lon, lat, look] = next; await p.goto(`${base}&ride=${lon},${lat}&look=${look}`); await ready(p); await p.waitForTimeout(3500); await p.screenshot({ path: `${out}/place-${name}.png` }) } }
+  await Promise.all([wanted ? screens() : places(), places(), places()])
 }
 try {
   if (has('tour')) { await tour(); console.log(problems.length ? [...new Set(problems)].join('\n') : `Pictures are in ${out}`); throw null }

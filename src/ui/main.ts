@@ -1,6 +1,6 @@
 import './style.css'
 import { Game } from '../app/game.ts'
-import { ACTIONS, type Action, DEFAULTS, type Settings, Store } from '../app/save.ts'
+import { ACTIONS, type Action, DEFAULTS, LIGHTS, type Settings, Store } from '../app/save.ts'
 import { projection, type Vec } from '../geo/coords.ts'
 import type { Route } from '../route/router.ts'
 import type { Level } from '../route/stress.ts'
@@ -24,12 +24,14 @@ async function start() {
   const MARKET = toLocal(-122.42723, 37.76935), PANHANDLE = toLocal(-122.4425, 37.773) // Duboce path by Market; the Panhandle path near Lyon
   const HAIGHT = toLocal(-122.4344, 37.772) // The signed Wiggle uses Haight between Pierce and Scott
   const wiggle = game.plan([MARKET, HAIGHT, PANHANDLE], 'calm')!
+  // Behind the title: the middle of the Wiggle, where the street looks its best, ridden round and round.
+  const scene = game.plan([toLocal(-122.43215, 37.77085), HAIGHT, PANHANDLE], 'calm') ?? wiggle
   await tell(0.95, 'Painting the road')
   game.view.onLost = () => { if (game.state === 'riding') game.setState('paused'); layer.replaceChildren(h('div.shade'), h('div.panel.card', { role: 'alertdialog' }, h('h2', {}, 'The picture stopped'), h('p', {}, 'The graphics device was lost. Your ride is kept. Reload to go on.'), h('button.main', { onclick: () => location.reload() }, 'Reload'))) }
 
   const hud = new HudView(game), scout = new Scout(game), layer = h('div.layer', { style: 'inset:0' }), bottom = credit()
   let menu: 'none' | 'map' | 'panel' = 'none'
-  const fit = () => game.view.resize(innerWidth, innerHeight, game.settings.sharpness)
+  const fit = () => game.view.resize(innerWidth, innerHeight)
   const looks = () => { document.documentElement.classList.toggle('big', game.settings.bigText); document.documentElement.classList.toggle('calm', game.settings.calm) }
   addEventListener('resize', fit); fit(); looks()
 
@@ -45,7 +47,7 @@ async function start() {
     scout.onChange = live ? (r) => { const ok = game.change(r); if (ok) resume(); return ok } : null
     if (live && !stops && game.planned && shownFor !== game.planned) { shownFor = game.planned; scout.show(game.planned) } else scout.open(stops)
   }
-  const title = async () => { game.finish(false); game.ride = null; clear(); await game.begin(wiggle, '', true) }
+  const title = async () => { game.finish(false); game.ride = null; clear(); await game.begin(scene, '', true) }
   scout.onRide = (r, name) => void go(r, name)
   scout.onDrop = (p) => void go(p, 'Wander')
   scout.onClose = () => { if (game.state === 'title' || game.state === 'arrived') { clear(); screens() } else resume() }
@@ -57,7 +59,7 @@ async function start() {
       h('div.row', {}, button('Settings', () => settings()), button('Controls', () => controls())),
       last ? h('p.small', {}, `Last ride: ${last.name}, ${metres(last.metres, game.settings.units)}.`) : null,
       store.problem || store.notice ? h('p.small', { role: 'alert' }, [store.problem, store.notice].filter(Boolean).join(' ')) : null,
-      h('p.small', {}, 'Streets, hills and bikeways come from public records; some are old or incomplete. Traffic, light timings and house fronts are invented, and drivers here are more careful than real ones.')))
+      h('p.small', {}, 'Streets, hills and bikeways come from public records; some are old or incomplete. Traffic, light timings, house fronts, street furniture and the mural\'s picture are invented, and drivers here are more careful than real ones.')))
     menu = 'none'
     ;(layer.querySelector('button.main') as HTMLElement).focus({ preventScroll: true })
   }
@@ -90,13 +92,13 @@ async function start() {
   }
   function settings() {
     const s = game.settings, back = () => { store.write(); screens() }
-    const pick = <K extends keyof Settings>(k: K, label: string, options: [Settings[K], string][]) => { const el = h('select', { id: k, onchange: () => { s[k] = options[el.selectedIndex][0]; changed(k) } }, ...options.map(([v, t]) => h('option', { selected: v === s[k] }, t))); return [h('label', { for: k }, label), el] }
-    const tick = (k: 'calm' | 'assist' | 'shadows' | 'bigText', label: string) => [h('label', { for: k }, label), h('input', { id: k, type: 'checkbox', checked: s[k], onchange: (e: Event) => { s[k] = (e.target as HTMLInputElement).checked; changed(k) } })]
-    const slide = (k: 'fov' | 'volume', label: string, min: number, max: number, step: number) => [h('label', { for: k }, label), h('input', { id: k, type: 'range', min, max, step, value: s[k], oninput: (e: Event) => { s[k] = Number((e.target as HTMLInputElement).value); changed(k) } })]
-    const changed = (k: string) => { store.write(); looks(); if (k === 'sharpness') fit() }
+    const pick = <K extends keyof Settings>(k: K, label: string, options: [Settings[K], string][]) => { const el = h('select', { id: k, onchange: () => { s[k] = options[el.selectedIndex][0]; changed() } }, ...options.map(([v, t]) => h('option', { selected: v === s[k] }, t))); return [h('label', { for: k }, label), el] }
+    const tick = (k: 'calm' | 'assist' | 'bigText', label: string) => [h('label', { for: k }, label), h('input', { id: k, type: 'checkbox', checked: s[k], onchange: (e: Event) => { s[k] = (e.target as HTMLInputElement).checked; changed() } })]
+    const slide = (k: 'fov' | 'volume', label: string, min: number, max: number, step: number) => [h('label', { for: k }, label), h('input', { id: k, type: 'range', min, max, step, value: s[k], oninput: (e: Event) => { s[k] = Number((e.target as HTMLInputElement).value); changed() } })]
+    const changed = () => { store.write(); looks() }
     panel(h('h2', {}, 'Settings'), h('div.set', {}, ...pick('traffic', 'Traffic, from the next ride', [['none', 'None'], ['light', 'Light'], ['normal', 'Normal'], ['heavy', 'Heavy']]), ...pick('bike', 'Your bike', [['electric', 'Electric'], ['ordinary', 'Ordinary']]), ...pick('effort', 'How strong are you?', [['easy', 'Relaxed'], ['steady', 'Steady'], ['strong', 'Strong']]), ...pick('units', 'Units', [['mph', 'Miles'], ['km/h', 'Kilometres']]), ...pick('camera', 'Camera', [['behind', 'Behind'], ['near', 'Close behind'], ['eyes', 'Rider\'s eyes']]),
-      ...tick('calm', 'Reduced motion'), ...tick('assist', 'Steering help'), ...tick('bigText', 'Larger text'), ...slide('fov', 'Field of view', 50, 85, 1), ...slide('volume', 'Sound', 0, 1, 0.05), ...tick('shadows', 'Shadows'), ...pick('sharpness', 'Picture', [[1, 'Sharp'], [0.75, 'Balanced'], [0.5, 'Fast']])),
-      h('div.row', {}, button('Done', back, true), button('Reset', () => { Object.assign(s, { ...DEFAULTS, keys: {} }); store.write(); looks(); fit(); settings() })))
+      ...tick('calm', 'Reduced motion'), ...tick('assist', 'Steering help'), ...tick('bigText', 'Larger text'), ...slide('fov', 'Field of view', 50, 85, 1), ...slide('volume', 'Sound', 0, 1, 0.05), ...pick('light', 'Light', LIGHTS), ...pick('quality', 'Picture', [['auto', `Automatic (${game.quality})`], ['low', 'Low: fastest'], ['medium', 'Medium'], ['high', 'High']])),
+      h('div.row', {}, button('Done', back, true), button('Reset', () => { Object.assign(s, { ...DEFAULTS, keys: {} }); store.write(); looks(); settings() })))
   }
   function controls() {
     const pretty = (c: string) => c.replace(/^Key|^Digit/, '').replace('Escape', 'Esc').replace(/^(Shift|Control)(Left|Right)$/, '$1').replace(/^Arrow/, 'Arrow ')
@@ -145,7 +147,7 @@ async function start() {
     const at = ride.split(',').map(Number), where = at.length === 2 && at.every(Number.isFinite) ? toLocal(at[0], at[1]) : ride === 'shortest' ? game.plan([MARKET, PANHANDLE], 'shortest')! : wiggle
     await game.begin('pts' in where || game.router.snap(where) ? where : wiggle, 'The Wiggle', false, ask.has('look') ? (Number(ask.get('look')) * Math.PI) / 180 : undefined)
     if (ask.has('auto') && 'pts' in where) game.ridePilot()
-  } else await game.begin(wiggle, '', true)
+  } else await game.begin(scene, '', true)
   requestAnimationFrame(loop)
   loading.remove()
   document.documentElement.dataset.ready = 'yes'
