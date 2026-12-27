@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Game } from '../src/app/game.ts'
-import { type Ride, type Settings, Store } from '../src/app/save.ts'
+import { type Ride, type Amount, Store } from '../src/app/save.ts'
 import { dist } from '../src/geo/polyline.ts'
 import { REST } from '../src/sim/bike.ts'
 import { load, skip } from './load.ts'
@@ -51,18 +51,23 @@ test('a damaged route in a save is left out, and its ride is kept', () => {
   const d = new Store(box({ 'bike-game': JSON.stringify({ version: 1, rides: [{ ...ride, route: { mode: 'x', stops: 3 } }, { ...ride, id: 'b', route: { mode: 'calm', stops: [[1, 2]] } }], routes: [{ id: 'r', name: 'r', made: 'r', mode: 'calm', stops: ['x'] }] }) })).data
   assert.equal(d.rides.length, 2); assert.equal(d.rides[0].route, undefined); assert.deepEqual(d.rides[1].route!.stops, [[1, 2]]); assert.equal(d.routes.length, 0)
 })
-test('traffic changes during a ride: gone at once, back out of sight, still off after going back, and the same every time', { skip }, async () => {
+test('traffic changes during a ride, also while paused: the far ones go at once, the near ones fade, new ones come out of sight, and going back brings the level back', { skip }, async () => {
   const ride = async () => {
-    const g = open(), near = () => g.traffic.vehicles.map((v) => ({ id: v.id, d: dist(v.p, g.bike.p) })), go = (s: number) => { for (let i = 0; i < 60 * s; i++) g.step(REST) }
-    const count = (l: Settings['traffic']) => { g.setTraffic(l); return g.traffic.vehicles.length }
+    const g = open(), near = () => g.traffic.vehicles.filter((v) => !v.going).map((v) => ({ id: v.id, d: dist(v.p, g.bike.p) })), go = (s: number) => { for (let i = 0; i < 60 * s; i++) g.step(REST) }
+    const set = (l: Amount) => { for (const k of ['cars', 'bikes', 'people'] as const) g.setLife(k, l); return near().length }
     await g.begin(wiggle(g), 'x'); go(5)
     const full = near(); assert.ok(full.length > 60)
-    assert.ok(count('light') <= 43); const kept = new Set(near().map((v) => v.id)), nearest = full.sort((a, b) => a.d - b.d)[0]
+    assert.ok(set('light') <= 43); const kept = new Set(near().map((v) => v.id)), nearest = full.sort((a, b) => a.d - b.d)[0]
     assert.ok(kept.has(nearest.id), 'the nearest stay when there is less')
-    count('heavy'); for (const v of near()) assert.ok(kept.has(v.id) || v.d > 125, `one appeared ${v.d.toFixed(0)} m away`)
-    go(1); assert.equal(count('none'), 0); go(1); g.rewind(5); assert.equal(g.traffic.vehicles.length, 0, 'going back does not bring it back'); go(3); assert.equal(g.traffic.vehicles.length, 0)
-    count('normal'); go(5); assert.ok(g.traffic.vehicles.length > 40)
-    return g.traffic.vehicles.map((v) => [v.id, v.p])
+    set('heavy'); for (const v of near()) assert.ok(kept.has(v.id) || v.d > 125, `one appeared ${v.d.toFixed(0)} m away`)
+    assert.ok(g.traffic.people.list.filter((w) => !w.going).length > 100)
+    go(6); assert.equal(set('off'), 0)
+    // Paused: no steps, only fading. Whoever is left is close, and on the way out.
+    assert.ok(g.traffic.vehicles.every((v) => v.going && dist(v.p, g.bike.p) <= 130)); g.traffic.fade(1, g.bike); assert.ok(g.traffic.vehicles.every((v) => v.fade < 0.5))
+    g.traffic.fade(1, g.bike); assert.equal(g.traffic.vehicles.length + g.traffic.people.list.length, 0)
+    go(1); g.rewind(5); assert.deepEqual([g.settings.cars, g.settings.bikes, g.settings.people], ['heavy', 'heavy', 'heavy']); assert.ok(g.traffic.vehicles.length > 40)
+    set('normal'); go(5); assert.ok(near().length > 40)
+    return [g.traffic.vehicles.map((v) => [v.id, v.p]), g.traffic.people.list.map((w) => [w.id, w.p])]
   }
   assert.deepEqual(await ride(), await ride())
 })

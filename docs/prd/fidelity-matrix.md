@@ -23,6 +23,6 @@ What the real street has and what the game shows. The counterpart of Quillody's 
 | Shops and landmarks | Finding your way | OpenStreetMap | partial: searchable, with date; names on shop fronts, on a wall chosen by us; four landmarks modelled by eye. 2 of 20 sampled places wrong, 3 unsettled ([record](../cycles/cycle-2-places.md)) |
 | Cars | Stress | Volumes assumed | partial: volumes assumed; five made-up body types, no real makes |
 | Buses and streetcars | Stress, hazards | To be found (Muni schedules) | partial: buses have their own shape but behave as large cars, no routes or stops; no streetcars |
-| Cyclists and people | Life, hazards | Volumes assumed | partial: cyclists pedal, steer and put a foot down, clothes and bikes made up; nobody on foot |
+| Cyclists and people | Life, hazards | Volumes assumed | partial: cyclists pedal, steer and put a foot down, clothes and bikes made up; people on sidewalks and crosswalks. How many is assumed; sidewalks are where the street data says or assumes them |
 | Road surface | Comfort, tracks | To be found | none |
 | Wind, fog, dusk | Feel, visibility | To be found | none |

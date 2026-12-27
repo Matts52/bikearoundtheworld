@@ -60,10 +60,12 @@ function surroundings(): THREE.Texture {
   const t = new THREE.DataTexture(data, W, H, THREE.RGBAFormat, THREE.FloatType); t.mapping = THREE.EquirectangularReflectionMapping; t.needsUpdate = true
   return t
 }
-let shared: THREE.MeshStandardNodeMaterial | null = null
-export function finish(): THREE.MeshStandardNodeMaterial {
-  if (shared) return shared
-  shared = new THREE.MeshStandardNodeMaterial({ vertexColors: true, color: '#c4c4c4', side: THREE.DoubleSide, envMap: surroundings(), envMapIntensity: 0.55 })
-  const f = attribute<'vec2'>('finish', 'vec2'); shared.roughnessNode = f.x; shared.metalnessNode = f.y
-  return shared
+let shared: THREE.MeshStandardNodeMaterial | null = null, leaving: THREE.MeshStandardNodeMaterial | null = null, sky: THREE.Texture | null = null
+export const finish = () => (shared ??= make())
+/** The same for things that dissolve: each instance has a `fade` of its own. */
+export const dissolving = () => { if (!leaving) { leaving = make(); leaving.opacityNode = attribute('fade', 'float'); leaving.alphaHash = true } return leaving }
+function make(): THREE.MeshStandardNodeMaterial {
+  const m = new THREE.MeshStandardNodeMaterial({ vertexColors: true, color: '#c4c4c4', side: THREE.DoubleSide, envMap: (sky ??= surroundings()), envMapIntensity: 0.55 })
+  const f = attribute<'vec2'>('finish', 'vec2'); m.roughnessNode = f.x; m.metalnessNode = f.y
+  return m
 }
