@@ -2,11 +2,14 @@
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { closedOn, closeRings, crossings, giveHeights, seaRings, STOREY } from '../pipeline/baku.ts'
+import { closedOn, closeRings, crossings, cutOut, giveHeights, seaRings, STOREY, wider } from '../pipeline/baku.ts'
+import { HEIGHTS, readCells } from '../pipeline/baku-ground.ts'
+import { packWindow } from '../pipeline/canada.ts'
 import { projection, type Vec } from '../src/geo/coords.ts'
 import { area, dist, inside, Line } from '../src/geo/polyline.ts'
 import { Router } from '../src/route/router.ts'
 import { streetStress } from '../src/route/stress.ts'
+import { CITIES } from '../src/world/cities.ts'
 import { findPlaces } from '../src/world/places.ts'
 import { pack } from './load.ts'
 
@@ -39,6 +42,25 @@ test('where a street crosses an outline is found once, even at a corner', () => 
   assert.deepEqual(crossings(ring, [[5, -5], [5, 5]]), [5]); assert.deepEqual(crossings(ring, [[2, 2], [5, 5]]), []); assert.deepEqual(crossings(ring, [[-5, 5], [15, 5]]).sort((a, b) => a - b), [15, 35])
 })
 
+test('a pier is cut out of the sea, a passage out of a block, and an islet stays whole', () => {
+  const size = (rings: Vec[][]) => rings.reduce((sum, r) => sum + Math.abs(area(r)) * (rings.some((o) => o !== r && inside(r[0], o)) ? -1 : 1), 0), box = (w: number, s: number, e: number, n: number): Vec[] => [[w, s], [e, s], [e, n], [w, n]], sea = box(0, 0, 100, 100), islet = box(70, 70, 80, 80)
+  // From the shore: one ring, with a bite of 20 by 10. In the middle: a hole. Beyond it: nothing.
+  const bite = cutOut([sea, islet], box(-5, 40, 20, 50)); assert.equal(bite.length, 2); assert.ok(Math.abs(size(bite) - 9700) < 1e-6)
+  assert.ok(Math.abs(size(cutOut([sea], box(40, 40, 50, 50))) - 9900) < 1e-6); assert.ok(Math.abs(size(cutOut([sea], box(200, 0, 210, 9))) - 10000) < 1e-6)
+  // Right through: two blocks. From the street into the courtyard: one block, open on that side.
+  const two = cutOut([sea], box(45, -1, 55, 101)); assert.equal(two.length, 2); assert.ok(Math.abs(size(two) - 9000) < 1e-6)
+  const yard = cutOut([sea, box(30, 30, 70, 70)], box(45, -1, 55, 40)); assert.equal(yard.length, 1); assert.ok(Math.abs(size(yard) - (10000 - 1600 - 300)) < 1e-6)
+  for (const r of [sea, sea.slice().reverse()]) { const a = Math.abs(area(wider(r, 1))); assert.ok(a > 10200 && a < 102 ** 2, 'wider whichever way it was drawn') }
+})
+
+test('heights are read as points: the first lies on the corner of the file, not half a cell inside it', () => {
+  // A slope that rises 1 m a step to the east and 2 m a step to the south. Read as cells it would land 12 m east and 15 m south.
+  const step = 1 / 3600, x = 49.84, y = 40.37, nx = 8, ny = 6, { file } = packWindow({ x, y, step, nx, ny, plane: 'degrees' }, Array.from({ length: nx * ny }, (_, k) => (k % nx) + 2 * Math.floor(k / nx)), null), { toLocal } = projection({ lon: 49.84, lat: 40.37 })
+  const cells = readCells(file, [-1e4, -1e4, 1e4, 1e4], toLocal)
+  assert.deepEqual([cells.nx, cells.ny], [nx, ny]); assert.ok(Math.hypot(cells.x0, cells.y0) < 0.01, `the first point is ${cells.x0}, ${cells.y0} from the corner`)
+  const [px, py] = toLocal(x + 3 * step, y - 2 * step), i = Math.round((px - cells.x0) / cells.dx), j = Math.round((cells.y0 - py) / cells.dy); assert.equal(cells.z[j * nx + i], 7); assert.ok(Math.abs(cells.x0 + i * cells.dx - px) < 0.05 && Math.abs(cells.y0 - j * cells.dy - py) < 0.05)
+})
+
 // ---------- The built pack
 const baku = pack('baku'), RAW = new URL('../data/raw/baku/osm.json', import.meta.url), skip = baku.skip || (existsSync(RAW) ? false : 'no raw files for baku: run npm run data:get'), it = (name: string, f: () => void) => test(name, { skip }, f)
 let tags: Map<number, Record<string, string>> | undefined
@@ -65,10 +87,30 @@ it('nothing runs through a tunnel, and stone, shared paths and guessed bikeways 
   }
   assert.ok(count.stone > 5 && count.shared > 5 && guessed.size > 20)
 })
+it('no bikeway is there twice: where a cycleway runs beside a street on the side of its tag, the street has none there', () => {
+  const { graph: g, data } = baku.load(), side = (way: number) => g.edges.filter((e) => e.src.way === way && e.src.kind === 'street')
+  // The tag on Azərbaycan Avenue and Bülbül Avenue is gone, and a two-way cycleway runs beside them: on the right, as a photo of 2026-06-06 shows, and on the left, as the map says.
+  for (const [name, hand] of [['Azərbaycan prospekti', -1], ['Bülbül prospekti', 1]] as const) for (const e of g.edges) if (e.src.name === name && e.src.kind === 'street' && !e.inner && e.line.length > 40) {
+    const q = e.line.place(e.line.length / 2).p, by = [...g.around(q, 16)].filter((o) => o.src.cls === 'cycleway' && o.line.nearest(q).d < 16)
+    if (by.length) { assert.ok(!e.bikeF && !e.bikeB, `way ${e.src.way}`); assert.ok(by.some((o) => !o.src.oneway && Math.sign(e.line.nearest(o.line.nearest(q).p).side) === hand), `way ${e.src.way}`) }
+  }
+  assert.ok(side(771232864).length + side(177431273).length > 0)
+  // What parts a cycleway from the cars: a track where the street's tag says so; else nobody knows, and the pack says why. Never "away from traffic" by silence.
+  const beside = g.edges.filter((e) => e.src.kind === 'path' && data.bike[e.id]), of = (way: number) => beside.filter((e) => e.src.way === way).map((e) => [e.bikeF!.type, e.bikeF!.disputed, !!e.bikeF!.unsaid])
+  assert.ok(beside.every((e) => e.src.cls === 'cycleway' && (e.bikeF!.type === 'separated' ? !e.bikeF!.disputed : e.bikeF!.type === 'lane' && e.bikeF!.disputed)))
+  assert.deepEqual(of(1445985030), [['lane', true, false]], 'beside Bülbül Avenue: painted by its tag, a line of its own'); assert.deepEqual(of(1445985043), [['separated', false, false]], 'beside Azərbaycan Avenue'); assert.deepEqual(of(1320032636), [['lane', true, true]], 'beside Parlament Avenue nothing is said')
+  for (const e of beside) if (e.bikeF!.disputed) assert.ok(streetStress(g, e, 1).level > 1, `way ${e.src.way}`)
+})
+it('a street through a building has a way cut for it, and piers are land', () => {
+  const { buildings } = baku.everything(), { ground, info } = baku.load(), at = projection(info.origin).toLocal
+  for (const [x, y] of [[-834.6, 626], [-822.4, 453.4], [-806, 405.9], [-793.5, 369.9]]) { assert.ok(!buildings.some((b) => inside([x, y], b.ring)), `${x}, ${y}`); assert.ok(buildings.some((b) => b.ring.some((p) => dist(p, [x, y]) < 14)), 'the building still stands on both sides') }
+  // The middle of a long pier, way 220425433, and the open water south of it.
+  assert.ok(!ground.isSea(...at(49.8522, 40.3653))); assert.ok(ground.isSea(...at(49.855, 40.362))); assert.equal((info.report.piers as Record<string, number>)['taken out of the sea'] > 10, true)
+})
 it('the Caspian is one level sea far below zero, no street lies in it, and it is no lake', () => {
   const { info, ground, graph, streets } = baku.load(), { level, source, date } = info.sea!, at = projection(info.origin).toLocal
-  assert.ok(level < -25 && level > -31 && source && date); assert.ok(ground.isSea(...at(49.855, 40.362))); assert.ok(!ground.isSea(...at(49.8372, 40.366)), 'the Maiden Tower'); assert.equal(ground.height(...at(49.855, 40.362)), level)
-  for (const e of graph.edges) for (let s = 0; s < e.line.length; s += 5) { const { p } = e.line.place(s); assert.ok(!ground.isSea(...p), `way ${e.src.way}`); assert.ok(ground.on(e.id, p) > level) }
+  assert.ok(level < -26 && level > -30 && source && date); assert.ok(ground.isSea(...at(49.855, 40.362))); assert.ok(!ground.isSea(...at(49.8372, 40.366)), 'the Maiden Tower'); assert.equal(ground.height(...at(49.855, 40.362)), level)
+  for (const e of graph.edges) for (let s = 0; s < e.line.length; s += 5) { const { p } = e.line.place(s); assert.ok(!ground.isSea(...p), `way ${e.src.way}`); assert.ok(ground.on(e.id, p) >= level, `way ${e.src.way} lies below the sea`) }
   assert.ok(streets.areas.every((a) => a.kind !== 'water' || Math.abs(area(a.ring)) < 50_000))
 })
 it('every building says how its height is known, and the landmarks are buildings of the tiles', () => {
@@ -87,7 +129,7 @@ it('trees stand on land, off the road and out of buildings', () => {
 it('names keep their own letters, with the English beside them, and the Old City is found by either spelling', () => {
   const { streets } = baku.load(), find = (q: string) => findPlaces(streets.places, q, [0, 0]).map((p) => p.name)
   assert.equal(streets.names!['Nizami küçəsi'].en, 'Nizami Street'); assert.match(streets.names!['Nizami küçəsi'].alt!, /Torgovaya/); assert.equal(streets.names!['İçəri Şəhər'].en, 'Old City')
-  assert.ok(find('icerisheher').includes('İçərişəhər')); assert.ok(find('iceri seher').includes('İçəri Şəhər'))
+  assert.ok(find('icerisheher').includes('İçərişəhər')); assert.equal(find('old city')[0], 'İçəri Şəhər', 'before the hotels named after it'); assert.ok(find('iceri seher').includes('İçəri Şəhər'))
   // The map draws its squares for walking without a name: the one square with a name is a place.
   assert.ok(find('azadliq meydani').includes('Azadlıq Meydanı')); assert.ok(streets.walks.some((w) => w.shape === 'square') && streets.walks.some((w) => w.shape === 'street' && w.name) && streets.walks.some((w) => w.bikes === 'unsaid'))
 })
@@ -100,8 +142,18 @@ it('the first ride is about 1.8 km on joined cycleways, with none of it Hard, ov
   // One line, without a jump.
   for (let i = 1; i < ride.pts.length; i++) assert.ok(dist(ride.pts[i], ride.pts[i - 1]) < 120); assert.ok(Math.abs(new Line(ride.pts).length - ride.length) < 5)
 })
+it('a grade is given with how far it can be out, or not at all: never on a bridge, and never wider than 5 points', () => {
+  const { graph, data } = baku.load(), ridden = graph.edges.filter((e) => e.src.kind !== 'freeway'), bands = Object.entries(data.grades!), km = (l: typeof ridden) => l.reduce((n, e) => n + e.line.length, 0)
+  assert.ok(bands.every(([, v]) => v >= 0.008 && v <= 0.05)); for (const e of ridden) if (e.src.bridge) assert.equal(data.grades![e.id], undefined, `way ${e.src.way}`)
+  const lost = km(ridden.filter((e) => data.grades![e.id] === undefined)) / km(ridden); assert.ok(lost > 0.01 && lost < 0.15, `${lost}`)
+})
 test('the pack names its sources and its licences', { skip: baku.skip }, () => {
   const { info } = baku.load(), text = readFileSync(new URL('../data/packs/baku/LICENCE.txt', import.meta.url), 'utf8')
-  assert.match(text, /© OpenStreetMap contributors.*Open Database License 1\.0/); assert.match(text, /ground\.bin, far\.bin and city\.json hold heights/); assert.doesNotMatch(text + JSON.stringify(info.sources), /AW3D30|JAXA/)
+  assert.match(text, /© OpenStreetMap contributors.*Open Database License 1\.0/); assert.doesNotMatch(text + JSON.stringify(info.sources), /AW3D30|JAXA|NASA/)
+  // Word for word, as docs/chores/chore-1-licences-for-baku.md has it from the licence. Every file that holds a height, a grade or a band made from it is named.
+  for (const words of ['produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved', 'The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.', 'Distributed by OpenTopography. https://doi.org/10.5069/G9028PQB.']) { assert.ok(text.includes(words), words); assert.ok(info.sources.ground.notice!.includes(words), words) }
+  const heights = text.split('\n').find((l) => l.includes('hold ground heights'))!; for (const file of ['ground.bin', 'far.bin', 'city.json', 'tiles', 'pack.json']) assert.ok(heights.includes(file), file)
+  // One choice of source: what the game says of it, the pack and the pipeline agree.
+  const said = CITIES.find((c) => c.id === 'baku')!.facts.ground; assert.deepEqual([said.name, said.date], [HEIGHTS.name, HEIGHTS.date]); assert.deepEqual([info.sources.ground.name, info.sea!.source, info.sea!.date], [HEIGHTS.name, HEIGHTS.name, HEIGHTS.date])
   assert.match(info.sources.streets.taken, /^\d{4}-\d\d-\d\d$/); assert.equal(info.sources.streets.licence, 'ODbL 1.0')
 })

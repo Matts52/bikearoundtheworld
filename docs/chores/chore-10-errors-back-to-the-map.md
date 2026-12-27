@@ -15,6 +15,17 @@ Status: open, 2026-12-27. Stage D of [the Baku lifecycle](../cycles/baku-lifecyc
 
 Seen so far, not errors until checked: one street named in Cyrillic; 321 crossings that do not say whether they have lights; 86 ways tagged with a shoulder for bicycles.
 
+## The list
+
+Nothing here is sent, and none of it is in the pack. Photos and their dates: `artifacts/photos/INDEX.md`, 2026-12-27, which is not in git.
+
+| Place | The map says | The evidence shows | Before anything is sent |
+|---|---|---|---|
+| Qoşa Qala, the double gate of the Old City, node 4827120023 | No gate and no barrier | A boom barrier in each of the two arches and bollards, photos of 2025-04-24 and 2026-09-03 | Who may pass is unknown, bikes too |
+| Səməd Vurğun Street, ways 439575238, 1574938348, 493137435 | One way | A drive of 2019 went the other way. For 493137435 a road alongside fits as well | The map's records are of April to November 2026: the street may have been turned round since. Look at a newer photo |
+| Mehdi Hüseyn Street, way 399167862 | One way | The same, 2019, and the opposite road runs alongside | Probably the position slipped |
+| Bülbül Avenue, seven more streets and some pieces without a name, 3.2 km | A painted lane on the street, and a cycleway beside it | One bikeway each, probably; no photo shows which | A photo of each |
+
 ## Done when
 
 - The list exists after stage B's fidelity check.

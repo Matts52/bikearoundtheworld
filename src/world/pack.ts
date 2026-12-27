@@ -21,7 +21,8 @@ export interface PackInfo {
   base?: number
   /** How high the sea stands, metres above the zero of the ground, with where that was read and when it was measured. Left out where nobody can say. */
   sea?: { level: number; source: string; date: string }
-  sources: Record<string, { name: string; licence: string; taken: string; url: string }>
+  /** `notice`: words the licence asks for, to be shown and passed on as they stand. */
+  sources: Record<string, { name: string; licence: string; taken: string; url: string; notice?: string }>
   report: Record<string, number | string | Record<string, number | Record<string, number>>>
 }
 /** From OpenStreetMap only. */
@@ -90,7 +91,8 @@ export interface PackStreets {
   landmarks?: Landmark[]
   places: Place[]
 }
-export interface PackBike { type: Bikeway; parkingBarrier: boolean; barrier: string; year: number; disputed: boolean; date: string }
+/** `disputed`: the records contradict each other. With `unsaid` nothing contradicts: the map draws a path beside the cars and does not say what parts the two. */
+export interface PackBike { type: Bikeway; parkingBarrier: boolean; barrier: string; year: number; disputed: boolean; unsaid?: true; date: string }
 /** From the city's open data and joined to streets by edge number. */
 export interface PackCity {
   bike: Record<number, { f: PackBike | null; b: PackBike | null }>

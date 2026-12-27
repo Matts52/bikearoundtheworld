@@ -2,7 +2,8 @@
 // https://peterfurth.sites.northeastern.edu/files/2014/05/LTS-Tables1.pdf  The worst value in any row governs.
 // Not included, and shown beside the score instead: hills, streetcar tracks, and how each junction is built.
 import { posted } from '../world/cities.ts'
-import type { Dir, Edge, LaneGraph } from '../world/graph.ts'
+import type { PackBike } from '../world/pack.ts'
+import { type Dir, type Edge, type LaneGraph, ownBikeway } from '../world/graph.ts'
 
 export type Level = 1 | 2 | 3 | 4
 export interface Stress {
@@ -18,8 +19,10 @@ export const LEVELS: Record<Level, { name: string; who: string }> = {
 const worst = (...l: Level[]) => Math.max(...l) as Level
 /** Not known which level: the usual limits give more than one. Never to be counted, drawn or called as one of the four. */
 export const isOpen = (s: Stress) => s.low !== undefined && s.low < s.level
+/** "Easy or Busy", "Easy to Hard", or the one level. */
+const span = (s: Stress) => (isOpen(s) ? `${LEVELS[s.low!].name} ${s.level - s.low! === 1 ? 'or' : 'to'} ${LEVELS[s.level].name}` : LEVELS[s.level].name)
 /** The level in words: "Not known: Easy to Hard", "Hard+" (at least), "Hard". What `reason` says goes after it. */
-export const stressName = (s: Stress) => (isOpen(s) ? `Not known: ${LEVELS[s.low!].name} ${s.level - s.low! === 1 ? 'or' : 'to'} ${LEVELS[s.level].name}` : `${LEVELS[s.level].name}${s.atLeast ? '+' : ''}`)
+export const stressName = (s: Stress) => (isOpen(s) ? `Not known: ${span(s)}` : `${span(s)}${s.atLeast ? '+' : ''}`)
 
 // A city whose limits, lanes and signs come from a map with gaps, not from the city's records.
 export const gaps = (g: LaneGraph) => g.rules.facts?.speeds.kind === 'map'
@@ -52,18 +55,58 @@ export function usualLimits(g: LaneGraph, e: Edge): Usual {
 export const isMain = (e: Edge) => /^(trunk|primary|secondary)/.test(e.src.cls)
 /** Lanes your way at least: a main road whose lanes nobody counted is not taken for a small one. */
 const fewest = (e: Edge) => (!e.src.lanesKnown && isMain(e) ? 2 : 1)
+const FOLLOW = 150 // metres along the same street: a choice, not measured
+/** Does an earlier or later piece of this one-way street mark its left side as running against the cars? */
+function turned(g: LaneGraph, e: Edge): boolean {
+  const seen = new Set([e.id]), queue: [node: number, metres: number][] = [[e.a, 0], [e.b, 0]]
+  for (const [n, metres] of queue) for (const id of g.at[n]) {
+    const o = g.edges[id]
+    if (seen.has(id) || !o.src.oneway || !e.src.name || o.src.name !== e.src.name) continue
+    seen.add(id)
+    if (ownBikeway(o.bikeB) && !o.src.bikeTogether && !o.src.bikeLeft) return true
+    if (metres + o.line.length < FOLLOW) queue.push([o.a === n ? o.b : o.a, metres + o.line.length])
+  }
+  return false
+}
+const directions = new WeakMap<Edge, Unstated | null>()
+export type Unstated = 'left' | 'against' | 'open'
+/** Where the map leaves out which way your bikeway runs, and it matters. `left`: on the left of a one-way street, read as going with the cars. `against`: ridden against the cars. `open`: like `left`, but near by the same street marks that side as running the other way, so nobody can say. */
+export function unstated(g: LaneGraph, e: Edge, dir: Dir): Unstated | null {
+  if (!e.src.oneway || !g.unstated.has(e.id) || !ownBikeway(g.bike(e, dir))) return null
+  if (dir === -1) return e.src.bikeTogether ? 'against' : null
+  if (!e.src.bikeLeft || e.src.bikeTogether) return null
+  let how = directions.get(e)
+  if (how === undefined) directions.set(e, (how = turned(g, e) ? 'open' : 'left'))
+  return how
+}
+const WAY = 'which way the bikeway runs'
 export function streetStress(g: LaneGraph, e: Edge, dir: Dir): Stress {
-  if (!gaps(g) || hasLimit(g, e)) return stressAt(g, e, dir, g.speedOf(e), `, ${posted(g.speedOf(e), g.rules.units)}${e.speed ? '' : ' (assumed)'}`)
-  const usual = usualLimits(g, e), top = stressAt(g, e, dir, usual.high, '')
+  const how = unstated(g, e, dir), as = scored(g, e, dir)
+  if (!how) return as
+  const unknown = [...as.unknown, WAY]
+  if (how !== 'open') return { ...as, atLeast: true, unknown }
+  const without = scored(g, e, dir, null), least = Math.min(as.low ?? as.level, without.low ?? without.level) as Level, level = worst(as.level, without.level)
+  // A painted lane can score worse than none, where there are more lanes than one and the cars are slow: so either may be the low end.
+  return { level, low: least, atLeast: true, unknown: [...new Set([...unknown, ...without.unknown])], reason: `The map does not say ${WAY}: ${span(as)} if it runs your way, ${span(without)} if not. ${without.reason}` }
+}
+/** The levels a street with a range may have, each with its share, together 1: by the usual limits where its own is missing, and half with and half without a bikeway that may run the other way. */
+export function chances(g: LaneGraph, e: Edge, dir: Dir): [Level, number][] {
+  const mix: [number, number][] = hasLimit(g, e) ? [[g.speedOf(e), 1]] : usualLimits(g, e).mix, bikes = unstated(g, e, dir) === 'open' ? [g.bike(e, dir), null] : [g.bike(e, dir)]
+  return mix.flatMap(([mph, share]) => bikes.map((b): [Level, number] => [stressAt(g, e, dir, mph, '', b).level, share / bikes.length]))
+}
+function scored(g: LaneGraph, e: Edge, dir: Dir, bike = g.bike(e, dir)): Stress {
+  if (!gaps(g) || hasLimit(g, e)) return stressAt(g, e, dir, g.speedOf(e), `, ${posted(g.speedOf(e), g.rules.units)}${e.speed ? '' : ' (assumed)'}`, bike)
+  const usual = usualLimits(g, e), top = stressAt(g, e, dir, usual.high, '', bike)
   if (!top.unknown.includes('speed limit')) return top // a path or a separated bikeway: the limit plays no part
-  const low = stressAt(g, e, dir, usual.low, '').level, name = (l: Level) => LEVELS[l].name, at = (mph: number) => posted(mph, g.rules.units)
+  const low = stressAt(g, e, dir, usual.low, '', bike).level, name = (l: Level) => LEVELS[l].name, at = (mph: number) => posted(mph, g.rules.units)
   const why = low < top.level ? `No speed limit on the map. ${name(low)} at ${at(usual.low)}, ${name(top.level)} at ${parseInt(at(usual.high))}` : usual.enough ? `No limit on the map; ${name(low)} at every usual limit here` : `No limit on the map; ${name(low)} at ${at(usual.high)}, which is assumed`
   return { ...top, low, reason: `${why}. ${top.reason}` }
 }
-/** The level this street would have with this limit, all else as it is. */
-export const levelAt = (g: LaneGraph, e: Edge, dir: Dir, mph: number) => stressAt(g, e, dir, mph, '').level
-function stressAt(g: LaneGraph, e: Edge, dir: Dir, mph: number, speed: string): Stress {
-  const bike = g.bike(e, dir), unknown: string[] = []
+function stressAt(g: LaneGraph, e: Edge, dir: Dir, mph: number, speed: string, bike: PackBike | null): Stress {
+  const unknown: string[] = []
+  // Drawn apart, and either tagged as a painted lane too or beside the cars with nothing said of what parts them. As the harder of the two until someone looks.
+  if (e.src.kind === 'path' && bike?.disputed) return { level: 3, atLeast: true, reason: bike.unsaid ? 'The map draws this bikeway beside the cars and does not say what parts the two' : 'The map calls this both a painted lane and a cycleway of its own', unknown: ['bikeway type'] }
+  if (e.src.kind === 'path' && bike?.type === 'separated') return { level: 1, atLeast: false, reason: 'Separated bikeway. Junctions and driveways still need care', unknown }
   if (e.src.kind === 'path') return { level: 1, atLeast: false, reason: 'Path away from traffic', unknown }
   const disputed = bike?.disputed ?? false
   if (disputed) unknown.push('bikeway type')

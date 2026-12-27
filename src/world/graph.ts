@@ -41,7 +41,10 @@ export class LaneGraph {
   readonly rules: Rules
   /** The city records street ends without a sign too, so 'none' there is a fact and not a gap. */
   readonly complete: boolean
+  /** Streets whose bikeway the map shows without saying which way it runs. */
+  readonly unstated: ReadonlySet<number>
   constructor(streets: PackStreets, city: PackCity, rules: Rules = { units: 'mph', speed: 25 }) {
+    this.unstated = new Set(city.bikeInferred)
     this.rules = rules; this.complete = city.unsure !== undefined
     this.nodes = streets.nodes
     for (const b of city.bans) { const k = `${b.node}:${b.from}>${b.to}`; this.bans.set(k, b.bikes || !!this.bans.get(k)) }

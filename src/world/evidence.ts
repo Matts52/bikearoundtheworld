@@ -34,7 +34,7 @@ export function evidence(city: City, e: Edge, dir: Dir): Fact[] {
   const mapped = { source: 'OpenStreetMap', date: city.info.sources.streets.taken }, inferred = { how: 'assumed' as const, source: 'our own rule, from OpenStreetMap', date: mapped.date }
   /** Nobody knows, with who was asked. */
   const silent = (s: typeof speeds) => ({ how: 'unknown' as const, source: s.name, date: s.date })
-  if (e.src.kind === 'path') { out.push({ what: 'Bikeway', value: 'Path or cycle track', how: 'mapped', ...mapped }); return out }
+  if (e.src.kind === 'path') { out.push(bike?.disputed ? { what: 'Bikeway', value: `Not known which kind: the map ${bike.unsaid ? 'draws it beside the cars and does not say what parts the two' : 'calls it both a painted lane and a cycleway of its own'}`, ...silent(bikeways) } : { what: 'Bikeway', value: 'Path or cycle track', how: 'mapped', ...mapped }); return out }
   const onMap = bikeways.kind === 'map'
   const n = e.src.busF + e.src.busB, rules = city.settings.law?.rules, bus = n ? `, ${n} for buses${rules?.busLanesClosed ? ', closed to bikes by law' : ' (taxis may use some)'}` : ''
   const against = e.src.oneway && dir === -1

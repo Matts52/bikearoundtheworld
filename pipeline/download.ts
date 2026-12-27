@@ -2,7 +2,7 @@
 // Usage: npm run data:get [-- --city saskatoon] [-- --force]. A pack is built only from these pinned files, never from the live services.
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { fromUrl } from 'geotiff'
+import { fromArrayBuffer, fromUrl } from 'geotiff'
 import { closedOn } from './baku.ts'
 import { HEIGHTS } from './baku-ground.ts'
 import { cutWindow } from './canada.ts'
@@ -181,11 +181,16 @@ async function baku(P: Area, write: Save) {
     if (why && !force) { console.error(`${name} was not downloaded. ${why} To take it all the same: npm run data:get -- --city baku --force`); process.exit(1) }
     return fetcher()
   })
-  // The shore, far enough out to close it beyond the land that can be seen.
-  const coast = `[out:json][timeout:120];way[natural=coastline](${[P.south - 0.06, P.west - 0.08, P.north + 0.06, P.east + 0.08].map((v) => v.toFixed(4)).join(',')});out body geom;`
+  // The shore and its piers, far enough out to close it beyond the land that can be seen.
+  const wide = `(${[P.south - 0.06, P.west - 0.08, P.north + 0.06, P.east + 0.08].map((v) => v.toFixed(4)).join(',')})`, coast = `[out:json][timeout:120];(way[natural=coastline]${wide};way[man_made=pier]${wide};);out body geom;`
   await openStreetMap(P, save, ['way[building]', 'relation[building]', 'way["building:part"]', 'way[natural=water]', /* The Caspian is one of these too: its shore is the coastline. */ 'relation[natural=water]["gns:dsg"!="SEA"]', 'way[natural=tree_row]', 'way[railway=funicular]', 'nwr[place~"^(neighbourhood|square)$"]', 'nwr[barrier=city_wall]', 'nwr[historic~"^(castle|citywalls|city_gate)$"]', 'node[highway~"^(crossing|stop|give_way|traffic_signals)$"]'], undefined, ['nwr[name][place~"^(neighbourhood|quarter|square)$"]'], { 'coast.json': coast })
   const far: [number, number, number, number] = [P.west - 0.062, P.south - 0.047, P.east + 0.062, P.north + 0.047]
-  await save(HEIGHTS.file, HEIGHTS.url, () => heights(HEIGHTS.url, far, 1 / 3600, { mark: HEIGHTS.mark, plane: 'degrees' }))
+  // The whole file once, to be sure that it is the one the fit was tried on. We keep our window of it.
+  await save(HEIGHTS.file, `${HEIGHTS.url}#${HEIGHTS.sha256.slice(0, 8)}`, async () => {
+    const whole = await get(HEIGHTS.url), sha256 = createHash('sha256').update(whole).digest('hex')
+    if (sha256 !== HEIGHTS.sha256) throw new Error(`${HEIGHTS.url} is no longer the file the ground was tried on: its sha256 is ${sha256}, not ${HEIGHTS.sha256}`)
+    return cutWindow(await fromArrayBuffer(new Uint8Array(whole).buffer), HEIGHTS.url, far, 1 / 3600, { mark: HEIGHTS.mark, plane: 'degrees' })
+  })
 }
 
 const CITIES: Record<string, (P: Area, save: Save) => Promise<void>> = { [PILOT.id]: sanFrancisco, [SASKATOON.id]: saskatoon, [BAKU.id]: baku }

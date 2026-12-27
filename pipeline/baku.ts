@@ -4,10 +4,10 @@
 import type { Vec } from '../src/geo/coords.ts'
 import { angleDiff, area, dist, Grid, inside, Line, simplify } from '../src/geo/polyline.ts'
 import { type Dir, LaneGraph } from '../src/world/graph.ts'
-import type { HeightHow, Landmark, PackEdge, PackTile, StreetName } from '../src/world/pack.ts'
-import { fitGround, HEIGHTS } from './baku-ground.ts'
+import type { HeightHow, Landmark, PackBike, PackEdge, PackTile, StreetName } from '../src/world/pack.ts'
+import { fitGround, HEIGHTS, type Piece } from './baku-ground.ts'
 import { mapBikeways } from './bikeways.ts'
-import { type Building, cm, count, type Frame, type Osm, type Records, type Report } from './frame.ts'
+import { type Building, cm, count, type Frame, inTunnel, type Osm, type Records, type Report } from './frame.ts'
 
 /** Days when streets are closed for the Grand Prix and may be mapped as closed, a week before it and a day after: a map taken then would be wrong for the rest of the year. Dates: docs/frq/frq-10-baku.md. Add each year's. */
 const CLOSED = [{ from: '2027-09-17', to: '2027-09-27', why: 'The Grand Prix is on 24 to 26 September 2027, on streets in this area.' }]
@@ -108,6 +108,24 @@ export function crossings(ring: Vec[], pts: Vec[]): number[] {
   return out
 }
 
+/** Rings with a piece taken out of them, such as a pier out of the sea or a passage out of a building. Rings inside rings are holes, before and after. */
+export function cutOut(rings: Vec[][], piece: Vec[]): Vec[][] {
+  const within = (p: Vec) => rings.filter((r) => inside(p, r)).length % 2 === 1, close = (r: Vec[]) => [...r, r[0]], edge = close(piece)
+  /** A ring in stretches from one crossing to the next, only those that `keep` wants. Whole, where nothing crosses it. */
+  const stretches = (ring: Vec[], others: Vec[][], keep: (p: Vec) => boolean) => {
+    const line = new Line(ring), marks = [...new Set(others.flatMap((o) => crossings(ring, o)))].sort((a, b) => a - b)
+    if (!marks.length) return keep(ring[0]) ? [ring] : []
+    return marks.flatMap((from, i) => {
+      const to = i + 1 < marks.length ? marks[i + 1] : marks[0] + line.length, at = (s: number) => line.place(s % line.length).p
+      if (to - from < 0.001 || !keep(at((from + to) / 2))) return []
+      return [[at(from), ...[0, line.length].flatMap((turn) => line.pts.slice(0, -1).flatMap((p, k) => (line.at[k] + turn > from + 1e-6 && line.at[k] + turn < to - 1e-6 ? [p] : []))), at(to)]]
+    })
+  }
+  return closeRings([...rings.flatMap((r) => stretches(close(r), [edge], (p) => !inside(p, piece))), ...stretches(edge, rings.map(close), within)]).rings
+}
+/** An outline moved outwards, metres. */
+export const wider = (ring: Vec[], by: number) => { const turn = Math.sign(area(ring)); return ring.map((p, i): Vec => { const a = ring[(i + ring.length - 1) % ring.length], b = ring[(i + 1) % ring.length], u = dist(a, p) || 1, v = dist(p, b) || 1, n = [(p[1] - a[1]) / u + (b[1] - p[1]) / v, -((p[0] - a[0]) / u + (b[0] - p[0]) / v)], L = Math.hypot(n[0], n[1]) || 1; return [p[0] + (turn * by * n[0]) / L, p[1] + (turn * by * n[1]) / L] }) }
+
 /** ASSUMED, metres: one storey. The map has both a height and floors for about 16 buildings here, most of them towers with tall floors (4.2 m, the middle one), so it cannot settle this. */
 export const STOREY = 3.3
 /** Neighbours to ask for a building nobody wrote anything about: how many, how far, metres, and how unlike in size. */
@@ -135,10 +153,20 @@ export async function baku({ raw, taken, pt, toLonLat, inArea, osm }: Frame): Pr
   // ---------- The sea: the map's shore, closed beyond the far land. The islets in it are the map's too, a drowned castle among them.
   const coastal: Osm[] = JSON.parse(raw('coast.json').toString()).elements.filter((o: Osm) => o.type === 'way').sort((a: Osm, b: Osm) => a.id - b.id)
   const corners = osm.flatMap((o) => (o.type === 'way' && o.tags?.highway ? line(o.geometry) : [])).filter((p) => inArea(p, 0)), far = (k: 0 | 1, sign: 1 | -1) => sign * Math.max(...corners.map((p) => p[k] * sign)), OUT = 5200
-  const bounds: Box = [far(0, -1), far(1, -1), far(0, 1), far(1, 1)], rings = seaRings(coastal.map((o) => ({ nodes: o.nodes!, pts: line(o.geometry) })), [bounds[0] - OUT, bounds[1] - OUT, bounds[2] + OUT, bounds[3] + OUT])
+  const bounds: Box = [far(0, -1), far(1, -1), far(0, 1), far(1, 1)], shores = seaRings(coastal.filter((o) => o.tags?.natural === 'coastline').map((o) => ({ nodes: o.nodes!, pts: line(o.geometry) })), [bounds[0] - OUT, bounds[1] - OUT, bounds[2] + OUT, bounds[3] + OUT])
+  // A pier is land. A hair wider than drawn, because many share their first points with the shore.
+  const piers = { 'taken out of the sea': 0, 'only a line, or past the edge': 0 }
+  let rings = shores
+  for (const o of coastal.filter((x) => x.tags?.man_made === 'pier')) {
+    const ring = line(o.geometry), shut = ring.length > 3 && dist(ring[0], ring[ring.length - 1]) < 0.02
+    if (!shut || ring.some((p) => p[0] < bounds[0] - OUT + 1 || p[1] < bounds[1] - OUT + 1 || p[0] > bounds[2] + OUT - 1 || p[1] > bounds[3] + OUT - 1)) { piers['only a line, or past the edge']++; continue }
+    rings = cutOut(rings, wider(ring.slice(0, -1), 0.1)); piers['taken out of the sea']++
+  }
+  rings = rings.map((r) => r.map(([x, y]): Vec => [cm(x), cm(y)])).sort((a, b) => Math.abs(area(b)) - Math.abs(area(a)))
   const strips = new Map<number, [Vec, Vec][]>(), STRIP = 50
   for (const ring of rings) ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length]; for (let k = Math.floor(Math.min(a[1], b[1]) / STRIP); k <= Math.floor(Math.max(a[1], b[1]) / STRIP); k++) strips.set(k, [...(strips.get(k) ?? []), [a, b]]) })
   const isSea = (x: number, y: number) => { let wet = false; for (const [a, b] of strips.get(Math.floor(y / STRIP)) ?? []) if (a[1] > y !== b[1] > y && x < a[0] + ((y - a[1]) * (b[0] - a[0])) / (b[1] - a[1])) wet = !wet; return wet }
+  more['piers'] = piers
   more['sea, points of its outline'] = rings.reduce((n, r) => n + r.length, 0)
 
   // ---------- Buildings: outlines from the map. Heights as FRQ-16 orders them
@@ -161,7 +189,38 @@ export async function baku({ raw, taken, pt, toLonLat, inArea, osm }: Frame): Pr
   const walls = new Grid<Known>(25)
   for (const b of list) { const xs = b.ring.map((p) => p[0]), ys = b.ring.map((p) => p[1]); walls.add(b, Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)) }
 
-  const ground = fitGround(raw(HEIGHTS.file), { toLonLat, isSea, bounds, buildings: list })
+  // A street through a building: the building stays, with a way cut through it. The floors over the passage are lost, because a building here is one outline from the ground up.
+  const PASSAGE = 6 /* ASSUMED, metres wide */, cut = { buildings: 0, passages: 0 }, stands = list.flatMap((b): Building[] => {
+    let rings = [b.ring, ...b.holes]
+    const before = cut.passages
+    for (const o of osm) {
+      // Only ways the game rides: a yard behind a gate or a way on foot leaves the wall as it is.
+      if (o.type !== 'way' || o.tags?.tunnel !== 'building_passage' || !o.geometry || !['residential', 'living_street', 'unclassified', 'tertiary', 'secondary', 'primary', 'cycleway'].includes(o.tags.highway)) continue
+      const way = line(o.geometry), l = new Line(way)
+      if (!inside(l.place(l.length / 2).p, b.ring) || b.holes.some((h) => inside(l.place(l.length / 2).p, h))) continue
+      cut.passages++
+      for (let i = 1; i < way.length; i++) { const [p, q] = [way[i - 1], way[i]], L = dist(p, q), u = [(q[0] - p[0]) / L, (q[1] - p[1]) / L], at = (from: Vec, on: number, off: number): Vec => [from[0] + u[0] * on - u[1] * off, from[1] + u[1] * on + u[0] * off], half = PASSAGE / 2; rings = cutOut(rings, [at(p, -2, half), at(p, -2, -half), at(q, 2, -half), at(q, 2, half)]) }
+    }
+    if (cut.passages === before) return [b]
+    cut.buildings++
+    const outer = rings.filter((r) => !rings.some((o) => o !== r && inside(r[0], o)) && Math.abs(area(r)) > 6)
+    return outer.map((ring) => ({ ring: ring.map(([x, y]): Vec => [cm(x), cm(y)]), holes: rings.filter((h) => h !== ring && inside(h[0], ring)), h: b.h, how: b.how }))
+  })
+  more['buildings cut open where a street goes through'] = cut
+
+  // The ground is fitted to every way the map lets one ride or walk along, between the points they share, and to everything with a roof.
+  const roads = osm.filter((o) => { const t = o.tags; return o.type === 'way' && t?.highway && o.geometry && t.area !== 'yes' && !['private', 'no'].includes(t.access) && (/^((trunk|primary|secondary|tertiary)(_link)?|residential|unclassified|living_street|cycleway|pedestrian)$/.test(t.highway) || (t.highway === 'service' && t.name && !t.service) || (['path', 'footway'].includes(t.highway) && ['yes', 'designated'].includes(t.bicycle))) }).sort((a, b) => a.id - b.id)
+  const uses = new Map<number, number>(), ids = new Map<number, number>(), pieces: Piece[] = [], number = (k: number) => { if (!ids.has(k)) ids.set(k, ids.size); return ids.get(k)! }
+  for (const o of roads) o.nodes!.forEach((k, i) => uses.set(k, (uses.get(k) ?? 0) + (i === 0 || i === o.nodes!.length - 1 ? 2 : 1)))
+  for (const o of roads) {
+    const pts = line(o.geometry), off = inTunnel(o.tags!) || (o.tags!.bridge ?? 'no') !== 'no'
+    let run: number[] = []
+    const flush = () => { if (run.length > 1) { const l = new Line(run.map((i) => pts[i])); if (l.length > 0.5) pieces.push({ a: number(o.nodes![run[0]]), b: number(o.nodes![run[run.length - 1]]), line: l, off }) } run = [] }
+    pts.forEach((p, i) => { if (!inArea(p, 100)) return flush(); run.push(i); if (run.length > 1 && uses.get(o.nodes![i])! > 1) { flush(); run = [i] } })
+    flush()
+  }
+  const roofs = osm.filter((o) => o.tags?.building && o.tags.building !== 'no' && o.tags.location !== 'underground').map((o) => closeRings([...outlines(o, 'outer'), ...outlines(o, 'inner')]).rings).filter((r) => r.length)
+  const ground = fitGround(raw(HEIGHTS.file), { toLocal: (lon, lat) => pt([lon, lat]), isSea, bounds, roofs, pieces, junctions: ids.size })
   Object.assign(more, ground.report)
 
   // ---------- Names, only as the map has them. Where two records differ, the one more records have goes first
@@ -179,11 +238,48 @@ export async function baku({ raw, taken, pt, toLonLat, inArea, osm }: Frame): Pr
     if (ranked.length || others.length) names[name] = { ...(ranked.length ? { en: ranked[0] } : {}), ...(others.length ? { alt: others.join(';') } : {}) }
   }
 
+  // ---------- Bikeways the map has twice: as a tag on the street, and as a line of their own beside it
+  // The line is kept. It has the place, the side and the joins to other paths that a tag cannot give, and where the tag says which way riders go, the line agrees. The tag comes off that side of the street, as if it said `separate`.
+  const BESIDE = 16, MOST = 0.7, cycleways = osm.filter((o) => o.type === 'way' && o.tags?.highway === 'cycleway' && !inTunnel(o.tags) && o.geometry).map((o) => new Line(line(o.geometry))), doubled = { track: {} as Record<string, number>, lane: {} as Record<string, number> }, painted: Line[] = [], tracks: Line[] = [], across: Record<string, number> = {}
+  for (const o of osm) {
+    const t = o.tags
+    if (o.type !== 'way' || !t?.highway || t.highway === 'cycleway' || !o.geometry || !Object.keys(t).some((k) => k.startsWith('cycleway'))) continue
+    const l = new Line(line(o.geometry)), beside = { left: 0, right: 0 }
+    let inside = 0
+    for (let q = 1; q < l.length; q += 2) {
+      const { p, heading } = l.place(q)
+      if (!inArea(p)) continue
+      inside++
+      const h = cycleways.map((c) => c.nearest(p)).filter((x) => x.d < BESIDE && Math.abs(Math.cos(angleDiff(x.heading, heading))) > 0.9).sort((x, y) => x.d - y.d)[0]
+      if (h) beside[l.nearest(h.p).side > 0 ? 'left' : 'right']++
+    }
+    if (!inside) continue
+    for (const side of ['left', 'right'] as const) {
+      const type = t[`cycleway:${side}`] ?? t['cycleway:both'] ?? t.cycleway, other = side === 'left' ? 'right' : 'left', name = t.name ?? 'no name', metres = Math.round(inside * 2)
+      if (!['lane', 'track'].includes(type)) continue
+      if (beside[side] / inside >= MOST) {
+        // What `both` or a bare `cycleway` says of the other side stays said.
+        const rest = t[`cycleway:${other}`] ?? t['cycleway:both'] ?? t.cycleway
+        if (rest) t[`cycleway:${other}`] = rest
+        for (const k of ['cycleway', 'cycleway:both', `cycleway:${side}:oneway`]) delete t[k]
+        t[`cycleway:${side}`] = 'separate'
+        const row = doubled[type as 'track' | 'lane']; row[name] = (row[name] ?? 0) + metres
+        if (type === 'lane') painted.push(l); else tracks.push(l)
+      } else if (beside[other] / inside >= MOST) across[name] = (across[name] ?? 0) + metres
+    }
+  }
+const all = (c: Record<string, number>) => Object.values(c).reduce((x, y) => x + y, 0)
+  more['bikeways drawn twice on the map'] = { 'tag dropped, the line beside the street kept, metres': all(doubled.track) + all(doubled.lane), 'line on the other side from the tag, both kept, metres': all(across) }
+  more['drawn twice, the tag says a track, metres'] = doubled.track
+  more['drawn twice, the tag says a painted lane, metres'] = doubled.lane
+  more['line on the other side from the tag, metres'] = across
+
   // ---------- Streets: bikeways, limits, who must stop
   const bikeways = mapBikeways(osm, pt, mapped), ways = new Map(osm.filter((o) => o.type === 'way' && o.tags?.highway).map((o) => [o.id, o]))
   const limit = (e: PackEdge): number | null => { const v = ways.get(e.way)?.tags?.maxspeed ?? ''; return /^\d+$/.test(v) ? Number(v) : null }
   const inferred = (e: PackEdge) => { const t = ways.get(e.way)!.tags!, b = bikeways.read(t); return (b.along || b.against) && !b.said }
-  const runs = { said: 0, inferred: 0 }, signs = { stop: 0, 'give way': 0, 'two at one street end': 0, 'not at the end of a street': 0 }, ends = { signal: 0, stop: 0, 'give way': 0, 'not known': 0 }
+  const cycled = { away: 0, track: 0, both: 0, unsaid: 0 }, runs = { said: 0, inferred: 0 }, signs = { stop: 0, 'give way': 0, 'two at one street end': 0, 'not at the end of a street': 0 }, ends = { signal: 0, stop: 0, 'give way': 0, 'not known': 0 }
+  const tenth = (v: number) => Math.round(v * 10) / 10
   const fit: Records['fit'] = (streets, data) => {
     const { edges } = streets, guessed: number[] = []
     edges.forEach((edge, id) => {
@@ -193,6 +289,22 @@ export async function baku({ raw, taken, pt, toLonLat, inArea, osm }: Frame): Pr
       if (kmh) data.speed[id] = { mph: Math.round((kmh / KM_PER_MILE) * 1000) / 1000, assumedDefault: false, date: mapped }
     })
     data.bikeInferred = guessed
+    // What parts a cycleway from the cars beside it? The map settles it where the street's own tag says a track. Where that tag says a painted lane, the map contradicts itself. Where nothing is said, nobody knows, unless people on foot are sent there too or it is paved unlike the street: then it is not a strip of the road.
+    // Unsettled is never "away from traffic": `disputed`, and scored as a lane. `unsaid` tells the two reasons apart.
+    const FEW = 1 / 3, along = (q: { p: Vec; heading: number }, l: Line) => { const h = l.nearest(q.p); return h.d < BESIDE && h.s > 0 && h.s < l.length && Math.abs(Math.cos(angleDiff(h.heading, q.heading))) > 0.9 }
+    const streetsBy = new Grid<{ l: Line; surface?: string }>(50)
+    edges.forEach((e) => { if (e.kind !== 'street' || e.cls === 'service') return; const xs = e.pts.map((p) => p[0]), ys = e.pts.map((p) => p[1]); streetsBy.add({ l: new Line(e.pts), surface: ways.get(e.way)?.tags?.surface }, Math.min(...xs) - BESIDE, Math.min(...ys) - BESIDE, Math.max(...xs) + BESIDE, Math.max(...ys) + BESIDE) })
+    edges.forEach((edge, id) => {
+      if (edge.cls !== 'cycleway') return
+      const l = new Line(edge.pts), t = ways.get(edge.way)?.tags ?? {}, n = Math.max(3, Math.round(l.length / 4)), at = Array.from({ length: n }, (_, i) => l.place(((i + 0.5) / n) * l.length)), share = (f: (q: { p: Vec; heading: number }) => boolean) => at.filter(f).length / n
+      const inPaint = share((q) => painted.some((s) => along(q, s))) >= FEW, inTrack = share((q) => tracks.some((s) => along(q, s))) >= FEW
+      const apart = t.foot === 'designated' || t.foot === 'yes' || inTunnel(t) || (t.bridge ?? 'no') !== 'no', next = !apart && share((q) => [...streetsBy.near(q.p[0], q.p[1], q.p[0], q.p[1])].some((s) => !(t.surface && s.surface && t.surface !== s.surface) && along(q, s.l))) >= FEW
+      const kind = inPaint ? 'both' : inTrack ? 'track' : next ? 'unsaid' : 'away', km = l.length / 1000
+      cycled[kind] += km
+      if (kind === 'away') return
+      const bike: PackBike = { type: kind === 'track' ? 'separated' : 'lane', parkingBarrier: false, barrier: '', year: 0, disputed: kind !== 'track', date: mapped, ...(kind === 'unsaid' ? { unsaid: true as const } : {}) }
+      data.bike[id] = { f: bike, b: edge.oneway ? null : bike }
+    })
     const nodes = osm.filter((o) => o.type === 'node' && o.tags?.highway).sort((a, b) => a.id - b.id), at = (o: Osm) => pt([o.lon!, o.lat!])
     data.signals = nodes.filter((o) => o.tags!.highway === 'traffic_signals').map(at).filter((p) => inArea(p)).sort((a, b) => a[0] - b[0] || a[1] - b[1])
     const g = new LaneGraph(streets, data), stops = new Set<string>(), yields = new Set<string>()
@@ -270,10 +382,10 @@ export async function baku({ raw, taken, pt, toLonLat, inArea, osm }: Frame): Pr
 
   const sources = {
     streets: { name: '© OpenStreetMap contributors', licence: 'ODbL 1.0', taken: taken('osm.json'), url: 'https://www.openstreetmap.org/copyright' },
-    ground: { name: HEIGHTS.name, licence: HEIGHTS.licence, taken: taken(HEIGHTS.file), url: HEIGHTS.page },
+    ground: { name: HEIGHTS.name, licence: HEIGHTS.licence, taken: taken(HEIGHTS.file), url: HEIGHTS.page, notice: HEIGHTS.notice },
   }
   return {
-    surface: ground.surface, far: ground.far, road: ground.road, grades: ground.grades, sea: { rings, level: ground.sea }, buildings: list.map(({ ring, holes, h, how }) => ({ ring, holes, h, how })), kerbside: [], plain: (name) => name.toLowerCase(),
+    surface: ground.surface, far: ground.far, road: ground.road, grades: ground.grades, sea: { rings, level: ground.sea }, buildings: stands.map(({ ring, holes, h, how }) => ({ ring, holes, h, how })), kerbside: [], plain: (name) => name.toLowerCase(),
     noTunnels: 'paths too', stone: true, shared: true, names, searched: ['name:az', 'name:ru', 'old_name:en', 'old_name:ru'], landmarks, fit, trees,
     walk: (t) => {
       const shut = ['no', 'dismount'].includes(t.bicycle) || (t.highway !== 'service' && ['no', 'private'].includes(t.access) && !t.bicycle), may = ['yes', 'designated', 'permissive'].includes(t.bicycle)
@@ -284,11 +396,11 @@ export async function baku({ raw, taken, pt, toLonLat, inArea, osm }: Frame): Pr
     bikeways: bikeways.read, tell: (e) => `${bikeways.tell(e)}|${limit(e)}|${inferred(e) ? '?' : ''}`,
     dates: { parkTrees: '', bikeways: mapped, speeds: mapped, stops: mapped, signals: mapped, buildings: mapped },
     tally: {
-      get bikeways() { return { 'which way bikeways on streets run, km': { 'the map says': Math.round(runs.said * 10) / 10, 'inferred, the map does not say': Math.round(runs.inferred * 10) / 10 } } },
+      get bikeways() { return { 'which way bikeways on streets run, km': { 'the map says': Math.round(runs.said * 10) / 10, 'inferred, the map does not say': Math.round(runs.inferred * 10) / 10 }, 'cycleways, km': { 'apart from any street': tenth(cycled.away), 'beside a street, a track by its tag': tenth(cycled.track), 'beside a street, a painted lane by its tag': tenth(cycled.both), 'beside a street, the map does not say what parts them': tenth(cycled.unsaid) } } },
       get joins() { return { 'signs on the map': signs, 'street ends by who must stop': ends } }, get trees() { return planted }, more,
     },
     sources,
-    licence: `streets.json, city.json, ground.bin, far.bin and tiles contain information from OpenStreetMap, © OpenStreetMap contributors, and are available under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).\n${HEIGHTS.credit}\nground.bin, far.bin and city.json hold heights, or grades worked out from them.\nMade by pipeline/build.ts in the project this pack comes with.\n`,
+    licence: `streets.json, city.json, ground.bin, far.bin and tiles contain information from OpenStreetMap, © OpenStreetMap contributors, and are available under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).\n\nground.bin and far.bin hold ground heights, city.json holds how sure the grades worked out from them are, the files in tiles hold how high each shop sign hangs above zero, and pack.json holds the height of the sea. The heights are estimates: we fitted them to the streets. They stay under the terms of their source (${HEIGHTS.licence}). Whoever passes any of these five on, changed or not, must keep the words below and ask the same of the next.\n${HEIGHTS.notice}\n\nMade by pipeline/build.ts in the project this pack comes with.\n`,
     joins: () => { console.log(count(list, (b) => b.how)) },
   }
 }

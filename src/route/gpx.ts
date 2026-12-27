@@ -29,12 +29,16 @@ export function toGpx(city: City, route: Route, name: string): string {
   const gaps = route.missing?.noGradeAt ?? [], known = (at: number) => !gaps.some(([from, to]) => at > from - 0.5 && at < to + 0.5), ele = (i: number, at: number) => (known(at) ? `<ele>${z[i].toFixed(1)}</ele>` : '')
   let along = 0
   const metres = route.pts.map((p, i) => (along += i ? dist(p, route.pts[i - 1]) : 0))
+  const marks = route.watch.map((w) => `<wpt ${at(w.p)}>${ele(route.pts.reduce((best, p, i) => (dist(p, w.p) < dist(route.pts[best], w.p) ? i : best), 0), w.at)}<name>${esc(w.kind === 'stress' ? 'Busy' : w.kind === 'turn' ? 'Left turn' : w.kind[0].toUpperCase() + w.kind.slice(1))}</name><desc>${esc(w.text)}</desc></wpt>`).join('\n')
+  const line = route.pts.map((p, i) => `<trkpt ${at(p)}>${ele(i, metres[i])}</trkpt>`).join('\n')
+  // Heights go on to whoever gets the file, and so do the words their licence asks for, as the pack has them.
+  const notice = (marks + line).includes('<ele>') ? s.ground?.notice : undefined
   return `<?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="bike-game" xmlns="http://www.topografix.com/GPX/1/1">
-<metadata><name>${esc(name)}</name><desc>${esc(`Planned in a game. Streets from OpenStreetMap, downloaded ${s.streets.taken}${said(city)} Streets change: check signs and conditions as you ride. Stress levels are estimates, not a promise. ${route.atLeast ? 'Some facts were missing, so parts may be more stressful than shown. ' : ''}Turn bans come from the map and may be incomplete.`)}</desc><copyright author="OpenStreetMap contributors"><license>https://www.openstreetmap.org/copyright</license></copyright></metadata>
-${route.watch.map((w) => `<wpt ${at(w.p)}>${ele(route.pts.reduce((best, p, i) => (dist(p, w.p) < dist(route.pts[best], w.p) ? i : best), 0), w.at)}<name>${esc(w.kind === 'stress' ? 'Busy' : w.kind === 'turn' ? 'Left turn' : w.kind[0].toUpperCase() + w.kind.slice(1))}</name><desc>${esc(w.text)}</desc></wpt>`).join('\n')}
+<metadata><name>${esc(name)}</name><desc>${esc(`Planned in a game. Streets from OpenStreetMap, downloaded ${s.streets.taken}${said(city)} Streets change: check signs and conditions as you ride. Stress levels are estimates, not a promise. ${route.atLeast ? 'Some facts were missing, so parts may be more stressful than shown. ' : ''}Turn bans come from the map and may be incomplete.${notice ? ` ${notice}` : ''}`)}</desc><copyright author="OpenStreetMap contributors"><license>https://www.openstreetmap.org/copyright</license></copyright></metadata>
+${marks}
 <trk><name>${esc(name)}</name>${ground.kind === 'survey' ? '' : `<src>${esc(`Heights estimated from ${ground.name}, ${ground.date}`)}</src>`}<trkseg>
-${route.pts.map((p, i) => `<trkpt ${at(p)}>${ele(i, metres[i])}</trkpt>`).join('\n')}
+${line}
 </trkseg></trk></gpx>
 `
 }

@@ -414,7 +414,7 @@ export async function build(AREA: Area, city: (frame: Frame) => Promise<Records>
   report['lane, parking and kerb widths'] = 'all inferred'
   report['streets narrowed to fit between buildings'] = graph.edges.filter((x) => x.section.squeezed && x.src.cls !== 'service').length
   Object.assign(report, records.tally.bikeways)
-  report['bikeway direction-km by type'] = Object.fromEntries(Object.entries(graph.edges.reduce((c, x) => { for (const b of [x.bikeF, x.bikeB]) if (b) c[b.type] = (c[b.type] ?? 0) + x.line.length / 1000; return c }, {} as Record<string, number>)).map(([k, v]) => [k, Math.round(v * 10) / 10]))
+  report['bikeway direction-km by type'] = Object.fromEntries(Object.entries(graph.edges.reduce((c, x) => { for (const b of [x.bikeF, x.bikeB]) if (b && x.src.kind === 'street') c[b.type] = (c[b.type] ?? 0) + x.line.length / 1000; return c }, {} as Record<string, number>)).map(([k, v]) => [k, Math.round(v * 10) / 10]))
   Object.assign(report, records.tally.joins)
   report['banned turns'] = turnsOff
   report['bikeways drawn twice on the map'] = { 'copy dropped': copies, 'kept, as the only way on': copiesKept }

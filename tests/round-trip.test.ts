@@ -26,6 +26,20 @@ for (const { id, name, ride } of CITIES) {
     assert.ok(sent > 20, `only ${sent} rides`); assert.deepEqual(off, [])
   })
 }
+test('a file with heights carries the words their licence asks for, as the pack has them, and one without them does not', () => {
+  const words = 'Heights © A & B <2014>; "all rights reserved". Nobody is liable.', city = (notice?: string, band?: number) => { const c = made([{ pts: [[0, 0], [300, 0]], kmh: 30, band }, { pts: [[300, 0], [600, 0]], kmh: 30 }]); c.data.grades ??= {}; Object.assign(c.info, { origin: { lon: 49.844, lat: 40.369 }, sources: { streets: { taken: '2026-12-27' }, ground: { taken: '2026-12-27', ...(notice ? { notice } : {}) } } }); return c }
+  const ride = (c: ReturnType<typeof made>) => { const router = new Router(c), r = router.find([[5, 0], [595, 0]], 'shortest')!; return { router, r, text: toGpx(c, r, 'x') } }, plain = (s: string) => s.replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"').replaceAll('&amp;', '&')
+  const c = city(words, 0.02), { router, r, text } = ride(c); assert.match(text, /<ele>/); assert.ok(plain(text.match(/<desc>(.*?)<\/desc>/)![1]).endsWith(` ${words}`)); assert.ok(!text.includes(words), 'escaped'); assert.equal(text.split('Nobody is liable').length, 2, 'once')
+  assert.equal(text.replace(/ Heights © .*? liable\./, ''), ride(city(undefined, 0.02)).text, 'nothing else changes'); assert.ok(near(fromGpx(c, router, text).route.length, r.length))
+  const flat = ride(city(words)).text; assert.doesNotMatch(flat, /<ele>|liable/, 'no height, no notice')
+})
+for (const { id, name, ride } of CITIES) {
+  const { load, skip } = pack(id)
+  test(`${name}: an exported ride has the notice of its heights, where the pack has one`, { skip }, () => {
+    const c = load(), { toLocal } = projection(c.info.origin), text = toGpx(c, new Router(c).find(ride.stops.map(([lon, lat]) => toLocal(lon, lat)), 'calm')!, 'x'), { notice } = c.info.sources.ground
+    if (id !== 'baku') assert.equal(notice, undefined); else { assert.match(notice!, /WorldDEM-30 © DLR e\.V\. 2010-2014 and © Airbus/); assert.match(notice!, /do not incur any liability/); assert.ok(text.includes(notice!), 'word for word') }
+  })
+}
 const over = (pts: Vec[]) => pts.reduce((m, p, i) => (i ? m + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0), 0)
 test('a file that cannot be followed to its end says how much is left over, and where', () => {
   const c = made([{ pts: [[-300, 0], [0, 0]], kmh: 30 }, { pts: [[0, 0], [300, 0]], kmh: 30 }]); Object.assign(c.info, { origin: { lon: 49.844, lat: 40.369 }, bounds: [-800, -800, 800, 800] })

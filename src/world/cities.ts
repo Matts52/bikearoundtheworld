@@ -44,6 +44,8 @@ export interface CitySettings {
   centreLine?: 'white'
   /** What house fronts are drawn as, all INVENTED. Left out: painted wood and stucco with garages, as in San Francisco. */
   walls?: 'stone'
+  /** What ground the map says nothing about is drawn as. `bare`: plain and dusty, which claims neither grass nor paving. Left out: rough grass, as in San Francisco. */
+  bare?: true
   /** No wooden poles or overhead wires are invented on the smaller streets. */
   wires?: false
   /** ASSUMED where the city has no record: what the law says where nothing is posted, mph. */
@@ -104,7 +106,7 @@ export const CITIES: CitySettings[] = [
     id: 'baku', name: 'Baku', hidden: true, language: 'az', units: 'km/h', speed: 60 / 1.609344, allTrees: true,
     // White on the two-way bikeway of Əziz Əliyev Street in a photo of 2025-03-14. ASSUMED for the line between cars going opposite ways: no photo seen, and the law's rule not read.
     // Stone fronts: docs/research/07-baku-photos.md, Buildings. No wires: none in the few photos looked at, which is no proof.
-    centreLine: 'white', walls: 'stone', wires: false,
+    centreLine: 'white', walls: 'stone', bare: true, wires: false,
     unchecked: 'Not checked on the street. Baku here is what the map says; almost none of it could be compared with recent photos. Do not plan a real ride on it alone.',
     // No record of the city's may be used, and there is no survey of the ground (docs/adr/0004-cities-without-official-records.md).
     facts: { ground: { name: 'Copernicus GLO-30', kind: 'model', date: '2011 to 2015', silence: 'unknown' }, bikeways: osm, speeds: osm, usual: { name: LAW_517.name, kind: 'law', date: LAW_517.asOf, silence: 'unknown' }, signals: osm, signs: osm, buildings: osm, trees: osm },
