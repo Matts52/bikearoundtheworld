@@ -10,6 +10,10 @@ export interface CitySettings {
   records: string; ground: string
   /** Who maps the bikeways: the city's own record, or the map. */
   bikeways: 'city' | 'map'
+  /** Who lists the traffic lights, where it is not the city. */
+  signals?: 'map'
+  /** ASSUMED of streets no record describes: small buildings stand wall to wall with a front door and flat roofs, not garages, bays and gables, and wires run below ground. */
+  walkUps?: true
   /** The trees in the pack include those in parks, so none are invented there. */
   allTrees: boolean
   tagline: string
@@ -49,6 +53,18 @@ export const CITIES: CitySettings[] = [
     fogBank: false,
     wander: { at: [-106.65737, 52.12594], look: 50, detail: 'Start by the river downtown, go anywhere, find places' },
     start: 'by the river, below the Bessborough', covers: 'downtown, the river and the streets around Broadway', crossing: 'broadway main',
+  },
+  {
+    // 25 mph unless signed since 7 November 2014: the city's own note on its list of speed limits (NYC Open Data, 5mad-ntua).
+    id: 'new-york', name: 'New York', units: 'mph', speed: 25, records: 'NYC Open Data', ground: 'USGS', bikeways: 'city', signals: 'map', walkUps: true, allTrees: true,
+    tagline: 'Ride the real streets of New York. Find your own calmer way over the East River.',
+    // Administrative Code 19-176 and traffic rule 34 RCNY 4-07(c): not on sidewalks unless a sign allows it; riders of 12 and under on small wheels are exempt. From memory: both sites refused to be read, so somebody has to check it.
+    sidewalk: 'In New York nobody over 12 may ride on the sidewalk, unless a sign allows it.', doors: 'four to five feet',
+    // Chrystie Street by Sara D. Roosevelt Park; the foot of the Manhattan Bridge path at Jay and Sands; the water at Dumbo.
+    ride: { name: 'Over the East River', button: 'Ride over the Manhattan Bridge', detail: (l) => `Chrystie Street to the water in Dumbo, ${l}`, stops: [[-73.99335, 40.71985], [-73.98665, 40.69965], [-73.9897, 40.70345]] },
+    fogBank: false,
+    wander: { at: [-73.99335, 40.71985], look: 250, detail: 'Start by Sara D. Roosevelt Park, go anywhere, find places' },
+    start: 'on Chrystie Street, on the way to the Manhattan Bridge', covers: 'the Lower East Side, the East Village, Dumbo and Williamsburg, with the three bridges between them', crossing: 'bedford grand',
   },
 ]
 export const cityOf = (id: string) => CITIES.find((c) => c.id === id) ?? CITIES[0]

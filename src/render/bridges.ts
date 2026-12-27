@@ -36,8 +36,8 @@ export function bridges(city: City, rails: Solid['rails'], painter: Painter, ani
       const q = d.line.place(s, (d.left - d.right) / 2), z = ground.on(d.edge, q.p) - THICK, land = ground.height(...q.p), half = (d.left + d.right) / 2 - 0.8, c = Math.cos(q.heading), t = Math.sin(q.heading)
       if (z - land < 2.5) continue
       const at = (u: number, v: number): Vec => [q.p[0] + c * u - t * v, q.p[1] + t * u + c * v], ring = [at(-0.8, -half), at(0.8, -half), at(0.8, half), at(-0.8, half)]
-      // Not in the middle of a path or street that passes below.
-      if ([...graph.around(q.p, 4)].some((e) => !ground.decks.has(e.id) && e.src.kind !== 'freeway' && e.line.nearest(q.p).d < e.section.left + half + 1 && Math.abs(Math.sin(e.line.nearest(q.p).heading - q.heading)) > 0.3)) continue
+      // Not in the middle of a path or street that passes below, across the bridge or along it.
+      if ([...graph.around(q.p, half + 12)].some((e) => { if (ground.decks.has(e.id) || e.src.kind === 'freeway') return false; const h = e.line.nearest(q.p), across = Math.abs(Math.sin(h.heading - q.heading)) > 0.3; return h.d < (across ? e.section.left : Math.max(e.section.left, e.section.right)) + half + (across ? 1 : 0) })) continue
       ring.forEach((p, i) => { const o = ring[(i + 1) % 4]; body.quad([p, land - 1], [o, land - 1], [o, z], [p, z]) })
     }
   }

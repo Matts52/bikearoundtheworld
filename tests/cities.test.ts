@@ -1,4 +1,4 @@
-// Two cities, one game: settings, records that are missing, and what was saved before there was a second city.
+// Several cities, one game: settings, records that are missing, and what was saved before there was a second city.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Game } from '../src/app/game.ts'
@@ -8,19 +8,20 @@ import { crossingStress, streetStress } from '../src/route/stress.ts'
 import { CITIES, HOME, posted } from '../src/world/cities.ts'
 import type { Dir } from '../src/world/graph.ts'
 import * as home from './load.ts'
-import { saskatoon } from './load.ts'
+import { newYork, saskatoon } from './load.ts'
 
 const box = (was: Record<string, string> = {}) => ({ was, getItem: (k: string) => was[k] ?? null, setItem: (k: string, v: string) => { was[k] = v } }) as unknown as Storage & { was: Record<string, string> }
+const packs: Record<string, typeof newYork> = { [HOME]: home, saskatoon, 'new-york': newYork }
 const open = (store: Store, city = home.load()) => {
   Object.assign(globalThis, { window: { addEventListener() {} } })
-  const g = new Game(city, store, 1, city.info.id === HOME ? home.tile : saskatoon.tile); Object.assign(g.settings, { cars: 'off', bikes: 'off', people: 'off' })
+  const g = new Game(city, store, 1, packs[city.info.id].tile); Object.assign(g.settings, { cars: 'off', bikes: 'off', people: 'off' })
   g.view = { raise() {}, raze() {}, settle: async () => {}, setRoute() {}, setMarkers() {}, setLabels() {}, cut() {} } as unknown as Game['view']
   return g
 }
 const KEY = 'bike-game', both = home.skip || saskatoon.skip
 
-test('every city has a ride of its own that can be planned', { skip: both }, () => {
-  for (const c of CITIES) { const g = open(new Store(box()), c.id === HOME ? home.load() : saskatoon.load()); assert.equal(g.id, c.id); assert.ok(g.plan(c.ride.stops.map((p) => g.local(p)), 'calm')!.length > 500); assert.ok(g.router.snap(g.local(c.wander.at))) }
+test('every city has a ride of its own that can be planned', { skip: both || newYork.skip }, () => {
+  for (const c of CITIES) { const g = open(new Store(box()), packs[c.id].load()); assert.equal(g.id, c.id); assert.ok(g.plan(c.ride.stops.map((p) => g.local(p)), 'calm')!.length > 500); assert.ok(g.router.snap(g.local(c.wander.at))) }
 })
 test('signs read as they do on the street', () => { assert.equal(posted(25, 'mph'), '25 mph'); assert.equal(posted(50 / 1.609344, 'km/h'), '50 km/h'); assert.equal(posted(30 / 1.609344, 'km/h'), '30 km/h') })
 test('each city starts in its own units, and a choice in one leaves the other', () => {

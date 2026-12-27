@@ -23,4 +23,4 @@ const open = (id: string) => {
   return { built, skip: built ? false as const : `no city pack for ${id}: run npm run data:get and npm run data:build`, load, tile, everything, paved }
 }
 export const { built, skip, load, tile, everything, paved } = open('sf-wiggle')
-export const saskatoon = open('saskatoon')
+export const saskatoon = open('saskatoon'), newYork = open('new-york')

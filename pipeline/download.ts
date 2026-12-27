@@ -4,9 +4,10 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { fromUrl, type GeoTIFFImage } from 'geotiff'
-import { toLambert } from './lambert.ts'
-import { type Area, AREAS, chosen, ORIGIN, PILOT, SASKATOON, SURVEY } from './pilot-area.ts'
-import { parkBoxes, surveyCanopy, SURVEY as LASER } from './canopy.ts'
+import { toLambert, toNewYorkFeet } from './lambert.ts'
+import { type Area, AREAS, chosen, NEW_YORK, NEW_YORK_SURVEY, ORIGIN, PILOT, SASKATOON, SURVEY } from './pilot-area.ts'
+import { type Box, parkBoxes, surveyCanopy, SURVEY as LASER } from './canopy.ts'
+import { onBridge } from './new-york.ts'
 import { parksQuery } from './parks.ts'
 import { placesQuery } from './places.ts'
 
@@ -76,32 +77,43 @@ ${also.map((q) => `${q}${area};\n`).join('')});out body geom;>;out skel qt;`
 
 /** Runs downloads a few at a time: faster than one by one, and still polite. */
 const together = async (jobs: (() => Promise<void>)[], n = 3) => { const next = jobs.values(); await Promise.all(Array.from({ length: n }, async () => { for (const job of next) await job() })) }
+/** One query, in pages: the service gives at most 50,000 rows at a time. */
+const PAGE = 50_000
+const socrata = (host: string, save: Save, as: 'geojson' | 'json' = 'geojson') => (name: string, id: string, params: Record<string, string>) => {
+  const url = `https://${host}/resource/${id}.${as}?${new URLSearchParams({ $limit: String(PAGE), $order: ':id', ...params })}`
+  return save(name, url, async () => {
+    const all: unknown[] = []
+    for (let from = 0; ; from += PAGE) {
+      const answer = JSON.parse((await get(from ? `${url}&$offset=${from}` : url)).toString()), page = as === 'json' ? answer : answer.features
+      if (!Array.isArray(page)) throw new Error(`${name}: no rows in the answer`)
+      all.push(...page)
+      if (page.length < PAGE) break
+    }
+    if (!all.length) throw new Error(`${name}: nothing found`)
+    return Buffer.from(JSON.stringify(as === 'json' ? all : { type: 'FeatureCollection', features: all }))
+  })
+}
+// USGS 3DEP, resampled by its image service. Degrees, so the game's local metres convert exactly the same way as every other source.
+const usgs = (save: Save) => (name: string, w: number, s: number, e: number, n: number, size: string) => {
+  const url = `https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?${new URLSearchParams({
+    bbox: `${w},${s},${e},${n}`, bboxSR: '4326', imageSR: '4326', size, format: 'tiff', pixelType: 'F32', interpolation: 'RSP_BilinearInterpolation', f: 'image' })}`
+  return save(name, url, () => get(url))
+}
+/** Pixels for about 2 m on the ground. */
+const size = (lon: number, lat: number) => `${Math.round((lon * 88_000) / 2)},${Math.round((lat * 111_000) / 2)}`
+/** A question about everything that touches the area. Lines that cross its edge count too: within_box would drop them, and a dropped bikeway looks like none. */
+const touching = (P: Area, column: string) => `intersects(${column},'POLYGON((${[[P.west, P.south], [P.east, P.south], [P.east, P.north], [P.west, P.north], [P.west, P.south]].map((c) => c.join(' ')).join(',')}))')`
+
 async function sanFrancisco(P: Area, save: Save) {
   const box = `${P.north},${P.west},${P.south},${P.east}`
-  /** One query, in pages: the service gives at most 50,000 rows at a time. */
-  const PAGE = 50_000
-  const soda = (name: string, id: string, params: Record<string, string>) => {
-    const url = `https://data.sf.gov/resource/${id}.geojson?${new URLSearchParams({ $limit: String(PAGE), $order: ':id', ...params })}`
-    return save(name, url, async () => {
-      const all: unknown[] = []
-      for (let from = 0; ; from += PAGE) {
-        const page = JSON.parse((await get(from ? `${url}&$offset=${from}` : url)).toString()).features
-        if (!Array.isArray(page)) throw new Error(`${name}: no rows in the answer`)
-        all.push(...page)
-        if (page.length < PAGE) break
-      }
-      if (!all.length) throw new Error(`${name}: nothing found`)
-      return Buffer.from(JSON.stringify({ type: 'FeatureCollection', features: all }))
-    })
-  }
+  const soda = socrata('data.sf.gov', save), dem = usgs(save)
   const inBox = (column = 'shape') => ({ $where: `within_box(${column},${box})` })
 
-  // Lines that cross the edge of the area count too: within_box would drop them, and a dropped bikeway looks like none.
-  const touching = { $where: `intersects(shape,'POLYGON((${[[P.west, P.south], [P.east, P.south], [P.east, P.north], [P.west, P.north], [P.west, P.south]].map((c) => c.join(' ')).join(',')}))')` }
+  const near = { $where: touching(P, 'shape') }
   const cityRecords = [
     () => soda('buildings.geojson', 'ynuv-fyni', { ...inBox(), $select: 'sf16_bldgid,gnd_min_m,hgt_median_m,hgt_maxcm,shape' }),
-    () => soda('bikeways.geojson', 'ygmz-vaxd', touching),
-    () => soda('speeds.geojson', '3t7b-gebn', touching),
+    () => soda('bikeways.geojson', 'ygmz-vaxd', near),
+    () => soda('speeds.geojson', '3t7b-gebn', near),
     () => soda('signals.geojson', 'ybh5-27n2', inBox()),
     () => soda('stops.geojson', '4542-gpa3', inBox()),
     () => soda('crosswalks.geojson', 'g9zy-srvv', inBox()),
@@ -117,14 +129,6 @@ async function sanFrancisco(P: Area, save: Save) {
     return save('canopy.bin.gz', `${LASER}/ept.json#${asked}`, () => surveyCanopy(P, boxes, get))
   }
 
-  // USGS 3DEP, resampled by its image service. Degrees, so the game's local metres convert exactly the same way as every other source.
-  const dem = (name: string, w: number, s: number, e: number, n: number, size: string) => {
-    const url = `https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?${new URLSearchParams({
-      bbox: `${w},${s},${e},${n}`, bboxSR: '4326', imageSR: '4326', size, format: 'tiff', pixelType: 'F32', interpolation: 'RSP_BilinearInterpolation', f: 'image' })}`
-    return save(name, url, () => get(url))
-  }
-  /** Pixels for about 2 m on the ground. */
-  const size = (lon: number, lat: number) => `${Math.round((lon * 88_000) / 2)},${Math.round((lat * 111_000) / 2)}`
   const heights = [
     ...SURVEY.map((t) => () => dem(t.name, t.west, t.south, t.east, t.north, size(t.east - t.west, t.north - t.south))),
     () => dem('ground-far.tif', P.west - 0.06, P.south - 0.045, P.east + 0.06, P.north + 0.045, '460,260'),
@@ -187,5 +191,39 @@ async function saskatoon(P: Area, save: Save) {
   await save('dtm-far.gz', FAR, () => heights(FAR, P.west - 0.067, P.south - 0.041, P.east + 0.067, P.north + 0.041, 30))
 }
 
-const CITIES: Record<string, (P: Area, save: Save) => Promise<void>> = { [PILOT.id]: sanFrancisco, [SASKATOON.id]: saskatoon }
+/** Flown in 2014. The only open survey of the city that keeps its bridges. */
+const NEW_YORK_LASER = 'https://usgs-lidar-public.s3.amazonaws.com/NY_NewYorkCity'
+async function newYork(P: Area, save: Save) {
+  const host = 'data.cityofnewyork.us', shapes = socrata(host, save), rows = socrata(host, save, 'json'), dem = usgs(save), near = touching(P, 'the_geom')
+  const corners = [[P.west, P.south], [P.west, P.north], [P.east, P.south], [P.east, P.north]].map(([lon, lat]) => toNewYorkFeet(lon, lat)), xs = corners.map((c) => Math.round(c[0])), ys = corners.map((c) => Math.round(c[1]))
+  await Promise.all([
+    together([
+      () => shapes('buildings.geojson', '5zhs-2jue', { $select: 'bin,feature_code,last_status_type,height_roof,the_geom', $where: near }),
+      () => shapes('bikeways.geojson', 'mzxg-pwib', { $where: `status='Current' and ${near}` }),
+      () => shapes('speeds.geojson', '5mad-ntua', { $where: near }),
+      () => rows('stops.json', 'qt6m-xctn', {
+        $select: 'order_number,on_street,from_street,sign_location,facing_direction,order_completed_on_date,sign_x_coord,sign_y_coord',
+        $where: `sign_code in('R1-1','R1-1A','R1-1X') and record_type='Current' and sign_x_coord::number between ${Math.min(...xs)} and ${Math.max(...xs)} and sign_y_coord::number between ${Math.min(...ys)} and ${Math.max(...ys)}`,
+      }),
+      () => rows('trees.json', 'hn5i-inap', { $select: 'objectid,dbh,genusspecies,tpstructure,tpcondition,location,updateddate', $where: `within_box(location,${P.north},${P.west},${P.south},${P.east}) and tpstructure='Full'` }),
+      // The rows of these two carry no date of their own.
+      ...['mzxg-pwib', '5mad-ntua'].map((id) => () => save(`${id}.about.json`, `https://${host}/api/views/${id}.json`, () => get(`https://${host}/api/views/${id}.json`))),
+    ]),
+    openStreetMap(P, save, ['way[natural=water]', 'relation[natural=water]', 'node[highway=traffic_signals]', 'node[highway=crossing]', 'node[highway=stop]']),
+    together([...NEW_YORK_SURVEY.map((t) => () => dem(t.name, t.west, t.south, t.east, t.north, size(t.east - t.west, t.north - t.south))), () => dem('ground-far.tif', P.west - 0.06, P.south - 0.045, P.east + 0.06, P.north + 0.045, '260,250')], 2),
+  ])
+  // The laser survey along the bridges, so it comes after the map that says where they are.
+  const boxes: Box[] = [], pad = 0.00016
+  for (const o of JSON.parse(readFileSync(new URL(`../data/raw/${P.raw}/osm.json`, import.meta.url), 'utf8')).elements) {
+    if (o.type !== 'way' || !o.tags?.highway || !onBridge(o.tags) || !o.geometry) continue
+    o.geometry.slice(1).forEach((b: { lon: number; lat: number }, i: number) => {
+      const a = o.geometry[i], n = Math.max(1, Math.ceil(Math.hypot((b.lon - a.lon) * 84_000, (b.lat - a.lat) * 111_000) / 40)), at = (k: number) => [a.lon + ((b.lon - a.lon) * k) / n, a.lat + ((b.lat - a.lat) * k) / n]
+      for (let k = 0; k < n; k++) { const [p, q] = [at(k), at(k + 1)]; boxes.push([Math.min(p[0], q[0]) - pad, Math.min(p[1], q[1]) - pad, Math.max(p[0], q[0]) + pad, Math.max(p[1], q[1]) + pad]) }
+    })
+  }
+  const depth = 9, origin = { lon: (P.west + P.east) / 2, lat: (P.south + P.north) / 2 }, asked = createHash('sha256').update(JSON.stringify([origin, depth, boxes])).digest('hex').slice(0, 8)
+  await save('bridges.bin.gz', `${NEW_YORK_LASER}/ept.json#${asked}`, () => surveyCanopy(P, boxes, get, { survey: NEW_YORK_LASER, origin, depth }))
+}
+
+const CITIES: Record<string, (P: Area, save: Save) => Promise<void>> = { [PILOT.id]: sanFrancisco, [SASKATOON.id]: saskatoon, [NEW_YORK.id]: newYork }
 for (const P of chosen(AREAS)) { const { save, tidy } = folder(P); await CITIES[P.id](P, save); tidy() }

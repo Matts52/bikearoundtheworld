@@ -1,5 +1,5 @@
 // Measures the real time per frame, with the 60 Hz limit of the screen lifted, on fixed places and one fixed ride. About 35 seconds.
-// Usage: npm run perf -- [--url http://...] [--quality low|medium|high] [--light day|golden|fog|dusk] [--webgl] [--window] [--label name]
+// Usage: npm run perf -- [--url http://...] [--quality low|medium|high] [--light day|golden|fog|dusk] [--webgl] [--window] [--label name] [--city new-york]
 // Measures the production build in dist/ (run npm run build first) unless --url names another one, for comparing two builds.
 // Numbers from one run move with whatever else the machine is doing: alternate the two builds and repeat before comparing.
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -10,7 +10,9 @@ import { preview } from 'vite'
 const flag = (name: string, fallback = '') => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? fallback : process.argv[i + 1] ?? '' }
 const has = (name: string) => process.argv.includes(`--${name}`)
 /** Dense streets first, then the Wiggle ridden by the pilot, which also loads new ground. */
-const SCENES: [string, string, number][] = [
+const SCENES: [string, string, number][] = flag('city') === 'new-york' ? [
+  ['chrystie', 'ride=-73.9934,40.7199&look=240', 4], ['2nd-av', 'ride=-73.9907,40.7235&look=60', 4], ['bridge', 'ride=-73.9720,40.7135&look=160', 4], ['own-ride', 'ride=own&auto', 10],
+] : [
   ['valencia', 'ride=-122.42178,37.7646&look=265', 4], ['market', 'ride=-122.4238,37.7715&look=40', 4], ['scott', 'ride=-122.4354,37.7731&look=85', 4], ['wiggle', 'ride=wiggle&auto', 10],
 ]
 const server = flag('url') ? null : await preview({ preview: { port: 5299, strictPort: false }, logLevel: 'error' }), base = flag('url') || server!.resolvedUrls!.local[0]
@@ -22,7 +24,7 @@ await page.addInitScript((s) => localStorage.setItem('bike-game', JSON.stringify
 const rows: Record<string, unknown>[] = []
 let backend = ''
 for (const [name, query, seconds] of SCENES) {
-  await page.goto(`${base}?seed=1&${query}${has('webgl') ? '&webgl' : ''}`)
+  await page.goto(`${base}?seed=1${flag('city') && `&city=${flag('city')}`}&${query}${has('webgl') ? '&webgl' : ''}`)
   await page.waitForFunction(() => document.documentElement.dataset.ready === 'yes', undefined, { timeout: 90_000 })
   await page.waitForTimeout(1500)
   const r = await page.evaluate((ms) => new Promise<{ gaps: number[]; script: number[]; calls: number; triangles: number; backend: string }>((done) => {

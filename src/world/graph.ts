@@ -39,8 +39,11 @@ export class LaneGraph {
   readonly rules: Rules
   /** The city records street ends without a sign too, so 'none' there is a fact and not a gap. */
   readonly complete: boolean
+  private untold: Set<number>
+  /** Streets where the city lists a path beside the road. */
+  readonly beside: Set<number>
   constructor(streets: PackStreets, city: PackCity, rules: Rules = { units: 'mph', speed: 25 }) {
-    this.rules = rules; this.complete = city.unsure !== undefined
+    this.rules = rules; this.complete = city.unsure !== undefined; this.untold = new Set(city.bikeUnsure); this.beside = new Set(city.beside)
     this.nodes = streets.nodes
     for (const b of city.bans) { const k = `${b.node}:${b.from}>${b.to}`; this.bans.set(k, b.bikes || !!this.bans.get(k)) }
     this.at = streets.nodes.map(() => [])
@@ -206,6 +209,8 @@ export class LaneGraph {
     return wrong
   }
   lanes(e: Edge, dir: Dir, kind: Strip['kind'] = 'drive') { return e.section.strips.filter((s) => s.kind === kind && s.dir === dir) }
+  /** No record could be looked up for this street, so nobody may say that it has no bikeway. */
+  bikeUntold(e: Edge) { return this.rules.bikeways !== 'map' && (!e.src.name || e.src.cls === 'service' || this.untold.has(e.id)) }
   bike(e: Edge, dir: Dir) { return dir === 1 ? e.bikeF : e.bikeB }
 
   /** How far before the end of a street its bikeway loses its posts. ASSUMED at marked junctions, where turning cars usually cross or share the bikeway: no record says how each one is built. */

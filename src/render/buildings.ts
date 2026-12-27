@@ -54,7 +54,7 @@ class Mesher {
 export function* raise(city: City, tile: PackTile, looks: Record<Style, THREE.Material>, anisotropy: number, skip: Set<number>): Generator<void, THREE.Mesh[]> {
   const out: THREE.Mesh[] = [], fronts = new Set((tile.signs ?? []).map((s) => s.wall)), m = Object.fromEntries(STYLES.map((s) => [s, new Mesher()])) as Record<Style, Mesher>, white = new THREE.Color('#ffffff')
   const tint = new THREE.Color(), trim = new THREE.Color(), roof = new THREE.Color(), dull = new THREE.Color(), dark = new THREE.Color('#5c5b5c'), tar = new THREE.Color()
-  const painted = muralWall(city, tile.buildings)
+  const painted = muralWall(city, tile.buildings), { walkUps } = city.settings
   for (const b of tile.buildings) {
     if (skip.has(b.id)) continue
     const id = b.id, chance = rng(id * 2654435761), ring = outline(b.ring)
@@ -80,7 +80,7 @@ export function* raise(city: City, tile: PackTile, looks: Record<Style, THREE.Ma
       if (street < 0 || L > Math.hypot(ring[(street + 1) % ring.length][0] - ring[street][0], ring[(street + 1) % ring.length][1] - ring[street][1])) street = i
       const { foot: z0, floor } = groundFloor(city.ground, a, c, top), named = fronts.has(wallKey(id, i))
       const shops = named || (['primary', 'secondary', 'tertiary'].includes(faces) && (big || (id * 7) % 10 < 6)), bays = Math.max(1, Math.round(L / (shops ? 3.6 : 3)))
-      if (L < 1.4) m.plain.quad(a, c, z0 - 0.6, floor, tint, 1, 1); else m[shops ? 'shop' : 'garage'].quad(a, c, z0 - 0.6, floor, tint, bays, 1)
+      if (L < 1.4) m.plain.quad(a, c, z0 - 0.6, floor, tint, 1, 1); else m[shops ? 'shop' : walkUps ? front : 'garage'].quad(a, c, z0 - 0.6, floor, tint, bays, 1)
       const upper = top - floor, storeys = Math.max(1, Math.round(upper / STOREY))
       if (upper > 0.4) { if (upper < 1.8 || L < 0.75) m.plain.quad(a, c, floor, top, tint, 1, 1); else m[front].quad(a, c, floor, top, tint, big ? Math.max(1, Math.round(L / 3)) : bays, storeys) }
       const ux = (c[0] - a[0]) / L, uy = (c[1] - a[1]) / L, nx = uy, ny = -ux, at = (s: number, o: number): Vec => [a[0] + ux * s + nx * o, a[1] + uy * s + ny * o]
@@ -94,10 +94,10 @@ export function* raise(city: City, tile: PackTile, looks: Record<Style, THREE.Ma
       // Awnings over some shops, never over a name that is on record.
       if (shops && !named && L > 3 && chance() < 0.55) { const cloth = new THREE.Color(['#8c3b36', '#2f5d50', '#33506e', '#c08a3a', '#5b4a63'][Math.floor(chance() * 5)]), s0 = L * 0.08, s1 = Math.min(L * 0.92, s0 + 9), z = floor - 0.3, p = (s: number, o: number, up: number): [number, number, number] => { const q = at(s, o); return [q[0], up, q[1]] }; m.plain.face([p(s0, 1.1, z - 0.7), p(s1, 1.1, z - 0.7), p(s1, 0.02, z), p(s0, 0.02, z)], cloth); m.plain.face([p(s0, 1.1, z - 0.95), p(s1, 1.1, z - 0.95), p(s1, 1.1, z - 0.7), p(s0, 1.1, z - 0.7)], cloth) }
       // Bay windows. Many outlines already have the real ones; add them only where the outline is a plain box.
-      if (!big && ring.length < 9 && upper > 2.6 && L > 4.6 && L < 26 && chance() < 0.8) for (let k = 0, n = Math.max(1, Math.floor(L / 7.5)); k < n; k++) { const centre = (L * (k + 0.5)) / n + (n === 1 && L < 9 ? (chance() < 0.5 ? -1 : 1) * clamp(L / 2 - 2, 0, 1) : 0); bump(centre - 1.5, centre + 1.5, 0.75, floor + 0.1, top - 0.68, 0.55, tint, front) }
+      if (!big && !walkUps && ring.length < 9 && upper > 2.6 && L > 4.6 && L < 26 && chance() < 0.8) for (let k = 0, n = Math.max(1, Math.floor(L / 7.5)); k < n; k++) { const centre = (L * (k + 0.5)) / n + (n === 1 && L < 9 ? (chance() < 0.5 ? -1 : 1) * clamp(L / 2 - 2, 0, 1) : 0); bump(centre - 1.5, centre + 1.5, 0.75, floor + 0.1, top - 0.68, 0.55, tint, front) }
     })
     // A pitched roof on some small four-sided houses, its gable to the street.
-    if (!big && ring.length === 4 && street >= 0 && chance() < 0.45) {
+    if (!big && !walkUps && ring.length === 4 && street >= 0 && chance() < 0.45) {
       const q = [0, 1, 2, 3].map((k) => ring[(street + k) % 4]), wide = Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]), up = top + Math.min(2.4, wide * 0.32), f: Vec = [(q[0][0] + q[1][0]) / 2, (q[0][1] + q[1][1]) / 2], r: Vec = [(q[2][0] + q[3][0]) / 2, (q[2][1] + q[3][1]) / 2], c = (p: Vec, z: number): [number, number, number] => [p[0], z, p[1]], slate = tar.clone().lerp(new THREE.Color('#6d5a50'), 0.5)
       if (wide > 4 && wide < 13) { m.plain.face([c(q[0], top + 0.1), c(q[1], top + 0.1), c(f, up)], tint); m.plain.face([c(q[2], top), c(q[3], top), c(r, up)], dull); m.plain.face([c(q[1], top), c(q[2], top), c(r, up), c(f, up)], slate); m.plain.face([c(q[3], top), c(q[0], top), c(f, up), c(r, up)], slate); yield; continue }
     }
