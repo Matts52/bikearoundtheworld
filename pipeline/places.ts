@@ -24,6 +24,8 @@ const AMENITY: [Kind, RegExp][] = [
   ['service', /^(clinic|doctors|dentist|pharmacy|hospital|veterinary|bank|post_office|police|fire_station|social_facility|fuel|car_wash|car_rental|coworking_space|karaoke_box|dojo|animal_shelter|animal_boarding|bureau_de_change)$/],
 ]
 const SAID: Record<string, string> = { yes: 'shop', books: 'bookshop', shoes: 'shoe shop', watches: 'watch shop', copyshop: 'copy shop', doityourself: 'hardware shop', alcohol: 'liquor store', convenience: 'corner shop', clothes: 'clothes shop', medical_supply: 'medical supplies', storage_rental: 'storage', car: 'car dealer', car_repair: 'car repair', motorcycle_repair: 'motorcycle repair', rental: 'rental', massage: 'massage', dry_cleaning: 'dry cleaner', second_hand: 'second-hand shop', tattoo: 'tattoo studio' }
+/** A named building of 100 m or more is something people ride by. */
+const TALL = (t: Record<string, string>) => !!t.building && !!t.name && parseFloat(t.height ?? '') >= 100
 /** Which kind a record is, and its own word for itself. Null for what is no place to ride to, or is gone. */
 export function kindOf(t: Record<string, string>): { kind: Kind; what: string } | null {
   const is = (kind: Kind, what: string) => ({ kind, what: what.replaceAll('_', ' ').replaceAll(';', ', ') })
@@ -43,6 +45,7 @@ export function kindOf(t: Record<string, string>): { kind: Kind; what: string } 
   if (t.craft) return is('service', t.craft)
   if (/^(fitness_centre|sports_centre|dance|sauna|amusement_arcade|escape_game|hackerspace|tanning_salon)$/.test(t.leisure ?? '')) return is('service', t.leisure)
   if (/^(hotel|hostel|motel|guest_house)$/.test(t.tourism ?? '')) return is('service', t.tourism)
+  if (t.leisure === 'stadium' || TALL(t)) return is('sight', t.leisure === 'stadium' ? 'stadium' : 'tower')
   return null
 }
 const mean = (pts: Vec[]): Vec => pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length], [0, 0] as Vec)

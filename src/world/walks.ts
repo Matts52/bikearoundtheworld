@@ -52,10 +52,22 @@ export class Walks {
     const s0 = this.reach(e, -1), s1 = e.line.length - this.reach(e, 1)
     if (s1 - s0 < 4) return out
     for (const side of [1, -1] as const) {
-      const pts = e.line.offset(side * this.out(e, side), s0, s1, 12)
+      const pts = this.aside(e.line.offset(side * this.out(e, side), s0, s1, 12))
       if (!this.onRoad(pts) && !this.median(e, side)) out.push(...ways('walk', pts, `${e.id}:-1:${side}`, `${e.id}:1:${side}`, this.room(e, side), null, e).map(([, way]) => way))
     }
     return out
+  }
+  /** Where a bike path runs along the sidewalk, as on a promenade, people keep to one edge of it and leave a line to ride. ASSUMED: real ones wander. */
+  private aside(pts: Vec[]): Vec[] {
+    const near = pts.map((p) => { let best: { p: Vec; d: number; half: number; heading: number } | null = null; for (const o of this.graph.around(p, 4)) if (o.src.kind === 'path' && o.src.bikeOk) { const h = o.line.nearest(p); if (h.s > 0 && h.s < o.line.length && (!best || h.d < best.d)) best = { p: h.p, d: h.d, half: o.section.left, heading: h.heading } } return best })
+    if (near.filter((h) => h && h.d < h.half + 1).length < 2) return pts
+    const along = Math.atan2(pts[pts.length - 1][1] - pts[0][1], pts[pts.length - 1][0] - pts[0][0]), sideOf = (p: Vec, q: Vec) => Math.sign(-(p[0] - q[0]) * Math.sin(along) + (p[1] - q[1]) * Math.cos(along)) || 1
+    const most = Math.sign(pts.reduce((sum, p, i) => sum + (near[i] ? sideOf(p, near[i]!.p) : 0), 0)) || 1
+    for (const side of [most, -most]) {
+      const out = pts.map((p, i): Vec => { const h = near[i]; if (!h || h.d >= h.half + 1) return p; const turn = Math.cos(h.heading - along) < 0 ? -side : side, r = h.half + 0.5; return [h.p[0] - Math.sin(h.heading) * turn * r, h.p[1] + Math.cos(h.heading) * turn * r] })
+      if (!this.onRoad(out)) return out
+    }
+    return pts
   }
   /** Where one can go on foot from the end of a sidewalk. */
   leaving(node: string): Way[] {

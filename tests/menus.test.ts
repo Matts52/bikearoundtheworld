@@ -19,7 +19,7 @@ const wiggle = (g: Game) => g.plan([g.local([-122.42723, 37.76935]), g.local([-1
 test('typing finds crossings in either order, places, and names with accents, and says nothing when there is nothing', { skip }, () => {
   const { search: s, router } = open(), first = (t: string) => s.find(t)[0]?.name
   assert.equal(first('haight and scott'), 'Haight Street and Scott Street'); assert.equal(first('scott st & haight st'), 'Scott Street and Haight Street'); assert.deepEqual(s.find('scott haight')[0].p, s.find('haight scott')[0].p)
-  assert.equal(first('Alamo'), 'Alamo Square', 'not the car rentals downtown'); assert.ok(s.find('alamo').some((n) => n.name === 'Alamo')); assert.match(first('jose sarria'), /^José Sarria/); assert.equal(first('duboce park'), 'Duboce Park')
+  assert.equal(first('Alamo'), 'Alamo Square', 'not the car rentals downtown'); assert.ok(s.find('alamo').some((n) => n.name === 'Alamo')); assert.match(first('jose sarria'), /^José Sarria/); assert.equal(first('duboce park'), 'Duboce Park'); assert.equal(first('salesforce tower'), 'Salesforce Tower'); assert.equal(first('oracle park'), 'Oracle Park'); assert.equal(first('transamerica'), 'Transamerica Pyramid')
   assert.deepEqual(s.find('nowhere at all'), []); assert.deepEqual(s.find('and'), [])
   const all = s.find(''); for (const p of load().streets.places.filter((p) => p.find && p.door)) assert.ok(all.some((n) => n.name === p.name), `${p.name} can be picked without typing`)
   assert.equal(first('the grind cafe'), 'The Grind Cafe'); assert.equal(first('panhandle'), 'Panhandle')

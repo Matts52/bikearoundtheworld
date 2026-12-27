@@ -130,7 +130,13 @@ test('T-8: the Embarcadero ride is planned, stays by the bay, and the pilot can 
   assert.ok(r); assert.equal(g.suggest(ride), r); assert.ok(r.length > 4000 && r.length < 6000, `${r.length.toFixed(0)} m`); assert.ok(r.climb < 25, `${r.climb.toFixed(0)} m of climb`)
   assert.ok(r.byLevel[1] > r.length * 0.9 && r.byLevel[3] + r.byLevel[4] === 0, `metres by level: ${JSON.stringify(r.byLevel)}`)
   assert.ok(r.watch.some((w) => /shared with people on foot/.test(w.text)))
-  await g.begin(r, ride.name); const pilot = new Pilot(g.city.graph, r.pts)
-  for (let i = 0; i < 60 * 60 * 25 && g.state === 'riding'; i++) g.step(pilot.input(g.bike, g.traffic, 1 / 60))
+  g.settings.people = 'normal'; await g.begin(r, ride.name); const pilot = new Pilot(g.city.graph, r.pts)
+  // With as many people about as the game starts with, there is a line to ride on the promenade.
+  let crawl = 0, touched = 0
+  for (let i = 0; i < 60 * 60 * 25 && g.state === 'riding'; i++) {
+    if (g.hud.waiting) { touched++; g.step({ ...REST, pedal: 1 }); continue }
+    g.step(pilot.input(g.bike, g.traffic, 1 / 60)); if (g.bike.v < 1.5 && g.traffic.people.list.some((w) => !w.way.cross && !w.go && dist(w.p, g.bike.p) < 4)) crawl += 1 / 60
+  }
+  assert.ok(crawl < 60, `${crawl.toFixed(0)} s at walking pace behind people`); assert.ok(touched < 7, `touched ${touched} times`) // the game goes back five seconds, so one person can count more than once
   assert.equal(g.state, 'arrived', `stopped after ${Math.round(g.ride!.metres)} of ${Math.round(r.length)} m`); assert.equal(g.ride!.done, true)
 })

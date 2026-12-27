@@ -1,28 +1,55 @@
 # Critique, cycle 3, downtown
 
-**Unfinished.** Build judged: commit e94ee3a, pack `sf-wiggle dc61d5049a22`, Apple M1 Pro. Critics that reported: `cycling-safety-expert`, `fidelity-auditor`, `code-reviewer`. The `playtester` was stopped before its report; its pictures are in `artifacts/playtest`. Not run yet: `qa-engineer`, `performance-engineer`, `release-critic`. No human played. The critics have not re-checked any fix.
+Builds: first look, commit e94ee3a; second look, commit cab11dd after New York was merged in, packs 59478543dbfe and 654960c3f544. Machine: Apple M1 Pro, shared with other work. Critics: `cycling-safety-expert`, `fidelity-auditor` and `code-reviewer` looked twice. @@CRITICS@@ No human played.
 
 ## Findings
 
-| Severity | Finding | Found by | Outcome |
+| Severity | Finding: place, expected, shown | Found by | Outcome |
 |---|---|---|---|
-| Blocker | Wide one-way streets shown as "Easy" ([BUG-12](../bugs/bug-12-one-way-lanes.md)); the safety expert agrees with it | safety | Fixed, with a test. 59 km of San Francisco's 736 km of streets and 0.8 km in Saskatoon score higher |
-| Blocker | Two-way bikeways split over both kerbs, 4.2 km: Folsom, the Embarcadero, Battery, 3rd | fidelity | Fixed, with a test |
-| Major | A rider on the 3rd Street bridge falls into the creek and is stuck | code | Fixed, with a test |
-| Major | Ferry Building without its tower, City Hall without its dome | fidelity | Fixed, with a test. The Transamerica Pyramid is now a pyramid |
-| Major | The Embarcadero ride does not say that it shares a promenade with people on foot | safety | Fixed in the ride's text, the card, the facts and a note |
-| Major | Descent advice wrong for blocks over 15%, names no street, and costs nothing in routing | safety | Fixed |
-| Major | Market: a piece shown as a path; who may still drive there incomplete and wrongly sourced | safety | Fixed. Streetcars are still not named in the reason |
-| Major | Southbound Embarcadero shows protection the city does not record; 710 m of bikeway missing | fidelity | Records joined again: now a painted lane, or "not known" where the city's compass letter is wrong |
-| Major | Stop signs lost to street names; Union and Taylor has none | fidelity | Names fixed, and "not known" near lost records. Signs only OpenStreetMap has are still missing |
-| Major | Bike paths drawn a second time beside the same street's bikeway, about 650 m: Beale, 3rd, 7th | fidelity | Open |
+| Blocker | Wide one-way streets shown as "2 Easy"; the method doubles their lanes ([BUG-12](../bugs/bug-12-one-way-lanes.md)) | safety | Fixed in all three cities, test, checked by the critic. 58 km of 736 score higher in San Francisco, 11 of 283 in New York, 0.5 of 142 in Saskatoon |
+| Blocker | Two-way bikeways split over both kerbs, 4.2 km: Folsom, the Embarcadero, Battery, 3rd | fidelity | Fixed, test, checked by the critic |
+| Major | New York's low riverside paths counted as sea: riders slowed and told to turn back. Came with the merge | code | Fixed: a city says whether its low ground is the sea. Test over every bikeable place in all three cities |
+| Major | A rider who steers hard on the 3rd Street bridge falls into the creek and is stuck | code | Fixed, test, checked by the critic |
+| Major | The Ferry Building without its tower, City Hall without its dome | fidelity | Fixed, test, checked by the critic. The Transamerica Pyramid is a pyramid |
+| Major | The Westin St. Francis lost its top, 76 m for 120: a rule against cranes also cut towers the map leaves out | fidelity | Fixed: only thin parts are left out, 13 of them. Test |
+| Major | The Embarcadero ride does not say that it shares a promenade with people on foot | safety | Fixed in the ride's text, the card, the facts and a note. In play there are still too few walkers |
+| Major | The same ride ended on 55 m of level 4 before Jefferson Street | safety | Fixed: it ends at Pier 39, with nothing above level 2. Test |
+| Major | Advice for blocks over 10% downhill wrong, without the street's name, and at no cost to the route | safety | Fixed, checked by the critic |
+| Major | Market Street: a piece shown as a path; who may still drive there | safety | Fixed. Ride-hail is named only where the map lets it in, test. Streetcars are still not named |
+| Major | Parking nobody recorded was scored as none on two closed streets | safety | Fixed: "parking not known", and the score stays higher. Test |
+| Major | Southbound Embarcadero shows protection the city does not record; 710 m of bikeway missing | fidelity | Fixed: a painted lane, or "not known" where the city's compass letter is wrong |
+| Major | Stop signs lost to street names; Union and Taylor has none | fidelity | Names fixed. 62 stops that only OpenStreetMap has are still missing: backlog 50 |
+| Major | Bike paths drawn a second time inside the car lanes, about 600 m: Beale, 3rd, 7th | fidelity | Open: backlog 50 |
 | Major | Private cars on Powell | fidelity | Fixed |
-| Minor | Skyline built in one go; its shapes change outside downtown | code | Fixed |
-| Minor | "Alamo" found car rentals first; parked cars claimed on closed streets | code, safety | Fixed |
-| Minor | GPX tracks through the corner that is not on the map; three dead ends for cars; Sansome's part-time one-way; three blocks of 5th; few people on the promenade | code, fidelity, safety | Open |
+| Minor | Salesforce Tower as white stone | code | Fixed: glass where the map says glass |
+| Minor | Skyline built in one go, and its shapes changed outside downtown; "Alamo" found car rentals first; parked cars claimed on closed streets | code, safety | Fixed |
+| Minor | GPX tracks through the corner that is not on the map; dead ends for cars; Sansome's part-time one-way; 5th Street | code, fidelity | Open: backlog 50 and 52 |
+| Minor | No door warning where parking is assumed and not drawn: 496 m in San Francisco, 778 m in New York | safety | Open: backlog 53 |
+| Minor | New York's own ride starts on 22 m of Delancey Street; Saskatoon's routes can use a very steep dirt path; streets closed for part of the day are not mentioned | safety | Open: backlog 53 |
+| Blocker | Walkers fill the promenade from the ballpark to the bridge: 84 m in 100 s | playtest | Fixed: beside a bike path people keep to its edge and leave a line to ride. The test rider takes 11 minutes with 90 people about. Test |
+| Major | "Salesforce Tower" and "Oracle Park" cannot be found by name | playtest | Fixed: named towers of 100 m or more, and stadiums. Test |
+| Major | Bare brown ground at the start, at Piers 30-32 and by Pier 39; piers look like offices with shop fronts and hide the bay | playtest | Open: backlog 51 |
+| Major | From Twin Peaks the towers float in white haze | playtest | Open: backlog 51 |
+| Major | A ride to the Ferry Building from Powell and Market sets off the wrong way, then turns round behind two buses | playtest | Open: backlog 53 |
+| Major | The map opens on Duboce Park, and nothing on it says that downtown is there | playtest | Open: backlog 54 |
+| Minor | "Turn left on Howard Street" on a ride that stays on the shore; signs of traffic behind on a path; a kink in the route at Ferry Plaza | playtest | Open: backlog 54 |
 
-Seen by the builder, open: the transit terminal covers half of Natoma Street; people walk in the road by the path near Pier 39; tunnel mouths are ramps.
+Seen by the builder and open: the transit terminal covers half of Natoma Street; people walk in the road by Pier 39; tunnel mouths are ramps (backlog 51).
+
+## Disagreements
+
+- The stress of wide one-way streets. The design critique found it, the safety expert confirmed it against the source, and the builder changed the score for every city.
+- The crane rule. The builder's reading of the survey cut real towers; the auditor's published heights settled it.
 
 ## Error rate
 
-1 wrong, 3 unverified and 24 right of 28 random places; 11 wrong of 21 hard places. Before the fixes.
+| | Wrong | Not verified | Right | Of |
+|---|--:|--:|--:|--:|
+| First look, random places | 1 | 3 | 24 | 28 |
+| First look, hard places | 11 | | | 21 |
+| Second look, new random places | 0 | 2 | 8 | 10 |
+| Second look, the same hard places | 3 | 2 | 16 | 21 |
+
+Compared with the city's records and OpenStreetMap, not with photos or a visit.
+
+@@SCORES@@

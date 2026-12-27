@@ -9,7 +9,7 @@ import { AREAS, chosen, DOWNTOWN, NEW_YORK, ORIGIN, PART, PILOT, SASKATOON } fro
 import { roadside } from './kerb.ts'
 import { newYork } from './new-york.ts'
 import { areaKind, type ParkRecord, readParks, treeShapes } from './parks.ts'
-import { giveDoors, openStreets, readPlaces } from './places.ts'
+import { giveDoors, kindOf as kindOfPlace, openStreets, readPlaces } from './places.ts'
 import { sanFrancisco } from './san-francisco.ts'
 import { saskatoon } from './saskatoon.ts'
 import { type Bounds, onMap } from '../src/world/area.ts'
@@ -472,7 +472,7 @@ const planted = records.parkTrees?.(areas, { trees, buildings: standing }, stand
 if (planted) { data.treeShapes = treeShapes(parkTrees); data.dates.parkTrees = planted.observed }
 
 // ---------- Places (OpenStreetMap only), each with a spot on a street a rider can reach
-const { places, left: placesLeft } = readPlaces(fetched('places'), pt, (p) => inArea(p, 0))
+const { places, left: placesLeft } = readPlaces([...fetched('places'), ...fetched('buildings').filter((o) => kindOfPlace(o.tags ?? {})?.what === 'tower').map((o) => ({ ...o, timestamp: records.sources.streets.taken }))], pt, (p) => inArea(p, 0))
 // Nobody gets off a bridge at what lies under it.
 const reachable = openStreets(graph, boxes)
 for (const id of Object.keys(data.decks ?? {})) reachable.delete(Number(id))
