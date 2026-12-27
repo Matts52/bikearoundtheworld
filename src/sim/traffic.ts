@@ -29,7 +29,7 @@ export interface Vehicle {
 interface Meet extends Coming { key: string; at: Vec; half: number; entry: boolean }
 export interface Rider { p: Vec; heading: number; v: number }
 
-const SIZE: Record<Kind, [number, number]> = { car: [4.6, 1.8], van: [5.5, 2], bus: [12, 2.55], bike: [1.8, 0.6] }
+export const SIZE: Record<Kind, [number, number]> = { car: [4.6, 1.8], van: [5.5, 2], bus: [12, 2.55], bike: [1.8, 0.6] }
 const BUSY: Record<string, number> = { trunk: 7, primary: 6, secondary: 5, tertiary: 3, residential: 1, unclassified: 1, living_street: 0.2, service: 0.05 }
 const KEEP = 290
 /** No vehicle appears nearer to the rider than this, metres, and none nearer than this goes without fading. */

@@ -61,6 +61,8 @@ Traffic moves as well as before. Vehicles touch slightly more often at five of t
 
 Measured on: Apple M1 Pro, macOS 27, Chrome, pack `11bfc2807e94`. The 56 random rides ran on pack `3813cb75085b`, just before the places work was merged in; the tests were run again afterwards.
 
+**Joined afterwards** with the rebuilt menus and the new vehicle models, both built at the same time. `npm run check` and `npm run play:menus` pass on the joined version. The table, the 56 rides and the frame times above are from before that and were not measured again.
+
 Not tested: an independent critique, a playtest by a person, a real gamepad, screen readers, a slower laptop, Safari, Firefox, Windows, memory, rides longer than a few minutes at heavy, and any street in person.
 
 Surprises: most contacts in the first whole rides among people were the scripted rider's own fault. It braked late, cut bends and did not look for people where a bike path crosses a sidewalk.
