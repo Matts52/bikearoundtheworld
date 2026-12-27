@@ -1,6 +1,6 @@
 # FRQ-3: Turn traffic and pedestrians on and off
 
-Status: requested, 2026-12-26. Requirement: LIFE-1 (cars, cyclists and people; density can be set).
+Status: done in [cycle 2, traffic and people](../cycles/cycle-2-traffic-and-people.md), 2026-12-26, not yet judged by an independent critic. The question about parked cars is still open. Requirement: LIFE-1 (cars, cyclists and people; density can be set).
 
 ## Request
 
