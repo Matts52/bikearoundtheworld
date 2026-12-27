@@ -1,7 +1,8 @@
 import type { Game } from '../app/game.ts'
 import { ACTIONS } from '../app/save.ts'
-import { h, icon, metres, minutes, pace, TURNS } from './dom.ts'
+import { h, icon, metres, minutes, pace, spoken, TURNS } from './dom.ts'
 import { badge, levelName } from './facts.ts'
+import { slopeLine, Steady } from './grade.ts'
 import { drawMap } from './map.ts'
 
 /** Everything on screen while riding. Built once; text changes only when it differs. */
@@ -13,6 +14,7 @@ export class HudView {
   private mini = h('canvas'); private behind = h('div.behind'); private notes = h('div.notes', { 'aria-live': 'polite' }); private waiting = h('div.waiting.card'); private keys = h('div.keys.card', { hidden: true })
   private was: Record<string, string> = {}
   private shown = new Map<number, number>()
+  private hill = new Steady()
   private tick = 0
   constructor(game: Game) {
     this.game = game
@@ -30,17 +32,19 @@ export class HudView {
   update(now: number) {
     const { hud: d, settings: s, units: u } = this.game
     this.once('speed', `${pace(Math.abs(d.speed), u)}${u}`, () => { this.speed.textContent = String(pace(Math.abs(d.speed), u)); this.unit.textContent = u })
-    const g = Math.round(d.grade * 100)
-    this.once('grade', String(g), () => { this.grade.textContent = g === 0 ? 'flat' : `${Math.abs(g)}% ${g > 0 ? 'up' : 'down'}`; const r = Math.max(-7, Math.min(7, g * 0.45)); this.slope.firstElementChild!.setAttribute('d', `M2 ${8 + r} 22 ${8 - r}`) })
+    const g = this.hill.read(d.grade, d.gradeKnown, now / 1000)
+    // An estimate has a small word over its number, and a line drawn by hand.
+    this.once('grade', `${g.word}${g.text}`, () => { if (g.word) this.grade.replaceChildren(h('small', {}, g.word), g.line === 'dots' ? h('small', {}, g.text) : g.text); else this.grade.textContent = g.text; this.slope.firstElementChild!.setAttribute('d', slopeLine(g)) })
     this.legs.style.width = `${d.legs * 100}%`; this.legsRow.classList.toggle('low', d.legs < 0.25)
-    this.once('street', d.street, () => { this.name.textContent = d.street; this.name.hidden = !d.street })
-    this.once('stress', d.stress ? d.stress.level + d.stress.reason : '', () => { this.stress.hidden = !d.stress; if (d.stress) this.stress.replaceChildren(badge(d.stress), h('div', {}, h('b', {}, levelName(d.stress)), h('span.small', {}, d.stress.reason))) })
+    const { names } = this.game, how = names.two ? s.names : ''
+    this.once('street', d.street + how, () => { const under = names.under(d.street); this.name.replaceChildren(...spoken(names.pieces(d.street)), ...(under ? [h('small', {}, under)] : [])); this.name.hidden = !d.street })
+    this.once('stress', d.stress ? d.stress.level + d.stress.reason + how : '', () => { this.stress.hidden = !d.stress; if (d.stress) this.stress.replaceChildren(badge(d.stress), h('div', {}, h('b', {}, levelName(d.stress)), h('span.small', {}, ...spoken(names.pieces(d.stress.reason))))) })
     const missing = this.game.missing()
     this.once('missing', missing, () => { this.missing.hidden = !missing; this.missing.textContent = `Switched off: ${missing}. The stress level is still the real street's.` })
-    const next = d.offRoute ? { text: 'Off your line. A new one is coming', turn: 'on', metres: -1 } : d.next
-    this.once('turn', next ? `${next.text}${next.metres < 0 ? '' : metres(next.metres, u)}` : '', () => {
+    const next = d.offRoute ? { text: 'Off your line. A new one is coming', turn: 'on', metres: -1, street: '' } : d.next
+    this.once('turn', next ? `${how}${next.text}${next.metres < 0 ? '' : metres(next.metres, u)}` : '', () => {
       this.turn.hidden = !next
-      if (next) this.turn.replaceChildren(icon(TURNS[next.turn] ?? TURNS.on) as unknown as Node, h('div', {}, next.metres < 0 ? null : h('div.far', {}, metres(next.metres, u)), h('div', {}, next.text), d.left && !d.offRoute ? h('div.small', {}, `${metres(d.left.metres, u)}, about ${minutes(d.left.seconds)} to go`) : null))
+      if (next) this.turn.replaceChildren(icon(TURNS[next.turn] ?? TURNS.on) as unknown as Node, h('div', {}, next.metres < 0 ? null : h('div.far', {}, metres(next.metres, u)), h('div', {}, ...spoken(names.pieces(next.text))), names.under(next.street) ? h('div.second', {}, names.under(next.street)) : null, d.left && !d.offRoute ? h('div.small', {}, `${metres(d.left.metres, u)}, about ${minutes(d.left.seconds)} to go`) : null))
     })
     const sign = d.signal ? d.signal.light : d.stopSign !== null ? 'stop' : d.giveWay ?? '', foot = d.onFoot !== null
     this.once('signal', `${sign}${foot}`, () => { this.signal.hidden = !sign && !foot; this.signal.className = `signal card ${sign === 'stop' ? 'red' : sign === 'yield' || sign === 'unsure' ? 'yellow' : sign || 'foot'}`; this.signal.replaceChildren(sign ? h('i') : '', [sign ? { red: 'Red light', yellow: 'Yellow light', green: 'Green light', stop: 'Stop sign', yield: 'Yield sign', unsure: 'Not known who must stop' }[sign] : null, foot ? 'People ahead' : null].filter(Boolean).join('. ')) })
@@ -49,7 +53,7 @@ export class HudView {
     this.once('waiting', String(d.waiting), () => { this.waiting.hidden = !d.waiting; this.waiting.textContent = 'Ready when you are. Pedal to go on.' })
     for (const n of this.game.notes) if (!this.shown.has(n.id)) this.shown.set(n.id, now + 3200 + n.text.length * 55)
     const live = this.game.notes.filter((n) => (this.shown.get(n.id) ?? 0) > now || (d.waiting && n.kind === 'teach'))
-    this.once('notes', live.map((n) => n.id).join(), () => this.notes.replaceChildren(...live.map((n) => h(`div.note.card.${n.kind}` as 'div', {}, n.text))))
+    this.once('notes', live.map((n) => n.id).join() + how, () => this.notes.replaceChildren(...live.map((n) => h(`div.note.card.${n.kind}` as 'div', {}, ...spoken(names.pieces(n.text, true))))))
     if (!this.keys.hidden && this.game.ride && this.game.ride.metres > 90) this.hint(false)
     if (this.tick++ % 4 === 0) {
       const b = this.game.bike

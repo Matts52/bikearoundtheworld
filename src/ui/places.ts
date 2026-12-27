@@ -2,17 +2,16 @@
 import type { Game } from '../app/game.ts'
 import type { Vec } from '../geo/coords.ts'
 import { type Kind, KINDS, type Place } from '../world/places.ts'
-import { h } from './dom.ts'
+import { h, spoken, written } from './dom.ts'
+import { titled } from './facts.ts'
 
 const said = (p: Place) => p.what[0].toUpperCase() + p.what.slice(1)
-/** A date as people write it: 10 July 2026. */
-const written = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 export const record = (p: Place) => h('div.small', {}, h('a', { href: `https://www.openstreetmap.org/${{ n: 'node', w: 'way', r: 'relation' }[p.id[0]]}/${p.id.slice(1)}`, target: '_blank', rel: 'noreferrer' }, 'OpenStreetMap'), `, record of ${written(p.date)}. Places close and move, so it may not be there now.`)
 export const story = (p: Place) => p.why ? h('p', {}, `${p.why.text} `, h('a.small', { href: p.why.source, target: '_blank', rel: 'noreferrer' }, 'Source')) : null
 
 /** What a click on a place shows, before what can be done there. */
 export function placeFacts(game: Game, p: Place) {
-  return [h('h3', {}, p.name), h('div.small', {}, `${said(p)}${p.address ? `, ${p.address}` : p.street ? `, on ${p.street}` : ''}${p.find ? (game.wasFound(p) ? '. You found it' : '. Not found yet') : ''}`), story(p), p.kind === 'park' && game.city.data.dates.parkTrees ? h('div.small', {}, `Trees in parks: found in a USGS laser survey of ${written(game.city.data.dates.parkTrees)}, with their height and width. Some trunks are moved off paths, and the kinds of tree are assumed.`) : null, p.door ? null : h('div.small', { role: 'status' }, 'No route goes here: the streets beside it lead off this map.'), record(p)].filter((x) => x !== null)
+  return [titled(game, p.name), h('div.small', {}, ...spoken(game.names.pieces(`${said(p)}${p.address ? `, ${p.address}` : p.street ? `, on ${p.street}` : ''}${p.find ? (game.wasFound(p) ? '. You found it' : '. Not found yet') : ''}`))), story(p), p.kind === 'park' && game.city.data.dates.parkTrees ? h('div.small', {}, `Trees in parks: found in a USGS laser survey of ${written(game.city.data.dates.parkTrees)}, with their height and width. Some trunks are moved off paths, and the kinds of tree are assumed.`) : null, p.door ? null : h('div.small', { role: 'status' }, 'No route goes here: the streets beside it lead off this map.'), record(p)].filter((x) => x !== null)
 }
 
 /** Marks and names for the kinds that are switched on. Returns what was drawn, so a click can find it. */
@@ -29,7 +28,7 @@ export function drawPlaces(ctx: CanvasRenderingContext2D, game: Game, o: { w: nu
     if (!o.free(x, y, r - 1, r - 1) && p !== o.picked) continue
     ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = kind.colour; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#fff'; ctx.stroke()
     ctx.fillStyle = '#fff'; ctx.font = `700 ${r + 2}px system-ui`; ctx.fillText(kind.mark, x, y + 0.5); drawn.push({ p, x, y })
-    const name = p.find && game.wasFound(p) ? `${p.name} ✓` : p.name, half = name.length * 3.2
+    const own = game.names.line(p.name), name = p.find && game.wasFound(p) ? `${own} ✓` : own, half = name.length * 3.2
     if ((big || p.find || o.k > 2) && (o.free(x, y + r + 9, half, 6) || p === o.picked)) o.text(name, x, y + r + 9, '600 12px system-ui', kind.colour)
   }
   return drawn

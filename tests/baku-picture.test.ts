@@ -6,7 +6,7 @@ import * as THREE from 'three/webgpu'
 import type { Vec } from '../src/geo/coords.ts'
 import { Land } from '../src/render/land.ts'
 import { COLOUR, Painter } from '../src/render/paint.ts'
-import { languageOf, signText } from '../src/render/things.ts'
+import { signFor, signText } from '../src/render/things.ts'
 import { cityOf } from '../src/world/cities.ts'
 import { type City, openCity } from '../src/world/city.ts'
 import { PACK_VERSION, type PackCity, packHeights, type PackInfo, type PackStreets } from '../src/world/pack.ts'
@@ -56,13 +56,16 @@ test('BUG-5: a sign writes a name in the capitals of its own language', () => {
   assert.equal(az('İstiqlaliyyət küçəsi'), 'İSTİQLALİYYƏT KÜÇƏSİ'); assert.equal(az('Bülbül prospekti'), 'BÜLBÜL PROSPEKTİ'); assert.equal(az('Qız Qalası'), 'QIZ QALASI')
   const names = [...new Set(bakuOsm().filter((e) => e.tags!.highway && e.tags!.name).map((e) => e.tags!.name))], count = (s: string, of: RegExp) => s.match(of)?.length ?? 0
   assert.ok(names.length > 5); for (const n of names) { const s = az(n); assert.equal(count(s, /İ/g), count(n, /[iİ]/g), s); assert.equal(count(s, /I/g), count(n, /[ıI]/g), s) }
-  const of = (language: string | undefined, ...names: string[]) => languageOf({ settings: { ...low.settings, language }, graph: { edges: names.map((name) => ({ src: { name } })) } } as unknown as City)
-  assert.equal(of(undefined, 'Nizami küçəsi'), 'az', 'until the settings say it'); assert.equal(of(undefined, 'Divisadero Street', ''), undefined); assert.equal(of('en', 'Nizami küçəsi'), 'en')
+  assert.equal(cityOf('baku').language, 'az')
+})
+test('FRQ-14: a sign in English takes plain capitals, and a street with no English name keeps its own', () => {
+  const names: Record<string, string> = { 'Nizami küçəsi': 'Nizami Street' }, english = (n: string) => names[n] ?? n
+  assert.equal(signFor('Nizami küçəsi', english('Nizami küçəsi'), 'az'), 'NIZAMI ST'); assert.equal(signFor('Nizami küçəsi', 'Nizami küçəsi', 'az'), 'NİZAMİ KÜÇƏSİ'); assert.equal(signFor('İçəri küçəsi', english('İçəri küçəsi'), 'az'), 'İÇƏRİ KÜÇƏSİ')
 })
 test('the signs of San Francisco and Saskatoon say what they said', { skip: skip || saskatoon.skip }, () => {
   const before = (n: string) => n.toUpperCase().replace(/ STREET$/, ' ST').replace(/ AVENUE/, ' AVE').replace(/ BOULEVARD$/, ' BLVD').replace(/ TERRACE$/, ' TER').replace(/ PLACE$/, ' PL').replace(/ ALLEY$/, ' AL')
   for (const id of ['sf-wiggle', 'saskatoon']) {
-    const { edges } = JSON.parse(readFileSync(new URL(`../data/packs/${id}/streets.json`, import.meta.url), 'utf8')) as PackStreets, language = languageOf({ settings: cityOf(id), graph: { edges: edges.map((src) => ({ src })) } } as unknown as City)
+    const { edges } = JSON.parse(readFileSync(new URL(`../data/packs/${id}/streets.json`, import.meta.url), 'utf8')) as PackStreets, language = cityOf(id).language
     assert.equal(language, undefined); assert.ok(edges.length > 1000); for (const e of edges) assert.equal(signText(e.name, language), before(e.name))
   }
   assert.equal(signText('Divisadero Street'), 'DIVISADERO ST')

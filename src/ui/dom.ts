@@ -1,3 +1,5 @@
+import type { Piece } from '../app/names.ts'
+
 type Child = Node | string | null | false | undefined
 /** Builds an element: h('button.main', { onclick }, 'Ride'). Text is always set as text, never as markup. */
 export function h<K extends keyof HTMLElementTagNameMap>(tag: `${K}` | `${K}.${string}`, props: Record<string, unknown> = {}, ...children: Child[]): HTMLElementTagNameMap[K] {
@@ -7,6 +9,10 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: `${K}` | `${K}.${s
   el.append(...children.filter((c): c is Node | string => c !== null && c !== false && c !== undefined))
   return el
 }
+/** A name in a sentence, marked with its language where it is not English. */
+export const spoken = (pieces: Piece[]) => pieces.map((p) => (p.lang ? h('span', { lang: p.lang }, p.text) : p.text))
+/** A date as people write it: 10 July 2026. */
+export const written = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 export const metres = (m: number, units: string) => units === 'mph' ? (m < 160 ? `${Math.max(0, Math.round((m * 3.281) / 10) * 10)} ft` : `${(m / 1609.34).toFixed(1)} mi`) : m < 995 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`
 export const rise = (m: number, units: string) => units === 'mph' ? `${Math.round(m * 3.281)} ft` : `${Math.round(m)} m`
 export const pace = (v: number, units: string) => Math.round(v * (units === 'mph' ? 2.237 : 3.6))

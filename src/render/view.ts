@@ -185,6 +185,8 @@ export class View {
       this.markers.add(pole, head)
     }
   }
+  /** Changes the names on the street signs. `say` gives the name to show for the map's own. Call it after `open`, and again when the player chooses other names. */
+  setNames(say: (name: string) => string) { this.still.setNames(say) }
   /** Names that float over places far off. */
   setLabels(list: Label[]) { this.labels.set(list) }
   /** The camera jumps to its place on the next frame instead of gliding there. */

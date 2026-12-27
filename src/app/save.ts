@@ -4,6 +4,7 @@ import { type Mode, MODES } from '../route/router.ts'
 import { EFFORT } from '../sim/bike.ts'
 import { CITIES, cityOf, HOME, listed } from '../world/cities.ts'
 import { type Kind, KINDS } from '../world/places.ts'
+import type { NamesShown } from './names.ts'
 
 export type Action = 'pedal' | 'brake' | 'left' | 'right' | 'push' | 'look' | 'camera' | 'map' | 'like' | 'dislike' | 'info' | 'rewind' | 'pause' | 'mute' | 'cars' | 'bikes' | 'people'
 export const ACTIONS: Record<Action, { name: string; keys: string[]; pad: string }> = {
@@ -27,15 +28,15 @@ export interface Settings {
   /** Units chosen in a city that does not use miles: `units` holds the choice for the first one. */
   unitsIn: Record<string, 'mph' | 'km/h'>
   /** The kind of route picked last, offered first next time. */
-  way: Mode; keys: Partial<Record<Action, string[]>>
+  way: Mode; /** Which names to show, in a city whose map has second ones. */ names: NamesShown; keys: Partial<Record<Action, string[]>>
 }
 /** The light to ride in, with its name for the menu. */
 export const LIGHTS = AIRS.map((a): [Air, string] => [a, SKIES[a].name])
-export const DEFAULTS: Settings = { units: 'mph', bike: 'electric', effort: 'steady', cars: 'normal', bikes: 'normal', people: 'normal', camera: 'behind', fov: 62, calm: false, assist: true, quality: 'auto', light: 'day', volume: 0.6, bigText: false, way: 'calm', labels: true, kinds: ['sight', 'park', 'food', 'bike', 'water'], unitsIn: {}, keys: {} }
+export const DEFAULTS: Settings = { units: 'mph', bike: 'electric', effort: 'steady', cars: 'normal', bikes: 'normal', people: 'normal', camera: 'behind', fov: 62, calm: false, assist: true, quality: 'auto', light: 'day', volume: 0.6, bigText: false, way: 'calm', labels: true, kinds: ['sight', 'park', 'food', 'bike', 'water'], unitsIn: {}, names: 'both', keys: {} }
 export interface SavedRoute { id: string; name: string; mode: Mode; stops: [number, number][]; made: string; /** The place it goes to, by record. */ to?: string; /** The pack it was made in. Left out in San Francisco, as in every save from before there was a second city. */ city?: string }
 export interface Pin { at: [number, number]; kind: 'liked' | 'disliked'; street: string; made: string; city?: string }
-export interface Ride { id: string; name: string; made: string; metres: number; climb: number; seconds: number; byLevel: [number, number, number, number]; /** Metres where some fact behind the level is missing. */ unknown?: number; path: [number, number][]; notes: string[]; done: boolean; /** The route it followed. Missing when wandering, and in rides saved before 2026-12-27. */ route?: Pick<SavedRoute, 'mode' | 'stops' | 'to'>; city?: string }
-export interface Saved { version: 1; settings: Settings; routes: SavedRoute[]; pins: Pin[]; rides: Ride[]; /** Places ridden, by longitude and latitude, whatever the city. */ ridden: string[]; /** Places found, by map record, whatever the city; by name in saves from before. */ found: string[]; rodeBefore: boolean; /** The city last played. */ city: string; /** Routes thrown away, so another tab does not bring them back. */ gone: string[] }
+export interface Ride { id: string; name: string; made: string; metres: number; climb: number; seconds: number; byLevel: [number, number, number, number]; /** Metres where some fact behind the level is missing. */ unknown?: number; /** Metres whose level is not known, and so in none of the four. Missing in older rides, which had none. */ open?: number; path: [number, number][]; notes: string[]; done: boolean; /** The route it followed. Missing when wandering, and in rides saved before 2026-12-27. */ route?: Pick<SavedRoute, 'mode' | 'stops' | 'to'>; city?: string }
+export interface Saved { version: 1; settings: Settings; routes: SavedRoute[]; pins: Pin[]; rides: Ride[]; /** Places ridden, by longitude and latitude, whatever the city. */ ridden: string[]; /** Places found, by map record, whatever the city; by name in saves from before. */ found: string[]; rodeBefore: boolean; /** The player has been told what dots mean. */ dots?: true; /** The city last played. */ city: string; /** Routes thrown away, so another tab does not bring them back. */ gone: string[] }
 
 const KEY = 'bike-game'
 /** Settings from a save, with anything the game would choke on put back to normal. */
@@ -46,7 +47,7 @@ function checked(was: (Partial<Settings> & { traffic?: string; shadows?: boolean
   one('units', ['mph', 'km/h']); one('bike', ['electric', 'ordinary']); one('effort', Object.keys(EFFORT) as Settings['effort'][]); for (const k of Object.keys(LIFE) as Life[]) one(k, AMOUNTS); one('camera', ['behind', 'near', 'eyes'])
   // Saves from before the picture had one choice: keep what someone turned down for speed.
   if (rest.quality === undefined && (shadows === false || (sharpness ?? 1) < 1)) s.quality = shadows === false || sharpness! <= 0.5 ? 'low' : 'medium'
-  one('way', [...MODES]); one('quality', ['auto', ...QUALITIES]); one('light', AIRS)
+  one('way', [...MODES]); one('names', ['both', 'own', 'english']); one('quality', ['auto', ...QUALITIES]); one('light', AIRS)
   for (const k of ['calm', 'assist', 'bigText', 'labels'] as const) one(k, [true, false])
   within('fov', 50, 85); within('volume', 0, 1)
   for (const c of CITIES) { const u = rest.unitsIn?.[c.id]; if (u === 'mph' || u === 'km/h') s.unitsIn[c.id] = u }
@@ -65,6 +66,8 @@ function tidy(d: Saved): Saved {
   d.rides = d.rides.filter((r) => r && text(r.id, r.name, r.made) && Array.isArray(r.path) && Array.isArray(r.notes) && Array.isArray(r.byLevel) && r.path.every(spot))
   for (const r of d.rides) if (r.route) { if (way(r.route)) r.route = known(r.route); else delete r.route }
   for (const x of [...d.routes, ...d.pins, ...d.rides]) if (typeof x.city !== 'string') delete x.city
+  for (const r of d.rides) if (r.open !== undefined && !Number.isFinite(r.open)) delete r.open
+  if (d.dots !== true) delete d.dots
   // A hidden city opens from the address bar only. What was saved there stays, under its own mark.
   if (!listed().some((c) => c.id === d.city)) d.city = HOME
   return d
@@ -120,6 +123,7 @@ export class Store {
     try { theirs = JSON.parse(text); if (theirs.version !== 1) return; theirs = tidy({ ...fresh(), ...theirs }) } catch { return }
     const join = <T>(a: T[], b: T[], key: (x: T) => string) => { const have = new Set(b.map(key)); return [...a.filter((x) => !have.has(key(x))), ...b] }
     const d = this.data
+    if (theirs.dots) d.dots = true
     d.gone = [...new Set([...theirs.gone, ...d.gone])].slice(-200)
     if (JSON.stringify(d.settings) === this.set) Object.assign(d.settings, checked(theirs.settings))
     d.routes = join(theirs.routes ?? [], d.routes, (r) => r.id).filter((r) => !d.gone.includes(r.id))

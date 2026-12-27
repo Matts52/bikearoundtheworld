@@ -10,12 +10,12 @@ const FIRST = 8
 
 /** The saved routes, each with a way to open it and to delete it. Deleting can be undone. */
 export function routeList(game: Game, open: { label: string; f: (r: SavedRoute) => void }[], changed: (said: Node) => void) {
-  return game.store.data.routes.filter((r) => madeIn(r, game.id)).reverse().map((r) => h('div.item', {}, h('button', { onclick: () => open[0].f(r) }, r.name, h('span', {}, `${WAYS[r.mode].name}, saved ${day(r.made)}`)),
-    ...open.slice(1).map((o) => h('button', { 'aria-label': `${o.label}: ${r.name}`, onclick: () => o.f(r) }, o.label)),
-    h('button', { 'aria-label': `Delete ${r.name}`, onclick: () => {
+  return game.store.data.routes.filter((r) => madeIn(r, game.id)).reverse().map((r) => h('div.item', {}, h('button', { onclick: () => open[0].f(r) }, game.names.full(r.name), h('span', {}, `${WAYS[r.mode].name}, saved ${day(r.made)}`)),
+    ...open.slice(1).map((o) => h('button', { 'aria-label': `${o.label}: ${game.names.full(r.name)}`, onclick: () => o.f(r) }, o.label)),
+    h('button', { 'aria-label': `Delete ${game.names.full(r.name)}`, onclick: () => {
       game.store.forget(r.id)
       // Under a new number, or another tab would delete it once more.
-      changed(h('p.said', { role: 'status' }, `Deleted ${r.name}. `, h('button', { onclick: () => { game.store.data.routes.push({ ...r, id: `${Date.now()}` }); game.store.write(); changed(h('p.said', { role: 'status' }, `${r.name} is back.`)) } }, 'Undo')))
+      changed(h('p.said', { role: 'status' }, `Deleted ${game.names.full(r.name)}. `, h('button', { onclick: () => { game.store.data.routes.push({ ...r, id: `${Date.now()}` }); game.store.write(); changed(h('p.said', { role: 'status' }, `${game.names.full(r.name)} is back.`)) } }, 'Undo')))
     } }, 'Delete')))
 }
 export function library(s: Screens, said: Node | null = null, all = false) {
@@ -27,7 +27,7 @@ export function library(s: Screens, said: Node | null = null, all = false) {
   const calm = (r: Ride) => Math.round(((r.byLevel[0] + r.byLevel[1]) / Math.max(1, r.metres)) * 100)
   shell.panel('library', 'Your routes and rides', [said, h('p.small', {}, 'Press one to ride it again.'),
     h('h3', {}, 'Saved routes'), routes.length ? h('div.list', { 'data-first': true }, ...routeList(game, [{ label: 'Ride', f: ride }, { label: 'Map', f: look }], (n) => { library(s, n, all); shell.layer.querySelector<HTMLElement>('.said button')?.focus() })) : h('p.small', {}, 'None yet. Plan a route, then choose Save.'),
-    h('h3', {}, 'Past rides'), rides.length ? h('div.list', { 'data-first': !routes.length }, ...shown.map((r) => h('div.item', {}, h('button', { onclick: () => ride(r) }, r.name, h('span', {}, `${day(r.made)}, ${metres(r.metres, u)}, ${minutes(r.seconds)}, ${calm(r)}% calm or easy${(r.unknown ?? 0) > 30 ? ' by what is known' : ''}${r.done ? '' : ', not finished'}`)), h('button', { 'aria-label': `Map: ${r.name}, ${day(r.made)}`, onclick: () => look(r) }, 'Map')))) : h('p.small', {}, 'None yet.'),
+    h('h3', {}, 'Past rides'), rides.length ? h('div.list', { 'data-first': !routes.length }, ...shown.map((r) => h('div.item', {}, h('button', { onclick: () => ride(r) }, game.names.full(r.name), h('span', {}, `${day(r.made)}, ${metres(r.metres, u)}, ${minutes(r.seconds)}, ${calm(r)}% calm or easy${(r.unknown ?? 0) + (r.open ?? 0) > 30 ? ' by what is known' : ''}${(r.open ?? 0) > 30 ? `, ${Math.round((r.open! / Math.max(1, r.metres)) * 100)}% not known` : ''}${r.done ? '' : ', not finished'}`)), h('button', { 'aria-label': `Map: ${game.names.full(r.name)}, ${day(r.made)}`, onclick: () => look(r) }, 'Map')))) : h('p.small', {}, 'None yet.'),
     rides.length > shown.length ? shell.button(`Show all ${rides.length} rides`, () => library(s, null, true)) : null],
   [shell.button('Done', () => s.main(), 'main')])
 }

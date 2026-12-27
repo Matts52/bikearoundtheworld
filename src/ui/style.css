@@ -21,6 +21,9 @@ h1, h2, h3, p { margin: 0 } h2 { font-size: 1.3rem; line-height: 1.2 } h3 { font
 .small { font-size: .85rem; color: var(--soft); line-height: 1.4 }
 .row { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center }
 
+/* Said where nothing was checked against the street */
+.unchecked { line-height: 1.4; font-weight: 600; padding: .1rem 0 .1rem .7rem; border-left: .3rem solid var(--ink) }
+
 /* Loading and title */
 .loading { inset: 0; display: grid; place-content: center; justify-items: center; gap: 1rem; background: #dfe6e6; text-align: center; padding: 2rem }
 .loading .bar { width: 17rem; height: .5rem; background: #c3ced2; border-radius: 1rem; overflow: hidden } .loading .bar i { display: block; height: 100%; width: 0; background: var(--blue); transition: width .3s }
@@ -37,15 +40,18 @@ h1, h2, h3, p { margin: 0 } h2 { font-size: 1.3rem; line-height: 1.2 } h3 { font
 .stress { display: flex; gap: .6rem; align-items: center; margin-top: .5rem; padding: .5rem .8rem .5rem .5rem; width: fit-content; max-width: 23rem }
 .badge { flex: none; display: grid; place-items: center; min-width: 2.2rem; height: 2.2rem; padding: 0 .3rem; color: #fff; font-weight: 700; font-size: 1.15rem; border-radius: 50% }
 .badge.l1 { background: var(--l1) } .badge.l2 { background: #4f7f22; border-radius: .7rem } .badge.l3 { background: #a85f06; border-radius: .2rem } .badge.l4 { background: var(--l4); border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); padding-top: .7rem; min-width: 2.7rem; height: 2.5rem }
+.badge.open { background: #fff; color: var(--ink); border: 3px dotted var(--ink) }
+.blade .name small { display: block; font-size: .8rem; font-weight: 500; letter-spacing: 0 } .turn .second { font-size: .85rem; color: var(--soft) }
 .stress b { display: block; line-height: 1.15 }
 .turn { top: 1.2rem; left: 50%; transform: translateX(-50%); display: flex; gap: .9rem; align-items: center; padding: .6rem 1.2rem .6rem .8rem; min-width: 15rem; max-width: calc(34vw - 1rem) }
 .turn svg { width: 2.6rem; height: 2.6rem; flex: none } .turn .far { font-size: 1.5rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums }
 .signal { top: 6.6rem; left: 50%; transform: translateX(-50%); padding: .35rem 1rem; font-weight: 700; display: flex; gap: .55rem; align-items: center }
+@media (min-width: 901px) { .turn:has(.second) ~ .signal { top: 8.2rem } }
 .signal i { width: 1rem; height: 1rem; border-radius: 50%; border: 2px solid #111 } .signal.red i { background: #e33124; border-radius: 0 } .signal.yellow i { background: #f2b51c; transform: rotate(45deg); border-radius: 0 } .signal.green i { background: #1faa66 }
 .missing { margin-top: .5rem; width: fit-content; padding: .4rem .8rem; font-size: .9rem; max-width: 22rem }
 .dials { left: 1.2rem; bottom: 1.2rem; padding: .8rem 1.1rem; display: grid; grid-template-columns: auto auto; gap: .1rem 1.4rem; align-items: end; min-width: 15rem }
 .dials .big { font-size: 2.9rem; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.03em } .dials .big small { font-size: 1rem; font-weight: 600; letter-spacing: 0; margin-left: .25rem }
-.dials .grade { display: flex; align-items: center; gap: .4rem; font-size: 1.4rem; font-weight: 700; font-variant-numeric: tabular-nums } .dials .grade svg { width: 2.4rem; height: 1.6rem }
+.dials .grade { display: flex; align-items: center; gap: .4rem; font-size: 1.4rem; font-weight: 700; font-variant-numeric: tabular-nums } .dials .grade small { display: block; font-size: .85rem; font-weight: 600; line-height: 1.1 } .dials .grade svg { width: 2.4rem; height: 1.6rem }
 .legs { grid-column: 1 / -1; margin-top: .5rem; display: flex; align-items: center; gap: .6rem; font-size: .85rem } .legs .bar { flex: 1; height: .55rem; background: #dfe3e2; border-radius: 1rem; overflow: hidden } .legs .bar i { display: block; height: 100%; background: var(--good) } .legs.low .bar i { background: var(--warn) }
 .mini { right: 1.2rem; bottom: 1.2rem; width: 13rem; height: 13rem; overflow: hidden; border: 3px solid #fff } .mini canvas { width: 100%; height: 100%; display: block }
 .behind { bottom: 1.4rem; left: 50%; transform: translateX(-50%); background: #16202b; color: #fff; padding: .4rem 1rem; border-radius: 2rem; font-weight: 600; font-variant-numeric: tabular-nums }
@@ -80,7 +86,9 @@ table { border-collapse: collapse; width: 100%; font-size: .92rem } td, th { tex
 .how { font-size: .78rem; font-weight: 700; white-space: nowrap } .how.unknown, .how.assumed { color: #8a4c00 } .how.recorded, .how.mapped { color: var(--good) }
 .levels { display: flex; height: .8rem; border-radius: .2rem; overflow: hidden; background: #dfe3e2 } .levels i { display: block; height: 100% }
 .levels .l1 { background: var(--l1) } .levels .l2 { background: var(--l2) } .levels .l3 { background: repeating-linear-gradient(90deg, var(--l3) 0 6px, #fff3df 6px 8px) } .levels .l4 { background: repeating-linear-gradient(45deg, var(--l4) 0 4px, #f6d3d3 4px 6px) }
-.facts { display: grid; grid-template-columns: repeat(4, auto); gap: .2rem .8rem; justify-content: space-between } .facts b { color: var(--ink); display: block; white-space: nowrap; font-size: 1.2rem; font-variant-numeric: tabular-nums; line-height: 1.15 }
+/* Not known: the same dots as on the map */
+.levels .open { border: solid #7d8890; border-width: 1.5px 0; background: radial-gradient(circle, #2a3540 1.6px, #fff 2px) 0 50% / 8px 100% }
+.facts { display: grid; grid-template-columns: repeat(4, auto); gap: .2rem .8rem; justify-content: space-between } .facts.two { grid-template-columns: repeat(2, auto); justify-content: start; gap: .3rem 1.6rem } .facts b { color: var(--ink); display: block; white-space: nowrap; font-size: 1.2rem; font-variant-numeric: tabular-nums; line-height: 1.15 }
 
 /* Map */
 .map { inset: 0; background: #eceae2; pointer-events: auto } .map > canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair }
@@ -89,7 +97,7 @@ table { border-collapse: collapse; width: 100%; font-size: .92rem } td, th { tex
 .side .act { position: sticky; bottom: -1.2rem; z-index: 1; margin: 0 -1.2rem; padding: .6rem 1.2rem; background: inherit; box-shadow: 0 -1px 0 var(--line) }
 .head { display: flex; justify-content: space-between; align-items: center }
 .place { position: relative; display: grid; grid-template-columns: 3rem 1fr; align-items: center; font-weight: 600 } .place input { width: 100%; border: 1.5px solid #8b98a3; border-radius: .5rem; background: #fff; padding: .5rem .7rem; font-weight: 500; text-overflow: ellipsis } .place .small { grid-column: 2; margin-top: .4rem } .place .small:empty { display: none }
-.found { grid-column: 1 / -1; list-style: none; margin: .3rem 0 0; padding: .25rem; border: 1.5px solid var(--line); border-radius: .5rem; background: #fff; max-height: 15rem; overflow: auto } .found li { padding: .35rem .6rem; border-radius: .35rem; cursor: pointer; font-weight: 600 } .found li span { display: block; font-size: .82rem; font-weight: 500; color: var(--soft) } .found li:hover { background: #e6edf5 } .found li[aria-selected=true] { background: var(--blue); color: #fff } .found li[aria-selected=true] span { color: #fff }
+.found { grid-column: 1 / -1; list-style: none; margin: .3rem 0 0; padding: .25rem; border: 1.5px solid var(--line); border-radius: .5rem; background: #fff; max-height: 15rem; overflow: auto } .found li { padding: .35rem .6rem; border-radius: .35rem; cursor: pointer; font-weight: 600 } .found li span:not([lang]) { display: block; font-size: .82rem; font-weight: 500; color: var(--soft) } .found li:hover { background: #e6edf5 } .found li[aria-selected=true] { background: var(--blue); color: #fff } .found li[aria-selected=true] span { color: #fff }
 .option { border: 2px solid var(--line); border-radius: .6rem; padding: .7rem .8rem; display: grid; gap: .4rem; width: 100%; font-weight: 500; background: #fff } .option[aria-pressed=true] { border-color: var(--blue); box-shadow: inset 0 0 0 1px var(--blue) } .option .small { opacity: 1; font-size: .85rem }
 summary { cursor: pointer; font-weight: 600; border-radius: .3rem }
 .legend { position: absolute; right: 1rem; bottom: 1.9rem; max-width: calc(100vw - 2rem); font-size: .85rem } .legend[open] { padding-bottom: .7rem } .legend > div { padding: .12rem .9rem; max-width: 31rem }
