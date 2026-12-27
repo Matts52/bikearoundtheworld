@@ -7,7 +7,7 @@ description: Measure load time, download size, frame time, stutter and memory ag
 
 Budgets are in `docs/prd/02-quality.md`. The `performance-engineer` agent runs this and acts on it.
 
-Run `npm run build` first. Results go to `artifacts/perf/`.
+Run `npm run build` first. All three commands take `--city new-york`; compare a city with itself. Results go to `artifacts/perf/`.
 
 | Question | Command | Read |
 |---|---|---|

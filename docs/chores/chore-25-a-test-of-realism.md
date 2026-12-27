@@ -8,18 +8,18 @@ Every graphics record so far ends with "waiting for the player's verdict". "Phot
 
 ## Scope
 
-1. **Twenty fixed views**, ten a city: same place, camera, light and seed each time, words and cards hidden. Homes of several ages, shops, a park, a hill, the river, a junction, far views.
+1. **Thirty fixed views**, ten a city: same place, camera, light and seed each time, words and cards hidden. Homes of several ages, shops, a park, a hill, the river, a junction, far views.
 2. **Reference photographs** for them, dated and licensed or simply looked at and linked: Matt's own first, then Mapillary and Wikimedia Commons. None from Google, Apple or Bing.
 3. **Three questions for a person**, five minutes in all:
    - Old and new side by side, order mixed: which looks more real?
    - Words hidden: which city is this?
    - Game beside photograph: what is wrong first?
-4. **Counts anyone can take:** share of dots at full white or black; how far apart the two cities' colours are; how often one building front repeats in a view; readability of lanes and signals against what is behind them.
+4. **Counts anyone can take:** share of dots at full white or black; how far apart the cities' colours are; how often one building front repeats in a view; readability of lanes and signals against what is behind them.
 5. **The answers kept**, with the commit, so that the next round is compared with the last.
 
 ## Done when
 
-- One command makes the twenty pictures and a page that asks the questions.
+- One command makes the thirty pictures and a page that asks the questions.
 - Matt has answered once for the game as it is today.
 - The critique cycle's realism angle uses it.
 

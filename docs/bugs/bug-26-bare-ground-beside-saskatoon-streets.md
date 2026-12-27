@@ -16,7 +16,7 @@ Saskatoon at -106.6500, 52.1150, an unnamed service lane, or Main Street.
 
 `sectionOf` in `src/world/section.ts` calls all the room between the road's edge and the nearest building "sidewalk", from 1.5 to 6.5 m, and 3 m where no building is near. For service lanes the lower limit is 0.6 m and the upper one is the same. `src/render/paint.ts` then fills that width with `COLOUR.sidewalk`.
 
-It suits San Francisco, where sidewalks do reach the wall. It does not suit a city of front lawns. Average of both sides, by length of street, short links inside junctions left out:
+It suits San Francisco and New York, where sidewalks mostly do reach the wall. It does not suit a city of front lawns. Average of both sides, by length of street, short links inside junctions left out:
 
 | | Length | Middle width | Over 3 m | Over 5 m |
 |---|--:|--:|--:|--:|
@@ -24,6 +24,8 @@ It suits San Francisco, where sidewalks do reach the wall. It does not suit a ci
 | San Francisco, lanes | 11 km | 2.9 m | 22% | 6% |
 | **Saskatoon, streets** | 98 km | **5.7 m** | 89% | **58%** |
 | Saskatoon, lanes | 40 km | 2.5 m | 45% | 11% |
+| New York, streets | 276 km | 4.8 m | 88% | 40% |
+| New York, lanes | 4 km | 4.8 m | 74% | 28% |
 
 A real sidewalk on the prairies is perhaps 1.5 m, with grass on one or both sides. That is general knowledge, not a measurement.
 

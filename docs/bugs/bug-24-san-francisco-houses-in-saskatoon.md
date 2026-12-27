@@ -16,7 +16,7 @@ Homes in Saskatoon are pastel, stand under heavy cornices, carry bay windows, an
 
 ## Why
 
-`raise` in `src/render/buildings.ts` is one recipe for every city and never asks which city it is in:
+`raise` in `src/render/buildings.ts` is one recipe, San Francisco's. The New York work added the first way out of it: `walkUps` in `src/world/cities.ts` turns off garages, bay windows and pitched roofs. New York sets it; Saskatoon has no setting of its own and gets everything:
 
 - `PAINTS`, 18 house colours, and `PLAIN`, 7 for large buildings, are fixed lists.
 - **Bay windows** go on four of five plain boxes under 9 corners (`chance() < 0.8`). They are San Francisco's.
@@ -26,17 +26,17 @@ Homes in Saskatoon are pastel, stand under heavy cornices, carry bay windows, an
 
 ## Where to start
 
-1. Add a small style record for each city beside its other settings in `src/world/cities.ts`: colours, share of bays, share of pitched roofs, cornice or eaves, whether garages face the street.
-2. Read it in `raise`. San Francisco keeps today's numbers, so its pictures do not change.
+1. Grow `walkUps`, one switch, into a small style record for each city in `src/world/cities.ts`: colours, share of bays, share of pitched roofs, cornice or eaves, whether garages face the street.
+2. Read it in `raise`. San Francisco and New York keep today's numbers, so their pictures do not change.
 3. Give Saskatoon first values from ten dated photographs. No Google, Apple or Bing pictures ([ADR 0002](../adr/0002-data-and-licences.md)).
-4. Make the record required, so that New York and Baku cannot be built without one.
+4. Make the record required, so that Baku cannot be built without one.
 
 ## Done when
 
-- San Francisco is the same, dot for dot, at the tour's places.
+- San Francisco and New York are the same, dot for dot, at the tour's places.
 - On Main Street and Broadway Avenue there are no bay windows and no two-step cornices on homes, and most homes have a pitched roof.
 - A test fails for a city without a style record.
-- Matt, shown both cities with the words hidden, can say which is which.
+- Matt, shown the cities with the words hidden, can say which is which.
 
 ## Not tested
 

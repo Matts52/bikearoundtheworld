@@ -12,6 +12,7 @@ Back lanes and service roads have a fresh double yellow line down the middle, as
 |---|--:|--:|
 | Saskatoon | 40.1 km | 39.6 km |
 | San Francisco | 10.8 km | 6.9 km |
+| New York | 4.1 km | 1.1 km |
 
 By length, from the packs, short links inside junctions left out, counting lanes whose two directions lie side by side.
 
@@ -31,7 +32,7 @@ In `src/render/paint.ts`, two driving strips in opposite directions get the doub
 
 ## Done when
 
-- No service lane has a centre line in either city (test on the packs or a fixture).
+- No service lane has a centre line in any city (test on the packs or a fixture).
 - Other streets are unchanged.
 - Traffic in lanes behaves as before: only the paint changes.
 

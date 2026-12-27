@@ -1,6 +1,6 @@
 # BUG-25: A garage and a front door every three metres
 
-Status: open, found 2026-12-27 by looking at pictures, then in the code, then counted. Severity: medium: nearly every home, in both cities. Owner: `rendering-engineer` agent. Size: small.
+Status: open, found 2026-12-27 by looking at pictures, then in the code, then counted. Severity: medium: nearly every home, in San Francisco and Saskatoon. New York has no garages (`walkUps`); whether its ground floors have front doors was not looked at. Owner: `rendering-engineer` agent. Size: small.
 
 ## What happens
 
@@ -34,7 +34,8 @@ In `raise`, `src/render/buildings.ts`: `bays = Math.max(1, Math.round(L / 3))`, 
 1. Cut the ground floor into pieces along its length, as the bay windows already are: a door, a garage or none, and wall with windows for the rest.
 2. Choose once for a building, on its longest street side. The other sides get windows.
 3. Large buildings get an entrance and windows.
-4. Whether garages face the street at all is the city's own fact ([BUG-24](bug-24-san-francisco-houses-in-saskatoon.md)).
+4. New York already swaps the garage picture for the upper floors' one: the place to work is the same line.
+5. Whether garages face the street at all is the city's own fact ([BUG-24](bug-24-san-francisco-houses-in-saskatoon.md)).
 
 Watch the count of materials: use the pictures the tile already has, so that no draw is added.
 

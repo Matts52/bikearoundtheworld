@@ -11,9 +11,10 @@ The pack keeps a building's outline and height, and nothing else. The records ho
 1. **San Francisco.** Join the [assessor's roll](https://data.sfgov.org/d/wv5m-vpq2) to outlines by parcel. How many of our 53,202 buildings get a year, storeys, use and construction? How often do storeys and measured height disagree? What do the construction letters mean? Find the city's own key, do not guess.
 2. **San Francisco, second source.** [Historic status by parcel](https://data.sfgov.org/d/3tsw-4idn): where the two years differ, which is right? One source per property ([ADR 0002](../adr/0002-data-and-licences.md)).
 3. **Saskatoon.** Keep OpenStreetMap's kind of building, storeys, roof, material and colour. Count over our 6,424. Ask the city whether it publishes year built or land use, and on what terms.
-4. **Overture.** It holds material and roof fields, and also Google's and Microsoft's outlines. Can rows be kept by source? Is there anything in our two cities that OpenStreetMap lacks? If not, drop it.
-5. **Aerial pictures.** Read NAIP's terms and dates for San Francisco. Find out what Saskatoon and Saskatchewan publish, and whether we may ship colours taken from it.
-6. **The cost.** What do these facts add to the pack, per tile?
+4. **New York.** The pack has the city's outlines and roof heights only ([research 11](../research/11-new-york-data.md)). Which of year, storeys, use and material can be joined to our outlines? The reference game credits the city and its Landmarks Preservation Commission for exactly these.
+5. **Overture.** It holds material and roof fields, and also Google's and Microsoft's outlines. Can rows be kept by source? Is there anything in our cities that OpenStreetMap lacks? If not, drop it.
+6. **Aerial pictures.** Read NAIP's terms and dates for San Francisco and New York. Find out what Saskatoon and Saskatchewan publish, and whether we may ship colours taken from it.
+7. **The cost.** What do these facts add to the pack, per tile?
 
 ## Done when
 

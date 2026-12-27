@@ -350,7 +350,7 @@ export class Router {
       if (ridden > 15) {
         if (stress.level >= 3) note('stress', `s${name}${stress.level}`, was, `${name}: ${stress.reason}`)
         if (this.tracked.has(e.id)) note('tracks', `t${name}`, was, `Streetcar tracks along ${name}. Keep your wheels out of the grooves`)
-        if (e.src.oneway && e.src.bikeBack && r.dir === -1) note('oneway', `o${name}`, was, `${name} is one-way against you; bikes may go both ways`)
+        if (e.src.oneway && e.src.bikeBack && r.dir === -1) note('oneway', `o${name}`, was, `${name} is one-way against you; bikes may go both ways${g.lanes(e, r.dir, 'bike').length ? '' : ', but no lane for it is on record'}`)
         if (ridden > 30 && g.lanes(e, r.dir, 'bike').length && e.section.strips.some((s) => s.kind === 'park' && g.lanes(e, r.dir, 'bike').some((l) => Math.abs(l.to - s.from) < 0.05 || Math.abs(l.from - s.to) < 0.05))) note('doors', `d${name}`, was, `The bike lane on ${name} runs beside parked cars. Keep to its outer edge, clear of opening doors`)
       }
       const cross = i < runs.length - 1 ? this.crossingOf(e, r.dir) : null

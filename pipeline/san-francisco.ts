@@ -1,5 +1,4 @@
 // San Francisco: DataSF's records and USGS heights, as the build needs them.
-import { fromArrayBuffer } from 'geotiff'
 import type { Vec } from '../src/geo/coords.ts'
 import { angleDiff, area, dist, Grid, inside, Line, simplify } from '../src/geo/polyline.ts'
 import { LaneGraph } from '../src/world/graph.ts'
@@ -9,6 +8,7 @@ import { readCanopy } from './canopy.ts'
 import { findTrees, plant } from './parks.ts'
 import { pieceAt, SURVEY } from './pilot-area.ts'
 import { PLANTING } from './planting.ts'
+import { openPicture } from './usgs.ts'
 import { cm, count, type Feature, type Frame, type Height, linesOf, type Records } from './frame.ts'
 
 /** Names the city and the map write differently for the same road. */
@@ -26,18 +26,7 @@ export async function sanFrancisco({ raw, taken, pt, toLonLat, inArea }: Frame):
   const features = (name: string): Feature[] => JSON.parse(raw(`${name}.geojson`).toString()).features.filter((f: Feature) => f.geometry || f.properties.latitude)
   const lines = (f: Feature) => linesOf(f, pt)
   /** Height by longitude and latitude. */
-  const open = async (name: string): Promise<Height> => {
-    const b = raw(name), image = await (await fromArrayBuffer(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer)).getImage()
-    const [W, S, E, N] = image.getBoundingBox(), pw = image.getWidth(), ph = image.getHeight()
-    const px = (await image.readRasters({ interleave: true })) as unknown as Float32Array
-    const read = (lon: number, lat: number) => {
-      const u = Math.min(pw - 1.001, Math.max(0, ((lon - W) / (E - W)) * pw - 0.5)), v = Math.min(ph - 1.001, Math.max(0, ((N - lat) / (N - S)) * ph - 0.5))
-      const i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j, k = j * pw + i
-      const at = (q: number) => (px[q] > -100 && px[q] < 5000 ? px[q] : 0) // No-data over the bay is sea level.
-      return (at(k) * (1 - fu) + at(k + 1) * fu) * (1 - fv) + (at(k + pw) * (1 - fu) + at(k + pw + 1) * fu) * fv
-    }
-    return read
-  }
+  const open = (name: string): Promise<Height> => openPicture(raw(name))
 
   // ---------- Buildings (city, 2010)
   const buildings = features('buildings').flatMap((f) => f.geometry.coordinates.map((poly: number[][][]) => {

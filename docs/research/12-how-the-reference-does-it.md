@@ -1,6 +1,6 @@
 # Research 12: How a photoreal bike game in a browser does it
 
-2026-12-27. The player pointed to [Ride a bike through New York](https://bikenyc.netlify.app/) and asked for "this level of photorealism and performance". This record says what that game is made of, what it costs, and where we stand. It changes no game code. The work is in [FRQ-34](../frq/frq-34-photoreal-city.md); where to get materials is in [research 13](13-realism-resource-library.md). Number 11 is taken by the New York work on another branch.
+2026-12-27. The player pointed to [Ride a bike through New York](https://bikenyc.netlify.app/) and asked for "this level of photorealism and performance". This record says what that game is made of, what it costs, and where we stand. It changes no game code. The work is in [FRQ-34](../frq/frq-34-photoreal-city.md); where to get materials is in [research 13](13-realism-resource-library.md). **New York landed in our game after these pictures and counts were taken**; nobody has compared its streets with the reference yet.
 
 **How we know.** Its own [credits page](https://bikenyc.netlify.app/files/credits__index-b68c093139.html), its file names and sizes, and one run of the page in Chrome with the browser's graphics calls counted from outside. Its code was not read or copied. Its pictures are not kept here, because they are not ours: open the link to compare.
 
@@ -78,8 +78,8 @@ Taken 2026-12-27 at commit `8ec54dc`, clear day, `high`. Pictures 1 and 2 are 2,
 Why they are the same, from the code:
 
 1. **One list of 18 house colours and one of 7 for large buildings** in `src/render/buildings.ts`, for every city.
-2. **Bay windows, cornices and garage doors are added by rule** to any home of the right size. They belong to San Francisco ([BUG-24](../bugs/bug-24-san-francisco-houses-in-saskatoon.md)).
-3. **A garage and a front door every three metres**, in both cities ([BUG-25](../bugs/bug-25-a-garage-every-three-metres.md)).
+2. **Bay windows, cornices and garage doors are added by rule** to any home of the right size, except that New York has since turned off bays and garages. They belong to San Francisco ([BUG-24](../bugs/bug-24-san-francisco-houses-in-saskatoon.md)).
+3. **A garage and a front door every three metres**, in San Francisco and Saskatoon ([BUG-25](../bugs/bug-25-a-garage-every-three-metres.md)).
 4. **Everything from kerb to wall is painted as sidewalk**, up to 6.5 m wide, which suits San Francisco and hides Saskatoon's lawns ([BUG-26](../bugs/bug-26-bare-ground-beside-saskatoon-streets.md)). Its back lanes get a double yellow line ([BUG-27](../bugs/bug-27-yellow-lines-on-service-lanes.md)).
 5. **The pack holds only an outline and a height.** The map's word for the building is thrown away.
 6. **One light for all**: the same sun, haze and sky colours at 38 and at 52 degrees north. Only San Francisco's fog bank differs.

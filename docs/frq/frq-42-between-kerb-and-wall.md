@@ -32,7 +32,7 @@ Poly Haven, CC0: [hydrant](https://polyhaven.com/a/fire_hydrant), [lamp](https:/
 ## Done when
 
 - Every front door on the trial blocks can be walked to.
-- The same place in both cities has different things in front.
+- The same kind of street in each city has different things in front.
 - The tests that keep furniture off lanes and ramps cover every new thing.
 - Objects and draws no higher than before.
 

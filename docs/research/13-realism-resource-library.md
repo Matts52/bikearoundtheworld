@@ -84,7 +84,7 @@ For [FRQ-22](../frq/frq-22-sound.md), if Matt's ears say that made sounds are no
 | Leaves, birds, sea | Rustling_leaves by laurenmg95; Birds_early_morning_5 by Zabuhailo; Waves close coast small by klankbeeld | CC BY 4.0, some 3.0 |
 | Feet | Footsteps on concrete by callumgrgbrrgbrvb | CC0 |
 
-New York street recordings are left out: a siren or a crowd from Manhattan is not San Francisco.
+The reference's New York street recordings belong only in our New York: a siren or a crowd from Manhattan is not San Francisco.
 
 ## Facts about buildings
 
@@ -136,7 +136,7 @@ They follow RQ-1 to RQ-9 in [research 10](10-performance-open-questions.md) and 
 
 ### RQ-13: Can the surveys tell a pitched roof from a flat one?
 
-**Why.** A bungalow with a flat roof is not Saskatoon. Colour and kind are missing, but both cities have dense heights. **Try.** Fit one, two and four planes to the heights inside 200 outlines in each city, leaving out trees that hang over. Compare with OpenStreetMap's `roof:shape` where it exists (130 in central Saskatoon) and with dated photographs. **Hand back.** Share right by shape, and how often it says "do not know". San Francisco's ground survey has bare earth only in our pack: say what a surface survey would add to the download. **Owner.** `geospatial-engineer` agent, 2 days. **Decides.** FRQ-37 part D.
+**Why.** A bungalow with a flat roof is not Saskatoon. Colour and kind are missing, but both San Francisco and Saskatoon have dense heights. **Try.** Fit one, two and four planes to the heights inside 200 outlines in each city, leaving out trees that hang over. Compare with OpenStreetMap's `roof:shape` where it exists (130 in central Saskatoon) and with dated photographs. **Hand back.** Share right by shape, and how often it says "do not know". San Francisco's ground survey has bare earth only in our pack: say what a surface survey would add to the download. **Owner.** `geospatial-engineer` agent, 2 days. **Decides.** FRQ-37 part D.
 
 ### RQ-14: What does each step after the picture cost?
 

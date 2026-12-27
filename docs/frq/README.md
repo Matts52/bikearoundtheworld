@@ -37,7 +37,8 @@ Written 2026-12-26, then revised against the first playable version (pull reques
 | [FRQ-29](frq-29-a-binary-city-pack.md) | A binary city pack | CITY-1, CITY-3 | Large, in parts | No; builds FRQ-9 part A | requested; waits for two research answers |
 | [FRQ-30](frq-30-ground-without-big-pictures.md) | Ground without big pictures | CITY-1 | Large | No | requested; waits for research |
 | [FRQ-31](frq-31-steady-frames-on-any-machine.md) | Steady frames on any machine | RIDE-2 | Medium | Partly: frame times on a base laptop | requested; two parts wait for a way to time the graphics card |
-| [FRQ-34](frq-34-photoreal-city.md) | A photoreal city: the map of the work | CITY-1, CITY-3, RIDE-2 | Very large; 30 tasks | 46 | requested; direction and budgets proposed, not agreed |
+| [FRQ-32](frq-32-new-york.md) | A map of New York | CITY-3 | Large | No | built in [cycle 3, New York](../cycles/cycle-3-new-york.md), waiting for the player to ride it |
+| [FRQ-34](frq-34-photoreal-city.md) | A photoreal city: the map of the work | CITY-1, CITY-3, RIDE-2 | Very large; 30 tasks | 49 | requested; direction and budgets proposed, not agreed |
 | [FRQ-35](frq-35-light-and-sky.md) | Light and sky like a photograph | CITY-1 | Medium, in parts | No | requested; tone mapping can start |
 | [FRQ-36](frq-36-photographed-surfaces.md) | Photographed surfaces: road, walls, roofs, ground | CITY-1 | Large | No | requested; waits for the asset step and two research answers |
 | [FRQ-37](frq-37-each-citys-own-buildings.md) | Each city's own buildings | CITY-1, CITY-2, CITY-3 | Large | No | requested; part A can start after BUG-24 |
@@ -62,7 +63,7 @@ Sizes are guesses. Requirements are in [the product PRD](../prd/01-product.md).
 
 **FRQ-24 to FRQ-31 are one request from the player, on 2026-12-27: a game that is world class in speed.** FRQ-24 is the map: budgets, order and what needs what. FRQ-25 to FRQ-31 are its large parts. Its defects are BUG-17 to BUG-23, its measuring is CHORE-14 to CHORE-21, and its open questions are in [research 10](../research/10-performance-open-questions.md).
 
-**FRQ-34 to FRQ-49 are one request from the player, on 2026-12-27: the photorealism and speed of [a game they pointed to](https://bikenyc.netlify.app/).** FRQ-34 is the map: what collides with the speed budgets, the order, who owns which file. Its defects are BUG-24 to BUG-27, its preparation is CHORE-22 to CHORE-26, its questions and its library of materials are in [research 13](../research/13-realism-resource-library.md), and what that game was measured to do is in [research 12](../research/12-how-the-reference-does-it.md). FRQ-44 to FRQ-48 come from that game's menus, which the player sent as pictures. Numbers 32 and 33 are left for work on other branches.
+**FRQ-34 to FRQ-49 are one request from the player, on 2026-12-27: the photorealism and speed of [a game they pointed to](https://bikenyc.netlify.app/).** FRQ-34 is the map: what collides with the speed budgets, the order, who owns which file. Its defects are BUG-24 to BUG-27, its preparation is CHORE-22 to CHORE-26, its questions and its library of materials are in [research 13](../research/13-realism-resource-library.md), and what that game was measured to do is in [research 12](../research/12-how-the-reference-does-it.md). FRQ-44 to FRQ-48 come from that game's menus, which the player sent as pictures. Number 33 is left free.
 
 ## Suggested order
 

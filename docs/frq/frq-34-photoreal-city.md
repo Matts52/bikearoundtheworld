@@ -2,7 +2,7 @@
 
 Status: requested by Matt, the player, 2026-12-27. Requirements: CITY-1, CITY-3, RIDE-2. Evidence: [research 12](../research/12-how-the-reference-does-it.md). Materials: [research 13](../research/13-realism-resource-library.md). Rules: [ADR 0005](../adr/0005-photographed-materials-and-models.md), proposed. **The direction and the budgets below are proposals until [CHORE-26](../chores/chore-26-agree-direction-and-budgets.md) is done.**
 
-This is the map. It holds no work of its own: each row below is a task one agent can pick up by its ID. Numbers 32 and 33 are left for work on other branches.
+This is the map. It holds no work of its own: each row below is a task one agent can pick up by its ID. FRQ-32 is [New York](frq-32-new-york.md); 33 is left free.
 
 ## Request
 
@@ -15,7 +15,7 @@ We take from that game its **level**, not its things: no code, files, pictures, 
 ![Six streets of our game: two cities, one look](../research/realism-today.jpg)
 
 - No photograph and no model file anywhere. Every surface is a colour with lines drawn on it.
-- One list of house colours, one set of house shapes, one sun and one kind of car for every city.
+- One list of house colours, one sun and one set of cars for every city. One set of house shapes too, except that New York turns off garages, bays and pitched roofs.
 - No tone mapping, so light is flat and bright things clip.
 - 490 to 830 draw calls for a plain street. The reference uses 70 to 130 for a rich one.
 
@@ -81,10 +81,10 @@ Sixteen requests with this one, four bugs, five chores, five questions. Sizes ar
 | `src/render/paint.ts`, `land.ts`, `pavement.ts` | BUG-26, BUG-27, FRQ-36, FRQ-42 | BUG-17, BUG-18, FRQ-30 |
 | `src/render/movers.ts`, `vehicles.ts` | FRQ-40, FRQ-49 | FRQ-26 part A, FRQ-27 |
 | `src/render/trees.ts`, `street-trees.ts` | FRQ-39, FRQ-49 | FRQ-27 part B |
-| `src/world/pack.ts`, `pipeline` | CHORE-24, FRQ-37, FRQ-43 | FRQ-29, FRQ-12, New York and Baku |
+| `src/world/pack.ts`, `pipeline` | CHORE-24, FRQ-37, FRQ-43 | FRQ-29, FRQ-12, Baku |
 | `src/ui/settings.ts`, `src/app/save.ts` | FRQ-44 to FRQ-48 | FRQ-22, FRQ-23 |
 
-**Beside the third and fourth cities.** New York and Baku are being built on other branches. Each new city should arrive with a style sheet of its own (FRQ-37 part A), so land that part early.
+**Beside the third and fourth cities.** New York landed after this was written; the pictures and most counts here are from before it. It is the city the reference game shows, so it is the fairest one to compare, and a candidate for the trial street. Baku is planned. Each new city should arrive with a style sheet of its own (FRQ-37 part A), so land that part early.
 
 ## Watch out
 
@@ -107,7 +107,7 @@ Sixteen requests with this one, four bugs, five chores, five questions. Sizes ar
 1. **May `high` use 1 GB of graphics memory and `film` 2 GB**, if `low` stays light? This is the main choice.
 2. **Real like a photograph, or real like a good film set?** The reference is the second: tidy, lit, a little dressed.
 3. **Which season?** The reference is always autumn. San Francisco hardly has one; Saskatoon has a very strong one.
-4. **Which city first after the trial?**
+4. **Which city first after the trial?** And should New York be a third trial street, since the reference can be held beside it?
 5. **Is a dated photo walk possible in either city?** Your own photographs of ten Saskatoon streets would be the best source there is.
 
 ## Not tested

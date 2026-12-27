@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu'
 import { texture as sample } from 'three/tsl'
 import type { City } from '../world/city.ts'
-import { inside } from '../geo/polyline.ts'
+import { within } from '../geo/polyline.ts'
 import { SEA } from '../world/ground.ts'
 import type { PackTile } from '../world/pack.ts'
 import { air } from './air.ts'
@@ -99,7 +99,7 @@ export class Land {
   private plain(x0: number, y0: number): THREE.Mesh {
     const geo = this.geometry(x0, y0, TOP), p = geo.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color(), near = this.city.streets.areas.filter((a) => a.kind !== 'pitch' && a.kind !== 'playground').filter((a) => { let [w, s, e, n] = [Infinity, Infinity, -Infinity, -Infinity]; for (const [x, y] of a.ring) { w = Math.min(w, x); s = Math.min(s, y); e = Math.max(e, x); n = Math.max(n, y) } return w < x0 + TOP && e > x0 && s < y0 + TOP && n > y0 })
     for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), y = -p.getZ(i), over = near.findLast((a) => inside([x, y], a.ring))
+      const x = p.getX(i), y = -p.getZ(i), over = near.findLast((a) => within([x, y], a.ring))
       c.set(over ? lookOf(over).base : this.city.ground.height(x, y) < SEA ? COLOUR.water : '#a8a595'); col.set([c.r, c.g, c.b], i * 3)
     }
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3))
@@ -135,7 +135,7 @@ function farLand(city: City) {
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const k = j * nx + i, px = x + i * stepX, py = y + j * stepY, h = z[k] / 100 + base, up = (z[Math.min(k + 1, j * nx + nx - 1)] - z[k]) / 100 / stepX, side = j + 1 < ny ? (z[k + nx] - z[k]) / 100 / stepY : 0
     pos.set([px, covered(px, py, 0) ? h - 25 : h - 1.5, -py], k * 3)
-    if (h < 0.7 || water.some((a) => inside([px, py], a.ring))) c.set('#86a9bd'); else if (Math.hypot(up, side) > 0.17) c.set('#8b9a68'); else c.set('#b7b3a6')
+    if (h < 0.7 || water.some((a) => within([px, py], a.ring))) c.set('#86a9bd'); else if (Math.hypot(up, side) > 0.17) c.set('#8b9a68'); else c.set('#b7b3a6')
     col.set([c.r, c.g, c.b], k * 3)
   }
   const ids: number[] = []

@@ -1,5 +1,5 @@
 // Measures starting the game with nothing cached, on a line held to 50 Mbit/s: time to first pedal, what was downloaded, and what kept the page busy.
-// Usage: npm run perf:load -- [--url http://...] [--runs 3] [--mbit 50] [--quality low|medium|high] [--webgl] [--window] [--label name]
+// Usage: npm run perf:load -- [--url http://...] [--runs 3] [--mbit 50] [--quality low|medium|high] [--webgl] [--window] [--label name] [--city new-york]
 // Measures the production build in dist/ (run npm run build first) unless --url names another one, for comparing two builds.
 // Downloads are the same every run. Times move with whatever else the machine is doing: alternate the two builds before comparing.
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -52,7 +52,7 @@ for (let run = 0; run < runs; run++) {
     })
     watch.observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-ready'] })
   }, quality)
-  await page.goto(`${base}?seed=1&ride=wiggle${has('webgl') ? '&webgl' : ''}`)
+  await page.goto(`${base}?seed=1${flag('city') && `&city=${flag('city')}`}&ride=wiggle${has('webgl') ? '&webgl' : ''}`)
   await page.waitForFunction(() => (window as any).seen.drawn > 0, undefined, { timeout: 120_000 })
   await page.waitForTimeout(3000)
   const r = await page.evaluate(() => ({ seen: (window as any).seen as Seen, backend: (window as any).game.view.backend as string }))

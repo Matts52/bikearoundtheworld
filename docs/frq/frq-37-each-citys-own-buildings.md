@@ -8,7 +8,7 @@ Status: requested, 2026-12-27, as part of [FRQ-34](frq-34-photoreal-city.md). Re
 
 ## Today
 
-`raise` in `src/render/buildings.ts` chooses a look from size, height and the building's number. The city is never asked. Walls are flat cards with windows drawn on them; bays, cornices and awnings are real shapes. The pack keeps an outline and a height.
+`raise` in `src/render/buildings.ts` chooses a look from size, height and the building's number. The city is asked one thing, `walkUps`, which New York sets to lose San Francisco's garages, bays and pitched roofs. Walls are flat cards with windows drawn on them; bays, cornices and awnings are real shapes. The pack keeps an outline and a height.
 
 ## Scope
 

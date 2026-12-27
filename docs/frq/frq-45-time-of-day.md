@@ -8,7 +8,7 @@ Move the sun: a slider with a clock, and light that is right for that hour in th
 
 ## Today
 
-Four named lights in `src/render/presets.ts`: clear day, late afternoon, fog and dusk. The sun's place is written by hand and is the same for both cities. The file says so: "Not worked out from a date: the light is a choice, not a forecast".
+Four named lights in `src/render/presets.ts`: clear day, late afternoon, fog and dusk. The sun's place is written by hand and is the same for every city. The file says so: "Not worked out from a date: the light is a choice, not a forecast".
 
 ## Scope
 
@@ -33,7 +33,7 @@ Skies by hour: [research 13](../research/13-realism-resource-library.md#skies). 
 
 ## Done when
 
-- The sun's height and direction are within one degree of an almanac for both cities on four dates (test).
+- The sun's height and direction are within one degree of an almanac for every city on four dates (test).
 - Pictures every two hours at three places in each city, looked at by someone who did not build it.
 - `npm run play:menus` passes with the new control.
 - An old save opens in the light it had.
