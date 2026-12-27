@@ -4,9 +4,9 @@
 import type { Vec } from '../src/geo/coords.ts'
 import { angleDiff, area, dist, Grid, inside, Line, simplify } from '../src/geo/polyline.ts'
 import { type Dir, LaneGraph } from '../src/world/graph.ts'
-import type { HeightHow, Landmark, PackBike, PackEdge, PackTile, StreetName } from '../src/world/pack.ts'
+import type { BesideRoad, HeightHow, Landmark, PackBike, PackEdge, PackTile, StreetName } from '../src/world/pack.ts'
 import { fitGround, HEIGHTS, type Piece } from './baku-ground.ts'
-import { mapBikeways } from './bikeways.ts'
+import { isOneway, mapBikeways } from './bikeways.ts'
 import { type Building, cm, count, type Frame, inTunnel, type Osm, type Records, type Report } from './frame.ts'
 
 /** Days when streets are closed for the Grand Prix and may be mapped as closed, a week before it and a day after: a map taken then would be wrong for the rest of the year. Dates: docs/frq/frq-10-baku.md. Add each year's. */
@@ -146,6 +146,27 @@ export function giveHeights(list: Known[]) {
   return { tried: off.length, 'within one floor': off.filter((d) => d <= 1.01).length, 'within two floors': off.filter((d) => d <= 2.01).length }
 }
 
+const MOTOR = /^((trunk|primary|secondary|tertiary)(_link)?|residential|unclassified|living_street)$/
+/** Lanes for streets nobody counted, INFERRED from what the map counts right beside them, in both directions together. Nothing here makes the count known.
+ * A roundabout takes what flows through it: the most lanes that enter it or that leave it, whichever is fewer. Any other piece goes on as the piece of the same name, class and kind that it touches; between two different ones, as the narrower. */
+export function missingLanes(roads: Osm[], lanesOf: (t: Record<string, string>) => number | null, lengthOf: (o: Osm) => number) {
+  const lanes = new Map<number, number>(), bare = (o: Osm) => count(o) === null, count = (o: Osm) => lanesOf(o.tags!), round = (o: Osm) => ['roundabout', 'circular'].includes(o.tags!.junction ?? ''), ends = (o: Osm) => [o.nodes![0], o.nodes![o.nodes!.length - 1]], metres = { ring: 0, along: 0 }
+  const rings: Osm[][] = []
+  for (const o of roads.filter((x) => round(x) && bare(x)).sort((a, b) => a.id - b.id)) { const touching = rings.filter((r) => r.some((x) => x.nodes!.some((k) => o.nodes!.includes(k)))), one = [o, ...touching.flat()]; for (const r of touching) rings.splice(rings.indexOf(r), 1); rings.push(one) }
+  for (const ring of rings) {
+    const on = new Set(ring.flatMap((o) => o.nodes!)), flow = { in: 0, out: 0 }
+    for (const o of roads) if (!round(o)) { const [a, b] = ends(o), n = count(o) ?? 0, back = o.tags!.oneway === '-1', two = !isOneway(o.tags!); if (on.has(back ? a : b) || (two && on.has(a))) flow.in = Math.max(flow.in, n); if (on.has(back ? b : a) || (two && on.has(b))) flow.out = Math.max(flow.out, n) }
+    const n = Math.min(flow.in, flow.out); if (n > 1) for (const o of ring) { lanes.set(o.id, n); metres.ring += lengthOf(o) }
+  }
+  const at = new Map<number, Osm[]>(); for (const o of roads) if (!bare(o) && o.tags!.name) for (const k of new Set(ends(o))) at.set(k, [...(at.get(k) ?? []), o])
+  for (const o of roads) if (bare(o) && !round(o) && o.tags!.name) {
+    const next = ends(o).flatMap((k) => at.get(k) ?? []).filter((x) => x.tags!.name === o.tags!.name && x.tags!.highway === o.tags!.highway && isOneway(x.tags!) === isOneway(o.tags!)); if (!next.length) continue
+    const n = Math.min(...next.map((x) => count(x)!)); if (n < 2) continue
+    lanes.set(o.id, isOneway(o.tags!) ? n : 2 * n); metres.along += lengthOf(o)
+  }
+  return { lanes, more: { 'lanes nobody counted, inferred, metres': { 'in a roundabout, from the roads into and out of it': Math.round(metres.ring), 'from the next piece of the same street': Math.round(metres.along) } } }
+}
+
 /** One-way on the map, and an open photo drive of 2019 went the other way: docs/chores/chore-10-errors-back-to-the-map.md. The map was edited later, so it may well be right. Its direction stands, and the rider is told to look at the signs. */
 const TURNED: ReadonlyMap<number, number> = new Map([[439575238, 2019], [1574938348, 2019], [493137435, 2019], [399167862, 2019]])
 
@@ -244,7 +265,21 @@ export async function baku({ raw, taken, pt, toLonLat, inArea, osm }: Frame): Pr
   // ---------- Bikeways the map has twice: as a tag on the street, and as a line of their own beside it
   // The line is kept. It has the place, the side and the joins to other paths that a tag cannot give, and where the tag says which way riders go, the line agrees. The tag comes off that side of the street, as if it said `separate`.
   const closed = (t: Record<string, string> = {}) => t.highway === 'pedestrian' || t.motor_vehicle === 'no'
-  const BESIDE = 16, MOST = 0.7, cycleways = osm.filter((o) => o.type === 'way' && o.tags?.highway === 'cycleway' && !inTunnel(o.tags) && o.geometry).map((o) => new Line(line(o.geometry))), doubled = { track: {} as Record<string, number>, lane: {} as Record<string, number> }, painted: Line[] = [], quiet: Line[] = [], tracks: Line[] = [], across: Record<string, number> = {}
+  const whole = (v?: string) => (/^\d+$/.test(v ?? '') ? Number(v) : null)
+  /** Lanes for cars one way, in the busier direction, as counted on the map. */
+  const lanesOf = (t: Record<string, string>): number | null => {
+    const each = [whole(t['lanes:forward']), whole(t['lanes:backward'])].filter((v) => v !== null), all = whole(t.lanes), bus = (d: string) => whole(t[`lanes:psv${d}`]) ?? whole(t[`lanes:bus${d}`]) ?? 0
+    if (isOneway(t)) return all === null ? null : Math.max(1, all - bus('') - bus(':forward') - bus(':backward'))
+    // `lanes=4` without markings on a small street counts the parked cars: see pipeline/build.ts.
+    return each.length ? Math.max(1, ...each) : all === null || (t.lane_markings === 'no' && ['residential', 'unclassified', 'living_street'].includes(t.highway)) ? null : Math.max(1, Math.floor((all - bus('') - bus(':forward') - bus(':backward')) / 2))
+  }
+  const roadOf = (t: Record<string, string>): BesideRoad => { const kmh = whole(t.maxspeed); return { cls: t.highway, mph: kmh ? Math.round((kmh / KM_PER_MILE) * 1000) / 1000 : null, lanes: lanesOf(t) } }
+  /** `runs`: which way the cars of a one-way street go along its points. */
+  interface Road { l: Line; has: BesideRoad; runs?: 1 | -1 }
+  const road = (l: Line, t: Record<string, string>): Road => ({ l, has: roadOf(t), ...(isOneway(t) ? { runs: t.oneway === '-1' ? -1 : 1 } : {}) })
+  const { lanes, more: counted } = missingLanes(osm.filter((o) => o.type === 'way' && !!o.tags && !!o.geometry && MOTOR.test(o.tags.highway ?? '') && inArea(pt([o.geometry[0].lon, o.geometry[0].lat]), 300)), lanesOf, (o) => new Line(line(o.geometry)).length)
+  Object.assign(more, counted)
+  const BESIDE = 16, MOST = 0.7, cycleways = osm.filter((o) => o.type === 'way' && o.tags?.highway === 'cycleway' && !inTunnel(o.tags) && o.geometry).map((o) => new Line(line(o.geometry))), doubled = { track: {} as Record<string, number>, lane: {} as Record<string, number> }, painted: Road[] = [], quiet: Line[] = [], tracks: Line[] = [], across: Record<string, number> = {}
   for (const o of osm) {
     const t = o.tags
     if (o.type !== 'way' || !t?.highway || t.highway === 'cycleway' || !o.geometry || !Object.keys(t).some((k) => k.startsWith('cycleway'))) continue
@@ -269,7 +304,7 @@ export async function baku({ raw, taken, pt, toLonLat, inArea, osm }: Frame): Pr
         t[`cycleway:${side}`] = 'separate'
         const row = doubled[type as 'track' | 'lane']; row[name] = (row[name] ?? 0) + metres;
         // Paint beside a street closed to cars is paint beside nobody: docs/design/baku-safety-ruling.md, Amendment 3.
-        (type === 'track' ? tracks : closed(t) ? quiet : painted).push(l)
+        if (type === 'lane' && !closed(t)) painted.push(road(l, t)); else (type === 'track' ? tracks : quiet).push(l)
       } else if (beside[other] / inside >= MOST) across[name] = (across[name] ?? 0) + metres
     }
   }
@@ -280,7 +315,7 @@ const all = (c: Record<string, number>) => Object.values(c).reduce((x, y) => x +
   const borders = new Map<number, Set<'cars' | 'none'>>()
   for (const o of osm) if (o.type === 'way' && o.tags?.highway === 'cycleway' && o.geometry && (quiet.length || painted.length)) line(o.geometry).forEach((p, i, all) => {
     if (!i || dist(p, all[i - 1]) < 0.01) return
-    const l = new Line([all[i - 1], p]), q = l.place(l.length / 2), beside = painted.some((s) => along(q, s)) ? 'cars' : quiet.some((s) => along(q, s)) ? 'none' : null
+    const l = new Line([all[i - 1], p]), q = l.place(l.length / 2), beside = painted.some((s) => along(q, s.l)) ? 'cars' : quiet.some((s) => along(q, s)) ? 'none' : null
     if (beside) for (const k of [o.nodes![i - 1], o.nodes![i]]) borders.set(k, (borders.get(k) ?? new Set()).add(beside))
   })
   const cuts = new Set([...borders].filter(([, b]) => b.size > 1).map(([k]) => k))
@@ -304,20 +339,37 @@ const all = (c: Record<string, number>) => Object.values(c).reduce((x, y) => x +
       if (kmh) data.speed[id] = { mph: Math.round((kmh / KM_PER_MILE) * 1000) / 1000, assumedDefault: false, date: mapped }
     })
     data.bikeInferred = guessed
+    const old = line(byId(QUARTER).geometry), within = { walled: 0, roundabout: 0 }
+    for (const e of edges) {
+      const l = new Line(e.pts), n = Math.max(2, Math.round(l.length / 4))
+      if (Array.from({ length: n }, (_, i) => l.place(((i + 0.5) / n) * l.length).p).filter((p) => inside(p, old)).length >= n / 2) { e.walled = true; within.walled += l.length }
+      if (['roundabout', 'circular'].includes(ways.get(e.way)?.tags?.junction ?? '')) { e.roundabout = true; within.roundabout += l.length }
+    }
+    more['inside the old town, metres'] = Math.round(within.walled); more['in roundabouts, metres'] = Math.round(within.roundabout)
     // What parts a cycleway from the cars beside it? The map settles it where the street's own tag says a track. Where that tag says a painted lane, the map contradicts itself. Where nothing is said, nobody knows, unless people on foot are sent there too or it is paved unlike the street: then it is not a strip of the road.
     // Unsettled is never "away from traffic": `disputed`, and scored as a lane. `unsaid` tells the two reasons apart.
     const FEW = 1 / 3
-    const streetsBy = new Grid<{ l: Line; surface?: string }>(50)
-    edges.forEach((e) => { if (e.kind !== 'street' || e.cls === 'service' || closed(ways.get(e.way)?.tags)) return; const xs = e.pts.map((p) => p[0]), ys = e.pts.map((p) => p[1]); streetsBy.add({ l: new Line(e.pts), surface: ways.get(e.way)?.tags?.surface }, Math.min(...xs) - BESIDE, Math.min(...ys) - BESIDE, Math.max(...xs) + BESIDE, Math.max(...ys) + BESIDE) })
+    const streetsBy = new Grid<Road & { surface?: string; service?: true }>(50), put = (s: Road & { surface?: string; service?: true }) => { const xs = s.l.pts.map((p) => p[0]), ys = s.l.pts.map((p) => p[1]); streetsBy.add(s, Math.min(...xs) - BESIDE, Math.min(...ys) - BESIDE, Math.max(...xs) + BESIDE, Math.max(...ys) + BESIDE) }
+    // Service ways are mostly not in the pack. They do not make a path doubtful by themselves, and where it is, they count among what runs beside it.
+    for (const { tags: t, geometry } of ways.values()) if (t!.highway === 'service' && geometry && !closed(t) && !inTunnel(t!) && !['no', 'private'].includes(t!.access)) { const l = new Line(line(geometry)); if (l.length > 0.5) put({ ...road(l, t!), service: true }) }
+    edges.forEach((e) => { if (e.kind !== 'street' || e.cls === 'service' || closed(ways.get(e.way)?.tags)) return; const t = ways.get(e.way)!.tags!; put({ ...road(new Line(e.pts), t), ...(isOneway(t) ? { runs: 1 as const } : {}), surface: t.surface }) })
     edges.forEach((edge, id) => {
       if (edge.cls !== 'cycleway') return
       const l = new Line(edge.pts), t = ways.get(edge.way)?.tags ?? {}, n = Math.max(3, Math.round(l.length / 4)), at = Array.from({ length: n }, (_, i) => l.place(((i + 0.5) / n) * l.length)), share = (f: (q: { p: Vec; heading: number }) => boolean) => at.filter(f).length / n
-      const inPaint = share((q) => painted.some((s) => along(q, s))) >= FEW, inTrack = share((q) => tracks.some((s) => along(q, s))) >= FEW, inQuiet = share((q) => quiet.some((s) => along(q, s))) >= FEW
-      const apart = t.foot === 'designated' || t.foot === 'yes' || inTunnel(t) || (t.bridge ?? 'no') !== 'no', next = !apart && share((q) => [...streetsBy.near(q.p[0], q.p[1], q.p[0], q.p[1])].some((s) => !(t.surface && s.surface && t.surface !== s.surface) && along(q, s.l))) >= FEW
+      const inPaint = share((q) => painted.some((s) => along(q, s.l))) >= FEW, inTrack = share((q) => tracks.some((s) => along(q, s))) >= FEW, inQuiet = share((q) => quiet.some((s) => along(q, s))) >= FEW
+      const apart = t.foot === 'designated' || t.foot === 'yes' || inTunnel(t) || (t.bridge ?? 'no') !== 'no', next = !apart && share((q) => [...streetsBy.near(q.p[0], q.p[1], q.p[0], q.p[1])].some((s) => !s.service && !(t.surface && s.surface && t.surface !== s.surface) && along(q, s.l))) >= FEW
       const kind = inPaint ? 'both' : inTrack ? 'track' : inQuiet ? 'quiet' : next ? 'unsaid' : 'away', km = l.length / 1000
       cycled[kind] += km
       if (kind === 'away') return
-      const bike: PackBike = { type: kind === 'track' ? 'separated' : 'lane', parkingBarrier: false, barrier: '', year: 0, disputed: kind === 'both' || kind === 'unsaid', date: mapped, ...(kind === 'unsaid' ? { unsaid: true as const } : {}), ...(kind === 'quiet' ? { carfree: true as const } : {}) }
+      // What runs beside a doubtful one, for the score: whatever does so for a third of it, or all there is where nothing reaches a third.
+      let beside: BesideRoad[] | undefined
+      if (kind === 'both' || kind === 'unsaid') {
+        const seen = new Map<string, number>()
+        for (const q of at) for (const k of new Set((kind === 'both' ? painted : [...streetsBy.near(q.p[0], q.p[1], q.p[0], q.p[1])]).filter((s) => along(q, s.l)).map((s) => JSON.stringify(s.runs ? { ...s.has, along: Math.cos(angleDiff(s.l.nearest(q.p).heading, q.heading)) > 0 ? s.runs : -s.runs } : s.has)))) seen.set(k, (seen.get(k) ?? 0) + 1)
+        const most = [...seen].filter(([, c]) => c / n >= FEW), list = most.length ? most : [...seen]
+        beside = list.map(([k]) => k).sort().map((k) => JSON.parse(k) as BesideRoad)
+      }
+      const bike: PackBike = { type: kind === 'track' ? 'separated' : 'lane', parkingBarrier: false, barrier: '', year: 0, disputed: kind === 'both' || kind === 'unsaid', date: mapped, ...(kind === 'unsaid' ? { unsaid: true as const } : {}), ...(kind === 'quiet' ? { carfree: true as const } : {}), ...(beside ? { beside } : {}) }
       data.bike[id] = { f: bike, b: edge.oneway ? null : bike }
     })
     const nodes = osm.filter((o) => o.type === 'node' && o.tags?.highway).sort((a, b) => a.id - b.id), at = (o: Osm) => pt([o.lon!, o.lat!])
@@ -401,7 +453,7 @@ const all = (c: Record<string, number>) => Object.values(c).reduce((x, y) => x +
   }
   return {
     surface: ground.surface, far: ground.far, road: ground.road, grades: ground.grades, sea: { rings, level: ground.sea }, buildings: stands.map(({ ring, holes, h, how }) => ({ ring, holes, h, how })), kerbside: [], plain: (name) => name.toLowerCase(),
-    noTunnels: 'paths too', stone: true, shared: true, crosses: true, turned: TURNED, cuts, names, searched: ['name:az', 'name:ru', 'old_name:en', 'old_name:ru'], landmarks, fit, trees,
+    noTunnels: 'paths too', stone: true, shared: true, crosses: true, turned: TURNED, cuts, lanes, names, searched: ['name:az', 'name:ru', 'old_name:en', 'old_name:ru'], landmarks, fit, trees,
     walk: (t) => {
       const shut = ['no', 'dismount'].includes(t.bicycle) || (t.highway !== 'service' && ['no', 'private'].includes(t.access) && !t.bicycle), may = ['yes', 'designated', 'permissive'].includes(t.bicycle)
       const shape = t.highway !== 'pedestrian' ? undefined : t.area === 'yes' ? 'square' : 'street'

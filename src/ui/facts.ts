@@ -62,4 +62,8 @@ function makers({ settings, info }: City): string {
   const others = (['buildings', 'trees'] as const).filter((k) => !['map', 'city record'].includes(rest[k].kind) && rest[k].name !== ground.name).map((k) => ` ${k === 'trees' ? 'Trees' : 'Buildings'}: ${rest[k].name}.`)
   return `${cities.length ? ` City data: ${cities.join(', ')}.` : ''} ${info.sources.parkTrees ? 'Ground and park trees' : 'Ground'}${ground.kind === 'survey' ? '' : ', estimated'}: ${ground.name}.${others.join('')}`
 }
-export const credit = (game: Game) => h('div.credit', {}, h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noreferrer' }, '© OpenStreetMap contributors'), `.${makers(game.city)}`, ...(game.city.info.sources.ground.licence.startsWith('Open Government') ? [' ', h('a', { href: game.city.info.sources.ground.url, target: '_blank', rel: 'noreferrer' }, 'Contains information licensed under the Open Government Licence \u2013 Canada.')] : []))
+/** Words a licence asks to be shown as they stand, from the pack: never write them here. None in a city whose sources ask for none. */
+const noticesOf = ({ info }: City) => Object.values(info.sources).flatMap((s) => (s.notice ? [s.notice] : []))
+/** Those words in full, for below a table of facts. */
+export const notices = (city: City) => noticesOf(city).map((n) => h('p.small.notice', {}, n))
+export const credit = (game: Game) => h('div.credit', {}, h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noreferrer' }, '© OpenStreetMap contributors'), `.${makers(game.city)}`, ...(game.city.info.sources.ground.licence.startsWith('Open Government') ? [' ', h('a', { href: game.city.info.sources.ground.url, target: '_blank', rel: 'noreferrer' }, 'Contains information licensed under the Open Government Licence \u2013 Canada.')] : []), ...(noticesOf(game.city).length ? [h('details', {}, h('summary', {}, 'Licence notice'), ...notices(game.city))] : []))

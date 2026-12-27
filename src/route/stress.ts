@@ -31,14 +31,15 @@ export const hasLimit = (g: LaneGraph, e: Edge) => e.speed !== null && !(gaps(g)
 /** The limits a class of street has on the map, mph. `mix`: each with its share of the length, together 1. */
 export interface Usual { low: number; high: number; mix: [mph: number, share: number][]; enough: boolean }
 const TENTH = 0.1, ENOUGH = 500 // metres of street with a limit, below which a class says nothing
-const classOf = (e: Edge) => e.src.cls.replace('_link', '')
+const classOf = (cls: string) => cls.replace('_link', '')
 const tables = new WeakMap<LaneGraph, Map<string, Usual>>()
 /** What limit a street without one may have: read once for each class from the limits that are on the map. The law's default can raise the top, and nothing else. */
-export function usualLimits(g: LaneGraph, e: Edge): Usual {
+export const usualLimits = (g: LaneGraph, e: Edge): Usual => limitsOf(g, classOf(e.src.cls))
+function limitsOf(g: LaneGraph, cls: string): Usual {
   let table = tables.get(g)
   if (!table) {
     const metres = new Map<string, Map<number, number>>()
-    for (const o of g.edges) if (o.src.kind === 'street' && hasLimit(g, o)) { const k = classOf(o), m = metres.get(k) ?? new Map<number, number>(); m.set(o.speed!.mph, (m.get(o.speed!.mph) ?? 0) + o.line.length); metres.set(k, m) }
+    for (const o of g.edges) if (o.src.kind === 'street' && hasLimit(g, o)) { const k = classOf(o.src.cls), m = metres.get(k) ?? new Map<number, number>(); m.set(o.speed!.mph, (m.get(o.speed!.mph) ?? 0) + o.line.length); metres.set(k, m) }
     table = new Map()
     for (const [k, m] of metres) {
       const known = [...m].sort((a, b) => a[0] - b[0]), all = known.reduce((sum, [, l]) => sum + l, 0), high = Math.max(g.rules.speed, known[known.length - 1][0])
@@ -49,10 +50,11 @@ export function usualLimits(g: LaneGraph, e: Edge): Usual {
     }
     tables.set(g, table)
   }
-  return table.get(classOf(e)) ?? { low: g.rules.speed, high: g.rules.speed, mix: [[g.rules.speed, 1]], enough: false }
+  return table.get(cls) ?? { low: g.rules.speed, high: g.rules.speed, mix: [[g.rules.speed, 1]], enough: false }
 }
 
-export const isMain = (e: Edge) => /^(trunk|primary|secondary)/.test(e.src.cls)
+const mainClass = (cls: string) => /^(trunk|primary|secondary)/.test(cls)
+export const isMain = (e: Edge) => mainClass(e.src.cls)
 /** Lanes your way at least: a main road whose lanes nobody counted is not taken for a small one. */
 const fewest = (e: Edge) => (!e.src.lanesKnown && isMain(e) ? 2 : 1)
 const FOLLOW = 150 // metres along the same street: a choice, not measured
@@ -86,9 +88,7 @@ export function unstated(g: LaneGraph, e: Edge, dir: Dir): Unstated | null {
 }
 const WAY = 'which way the bikeway runs'
 export function streetStress(g: LaneGraph, e: Edge, dir: Dir): Stress {
-  const how = unstated(g, e, dir), as = scored(g, e, dir), bike = g.bike(e, dir)
-  // Nothing contradicts here, nothing is said: a range.
-  if (e.src.kind === 'path' && bike?.disputed && bike.unsaid) return { ...as, low: 1 }
+  const how = unstated(g, e, dir), as = scored(g, e, dir)
   if (!how) return as
   const unknown = [...as.unknown, WAY]
   if (how !== 'open') return { ...as, atLeast: true, unknown }
@@ -102,7 +102,23 @@ export function chances(g: LaneGraph, e: Edge, dir: Dir): [Level, number][] {
   const mix: [number, number][] = hasLimit(g, e) ? [[g.speedOf(e), 1]] : usualLimits(g, e).mix, bikes = unstated(g, e, dir) === 'open' ? [g.bike(e, dir), null] : [g.bike(e, dir)]
   return mix.flatMap(([mph, share]) => bikes.map((b): [Level, number] => [stressAt(g, e, dir, mph, '', b).level, share / bikes.length]))
 }
+/** By the table for a painted lane beside parked cars. */
+const besideParked = (lanes: number, mph: number) => worst(lanes >= 2 ? 3 : 2, mph >= 40 ? 4 : mph >= 35 ? 3 : 2)
+/** A bikeway drawn apart, and either tagged as a painted lane too or beside the cars with nothing said of what parts them: a painted lane on the street beside it, until someone looks. The hardest of several streets governs. */
+function doubtful(g: LaneGraph, bike: PackBike): Stress {
+  const said = bike.unsaid ? 'The map draws this bikeway beside the cars and does not say what parts the two' : 'The map calls this both a painted lane and a cycleway of its own'
+  const streets = (bike.beside ?? []).map((b) => {
+    const usual = b.mph === null ? limitsOf(g, classOf(b.cls)) : { low: b.mph, high: b.mph }, lanes = b.lanes ?? (mainClass(b.cls) ? 2 : 1)
+    return { ...b, usual, n: lanes, low: besideParked(lanes, usual.low), high: besideParked(lanes, usual.high) }
+  }).sort((a, b) => b.high - a.high || b.low - a.low || b.usual.high - a.usual.high || b.n - a.n), top = streets[0]
+  // Nothing known of the cars: as the harder of the two.
+  if (!top) return { level: 3, ...(bike.unsaid ? { low: 1 as const } : {}), atLeast: false, reason: bike.unsaid ? said : `${said}. Scored as paint, the harder of the two`, unknown: ['bikeway type'] }
+  const level = top.high, least = worst(...streets.map((s) => s.low)), low = bike.unsaid ? 1 : least, at = (mph: number) => posted(mph, g.rules.units), name = (l: Level) => LEVELS[l].name
+  const limit = top.mph !== null ? `${at(top.mph)} at most` : least < level ? `no speed limit on the map: ${name(least)} at ${at(top.usual.low)}, ${name(level)} at ${parseInt(at(top.usual.high))}` : `no speed limit on the map, ${name(level)} at every usual one`
+  return { level, ...(low < level ? { low } : {}), atLeast: level < 3, reason: `${said}. ${bike.unsaid ? 'If it is paint' : 'Scored as paint'}: ${top.n === 1 ? 'one lane' : `${top.n} lanes`} of cars${top.lanes === null ? ' (assumed)' : ''}, ${limit}`, unknown: ['bikeway type', ...(streets.some((s) => s.mph === null) ? ['speed limit'] : []), ...(streets.some((s) => s.lanes === null) ? ['number of lanes'] : []), ...(level < 3 ? ['parking', 'bike lane width'] : [])] }
+}
 function scored(g: LaneGraph, e: Edge, dir: Dir, bike = g.bike(e, dir)): Stress {
+  if (e.src.kind === 'path' && bike?.disputed) return doubtful(g, bike)
   if (!gaps(g) || hasLimit(g, e)) return stressAt(g, e, dir, g.speedOf(e), `, ${posted(g.speedOf(e), g.rules.units)}${e.speed ? '' : ' (assumed)'}`, bike)
   const usual = usualLimits(g, e), top = stressAt(g, e, dir, usual.high, '', bike)
   if (!top.unknown.includes('speed limit')) return top // a path or a separated bikeway: the limit plays no part
@@ -112,8 +128,6 @@ function scored(g: LaneGraph, e: Edge, dir: Dir, bike = g.bike(e, dir)): Stress 
 }
 function stressAt(g: LaneGraph, e: Edge, dir: Dir, mph: number, speed: string, bike: PackBike | null): Stress {
   const unknown: string[] = []
-  // Drawn apart, and either tagged as a painted lane too or beside the cars with nothing said of what parts them. As the harder of the two until someone looks, and that is the most it can be: a kerb or posts would make it Calm.
-  if (e.src.kind === 'path' && bike?.disputed) return { level: 3, atLeast: false, reason: bike.unsaid ? 'The map draws this bikeway beside the cars and does not say what parts the two' : 'The map calls this both a painted lane and a cycleway of its own. Scored as paint, the harder of the two', unknown: ['bikeway type'] }
   if (e.src.kind === 'path' && bike?.carfree) return { level: 1, atLeast: false, reason: 'Painted bikeway on a street closed to cars, says the map', unknown }
   // The road itself is judged where the path meets it. Here only: this is not away from traffic.
   if (e.src.kind === 'path' && e.src.crosses) return { level: 1, atLeast: true, reason: 'The bikeway crosses a road here. Look for cars coming through and cars turning', unknown: ['how cars meet the bikeway'] }
@@ -132,7 +146,7 @@ function stressAt(g: LaneGraph, e: Edge, dir: Dir, mph: number, speed: string, b
     unknown.push('bike lane width')
     const kind = bike.type === 'buffered' ? 'Buffered bike lane' : 'Painted bike lane'
     if (parked) {
-      const level = worst(lanes >= 2 ? 3 : 2, mph >= 40 ? 4 : mph >= 35 ? 3 : 2)
+      const level = besideParked(lanes, mph)
       return { level, atLeast: true, unknown, reason: `${kind} beside parked cars${parking === null ? ' (assumed)' : ''}, ${lanes} lane${lanes > 1 ? 's' : ''} your way${speed}` }
     }
     const level = worst(lanes > 1 ? 3 : 1, mph >= 40 ? 4 : mph >= 35 ? 3 : 1)

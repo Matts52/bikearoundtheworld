@@ -40,6 +40,10 @@ export interface Hud {
   speed: number; grade: number; /** How far that grade can be trusted here. */ gradeKnown: GradeKnown; legs: number; watts: number; street: string; stress: Stress | null; next: { text: string; turn: string; metres: number; /** The street or place it leads to, as the map names it. */ street: string } | null
   left: { metres: number; seconds: number } | null; signal: { light: Light; metres: number } | null; stopSign: number | null; /** A yield sign, or no record of who must stop. */ giveWay: 'yield' | 'unsure' | null; behind: number | null; /** Metres to someone on foot ahead. */ onFoot: number | null; offRoute: boolean; surface: 'road' | 'off'; waiting: boolean
 }
+/** Seconds a note stays alone before the next one of its kind may take its place. */
+const READ = 5
+/** The route writes its lengths in metres. For a player who reads miles they become feet. */
+export const inUnits = (text: string, units: string) => (units === 'mph' ? text.replace(/(\d+) m\b/g, (_, m: string) => `${Math.max(10, Math.round((Number(m) * 3.281) / 10) * 10)} ft`) : text)
 export interface Note { id: number; text: string; kind: 'info' | 'teach' | 'found' | 'watch' }
 interface Moment { bike: Bike; traffic: ReturnType<Traffic['save']>; ride: Pick<Ride, 'metres' | 'climb' | 'seconds' | 'byLevel' | 'unknown' | 'open'> | null; path: number; line: number; route: Route | null; life: Record<Life, Amount> }
 const totals = (r: Ride) => ({ metres: r.metres, climb: r.climb, seconds: r.seconds, byLevel: [...r.byLevel] as Ride['byLevel'], unknown: r.unknown ?? 0, open: r.open ?? 0 })
@@ -165,7 +169,7 @@ export class Game {
     }
     if (this.ride && !this.ride.done) this.keepRide()
     const call = ++this.begun // a later start wins over one that is still fetching
-    this.starting = true; this.held = 0; this.goal = goal; this.auto = auto; this.bike = newBike(p, angleDiff(heading, 0), z); this.past = []; this.notes = []; this.told.clear(); this.asked.clear(); this.wasOn = null; this.cool = 0; this.bank = 0; this.tick = 0; this.broke = { red: -99, stop: -99 }; this.slowest = Infinity; this.lastHit = -99; this.wrongFor = 0; this.hud.waiting = false; this.planned = route
+    this.starting = true; this.held = 0; this.goal = goal; this.auto = auto; this.bike = newBike(p, angleDiff(heading, 0), z); this.past = []; this.notes = []; this.told.clear(); this.asked.clear(); this.wasOn = null; this.lastTold = -Infinity; this.holding = null; this.cool = 0; this.bank = 0; this.tick = 0; this.broke = { red: -99, stop: -99 }; this.slowest = Infinity; this.lastHit = -99; this.wrongFor = 0; this.hud.waiting = false; this.planned = route
     this.traffic = new Traffic(graph, this.seed, 0, 0, 0, this.city.ground); this.crowded.clear(); this.crowd(); this.traffic.fill(this.bike)
     for (let i = 0; i < 90; i++) this.traffic.step(1 / 30, { ...this.bike, v: 0 })
     this.follow(route); this.pilot = auto && route ? this.pilotFor(route) : null
@@ -474,7 +478,8 @@ export class Game {
     const step = r.steps.find((x) => x.at > g.s + 3 && x.turn !== 'start')
     if (step) h.next = { street: step.turn === 'end' ? this.goal?.name ?? '' : step.street, text: step.turn === 'end' && this.goal ? `Arrive at ${this.goal.name}` : step.text, turn: step.turn, metres: step.at - g.s }
     h.left = { metres: g.line.length - g.s, seconds: (r.seconds * (g.line.length - g.s)) / g.line.length }
-    for (const w of r.watch) if (w.at > g.s - 5 && w.at < g.s + 45 && !this.auto && !(w.kind === 'crossing' && w.text === unsaid(this.city.graph))) /* that one is said where it is so, at the junction */ this.say(this.ahead(w), 'watch', `w${w.at}${w.kind}`, 1e6)
+    if (gaps(this.city.graph)) this.tell(r, g.s)
+    else for (const w of r.watch) if (w.at > g.s - 5 && w.at < g.s + 45 && !this.auto) this.say(inUnits(this.ahead(w), this.units), 'watch', `w${w.at}${w.kind}`, 1e6)
     if (this.state === 'riding' && this.ride && (g.line.length - g.s < 9 || (g.line.length - g.s < 40 && dist(this.bike.p, r.pts[r.pts.length - 1]) < 9))) this.finish(true)
   }
   private target: Place | null = null
@@ -501,17 +506,34 @@ export class Game {
     if (this.ride) this.ride.route = this.wish(route, goal)
     return true
   }
+  /** What to watch for in a city read from the map, where there is much of it: one note at a time, each long enough to be read. How to cross a road comes first, and nothing takes its place before the rider is over. */
+  private tell(r: Route, s: number) {
+    if (this.auto) return
+    const now = this.traffic.time, key = (w: Watch) => `w${w.at}${w.kind}`, near = r.watch.filter((w) => w.at > s - 40 && w.at < s + 45 && w.text !== unsaid(this.city.graph)) // that one is said where it is so, at the junction
+    const cross = near.find((w) => w.kind === 'crossing' && w.at > s - 5), next = cross ?? near.find((w) => !this.told.has(key(w)))
+    if (!cross) this.holding = null
+    if (!next || this.told.has(key(next)) || (!cross && now - this.lastTold < READ)) return
+    this.lastTold = now; this.say(inUnits(this.ahead(next), this.units), 'watch', key(next), 1e6); if (cross) this.holding = this.noteId
+  }
+  private lastTold = -Infinity
+  /** The note that stays on screen for as long as it takes, at a red light too. */
+  holding: number | null = null
   private ahead(w: Watch) { return `${w.kind === 'hill' ? '' : 'Ahead: '}${w.text}` }
   private watch(surface: 'road' | 'off') {
     this.hud.surface = surface
-    if (this.auto || !this.on) return
-    const { edge } = this.on, b = this.bike, { stress } = this.hud
-    if (stress && isOpen(stress) && surface === 'road' && !this.store.data.dots) { this.store.data.dots = true; this.store.write(); this.say('Dots mean the map does not say. The speed sign on the street decides how it feels.', 'info', 'dots', 1e6) }
+    if (this.auto) return
+    // Also in the middle of one, far from any street for bikes.
+    const b = this.bike
     const foot = surface === 'off' && b.v > 0.5 ? walkAt(this.city, b.p, 5, (w) => w.kind === 'street' || w.kind === 'square')?.on : null
     if (foot) this.say(`${foot.walk.name ?? 'This'} is a ${foot.kind} for walking. Get off and push.`, 'info', `foot${foot.walk.name}`, 90)
-    else if (surface === 'off' && b.v > 0.5) this.say(`Off the road you walk the bike. ${this.city.settings.sidewalk}`, 'info', 'walk', 90)
+    if (!this.on) return
+    const { edge } = this.on, { stress } = this.hud
+    if (stress && isOpen(stress) && surface === 'road' && !this.store.data.dots) { this.store.data.dots = true; this.store.write(); this.say(`Dots mean the map does not say. ${edge.src.kind === 'path' ? 'What parts you from the cars' : 'The speed sign on the street'} decides how it feels.`, 'info', 'dots', 1e6) }
+    if (!foot && surface === 'off' && b.v > 0.5) this.say(`Off the road you walk the bike. ${this.city.settings.sidewalk}`, 'info', 'walk', 90)
     const wrong = b.v > 1 ? this.city.graph.against(b.p, b.heading, (e) => this.level(e)) : null
-    this.wrongFor = wrong ? this.wrongFor + 0.1 : 0
+    // Where the route says to get off and push, or that it may be right to, the rider is on foot, and nobody on foot rides the wrong way.
+    const pushed = !!wrong && !!this.guide && !!this.route?.steps.some((x) => (x.push || x.walk) && Math.abs(x.at - this.guide!.s) < 15)
+    this.wrongFor = wrong && !pushed ? this.wrongFor + 0.1 : 0
     if (wrong && this.wrongFor > 1.5) this.say(`${wrong.src.name || 'This street'} is one-way, and you are riding against it.`, 'teach', `way${wrong.id}`, 60)
     if (b.legs < 0.05) this.say('Your legs are empty. Ease off and they come back.', 'info', 'legs', 60)
     const list = this.edgeCells.get(edge.id), cell = list?.[Math.min(list.length - 1, Math.floor((this.on.s / edge.line.length) * list.length))]

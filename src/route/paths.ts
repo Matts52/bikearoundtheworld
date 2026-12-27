@@ -73,7 +73,7 @@ export function pathWords(city: City, runs: Ridden[], climb: (from: number, to: 
   for (const s of stretches(runs, (r) => !!bike(r)?.carfree, SOME)) { const steep = climb(s.from, s.to); out.push({ at: s.from, kind: 'bikeway', text: `A painted bikeway on a street closed to cars, says the map. People may be walking in it${steep >= CLIMB ? `. It climbs, about ${2 * Math.round(steep * 50)}% at the steepest` : ''}` }) }
   for (const r of runs) {
     if (!bike(r)?.disputed || r.edge.src.crosses || r.to - r.from <= SOME) continue
-    const text = `Bikeway ${cars(g, r.edge)}. The map does not settle whether paint or more parts you from them${g.bikeMay(r.edge, 1) && g.bikeMay(r.edge, -1) ? '. Bikes come both ways: drivers turning may not look your way' : ''}`
+    const beside = bike(r)!.beside, text = beside?.length && beside.every((b) => b.cls === 'service') ? `Bikeway beside a lane where cars turn and may stop${beside.some((b) => b.along === -r.dir) ? '. Going this way, they come towards you' : beside.some((b) => !b.along) ? '. They may come towards you' : ''}` : `Bikeway ${cars(g, r.edge)}. The map does not settle whether paint or more parts you from them${g.bikeMay(r.edge, 1) && g.bikeMay(r.edge, -1) ? '. Bikes come both ways: drivers turning may not look your way' : ''}`
     if (!heard.has(text)) { heard.add(text); out.push({ at: r.from, kind: 'bikeway', text }) }
   }
   return out

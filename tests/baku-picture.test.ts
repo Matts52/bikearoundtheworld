@@ -9,7 +9,7 @@ import { raise } from '../src/render/buildings.ts'
 import { furniture } from '../src/render/furniture.ts'
 import { Land } from '../src/render/land.ts'
 import { landmarks } from '../src/render/landmarks.ts'
-import { monuments } from '../src/render/monuments.ts'
+import { monuments, sights } from '../src/render/monuments.ts'
 import { isWall, plans, STRETCHES } from '../src/render/walls.ts'
 import { COLOUR, Painter } from '../src/render/paint.ts'
 import { signFor, signText } from '../src/render/things.ts'
@@ -125,4 +125,10 @@ test('the Old City walls stand only where a photo or a strip on the map shows on
 test('the strip the map draws for the north wall is not drawn as a house as well', { skip: baku.skip }, () => {
   const city = baku.load(), { buildings } = baku.everything(), strips = buildings.filter((b) => isWall(city, b.ring)), gone = landmarks(city, buildings).skip
   assert.equal(strips.length, 2); for (const b of strips) assert.ok(gone.has(b.id))
+})
+test('the sights are built in small pieces, so the page can answer in between', { skip: baku.skip }, () => {
+  const city = baku.load(), work = sights(city), whole = monuments(city); let pieces = 1, s = work.next(); while (!s.done) { pieces++; s = work.next() }
+  assert.ok(pieces > 25, `${pieces}`); assert.deepEqual(s.value.meshes.map((m) => [m.name, m.geometry.index!.count]), whole.meshes.map((m) => [m.name, m.geometry.index!.count])); assert.deepEqual(s.value.skip, whole.skip)
+  // The ball round each mesh decides when it is left out of the picture.
+  for (const m of s.value.meshes) { const own = m.geometry.boundingSphere!.clone(); m.geometry.computeBoundingSphere(); assert.ok(own.center.distanceTo(m.geometry.boundingSphere!.center) < 0.01); assert.ok(Math.abs(own.radius - m.geometry.boundingSphere!.radius) < 0.01) }
 })

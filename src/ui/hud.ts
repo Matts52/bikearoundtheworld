@@ -19,9 +19,15 @@ export class HudView {
   constructor(game: Game) {
     this.game = game
     this.mini.width = this.mini.height = 416
-    this.el.append(h('div.blade', {}, this.name, this.stress, this.missing), this.turn, this.signal,
+    const blade = h('div.blade', {}, this.name, this.stress, this.missing)
+    this.el.append(blade, this.turn, this.signal,
       h('div.dials.card', {}, h('div.big', {}, this.speed, this.unit), h('div.grade', {}, this.slope as unknown as Node, this.grade), this.legsRow),
       h('div.mini.card', {}, this.mini), this.behind, this.notes, this.waiting, this.keys)
+    // Two names make these cards taller by a line or three: what lies below them moves down.
+    if (game.names.two) {
+      this.el.classList.add('two')
+      const seen = new ResizeObserver((all) => { for (const { target: t } of all) if (t instanceof HTMLElement && t.offsetHeight) this.el.style.setProperty(t === blade ? '--blade' : '--turn', `${t.offsetTop + t.offsetHeight + 8}px`) }); seen.observe(blade); seen.observe(this.turn)
+    }
   }
   /** The first ride shows the keys; they go once the rider is moving. */
   hint(on: boolean) {
@@ -44,7 +50,9 @@ export class HudView {
     const next = d.offRoute ? { text: 'Off your line. A new one is coming', turn: 'on', metres: -1, street: '' } : d.next
     this.once('turn', next ? `${how}${next.text}${next.metres < 0 ? '' : metres(next.metres, u)}` : '', () => {
       this.turn.hidden = !next
-      if (next) this.turn.replaceChildren(icon(TURNS[next.turn] ?? TURNS.on) as unknown as Node, h('div', {}, next.metres < 0 ? null : h('div.far', {}, metres(next.metres, u)), h('div', {}, ...spoken(names.pieces(next.text))), names.under(next.street) ? h('div.second', {}, names.under(next.street)) : null, d.left && !d.offRoute ? h('div.small', {}, `${metres(d.left.metres, u)}, about ${minutes(d.left.seconds)} to go`) : null))
+      // What to do first, large. What to look out for there, small below it: a city with traffic rules of its own has much to say.
+      const cut = next && this.game.city.settings.law ? next.text.indexOf('. ') : -1, first = next && cut > 0 ? next.text.slice(0, cut) : next?.text ?? '', rest = next && cut > 0 ? next.text.slice(cut + 2) : ''
+      if (next) this.turn.replaceChildren(icon(TURNS[next.turn] ?? TURNS.on) as unknown as Node, h('div', {}, next.metres < 0 ? null : h('div.far', {}, metres(next.metres, u)), h('div', {}, ...spoken(names.pieces(first))), rest ? h('div.small.rest', {}, ...spoken(names.pieces(rest))) : null, names.under(next.street) ? h('div.second', {}, names.under(next.street)) : null, d.left && !d.offRoute ? h('div.small', {}, `${metres(d.left.metres, u)}, about ${minutes(d.left.seconds)} to go`) : null))
     })
     const sign = d.signal ? d.signal.light : d.stopSign !== null ? 'stop' : d.giveWay ?? '', foot = d.onFoot !== null
     this.once('signal', `${sign}${foot}`, () => { this.signal.hidden = !sign && !foot; this.signal.className = `signal card ${sign === 'stop' ? 'red' : sign === 'yield' || sign === 'unsure' ? 'yellow' : sign || 'foot'}`; this.signal.replaceChildren(sign ? h('i') : '', [sign ? { red: 'Red light', yellow: 'Yellow light', green: 'Green light', stop: 'Stop sign', yield: 'Yield sign', unsure: 'Not known who must stop' }[sign] : null, foot ? 'People ahead' : null].filter(Boolean).join('. ')) })
@@ -52,7 +60,7 @@ export class HudView {
     this.once('behind', back, () => { this.behind.hidden = !back; this.behind.textContent = back })
     this.once('waiting', String(d.waiting), () => { this.waiting.hidden = !d.waiting; this.waiting.textContent = 'Ready when you are. Pedal to go on.' })
     for (const n of this.game.notes) if (!this.shown.has(n.id)) this.shown.set(n.id, now + 3200 + n.text.length * 55)
-    const live = this.game.notes.filter((n) => (this.shown.get(n.id) ?? 0) > now || (d.waiting && n.kind === 'teach'))
+    const live = this.game.notes.filter((n) => (this.shown.get(n.id) ?? 0) > now || (d.waiting && n.kind === 'teach') || n.id === this.game.holding)
     this.once('notes', live.map((n) => n.id).join() + how, () => this.notes.replaceChildren(...live.map((n) => h(`div.note.card.${n.kind}` as 'div', {}, ...spoken(names.pieces(n.text, true))))))
     if (!this.keys.hidden && this.game.ride && this.game.ride.metres > 90) this.hint(false)
     if (this.tick++ % 4 === 0) {

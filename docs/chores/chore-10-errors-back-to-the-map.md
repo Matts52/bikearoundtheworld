@@ -24,6 +24,8 @@ Nothing here is sent. In the pack: the four one-way ways carry `turned: 2019` an
 | Qoşa Qala, the double gate of the Old City, node 4827120023 | No gate and no barrier | A boom barrier in each of the two arches and bollards, photos of 2025-04-24 and 2026-09-03 | Who may pass is unknown, bikes too |
 | Səməd Vurğun Street, ways 439575238, 1574938348, 493137435 | One way | A drive of 2019 went the other way. For 493137435 a road alongside fits as well | The map's records are of April to November 2026: the street may have been turned round since. Look at a newer photo |
 | Mehdi Hüseyn Street, way 399167862 | One way | The same, 2019, and the opposite road runs alongside | Probably the position slipped |
+| Azneft roundabout, ways 167173312, 514757731, 514757734, 926192526, 1548441915, 1548441916 | No lane count | Counted roads of three lanes lead in and out. A drive of 2019 shows give-way marks across the lanes; how many lanes was not noted. The pack draws three, inferred and marked as not known | A photo of the ring |
+| İstiqlaliyyət Street from Niyazi to Lermontov Street, ways 150675703 and 804908894, 260 m | No lane count, class `secondary`; the next piece is `primary` with four | Nothing: no photo seen. The pack assumes one lane each way | A photo |
 | Bülbül Avenue, seven more streets and some pieces without a name, 3.2 km | A painted lane on the street, and a cycleway beside it | One bikeway each, probably; no photo shows which | A photo of each |
 
 ## Done when

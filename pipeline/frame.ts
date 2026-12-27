@@ -46,6 +46,8 @@ export interface Records {
   turned?: ReadonlyMap<number, number>
   /** Nodes of the map where a way is cut and stays cut, because what we say of it changes there. */
   cuts?: ReadonlySet<number>
+  /** Lanes INFERRED for ways nobody counted. They are drawn and driven on, and stay marked as not known. */
+  lanes?: ReadonlyMap<number, number>
   /** The sea inside a mapped shore, in rings, and how high it stands where a source says. */
   sea?: { rings: Vec[][]; level?: PackInfo['sea'] }
   /** Other names, by the map's own name. Those of no street or way on foot here are left out. */

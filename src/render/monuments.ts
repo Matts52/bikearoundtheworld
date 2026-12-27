@@ -81,13 +81,18 @@ const middle = (ring: Vec[]): Vec => [ring.reduce((t, p) => t + p[0], 0) / ring.
 /** The models we have, by the map's own record. A tower without one is drawn in its tile like any building. */
 const FLAMES = ['w253081850', 'w253082095', 'w253081914'], MAIDEN = 'w299418016'
 /** `skip` are the buildings they take the place of. */
-export function monuments(city: City): { meshes: THREE.Mesh[]; skip: Set<number> } {
+export interface Sights { meshes: THREE.Mesh[]; skip: Set<number> }
+/** Builds them a piece at a time, so the caller can let the page breathe in between. */
+export function* sights(city: City): Generator<void, Sights> {
   const marks = city.streets.landmarks ?? [], flames = marks.filter((l) => FLAMES.includes(l.id)), hub = middle(flames.map((l) => middle(l.pts))), meshes: THREE.Mesh[] = [], skip = new Set<number>()
   for (const l of marks) {
     const mesh = FLAMES.includes(l.id) ? flame(l, city, hub) : l.id === MAIDEN ? maiden(l, city) : null
     if (!mesh) continue
     meshes.push(mesh); if (l.building !== undefined) skip.add(l.building)
+    yield
   }
-  meshes.push(...walls(city))
+  meshes.push(...(yield* walls(city)))
   return { meshes, skip }
 }
+/** All of them at once. */
+export function monuments(city: City): Sights { const work = sights(city); for (;;) { const s = work.next(); if (s.done) return s.value } }

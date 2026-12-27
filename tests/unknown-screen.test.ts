@@ -1,7 +1,7 @@
 // What the player sees and hears of what nobody knows: dots, "about", "not known", names in two languages and streets for walking (docs/design/baku-unknown-and-estimated.md, "Tests").
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { Game } from '../src/app/game.ts'
+import { Game, inUnits } from '../src/app/game.ts'
 import { Names } from '../src/app/names.ts'
 import { DEFAULTS, Store } from '../src/app/save.ts'
 import { goesRound, walkingOf } from '../src/app/walking.ts'
@@ -11,7 +11,7 @@ import { MODES, type Route, Router } from '../src/route/router.ts'
 import { isOpen } from '../src/route/stress.ts'
 import type { City } from '../src/world/city.ts'
 import type { GradeKnown } from '../src/world/evidence.ts'
-import type { Dir } from '../src/world/graph.ts'
+import type { Dir, Edge } from '../src/world/graph.ts'
 import * as home from './load.ts'
 import { pack, saskatoon } from './load.ts'
 import { made, type Street } from './made-city.ts'
@@ -32,7 +32,7 @@ class El {
   getBoundingClientRect() { return { left: 0, right: 300, top: 0, bottom: 0, width: 300, height: 0 } }
 }
 Object.assign(globalThis, { document: { createElement: (t: string) => new El(t), createElementNS: (_: string, t: string) => new El(t), activeElement: null }, addEventListener() {}, window: { addEventListener() {} }, devicePixelRatio: 1 })
-const { Scout, partly } = await import('../src/ui/scout.ts'), { badge, levelName, levels, unchecked, unknowns } = await import('../src/ui/facts.ts'), { drawMap, OPEN } = await import('../src/ui/map.ts'), { blockGrade, climbed, slope, Steady, steepest } = await import('../src/ui/grade.ts'), { home: title } = await import('../src/ui/home.ts'), { settingsPanel } = await import('../src/ui/settings.ts').then((m) => ({ settingsPanel: (m as Record<string, unknown>).settings as (s: unknown) => void }))
+const { Scout, partly } = await import('../src/ui/scout.ts'), { badge, credit, levelName, levels, notices, unchecked, unknowns } = await import('../src/ui/facts.ts'), { drawMap, OPEN } = await import('../src/ui/map.ts'), { blockGrade, climbed, slope, Steady, steepest } = await import('../src/ui/grade.ts'), { toldAtEnd } = await import('../src/ui/ride.ts'), { home: title } = await import('../src/ui/home.ts'), { settingsPanel } = await import('../src/ui/settings.ts').then((m) => ({ settingsPanel: (m as Record<string, unknown>).settings as (s: unknown) => void }))
 const say = (e: unknown) => (e as El).words()
 
 const box = (was: Record<string, string> = {}) => ({ getItem: (k: string) => was[k] ?? null, setItem: (k: string, v: string) => { was[k] = v } }) as unknown as Storage
@@ -141,4 +141,44 @@ test('a city nobody could check says so on the title and beside how we know, and
   const g = open(baku), s = new Scout(g) as unknown as { pick(p: Vec, x: number, y: number): void; about: El }, e = g.city.graph.edges.find((x) => x.src.bikeOk && x.line.length > 60)!; s.pick(e.line.place(30).p, 0, 0)
   const how = s.about.all().find((b) => b.tag === 'button' && b.words() === 'How do we know?')!; (how.onclick as (e: unknown) => void)({ target: { remove() {} } }); assert.ok(say(s.about).includes(words))
   for (const c of [home as unknown as typeof baku, saskatoon]) { assert.equal(unchecked(c.load()), null); assert.equal(page(open(c)).one('unchecked'), undefined) }
+})
+test('the words a height licence asks for are shown in full, as the pack has them, and only where a pack has some', { skip: baku.skip || home.skip || saskatoon.skip }, () => {
+  const g = open(baku), { name, notice } = g.city.info.sources.ground; assert.ok(notice && notice.length > 100, 'the pack carries a notice')
+  const line = credit(g) as unknown as El, more = line.all().find((e) => e.tag === 'details')!, short = new El('div'); short.append(...line.kids.filter((k) => k !== more)); assert.ok(short.words().includes(name)); assert.ok(!short.words().includes(notice), 'the corner line stays short')
+  assert.equal(more.one('notice')!.kids.join(''), notice, 'word for word'); assert.ok(more.children.some((c) => c.tag === 'summary'), 'opened by keys too')
+  const s = new Scout(g) as unknown as { pick(p: Vec, x: number, y: number): void; about: El }, e = g.city.graph.edges.find((x) => x.src.bikeOk && x.line.length > 60)!; s.pick(e.line.place(30).p, 0, 0); assert.equal(s.about.one('notice'), undefined)
+  const how = s.about.all().find((b) => b.tag === 'button' && b.words() === 'How do we know?')!; (how.onclick as (e: unknown) => void)({ target: { remove() {} } }); assert.equal(s.about.one('notice')!.kids.join(''), notice)
+  for (const c of [home as unknown as typeof baku, saskatoon]) { const other = credit(open(c)) as unknown as El; assert.ok(!other.all().some((e) => e.tag === 'details')); assert.equal(notices(c.load()).length, 0) }
+})
+test('lengths inside a note follow the player\'s units', () => {
+  const said = 'The law says to use it. Get off and push 126 m'; assert.equal(inUnits(said, 'km/h'), said); assert.equal(inUnits(said, 'mph'), 'The law says to use it. Get off and push 410 ft'); assert.equal(inUnits('Easy at 30 km/h', 'mph'), 'Easy at 30 km/h')
+})
+test('rolling onto a street for walking: get off and push, without blame', { skip: baku.skip }, async () => {
+  const g = open(baku), walk = walkingOf(g.city)!.all.filter((w) => w.kind === 'street' && w.walk.name === 'Nizami küçəsi').sort((a, b) => b.line.length - a.line.length)[0], e = g.city.graph.edges.find((x) => x.src.bikeOk && x.line.length > 60)!
+  await g.begin(g.router.find([e.line.place(5).p, e.line.place(50).p], 'calm')!, 'x'); g.route = null
+  const at = walk.line.place(walk.line.length / 2); Object.assign(g.bike, { p: [...at.p], heading: at.heading, v: 3, z: NaN })
+  for (let i = 0; i < 60; i++) (g as unknown as { step(i: unknown): void }).step({ pedal: 1, brake: 0, steer: 0, push: false })
+  const said = g.notes.find((n) => /street for walking/.test(n.text)); assert.equal(said?.text, 'Nizami küçəsi is a street for walking. Get off and push.', g.notes.map((n) => n.text).join(' / ')); assert.equal(said!.kind, 'info'); assert.deepEqual(g.ride?.notes ?? [], [])
+})
+test('a bikeway nobody can score is dots too, and the first note about dots does not send its rider to a speed sign', { skip: baku.skip }, async () => {
+  const g = open(baku), way = (x: Edge) => g.router.find([x.line.place(5).p, x.line.place(x.line.length - 5).p], 'shortest'), paths = g.city.graph.edges.filter((x) => x.src.kind === 'path' && x.src.bikeOk && !x.inner && x.line.length > 120 && ([1, -1] as Dir[]).every((d) => g.city.graph.bikeMay(x, d) && isOpen(g.router.stressOf(x, d))))
+  const r = paths.map(way).find((x) => x && x.length < 400 && x.missing.open > 100)!; assert.ok(r, `one of ${paths.length} can be ridden`); assert.ok(r.missing.open > 100, `${r.missing.open} m open`); assert.match(say((new Scout(g) as unknown as { option(m: string, r: Route): El }).option('shortest', r)), /m not known, and could be Busy/)
+  await g.begin(r, 'x'); const seen: string[] = []; for (let i = 0; i < 60 * 10; i++) { (g as unknown as { step(i: unknown): void }).step({ pedal: 1, brake: 0, steer: 0, push: false }); for (const n of g.notes) if (!seen.includes(n.text)) seen.push(n.text) }
+  assert.ok(seen.includes('Dots mean the map does not say. What parts you from the cars decides how it feels.'), seen.join(' / ')); assert.ok((g.ride!.open ?? 0) > 10)
+})
+test('on Baku\'s own ride the note about crossing at the lights stays until the rider is over, and every note gets its time', { skip: baku.skip }, async () => {
+  const g = open(baku), r = g.plan(g.city.settings.ride.stops.map((p) => g.local(p)), 'calm')!, cross = r.watch.find((w) => w.kind === 'crossing' && /at the lights/.test(w.text))!; assert.ok(cross, 'the ride crosses a road at a signal')
+  await g.begin(r, 'x'); const seen = new Map<string, [number, number]>(), inside = g as unknown as { tell(r: Route, s: number): void; traffic: { time: number } }
+  // Along the line at 26 km/h, ten times a second.
+  for (let s = 0; s < r.length; s += 0.72) { inside.traffic.time += 0.1; inside.tell(r, s); const n = g.notes.find((x) => x.kind === 'watch'); if (n) seen.set(n.text, [seen.get(n.text)?.[0] ?? s, s])
+    if (s > cross.at - 40 && s < cross.at) assert.equal(g.notes.find((x) => x.id === g.holding)?.text, `Ahead: ${cross.text}`, 'held on screen, however long the light is red')
+  }
+  assert.equal(g.holding, null, 'and let go')
+  const [from, to] = seen.get(`Ahead: ${cross.text}`)!; assert.ok(from <= cross.at - 40 && to >= cross.at, `shown from ${from.toFixed(0)} to ${to.toFixed(0)} m, crossing at ${cross.at.toFixed(0)}`)
+  for (const w of r.watch) if (!/does not say who must stop/.test(w.text)) assert.ok([...seen.keys()].some((t) => t.endsWith(w.text)), `never said: ${w.text}`)
+})
+test('the city\'s words on arrival come after its own ride and after no other', () => {
+  const stops: Vec[] = [[0, 0], [900, 0]], city = { settings: { ride: { arrive: 'Get off and push.', name: 'The sea', stops } } } as unknown as City, end = (name: string, done: boolean, last: Vec) => toldAtEnd({ city, ride: { name, done } as Game['ride'], planned: { stops: [[0, 0], last] } as Route, local: (p) => p as Vec })
+  assert.equal(end('The sea', true, [905, 0]), 'Get off and push.'); assert.equal(end('The sea', false, [900, 0]), null, 'not finished'); assert.equal(end('Wander', true, [900, 0]), null); assert.equal(end('The sea', true, [300, 0]), null, 'changed on the way')
+  assert.equal(toldAtEnd({ city: { settings: { ride: { name: 'The Wiggle', stops } } } as unknown as City, ride: { name: 'The Wiggle', done: true } as Game['ride'], planned: { stops } as Route, local: (p) => p as Vec }), null)
 })

@@ -41,6 +41,9 @@ All new fields are optional, and **the version stays 7**. A version bump would c
 | `edges[].shared` | `streets.json` | The map does not say that people on foot share the path |
 | `edges[].crosses` | `streets.json` | The map does not say that this piece of path crosses a road |
 | `bike[].f/b.unsaid`, `.carfree` | `city.json` | Nothing special about what parts a path from the cars |
+| `bike[].f/b.beside` | `city.json` | What runs beside a disputed cycleway is not known: it scores Busy |
+| `edges[].roundabout` | `streets.json` | The map does not say that it is part of a roundabout |
+| `edges[].walled` | `streets.json` | Outside the outline of a walled old town, or the city has none |
 | `edges[].turned` | `streets.json` | No recorded drive speaks against the one-way direction |
 | `edges[].bikeTogether` | `streets.json` | Bikeways of a one-way street lie one on each side |
 | `grades` | `city.json` | Measured where the ground is a survey, else not known |

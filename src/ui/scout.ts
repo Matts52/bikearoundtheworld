@@ -1,5 +1,5 @@
 // The scout map: look at the city by stress, choose two places, compare three ways, ride one.
-import type { Game } from '../app/game.ts'
+import { type Game, inUnits } from '../app/game.ts'
 import { madeIn, mark, type SavedRoute } from '../app/save.ts'
 import { goesRound, type OnFoot, pathBeside, walkAt } from '../app/walking.ts'
 import type { Vec } from '../geo/coords.ts'
@@ -12,7 +12,7 @@ import type { Dir, Edge } from '../world/graph.ts'
 import { type Place, plain } from '../world/places.ts'
 import { dist, inside } from '../geo/polyline.ts'
 import { h, metres, minutes, rise, spoken, written } from './dom.ts'
-import { badge, credit, factTable, levelName, levels, mapDate, openPart, roundWords, titled, unchecked, unknowns, WAYS } from './facts.ts'
+import { badge, credit, factTable, levelName, levels, mapDate, notices, openPart, roundWords, titled, unchecked, unknowns, WAYS } from './facts.ts'
 import { blockGrade, climbed, estimated, steepest, unknownGrade, vague } from './grade.ts'
 import { routeList } from './library.ts'
 import { type Camera, drawMap, LINE, type Mark, type Seen, strokeOpen } from './map.ts'
@@ -221,7 +221,7 @@ export class Scout {
       gaps(g) && e.src.kind === 'path' && e.src.cls === 'cycleway' ? h('div.small', {}, this.pathWords(e, p)) : null,
       h('div.small', {}, `${blockGrade((b - a) / Math.max(1, e.line.length), gradeKnown(this.game.city, e.id))}${this.game.router.hasTracks(e) ? '. Streetcar tracks' : ''}`),
       this.choices(snap.p),
-      h('div.row', {}, h('button', { onclick: () => this.onDrop(snap.p) }, 'Wander from here'), h('button.plain', { onclick: (ev: Event) => { (ev.target as HTMLElement).remove(); detail.append(...[unchecked(this.game.city), factTable(this.game, e, dirs[0] ?? 1)].filter((c) => c !== null)); this.put(x, y) } }, 'How do we know?')), detail].filter((c) => c !== null))
+      h('div.row', {}, h('button', { onclick: () => this.onDrop(snap.p) }, 'Wander from here'), h('button.plain', { onclick: (ev: Event) => { (ev.target as HTMLElement).remove(); detail.append(...[unchecked(this.game.city), factTable(this.game, e, dirs[0] ?? 1), ...notices(this.game.city)].filter((c) => c !== null)); this.put(x, y) } }, 'How do we know?')), detail].filter((c) => c !== null))
     this.about.hidden = false; this.put(x, y)
   }
   /** What the map says of a bike path, in a city read from the map alone. Sharing it with people on foot is said only where the map does. */
@@ -271,7 +271,7 @@ export class Scout {
     const { names } = this.game, map = gaps(this.game.city.graph), round = goesRound(this.game.city, r).map((x) => roundWords(x, this.game.units)), n = r.watch.length + round.length, w = r.worst
     if (!n && !w && !r.atLeast) return null
     return h('details.why', { open: this.more, ontoggle: (e: Event) => { this.more = (e.target as HTMLDetailsElement).open } }, h('summary', { 'data-k': 'why' }, n ? `${n} thing${n > 1 ? 's' : ''} to watch for, and why` : 'Why this score'),
-      w ? h('p.small', {}, ...spoken(names.pieces(`${w.where} is the hardest ${map ? 'known ' : ''}part. ${w.reason}.`))) : null, n ? h('ul', {}, ...[...r.watch.map((x) => x.text), ...round].map((x) => h('li.small', {}, ...spoken(names.pieces(x, true))))) : null)
+      w ? h('p.small', {}, ...spoken(names.pieces(`${w.where} is the hardest ${map ? 'known ' : ''}part. ${w.reason}.`))) : null, n ? h('ul', {}, ...[...r.watch.map((x) => inUnits(x.text, this.game.units)), ...round].map((x) => h('li.small', {}, ...spoken(names.pieces(x, true))))) : null)
   }
   private name(r: Route) {
     const a = (this.from && !this.imported && this.called.get(this.from)?.name) || r.steps[0].street, b = (this.to && !this.imported && this.called.get(this.to)?.name) || r.steps.filter((s) => s.street).at(-1)!.street

@@ -152,16 +152,19 @@ export function isWall(city: City, ring: Vec[]): boolean {
   let area = 0, round = 0; ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]; area += p[0] * q[1] - q[0] * p[1]; round += dist(p, q) })
   return Math.abs(area) / round < 2.5 && ring.every((p) => lines.some((l) => new Line(l.pts).nearest(p).d < 3.5))
 }
-/** One mesh for each side of the Old City, or none in a city whose pack has no such outline. */
-export function walls(city: City): THREE.Mesh[] {
+/** One mesh for each side of the Old City, or none in a city whose pack has no such outline. Stops for breath after each stretch. */
+export function* walls(city: City): Generator<void, THREE.Mesh[]> {
   const sides = new Map<string, Shell>()
   for (const { path, towers, stretch, out } of plans(city)) {
     let s = sides.get(stretch.group); if (!s) sides.set(stretch.group, (s = new Shell()))
     const chance = rng(hash(stretch.line + stretch.from)), open = towers.find((t) => near(t.mid, OPEN))
     if (open) { const i = path.findIndex((p) => dist(p, open.a) < 0.1); curtain(s, city, path.slice(0, i + 1), out, false, chance); curtain(s, city, bow(open, 9), out, false, chance, 1.4) } else curtain(s, city, path, out, !!stretch.plain, chance)
+    yield
     for (const t of towers) if (t !== open) tower(s, city, t, !!stretch.plain, chance)
+    yield
   }
   if (sides.has('west')) broad(sides.get('west')!, city, rng(7))
   if (sides.has('north') && city.streets.landmarks!.some((l) => l.id === GATE.id)) gate(sides.get('north')!, city, rng(8))
-  return [...sides].map(([side, s]) => s.mesh(`Old City wall, ${side}`))
+  const out: THREE.Mesh[] = []; for (const [side, s] of sides) { yield; out.push(s.mesh(`Old City wall, ${side}`)) }
+  return out
 }

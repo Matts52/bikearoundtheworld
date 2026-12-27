@@ -43,3 +43,8 @@ test('a bikeway the map does not settle names the cars beside it, their lanes an
   assert.match(go(road({ pts: [[300, -10], [0, -10]] }))[0], /^Bikeway on the right of three lanes of cars\./); assert.match(go(road({ oneway: false, fwd: 1, back: 1 }))[0], /^Bikeway beside two lanes of cars\./); assert.match(go(road({ lanesKnown: false }))[0], /^Bikeway on the left of the cars\./)
   assert.doesNotMatch(go(road(), { oneway: true, back: 0 })[0], /both ways/); assert.equal(said([path([[0, 0], [150, 0]]), path([[150, 0], [300, 0]]), road()], [5, 0], [295, 0], { bike: { disputed: true } }).length, 1, 'once for both pieces')
 })
+test('beside a service way, which is mostly not in the pack, cars turn, may stop, and come towards a rider who goes against them', () => {
+  const beside = (cls: string[], along?: 1 | -1, back = false) => said([path([[0, 0], [300, 0]])], [back ? 295 : 5, 0], [back ? 5 : 295, 0], { bike: { disputed: true, beside: cls.map((c) => ({ cls: c, mph: null, lanes: null, ...(along ? { along } : {}) })) } }), line = 'Bikeway beside a lane where cars turn and may stop'
+  assert.deepEqual(beside(['service', 'service'], 1), [line]); assert.deepEqual(beside(['service', 'service'], 1, true), [`${line}. Going this way, they come towards you`]); assert.deepEqual(beside(['service'], -1), [`${line}. Going this way, they come towards you`]); assert.deepEqual(beside(['service']), [`${line}. They may come towards you`])
+  assert.match(beside(['service', 'primary'])[0], /^Bikeway beside the cars\. The map does not settle/); assert.match(beside([])[0], /^Bikeway beside the cars\. The map does not settle/)
+})

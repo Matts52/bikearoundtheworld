@@ -58,6 +58,10 @@ export interface PackEdge {
   crosses?: true
   /** One-way by the map, but a recorded drive of this year seems to have gone the other way: the street may have been turned round, or the positions may be off. */
   turned?: number
+  /** Part of a roundabout (junction=roundabout or circular). Absent: the map does not say. */
+  roundabout?: true
+  /** Half or more of it lies inside the outline of a walled old town. Absent: outside, or the city has none. */
+  walled?: true
   /** The lane next to the bikeway's side is only for turning that way at the end of the street, a to b and b to a: turning cars cross or share the bikeway. */
   crossF: boolean; crossB: boolean
 }
@@ -96,7 +100,9 @@ export interface PackStreets {
   places: Place[]
 }
 /** `disputed`: the records contradict each other. With `unsaid` nothing contradicts: the map draws a path beside the cars and does not say what parts the two. `carfree`: painted on a street the map closes to cars, so there is nobody to part it from. */
-export interface PackBike { type: Bikeway; parkingBarrier: boolean; barrier: string; year: number; disputed: boolean; unsaid?: true; carfree?: true; date: string }
+export interface PackBike { type: Bikeway; parkingBarrier: boolean; barrier: string; year: number; disputed: boolean; unsaid?: true; carfree?: true; beside?: BesideRoad[]; date: string }
+/** A street along a cycleway whose kind is disputed, service ways included. `cls`: the map's highway value. `mph`: its limit on the map. `lanes`: lanes for cars one way, in the busier direction, as counted on the map. Null: the map has none, and nothing is assumed here. `along`: a one-way street whose cars run the way the points of the piece run (1) or against them (-1). Absent: both ways. */
+export interface BesideRoad { cls: string; mph: number | null; lanes: number | null; along?: 1 | -1 }
 /** From the city's open data and joined to streets by edge number. */
 export interface PackCity {
   bike: Record<number, { f: PackBike | null; b: PackBike | null }>

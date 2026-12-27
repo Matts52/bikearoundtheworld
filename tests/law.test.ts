@@ -7,7 +7,7 @@ import { type Mode, MODES, Router } from '../src/route/router.ts'
 import { chances, crossingStress, streetStress, stressName, unstated } from '../src/route/stress.ts'
 import { CITIES, type CityLaw, type LawRule } from '../src/world/cities.ts'
 import { evidence } from '../src/world/evidence.ts'
-import type { PackEdge } from '../src/world/pack.ts'
+import type { PackBike, PackEdge } from '../src/world/pack.ts'
 import { rng } from '../src/geo/random.ts'
 import { pack } from './load.ts'
 import { made, type Street } from './made-city.ts'
@@ -30,7 +30,7 @@ test('a left turn off two lanes is pushed over, in every mode, and never forbidd
 test('lanes nobody counted: two on main roads and one-way streets, one on small two-way streets; bus lanes count', () => {
   const n = (more: Partial<PackEdge>, dir: 1 | -1 = 1) => lanesYourWay(made([{ pts: [[0, 0], [100, 0]], lanesKnown: false, ...more }]).graph.edges[0], dir).lanes
   assert.deepEqual([n({ cls: 'primary' }), n({ cls: 'primary' }, -1), n({ oneway: true }), n({}), n({}, -1)], [2, 2, 2, 1, 1]); assert.equal(n({ oneway: true, bikeBack: true }, -1), 0, 'no lane runs against the cars'); assert.equal(n({ lanesKnown: true, busF: 1 }), 2); assert.equal(n({ kind: 'path' }), 0); assert.equal(n({ lanesKnown: true, oneway: true }), 1)
-  const r = ride(corner({ fwd: 1, back: 1, cls: 'primary', lanesKnown: false }), [-150, 0], [0, 150], 'calm', 'pushLeft')!; assert.equal(r.steps.find((s) => s.push)!.push, 'maybe'); assert.match(words(r), /This street may have two lanes your way: get off and push/); assert.doesNotMatch(words(r), /The law bans/)
+  const r = ride(corner({ fwd: 1, back: 1, cls: 'primary', lanesKnown: false }), [-150, 0], [0, 150], 'calm', 'pushLeft')!; assert.equal(r.steps.find((s) => s.push)!.push, 'maybe'); assert.match(words(r), /The map does not count the lanes here\. A main road probably has two your way, and then the law bans this left from the saddle/); assert.doesNotMatch(words(r), /The law bans/)
 })
 test('turning back is pushed too, and a bend or a roundabout is no turn', () => {
   const back = new Router(made(corner(), { law: law('pushLeft') })).find([[-150, 0], [-60, 0], [-150, 0]], 'shortest')!, step = back.steps.find((s) => s.push)!; assert.equal(step.text, 'Get off and push across, then back along Main'); assert.match(words(back), /The law bans this U-turn from the saddle/); assert.doesNotMatch(words(back), /Look for traffic from every side/)
@@ -61,15 +61,15 @@ const cut = (far: number, length = 300): Street[] => [{ pts: [[-300, 0], [0, 0]]
 const over = (list: Street[], mode: Mode, crossings: Vec[] = [], to: Vec = [500, 0]) => { const c = made(list, { law: law('useBikeway') }); c.data.crosswalks = crossings; return new Router(c).find([[-250, 0], to], mode)! }
 test('a cycleway on the right, or at a mapped crossing, is joined by pushing over, and left the same way', () => {
   for (const mode of MODES) {
-    const free = new Router(made(cut(-12))).find([[-250, 0], [500, 0]], mode)!, r = over(cut(-12), mode), steps = r.steps.filter((s) => s.push); assert.deepEqual(steps.map((s) => [s.text, s.turn]), [['Get off and push across to the bikeway', 'right'], ['Get off and push across to the street', 'left']], mode); assert.ok(on(r, 'Track') && !on(r, 'Road'))
+    const free = new Router(made(cut(-12))).find([[-250, 0], [500, 0]], mode)!, r = over(cut(-12), mode), steps = r.steps.filter((s) => s.push); assert.deepEqual(steps.map((s) => [s.text, s.turn]), [], mode); assert.deepEqual(r.steps.filter((s) => s.walk).map((s) => [s.text, s.turn]), [['Move right onto the bikeway. The map shows no way onto it here: get off if there is a kerb', 'right'], ['Leave the bikeway for the street. Give way to traffic, and get off if there is a kerb', 'left']], mode); assert.ok(on(r, 'Track') && !on(r, 'Road'))
     assert.ok(Math.abs(r.length - free.length) < 30, 'the metres pushed are in the line'); assert.ok(r.seconds > free.seconds + 2 * (PUSH + 12 / WALK) - 5 && r.seconds < free.seconds + 2 * (PUSH + 12 / WALK) + 10, `${r.seconds - free.seconds} s more`)
-    const left = over(cut(12), mode); assert.ok(on(left, 'Road'), 'on the left, a lane would have to be crossed'); const marked = over(cut(12), mode, [[0, 5], [300, 5]]); assert.ok(on(marked, 'Track')); assert.deepEqual(marked.steps.filter((s) => s.push).map((s) => s.turn), ['left', 'right'])
+    const left = over(cut(12), mode); assert.ok(on(left, 'Road'), 'on the left, a lane would have to be crossed'); const marked = over(cut(12), mode, [[0, 5], [300, 5]]); assert.ok(on(marked, 'Track')); assert.deepEqual(marked.steps.filter((s) => s.push).map((s) => [s.text, s.turn]), [['Get off and push across to the bikeway', 'left'], ['Get off and push across to the street', 'right']]); assert.ok(!marked.steps.some((s) => s.walk))
   }
   assert.ok(on(over(cut(12), 'calm', [[-20.5, 4], [320.5, 4]]), 'Road'), 'a crossing further than 20 m from the street does not count'); assert.ok(!ride(cut(-12), [-250, 0], [500, 0], 'calm')!.steps.some((s) => s.push), 'without the law nobody pushes')
   const c = made(cut(-12), { law: law('useBikeway') }), r = new Router(c) as unknown as { snap(p: Vec): unknown; leg(...a: unknown[]): { edge: number }[] }, way = (use: string) => r.leg(r.snap([-250, 0]), r.snap([500, 0]), 1, 4, undefined, use).map((u) => c.graph.edges[u.edge].src.name); assert.ok(way('join').includes('Track')); assert.ok(!way('off').includes('Track'), 'the way without the rule, which the cap is measured by, pushes nowhere')
 })
 test('a few metres of a side street, one-way against the rider, are pushed to reach the bikeway', () => {
-  const list: Street[] = [...cut(-12), { pts: [[0, -12], [0, 0]], name: 'Side', oneway: true }, { pts: [[0, -200], [0, -12]], name: 'Side', oneway: true }]; for (const mode of MODES) { const r = over(list, mode); assert.ok(on(r, 'Track'), mode); assert.ok(r.steps.some((s) => s.text === 'Get off and push across to the bikeway')) }
+  const list: Street[] = [...cut(-12), { pts: [[0, -12], [0, 0]], name: 'Side', oneway: true }, { pts: [[0, -200], [0, -12]], name: 'Side', oneway: true }]; for (const mode of MODES) { const r = over(list, mode); assert.ok(on(r, 'Track'), mode); assert.ok(r.steps.some((s) => s.walk && !s.push && s.text.startsWith('Move right onto the bikeway'))) }
 })
 test('what is left beside a bikeway is pushed where it is short, and told where it is long, with the side it lies on', () => {
   const said = (r: ReturnType<typeof over>) => r.watch.filter((w) => w.kind === 'law').map((w) => w.text), short = over(cut(12, 120), 'calm', [], [350, 0]), quick = new Router(made(cut(12, 120))).find([[-250, 0], [350, 0]], 'calm')!
@@ -135,6 +135,30 @@ test('a cycleway the map also calls a painted lane is Busy until someone looks',
   assert.deepEqual(new Router(c).find([[5, 0], [95, 0]], 'calm')!.watch.map((w) => w.kind).filter((k) => k !== 'stress' && k !== 'bikeway'), [], 'no doors, no lane on a street')
   c.graph.edges[0].bikeF!.unsaid = true; const quiet = streetStress(c.graph, c.graph.edges[0], 1); assert.equal(stressName(quiet), 'Not known: Calm to Busy'); assert.deepEqual(chances(c.graph, c.graph.edges[0], 1), [[3, 1]], 'no route seeks it on a guess'); assert.match(quiet.reason, /does not say what parts the two/); assert.match(evidence(c, c.graph.edges[0], 1)[0].value, /does not say what parts the two/)
   const sure = path(false); assert.equal(streetStress(sure.graph, sure.graph.edges[0], 1).level, 1); assert.equal(evidence(sure, sure.graph.edges[0], 1)[0].value, 'Path or cycle track')
+})
+test('a doubtful bikeway is scored as a painted lane on the street beside it', () => {
+  type Beside = NonNullable<PackBike['beside']>
+  const at = (beside: Beside, unsaid = false) => { const c = made([{ pts: [[0, 0], [100, 0]], kind: 'path', cls: 'cycleway', bike: ['lane', null] }, { pts: [[0, 500], [500, 500]], kmh: 30 }, { pts: [[0, 600], [100, 600]], kmh: 60 }]), b = c.graph.edges[0].bikeF!; b.disputed = true; b.beside = beside; if (unsaid) b.unsaid = true; return streetStress(c.graph, c.graph.edges[0], 1) }, one = (cls: string, kmh: number | null, lanes: number | null) => ({ cls, mph: kmh && kmh / 1.609344, lanes })
+  const name = (...a: Parameters<typeof at>) => stressName(at(...a)), slow = at([one('service', 20, null), one('service', 40, null)]); assert.deepEqual([slow.level, slow.low, slow.atLeast], [2, undefined, true]); assert.equal(slow.reason, 'The map calls this both a painted lane and a cycleway of its own. Scored as paint: one lane of cars (assumed), 40 km/h at most')
+  assert.equal(name([one('residential', 40, 2)]), 'Busy'); assert.equal(name([one('primary', 40, null)]), 'Busy', 'two lanes on a main road nobody counted'); assert.equal(name([one('primary_link', 40, 1)]), 'Easy+', 'counted'); assert.equal(name([one('residential', 60, 1)]), 'Busy'); assert.equal(name([one('residential', 70, 1)]), 'Hard')
+  const open = at([one('residential', null, null)]); assert.equal(stressName(open), 'Not known: Easy or Busy'); assert.match(open.reason, /no speed limit on the map: Easy at 30 km\/h, Busy at 60$/); assert.ok(open.unknown.includes('speed limit') && !slow.unknown.includes('speed limit'))
+  assert.equal(name([one('residential', null, null), one('trunk', 60, 3)]), 'Busy', 'the hardest street governs, at both ends'); assert.equal(name([one('residential', 40, 1), one('primary', 60, 3)]), 'Busy', 'in any order'); assert.equal(name([one('service', 20, 1)], true), 'Not known: Calm or Easy'); assert.equal(name([one('trunk', 60, 3)], true), 'Not known: Calm to Busy')
+})
+test('the doubtful bikeways of central Baku', { skip: pack('baku').skip }, () => {
+  const g = pack('baku').load().graph, of = (way: number) => [...new Set(g.edges.filter((e) => e.src.way === way && !e.src.crosses).map((e) => stressName(streetStress(g, e, 1))))]
+  assert.deepEqual(of(1447551306), ['Easy+'], 'upper Aziz Aliyev'); assert.deepEqual(of(1447551308), ['Calm'], 'closed to cars'); for (const way of [1445985048, 1596639302]) assert.ok(of(way).includes('Not known: Easy or Busy'), 'in part beside a small street with no limit'); assert.deepEqual(of(1445985030), ['Busy'], 'Bulbul')
+  for (const e of g.edges) if (e.src.kind === 'path' && e.bikeF?.disputed) assert.ok(e.bikeF.beside?.length, `way ${e.src.way} says what runs beside it`)
+})
+test('what is only our caution is not told as the law, and costs the same time', () => {
+  const go = (more: Partial<Street>, from: Vec = [-150, 0], to: Vec = [0, 150]) => ride(corner(more), from, to, 'calm', 'pushLeft')!, small = { cls: 'residential', lanesKnown: false, oneway: true, back: 0 }, cond = '. If this street has two lanes your way, get off and push across: the law bans that left from the saddle'
+  const soft = go({ fwd: 1, ...small }), hard = go({ fwd: 2, back: 0, oneway: true }), step = soft.steps.find((s) => s.walk)!; assert.equal(step.text, `Turn left on Side${cond}`); assert.deepEqual([step.push, step.turn, step.street], [undefined, 'left', 'Side']); assert.ok(!soft.steps.some((s) => s.push)); assert.ok(!soft.watch.some((w) => w.kind === 'law'), 'no note of its own'); assert.ok(Math.abs(soft.seconds - hard.seconds) < 2, `${soft.seconds} and ${hard.seconds}: the price stays`); assert.ok(!hard.steps.some((s) => s.walk))
+  // On a bikeway of one's own on the left there is nothing to push across.
+  const left = { bikeLeft: true, bike: ['lane', null] as Street['bike'] }, own = go({ fwd: 2, back: 0, oneway: true, ...left }), at = own.steps.find((s) => s.push)!; assert.deepEqual([at.text, at.push], ['Get off, then left on Side', 'yes']); assert.match(words(own), /The law does not say whether its ban on this left turn holds on a bikeway on the left: get off to be sure/); assert.doesNotMatch(words(own), /The law bans/)
+  assert.equal(go({ fwd: 1, ...small, ...left }).steps.find((s) => s.walk)!.text, 'Turn left on Side. If this street has two lanes your way, get off first: the law may ban that left from the saddle')
+  const about = new Router(made(corner({ fwd: 2, back: 2, lanesKnown: false }), { law: law('pushLeft') })).find([[-150, 0], [-60, 0], [-150, 0]], 'shortest')!; assert.match(about.steps.find((s) => s.walk)!.text, /^U-turn to the .+, back along Main\. If this street has two lanes your way, get off and push across: the law bans that U-turn from the saddle$/); assert.match(words(about), /Look for traffic from every side/, 'a U-turn that may be ridden keeps its warning')
+  // Right, then left: the street that may have two lanes is the one between.
+  const jog: Street[] = [{ pts: [[-200, 0], [0, 0]], name: 'Main' }, { pts: [[0, 200], [0, 0]], name: 'Side', ...small, fwd: 1 }, { pts: [[0, 0], [0, -30]], name: 'Side', ...small, fwd: 1 }, { pts: [[0, -30], [0, -200]], name: 'Side', ...small, fwd: 1 }, { pts: [[0, -30], [200, -30]], name: 'Main' }], r = ride(jog, [-150, 0], [150, -30], 'calm', 'pushLeft')!
+  assert.deepEqual(r.steps.filter((s) => s.walk).map((s) => s.text), ['Right, then left, across Side. If Side has two lanes your way, get off and push across: the law bans that left from the saddle'])
 })
 test('the way called the shortest is never longer than the others', { skip: pack('baku').skip }, () => {
   const c = pack('baku').load(), router = new Router(c), chance = rng(5), [w, s, e, n] = c.info.bounds; let all = 0

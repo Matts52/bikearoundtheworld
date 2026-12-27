@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { closedOn, closeRings, crossings, cutOut, giveHeights, seaRings, STOREY, wider } from '../pipeline/baku.ts'
+import { closedOn, closeRings, crossings, cutOut, giveHeights, missingLanes, seaRings, STOREY, wider } from '../pipeline/baku.ts'
 import { HEIGHTS, readCells } from '../pipeline/baku-ground.ts'
 import { packWindow } from '../pipeline/canada.ts'
 import { projection, type Vec } from '../src/geo/coords.ts'
@@ -53,6 +53,16 @@ test('a pier is cut out of the sea, a passage out of a block, and an islet stays
   for (const r of [sea, sea.slice().reverse()]) { const a = Math.abs(area(wider(r, 1))); assert.ok(a > 10200 && a < 102 ** 2, 'wider whichever way it was drawn') }
 })
 
+test('lanes nobody counted come from what runs into a ring and out of it, or from the next piece of the same street, and from nothing else', () => {
+  const way = (id: number, nodes: number[], tags: Record<string, string>) => ({ type: 'way' as const, id, nodes, tags: { highway: 'trunk', oneway: 'yes', ...tags } }), ring = { junction: 'roundabout' }
+  const { lanes } = missingLanes([
+    way(1, [1, 2], ring), way(2, [2, 3, 1], ring), way(3, [9, 1], { lanes: '3' }), way(4, [2, 8], { lanes: '2' }), way(5, [3, 7], { lanes: '1' }), // three in, two out at most
+    way(6, [20, 21], { name: 'A', lanes: '4' }), way(7, [21, 22], { name: 'A' }), way(8, [22, 23], { name: 'A', lanes: '3' }), // between four and three
+    way(9, [23, 24], { name: 'A', highway: 'primary' }), way(10, [23, 25], { name: 'B' }), way(11, [30, 31], { name: 'C' }), // another class, another street, no neighbour
+    way(12, [31, 1], {}),
+  ] as Parameters<typeof missingLanes>[0], (t) => (t.lanes ? Number(t.lanes) : null), () => 1)
+  assert.deepEqual([...lanes].sort((a, b) => a[0] - b[0]), [[1, 2], [2, 2], [7, 3]])
+})
 test('heights are read as points: the first lies on the corner of the file, not half a cell inside it', () => {
   // A slope that rises 1 m a step to the east and 2 m a step to the south. Read as cells it would land 12 m east and 15 m south.
   const step = 1 / 3600, x = 49.84, y = 40.37, nx = 8, ny = 6, { file } = packWindow({ x, y, step, nx, ny, plane: 'degrees' }, Array.from({ length: nx * ny }, (_, k) => (k % nx) + 2 * Math.floor(k / nx)), null), { toLocal } = projection({ lon: 49.84, lat: 40.37 })
@@ -105,6 +115,20 @@ it('no bikeway is there twice: where a cycleway runs beside a street on the side
   const aziz = g.edges.filter((e) => [1447551306, 1447551307, 1447551308].includes(e.src.way)), long = (free: boolean) => aziz.filter((e) => !!e.bikeF!.carfree === free).reduce((n, e) => n + e.line.length, 0)
   assert.ok(Math.abs(long(true) - 290) < 25, `${long(true)}`); assert.ok(Math.abs(long(false) - 175) < 25, `${long(false)}`); for (const e of aziz) if (e.bikeF!.carfree) assert.equal(streetStress(g, e, 1).level, 1, `way ${e.src.way}`)
 })
+it('a doubtful cycleway says what the map has beside it, and nothing assumed', () => {
+  const { graph } = baku.load(), of = (way: number) => graph.edges.filter((e) => e.src.way === way && e.bikeF?.disputed)
+  for (const e of graph.edges) if (e.src.kind === 'path' && e.bikeF) assert.equal(!!e.bikeF.beside?.length, e.bikeF.disputed, `way ${e.src.way}`)
+  // Up Əziz Əliyev Street: two service ways, one-way, with the cars coming down towards a rider who goes up.
+  const [aziz] = of(1447551306), up = graph.nodes[aziz.b][1] !== undefined && baku.load().ground.on(aziz.id, aziz.line.place(aziz.line.length).p) > baku.load().ground.on(aziz.id, aziz.line.place(0).p)
+  assert.deepEqual(aziz.bikeF!.beside!.map((r) => [r.cls, Math.round((r.mph ?? 0) * 1.609344), r.lanes, r.along]), [['service', 20, null, up ? -1 : 1], ['service', 40, null, up ? -1 : 1]])
+  for (const e of of(1445985030)) assert.deepEqual(e.bikeF!.beside!.map((r) => [r.cls, r.mph, r.lanes]), [['primary', null, 3]])
+})
+it('the ring at Azneft and the streets of the Old City are marked, and the lanes of the ring are an inference', () => {
+  const { graph, info } = baku.load(), ring = graph.edges.filter((e) => e.src.roundabout), at = projection(info.origin).toLocal; assert.equal(ring.length, 6)
+  for (const e of ring) { assert.equal(said(e.src.way).junction, 'roundabout'); assert.deepEqual([e.src.fwd, e.src.lanesKnown], [3, false]) }
+  const old = graph.edges.filter((e) => e.src.walled), mid = at(49.8357, 40.3665); assert.ok(old.length > 15); for (const e of old) assert.ok(dist(e.line.place(e.line.length / 2).p, mid) < 450, `way ${e.src.way}`)
+  for (const name of ['İstiqlaliyyət küçəsi', 'Neftçilər prospekti', 'Niyazi küçəsi']) assert.ok(!old.some((e) => e.src.name === name), name)
+})
 it('from the station one can still plan a way to the Old City', () => {
   const city = baku.load(), at = projection(city.info.origin).toLocal; assert.ok(new Router(city).find([city.streets.places.find((p) => p.name === '28 May')!.door!, at(49.83491, 40.36915)], 'calm'))
 })
@@ -140,9 +164,9 @@ it('names keep their own letters, with the English beside them, and the Old City
   // The map draws its squares for walking without a name: the one square with a name is a place.
   assert.ok(find('azadliq meydani').includes('Azadlıq Meydanı')); assert.ok(streets.walks.some((w) => w.shape === 'square') && streets.walks.some((w) => w.shape === 'street' && w.name) && streets.walks.some((w) => w.bikes === 'unsaid'))
 })
-it('the first ride is about 1.7 km on joined cycleways, Calm but for its last 170 m, the same way however it is asked for, over Neftçilər at the signals', () => {
+it('the first ride is about 1.5 km on joined cycleways, all of it Calm, the same way however it is asked for, over Neftçilər at the signals', () => {
   const city = baku.load(), { graph: g } = city, at = projection(city.info.origin).toLocal, router = new Router(city), stops = city.settings.ride.stops.map((p) => at(...p)), ride = router.find(stops, 'calm')!
-  assert.ok(ride.length > 1600 && ride.length < 1750, `${ride.length}`); assert.ok(ride.byLevel[1] > 1450 && ride.byLevel[3] < 200 && ride.byLevel[2] + ride.byLevel[4] < 1, JSON.stringify(ride.byLevel)); assert.equal(ride.missing.open, 0)
+  assert.ok(ride.length > 1450 && ride.length < 1550, `${ride.length}`); assert.ok(Math.abs(ride.byLevel[1] - ride.length) < 1, JSON.stringify(ride.byLevel)); assert.equal(ride.missing.open, 0)
   for (const mode of ['direct', 'shortest'] as const) assert.deepEqual(router.find(stops, mode)!.runs.map((r) => r.edge), ride.runs.map((r) => r.edge), mode)
   for (const { edge, s0, s1 } of ride.runs) if (Math.abs(s1 - s0) > 5) assert.equal(g.edges[edge].src.cls, 'cycleway')
   const over = ride.runs.flatMap(({ edge, dir }) => { const own = g.approachOf(edge, dir), j = own && g.junctions[own.junction]; return j && j.approaches.some((a) => g.edges[a.edge].src.name === 'Neftçilər prospekti') ? [j] : [] })

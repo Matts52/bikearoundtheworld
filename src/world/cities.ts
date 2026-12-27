@@ -59,7 +59,7 @@ export interface CitySettings {
   sidewalk: string
   doors: string
   /** Suggested rides: name, what it is, and the places it goes through, as longitude and latitude. */
-  ride: { name: string; button: string; detail: (length: string) => string; stops: [number, number][] }
+  ride: { name: string; button: string; detail: (length: string) => string; stops: [number, number][]; /** Said on arrival, where the place asks for a word. */ arrive?: string }
   /** The ride behind the title, where another one looks better than the suggested one. */
   scene?: [number, number][]
   /** A bank of fog waits to the west on a clear day. */
@@ -123,8 +123,8 @@ export const CITIES: CitySettings[] = [
     tagline: 'Ride the real streets of Baku, as far as the map knows them. Find your own lower-stress way to the Caspian.',
     // Articles 1 (points 16 and 36) and 46. The room for doors is ASSUMED: the law gives none.
     sidewalk: 'In Baku the law gives no permission to ride on the sidewalk. Pushing the bike, you count as a person on foot.', doors: 'about a metre and a half',
-    // The seafront from near Azadlıq Avenue, over Neftçilər Avenue at the lights, and the painted bikeway of Əziz Əliyev Street, which is closed to cars, to the Old City wall. Not from the station: that way has Bülbül Avenue, which is Busy. docs/design/baku-safety-ruling.md, Amendment 3.
-    ride: { name: 'The sea and the Old City', button: 'Ride to the Old City', detail: (l) => `The seafront from near Azadlıq Avenue to the Old City wall, ${l}`, stops: [[49.85062, 40.37161], [49.84331, 40.36931], [49.83491, 40.36915]] },
+    // The seafront from near Azadlıq Avenue, over Neftçilər Avenue at the lights, and the painted bikeway of Əziz Əliyev Street, which is closed to cars, to the Old City. It ends where that street does: above, cars turn in a loop. Not from the station: that way has Bülbül Avenue, which is Busy. docs/design/baku-safety-ruling.md, Amendment 3.
+    ride: { name: 'The sea and the Old City', button: 'Ride to the Old City', detail: (l) => `The seafront from near Azadlıq Avenue to the Old City, ${l}`, stops: [[49.85062, 40.37161], [49.84331, 40.36931], [49.83636, 40.36883]], arrive: 'The Old City. The map says no bikes on the lane through the wall: get off and push' },
     scene: [[49.8417, 40.36877], [49.83491, 40.36915]], fogBank: false,
     wander: { at: [49.84331, 40.36931], look: -149, detail: 'Start by the Caspian, go anywhere, find places' },
     start: 'on the seafront, near Azadlıq Avenue', covers: 'the centre, from 28 May station to the Old City and the Flame Towers', crossing: 'nizami azerbaycan',

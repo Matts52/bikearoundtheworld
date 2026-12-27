@@ -41,12 +41,12 @@ h1, h2, h3, p { margin: 0 } h2 { font-size: 1.3rem; line-height: 1.2 } h3 { font
 .badge { flex: none; display: grid; place-items: center; min-width: 2.2rem; height: 2.2rem; padding: 0 .3rem; color: #fff; font-weight: 700; font-size: 1.15rem; border-radius: 50% }
 .badge.l1 { background: var(--l1) } .badge.l2 { background: #4f7f22; border-radius: .7rem } .badge.l3 { background: #a85f06; border-radius: .2rem } .badge.l4 { background: var(--l4); border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); padding-top: .7rem; min-width: 2.7rem; height: 2.5rem }
 .badge.open { background: #fff; color: var(--ink); border: 3px dotted var(--ink) }
-.blade .name small { display: block; font-size: .8rem; font-weight: 500; letter-spacing: 0 } .turn .second { font-size: .85rem; color: var(--soft) }
+.blade .name small { display: block; font-size: .8rem; font-weight: 500; letter-spacing: 0 } .turn .rest { color: var(--ink); margin: .1rem 0 } .turn .second { font-size: .85rem; color: var(--soft) }
 .stress b { display: block; line-height: 1.15 }
 .turn { top: 1.2rem; left: 50%; transform: translateX(-50%); display: flex; gap: .9rem; align-items: center; padding: .6rem 1.2rem .6rem .8rem; min-width: 15rem; max-width: calc(34vw - 1rem) }
 .turn svg { width: 2.6rem; height: 2.6rem; flex: none } .turn .far { font-size: 1.5rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums }
 .signal { top: 6.6rem; left: 50%; transform: translateX(-50%); padding: .35rem 1rem; font-weight: 700; display: flex; gap: .55rem; align-items: center }
-@media (min-width: 901px) { .turn:has(.second) ~ .signal { top: 8.2rem } }
+@media (min-width: 901px) { .two .signal { top: max(6.6rem, var(--turn, 0px)) } }
 .signal i { width: 1rem; height: 1rem; border-radius: 50%; border: 2px solid #111 } .signal.red i { background: #e33124; border-radius: 0 } .signal.yellow i { background: #f2b51c; transform: rotate(45deg); border-radius: 0 } .signal.green i { background: #1faa66 }
 .missing { margin-top: .5rem; width: fit-content; padding: .4rem .8rem; font-size: .9rem; max-width: 22rem }
 .dials { left: 1.2rem; bottom: 1.2rem; padding: .8rem 1.1rem; display: grid; grid-template-columns: auto auto; gap: .1rem 1.4rem; align-items: end; min-width: 15rem }
@@ -104,6 +104,8 @@ summary { cursor: pointer; font-weight: 600; border-radius: .3rem }
 .legend summary { display: flex; flex-wrap: wrap; gap: .2rem .9rem; align-items: center; padding: .5rem .9rem; font-weight: 500; list-style: none } .legend summary::-webkit-details-marker { display: none } .legend summary span { display: flex; gap: .35rem; align-items: center; white-space: nowrap } .legend canvas { width: 36px; height: 9px } .legend .key { text-decoration: underline; text-underline-offset: .2em; font-weight: 600 }
 .about { position: absolute; z-index: 2; padding: .9rem 1rem; width: min(19rem, calc(100vw - 2rem)); display: grid; gap: .55rem }
 .credit { position: absolute; right: .4rem; bottom: .3rem; font-size: .72rem; background: rgba(251, 250, 246, .85); padding: .1rem .45rem; border-radius: .3rem; color: #333; pointer-events: auto } .credit a { color: inherit }
+.credit details { display: inline; margin-left: .4rem } .credit summary { display: inline; text-decoration: underline; text-underline-offset: .2em } .credit summary::-webkit-details-marker { display: none }
+.credit details[open] p { max-width: min(34rem, calc(100vw - 2rem)); margin-top: .3rem; font-size: .85rem } .notice { overflow-wrap: anywhere }
 #ui > .credit { right: .4rem; bottom: .2rem }
 .list { display: grid; gap: .4rem } .list .item { display: flex; gap: .4rem; align-items: stretch } .list .item button:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere }
 
@@ -120,4 +122,5 @@ summary { cursor: pointer; font-weight: 600; border-radius: .3rem }
   .map .credit { bottom: calc(52% + .3rem) }
   .blade { max-width: calc(100vw - 12rem) !important } .signal { left: auto; right: 1.2rem; top: 1.2rem; transform: none } .notes { bottom: auto; top: 12.5rem; width: min(33rem, calc(100vw - 2rem)) } .behind { bottom: 8.3rem }
 }
-@media (max-width: 480px) { .notes { top: 15.5rem } .body { padding: 1rem } .foot { padding: .7rem 1rem } .title { padding: 1.2rem } .dials { min-width: 0; padding: .7rem .9rem } .mini { width: 6rem; height: 6rem } .slide input { width: 8rem } }
+@media (max-width: 800px) { .two .signal { max-width: 9.2rem } .two .notes { top: max(12.5rem, var(--blade, 0px)) } }
+@media (max-width: 480px) { .notes { top: 15.5rem } .two .notes { top: max(15.5rem, var(--blade, 0px)) } .two .blade .name { font-size: 1.05rem } .two .turn { width: calc(100vw - 2.4rem) } .two .turn .second { display: none } .body { padding: 1rem } .foot { padding: .7rem 1rem } .title { padding: 1.2rem } .dials { min-width: 0; padding: .7rem .9rem } .mini { width: 6rem; height: 6rem } .slide input { width: 8rem } }

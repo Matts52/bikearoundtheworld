@@ -101,14 +101,14 @@ export async function build(AREA: Area, city: (frame: Frame) => Promise<Records>
     let turned = false
     if (t.oneway === '-1') { pts.reverse(); way.nodes!.reverse() }
     // `lanes=4` with no markings on a small street counts the parked cars. Such a count says nothing about travel lanes.
-    const lanes = t.lane_markings === 'no' && ['residential', 'unclassified', 'living_street'].includes(t.highway) ? null : num(t.lanes), link = way.kind !== 'street'
+    const lanes = t.lane_markings === 'no' && ['residential', 'unclassified', 'living_street'].includes(t.highway) ? null : num(t.lanes), link = way.kind !== 'street', drawn = lanes ?? (link ? null : records.lanes?.get(way.id) ?? null)
     const transit = (side: 'forward' | 'backward' | '') => { const at = side && `:${side}`; return num(t[`lanes:psv${at}`]) ?? num(t[`lanes:bus${at}`]) ?? ((t[`bus:lanes${at}`] ?? t[`psv:lanes${at}`] ?? '').split('|').filter((v) => v === 'designated').length || (oneway && t.busway === 'lane' && side !== 'backward' ? 1 : 0)) }
     // On a two-way street a bare `busway=lane` does not say which way the buses go: the lane is left out, and the lane count is marked as not known.
     if (!oneway && t.busway === 'lane' && !transit('forward') && !transit('backward')) busSideless++
     let fwd: number, back: number, mid = num(t['lanes:both_ways']) ?? 0, busF = 0, busB = transit('backward')
-    if (oneway) { fwd = Math.max(1, (lanes ?? 1 + busB) - busB); back = 0; mid = 0; busF = transit('forward') || transit(''); fwd = Math.max(1, fwd - busF) } else {
+    if (oneway) { fwd = Math.max(1, (drawn ?? 1 + busB) - busB); back = 0; mid = 0; busF = transit('forward') || transit(''); fwd = Math.max(1, fwd - busF) } else {
       const f = num(t['lanes:forward']), b = num(t['lanes:backward'])
-      const total = lanes ?? (f ?? 1) + (b ?? 1) + mid
+      const total = drawn ?? (f ?? 1) + (b ?? 1) + mid
       if (f !== null || b !== null) { fwd = f ?? Math.max(1, total - b! - mid); back = b ?? Math.max(1, total - f! - mid) }
       else { if (total % 2 && total > 1 && !mid) mid = 1; fwd = back = Math.max(1, (total - mid) / 2) }
       busF = Math.min(fwd, transit('forward')); busB = Math.min(back, busB); fwd -= busF; back -= busB

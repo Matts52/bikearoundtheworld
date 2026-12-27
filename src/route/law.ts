@@ -66,11 +66,12 @@ export function bikewayAt(g: LaneGraph, e: Edge, dir: Dir): { metres: number; si
 const JOIN = 25, AT_STREET = 20 // metres: from the street to the bikeway and from the bikeway to the crossing, and from the street to the crossing
 export interface Join { edge: Edge; dir: Dir; metres: number }
 /** Where a rider may push from the end of a street onto the bikeway beside it, or back, though no way that may be ridden joins the two there: at a mapped crossing, or where the bikeway is on the right, so that no lane is crossed. By street and direction, as `key` numbers them. */
+/** Does this place lie to the right of a street, seen as you ride it? */
+export const right = (e: Edge, dir: Dir, p: Vec) => e.line.nearest(p).side * dir < -2
 export function joins(g: LaneGraph, crossings: Vec[], key: (edge: number, dir: Dir) => number): Map<number, Join[]> {
   const out = new Map<number, Join[]>()
   if (!g.rules.law?.rules.useBikeway) return out
   const way = (n: number) => g.at[n].some((i) => g.edges[i].src.cls === 'cycleway'), street = (n: number) => g.at[n].some((i) => g.edges[i].src.kind === 'street'), nodes = g.nodes.map((_, n) => n), ways = nodes.filter(way) // also those on a side street: a few metres of it, one-way against the rider, are pushed
-  const right = (e: Edge, dir: Dir, p: Vec) => e.line.nearest(p).side * dir < -2
   for (const n of nodes) {
     if (!street(n) || way(n)) continue
     let to = -1, near = JOIN

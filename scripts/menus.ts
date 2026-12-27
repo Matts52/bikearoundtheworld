@@ -1,13 +1,14 @@
 // Uses every menu in Chrome from end to end, once with keys alone and once with a simulated gamepad alone, then looks at each screen in several window sizes.
-// Usage: npm run play:menus -- [--out artifacts/menus] [--only keys|gamepad|returning|found|cities|hidden|1280x720...]    Pictures go there. Stops with an error if a step fails, or if something is cut off or covered.
+// Usage: npm run play:menus -- [--out artifacts/menus] [--only keys|gamepad|returning|found|cities|hidden|1280x720|baku|baku-gamepad|baku-1280x720...]    Pictures go there. Stops with an error if a step fails, or if something is cut off or covered.
 import assert from 'node:assert/strict'
-import { mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync } from 'node:fs'
 import { chromium, type Browser, type Page } from 'playwright-core'
 import { createServer } from 'vite'
 
 const flag = (name: string, fallback = '') => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? fallback : process.argv[i + 1] }, out = flag('out', 'artifacts/menus'), only = flag('only')
 mkdirSync(out, { recursive: true })
-const server = await createServer({ server: { port: 5299, strictPort: false }, logLevel: 'error' })
+// Without watching: a file saved meanwhile must not reload the page under test.
+const server = await createServer({ server: { port: 5299, strictPort: false, hmr: false, watch: null }, logLevel: 'error' })
 await server.listen()
 const base = `${server.resolvedUrls!.local[0]}?seed=1`, problems: string[] = []
 const browser: Browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu'] })
@@ -15,14 +16,17 @@ const SAVE = { version: 1, routes: [{ id: '1', name: 'Haight Street to Fell Stre
   // A ride as it was saved before rides kept their route.
   rides: [{ id: '2', name: 'To the Panhandle', made: '2026-12-21T10:00:00Z', metres: 900, climb: 9, seconds: 200, byLevel: [300, 500, 100, 0], path: [[-122.42723, 37.76935], [-122.4300, 37.76935], [-122.4322, 37.7696], [-122.4322, 37.7709]], notes: [], done: true }], settings: { traffic: 'light', units: 'km/h' } }
 
-async function open(size: [number, number], save?: object, before?: () => void, prepare?: (p: Page) => Promise<unknown>) {
+/** Someone who has played Baku: a route across town by streets nobody can score, and a ride with metres of them. */
+const BAKU = { ...SAVE, routes: [{ id: '1', name: 'Nizami küçəsi to Kiçik Qala küçəsi', mode: 'calm', city: 'baku', stops: [[49.8562, 40.3766], [49.8330, 40.3700]], made: '2026-12-20T10:00:00Z' }],
+  rides: [{ id: '2', name: 'Nizami küçəsi', city: 'baku', made: '2026-12-21T10:00:00Z', metres: 900, climb: 9, seconds: 200, byLevel: [300, 100, 100, 0], open: 400, route: { mode: 'calm', stops: [[49.8562, 40.3766], [49.8330, 40.3700]] }, path: [[49.8562, 40.3766]], notes: [], done: true }] }
+async function open(size: [number, number], save?: object, before?: () => void, prepare?: (p: Page) => Promise<unknown>, more = '') {
   const context = await browser.newContext({ viewport: { width: size[0], height: size[1] } }), page = await context.newPage()
   page.setDefaultTimeout(8000)
   page.on('pageerror', (e) => problems.push(`error: ${e.message}`)); page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()) })
   if (save) await page.addInitScript((s) => { if (!localStorage.getItem('bike-game')) localStorage.setItem('bike-game', s) }, JSON.stringify(save))
   if (before) await page.addInitScript(before)
   await prepare?.(page)
-  await page.goto(base); await page.waitForFunction(() => document.documentElement.dataset.ready === 'yes', undefined, { timeout: 25_000 })
+  await page.goto(base + more); await page.waitForFunction(() => document.documentElement.dataset.ready === 'yes', undefined, { timeout: 25_000 })
   return page
 }
 const state = (p: Page) => p.evaluate(() => { const g = (window as any).game; return { state: g.state, cars: g.traffic.vehicles.length, traffic: [g.settings.cars, g.settings.bikes, g.settings.people].join(), name: g.ride?.name ?? '', route: !!g.route } })
@@ -100,17 +104,22 @@ async function fits(p: Page, where: string) {
   })
   for (const b of new Set(bad)) problems.push(`${where}: ${b}`)
 }
-async function look(w: number, hgt: number, big = false) {
-  const p = await open([w, hgt], { ...SAVE, settings: { ...SAVE.settings, bigText: big, traffic: 'none' } }), at = `${w}x${hgt}${big ? '-big' : ''}`
+async function look(w: number, hgt: number, big = false, city = '') {
+  const save = city ? BAKU : SAVE, p = await open([w, hgt], { ...save, settings: { ...SAVE.settings, ...(city ? { units: undefined } : {}), bigText: big, traffic: 'none' } }, undefined, undefined, city && `&city=${city}`), at = `${city && `${city}-`}${w}x${hgt}${big ? '-big' : ''}`
   const shot = async (name: string) => { await p.waitForTimeout(150); await fits(p, `${at} ${name}`); await p.screenshot({ path: `${out}/${at}-${name}.png` }) }, press = (name: string | RegExp) => p.getByRole('button', { name, exact: typeof name === 'string' }).first().click()
   await p.waitForTimeout(700); await shot('1-title'); await press(/^Your routes/); await shot('2-library'); await press('Done')
   await press('Settings'); await shot('3-settings'); await press('Done'); await press('Controls'); await shot('4-controls'); await press('Done')
-  await press(/^Plan a route/); await p.locator('#from').fill('church'); await shot('5-search'); await p.keyboard.press('Escape')
-  await p.evaluate(() => { const { scout, game } = window as any, r = game.route; scout.open([r.stops[0], r.stops.at(-1)]) }); await shot('6-compare')
+  await press(/^Plan a route/); await p.locator('#from').fill(city ? 'nizami' : 'church'); await shot('5-search'); await p.keyboard.press('Escape')
+  await p.evaluate((far) => { const { scout, game } = window as any, r = game.route; scout.open(far ? far.map((q) => game.local(q)) : [r.stops[0], r.stops.at(-1)]) }, city ? BAKU.routes[0].stops : null); await shot('6-compare')
   if (w >= 1280 && !big) { const r = (await p.getByRole('button', { name: 'Ride this' }).boundingBox())!; if (r.y + r.height > hgt - 16) problems.push(`${at}: Ride this is below the fold`) }
   await press('Ride this'); await until(p, 'riding'); await p.waitForTimeout(500)
   // The fullest the ride screen gets: a light, a car behind and a long note at once.
-  await p.evaluate(() => { const g = (window as any).game; g.notes = []; g.say('That light was red. Wait behind the line: drivers with a green are not expecting you.', 'teach', 'x', 0); const on = (c: string, t: string) => { const e = document.querySelector<HTMLElement>(c)!; e.hidden = false; e.append(t) }; on('.signal', 'Yellow light'); on('.behind', 'Car behind, 12 m') }); await shot('7-riding')
+  await p.evaluate(() => { const g = (window as any).game; g.notes = []; g.say('That light was red. Wait behind the line: drivers with a green are not expecting you.', 'teach', 'x', 0); const on = (c: string, t: string) => { const e = document.querySelector<HTMLElement>(c)!; e.hidden = false; if (!e.textContent) e.append(t) }; on('.signal', 'Yellow light'); on('.behind', 'Car behind, 12 m') }); await shot('7-riding')
+  if (city) {
+    // The most words the street and turn cards get: both names, the longest there are, on a street nobody can score.
+    await p.evaluate(() => { const g = (window as any).game, long = Object.keys(g.city.streets.names).filter((n) => g.names.under(n) && g.city.graph.edges.some((e: any) => e.src.name === n)).sort((a, b) => b.length - a.length)[0]; g.notes = []; g.locate = () => {}; g.progress = () => {}; Object.assign(g.hud, { street: long, grade: 0.02, gradeKnown: { how: 'estimate', band: 0.04 }, next: { text: `Turn left on ${long}. If this street has two lanes your way, get off and push across: the law bans that left from the saddle`, turn: 'left', metres: 120, street: long }, stress: { level: 4, low: 2, atLeast: true, reason: 'No speed limit on the map. Easy at 30 km/h, Hard at 60. No bike lane on the map: you share with cars. 2 lanes' } }) })
+    await shot('7b-longest')
+  }
   await p.keyboard.press('Escape'); await shot('8-pause'); await press('Keep riding'); await p.evaluate(() => (window as any).game.finish(true)); await shot('9-arrived')
   await p.context().close(); console.log(`     looked at ${at}`)
 }
@@ -166,7 +175,36 @@ async function hidden() {
   marked = false; await p.goto(`${base}&city=sf-wiggle`); await ready('sf-wiggle'); assert.deepEqual(await names(), ['San Francisco', 'Saskatoon'], 'without the mark the button is back')
   await p.context().close(); console.log('ok   a hidden city: no button, open by its address with its saves, and back without the mark')
 }
-const jobs = ([['keys', keys], ['gamepad', pad], ['returning', returning], ['found', found], ['cities', cities], ['hidden', hidden], ...([[1280, 720], [1280, 720, true], [1024, 640], [768, 900], [600, 800], [390, 780]] as [number, number, boolean?][]).map((a): [string, () => Promise<void>] => [a.join('x'), () => look(...a)])] as [string, () => Promise<void>][]).filter(([name]) => !only || name === only)
+/** Baku by keys or by gamepad: what nobody knows is said, the names change everywhere at once and stay, and a street for walking tells what the map says. */
+async function baku(kind: string) {
+  const pads = () => { const pad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; Object.assign(window, { pad }); navigator.getGamepads = () => [pad] as any }
+  const p = await open([1280, 720], undefined, kind === 'pad' ? pads : undefined, undefined, '&city=baku'), KEYS: Record<string, string> = { next: 'Tab', ok: 'Enter', back: 'Escape', right: 'ArrowRight', left: 'ArrowLeft', pause: 'Escape' }, PAD: Record<string, number> = { next: 13, ok: 0, back: 1, right: 15, left: 14, pause: 9 }
+  const step: Step = async (m) => {
+    if (kind === 'keys') { await p.keyboard.press(KEYS[m]); await p.waitForTimeout(40); return }
+    for (const on of [true, false]) { await p.evaluate(([b, v]) => { (window as any).pad.buttons[b as number] = { pressed: v, value: v ? 1 : 0 } }, [PAD[m], on] as const); await p.evaluate(() => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)))) }
+  }
+  const words = (at: string) => p.locator(at).innerText(), names = async (to: string) => { await reach(p, step, 'next', /^Settings$/); await step('ok'); await reach(p, step, 'next', /^names$/); await step(to); await step('back') }
+  assert.match(await words('.title'), /Not checked on the street\. Baku here is what the map says/); assert.ok(await p.locator('.title .unchecked').evaluate((e) => parseFloat(getComputedStyle(e).fontSize)) >= 16, 'at the size of plain text')
+  await reach(p, step, 'next', /^Ride to the Old City/); await step('ok'); await until(p, 'riding'); await p.waitForFunction(() => document.querySelector('.dials .grade small'), undefined, { timeout: 6000 }); assert.match(await words('.dials'), /about|under|not known/)
+  // The same moment in three settings. The turn is put there, so that it is one onto a street with two names.
+  const card = async () => { await p.evaluate(() => { const g = (window as any).game; g.locate(); g.hud.street = 'Nizami küçəsi'; g.hud.next = { text: 'Turn left on Nizami küçəsi', turn: 'left', metres: 80, street: 'Nizami küçəsi' }; g.state = 'riding' }); await p.waitForTimeout(25); return p.evaluate(() => [document.querySelector('.blade .name')!.textContent, document.querySelector('.turn')!.textContent].join(' | ')) }
+  for (const [to, want] of [['', /^Nizami küçəsiNizami Street \| .*Turn left on Nizami küçəsiNizami Street/], ['right', /^Nizami küçəsi \| .*Turn left on Nizami küçəsi(?!Nizami)/], ['right', /^Nizami Street \| .*Turn left on Nizami Street/]] as [string, RegExp][]) {
+    if (to) { await step('pause'); await until(p, 'paused'); await names(to); await step('back'); await until(p, 'riding') }
+    let seen = ''; for (let n = 0; n < 12 && !want.test(seen); n++) seen = await card(); assert.match(seen, want)
+  }
+  await step('pause'); await until(p, 'paused'); await reach(p, step, 'next', /^End ride$/); await step('ok'); await until(p, 'title')
+  await p.reload(); await p.waitForFunction(() => document.documentElement.dataset.ready === 'yes'); assert.equal(await p.evaluate(() => (window as any).game.settings.names), 'english', 'the names survive a reload')
+  await reach(p, step, 'next', /^Plan a route/); await step('ok'); await p.waitForSelector('.map')
+  if (kind === 'keys') { await p.keyboard.type('torgovaya'); await p.waitForTimeout(60); assert.match(await words('#from-list'), /Nizami Street and .*\s+Nizami küçəsi and .*, also Torgovaya, Crossing/); await step('back') }
+  // The street in the middle, asked without a mouse.
+  await p.evaluate(() => { const { scout, game } = window as any, l = game.city.streets.walks.find((x: any) => x.name === 'Nizami küçəsi' && x.shape === 'street').pts; if (!document.querySelector('.map')) return; const [x, y] = scout.middle(); scout.cam.k = 2; const q = [(l[0][0] + l[1][0]) / 2, (l[0][1] + l[1][1]) / 2]; scout.cam.x = q[0] - (x - scout.el.clientWidth / 2) / 2; scout.cam.y = q[1] + (y - scout.el.clientHeight / 2) / 2; scout.canvas.focus() })
+  await step('ok'); assert.match(await words('.about'), /Nizami Street[\s\S]*A street for walking\. The map does not say whether bikes may ride here\. Routes go round it\.[\s\S]*OpenStreetMap, /)
+  assert.match((await focus(p)).text, /^Go here$/); await step('ok'); assert.match(await words('.side'), /known speed limit[\s\S]*Map of /); await p.waitForTimeout(150); await p.screenshot({ path: `${out}/baku-${kind}-planned.png` })
+  await p.context().close(); console.log(`ok   Baku by ${kind === 'keys' ? 'keys' : 'simulated gamepad'} alone: the grade, three ways to name, and a street for walking`)
+}
+const SIZES = [[1280, 720], [1280, 720, true], [1024, 640], [768, 900], [600, 800], [390, 780]] as [number, number, boolean?][]
+const jobs = ([['keys', keys], ['gamepad', pad], ['returning', returning], ['found', found], ['cities', cities], ['hidden', hidden], ...SIZES.map((a): [string, () => Promise<void>] => [a.join('x'), () => look(...a)]),
+  ...(existsSync('data/packs/baku/pack.json') ? [['baku', () => baku('keys')], ['baku-gamepad', () => baku('pad')], ...SIZES.map((a) => [`baku-${a.join('x')}`, () => look(a[0], a[1], a[2], 'baku')])] : [])] as [string, () => Promise<void>][]).filter(([name]) => !only || name === only || (only === 'baku-all' && name.startsWith('baku')))
 // Two at a time: each one draws the city.
 await Promise.all([0, 1].map(async () => { for (let job = jobs.shift(); job; job = jobs.shift()) await Promise.race([job[1](), new Promise<never>((_, no) => setTimeout(() => no(new Error('no end after 60 seconds')), 60_000).unref())]).catch((e: Error) => problems.push(`${job![0]}: ${e.message}\n${e.stack?.split('\n').filter((l) => /menus\.ts/.test(l)).slice(0, 3).join('\n')}`)) }))
 await browser.close(); await server.close()
