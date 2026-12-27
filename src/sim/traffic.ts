@@ -33,6 +33,7 @@ export const PASS_GAP = 1.2
 
 /** From a point to the side of a vehicle that stands at p, metres; 0 inside it. */
 const gapTo = (o: Vec, p: Vec, h: number, v: Vehicle) => { const x = o[0] - p[0], y = o[1] - p[1], c = Math.cos(h), s = Math.sin(h); return Math.hypot(Math.max(0, Math.abs(x * c + y * s) - v.len / 2), Math.max(0, Math.abs(y * c - x * s) - v.width / 2)) }
+const ahead = (rider: Rider, p: Vec) => Math.abs(angleDiff(Math.atan2(p[1] - rider.p[1], p[0] - rider.p[0]), rider.heading)) < 0.8
 export class Traffic {
   readonly vehicles: Vehicle[] = []
   time = 0
@@ -182,6 +183,23 @@ export class Traffic {
     for (let i = 0; i < this.bikes * 6 && this.vehicles.length < this.cars + this.bikes; i++) this.spawn(rider, true, 28, () => false)
   }
 
+  /** Changes how much traffic there is, now. Those farthest from the rider go first; new ones come in where the rider is not looking, as they do on the way. */
+  setLevel(cars: number, bikes: number, rider: Rider) {
+    this.cars = cars; this.bikes = bikes; this.trim(rider)
+    this.byLeg.clear()
+    for (const v of this.vehicles) this.byLeg.set(v.leg.key, [...(this.byLeg.get(v.leg.key) ?? []), v])
+    this.refreshStarts(rider.p)
+    const wheels = () => this.vehicles.filter((v) => v.kind === 'bike').length
+    for (let i = 0; i < cars * 4 && this.vehicles.length - wheels() < cars; i++) this.spawn(rider, false, NEAR, (p) => ahead(rider, p))
+    for (let i = 0; i < bikes * 6 && wheels() < bikes; i++) this.spawn(rider, true, NEAR, (p) => ahead(rider, p))
+  }
+  /** Takes away whatever is over the level, farthest first. Also needed after going back to a time when there was more. */
+  trim(rider: Rider) {
+    const far = [...this.vehicles].sort((a, b) => dist(b.p, rider.p) - dist(a.p, rider.p) || a.id - b.id), some = (bike: boolean) => far.filter((v) => (v.kind === 'bike') === bike)
+    const cars = some(false), bikes = some(true)
+    for (const v of [...cars.slice(0, Math.max(0, cars.length - this.cars)), ...bikes.slice(0, Math.max(0, bikes.length - this.bikes))]) this.remove(v.id)
+  }
+
   /** A copy of the traffic for rewinding after a crash. */
   save() { return { time: this.time, vehicles: this.vehicles.map((v) => ({ ...v })) } }
   restore(was: ReturnType<Traffic['save']>) { this.time = was.time; this.vehicles.splice(0, this.vehicles.length, ...was.vehicles.map((v) => ({ ...v }))) }
@@ -201,10 +219,10 @@ export class Traffic {
       if (link) put(this.into, link.key.split('>')[1], v)
       if (!v.leg.run) { put(this.leaving, v.leg.key.split('>')[0], v); if (v.leg.approach) put(this.inside, v.leg.approach.junction, v) }
     }
-    const ahead = (p: Vec) => Math.abs(angleDiff(Math.atan2(p[1] - rider.p[1], p[0] - rider.p[0]), rider.heading)) < 0.8
+    const seen = (p: Vec) => ahead(rider, p)
     const wheels = this.vehicles.filter((v) => v.kind === 'bike').length
-    if (this.vehicles.length - wheels < this.cars) this.spawn(rider, false, NEAR, ahead)
-    if (wheels < this.bikes) this.spawn(rider, true, NEAR, ahead)
+    if (this.vehicles.length - wheels < this.cars) this.spawn(rider, false, NEAR, seen)
+    if (wheels < this.bikes) this.spawn(rider, true, NEAR, seen)
 
     const riders: (Rider & { self?: Vehicle })[] = [rider, ...this.vehicles.filter((v) => v.kind === 'bike').map((v) => ({ p: v.p, heading: v.heading, v: v.v, self: v }))]
     for (const v of this.vehicles) v.was = v.p, v.wasHeading = v.heading

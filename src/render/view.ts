@@ -5,9 +5,12 @@ import { angleDiff, clamp } from '../geo/polyline.ts'
 import type { Bike } from '../sim/bike.ts'
 import type { Traffic } from '../sim/traffic.ts'
 import type { City } from '../world/city.ts'
+import { shopSigns } from '../world/fronts.ts'
 import type { Solid } from '../world/solid.ts'
 import { buildings } from './buildings.ts'
 import { Land } from './land.ts'
+import { landmarks } from './landmarks.ts'
+import { type Label, Labels, shopBoards } from './names.ts'
 import { Rider } from './rider.ts'
 import { Movers } from './movers.ts'
 import { Signals, stillThings } from './things.ts'
@@ -31,6 +34,7 @@ export class View {
   private line: THREE.Mesh | null = null
   private arrow: THREE.Mesh
   private markers = new THREE.Group()
+  private labels = new Labels()
   private aim = 0
   private height = 0
   private at = new THREE.Vector3()
@@ -42,7 +46,7 @@ export class View {
     const lost = this.renderer.onDeviceLost.bind(this.renderer)
     this.renderer.onDeviceLost = (why) => { lost(why); this.onLost() }
     this.scene.fog = new THREE.Fog(HAZE, 260, 3800)
-    this.scene.add(new THREE.HemisphereLight('#dbe7f2', '#c9bfa6', 2.35), this.sun, this.sun.target, this.rider.group, this.markers)
+    this.scene.add(new THREE.HemisphereLight('#dbe7f2', '#c9bfa6', 2.35), this.sun, this.sun.target, this.rider.group, this.markers, this.labels.group)
     this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.05
     const c = this.sun.shadow.camera; c.left = c.bottom = -75; c.right = c.top = 75; c.near = 10; c.far = 420
     this.sky = sky(); this.scene.add(this.sky)
@@ -54,7 +58,7 @@ export class View {
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap
     const a = Math.min(16, this.renderer.getMaxAnisotropy())
     await tell(0.45, 'Laying out the streets'); this.land = new Land(this.city, a); this.scene.add(this.land.group)
-    await tell(0.55, 'Raising 8,000 buildings'); this.scene.add(buildings(this.city, a))
+    await tell(0.55, 'Raising 8,000 buildings'); const { signs, walls } = shopSigns(this.city), marks = landmarks(this.city); this.scene.add(buildings(this.city, a, walls, marks.skip), marks.group, shopBoards(signs, a))
     await tell(0.75, 'Planting trees'); const still = stillThings(this.city, solid, a); this.scene.add(still.group); this.cull = still.cull
     await tell(0.88, 'Timing the lights'); this.signals = new Signals(this.city); this.movers = new Movers(this.city); this.scene.add(this.signals.group, this.movers.group)
   }
@@ -97,6 +101,8 @@ export class View {
       this.markers.add(pole, head)
     }
   }
+  /** Names that float over places far off. */
+  setLabels(list: Label[]) { this.labels.set(list) }
   /** The camera jumps to its place on the next frame instead of gliding there. */
   cut() { this.fresh = true }
 

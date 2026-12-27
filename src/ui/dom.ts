@@ -3,7 +3,7 @@ type Child = Node | string | null | false | undefined
 export function h<K extends keyof HTMLElementTagNameMap>(tag: `${K}` | `${K}.${string}`, props: Record<string, unknown> = {}, ...children: Child[]): HTMLElementTagNameMap[K] {
   const [name, ...classes] = tag.split('.'), el = document.createElement(name) as HTMLElementTagNameMap[K]
   if (classes.length) el.className = classes.join(' ')
-  for (const [k, v] of Object.entries(props)) { if (v === undefined) continue; if (k.startsWith('aria-')) { el.setAttribute(k, String(v)); continue } if (v === false) continue; if (k.startsWith('on')) (el as unknown as Record<string, unknown>)[k] = v; else if (k === 'value' || k === 'checked') (el as unknown as Record<string, unknown>)[k] = v; else el.setAttribute(k, v === true ? '' : String(v)) }
+  for (const [k, v] of Object.entries(props)) { if (v === undefined) continue; if (k.startsWith('aria-')) { el.setAttribute(k, String(v)); continue } if (v === false) continue; if (k.startsWith('on')) (el as unknown as Record<string, unknown>)[k] = v; else if (k === 'value' || k === 'checked' || k === 'open') (el as unknown as Record<string, unknown>)[k] = v; else el.setAttribute(k, v === true ? '' : String(v)) }
   el.append(...children.filter((c): c is Node | string => c !== null && c !== false && c !== undefined))
   return el
 }

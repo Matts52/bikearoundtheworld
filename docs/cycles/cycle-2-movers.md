@@ -1,4 +1,4 @@
-# Cycle 2: riders and vehicles that look real
+# Cycle 2, movers: riders and vehicles that look real
 
 Goal: make the bike, its rider, other cyclists, cars, vans and buses look and move like real ones ([FRQ-7](../frq/frq-7-realistic-riders-and-vehicles.md)), on every street of the pilot area. Riding, routes, scores and traffic do not change.
 
@@ -29,11 +29,11 @@ People on foot, drivers inside cars, opening doors, choosing your own rider, tre
 
 ## Result
 
-![Before and after: rider, saloon, estate, van and bus](cycle-2-before-after.jpg)
+![Before and after: rider, saloon, estate, van and bus](cycle-2-movers.jpg)
 
 The rider pictures are from the same place. The vehicles stand on the same path but not at exactly the same spots.
 
-Critique and score: [`docs/critiques/cycle-2.md`](../critiques/cycle-2.md).
+Critique and score: [`docs/critiques/cycle-2-movers.md`](../critiques/cycle-2-movers.md).
 
 | Item | Result and evidence |
 |---|---|

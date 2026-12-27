@@ -1,6 +1,6 @@
 # FRQ-7: More realistic riders and vehicles
 
-Status: built in [cycle 2](../cycles/cycle-2.md), 2026-12-26; waiting for the player's verdict. Requirements: CITY-1, LIFE-1. Budget: [the quality PRD](../prd/02-quality.md). Takes over slice 6, "Movers", of [FRQ-5](frq-5-better-graphics.md).
+Status: built in [cycle 2](../cycles/cycle-2-movers.md), 2026-12-26; waiting for the player's verdict. Requirements: CITY-1, LIFE-1. Budget: [the quality PRD](../prd/02-quality.md). Takes over slice 6, "Movers", of [FRQ-5](frq-5-better-graphics.md).
 
 ## Request
 
