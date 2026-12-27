@@ -7,14 +7,14 @@ import type { Ground } from '../world/ground.ts'
 /** steer: 1 is full left, -1 full right. */
 export interface Input { pedal: number; brake: number; steer: number; push: boolean }
 export const REST: Input = { pedal: 0, brake: 0, steer: 0, push: false }
-export interface Bike { p: Vec; heading: number; v: number; yaw: number; lean: number; legs: number; watts: number; crank: number; grade: number; odometer: number; climb: number }
+export interface Bike { p: Vec; heading: number; v: number; yaw: number; lean: number; legs: number; watts: number; crank: number; grade: number; odometer: number; climb: number; /** Height of the wheels; on a bridge that is not the ground. NaN before the first step. */ z: number }
 export type Surface = 'road' | 'off'
 
 /** Power levels in watts, from relaxed to fit. `push` multiplies them while the legs last. */
 export const EFFORT = { easy: 110, steady: 175, strong: 230 }
 const PUSH = 2.1, LEGS = 14000 // joules above the steady level before the legs are empty
 
-export const newBike = (p: Vec, heading: number): Bike => ({ p: [p[0], p[1]], heading, v: 0, yaw: 0, lean: 0, legs: 1, watts: 0, crank: 0, grade: 0, odometer: 0, climb: 0 })
+export const newBike = (p: Vec, heading: number, z = NaN): Bike => ({ p: [p[0], p[1]], heading, v: 0, yaw: 0, lean: 0, legs: 1, watts: 0, crank: 0, grade: 0, odometer: 0, climb: 0, z })
 
 export function stepBike(b: Bike, input: Input, dt: number, ground: Ground, surface: Surface, base: number, along: number | null, motor = false) {
   const wanted = input.pedal * base * (motor ? 1 : hillPush(b.grade)) * (input.push && b.legs > 0.02 ? PUSH : 1)
@@ -23,7 +23,8 @@ export function stepBike(b: Bike, input: Input, dt: number, ground: Ground, surf
   b.legs = clamp(b.legs - (extra > 0 ? extra / LEGS : (extra / LEGS) * 0.45) * dt, 0, 1)
   if (b.legs < 0.02) b.watts = Math.min(b.watts, base)
 
-  b.grade = ground.grade(b.p[0], b.p[1], b.heading)
+  if (Number.isNaN(b.z)) b.z = ground.height(b.p[0], b.p[1])
+  b.grade = ground.grade(b.p[0], b.p[1], b.heading, 6, b.z)
   const max = surface === 'off' ? 1.8 : 30
   // At walking pace the force from the pedals is limited by the rider's weight and gears, not by power.
   const drive = Math.min((b.watts * (1 - RIDER.loss) + (motor ? input.pedal * motorPower(b.v, input.push && b.legs > 0.02 ? MOTOR.push : MOTOR.cruise) : 0)) / Math.max(b.v, 0.6), 260)
@@ -47,10 +48,11 @@ export function stepBike(b: Bike, input: Input, dt: number, ground: Ground, surf
   }
   b.yaw += (yaw - b.yaw) * Math.min(1, dt * 7)
   b.heading = angleDiff(b.heading + b.yaw * dt * (b.v < 0 ? -1 : 1), 0)
-  const d = b.v * dt, z = ground.height(b.p[0], b.p[1])
+  const d = b.v * dt, z = ground.height(b.p[0], b.p[1], b.z)
   b.p[0] += Math.cos(b.heading) * d; b.p[1] += Math.sin(b.heading) * d
   b.odometer += Math.abs(d)
-  b.climb += Math.max(0, ground.height(b.p[0], b.p[1]) - z)
+  b.z = ground.height(b.p[0], b.p[1], z)
+  b.climb += Math.max(0, b.z - z)
   b.lean += (Math.atan((v * b.yaw) / 9.81) - b.lean) * Math.min(1, dt * 8)
   if (input.pedal > 0.05 && b.v > 0) b.crank += dt * clamp(b.v * 1.5, 2.5, 8.5)
 }

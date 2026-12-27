@@ -8,7 +8,7 @@ import { life } from './settings.ts'
 import type { Screens } from './shell.ts'
 
 function rideFacts({ game }: Screens) {
-  const r = game.ride, u = game.settings.units
+  const r = game.ride, u = game.units
   if (!r || r.metres < 5) return null
   const total = Math.max(1, r.metres), by = Object.fromEntries(r.byLevel.map((m, i) => [i + 1, m])) as Record<Level, number>
   return h('div.stack', {}, h('div.facts', {}, ...[[metres(r.metres, u), 'ridden'], [rise(r.climb, u), 'climbed'], [minutes(r.seconds), 'riding'], [`${Math.round(((by[1] + by[2]) / total) * 100)}%`, 'calm or easy, by what is known']].map(([v, l]) => h('span.small', {}, h('b', {}, v), l))), levels({ byLevel: by, length: total }),
@@ -26,7 +26,7 @@ export function street(s: Screens) {
     h('p.small', {}, 'Stress follows Peter Furth\'s published criteria (Level of Traffic Stress, 2012). It does not count hills, tracks or how a junction is built. Streets change: what you see outside wins.')], [shell.button('Keep riding', () => s.resume(), 'main')])
 }
 export function arrived(s: Screens) {
-  const { game, shell } = s, r = game.planned, ride = game.ride!, u = game.settings.units, ends = r && [r.stops[0], r.stops[r.stops.length - 1]], other = r && ends ? game.plan(ends, r.mode === 'calm' ? 'shortest' : 'calm') : null
+  const { game, shell } = s, r = game.planned, ride = game.ride!, u = game.units, ends = r && [r.stops[0], r.stops[r.stops.length - 1]], other = r && ends ? game.plan(ends, r.mode === 'calm' ? 'shortest' : 'calm') : null
   const x = game.explored(), pins = game.store.data.pins.filter((p) => p.made >= ride.made), way = r?.mode === 'calm' ? 'shortest' : 'lower-stress'
   const rows: [string, (q: Route) => string][] = [['Distance', (q) => metres(q.length, u)], ['Climb', (q) => rise(q.climb, u)], ['Steepest', (q) => `${Math.round(q.steepest * 100)}%`], [game.settings.bike === 'electric' ? 'Time by e-bike' : 'Riding time', (q) => minutes(q.seconds)], ['On busy streets', (q) => metres(q.byLevel[3] + q.byLevel[4], u)]]
   shell.panel('arrived', `You made it: ${ride.name}`, [game.goal ? h('div.goal', {}, story(game.goal), record(game.goal)) : null, rideFacts(s),

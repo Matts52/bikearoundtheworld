@@ -1,6 +1,7 @@
 // What the game remembers, kept on this device only. Places are stored as longitude and latitude, so they survive a new city pack.
 import { type Air, AIRS, QUALITIES, type Quality, SKIES } from '../render/presets.ts'
 import { EFFORT } from '../sim/bike.ts'
+import { CITIES, cityOf, HOME } from '../world/cities.ts'
 import { type Kind, KINDS } from '../world/places.ts'
 
 export type Action = 'pedal' | 'brake' | 'left' | 'right' | 'push' | 'look' | 'camera' | 'map' | 'like' | 'dislike' | 'info' | 'rewind' | 'pause' | 'mute' | 'cars' | 'bikes' | 'people'
@@ -21,32 +22,35 @@ export const LIFE = { cars: 'Motor traffic', bikes: 'Other cyclists', people: 'P
 export type Life = keyof typeof LIFE
 export interface Settings {
   units: 'mph' | 'km/h'; bike: 'electric' | 'ordinary'; effort: keyof typeof EFFORT; cars: Amount; bikes: Amount; people: Amount; camera: 'behind' | 'near' | 'eyes'
-  fov: number; calm: boolean; assist: boolean; /** auto: the game picks for this machine. */ quality: Quality | 'auto'; light: Air; volume: number; bigText: boolean; /** Names of landmarks over the roofs while riding. */ labels: boolean; /** Kinds of place shown on the map. */ kinds: Kind[]; keys: Partial<Record<Action, string[]>>
+  fov: number; calm: boolean; assist: boolean; /** auto: the game picks for this machine. */ quality: Quality | 'auto'; light: Air; volume: number; bigText: boolean; /** Names of landmarks over the roofs while riding. */ labels: boolean; /** Kinds of place shown on the map. */ kinds: Kind[]
+  /** Units chosen in a city that does not use miles: `units` holds the choice for the first one. */
+  unitsIn: Record<string, 'mph' | 'km/h'>; keys: Partial<Record<Action, string[]>>
 }
 /** The light to ride in, with its name for the menu. */
 export const LIGHTS = AIRS.map((a): [Air, string] => [a, SKIES[a].name])
-export const DEFAULTS: Settings = { units: 'mph', bike: 'electric', effort: 'steady', cars: 'normal', bikes: 'normal', people: 'normal', camera: 'behind', fov: 62, calm: false, assist: true, quality: 'auto', light: 'day', volume: 0.6, bigText: false, labels: true, kinds: ['sight', 'park', 'food', 'bike', 'water'], keys: {} }
-export interface SavedRoute { id: string; name: string; mode: 'calm' | 'shortest'; stops: [number, number][]; made: string; /** The place it goes to, by record. */ to?: string }
-export interface Pin { at: [number, number]; kind: 'liked' | 'disliked'; street: string; made: string }
-export interface Ride { id: string; name: string; made: string; metres: number; climb: number; seconds: number; byLevel: [number, number, number, number]; /** Metres where some fact behind the level is missing. */ unknown?: number; path: [number, number][]; notes: string[]; done: boolean; /** The route it followed. Missing when wandering, and in rides saved before 2026-12-27. */ route?: Pick<SavedRoute, 'mode' | 'stops' | 'to'> }
-export interface Saved { version: 1; settings: Settings; routes: SavedRoute[]; pins: Pin[]; rides: Ride[]; ridden: string[]; /** Places found, by map record; by name in saves from before. */ found: string[]; rodeBefore: boolean; /** Routes thrown away, so another tab does not bring them back. */ gone: string[] }
+export const DEFAULTS: Settings = { units: 'mph', bike: 'electric', effort: 'steady', cars: 'normal', bikes: 'normal', people: 'normal', camera: 'behind', fov: 62, calm: false, assist: true, quality: 'auto', light: 'day', volume: 0.6, bigText: false, labels: true, kinds: ['sight', 'park', 'food', 'bike', 'water'], unitsIn: {}, keys: {} }
+export interface SavedRoute { id: string; name: string; mode: 'calm' | 'shortest'; stops: [number, number][]; made: string; /** The place it goes to, by record. */ to?: string; /** The pack it was made in. Left out in San Francisco, as in every save from before there was a second city. */ city?: string }
+export interface Pin { at: [number, number]; kind: 'liked' | 'disliked'; street: string; made: string; city?: string }
+export interface Ride { id: string; name: string; made: string; metres: number; climb: number; seconds: number; byLevel: [number, number, number, number]; /** Metres where some fact behind the level is missing. */ unknown?: number; path: [number, number][]; notes: string[]; done: boolean; /** The route it followed. Missing when wandering, and in rides saved before 2026-12-27. */ route?: Pick<SavedRoute, 'mode' | 'stops' | 'to'>; city?: string }
+export interface Saved { version: 1; settings: Settings; routes: SavedRoute[]; pins: Pin[]; rides: Ride[]; /** Places ridden, by longitude and latitude, whatever the city. */ ridden: string[]; /** Places found, by map record, whatever the city; by name in saves from before. */ found: string[]; rodeBefore: boolean; /** The city last played. */ city: string; /** Routes thrown away, so another tab does not bring them back. */ gone: string[] }
 
 const KEY = 'bike-game'
 /** Settings from a save, with anything the game would choke on put back to normal. */
 function checked(was: (Partial<Settings> & { traffic?: string; shadows?: boolean; sharpness?: number }) | undefined): Settings {
   // Saves from before people came had one choice for motor traffic and cyclists together. None of it meant an empty street.
   const { traffic: old, shadows, sharpness, ...rest } = was ?? {}, before = (old === 'none' ? 'off' : old) as Amount
-  const s = { ...DEFAULTS, ...(AMOUNTS.includes(before) ? { cars: before, bikes: before, ...(before === 'off' ? { people: before } : {}) } : {}), ...rest, kinds: Array.isArray(rest.kinds) ? rest.kinds.filter((k) => typeof k === 'string' && k in KINDS) : [...DEFAULTS.kinds], keys: {} as Settings['keys'] }, one = <K extends keyof Settings>(k: K, ok: Settings[K][]) => { if (!ok.includes(s[k])) s[k] = DEFAULTS[k] }, within = (k: 'fov' | 'volume', lo: number, hi: number) => { s[k] = Number.isFinite(s[k]) ? Math.min(hi, Math.max(lo, s[k])) : DEFAULTS[k] }
+  const s = { ...DEFAULTS, ...(AMOUNTS.includes(before) ? { cars: before, bikes: before, ...(before === 'off' ? { people: before } : {}) } : {}), ...rest, kinds: Array.isArray(rest.kinds) ? rest.kinds.filter((k) => typeof k === 'string' && k in KINDS) : [...DEFAULTS.kinds], keys: {} as Settings['keys'], unitsIn: {} as Settings['unitsIn'] }, one = <K extends keyof Settings>(k: K, ok: Settings[K][]) => { if (!ok.includes(s[k])) s[k] = DEFAULTS[k] }, within = (k: 'fov' | 'volume', lo: number, hi: number) => { s[k] = Number.isFinite(s[k]) ? Math.min(hi, Math.max(lo, s[k])) : DEFAULTS[k] }
   one('units', ['mph', 'km/h']); one('bike', ['electric', 'ordinary']); one('effort', Object.keys(EFFORT) as Settings['effort'][]); for (const k of Object.keys(LIFE) as Life[]) one(k, AMOUNTS); one('camera', ['behind', 'near', 'eyes'])
   // Saves from before the picture had one choice: keep what someone turned down for speed.
   if (rest.quality === undefined && (shadows === false || (sharpness ?? 1) < 1)) s.quality = shadows === false || sharpness! <= 0.5 ? 'low' : 'medium'
   one('quality', ['auto', ...QUALITIES]); one('light', AIRS)
   for (const k of ['calm', 'assist', 'bigText', 'labels'] as const) one(k, [true, false])
   within('fov', 50, 85); within('volume', 0, 1)
+  for (const c of CITIES) { const u = rest.unitsIn?.[c.id]; if (u === 'mph' || u === 'km/h') s.unitsIn[c.id] = u }
   for (const a of Object.keys(ACTIONS) as Action[]) { const k = was?.keys?.[a]; if (Array.isArray(k) && k.every((x) => typeof x === 'string')) s.keys[a] = k }
   return s
 }
-const fresh = (): Saved => ({ version: 1, settings: { ...DEFAULTS, kinds: [...DEFAULTS.kinds], keys: {} }, routes: [], pins: [], rides: [], ridden: [], found: [], rodeBefore: false, gone: [] })
+const fresh = (): Saved => ({ version: 1, settings: { ...DEFAULTS, kinds: [...DEFAULTS.kinds], unitsIn: {}, keys: {} }, routes: [], pins: [], rides: [], ridden: [], found: [], rodeBefore: false, city: HOME, gone: [] })
 /** Lists that are lists, holding only entries the game can use. */
 function tidy(d: Saved): Saved {
   for (const k of ['routes', 'pins', 'rides', 'ridden', 'found', 'gone'] as const) if (!Array.isArray(d[k])) d[k] = []
@@ -55,8 +59,14 @@ function tidy(d: Saved): Saved {
   d.routes = d.routes.filter((r) => r && text(r.id, r.name, r.made) && way(r)); d.pins = d.pins.filter((p) => p && text(p.kind, p.made) && Array.isArray(p.at))
   d.rides = d.rides.filter((r) => r && text(r.id, r.name, r.made) && Array.isArray(r.path) && Array.isArray(r.notes) && Array.isArray(r.byLevel) && r.path.every(spot))
   for (const r of d.rides) if (r.route && !way(r.route)) delete r.route
+  for (const x of [...d.routes, ...d.pins, ...d.rides]) if (typeof x.city !== 'string') delete x.city
+  if (!CITIES.some((c) => c.id === d.city)) d.city = HOME
   return d
 }
+/** Was this made in that city? */
+export const madeIn = (x: { city?: string }, city: string) => (x.city ?? HOME) === city
+/** The mark to put on something made in a city. */
+export const mark = (city: string): { city?: string } => (city === HOME ? {} : { city })
 export class Store {
   data: Saved
   /** Set when saving stops working, so the game can say so instead of losing work quietly. */
@@ -82,12 +92,17 @@ export class Store {
     if (!this.data.settings.calm && typeof matchMedia !== 'undefined' && !text && matchMedia('(prefers-reduced-motion: reduce)').matches) this.data.settings.calm = true
     this.set = JSON.stringify(this.data.settings)
   }
+  /** Units on screen in a city: what the player chose there, or what its signs use. Someone who chose kilometres in San Francisco keeps them everywhere. */
+  units(city: string): Settings['units'] { const s = this.data.settings; return city === HOME ? s.units : s.unitsIn[city] ?? (s.units === 'km/h' ? s.units : cityOf(city).units) }
+  setUnits(city: string, units: Settings['units']) { if (city === HOME) this.data.settings.units = units; else this.data.settings.unitsIn[city] = units }
   write() {
     if (!this.box) return
     try {
       const now = this.box.getItem(KEY)
       if (now && now !== this.last) this.merge(now)
-      this.data.rides = this.data.rides.slice(-60)
+      // The last sixty of each city, so playing one does not push out the other.
+      const left = new Map<string, number>(), keep = this.data.rides.slice().reverse().filter((r) => { const c = r.city ?? HOME, n = left.get(c) ?? 0; left.set(c, n + 1); return n < 60 })
+      this.data.rides = keep.reverse()
       const text = JSON.stringify(this.data)
       this.box.setItem(KEY, text); this.last = text; this.set = JSON.stringify(this.data.settings); this.problem = ''
     } catch { this.problem = 'This browser will not save any more. Export routes you want to keep.' }

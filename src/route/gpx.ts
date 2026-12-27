@@ -9,13 +9,13 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 /** A GPX track with the things to watch for as waypoints. */
 export function toGpx(city: City, route: Route, name: string): string {
   const { toLonLat } = projection(city.info.origin), at = (p: Vec) => { const [lon, lat] = toLonLat(p[0], p[1]); return `lat="${lat.toFixed(6)}" lon="${lon.toFixed(6)}"` }
-  const s = city.info.sources
+  const s = city.info.sources, d = city.data.dates, { records, bikeways } = city.settings, z = city.ground.follow(route.pts, route.z0)
   return `<?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="bike-game" xmlns="http://www.topografix.com/GPX/1/1">
-<metadata><name>${esc(name)}</name><desc>${esc(`Planned in a game. Streets from OpenStreetMap, downloaded ${s.streets.taken}; bikeways, speeds, signals and stop signs from DataSF, most bikeway records dated ${city.data.dates.bikeways}. Streets change: check signs and conditions as you ride. Stress levels are estimates, not a promise. ${route.atLeast ? 'Some facts were missing, so parts may be more stressful than shown. ' : ''}Turn bans come from the map and may be incomplete.`)}</desc><copyright author="OpenStreetMap contributors"><license>https://www.openstreetmap.org/copyright</license></copyright></metadata>
-${route.watch.map((w) => `<wpt ${at(w.p)}><ele>${city.ground.height(w.p[0], w.p[1]).toFixed(1)}</ele><name>${esc(w.kind === 'stress' ? 'Busy' : w.kind === 'turn' ? 'Left turn' : w.kind[0].toUpperCase() + w.kind.slice(1))}</name><desc>${esc(w.text)}</desc></wpt>`).join('\n')}
+<metadata><name>${esc(name)}</name><desc>${esc(`Planned in a game. Streets from OpenStreetMap, downloaded ${s.streets.taken}; ${bikeways === 'city' ? `bikeways, speeds, signals and stop signs from ${records}, most bikeway records dated ${d.bikeways}` : `speeds, signals, stop and yield signs from ${records}, records of ${d.speeds}`}. Streets change: check signs and conditions as you ride. Stress levels are estimates, not a promise. ${route.atLeast ? 'Some facts were missing, so parts may be more stressful than shown. ' : ''}Turn bans come from the map and may be incomplete.`)}</desc><copyright author="OpenStreetMap contributors"><license>https://www.openstreetmap.org/copyright</license></copyright></metadata>
+${route.watch.map((w) => `<wpt ${at(w.p)}><ele>${z[route.pts.reduce((best, p, i) => (dist(p, w.p) < dist(route.pts[best], w.p) ? i : best), 0)].toFixed(1)}</ele><name>${esc(w.kind === 'stress' ? 'Busy' : w.kind === 'turn' ? 'Left turn' : w.kind[0].toUpperCase() + w.kind.slice(1))}</name><desc>${esc(w.text)}</desc></wpt>`).join('\n')}
 <trk><name>${esc(name)}</name><trkseg>
-${route.pts.map((p) => `<trkpt ${at(p)}><ele>${city.ground.height(p[0], p[1]).toFixed(1)}</ele></trkpt>`).join('\n')}
+${route.pts.map((p, i) => `<trkpt ${at(p)}><ele>${z[i].toFixed(1)}</ele></trkpt>`).join('\n')}
 </trkseg></trk></gpx>
 `
 }

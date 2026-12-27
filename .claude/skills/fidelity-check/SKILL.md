@@ -11,6 +11,8 @@ description: Compare the game world with the real city at sampled places and rep
    - Fell and Oak at the Panhandle: one-way arterials beside a path.
    - Market St at Octavia: freeway ramp traffic.
    - Valencia St, 15th to 19th: rebuilt in May 2025. Old data shows a centre lane.
+
+   In Saskatoon: both ends of University, Broadway and Traffic Bridge; Five Corners; 19th Street under the freeway; the roundabout at 3rd Avenue and Spadina; 14th Street, a bike street; the towers downtown, which the 2021 survey leaves out.
 2. **Evidence** at each: an official record not used for that property, or dated, openly viewable photos. Write the date.
 3. **Compare**, in this order:
 

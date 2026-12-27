@@ -1,6 +1,6 @@
 # FRQ-1: A map of Saskatoon
 
-Status: requested, 2026-12-26. Requirement: CITY-3 (a second city built by the same pipeline).
+Status: done in [cycle 2, Saskatoon](../cycles/cycle-2-saskatoon.md), 2026-12-26. No independent critic and no local has checked it. Requirement: CITY-3 (a second city built by the same pipeline).
 
 ## Request
 
@@ -62,3 +62,5 @@ Counted live from OpenStreetMap on 2026-12-26 for one central box (south 52.115,
 
 - Which part of Saskatoon first? Do you know it well enough to check it? That would be a first: nobody can check the Wiggle in person.
 - Is summer enough, or is winter riding part of the appeal?
+
+Not answered yet. Cycle 2 assumed the suggested area and summer.

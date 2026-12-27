@@ -37,12 +37,14 @@ export class Line {
     const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L
     return { p: [a[0] + (b[0] - a[0]) * t - uy * side, a[1] + (b[1] - a[1]) * t + ux * side], heading: Math.atan2(uy, ux) }
   }
-  nearest(p: Vec): Hit {
+  /** The nearest point, or with s0 and s1 the nearest between them. */
+  nearest(p: Vec, s0 = 0, s1 = Infinity): Hit {
     let best: Hit = { s: 0, side: 0, d: Infinity, heading: 0, p: this.pts[0] }
     for (let i = 0; i < this.pts.length - 1; i++) {
+      if (this.at[i + 1] < s0 || this.at[i] > s1) continue
       const a = this.pts[i], b = this.pts[i + 1], L = this.at[i + 1] - this.at[i]
       const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L
-      const t = clamp((p[0] - a[0]) * ux + (p[1] - a[1]) * uy, 0, L)
+      const t = clamp((p[0] - a[0]) * ux + (p[1] - a[1]) * uy, Math.max(0, s0 - this.at[i]), Math.min(L, s1 - this.at[i]))
       const q: Vec = [a[0] + ux * t, a[1] + uy * t], d = dist(p, q)
       if (d < best.d) best = { s: this.at[i] + t, side: ux * (p[1] - q[1]) - uy * (p[0] - q[0]), d, heading: Math.atan2(uy, ux), p: q }
     }
