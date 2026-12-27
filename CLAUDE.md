@@ -11,6 +11,7 @@ Explore a real city by bike and find your own lower-stress routes. Cities: San F
 - `npm run perf:load`: time to first pedal, download size and what blocks the page, from an empty cache at 50 Mbit/s. About a minute, after `npm run build`.
 - `npm run play:menus`: uses every menu by keys and by a simulated gamepad, changes city, and checks six window sizes, in under a minute. Run after a menu or HUD change.
 - `npm run traffic:report`: how traffic and people on foot behave at six hard places in San Francisco. Add `-- --people 0` to compare.
+- `npm run design:deal -- "topic"`: deals six hands of idea cards for the `creative-design` skill; the same topic gives the same hands.
 - `npm run check:places`: 20 random places beside the city's own records, San Francisco only, live, for you to judge.
 - `npm run data:audit`: counts what public data holds for each pilot area, live. Add `-- --write` to save it.
 
@@ -34,5 +35,5 @@ TypeScript and Three.js, browser first. City packs are built offline; the game n
 - Tie claims to evidence (docs/prd/02-quality.md). Say what was assumed and what was not tested.
 
 ## Working in cycles
-Use the `sdlc-cycle` skill to build and the `critique-cycle` skill to judge. Specialists are in `.claude/agents`; critics never review their own work. Give each file one owner at a time.
-Requirements are in `docs/prd`, status in `docs/prd/fidelity-matrix.md`, next work in `docs/backlog.md`, findings in `docs/critiques`, records in `docs/cycles`, reasons in `docs/research`.
+Use the `sdlc-cycle` skill to build, the `critique-cycle` skill to judge, and the `creative-design` skill when a design question is open. Specialists are in `.claude/agents`; critics never review their own work. Give each file one owner at a time.
+Requirements are in `docs/prd`, status in `docs/prd/fidelity-matrix.md`, next work in `docs/backlog.md`, findings in `docs/critiques`, records in `docs/cycles`, ideas and design choices in `docs/design`, reasons in `docs/research`.
