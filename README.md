@@ -2,7 +2,7 @@
 
 Ride a real city before you ride it, and leave with a route you trust. San Francisco first, then Saskatoon.
 
-**Status:** first playable version, for two areas: San Francisco from the Mission to Ocean Beach, with the Wiggle and Golden Gate Park but not yet downtown; and downtown, the river and Broadway in Saskatoon.
+**Status:** first playable version, for two areas: San Francisco from the Mission to Ocean Beach, with the Wiggle and Golden Gate Park, and downtown with the Embarcadero up to Fisherman's Wharf; and downtown, the river and Broadway in Saskatoon.
 
 ## Play
 
@@ -10,12 +10,12 @@ Needs Node 22.18 or later and a current browser.
 
 ```
 npm install
-npm run data:get     # downloads public data, about 1 GB, once; -- --city saskatoon for Saskatoon only, 65 MB
+npm run data:get     # downloads public data, about 1.6 GB, once; -- --city saskatoon for Saskatoon only, 65 MB
 npm run data:build   # builds the cities, a minute or two
 npm run dev          # then open http://localhost:5173
 ```
 
-Choose a city, then start with **Ride the Wiggle** or **Ride over the river**, or **Plan a route** and type the name of a place and compare three ways: lower stress, direct and shortest. You ride an electric bike; Settings has an ordinary one, and also the light (day, late afternoon, fog, dusk) and how much picture your machine should draw. W pedals, S brakes, A and D steer, M opens the map, I explains the street you are on, Esc pauses. A gamepad works too, though nobody has tried one yet.
+Choose a city, then start with **Ride the Wiggle**, **Ride the Embarcadero** or **Ride over the river**, or **Plan a route** and type the name of a place and compare three ways: lower stress, direct and shortest. You ride an electric bike; Settings has an ordinary one, and also the light (day, late afternoon, fog, dusk) and how much picture your machine should draw. W pedals, S brakes, A and D steer, M opens the map, I explains the street you are on, Esc pauses. A gamepad works too, though nobody has tried one yet.
 
 Streets, hills, bikeways, signals and stop signs come from public records. Traffic, people on foot, light timings, parked cars, street furniture, the picture on the mural and nearly all house fronts are invented. Trees in parks stand where a laser survey found them; their kinds are assumed. Shop names come from OpenStreetMap, and shops close and move. Stress scores are estimates: what you see outside wins.
 

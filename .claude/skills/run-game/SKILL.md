@@ -5,7 +5,7 @@ description: Build the city, start the game, ride a route and take screenshots w
 
 # Run the game
 
-First time in a checkout (about 1 GB to download, 780 MB of it the laser survey of San Francisco's parks, of which 20 MB is kept; or 65 MB with `-- --city saskatoon`; then a minute or two):
+First time in a checkout (about 1.6 GB to download, most of it the laser survey of San Francisco's parks and downtown roofs, of which about 40 MB is kept; or 65 MB with `-- --city saskatoon`; then a minute or two):
 
 ```
 npm install
@@ -24,7 +24,7 @@ Look at it without playing. This needs Google Chrome; pictures and `log.json` go
 - `npm run play:shots -- --closeup` takes the rider, other cyclists and every vehicle from close by. Use it after a change to a model.
 - `npm run play:shots -- --trees` takes every kind of tree side by side, in colour and in grey, then Dolores and Duboce. Use it after a change to a tree.
 - `--free` lifts the 60 Hz limit, to compare what a frame costs before and after a change on one machine.
-- `--keys` rides with real key presses instead. `--ride shortest` takes the direct hill; `--ride -122.4218,37.7646` starts at a place.
+- `--keys` rides with real key presses instead. `--ride shortest` takes the direct hill; `--ride embarcadero` takes the second suggested ride; `--ride -122.4218,37.7646` starts at a place.
 - `--city saskatoon` works with all of these; its own ride is over the river.
 - `--window` shows the browser. Only then are `frameMs` a player's frame times. `--webgl` forces the fallback.
 
