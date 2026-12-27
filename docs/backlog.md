@@ -41,7 +41,11 @@ Ordered. The `game-director` agent moves items into a cycle.
 37. Downtown, the next step of the larger map ([FRQ-2](frq/frq-2-richer-san-francisco.md)). Matt's verdict on the routes comes first
 38. Larger map leftovers, from its [critique](critiques/cycle-2-larger-map.md): the auditor's look at Harrison and Harriet; bridges that dip during the ride; frames of 25 to 45 ms while tiles open just after a start; script memory of 390 to 590 MB on a fast ride; critics on the merged build; lanes unknown on Judah and 9th Street; starts and doors beside one-way bikeways; 166 bikeway and 83 stop sign records not placed; the list of places the records do not settle; frame times on a quiet machine; a few lamps swallowed by walls at tile edges
 39. Touching at walking pace when squeezing past a queue, by the test pilot
-40. Baku ([FRQ-10](frq/frq-10-baku.md)): planned as five stages in [the Baku lifecycle](cycles/baku-lifecycle.md), nothing built. Put last by its author, not ordered by the director. First: stage 0 (ten streets on fitted ground for Matt to ride, the licences, the law, whether it can be checked) beside stage A (six latent bugs, [BUG-2 to BUG-7](bugs/README.md), and a source for each fact). The [chores](chores/README.md) carry the rest
+40. Baku ([FRQ-10](frq/frq-10-baku.md)): being built by [the Baku lifecycle](cycles/baku-lifecycle.md), hidden in the game until its last gate. Open: Matt's ride on the hills
+41. Baku, streets: a photo of each bikeway the map draws twice or does not explain (5.7 km), and of the four one-ways a drive of 2019 speaks against ([chore 10](chores/chore-10-errors-back-to-the-map.md)). The new traffic law, proposed to start on 1 July 2027. Buses may ride against traffic on Azadlıq by the map, which we ignore. The law on yielding to people crossing, not read
+42. Baku, picture: name plates in the city's own style; black lamp posts with one lantern in the Old City; no pavement on the wall side of Kiçik Qala Street, and the step in the ground there; canopy trees by the sea, where the map holds 214; Government House; the funicular; the floors above passages; building 556192429
+43. Walking the bike through a gate or a street closed to bikes: Qoşa Qala's service lanes are not in the pack
+44. San Francisco and Saskatoon: people on foot whose line lies on a cycleway (0.3% and 2.4% of sampled places); wide crossings scored too low at 9 and 6 places; a street through a parking ramp in Saskatoon (way 23495583); cars overlapping in lanes, at signals and at joins, in Baku too
 
 ## Answered by the user, 2026-12-26
 
