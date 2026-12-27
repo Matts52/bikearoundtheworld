@@ -17,6 +17,7 @@ npm run dev           # play at http://localhost:5173
 Look at it without playing. This needs Google Chrome; pictures and `log.json` go to `artifacts/`:
 
 - `npm run play:shots -- --tour` takes every screen and the known hard places. Look at them all after a drawing or UI change.
+- Add `--only castro,title` for a few places or screens, `--light fog` (day, golden, fog, dusk) or `--quality low` (medium, high) to see those.
 - `npm run play:shots -- --places` finds a cafe by name, routes to it, arrives, and pictures the landmarks and some shop fronts.
 - `npm run play:shots -- --parks` takes every large park without words on the screen, for a blind test, in about half a minute.
 - `npm run play:shots -- --for 540 --every 30` lets the pilot ride the Wiggle, about 8 minutes, and logs street, stress, speed, grade and signals.

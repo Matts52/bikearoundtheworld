@@ -31,7 +31,8 @@ Eleven pictures of seven parks, without labels, map or answers. The critic chose
 | Minor | The match with mapped trees could be luck | code | fixed: one to one, and compared with chance |
 | Minor | Squares the survey missed counted as bare ground; far trees too close | code | fixed |
 | Minor | Heights of fences and walls are assumed, and the player was not told | both | fixed: said on the start screen |
-| Minor | Blank walls round Duboce Park; street trees with one pink lump; hard bends in the Panhandle path; clean ground in Buena Vista; no dome or artwork on Patricia's Green; McKinley too small, on square steps; earth steps drawn as stone; hill edges taken for bushes | playtester, fidelity | backlog |
+| Minor | Street trees with one pink lump | playtester | fixed by FRQ-5 |
+| Minor | Blank walls round Duboce Park; hard bends in the Panhandle path; clean ground in Buena Vista; no dome or artwork on Patricia's Green; McKinley too small, on square steps; earth steps drawn as stone; hill edges taken for bushes | playtester, fidelity | backlog |
 
 ## How often it was wrong
 

@@ -4,9 +4,10 @@ import type { Vec } from '../geo/coords.ts'
 import { rng } from '../geo/random.ts'
 import type { City } from '../world/city.ts'
 import type { TreeKind } from '../world/pack.ts'
-import { merge, paint } from './shapes.ts'
+import { PART } from './air.ts'
+import type { AddPool, Item } from './pool.ts'
+import { merge, paint, rod } from './shapes.ts'
 import { pose } from './place.ts'
-import { type Put, scatter } from './things.ts'
 
 /** Drawn 10 m tall with a crown 3 m in radius, then stretched to fit. `base` is where the leaves begin, as a share of the height. */
 interface Shape { base: number; build: (chance: () => number, fine: boolean) => THREE.BufferGeometry }
@@ -19,15 +20,12 @@ const leaves = (at: P3, r: number, squash: number, colour: string, chance: () =>
   const g = new THREE.IcosahedronGeometry(1, fine ? 1 : 0), p = g.attributes.position, seen = new Map<string, number>()
   for (let i = 0; i < p.count; i++) { const k = `${p.getX(i).toFixed(2)},${p.getY(i).toFixed(2)},${p.getZ(i).toFixed(2)}`; if (!seen.has(k)) seen.set(k, 1 - rough / 2 + chance() * rough); const s = seen.get(k)!; p.setXYZ(i, p.getX(i) * s * r, p.getY(i) * s * r * squash, p.getZ(i) * s * r) }
   g.computeVertexNormals()
-  const out = paint(g, colour), c = out.attributes.color, q = out.attributes.position
+  const out = paint(g, colour, PART.leaf), c = out.attributes.color, q = out.attributes.position
   for (let i = 0; i < c.count; i++) { const light = 0.62 + 0.48 * Math.min(1, Math.max(0, q.getY(i) / (r * squash) / 2 + 0.5)); c.setXYZ(i, c.getX(i) * light, c.getY(i) * light, c.getZ(i) * light) }
   return out.translate(...at)
 }
 /** A stem that narrows from r0 to r1. */
-const stem = (a: P3, b: P3, r0: number, r1: number, colour: string, sides = 6) => {
-  const p = new THREE.Vector3(...a), q = new THREE.Vector3(...b), d = q.clone().sub(p), g = new THREE.CylinderGeometry(r1, r0, d.length(), sides)
-  return paint(g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).translate((p.x + q.x) / 2, (p.y + q.y) / 2, (p.z + q.z) / 2), colour)
-}
+const stem = (a: P3, b: P3, r0: number, r1: number, colour: string, sides = 6) => rod(a, b, r0, colour, sides, r1)
 /** A broken lump, flat-faced like chert. */
 export const boulder = (seed: number, colour: string) => {
   const c = rng(seed), g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position, seen = new Map<string, number>()
@@ -66,14 +64,12 @@ export const TREES: Record<TreeKind, Shape> = {
     ...Array.from({ length: f ? 26 : 12 }, (_, i) => { const up = [0.95, 0.45, -0.1][i % 3], a = i * 2.4 + c() * 0.3, L = 3, half = f ? 0.24 : 0.42, colour = pick(['#5d7a3c', '#6b8944', '#4f6b36'], c)
       const at = (t: number, s: number): P3 => { const d = L * t, y = 7.7 + up * d - 0.32 * d * d; return [Math.cos(a) * d - Math.sin(a) * s, y, Math.sin(a) * d + Math.cos(a) * s] }, pts: number[] = []
       for (let k = 0; k < 3; k++) { const t0 = k / 3, t1 = (k + 1) / 3, w0 = half * Math.sin(Math.PI * (0.15 + t0 * 0.8)), w1 = half * Math.sin(Math.PI * (0.15 + t1 * 0.8)); for (const q of [at(t0, -w0), at(t1, -w1), at(t1, w1), at(t0, -w0), at(t1, w1), at(t0, w0)]) pts.push(...q) }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.computeVertexNormals(); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array((pts.length / 3) * 2).fill(0), 2)); return paint(g, colour) })]) },
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.computeVertexNormals(); return paint(g, colour) })]) },
 }
-/** To the nearest edge of a cell of trees, in metres. */
-const NEAR = 90
 
 /** Adds every park tree: a fine shape close by and a plain one far off. */
-export function parkTrees(city: City, group: THREE.Group) {
-  const leaf = new THREE.MeshLambertNodeMaterial({ vertexColors: true, side: THREE.DoubleSide }), g = city.graph
+export function parkTrees(city: City, pool: AddPool, leafy: THREE.Material, farLeafy: THREE.Material, matt: THREE.Material) {
+  const g = city.graph
   for (const kind of Object.keys(TREES) as TreeKind[]) {
     const all = city.data.parkTrees.filter((t) => t[4] === kind), { base, build } = TREES[kind]
     // Two builds of each kind, one for slim trees and one for wide ones.
@@ -81,14 +77,15 @@ export function parkTrees(city: City, group: THREE.Group) {
     for (const [look, half] of [order.slice(0, cut), order.slice(cut)].entries()) {
       if (!half.length) continue
       round = kind === 'palm' ? 1 : Math.min(2.4, Math.max(0.8, 10 / 3 / slim(half[half.length >> 1])))
-      const items = half.map(([x, y, h, r]): Put => {
+      const items = half.map(([x, y, h, r]): Item => {
         const c = rng(Math.round(x * 100 + y * 7)), p: Vec = [x, y]
         // Low branches never reach over a street or a path: a rider has to see, and to fit.
         if (base > 0 && h * base < 3.4) for (const e of g.around(p, r + 12)) if (e.src.kind !== 'freeway') r = Math.min(r, Math.max(0.9, e.line.nearest(p).d - Math.max(e.section.left, e.section.right) - 0.3))
         const m = pose(x, city.ground.height(x, y) - 0.1, y, kind === 'boulder' ? 0.6 + c() * 0.5 : c() * 6.283).clone().scale(new THREE.Vector3(r / 3, h / 10, r / 3)), v = 0.84 + c() * 0.22
         return { p, m, c: new THREE.Color(v * (0.96 + c() * 0.08), v, v * (0.94 + c() * 0.08)) }
       })
-      scatter(group, build(rng(look + 11), true), leaf, items, 100, { to: NEAR }); scatter(group, build(rng(look + 11), false), leaf, items, 100, { from: NEAR, shadow: false })
+      const make = (fine: boolean) => build(rng(look + 11), fine), rock = kind === 'boulder'
+      pool(items, [{ geometry: make(true), material: rock ? matt : leafy, tinted: true }], { reach: 640, farShadow: false, far: rock ? undefined : [{ geometry: make(false), material: farLeafy, tinted: true }] })
     }
   }
 }

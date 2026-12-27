@@ -1,48 +1,35 @@
 // Everything that stands on or moves along the street, drawn as instances.
 import * as THREE from 'three/webgpu'
+import { smoothstep, uv } from 'three/tsl'
 import type { Vec } from '../geo/coords.ts'
-import { dist } from '../geo/polyline.ts'
 import { rng } from '../geo/random.ts'
 import { light } from '../sim/signals.ts'
 import type { City } from '../world/city.ts'
 import type { Dir } from '../world/graph.ts'
 import type { Solid } from '../world/solid.ts'
+import { air, modelMaterial } from './air.ts'
+import { furniture } from './furniture.ts'
 import { ParkedCars } from './movers.ts'
-import { parkThings } from './parks.ts'
 import { pose } from './place.ts'
-import { box, merge, rod, treeShapes } from './shapes.ts'
+import { type AddPool, type Item, Pool, Pools } from './pool.ts'
+import { parkThings } from './parks.ts'
 import { parkTrees } from './trees.ts'
+import { bin, box, hydrant, lampPost, merge, rod, treeShapes, utilityPole } from './shapes.ts'
 
-const lambert = () => new THREE.MeshLambertNodeMaterial({ vertexColors: true })
 const kerbSide = (n: number, w: number) => (n >= 0 ? n + w : n - w)
 
-export interface Put { p: Vec; m: THREE.Matrix4; c?: THREE.Color }
-/** Instances sorted into squares, so far ones cost nothing. `from` and `to` are the distances they are drawn at. */
-export function scatter(group: THREE.Group, geometry: THREE.BufferGeometry, material: THREE.Material, items: Put[], cell: number, { shadow = true, from = 0, to = Infinity } = {}) {
-  const cells = new Map<string, typeof items>()
-  for (const i of items) { const k = `${Math.floor(i.p[0] / cell)},${Math.floor(i.p[1] / cell)}`; const l = cells.get(k); if (l) l.push(i); else cells.set(k, [i]) }
-  for (const list of cells.values()) {
-    const mesh = new THREE.InstancedMesh(geometry, material, list.length)
-    list.forEach((it, i) => { mesh.setMatrixAt(i, it.m); if (it.c) mesh.setColorAt(i, it.c) })
-    mesh.computeBoundingSphere(); mesh.castShadow = shadow; mesh.receiveShadow = false; mesh.matrixAutoUpdate = false
-    mesh.userData.at = list.reduce((a, i) => [a[0] + i.p[0] / list.length, a[1] + i.p[1] / list.length], [0, 0]); mesh.userData.r = cell * 0.7; mesh.userData.from = from; mesh.userData.to = to
-    group.add(mesh)
-  }
-}
-
-export function stillThings(city: City, solid: Solid, anisotropy: number): { group: THREE.Group; cull: (p: Vec) => void } {
-  const group = new THREE.Group(), near = new THREE.Group(), mid = new THREE.Group(), ground = city.ground, graph = city.graph
-  group.add(near, mid)
-  const parked = new ParkedCars(solid.parked, ground), paint = lambert()
-  group.add(parked.group)
+export function stillThings(city: City, solid: Solid, anisotropy: number): { group: THREE.Group; pools: Pools; parked: ParkedCars } {
+  const group = new THREE.Group(), pools = new Pools(), ground = city.ground, graph = city.graph, paint = modelMaterial(), parked = new ParkedCars(solid.parked, ground), thin = modelMaterial({ least: 0.12 }), leafy = modelMaterial({ leaves: true }), farLeafy = modelMaterial({ leaves: true, far: true })
+  const pool: AddPool = (items, fine, o) => { if (items.length) pools.add(new Pool(group, items, fine, o)) }
   // Street trees are the city's records. Those in parks come from the laser survey: see trees.ts.
-  const trees = city.data.trees
-  treeShapes().forEach((shape, k) => scatter(mid, shape, paint, trees.filter((t) => t[3] === k).map((t) => {
-    const r = rng(Math.round(t[0] * 100 + t[1])), size = 0.5 + Math.min(1, (t[2] || 5) / 24) * 0.75 + r() * 0.2, c = new THREE.Color().setHSL(0, 0, 0.86 + r() * 0.14)
-    return { p: [t[0], t[1]] as Vec, m: pose(t[0], ground.height(t[0], t[1]), t[1], r() * 6.28, 0, 0, size).clone(), c }
-  }), 130))
+  const kinds = treeShapes(), planted = kinds.map((k) => k.map((): Item[] => []))
+  for (const t of city.data.trees) {
+    const r = rng(Math.round(t[0] * 100 + t[1])), size = 0.5 + Math.min(1, (t[2] || 5) / 24) * 0.75 + r() * 0.2, set = planted[t[3]] ?? planted[0], turn = r() * 6.28, c = new THREE.Color().setHSL(0.09 + r() * 0.12, 0.25, 0.84 + r() * 0.1)
+    set[Math.floor(r() * set.length)].push({ p: [t[0], t[1]], m: pose(t[0], ground.height(t[0], t[1]), t[1], turn, 0, 0, size).clone(), c })
+  }
+  kinds.forEach((set, k) => set.forEach((s, i) => pool(planted[k][i], [{ geometry: s.fine, material: leafy, tinted: true }], { reach: 640, farShadow: false, far: [{ geometry: s.far, material: farLeafy, tinted: true }] })))
   // Posts beside separated bikeways, stop signs, street names, kerbs.
-  const post = merge([rod([0, 0, 0], [0, 0.95, 0], 0.045, '#f3f1ea'), rod([0, 0.62, 0], [0, 0.72, 0], 0.048, '#c9ccd0')]), posts: { p: Vec; m: THREE.Matrix4 }[] = [], poles: typeof posts = [], signs: typeof posts = []
+  const post = merge([rod([0, 0, 0], [0, 0.95, 0], 0.045, '#f3f1ea'), rod([0, 0.62, 0], [0, 0.72, 0], 0.048, '#c9ccd0')]), posts: Item[] = [], poles: typeof posts = [], signs: typeof posts = []
   for (const e of graph.edges) {
     if (e.inner) continue
     for (const s of e.section.strips) if (s.guard === 'posts') for (let way = (e.section.strips.find((b) => b.kind === 'bike' && (Math.abs(b.to - s.from) < 0.05 || Math.abs(b.from - s.to) < 0.05))?.dir || 1) as Dir, d = e.trimA + graph.mixing(e, -1, way); d < e.line.length - e.trimB - graph.mixing(e, 1, way); d += 4) { const q = e.line.place(d, (s.from + s.to) / 2); posts.push({ p: q.p, m: pose(q.p[0], ground.height(...q.p), q.p[1], 0).clone() }) }
@@ -51,27 +38,27 @@ export function stillThings(city: City, solid: Solid, anisotropy: number): { gro
       poles.push({ p: q.p, m }); signs.push({ p: q.p, m })
     }
   }
-  scatter(near, post, paint, posts, 110, { shadow: false })
-  scatter(near, rod([0, 0, 0], [0, 2.75, 0], 0.035, '#9a9da0'), paint, poles, 220, { shadow: false })
   const face = document.createElement('canvas'); face.width = face.height = 128
   const f = face.getContext('2d')!; f.fillStyle = '#ffffff'; f.fillRect(0, 0, 128, 128); f.fillStyle = '#c0271d'; f.beginPath(); for (let i = 0; i < 8; i++) { const a = Math.PI / 8 + (i * Math.PI) / 4; f.lineTo(64 + 63 * Math.cos(a), 64 + 63 * Math.sin(a)) } f.fill(); f.fillStyle = '#fff'; f.font = '700 40px sans-serif'; f.textAlign = 'center'; f.fillText('STOP', 64, 78)
   const plate = new THREE.CircleGeometry(0.4, 8, Math.PI / 8).rotateY(-Math.PI / 2).translate(-0.05, 2.5, 0), faceMap = new THREE.CanvasTexture(face); faceMap.colorSpace = THREE.SRGBColorSpace
-  scatter(near, plate, new THREE.MeshLambertNodeMaterial({ map: faceMap }), signs, 220, { shadow: false })
-  scatter(near, new THREE.CircleGeometry(0.4, 8, Math.PI / 8).rotateY(Math.PI / 2).translate(-0.04, 2.5, 0), new THREE.MeshLambertNodeMaterial({ color: '#8f9396' }), signs, 220, { shadow: false })
-  mid.add(names(city, anisotropy)); mid.add(kerbs(city)); parkTrees(city, mid); parkThings(city, near, mid)
-  // Whatever is out of reach leaves the scene: a hidden object still costs time in every frame. What stands still is placed once.
-  const all = [near, mid].map((g, i) => ({ g, reach: i ? 620 : 260, cells: g.children.filter((m) => m.userData.at) }))
-  group.updateMatrixWorld(true); for (const g of [group, near, mid]) g.matrixAutoUpdate = false
-  let last: Vec | null = null
-  return { group, cull: (p) => {
-    parked.update(p)
-    if (last && dist(last, p) < 3) return
-    last = [p[0], p[1]]
-    for (const { g, reach, cells } of all) for (const m of cells) {
-      const d = dist(m.userData.at, p), edge = d - m.userData.r, show = edge < reach && (!m.userData.from || edge >= m.userData.from) && edge < m.userData.to
-      if (show !== (m.parent === g)) { if (show) g.add(m); else g.remove(m) }
-    }
-  } }
+  const still = { reach: 280, shadow: false }
+  pool(posts, [{ geometry: post, material: paint }], still)
+  pool(poles, [{ geometry: rod([0, 0, 0], [0, 2.75, 0], 0.035, '#9a9da0'), material: thin }], still)
+  pool(signs, [{ geometry: plate, material: new THREE.MeshLambertNodeMaterial({ map: faceMap, emissiveMap: faceMap, emissive: '#ffffff', emissiveIntensity: 0.12 }) }, { geometry: new THREE.CircleGeometry(0.4, 8, Math.PI / 8).rotateY(Math.PI / 2).translate(-0.04, 2.5, 0), material: new THREE.MeshLambertNodeMaterial({ color: '#8f9396' }) }], still)
+  // Street furniture, invented.
+  const extra = furniture(city, (p, z, h) => pose(p[0], z, p[1], h))
+  pool(extra.lamps, [{ geometry: lampPost(), material: thin }], { reach: 420, shadow: true })
+  pool(extra.poles, [{ geometry: utilityPole(), material: thin }], { reach: 420, shadow: true })
+  pool(extra.bins, [{ geometry: bin(), material: thin }], { reach: 160 }); pool(extra.hydrants, [{ geometry: hydrant(), material: thin }], { reach: 120 })
+  const shine = new THREE.MeshBasicNodeMaterial({ color: '#ffcf8a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 })
+  shine.opacityNode = smoothstep(0.5, 0, uv().sub(0.5).length()).mul(air.night).mul(0.34)
+  // Light on the street under each lamp, laid along the slope.
+  const glow = extra.lamps.map(({ p, m }): Item => { const h = new THREE.Euler().setFromRotationMatrix(m, 'YZX').y, q: Vec = [p[0] + Math.cos(h) * 1.9, p[1] + Math.sin(h) * 1.9]; return { p: q, m: pose(q[0], ground.height(q[0], q[1]) + 0.07, q[1], h, Math.atan(ground.grade(q[0], q[1], h, 6)), -Math.atan(ground.grade(q[0], q[1], h + Math.PI / 2, 6))).clone() } })
+  pool(glow, [{ geometry: new THREE.PlaneGeometry(15, 15).rotateX(-Math.PI / 2), material: shine }], { reach: 200, shadow: false })
+  const wires = new THREE.BufferGeometry(); wires.setAttribute('position', new THREE.Float32BufferAttribute(extra.wires, 3))
+  group.add(new THREE.LineSegments(wires, new THREE.LineBasicNodeMaterial({ color: '#3a3f44', transparent: true, opacity: 0.55 })), names(city, anisotropy), kerbs(city), parked.group)
+  parkTrees(city, pool, leafy, farLeafy, paint); parkThings(city, group, pool)
+  return { group, pools, parked }
 }
 
 /** White street-name blades at junctions, as in San Francisco. */
@@ -100,7 +87,7 @@ function names(city: City, anisotropy: number): THREE.Object3D {
   }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = anisotropy
-  const out = new THREE.Group(); out.add(new THREE.Mesh(geo, new THREE.MeshLambertNodeMaterial({ map })), new THREE.Mesh(merge(poles), lambert()))
+  const out = new THREE.Group(); out.add(new THREE.Mesh(geo, new THREE.MeshLambertNodeMaterial({ map, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: 0.12 })), new THREE.Mesh(merge(poles), modelMaterial({ least: 0.12 })))
   return out
 }
 /** Raised kerb stones along every block; they stop at the corners, where the ramps are. */
@@ -132,7 +119,7 @@ export class Signals {
   private city: City
   constructor(city: City) {
     this.city = city
-    const poles: { p: Vec; m: THREE.Matrix4 }[] = [], bulbs: THREE.Matrix4[] = [], g = city.graph
+    const poles: Item[] = [], bulbs: THREE.Matrix4[] = [], g = city.graph
     for (const j of g.junctions) if (j.signal) for (const a of j.approaches) {
       const e = g.edges[a.edge]
       if (!g.carMay(e, a.dir) && !g.bikeMay(e, a.dir)) continue
@@ -143,8 +130,11 @@ export class Signals {
         for (let k = 0; k < 3; k++) { const back = 0.17; bulbs.push(pose(q.p[0] - Math.cos(a.heading) * back, z + 3.75 - k * 0.3, q.p[1] - Math.sin(a.heading) * back, a.heading).clone()) }
       }
     }
-    scatter(this.group, merge([rod([0, 0, 0], [0, 3.1, 0], 0.06, '#6f7376'), box(0.24, 0.98, 0.34, 0, 3.45, 0, '#24272a'), box(0.02, 1.1, 0.46, 0.02, 3.45, 0, '#1b1d1f')]), lambert(), poles, 200, { shadow: false })
-    this.lamps = new THREE.InstancedMesh(new THREE.SphereGeometry(0.115, 10, 6), new THREE.MeshBasicNodeMaterial(), Math.max(1, bulbs.length))
+    const hood = (y: number) => [box(0.17, 0.02, 0.25, -0.2, y + 0.135, 0, '#1b1d1f'), box(0.13, 0.16, 0.02, -0.18, y + 0.05, 0.125, '#1b1d1f'), box(0.13, 0.16, 0.02, -0.18, y + 0.05, -0.125, '#1b1d1f')]
+    const stand = new THREE.InstancedMesh(merge([rod([0, 0, 0], [0, 0.35, 0], 0.13, '#5f666a', 8, 0.09), rod([0, 0, 0], [0, 3.1, 0], 0.06, '#6f7376', 8), box(0.24, 0.98, 0.34, 0, 3.45, 0, '#24272a'), box(0.02, 1.14, 0.5, 0.02, 3.45, 0, '#1b1d1f'), ...[3.75, 3.45, 3.15].flatMap(hood)]), modelMaterial({ least: 0.3 }), Math.max(1, poles.length))
+    poles.forEach((p, i) => stand.setMatrixAt(i, p.m)); stand.frustumCulled = false; this.group.add(stand)
+    // Lamps shine through fog: a rider must be able to see a light as far off as on a clear day.
+    this.lamps = new THREE.InstancedMesh(new THREE.SphereGeometry(0.115, 10, 6), new THREE.MeshBasicNodeMaterial({ fog: false }), Math.max(1, bulbs.length))
     bulbs.forEach((m, i) => { this.lamps.setMatrixAt(i, m); this.lamps.setColorAt(i, new THREE.Color('#222')) })
     this.lamps.frustumCulled = false
     this.group.add(this.lamps)

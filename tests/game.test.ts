@@ -14,7 +14,7 @@ const place = (lon: number, lat: number) => projection(load().info.origin).toLoc
 const START = place(-122.42723, 37.76935), HAIGHT = place(-122.4344, 37.772), END = place(-122.4425, 37.773)
 const open = async (store = new Store(box()), seed = 1) => {
   Object.assign(globalThis, { window: { addEventListener() {} } })
-  const g = new Game(load(), store, seed); g.settings.traffic = 'none'
+  const g = new Game(load(), store, seed); Object.assign(g.settings, { cars: 'off', bikes: 'off', people: 'off' })
   g.view = { settle: async () => {}, setRoute() {}, setMarkers() {}, setLabels() {}, cut() {} } as unknown as Game['view']
   return g
 }
@@ -102,7 +102,7 @@ test('a ride to a place chosen by name says its name, and finds are kept by reco
 test('a slow climb in traffic: no crash comes twice in a row, and the rider is not blamed for being hit from behind', { skip }, async () => {
   let hits = 0
   for (const seed of [2, 5, 8, 13]) {
-    const g = await open(new Store(box()), seed); g.settings.traffic = 'normal'
+    const g = await open(new Store(box()), seed); Object.assign(g.settings, { cars: 'normal', bikes: 'normal' })
     await g.begin(place(-122.4362, 37.76905), 'climb', false, Math.PI)
     const seen = new Set<number>(); let last = -99
     for (let i = 0; i < 60 * 75; i++) {
@@ -127,5 +127,5 @@ test('saving: two tabs keep each other\'s rides, and trouble is said out loud', 
   assert.match(new Store(null).problem, /not letting/)
   const full = new Store({ getItem: () => null, setItem() { throw new Error('full') } } as unknown as Storage); full.write(); assert.match(full.problem, /will not save/)
   const broken = box({ 'bike-game': '{oops' }), c = new Store(broken); assert.match(c.notice, /could not be read/); c.write(); assert.equal(c.problem, '')
-  const odd = new Store(box({ 'bike-game': JSON.stringify({ version: 1, settings: { fov: 'x', effort: 'huge', traffic: 7, keys: { pedal: 3 } }, pins: null }) })).data; assert.deepEqual([odd.settings.fov, odd.settings.effort, odd.settings.traffic, odd.pins], [62, 'steady', 'normal', []]); assert.equal(odd.settings.keys.pedal, undefined); assert.equal(broken.was['bike-game-unreadable'], '{oops')
+  const odd = new Store(box({ 'bike-game': JSON.stringify({ version: 1, settings: { fov: 'x', effort: 'huge', cars: 7, keys: { pedal: 3 } }, pins: null }) })).data; assert.deepEqual([odd.settings.fov, odd.settings.effort, odd.settings.cars, odd.pins], [62, 'steady', 'normal', []]); assert.equal(odd.settings.keys.pedal, undefined); assert.equal(broken.was['bike-game-unreadable'], '{oops')
 })

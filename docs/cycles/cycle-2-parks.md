@@ -20,7 +20,7 @@ Goal: riding past or through the parks of the pilot area, a player can tell whic
 - **Trunks give way.** The survey sees crowns. A trunk that would stand on a street, path, sidewalk, walk or court moves up to 5 m, or the tree is left out.
 - **The street trees stay the city's.** A survey tree within 3.5 m of one on the city's list is dropped.
 - **What the map does not say looks unknown:** a walk with no surface has a colour of its own.
-- **Speed:** whatever is out of reach leaves the scene instead of being hidden. Hidden objects had cost more than the drawing.
+- **Drawing** goes through the pools of the graphics cycle (FRQ-5), so all trees of one build are one draw call at each level of detail. Its invented benches in parks are gone: the map has real ones.
 
 ## Not this cycle
 
@@ -29,6 +29,8 @@ Riding on grass, parks outside the pilot area, people in the parks, seasons, str
 ## Result
 
 ![Before and after: the Panhandle and Corona Heights](cycle-2-parks.jpg)
+
+Both sides are from before FRQ-5 was merged, so the difference is this cycle's alone.
 
 Critique: [`docs/critiques/cycle-2-parks.md`](../critiques/cycle-2-parks.md).
 
@@ -39,7 +41,7 @@ Critique: [`docs/critiques/cycle-2-parks.md`](../critiques/cycle-2-parks.md).
 | K-3 | Met, after the critics: six parks have a mix and a source. The start screen and each park's card say kinds are assumed |
 | K-4 | Met in the builder's judgement, from pictures |
 | K-5 | Met for what the map has: 173 things and 81 stretches of fence, wall and cliff. 11 things had no room. Heights are assumed |
-| K-6 | Met: eleven of eleven pictures named by a critic who saw no labels, seven parks in all. Duboce Park and Patricia's Green were known partly by what is round them, and one picture of Alamo Square showed a street sign. The pictures were taken before the last fixes |
+| K-6 | Met: eleven of eleven pictures named by a critic who saw no labels, seven parks in all. Duboce Park and Patricia's Green were known partly by what is round them, and one picture of Alamo Square showed a street sign. The pictures were taken before the last fixes and before the new light of FRQ-5 |
 | K-7 | Met. See below |
 
 **Speed:** 7 seconds of riding in a visible Chrome window at 1920 by 1080, frame limit off, `main` (`2b09535`) and this branch, once each. Median and 99th percentile, in ms. The budget is 16.7 and 33.

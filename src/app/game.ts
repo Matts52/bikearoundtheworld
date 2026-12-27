@@ -4,6 +4,7 @@ import { projection, type Vec } from '../geo/coords.ts'
 import { angleDiff, clamp, dist, Line } from '../geo/polyline.ts'
 import type { Look, Marker } from '../render/view.ts'
 import { View } from '../render/view.ts'
+import { firstPick, type Quality, Tuner } from '../render/presets.ts'
 import { EDGE, type Mode, type Route, Router, type Watch } from '../route/router.ts'
 import { Search } from '../route/search.ts'
 import type { Stress } from '../route/stress.ts'
@@ -16,17 +17,20 @@ import type { Dir, Edge, OnStreet } from '../world/graph.ts'
 import { foundIds, type Place } from '../world/places.ts'
 import { outOfBox, Solid } from '../world/solid.ts'
 import { Controls } from './input.ts'
-import { type Action, type Ride, type SavedRoute, type Settings, Store } from './save.ts'
+import { type Action, type Amount, type Life, LIFE, type Ride, type SavedRoute, Store } from './save.ts'
 
 const STEP = 1 / 60
-const CROWD = { none: [0, 0], light: [35, 8], normal: [80, 14], heavy: [140, 22] } as const
+/** How many are kept near the rider. ASSUMED, not taken from counts. */
+const CROWD: Record<Life, Record<Amount, number>> = { cars: { off: 0, light: 35, normal: 80, heavy: 140 }, bikes: { off: 0, light: 8, normal: 14, heavy: 22 }, people: { off: 0, light: 35, normal: 90, heavy: 160 } }
+/** Each press turns it down, and from off it starts again at the top. */
+const LESS: Record<Amount, Amount> = { heavy: 'normal', normal: 'light', light: 'off', off: 'heavy' }
 export type State = 'loading' | 'title' | 'riding' | 'paused' | 'arrived'
 export interface Hud {
   speed: number; grade: number; legs: number; watts: number; street: string; stress: Stress | null; next: { text: string; turn: string; metres: number } | null
-  left: { metres: number; seconds: number } | null; signal: { light: Light; metres: number } | null; stopSign: number | null; behind: number | null; offRoute: boolean; surface: 'road' | 'off'; waiting: boolean
+  left: { metres: number; seconds: number } | null; signal: { light: Light; metres: number } | null; stopSign: number | null; behind: number | null; /** Metres to someone on foot ahead. */ onFoot: number | null; offRoute: boolean; surface: 'road' | 'off'; waiting: boolean
 }
 export interface Note { id: number; text: string; kind: 'info' | 'teach' | 'found' | 'watch' }
-interface Moment { bike: Bike; traffic: ReturnType<Traffic['save']>; ride: Pick<Ride, 'metres' | 'climb' | 'seconds' | 'byLevel' | 'unknown'> | null; path: number; line: number; route: Route | null }
+interface Moment { bike: Bike; traffic: ReturnType<Traffic['save']>; ride: Pick<Ride, 'metres' | 'climb' | 'seconds' | 'byLevel' | 'unknown'> | null; path: number; line: number; route: Route | null; life: Record<Life, Amount> }
 const totals = (r: Ride) => ({ metres: r.metres, climb: r.climb, seconds: r.seconds, byLevel: [...r.byLevel] as Ride['byLevel'], unknown: r.unknown ?? 0 })
 
 export class Game {
@@ -49,7 +53,7 @@ export class Game {
   route: Route | null = null
   /** The route as chosen, before any new line drawn on the way. */
   planned: Route | null = null
-  hud: Hud = { speed: 0, grade: 0, legs: 1, watts: 0, street: '', stress: null, next: null, left: null, signal: null, stopSign: null, behind: null, offRoute: false, surface: 'road', waiting: false }
+  hud: Hud = { speed: 0, grade: 0, legs: 1, watts: 0, street: '', stress: null, next: null, left: null, signal: null, stopSign: null, behind: null, onFoot: null, offRoute: false, surface: 'road', waiting: false }
   notes: Note[] = []
   ride: Ride | null = null
   on: OnStreet | null = null
@@ -78,6 +82,7 @@ export class Game {
   private slowest = Infinity
   private noteId = 0
   private lastHit = -99
+  private crowded = new Set<number>()
   private cool = 0
   private readonly geo
 
@@ -104,7 +109,13 @@ export class Game {
   }
   async show(canvas: HTMLCanvasElement, webgl: boolean, tell: (part: number, what: string) => Promise<void>) {
     this.view = new View(this.city, canvas, webgl); await this.view.open(this.solid, tell)
+    this.tuner = new Tuner(firstPick({ webgpu: this.view.backend === 'WebGPU', cores: navigator.hardwareConcurrency || 4, software: this.view.software }))
   }
+  private tuner = new Tuner('high')
+  /** How much is drawn: the player's choice, or the game's pick for this machine. */
+  get quality(): Quality { return this.settings.quality === 'auto' ? this.picked : this.settings.quality }
+  /** What Automatic picks on this machine, whether or not it is chosen. */
+  get picked(): Quality { return this.tuner.level }
   get settings() { return this.store.data.settings }
   local(at: [number, number]): Vec { return this.geo.toLocal(at[0], at[1]) }
   world(p: Vec): [number, number] { const [lon, lat] = this.geo.toLonLat(p[0], p[1]); return [Number(lon.toFixed(6)), Number(lat.toFixed(6))] }
@@ -122,8 +133,7 @@ export class Game {
       p = q.p; heading = q.heading + (dir === 1 ? 0 : Math.PI)
     }
     this.goal = goal; this.auto = auto; this.bike = newBike(p, angleDiff(heading, 0)); this.past = []; this.notes = []; this.told.clear(); this.wasOn = null; this.cool = 0; this.bank = 0; this.tick = 0; this.broke = { red: -99, stop: -99 }; this.slowest = Infinity; this.lastHit = -99; this.wrongFor = 0; this.hud.waiting = false; this.planned = route
-    const [cars, bikes] = CROWD[this.settings.traffic]
-    this.traffic = new Traffic(graph, this.seed, cars, bikes); this.traffic.fill(this.bike)
+    this.traffic = new Traffic(graph, this.seed, 0, 0); this.crowded.clear(); this.crowd(); this.traffic.fill(this.bike)
     for (let i = 0; i < 90; i++) this.traffic.step(1 / 30, { ...this.bike, v: 0 })
     this.follow(route); this.pilot = auto && route ? new Pilot(graph, route.pts) : null
     this.ride = auto ? null : { id: `${Date.now()}`, name, made: new Date().toISOString(), metres: 0, climb: 0, seconds: 0, byLevel: [0, 0, 0, 0], unknown: 0, path: [this.world(p)], notes: [], done: false, route: route ? this.wish(route, goal) : undefined }
@@ -131,6 +141,10 @@ export class Game {
     this.setState(auto ? 'title' : 'riding')
     if (!auto) { this.store.data.rodeBefore = true; this.store.write() }
   }
+  /** Tells the streets how full to be. The settings can change at any moment, here or in another tab, and count as part of what the player does. */
+  private crowd() { const s = this.settings; this.traffic.cars = CROWD.cars[s.cars]; this.traffic.bikes = CROWD.bikes[s.bikes]; this.traffic.people.want = CROWD.people[s.people] }
+  /** What is switched off, in words, or nothing. */
+  missing(): string { return (Object.keys(LIFE) as Life[]).filter((k) => this.settings[k] === 'off').map((k) => LIFE[k].toLowerCase()).join(', ') }
   /** Lets the pilot ride the current route, with everything else as in a normal ride. */
   ridePilot() { if (this.route) this.pilot = new Pilot(this.city.graph, this.route.pts) }
   follow(route: Route | null) {
@@ -170,6 +184,7 @@ export class Game {
     if (a === 'camera') { s.camera = s.camera === 'behind' ? 'near' : s.camera === 'near' ? 'eyes' : 'behind'; this.view.cut(); this.store.write() }
     if (a === 'mute') { this.sound.muted = !this.sound.muted; this.say(this.sound.muted ? 'Sound off' : 'Sound on', 'info', 'mute', 0) }
     if (a === 'rewind') this.rewind(5)
+    if (a === 'cars' || a === 'bikes' || a === 'people') { this.setLife(a, LESS[s[a]]); this.say(`${LIFE[a]}: ${s[a]}`, 'info', 'life', 0) }
     if (a === 'info') this.onMenu('info')
     if (a === 'like' || a === 'dislike') {
       const kind = a === 'like' ? 'liked' : 'disliked', street = this.hud.street
@@ -188,7 +203,10 @@ export class Game {
   rewind(seconds: number) {
     const m = this.past[Math.max(0, this.past.length - 1 - Math.round(seconds / 0.5))]
     if (!m) return
-    this.bike = { ...m.bike, p: [...m.bike.p], v: 0, yaw: 0, lean: 0, watts: 0 }; this.traffic.restore(m.traffic); this.traffic.trim(this.bike)
+    this.bike = { ...m.bike, p: [...m.bike.p], v: 0, yaw: 0, lean: 0, watts: 0 }; this.traffic.restore(m.traffic)
+    // The streets go back to how full they were, and the settings with them.
+    const back = (Object.keys(LIFE) as Life[]).filter((k) => this.settings[k] !== m.life[k])
+    if (back.length) { Object.assign(this.settings, m.life); this.store.write(); this.crowd(); this.say(`${back.map((k) => `${LIFE[k]}: ${m.life[k]}`).join('. ')}, as it was then.`, 'watch', 'life', 0) }
     if (this.ride && m.ride) { Object.assign(this.ride, m.ride, { byLevel: [...m.ride.byLevel] }); this.ride.path.length = Math.min(this.ride.path.length, m.path) }
     // Times are measured by the traffic clock, which has just gone back: what is taught there can be taught again.
     for (const [k, t] of this.told) if (t > this.traffic.time && t < 1e8 && !/^(hit|f)/.test(k)) this.told.delete(k)
@@ -202,6 +220,8 @@ export class Game {
   // ---------- Every frame
   frame(now: number) {
     const dt = Math.min(0.1, (now - this.last) / 1000 || STEP)
+    // The pick is only made easier behind the title screen, where a change of picture surprises nobody.
+    if (this.state === 'title' && this.settings.quality === 'auto') this.tuner.add(now - this.last)
     this.last = now
     this.controls.poll()
     const live = this.state === 'riding' || this.state === 'title'
@@ -211,7 +231,8 @@ export class Game {
       while (this.bank >= STEP) { this.bank -= STEP; input = this.pilot ? this.pilot.input(this.bike, this.traffic, STEP) : this.controls.read(STEP); this.step(input) }
       if (this.auto && this.pilot?.done) void this.begin(this.route!, '', true)
     }
-    const s = this.settings, look: Look = { camera: this.auto && this.state === 'title' && !this.choosing ? 'behind' : s.camera, back: this.controls.look(), fov: s.fov, calm: s.calm, motor: s.bike === 'electric', shadows: s.shadows, sharpness: s.sharpness }
+    else if (this.state === 'paused') this.traffic.fade(dt, this.bike) // turned down on the pause screen: seen at once
+    const s = this.settings, look: Look = { camera: this.auto && this.state === 'title' && !this.choosing ? 'behind' : s.camera, back: this.controls.look(), fov: s.fov, calm: s.calm, motor: s.bike === 'electric', quality: this.quality, air: s.light }
     const next = this.route && this.guide && !this.auto ? this.route.steps.find((x) => x.at > this.guide!.s + 3 && x.turn !== 'on' && x.turn !== 'start') : null
     // The world moves in whole steps; the picture shows the moment in between, so motion is smooth at any screen rate.
     const b = this.bike, ahead = live && !this.hud.waiting ? this.bank : 0, shown: Bike = { ...b, p: [b.p[0] + Math.cos(b.heading) * b.v * ahead, b.p[1] + Math.sin(b.heading) * b.v * ahead], heading: b.heading + b.yaw * ahead, odometer: b.odometer + Math.abs(b.v) * ahead }
@@ -228,14 +249,14 @@ export class Game {
     const before: Vec = [b.p[0], b.p[1]], climb = b.climb
     stepBike(b, input, STEP, this.city.ground, surface, EFFORT[this.settings.effort], along, this.settings.bike === 'electric')
     this.stay(b); this.touch(b, before)
-    if (this.tick % 2 === 0) { this.traffic.step(STEP * 2, b); if (this.meet()) return }
+    if (this.tick % 2 === 0) { this.crowd(); this.traffic.step(STEP * 2, b); if (this.meet()) return }
     this.cool = Math.max(0, this.cool - STEP)
     if (this.ride) {
       const d = dist(b.p, before), stress = this.hud.stress
       this.ride.metres += d; this.ride.climb += b.climb - climb; this.ride.seconds += STEP; if (stress) this.ride.byLevel[stress.level - 1] += d; if (!stress || stress.atLeast) this.ride.unknown = (this.ride.unknown ?? 0) + d
     }
-    if (this.tick % 6 === 0) { this.locate(); this.watch(surface) }
-    if (this.tick % 30 === 0) { this.past.push({ bike: { ...b, p: [...b.p] }, traffic: this.traffic.save(), ride: this.ride && totals(this.ride), path: this.ride?.path.length ?? 0, line: this.guide?.s ?? 0, route: this.route }); if (this.past.length > 24) this.past.shift() }
+    if (this.tick % 6 === 0) { this.locate(); this.watch(surface); this.yielding() }
+    if (this.tick % 30 === 0) { this.past.push({ bike: { ...b, p: [...b.p] }, traffic: this.traffic.save(), ride: this.ride && totals(this.ride), path: this.ride?.path.length ?? 0, line: this.guide?.s ?? 0, route: this.route, life: { cars: this.settings.cars, bikes: this.settings.bikes, people: this.settings.people } }); if (this.past.length > 24) this.past.shift() }
     if (this.ride && this.tick % 120 === 0) { const at = this.world(b.p), l = this.ride.path[this.ride.path.length - 1]; if (dist(this.local(l), b.p) > 6) this.ride.path.push(at) }
     if (this.ride && this.tick % 600 === 0) this.keepRide()
   }
@@ -265,7 +286,7 @@ export class Game {
     const b = this.bike
     if (this.cool > 0) return false
     for (const v of this.traffic.vehicles) {
-      if (Math.abs(v.p[0] - b.p[0]) > 8 || Math.abs(v.p[1] - b.p[1]) > 8) continue
+      if (v.going || Math.abs(v.p[0] - b.p[0]) > 8 || Math.abs(v.p[1] - b.p[1]) > 8) continue
       if (!outOfBox(b.p, 0.3, v.p, v.heading, v.len, v.width) || (b.v < 0.3 && v.v < 0.3)) continue
       if (this.pilot) { this.cool = 2; return false }
       this.sound.bump()
@@ -288,7 +309,30 @@ export class Game {
       if (again || theirs) this.traffic.remove(v.id)
       return true
     }
+    if (this.pilot || b.v < 0.5) return false
+    for (const w of this.traffic.people.list) {
+      if (w.going || !outOfBox(w.p, 0.22, b.p, b.heading, 1.8, 0.5)) continue
+      this.sound.bump()
+      const t = this.traffic.time, again = t - this.lastHit < 20
+      const why = this.hud.surface === 'off' ? 'The sidewalk is theirs: walk the bike there, and give them room.' : t - this.broke.red < 6 ? 'The light was red for you, and they were crossing on it.' : t - this.broke.stop < 6 ? 'You did not stop at the sign, and they were crossing.' : w.way.cross ? 'People crossing go first, painted crosswalk or not. Slow down as you come to a corner, and wait until they are past.' : 'Slow down where people stand close to the road, and give them room.'
+      this.say(`You and someone on foot touched. ${why} ${again ? 'Back five seconds, without them this time.' : 'Back five seconds: try it again.'}`, 'teach', `hit${this.noteId}`, 0)
+      this.rewind(5); this.lastHit = this.traffic.time
+      if (again) this.traffic.people.remove(w.id)
+      return true
+    }
     return false
+  }
+  /** Riding on close in front of, or behind, someone who is crossing. */
+  private yielding() {
+    const b = this.bike
+    if (this.pilot || b.v < 2) return
+    for (const l of this.traffic.people.on.values()) for (const w of l) {
+      if (w.going || !w.way.cross || this.crowded.has(w.id) || dist(w.p, b.p) > 2.2) continue
+      const dx = w.p[0] - b.p[0], dy = w.p[1] - b.p[1]
+      if (Math.abs(dx * Math.cos(b.heading) + dy * Math.sin(b.heading)) > 1) continue
+      this.crowded.add(w.id)
+      this.say('Someone was crossing. They go first: slow down early and pass well behind them.', 'teach', 'foot', 25)
+    }
   }
 
   // ---------- Where am I, and what should I know?
@@ -319,6 +363,7 @@ export class Game {
       }
       this.wasOn = { edge: edge.id, dir: this.dir, to }
     }
+    h.onFoot = this.traffic.people.ahead(b, 10 + b.v * 3)
     // Something coming up behind: shown, because not everyone can hear it.
     h.behind = null
     for (const v of this.traffic.vehicles) {
@@ -425,11 +470,10 @@ export class Game {
   }
   wasFound(p: Place) { return this.found.has(p.id) }
   wasRidden(e: Edge) { return (this.ridden.get(e.id) ?? 0) >= 0.6 }
-  /** The traffic setting, at once and during a ride too. */
-  setTraffic(level: Settings['traffic']) {
-    this.settings.traffic = level; this.store.write()
-    const [cars, bikes] = CROWD[level]
-    this.traffic.setLevel(cars, bikes, this.bike)
+  /** How much there is of one kind, at once and during a ride too. */
+  setLife(kind: Life, level: Amount) {
+    this.settings[kind] = level; this.store.write(); this.crowd()
+    const t = this.traffic; t.setLevel(t.cars, t.bikes, t.people.want, this.bike)
   }
   /** What to keep of a route, to find it again in a later city pack. */
   wish(r: Route, goal: Place | null) { return { mode: r.mode, stops: r.stops.map((p) => this.world(p)), ...(goal ? { to: goal.id } : {}) } }
