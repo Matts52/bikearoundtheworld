@@ -4,7 +4,7 @@ import type { Vec } from '../geo/coords.ts'
 import { Grid } from '../geo/polyline.ts'
 import { hash, rng } from '../geo/random.ts'
 import type { City } from '../world/city.ts'
-import type { Area, AreaKind, PackStreets } from '../world/pack.ts'
+import type { Area, AreaKind, PackStreets, ParkTree } from '../world/pack.ts'
 import { courtOf, paintCourt } from './courts.ts'
 
 type Ctx = CanvasRenderingContext2D
@@ -21,7 +21,7 @@ const LOOKS: Record<AreaKind, Look> = {
   cemetery: { base: '#7b8b53', patches: ['#8a7a55', '#6b7f48'], grain: 'floor', tuft: ['#7f8f50', 0.2, 0.8] },
   pitch: LAWN, playground: { base: '#c3ac80', patches: ['#cdb88d', '#b69f76'], grain: 'floor' },
   rock: { base: '#a2653f', patches: ['#8b4c31', '#bb855a', '#7a4a36', '#b0744a'], grain: 'stone' },
-  water: { base: '#6f93a3', patches: [], grain: 'none' },
+  water: { base: '#6f93a3', patches: [], grain: 'none' }, beach: { base: '#d9cba6', patches: ['#e0d4b2', '#cdbd96'], grain: 'floor' },
   shrubs: { base: '#66713f', patches: ['#5a6638', '#75663f'], grain: 'floor' },
 }
 /** Parks that do not look like a plain lawn or a plain wood. */
@@ -29,6 +29,8 @@ const NAMED: Record<string, Look> = {
   // Green in winter, straw for most of the year, with red earth showing through.
   'Corona Heights Park': { base: '#9c9553', patches: ['#ab9c58', '#8a8c4a', '#a5764a', '#b5a566'], grain: 'grass', tuft: ['#b3a45d', 0.34, 1.3] },
   'Mt. Olympus': { base: '#8f9150', patches: ['#a08f58', '#7e8a48'], grain: 'grass', tuft: ['#a59b58', 0.25, 1] },
+  // The old Great Highway: sand on both sides, with low plants holding it. Our guess at the share of green.
+  'Sunset Dunes': { base: '#d3c293', patches: ['#dccda3', '#a9a870', '#c4b485'], grain: 'floor', tuft: ['#a3a468', 0.22, 0.3] },
   // The east slope has grass that is not mown, since the work of 2016 and 2017.
   'Alamo Square': { base: '#7f9f50', patches: ['#94a65a', '#71934a', '#9fa663'], grain: 'grass', tuft: ['#93a859', 0.15, 1.4] },
 }
@@ -48,7 +50,7 @@ function spot(ctx: Ctx, x: number, y: number, r: number, colour: string, alpha: 
 export class Parkland {
   private areas: { a: Area; look: Look; box: Box }[]
   private walks: { w: PackStreets['walks'][number]; box: Box }[]
-  private trees = new Grid<City['data']['parkTrees'][number]>(16)
+  private trees = new Map<string, Grid<ParkTree>>()
   private grains = new Map<string, CanvasPattern | null>()
   constructor(city: City) {
     this.areas = city.streets.areas.map((a) => ({ a, look: lookOf(a), box: boxOf(a.ring) }))
@@ -56,8 +58,15 @@ export class Parkland {
     const { decks } = city.ground, high = (a: Vec, b: Vec) => { const m: Vec = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; return [...city.graph.around(m, 6)].some((e) => { const d = decks.get(e.id), h = d && d.line.nearest(m); return !!h && h.d < Math.max(d.left, d.right) + 3 && Math.abs(Math.cos(h.heading - Math.atan2(b[1] - a[1], b[0] - a[0]))) > 0.9 && city.ground.on(e.id, m) - city.ground.height(...m) > 2 }) }
     const walks = decks.size ? city.streets.walks.flatMap((w) => { const out: Vec[][] = [[w.pts[0]]]; w.pts.forEach((p, i) => { if (!i) return; if (high(w.pts[i - 1], p)) out.push([p]); else out[out.length - 1].push(p) }); return out.filter((l) => l.length > 1).map((pts) => ({ ...w, pts })) }) : city.streets.walks
     this.walks = walks.map((w) => ({ w, box: boxOf(w.pts) }))
-    for (const t of city.data.parkTrees) if (t[2] > 5 || t[4] === 'boulder') this.trees.add(t, t[0] - 2.2 * t[3], t[1] - 2.2 * t[3], t[0] + 2.2 * t[3], t[1] + 2.2 * t[3])
   }
+  /** Takes note of the trees of a tile. Returns corners of the ground they darken. */
+  put(key: string, trees: ParkTree[]): Vec[] {
+    const grid = new Grid<ParkTree>(16), corners: Vec[] = []
+    for (const t of trees) if (t[2] > 5 || t[4] === 'boulder') { const r = 2.2 * t[3]; grid.add(t, t[0] - r, t[1] - r, t[0] + r, t[1] + r); corners.push([t[0] - r, t[1] - r], [t[0] + r, t[1] + r]) }
+    if (corners.length) this.trees.set(key, grid); else this.trees.delete(key)
+    return corners
+  }
+  drop(key: string) { this.trees.delete(key) }
   /** Expects a canvas already scaled to metres, `k` pixels to one. */
   paint(ctx: Ctx, x0: number, y0: number, size: number, k: number) {
     const x1 = x0 + size, y1 = y0 + size, hits = (b: Box, pad = 4) => b[0] < x1 + pad && b[2] > x0 - pad && b[1] < y1 + pad && b[3] > y0 - pad
@@ -75,7 +84,7 @@ export class Parkland {
       const court = courtOf(a); if (court && k > 1.5) paintCourt(ctx, court, k)
     }
     // Leaves and bark on the ground under each tree, thickest at the trunk.
-    if (size <= 256) for (const [x, y, h, r, kind] of this.trees.near(x0, y0, x1, y1)) if (kind !== 'palm') spot(ctx, x, y, r * (kind === 'boulder' ? 2.2 : 1.15), kind === 'boulder' ? '150,88,58' : h > 18 ? '104,82,52' : '74,72,42', 0.5)
+    if (size <= 256) for (const grid of this.trees.values()) for (const [x, y, h, r, kind] of grid.near(x0, y0, x1, y1)) if (kind !== 'palm') spot(ctx, x, y, r * (kind === 'boulder' ? 2.2 : 1.15), kind === 'boulder' ? '150,88,58' : h > 18 ? '104,82,52' : '74,72,42', 0.5)
     ctx.lineCap = 'round'
     for (const { w, box } of this.walks) if (hits(box)) {
       const steps = w.kind === 'steps', dirt = w.kind === 'dirt'

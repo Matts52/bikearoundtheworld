@@ -7,10 +7,13 @@ import type { Bikeway, PackBike, PackEdge } from '../src/world/pack.ts'
 import { treeKind } from '../src/world/street-trees.ts'
 import { readCanopy } from './canopy.ts'
 import { findTrees, plant } from './parks.ts'
+import { pieceAt, SURVEY } from './pilot-area.ts'
 import { PLANTING } from './planting.ts'
 import { cm, count, type Feature, type Frame, type Height, linesOf, type Records } from './frame.ts'
 
-const plain = (name: string) => name.toLowerCase().replace(/\b(street|st|avenue|ave|av|boulevard|blvd|road|rd|terrace|ter|lane|ln|alley|al|place|pl|terr|way|wy|drive|dr|court|ct|park)\b\.?/g, '').replace(/\b0+(\d)/g, '$1').replace(/[^a-z0-9]/g, '')
+/** Names the city and the map write differently for the same road. */
+const ALIAS: [RegExp, string][] = [[/\bmartin l(uther)? king( jr| junior)?\b/, 'martin luther king'], [/\b(upper|lower) great (highway|hwy)\b/, 'great highway'], [/\b(stow|blue heron) lake\b.*/, 'blue heron lake'], [/.*\btea garden\b.*/, 'tea garden'], [/\bnancy pelosi\b.*|\bmiddle ?(dr(ive)? )?(east|west)\b.*/, 'middle'], [/\b(chain of lakes)\b.*/, '$1']]
+const plain = (name: string) => ALIAS.reduce((s, [a, b]) => s.replace(a, b), name.toLowerCase()).replace(/\b(street|highway|hwy|st|avenue|ave|av|boulevard|blvd|road|rd|terrace|ter|lane|ln|alley|al|place|pl|terr|way|wy|drive|dr|court|ct|park)\b\.?/g, '').replace(/\b0+(\d)/g, '$1').replace(/[^a-z0-9]/g, '')
 const COMPASS: Record<string, number> = { E: 0, N: Math.PI / 2, W: Math.PI, S: -Math.PI / 2 }
 const RANK: Bikeway[] = ['none', 'shared', 'lane', 'buffered', 'separated', 'path']
 const day = (p: Record<string, string | null>) => (p.data_as_of ?? '').slice(0, 10)
@@ -22,6 +25,7 @@ const toBike = (p: Record<string, string | null>): PackBike => ({
 export async function sanFrancisco({ raw, taken, pt, toLonLat, inArea }: Frame): Promise<Records> {
   const features = (name: string): Feature[] => JSON.parse(raw(`${name}.geojson`).toString()).features.filter((f: Feature) => f.geometry || f.properties.latitude)
   const lines = (f: Feature) => linesOf(f, pt)
+  /** Height by longitude and latitude. */
   const open = async (name: string): Promise<Height> => {
     const b = raw(name), image = await (await fromArrayBuffer(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer)).getImage()
     const [W, S, E, N] = image.getBoundingBox(), pw = image.getWidth(), ph = image.getHeight()
@@ -32,7 +36,7 @@ export async function sanFrancisco({ raw, taken, pt, toLonLat, inArea }: Frame):
       const at = (q: number) => (px[q] > -100 && px[q] < 5000 ? px[q] : 0) // No-data over the bay is sea level.
       return (at(k) * (1 - fu) + at(k + 1) * fu) * (1 - fv) + (at(k + pw) * (1 - fu) + at(k + pw + 1) * fu) * fv
     }
-    return (x: number, y: number) => { const [lon, lat] = toLonLat(x, y); return read(lon, lat) }
+    return read
   }
 
   // ---------- Buildings (city, 2010)
@@ -62,11 +66,11 @@ export async function sanFrancisco({ raw, taken, pt, toLonLat, inArea }: Frame):
   const asOf = (fs: Feature[]) => { const c = count(fs, (f) => day(f.properties)); return Object.keys(c).sort((a, b) => c[b] - c[a] || a.localeCompare(b))[0] ?? '' }
   const bikeRows = features('bikeways'), speedRows = features('speeds')
   const bikeFor = joiner(bikeRows.map((f) => ({ f, name: f.properties.streetname ?? '' }))), speedFor = joiner(speedRows.map((f) => ({ f, name: `${f.properties.street} ${f.properties.st_type}` })))
-  const dropped = { 'against a one-way street': 0 }, usedBike = new Set<Feature>(), disputes: string[] = [], droppedAt: Record<string, number> = {}
+  const dropped = { 'against a one-way street': 0 }, usedBike = new Set<Feature>(), offRoad = new Set<Feature>(), besideOnly = new Set<number>(), disputes: string[] = [], droppedAt: Record<string, number> = {}
   const signalRows = features('signals').filter((f) => f.properties.type === 'SIGNAL'), stopRows = features('stops'), stopsLost: string[] = []
 
   // ---------- City records joined to streets by name, position and direction
-  let placed = 0
+  let placed = 0, stopsShared = 0, stopsMoved = 0, unmatched = 0
   const fit: Records['fit'] = (streets, data) => {
     const { edges, nodes } = streets
     edges.forEach((edge, id) => {
@@ -75,6 +79,8 @@ export async function sanFrancisco({ raw, taken, pt, toLonLat, inArea }: Frame):
       const sides: { f: PackBike[]; b: PackBike[] } = { f: [], b: [] }
       for (const row of bikeFor(edge)) {
         usedBike.add(row)
+        // Class I is a path away from the road by definition. The map draws the path itself, so the road beside it gets nothing from this record.
+        if (row.properties.facility_t === 'CLASS I') { offRoad.add(row); besideOnly.add(id); continue }
         const d = COMPASS[(row.properties.dir ?? '').toUpperCase()], bike = toBike(row.properties)
         // Records near a right angle to their own compass letter cannot be given a direction, so they count for both.
         const along = d === undefined ? 0 : Math.cos(angleDiff(heading, d))
@@ -94,6 +100,18 @@ export async function sanFrancisco({ raw, taken, pt, toLonLat, inArea }: Frame):
       const v = speedFor(edge).map((r) => ({ mph: Number(r.properties.speedlimit), date: day(r.properties) })).filter((x) => x.mph !== 99).sort((a, b) => b.mph - a.mph)
       if (v.length) data.speed[id] = v[0].mph > 0 ? { mph: v[0].mph, assumedDefault: false, date: v[0].date } : { mph: 25, assumedDefault: true, date: v[0].date }
     })
+    // A record that runs along a street but was not matched to it by name: then nobody may say that the street has no bikeway.
+    {
+      const lost = bikeRows.filter((f) => !usedBike.has(f)).flatMap(lines), g = new Grid<Line>(30)
+      for (const l of lost) { const xs = l.pts.map((p) => p[0]), ys = l.pts.map((p) => p[1]); g.add(l, Math.min(...xs) - 12, Math.min(...ys) - 12, Math.max(...xs) + 12, Math.max(...ys) + 12) }
+      data.bikeUnsure = edges.flatMap((edge, id) => {
+        if (edge.kind !== 'street' || data.bike[id]) return []
+        const line = new Line(edge.pts), near = [0.25, 0.5, 0.75].filter((k) => { const q = line.place(line.length * k); return [...g.near(q.p[0], q.p[1], q.p[0], q.p[1])].some((l) => { const h = l.nearest(q.p); return h.d < 12 && Math.abs(Math.cos(h.heading - q.heading)) > 0.9 }) })
+        return near.length > 1 ? [id] : []
+      })
+      data.beside = [...besideOnly].filter((id) => !data.bike[id])
+    }
+    unmatched = data.bikeUnsure!.length
     data.signals = signalRows.map((f) => pt(f.geometry.coordinates))
     const FACING: Record<string, number> = { EB: 0, NB: Math.PI / 2, WB: Math.PI, SB: -Math.PI / 2 }
     const stopKeys = new Set<string>()
@@ -117,12 +135,36 @@ export async function sanFrancisco({ raw, taken, pt, toLonLat, inArea }: Frame):
         if (!place(p, want, cross, h)) loose.push({ f, p, want, cross })
       }
       // Some records face a compass letter the street does not run. When as many are left over as that street has approaches without a sign there, they are the same ones.
+      const filed = stopRows.map((f) => ({ p: pt(f.geometry.coordinates), want: plain(f.properties.street ?? ''), cross: plain(f.properties.x_street ?? ''), ew: /^[EW]B$/.test(f.properties.st_facing ?? '') }))
+      const turned = (want: string, cross: string, p: Vec) => { const same = filed.filter((o) => o.want === want && o.cross === cross && dist(o.p, p) < 20); return same.some((o) => o.ew) && same.some((o) => !o.ew) }
       for (const { f, p, want, cross } of loose) {
         const free = g.junctions.filter((j) => names[j.id].has(cross)).flatMap((j) => j.approaches).map((a) => ({ edge: a.edge, node: g.end(g.edges[a.edge], a.dir), a })).filter(({ edge, node, a }) => plain(edges[edge].name) === want && edges[edge].kind === 'street' && dist(nodes[node], p) < 55 && g.carMay(g.edges[edge], a.dir) && !stopKeys.has(`${edge}:${node}`))
         const same = loose.filter((o) => o.want === want && o.cross === cross && dist(o.p, p) < 20).length
         if (free.length && free.length <= same) for (const { edge, node } of free) stopKeys.add(`${edge}:${node}`)
-        // Some junctions list every sign under one of the two names; the way it faces then tells which street it is on.
-        else if (!place(p, cross, want, FACING[f.properties.st_facing ?? ''])) stopsLost.push(`${f.properties.street} at ${f.properties.x_street}, ${f.properties.st_facing}`)
+        // Some junctions list every sign under one of the two names; the way it faces then tells which street it is on. Only then: signs that all face along one line belong to the street they name.
+        else if (!turned(want, cross, p) || !place(p, cross, want, FACING[f.properties.st_facing ?? ''])) stopsLost.push(`${f.properties.street} at ${f.properties.x_street}, ${f.properties.st_facing}`)
+      }
+      // Where a street runs as two roadways side by side, past a platform or an island, one record speaks for both.
+      const signed = g.junctions.flatMap((j) => j.approaches.map((a) => ({ a, j, node: g.end(g.edges[a.edge], a.dir), name: plain(edges[a.edge].name) }))).filter((x) => x.name && edges[x.a.edge].kind === 'street' && (g.carMay(g.edges[x.a.edge], x.a.dir) || g.bikeMay(g.edges[x.a.edge], x.a.dir)))
+      for (const x of signed.filter((x) => stopKeys.has(`${x.a.edge}:${x.node}`))) for (const y of signed) {
+        if (y.name !== x.name || y.a === x.a || y.j.signal || Math.abs(angleDiff(x.a.heading, y.a.heading)) > (x.j === y.j ? 0.9 : 0.5) || stopKeys.has(`${y.a.edge}:${y.node}`)) continue
+        const dx = nodes[y.node][0] - nodes[x.node][0], dy = nodes[y.node][1] - nodes[x.node][1], c = Math.cos(x.a.heading), s = Math.sin(x.a.heading)
+        if (x.j === y.j || Math.abs(dx * c + dy * s) < 12 && Math.abs(dy * c - dx * s) < 30) { stopKeys.add(`${y.a.edge}:${y.node}`); stopsShared++ }
+      }
+      // Traffic stops once, before the first roadway it crosses: not again, or only, on the short piece between two roadways.
+      const others = (n: number, own: string) => g.at[n].filter((id) => edges[id].kind === 'street').map((id) => plain(edges[id].name)).filter((s) => s && s !== own)
+      for (const x of signed) {
+        const e = g.edges[x.a.edge], start = x.a.dir === 1 ? e.a : e.b, key = `${x.a.edge}:${x.node}`
+        if (!stopKeys.has(key) || e.line.length > 25) continue
+        const same = others(start, x.name).some((s) => others(x.node, x.name).includes(s))
+        const before = signed.filter((y) => y.node === start && y.name === x.name && y.a.edge !== x.a.edge && !y.j.signal && Math.abs(angleDiff(x.a.heading, y.a.heading)) < 0.9)
+        if (!before.length || (!same && (e.line.length > 13 || !before.some((y) => stopKeys.has(`${y.a.edge}:${y.node}`))))) continue
+        stopsMoved++
+        // Of two signs for one crossing, keep the one where a street crosses, not a path just before it.
+        const meets = (j: (typeof x)['j']) => j.approaches.some((o) => edges[o.edge].kind === 'street' && plain(edges[o.edge].name) && plain(edges[o.edge].name) !== x.name)
+        if (!same && meets(x.j) && !before.some((y) => meets(y.j))) { for (const y of before) stopKeys.delete(`${y.a.edge}:${y.node}`); continue }
+        stopKeys.delete(key)
+        for (const y of before) stopKeys.add(`${y.a.edge}:${y.node}`)
       }
       // A bus lane against the traffic stops where the rest of its street does.
       for (const j of g.junctions) for (const a of j.approaches) { const x = edges[a.edge]; if (x.kind === 'street' && !g.carMay(g.edges[a.edge], a.dir) && (a.dir === 1 ? x.busF : x.busB) && j.approaches.some((o) => o !== a && edges[o.edge].name === x.name && stopKeys.has(`${o.edge}:${g.end(g.edges[o.edge], o.dir)}`))) stopKeys.add(`${a.edge}:${g.end(g.edges[a.edge], a.dir)}`) }
@@ -148,28 +190,29 @@ export async function sanFrancisco({ raw, taken, pt, toLonLat, inArea }: Frame):
     unsized = trees.filter((t) => !t[2]).length
     return { trees, species }
   }
-  const parkTrees: Records['parkTrees'] = (areas, data, stand, mapped, ground) => {
-    const at = (ok: (t: Record<string, string>) => boolean) => mapped.filter((o) => o.type === 'node' && ok(o.tags ?? {})).map((o) => pt([o.lon!, o.lat!])), canopy = readCanopy(raw('canopy.bin.gz'))
-    const { trees, left } = plant(findTrees(canopy, (x, y) => ground.height(x, y), areas, data.buildings), areas, data.trees, stand, at((t) => t.man_made === 'mast' || t.man_made === 'flagpole' || t.highway === 'street_lamp'), at((t) => t.natural === 'tree' && t.leaf_type === 'broadleaved'))
-    return { trees, left, observed: canopy.observed[1], unread: trees.filter((t) => !areas.some((a) => a.name in PLANTING && inside([t[0], t[1]], a.ring))).length }
+  const parkTrees: Records['parkTrees'] = (areas, { trees: street, buildings }, stand, mapped, ground) => {
+    const at = (ok: (t: Record<string, string>) => boolean) => mapped.filter((o) => o.type === 'node' && ok(o.tags ?? {})).map((o) => pt([o.lon!, o.lat!])), canopy = readCanopy(raw('canopy.bin.gz')), read = areas.filter((a) => a.name in PLANTING)
+    const { trees, left } = plant(findTrees(canopy, (x, y) => ground.height(x, y), areas, buildings), areas, street, stand, at((t) => t.man_made === 'mast' || t.man_made === 'flagpole' || t.highway === 'street_lamp'), at((t) => t.natural === 'tree' && t.leaf_type === 'broadleaved'))
+    return { trees, left, observed: canopy.observed[1], unread: trees.filter((t) => !read.some((a) => inside([t[0], t[1]], a.ring))).length }
   }
   const tally: Records['tally'] = {
-    get bikeways() { return { 'bikeway records': { joined: usedBike.size, 'not joined': bikeRows.length - usedBike.size } } },
-    get joins() { return { 'bikeway records dropped': dropped, 'bikeway disputes': disputes.length, 'stop signs': { records: stopRows.length, approaches: placed, 'not placed': stopsLost.length } } },
+    get bikeways() { return { 'bikeway records': { joined: usedBike.size, 'not joined': bikeRows.length - usedBike.size }, 'city path records beside a road, left to the map': offRoad.size, 'streets beside a bikeway record that was not matched, shown as unknown': unmatched } },
+    get joins() { return { 'bikeway records dropped': dropped, 'bikeway disputes': disputes.length, 'stop signs': { records: stopRows.length, approaches: placed, 'not placed': stopsLost.length, 'shared with a roadway beside': stopsShared, 'moved to before the first of two roadways': stopsMoved } } },
     get trees() { return { 'left out': treesLeft, 'trunk size unknown': unsized } },
   }
+  const pieces = await Promise.all(SURVEY.map((t) => open(t.name))), farLand = await open('ground-far.tif')
   return {
-    surface: await open('ground.tif'), far: await open('ground-far.tif'), buildings, fit, trees, parkTrees, tally,
+    surface: (x, y) => { const [lon, lat] = toLonLat(x, y); return pieces[pieceAt(lon, lat)](lon, lat) }, far: (x, y) => farLand(...toLonLat(x, y)), buildings, plain, fit, trees, parkTrees, tally,
     dates: { parkTrees: '', bikeways: asOf(bikeRows), speeds: asOf(speedRows), stops: asOf(stopRows), signals: asOf(signalRows), buildings: '2010' },
-    kerbside: features('bikeways').filter((f) => f.properties.facility_t === 'CLASS IV').flatMap(lines),
+    kerbside: features('bikeways').filter((f) => f.properties.facility_t === 'CLASS IV').flatMap((f) => lines(f).map((line) => ({ line, name: plain(f.properties.streetname ?? '') }))),
     sources: {
       streets: { name: '© OpenStreetMap contributors', licence: 'ODbL 1.0', taken: taken('osm.json'), url: 'https://www.openstreetmap.org/copyright' },
       city: { name: 'DataSF, City and County of San Francisco', licence: 'PDDL', taken: taken('bikeways.geojson'), url: 'https://data.sf.gov' },
-      ground: { name: 'USGS 3D Elevation Program', licence: 'Public domain', taken: taken('ground.tif'), url: 'https://www.usgs.gov/3d-elevation-program' },
+      ground: { name: 'USGS 3D Elevation Program', licence: 'Public domain', taken: taken(SURVEY[0].name), url: 'https://www.usgs.gov/3d-elevation-program' },
       parks: { name: '© OpenStreetMap contributors, things in parks', licence: 'ODbL 1.0', taken: taken('parks.json'), url: 'https://www.openstreetmap.org/copyright' },
       parkTrees: { name: 'USGS 3D Elevation Program, laser survey CA_SanFrancisco_1_B23', licence: 'Public domain', taken: taken('canopy.bin.gz'), url: 'https://www.usgs.gov/3d-elevation-program' },
     },
-    licence: 'streets.json, city.json and ground.bin contain information from OpenStreetMap, © OpenStreetMap contributors, and are available under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).\ncity.json is DataSF records (Public Domain Dedication and License) joined and fitted to OpenStreetMap streets, and park trees found in a USGS 3D Elevation Program laser survey (public domain). ground.bin is USGS 3D Elevation Program heights (public domain) shaped along OpenStreetMap streets.\nfar.bin: USGS 3D Elevation Program, public domain.\nMade by pipeline/build.ts in the project this pack comes with.\n',
+    licence: 'streets.json, city.json, ground.bin and tiles contain information from OpenStreetMap, © OpenStreetMap contributors, and are available under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).\ncity.json is DataSF records (Public Domain Dedication and License) joined and fitted to OpenStreetMap streets. tiles holds DataSF buildings and trees, moved or left out to fit those streets, park trees found in a USGS 3D Elevation Program laser survey (public domain), and shop names and things in parks from OpenStreetMap. ground.bin is USGS 3D Elevation Program heights (public domain) shaped along OpenStreetMap streets.\nfar.bin: USGS 3D Elevation Program, public domain.\nMade by pipeline/build.ts in the project this pack comes with.\n',
     joins: () => {
       console.log('not joined:', bikeRows.filter((f) => !usedBike.has(f)).map((f) => `${f.properties.streetname} ${f.properties.from_st}-${f.properties.to_st} ${f.properties.dir}`))
       console.log('stops not placed:', stopsLost); console.log('disputes:', disputes); console.log('dropped:', droppedAt)

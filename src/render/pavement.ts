@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu'
 import { abs, attribute, float, floor, fract, fwidth, max, mix, positionView, sin, smoothstep, vec2, vec3, vec4 } from 'three/tsl'
 import type { Vec } from '../geo/coords.ts'
 import type { City } from '../world/city.ts'
+import type { PackTile } from '../world/pack.ts'
 import { air } from './air.ts'
 import { clip, type Pavement, pavementOf, type Seen, SLAB, type Spot } from '../world/pavement.ts'
 
@@ -40,11 +41,21 @@ export class Slabs {
   private shape: Pavement
   private material = stone()
   private chunks = new Map<string, { mesh: THREE.Mesh | null; x: number; y: number }>()
-  private trees = new Map<string, Vec[]>()
+  /** Street trees of the open tiles, by the piece they stand in. */
+  private trees = new Map<string, Map<string, Vec[]>>()
   constructor(city: City) {
     this.city = city; this.shape = pavementOf(city)
-    for (const [x, y] of city.data.trees) { const k = `${Math.floor(x / SIZE)},${Math.floor(y / SIZE)}`, l = this.trees.get(k); if (l) l.push([x, y]); else this.trees.set(k, [[x, y]]) }
   }
+  /** Takes note of a tile's walls and street trees. Pieces already built beside them are built again. */
+  open(key: string, tile: PackTile) {
+    const box = this.shape.open(key, tile), mine = new Map<string, Vec[]>(), meets = (x: number, y: number) => box !== null && box[0] < x + SIZE && box[2] > x && box[1] < y + SIZE && box[3] > y
+    for (const [x, y] of tile.trees) { const k = `${Math.floor(x / SIZE)},${Math.floor(y / SIZE)}`, l = mine.get(k); if (l) l.push([x, y]); else mine.set(k, [[x, y]]) }
+    this.trees.set(key, mine)
+    for (const [k, c] of this.chunks) if (mine.has(k) || meets(c.x, c.y)) this.drop(k)
+    if (this.doing && (mine.has(this.doing.key) || meets(this.doing.x, this.doing.y))) this.doing = null
+  }
+  close(key: string) { this.shape.close(key); this.trees.delete(key) }
+  private drop(k: string) { const mesh = this.chunks.get(k)?.mesh; if (mesh) { this.group.remove(mesh); mesh.geometry.dispose() } this.chunks.delete(k) }
   private doing: { key: string; x: number; y: number; work: Generator<void, THREE.Mesh | null> } | null = null
   /** Builds missing pieces, nearest first, until `spent` says to stop, and drops far ones. Returns how many are still missing. */
   update(px: number, py: number, spent: () => boolean): number {
@@ -58,7 +69,7 @@ export class Slabs {
       if (step.done) { if (step.value) this.group.add(step.value); this.chunks.set(key, { mesh: step.value, x, y }); want.splice(want.findIndex((w) => w.key === key), 1); this.doing = null }
       if (spent()) break
     }
-    for (const [k, c] of this.chunks) if (away(c.x, c.y) > REACH + 40) { if (c.mesh) { this.group.remove(c.mesh); c.mesh.geometry.dispose() } this.chunks.delete(k) }
+    for (const [k, c] of this.chunks) if (away(c.x, c.y) > REACH + 40) this.drop(k)
     return want.length
   }
   /** Builds one piece, stopping often so that the work can be spread over frames. */
@@ -103,7 +114,7 @@ export class Slabs {
       const p: Vec = [r.p[0] + r.n[0] * k, r.p[1] + r.n[1] * k]
       if (holds(p, r.n, 0.3, 0.6, SLAB.kerb - 0.02)) { patch(p, r.n, 0.3, 0.6, TINT.pad, 0.03, -1); break }
     }
-    for (const t of this.trees.get(`${i},${j}`) ?? []) {
+    for (const t of [...this.trees.values()].flatMap((m) => m.get(`${i},${j}`) ?? [])) {
       yield
       const at = shape.at(t[0], t[1])
       if (!at.a || at.median || at.road <= 0 || at.walk >= 0) continue

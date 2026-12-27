@@ -44,10 +44,10 @@ export class Search {
       }
     }
   }
-  /** Best first: places whose name begins like this, then crossings, then other places. With nothing typed, the places worth finding, so there is something to pick without a keyboard. */
+  /** Best first: places whose name begins like this, then crossings, then other places. With nothing typed, the places worth finding, nearest first, so there is something to pick without a keyboard. */
   find(text: string, near: Vec = [0, 0]): Named[] {
     const all = words(text), want = all.filter((w) => !SMALL.has(w))
-    if (!want.length) return all.length ? [] : this.places.filter((p) => p.find && p.door).sort((a, b) => a.name.localeCompare(b.name)).map(asNamed).concat(this.parks)
+    if (!want.length) return all.length ? [] : this.places.filter((p) => p.find && p.door).sort((a, b) => dist(a.p, near) - dist(b.p, near) || a.name.localeCompare(b.name)).map(asNamed).concat(this.parks)
     const typed = plain(text), hits = findPlaces(this.places, text, near, 24), starts = hits.filter((p) => plain(p.name).startsWith(typed)), exact = (p: Place) => plain(p.name) === typed
     // The park before the cafe that is named after it.
     const begins = [...starts.filter(exact), ...starts.filter((p) => !exact(p) && p.find), ...starts.filter((p) => !exact(p) && !p.find)].slice(0, 6)

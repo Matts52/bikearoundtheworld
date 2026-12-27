@@ -1,5 +1,6 @@
 // What the game remembers, kept on this device only. Places are stored as longitude and latitude, so they survive a new city pack.
 import { type Air, AIRS, QUALITIES, type Quality, SKIES } from '../render/presets.ts'
+import { type Mode, MODES } from '../route/router.ts'
 import { EFFORT } from '../sim/bike.ts'
 import { CITIES, cityOf, HOME } from '../world/cities.ts'
 import { type Kind, KINDS } from '../world/places.ts'
@@ -24,12 +25,14 @@ export interface Settings {
   units: 'mph' | 'km/h'; bike: 'electric' | 'ordinary'; effort: keyof typeof EFFORT; cars: Amount; bikes: Amount; people: Amount; camera: 'behind' | 'near' | 'eyes'
   fov: number; calm: boolean; assist: boolean; /** auto: the game picks for this machine. */ quality: Quality | 'auto'; light: Air; volume: number; bigText: boolean; /** Names of landmarks over the roofs while riding. */ labels: boolean; /** Kinds of place shown on the map. */ kinds: Kind[]
   /** Units chosen in a city that does not use miles: `units` holds the choice for the first one. */
-  unitsIn: Record<string, 'mph' | 'km/h'>; keys: Partial<Record<Action, string[]>>
+  unitsIn: Record<string, 'mph' | 'km/h'>
+  /** The kind of route picked last, offered first next time. */
+  way: Mode; keys: Partial<Record<Action, string[]>>
 }
 /** The light to ride in, with its name for the menu. */
 export const LIGHTS = AIRS.map((a): [Air, string] => [a, SKIES[a].name])
-export const DEFAULTS: Settings = { units: 'mph', bike: 'electric', effort: 'steady', cars: 'normal', bikes: 'normal', people: 'normal', camera: 'behind', fov: 62, calm: false, assist: true, quality: 'auto', light: 'day', volume: 0.6, bigText: false, labels: true, kinds: ['sight', 'park', 'food', 'bike', 'water'], unitsIn: {}, keys: {} }
-export interface SavedRoute { id: string; name: string; mode: 'calm' | 'shortest'; stops: [number, number][]; made: string; /** The place it goes to, by record. */ to?: string; /** The pack it was made in. Left out in San Francisco, as in every save from before there was a second city. */ city?: string }
+export const DEFAULTS: Settings = { units: 'mph', bike: 'electric', effort: 'steady', cars: 'normal', bikes: 'normal', people: 'normal', camera: 'behind', fov: 62, calm: false, assist: true, quality: 'auto', light: 'day', volume: 0.6, bigText: false, way: 'calm', labels: true, kinds: ['sight', 'park', 'food', 'bike', 'water'], unitsIn: {}, keys: {} }
+export interface SavedRoute { id: string; name: string; mode: Mode; stops: [number, number][]; made: string; /** The place it goes to, by record. */ to?: string; /** The pack it was made in. Left out in San Francisco, as in every save from before there was a second city. */ city?: string }
 export interface Pin { at: [number, number]; kind: 'liked' | 'disliked'; street: string; made: string; city?: string }
 export interface Ride { id: string; name: string; made: string; metres: number; climb: number; seconds: number; byLevel: [number, number, number, number]; /** Metres where some fact behind the level is missing. */ unknown?: number; path: [number, number][]; notes: string[]; done: boolean; /** The route it followed. Missing when wandering, and in rides saved before 2026-12-27. */ route?: Pick<SavedRoute, 'mode' | 'stops' | 'to'>; city?: string }
 export interface Saved { version: 1; settings: Settings; routes: SavedRoute[]; pins: Pin[]; rides: Ride[]; /** Places ridden, by longitude and latitude, whatever the city. */ ridden: string[]; /** Places found, by map record, whatever the city; by name in saves from before. */ found: string[]; rodeBefore: boolean; /** The city last played. */ city: string; /** Routes thrown away, so another tab does not bring them back. */ gone: string[] }
@@ -43,7 +46,7 @@ function checked(was: (Partial<Settings> & { traffic?: string; shadows?: boolean
   one('units', ['mph', 'km/h']); one('bike', ['electric', 'ordinary']); one('effort', Object.keys(EFFORT) as Settings['effort'][]); for (const k of Object.keys(LIFE) as Life[]) one(k, AMOUNTS); one('camera', ['behind', 'near', 'eyes'])
   // Saves from before the picture had one choice: keep what someone turned down for speed.
   if (rest.quality === undefined && (shadows === false || (sharpness ?? 1) < 1)) s.quality = shadows === false || sharpness! <= 0.5 ? 'low' : 'medium'
-  one('quality', ['auto', ...QUALITIES]); one('light', AIRS)
+  one('way', [...MODES]); one('quality', ['auto', ...QUALITIES]); one('light', AIRS)
   for (const k of ['calm', 'assist', 'bigText', 'labels'] as const) one(k, [true, false])
   within('fov', 50, 85); within('volume', 0, 1)
   for (const c of CITIES) { const u = rest.unitsIn?.[c.id]; if (u === 'mph' || u === 'km/h') s.unitsIn[c.id] = u }
@@ -55,10 +58,12 @@ const fresh = (): Saved => ({ version: 1, settings: { ...DEFAULTS, kinds: [...DE
 function tidy(d: Saved): Saved {
   for (const k of ['routes', 'pins', 'rides', 'ridden', 'found', 'gone'] as const) if (!Array.isArray(d[k])) d[k] = []
   const text = (...x: unknown[]) => x.every((v) => typeof v === 'string')
-  const spot = (p: unknown) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite), way = (r: Partial<SavedRoute> | undefined) => !!r && (r.mode === 'calm' || r.mode === 'shortest') && Array.isArray(r.stops) && r.stops.every(spot)
-  d.routes = d.routes.filter((r) => r && text(r.id, r.name, r.made) && way(r)); d.pins = d.pins.filter((p) => p && text(p.kind, p.made) && Array.isArray(p.at))
+  const spot = (p: unknown) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite), way = (r: Partial<SavedRoute> | undefined) => !!r && Array.isArray(r.stops) && r.stops.every(spot)
+  // A kind of route this version does not know becomes the lower-stress one.
+  const known = <T extends { mode: Mode }>(r: T): T => (MODES.includes(r.mode) ? r : { ...r, mode: 'calm' })
+  d.routes = d.routes.filter((r) => r && text(r.id, r.name, r.made) && way(r)).map(known); d.pins = d.pins.filter((p) => p && text(p.kind, p.made) && Array.isArray(p.at))
   d.rides = d.rides.filter((r) => r && text(r.id, r.name, r.made) && Array.isArray(r.path) && Array.isArray(r.notes) && Array.isArray(r.byLevel) && r.path.every(spot))
-  for (const r of d.rides) if (r.route && !way(r.route)) delete r.route
+  for (const r of d.rides) if (r.route) { if (way(r.route)) r.route = known(r.route); else delete r.route }
   for (const x of [...d.routes, ...d.pins, ...d.rides]) if (typeof x.city !== 'string') delete x.city
   if (!CITIES.some((c) => c.id === d.city)) d.city = HOME
   return d

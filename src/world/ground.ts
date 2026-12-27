@@ -2,6 +2,8 @@ import type { Vec } from '../geo/coords.ts'
 import { clamp, Grid, type Line } from '../geo/polyline.ts'
 import type { PackInfo } from './pack.ts'
 
+/** Ground lower than this, metres, is the sea. In San Francisco's pack only the ocean is that low; no source here draws the shore. */
+export const SEA = 0.7
 /** A bridge: the line of its street, how far it reaches to each side of that line, and its height along it. */
 export interface Deck { edge: number; line: Line; left: number; right: number; z: number[]; /** Nobody in the game goes there: a freeway. */ closed: boolean }
 /** How far above your wheels a surface can be and still be the one you are on, metres. More, and someone passing beside the low end of a bridge hops onto it. */
@@ -66,8 +68,8 @@ export class Ground {
     const n = Math.hypot(gx, gy, 1)
     return [-gx / n, -gy / n, 1 / n]
   }
-  /** Total climb, steepest climb and descent held over 25 m, where they are, and heights along a path. */
-  profile(pts: Vec[], from?: number, step = 5) {
+  /** Total climb, steepest climb and descent held over 25 m, where they are, and heights along a path, starting at height `from`. `spans` are stretches on bridges the pack has no deck for, by metres along it: the survey saw the ground below, so they run straight from end to end. */
+  profile(pts: Vec[], from?: number, step = 5, spans: [number, number][] = []) {
     const z: number[] = [], at: number[] = []
     let s = 0, now = from ?? this.land(...pts[0])
     for (let i = 0; i < pts.length; i++) {
@@ -76,6 +78,11 @@ export class Ground {
         for (let k = 1; k <= n; k++) { const t = k / n; z.push((now = this.height(pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t, now))); at.push(s + L * t) }
         s += L
       } else { z.push(now); at.push(0) }
+    }
+    for (const [from, to] of spans) {
+      // The ground can fall away a little before the bridge begins, so start and end at the highest point near each end.
+      const top = (lo: number, hi: number) => at.reduce((best, s, k) => (s >= lo && s <= hi && (best < 0 || z[k] > z[best]) ? k : best), -1), i = top(from - 25, from + 5), j = top(to - 5, to + 25)
+      for (let k = i + 1; i >= 0 && k < j; k++) z[k] = z[i] + ((z[j] - z[i]) * (at[k] - at[i])) / (at[j] - at[i])
     }
     // Climb counts only rises of more than half a metre, so noise in the ground does not add up to a hill.
     let climb = 0, low = z[0], high = z[0], steepest = 0, steepestAt = 0, descent = 0, descentAt = 0

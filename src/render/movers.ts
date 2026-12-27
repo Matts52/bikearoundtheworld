@@ -47,40 +47,49 @@ class Leaving extends Batch {
   put(m: THREE.Matrix4, c: THREE.Color, fade: number) { const i = this.size; if (i < this.left.count) { this.left.setX(i, fade); this.left.needsUpdate = true } this.add(m, c) }
 }
 
-/** Parked cars, in squares so far ones cost nothing. Those beside the rider are swapped for full models. */
+interface Cell { at: Vec; meshes: THREE.InstancedMesh[]; cars: { p: Vec; m: THREE.Matrix4; model: number; tint: THREE.Color; slots: [THREE.InstancedMesh, number][]; near: boolean }[] }
+/** Parked cars, tile by tile and in squares, so far ones cost nothing. Those beside the rider are swapped for full models. */
 export class ParkedCars {
+  /** The full models. The simple ones belong to their tiles. */
   readonly group = new THREE.Group()
-  private cells: { at: Vec; meshes: THREE.InstancedMesh[]; cars: { p: Vec; m: THREE.Matrix4; model: number; tint: THREE.Color; slots: [THREE.InstancedMesh, number][]; near: boolean }[] }[] = []
+  private tiles = new Map<string, Cell[]>()
   private near: { body: Batch; whole: Batch }[]
   private was: Vec = [Infinity, Infinity]
   private level: Level | null = null
-  constructor(parked: readonly Parked[], ground: Ground) {
-    const size = 110, cells = new Map<string, Parked[]>(), all = models()
+  private ground: Ground
+  constructor(ground: Ground) {
+    this.ground = ground; this.near = models().map((m) => ({ body: new Batch(this.group, m.body, finish('parked'), 90, true), whole: new Batch(this.group, m.whole, finish('parked'), 90, true) }))
+    for (const m of models()) m.farBody.userData.shared = m.farRest.userData.shared = true
+  }
+  /** Makes the simple models of one tile, a square at a time. */
+  *build(parked: readonly Parked[]): Generator<void, Cell[]> {
+    const size = 128, cells = new Map<string, Parked[]>(), all = models(), ground = this.ground, out: Cell[] = []
     for (const c of parked) { const k = `${Math.floor(c.p[0] / size)},${Math.floor(c.p[1] / size)}`, l = cells.get(k); if (l) l.push(c); else cells.set(k, [c]) }
     for (const list of cells.values()) {
-      const at: Vec = [list.reduce((a, c) => a + c.p[0], 0) / list.length, list.reduce((a, c) => a + c.p[1], 0) / list.length], cell: (typeof this.cells)[number] = { at, meshes: [], cars: [] }
+      const at: Vec = [list.reduce((a, c) => a + c.p[0], 0) / list.length, list.reduce((a, c) => a + c.p[1], 0) / list.length], cell: Cell = { at, meshes: [], cars: [] }
       for (let k = 0; k < all.length; k++) {
         const some = list.filter((c) => modelFor(c.shape, c.tint) === k)
         if (!some.length) continue
-        const [body, rest] = [all[k].farBody, all[k].farRest].map((g) => { const m = new THREE.InstancedMesh(g, finish('parked'), some.length); m.castShadow = true; m.matrixAutoUpdate = false; this.group.add(m); cell.meshes.push(m); return m })
+        const [body, rest] = [all[k].farBody, all[k].farRest].map((g) => { const m = new THREE.InstancedMesh(g, finish('parked'), some.length); m.castShadow = true; m.matrixAutoUpdate = false; m.userData.at = at; m.userData.r = size * 0.7; cell.meshes.push(m); return m })
         some.forEach((c, i) => {
           const m = pose(c.p[0], ground.height(...c.p), c.p[1], c.heading, Math.atan(ground.grade(c.p[0], c.p[1], c.heading, 3))).clone(), tint = paintOf(c.tint)
           body.setMatrixAt(i, m); body.setColorAt(i, tint); rest.setMatrixAt(i, m); cell.cars.push({ p: c.p, m, model: k, tint, slots: [[body, i], [rest, i]], near: false })
         })
-        body.computeBoundingSphere(); rest.computeBoundingSphere()
+        body.computeBoundingSphere(); rest.computeBoundingSphere(); yield
       }
-      this.cells.push(cell)
+      out.push(cell)
     }
-    this.near = all.map((m) => ({ body: new Batch(this.group, m.body, finish('parked'), 90, true), whole: new Batch(this.group, m.whole, finish('parked'), 90, true) }))
+    return out
   }
+  add(key: string, cells: Cell[]) { this.tiles.set(key, cells); this.was = [Infinity, Infinity] }
+  drop(key: string) { if (this.tiles.delete(key)) this.was = [Infinity, Infinity] }
   update(p: Vec, level: Level) {
     if (dist(p, this.was) < 4 && level === this.level) return
     this.was = [p[0], p[1]]; this.level = level
     const close = Math.min(CLOSE_PARKED, nearest(level))
     for (const n of this.near) { n.body.begin(); n.whole.begin() }
-    for (const cell of this.cells) {
+    for (const cells of this.tiles.values()) for (const cell of cells) {
       const d = dist(cell.at, p), changed = new Set<THREE.InstancedMesh>()
-      for (const m of cell.meshes) m.visible = d < 340 * level.reach
       if (d > CLOSE_PARKED + 160 && !cell.cars.some((c) => c.near)) continue
       for (const c of cell.cars) {
         const near = dist(c.p, p) < close

@@ -7,9 +7,9 @@ import { projection, type Vec } from '../src/geo/coords.ts'
 import { dist } from '../src/geo/polyline.ts'
 import { rng } from '../src/geo/random.ts'
 import { Router } from '../src/route/router.ts'
-import { shopSigns } from '../src/world/fronts.ts'
+import { wallKey } from '../src/world/fronts.ts'
 import { findPlaces, foundIds, type Place } from '../src/world/places.ts'
-import { load, skip } from './load.ts'
+import { load, skip, tile } from './load.ts'
 
 const records: PlaceRecord[] = JSON.parse(readFileSync(new URL('fixtures/places.json', import.meta.url), 'utf8')).elements
 const { toLocal } = projection({ lon: -122.433, lat: 37.769 }), pt = (c: number[]): Vec => toLocal(c[0], c[1])
@@ -40,7 +40,7 @@ test('finds saved by name are kept, and two places of one name are told apart fr
 })
 test('finding stays a chosen list, and every place says when it was recorded', { skip }, () => {
   const { places } = load().streets, finds = places.filter((p) => p.find)
-  assert.ok(places.length > 1200, `${places.length}`); assert.ok(finds.length > 40 && finds.length < 80, `${finds.length}`); assert.equal(new Set(places.map((p) => p.id)).size, places.length)
+  assert.ok(places.length > 4000, `${places.length}`); assert.ok(finds.length > 100 && finds.length < places.length / 15, `${finds.length}`); assert.equal(new Set(places.map((p) => p.id)).size, places.length)
   for (const p of finds) assert.ok(!['food', 'shop', 'service'].includes(p.kind) || p.why, p.name)
   for (const p of places) assert.match(p.date, /^20\d\d-\d\d-\d\d$/, p.name)
   for (const name of ['Painted Ladies', 'Castro Theatre', 'Old Mission Dolores', 'Buena Vista Park']) assert.ok(finds.some((p) => p.name === name && p.why), name)
@@ -53,8 +53,8 @@ test('a rider can get to places chosen by name, and away again, parks too', { sk
   for (const p of new Set([...open.filter((x) => x.find), ...edge, ...some])) { assert.ok(r.find([from, p.door!], 'shortest'), `to ${p.name}`); assert.ok(r.find([p.door!, from], 'shortest'), `from ${p.name}`) }
 })
 test('shop names hang on a street wall near the shop and never cover each other', { skip }, () => {
-  const c = load(), { signs } = shopSigns(c), walls = new Map<string, typeof signs>()
-  assert.ok(signs.length > 750, `${signs.length}`)
+  const c = load(), byId = new Map(c.streets.places.map((p) => [p.id, p])), tiles = c.info.tiles.have.map(tile), signs = tiles.flatMap((t) => { const own = new Set(t.buildings.flatMap((b) => b.ring.map((_, i) => wallKey(b.id, i)))); return (t.signs ?? []).map((s) => { assert.ok(own.has(s.wall), `${s.name}: its wall is in another tile`); return { ...s, place: byId.get(s.id)! } }) }), walls = new Map<string, typeof signs>()
+  assert.ok(signs.length > 2000, `${signs.length}`)
   for (const s of signs) { assert.ok(dist(s.p, s.place.p) < 45, `${s.place.name} is ${dist(s.p, s.place.p).toFixed(0)} m from its sign`); assert.ok(s.width > 1 && s.height > 0.3); walls.set(s.wall, [...(walls.get(s.wall) ?? []), s]) }
   for (const list of walls.values()) for (const a of list) for (const b of list) if (a !== b) assert.ok(dist(a.p, b.p) > (a.width + b.width) / 2 - 0.01, `${a.place.name} over ${b.place.name}`)
 })

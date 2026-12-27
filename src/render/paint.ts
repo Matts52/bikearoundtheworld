@@ -4,33 +4,50 @@ import type { Vec } from '../geo/coords.ts'
 import { hash, rng } from '../geo/random.ts'
 import type { City } from '../world/city.ts'
 import type { Dir, Edge } from '../world/graph.ts'
+import { SEA } from '../world/ground.ts'
+import type { PackTile } from '../world/pack.ts'
 import { pavementOf, TRACK } from '../world/pavement.ts'
 import { Parkland } from './parkland.ts'
 
 type Ctx = CanvasRenderingContext2D
+type Box = [number, number, number, number]
+const boxOf = (pts: Vec[]): Box => [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))]
+/** Dots to the metre from which the feet of buildings and the pits of trees are painted. */
+const SHADE = 1.2
 export const COLOUR = {
-  yard: '#8f9a70', sidewalk: '#a29e93', kerb: '#b5b0a4', pathside: '#a5a196',
+  yard: '#8f9a70', water: '#7f9fb0', sidewalk: '#a29e93', kerb: '#b5b0a4', pathside: '#a5a196',
   asphalt: '#5b5d62', alley: '#66686b', parking: 'rgba(150,152,158,.13)', path: '#6d6f70', bike: '#4a7c62', separated: '#3a8a5f', white: '#eceae2', yellow: '#e0b03a', bus: 'rgba(30,32,42,.16)', rail: '#8d9196', railbed: '#51535a',
 }
 export class Painter {
   private city: City
   private textures: Record<'grass' | 'asphalt', CanvasPattern> | null = null
-  private buildings: { ring: Vec[]; box: [number, number, number, number] }[]
+  /** What stands on the open tiles. */
+  private standing = new Map<string, { buildings: { ring: Vec[]; box: Box }[]; box: Box }>()
   private parks: Parkland
-  private tracks: { pts: Vec[]; box: [number, number, number, number] }[]
+  private tracks: { pts: Vec[]; box: Box }[]
   /** Pieces of track that run in a street, where the paving keeps clear of them. */
-  private inStreet: { pts: Vec[]; box: [number, number, number, number] }[]
+  private inStreet: { pts: Vec[]; box: Box }[]
   constructor(city: City) {
     this.city = city
-    const box = (pts: Vec[]): [number, number, number, number] => [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))]
+    const box = boxOf
     this.parks = new Parkland(city)
-    this.buildings = city.data.buildings.map((b) => ({ ring: b.ring, box: box(b.ring) }))
     this.tracks = city.streets.tracks.map((pts) => ({ pts, box: box(pts) }))
     this.inStreet = city.streets.tracks.flatMap((t) => t.slice(1).map((b, i): Vec[] => [t[i], b])).filter(([a, b]) => {
       const m: Vec = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
       return [...city.graph.around(m, 2)].some((e) => e.src.kind === 'street' && e.line.nearest(m).d < e.section.left + e.section.sidewalkL)
     }).map((pts) => ({ pts, box: box(pts) }))
   }
+  /** Takes note of what stands on a tile. Returns the square its marks on the ground reach, or null when there are none. */
+  put(key: string, tile: PackTile): Box | null {
+    const buildings = tile.buildings.map((b) => ({ ring: b.ring, box: boxOf(b.ring) })), corners = [...buildings.flatMap((b): Vec[] => [[b.box[0], b.box[1]], [b.box[2], b.box[3]]]), ...this.parks.put(key, tile.parkTrees ?? [])]
+    if (!corners.length) return null
+    const [w, s, e, n] = boxOf(corners), box: Box = [w - 5, s - 5, e + 5, n + 5] // paving runs up to a wall from a little way off
+    this.standing.set(key, { buildings, box })
+    return box
+  }
+  drop(key: string) { this.standing.delete(key); this.parks.drop(key) }
+  /** Whether a picture this fine shows what stands on it. */
+  shows(size: number, px: number) { return px / size > SHADE }
   /** Paints a bridge's roadway. `to` turns world metres into the picture. */
   deck(ctx: Ctx, e: Edge, to: [number, number, number, number, number, number], k: number, w: number, h: number) {
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = COLOUR.sidewalk; ctx.fillRect(0, 0, w, h)
@@ -50,6 +67,10 @@ export class Painter {
     const hits = (b: [number, number, number, number], pad = 4) => b[0] < x1 + pad && b[2] > x0 - pad && b[1] < y1 + pad && b[3] > y0 - pad
     // Patterns are fixed to the ground, not to the tile, so neighbouring tiles agree.
     ctx.fillStyle = wear.grass; ctx.fillRect(x0, y0, size, size)
+    // The sea, by height: no other source here draws the shore. Water runs a little under the beach, so there is no gap.
+    const cell = size / 32, low = this.city.ground
+    ctx.fillStyle = COLOUR.water
+    if (!this.city.info.base) for (let j = 0; j < 32; j++) for (let i = 0; i < 32; i++) if (low.height(x0 + (i + 0.5) * cell, y0 + (j + 0.5) * cell) < SEA) ctx.fillRect(x0 + i * cell, y0 + j * cell, cell * 1.02, cell * 1.02)
     this.parks.paint(ctx, x0, y0, size, k)
     ctx.lineCap = 'round'
     // A bridge is painted on its own deck; the ground below keeps what lies there. Where bridges stand at their height, so do freeways, and their parts on the ground are painted too.
@@ -59,11 +80,12 @@ export class Painter {
     const beside = (e: Edge) => 2 * (e.section.left + Math.min(e.section.sidewalkL, e.section.sidewalkR)), link = (e: Edge) => e.inner && e.src.cls !== 'service'
     for (const e of streets) if (e.section.sidewalkL > 0 && link(e)) for (const c of [COLOUR.asphalt, wear.asphalt]) this.stroke(ctx, e.src.pts, beside(e), c)
     for (const e of streets) if (e.section.sidewalkL > 0 && !link(e)) this.stroke(ctx, e.src.pts, beside(e), COLOUR.sidewalk)
-    for (const e of streets) if (e.section.sidewalkL > 0 && e.src.cls !== 'service') for (const side of [1, -1] as const) this.back(ctx, e, side)
+    for (const e of streets) if (e.section.sidewalkL > 0 && this.shows(size, px) && e.src.cls !== 'service') for (const side of [1, -1] as const) this.back(ctx, e, side)
     for (const e of streets) if (e.section.sidewalkL > 0 && e.src.cls !== 'service' && !e.inner) this.stroke(ctx, e.src.pts, 2 * e.section.left + 0.3, COLOUR.kerb)
     for (const t of this.inStreet) if (hits(t.box)) for (const c of [COLOUR.asphalt, wear.asphalt]) this.stroke(ctx, t.pts, 2 * TRACK + 0.04, c)
     for (const e of paths) this.stroke(ctx, e.src.pts, 2 * e.section.left + 0.5, COLOUR.pathside)
-    if (k > 1.2) this.shade(ctx, hits)
+    const here = k > SHADE ? [...this.standing.values()].filter((t) => hits(t.box)) : []
+    for (const t of here) this.shade(ctx, t.buildings, hits)
     for (const e of paths) this.stroke(ctx, e.src.pts, 2 * e.section.left, COLOUR.path)
     for (const e of streets) if (e.src.cls === 'service') this.stroke(ctx, e.src.pts, 2 * e.section.left, COLOUR.alley)
     for (const e of streets) if (e.src.cls !== 'service') this.stroke(ctx, e.src.pts, 2 * e.section.left, COLOUR.asphalt)
@@ -80,9 +102,15 @@ export class Painter {
     if (fine) for (const e of paths) if (!e.src.oneway && !e.inner && e.line.length > 30) this.dash(ctx, e, 0, 0.1, 1, 2.5, COLOUR.yellow)
   }
   /** Darker ground where walls meet it, so buildings stand on the street and do not float. */
-  private shade(ctx: Ctx, hits: (b: [number, number, number, number]) => boolean) {
+  private shade(ctx: Ctx, buildings: { ring: Vec[]; box: Box }[], hits: (b: Box) => boolean) {
     ctx.lineJoin = 'round'
-    for (const b of this.buildings) if (hits(b.box)) for (const w of [3.4, 2, 0.9]) { ctx.strokeStyle = 'rgba(38,34,40,.09)'; ctx.lineWidth = w; ctx.beginPath(); for (const p of b.ring) ctx.lineTo(p[0], p[1]); ctx.closePath(); ctx.stroke() }
+    for (const b of buildings) if (hits(b.box)) for (const w of [3.4, 2, 0.9]) { ctx.strokeStyle = 'rgba(38,34,40,.09)'; ctx.lineWidth = w; ctx.beginPath(); for (const p of b.ring) ctx.lineTo(p[0], p[1]); ctx.closePath(); ctx.stroke() }
+  }
+  /** The sidewalk of one side, out to the walls behind it. */
+  private back(ctx: Ctx, e: Edge, side: 1 | -1) {
+    const walk = pavementOf(this.city), far: Vec[] = []
+    for (let i = 0; i <= Math.ceil(e.line.length); i++) far.push(e.line.place(Math.min(i, e.line.length), side * (e.section.left + walk.back(e, side, i))).p)
+    ctx.fillStyle = COLOUR.sidewalk; this.fill(ctx, [...e.src.pts, ...far.reverse()])
   }
   /** Patches, cracks, covers and oil: INVENTED, faint, and never the colour of a marking. */
   private worn(ctx: Ctx, e: Edge) {
@@ -153,12 +181,6 @@ export class Painter {
         if (turning && b - a > 40) this.arrow(ctx, e, b - 12, (turning.from + turning.to) / 2, e.src.bikeLeft ? -1 : 1)
       }
     }
-  }
-  /** The sidewalk of one side, out to the walls behind it. */
-  private back(ctx: Ctx, e: Edge, side: 1 | -1) {
-    const walk = pavementOf(this.city), far: Vec[] = []
-    for (let i = 0; i <= Math.ceil(e.line.length); i++) far.push(e.line.place(Math.min(i, e.line.length), side * (e.section.left + walk.back(e, side, i))).p)
-    ctx.fillStyle = COLOUR.sidewalk; this.fill(ctx, [...e.src.pts, ...far.reverse()])
   }
   private fill(ctx: Ctx, ring: Vec[]) { ctx.beginPath(); for (const p of ring) ctx.lineTo(p[0], p[1]); ctx.closePath(); ctx.fill() }
   private stroke(ctx: Ctx, pts: Vec[], width: number, colour: string | CanvasPattern) { ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.beginPath(); for (const p of pts) ctx.lineTo(p[0], p[1]); ctx.stroke() }

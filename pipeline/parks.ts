@@ -2,7 +2,7 @@
 import type { Vec } from '../src/geo/coords.ts'
 import { clamp, dist, Grid, inside, Line, simplify } from '../src/geo/polyline.ts'
 import { hash, rng } from '../src/geo/random.ts'
-import type { Area, AreaKind, PackStreets, ParkTree, Thing, TreeKind } from '../src/world/pack.ts'
+import type { Area, AreaKind, Barrier, ParkThing, ParkTree, Thing, TreeKind, PackTile } from '../src/world/pack.ts'
 import type { Standing } from '../src/world/standing.ts'
 import type { Canopy } from './canopy.ts'
 import { ELSEWHERE, type Mix, PLANTING } from './planting.ts'
@@ -25,6 +25,7 @@ way[barrier~"^(fence|wall|retaining_wall|hedge)$"]${area};
 
 export function areaKind(t: Record<string, string>): AreaKind | null {
   if (t.natural === 'water') return 'water'
+  if (t.natural === 'beach' || t.natural === 'sand') return 'beach'
   if (t.leisure === 'pitch') return 'pitch'
   if (t.leisure === 'playground') return 'playground'
   if (t.natural === 'wood') return 'wood'
@@ -60,7 +61,7 @@ const cm = (v: number) => Math.round(v * 100) / 100
 const metres = (v?: string) => { const x = parseFloat(v ?? ''); return !Number.isFinite(x) || x <= 0 ? null : /'|ft/.test(v!) ? x * 0.3048 : x }
 
 export function readParks(records: ParkRecord[], pt: (c: number[]) => Vec, inArea: (p: Vec) => boolean, areas: Area[], stand: Standing) {
-  const things: PackStreets['things'] = [], barriers: PackStreets['barriers'] = [], left = { 'no position': 0, 'not in a park': 0, 'no room to stand': 0 }
+  const things: ParkThing[] = [], barriers: Barrier[] = [], left = { 'no position': 0, 'not in a park': 0, 'no room to stand': 0 }
   const parks = areas.filter((a) => a.kind !== 'grass' && a.kind !== 'water').map((a) => ({ a, edge: new Line([...a.ring, a.ring[0]]) })), inPark = (p: Vec, pad: number) => parks.some(({ a, edge }) => inside(p, a.ring) || edge.nearest(p).d < pad)
   for (const o of [...records].sort((a, b) => a.type.localeCompare(b.type) || a.id - b.id)) {
     const t = o.tags ?? {}, line = (o.geometry ?? []).filter((q): q is LonLat => q !== null && Number.isFinite(q.lat) && Number.isFinite(q.lon)).map((q) => pt([q.lon, q.lat]))
@@ -134,7 +135,7 @@ const draw = (mix: Mix, chance: number): TreeKind => {
   return all[0][0]
 }
 /** Gives each tree a kind and a place for its trunk. `city` are the city's own trees, which stay the source for the streets. */
-export function plant(found: ReturnType<typeof findTrees>, areas: Area[], city: [number, number, number, number][], stand: Standing, poles: Vec[] = [], broad: Vec[] = []) {
+export function plant(found: ReturnType<typeof findTrees>, areas: Area[], city: PackTile['trees'], stand: Standing, poles: Vec[] = [], broad: Vec[] = []) {
   const known = areas.filter((a) => a.name in PLANTING), rock = areas.filter((a) => a.kind === 'rock').map((a) => ({ a, edge: new Line([...a.ring, a.ring[0]]) })), streets = new Grid<Vec>(10), left = { 'on the city\'s list': 0, 'a mapped lamp, mast or flagpole': 0, 'no room for a trunk': 0, 'trunk moved off a path or court': 0 }, trees: ParkTree[] = []
   for (const t of city) streets.add([t[0], t[1]], t[0], t[1])
   for (const { p, h, r } of found) {
@@ -150,4 +151,13 @@ export function plant(found: ReturnType<typeof findTrees>, areas: Area[], city: 
     trees.push([cm(at[0]), cm(at[1]), Math.round(h * 10) / 10, Math.round(r * 10) / 10, kind === 'palm' && (r > 4.5 || broad.some((q) => dist(p, q) < 4)) ? 'broadleaf' : kind])
   }
   return { trees, left }
+}
+/** Where each kind of tree divides into slim and wide, so that the game can shape a tree without knowing all the others. */
+export function treeShapes(trees: ParkTree[]) {
+  const out: Partial<Record<TreeKind, [number, number, number]>> = {}
+  for (const kind of [...new Set(trees.map((t) => t[4]))].sort()) {
+    const slim = trees.filter((t) => t[4] === kind).map((t) => t[2] / t[3]).sort((a, b) => a - b), cut = slim.length >> 1, two = (v: number) => Math.round(v * 100) / 100
+    out[kind] = [two(slim[cut]), two(slim[cut >> 1]), two(slim[cut + ((slim.length - cut) >> 1)])]
+  }
+  return out
 }

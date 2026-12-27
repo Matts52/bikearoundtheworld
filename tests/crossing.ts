@@ -14,7 +14,7 @@ export function crossing(stops: [number, number][], mode: 'calm' | 'shortest', e
   const c = saskatoon.load(), r = new Router(c).find(stops.map(place), mode)!, line = new Line(r.pts), n = Math.ceil(line.length / 4), z = c.ground.follow(Array.from({ length: n + 1 }, (_, i) => line.place((line.length * i) / n).p), r.z0)
   assert.ok(r.runs.some((q) => c.ground.decks.has(q.edge) && Math.abs(q.s1 - q.s0) > 200), 'it crosses the river on a bridge')
   assert.ok(r.steepest < 0.11, `a bridge end is a ${Math.round(r.steepest * 100)}% ramp`)
-  const pilot = new Pilot(c.graph, r.pts, (e, p, s) => c.ground.level(e, p, z[Math.min(n, Math.round((s / line.length) * n))])), q = line.place(2), b = newBike(q.p, q.heading, r.z0), t = new Traffic(c.graph, 3, 80, 14, 90, c.ground), solid = new Solid(c.graph, c.data, undefined, c.ground, c.streets.areas); t.fill(b); if (electric) pilot.top = 8.9
+  const pilot = new Pilot(c.graph, r.pts, (e, p, s) => c.ground.level(e, p, z[Math.min(n, Math.round((s / line.length) * n))])), q = line.place(2), b = newBike(q.p, q.heading, r.z0), t = new Traffic(c.graph, 3, 80, 14, 90, c.ground), solid = new Solid(c.graph, c.info.tiles.size, undefined, c.ground, c.streets.areas); for (const k of c.info.tiles.have) solid.open(k, saskatoon.tile(k)); t.fill(b); if (electric) pilot.top = 8.9
   let over = 0, hits = 0, wet = 0
   for (let k = 0; !pilot.done; k++) {
     assert.ok(k / 60 < r.length / 1.5 + 200, `stuck after ${Math.round(pilot.s)} of ${Math.round(r.length)} m`)

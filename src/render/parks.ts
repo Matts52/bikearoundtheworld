@@ -2,16 +2,16 @@
 // Boulders and the hedge-like planting in beds are INVENTED inside outlines the map gives as bare rock, scrub or garden.
 import * as THREE from 'three/webgpu'
 import type { Vec } from '../geo/coords.ts'
-import { area, inside, Line } from '../geo/polyline.ts'
+import { Grid, inside, Line } from '../geo/polyline.ts'
 import { hash, rng } from '../geo/random.ts'
 import type { City } from '../world/city.ts'
-import type { Area, Thing } from '../world/pack.ts'
-import { standing } from '../world/standing.ts'
-import { courtOf, marked } from './courts.ts'
+import { type Area, type Barrier, type PackTile, type Thing, tileOf } from '../world/pack.ts'
+import type { Standing } from '../world/standing.ts'
+import { type Court, courtOf, marked } from './courts.ts'
 import { lookOf } from './parkland.ts'
 import { ball, box, merge, paint, rod } from './shapes.ts'
 import { pose } from './place.ts'
-import type { AddPool, Item } from './pool.ts'
+import type { AddPool, Item, Pool, Pools } from './pool.ts'
 import { modelMaterial } from './air.ts'
 import { boulder } from './trees.ts'
 
@@ -38,59 +38,119 @@ const MODELS: Record<Thing, () => THREE.BufferGeometry> = {
   // Triumph of Light on Mount Olympus: only the base is left.
   monument: () => merge([box(3.4, 0.4, 3.4, 0, 0.2, 0, '#a7a297'), box(2.4, 0.5, 2.4, 0, 0.6, 0, '#b4aea2'), box(1.6, 2.8, 1.6, 0, 2.2, 0, '#a7a297'), box(1.9, 0.3, 1.9, 0, 3.7, 0, '#b4aea2')]),
 }
-export function parkThings(city: City, group: THREE.Group, pool: AddPool) {
-  const { ground, streets, graph } = city, solid = modelMaterial({ least: 0.12 }), stand = standing(graph, streets, city.data.buildings), up = (p: Vec) => ground.height(p[0], p[1])
-  const put = (p: Vec, h: number, sink = 0): Item => ({ p, m: pose(p[0], up(p) - sink, p[1], h).clone() })
-  const ways = [...streets.walks.map((w) => new Line(w.pts)), ...graph.edges.filter((e) => e.src.kind !== 'freeway').map((e) => e.line)]
+type Box = [number, number, number, number]
+const boxOf = (pts: Vec[]): Box => { const b: Box = [Infinity, Infinity, -Infinity, -Infinity]; for (const p of pts) { b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]) } return b }
+const meet = (a: Box, b: Box): Box | null => { const c: Box = [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])]; return c[0] < c[2] && c[1] < c[3] ? c : null }
+/** What stands in the parks, tile by tile. */
+export class ParkThings {
+  private city: City
+  private stand: Standing
+  private areas: { a: Area; box: Box }[]
+  private courts = new Map<string, Court[]>()
+  private walks = new Grid<Line>(30)
+  private things: Partial<Record<Thing, Pool>> = {}
+  private nets: Pool; private hoops: Pool; private rocks: Pool[]; private bushes: Pool
+  private solid = new THREE.MeshLambertNodeMaterial({ vertexColors: true, side: THREE.DoubleSide })
+  private mesh = wire()
+  constructor(city: City, pool: AddPool, stand: Standing) {
+    this.city = city; this.stand = stand
+    this.areas = city.streets.areas.map((a) => ({ a, box: boxOf(a.ring) }))
+    for (const w of city.streets.walks) { const b = boxOf(w.pts); this.walks.add(new Line(w.pts), ...b) }
+    for (const a of city.streets.areas) { const c = courtOf(a); if (c) { const k = tileOf(c.at, city.info.tiles.size), l = this.courts.get(k); if (l) l.push(c); else this.courts.set(k, [c]) } }
+    const solid = modelMaterial({ least: 0.12 })
+    for (const kind of Object.keys(MODELS) as Thing[]) this.things[kind] = pool([{ geometry: MODELS[kind](), material: solid }], { reach: /^(mast|flagpole|statue|monument|climb)$/.test(kind) ? 620 : 260 })
+    this.nets = pool([{ geometry: merge([box(0.03, 0.72, 11.6, 0, 0.5, 0, '#5b6468'), box(0.05, 0.07, 11.6, 0, 0.9, 0, '#f1efe8'), rod([0, 0, -5.8], [0, 1.05, -5.8], 0.05, '#39433d'), rod([0, 0, 5.8], [0, 1.05, 5.8], 0.05, '#39433d')]), material: solid }], { reach: 260, shadow: false })
+    this.hoops = pool([{ geometry: merge([rod([0, 0, 0], [0, 3.2, 0], 0.08, '#4a5154'), rod([0, 3.1, 0], [1.1, 3.4, 0], 0.06, '#4a5154'), box(0.05, 1.05, 1.8, 1.15, 3.45, 0, '#eeeeea'), paint(new THREE.TorusGeometry(0.23, 0.02, 4, 12).rotateX(Math.PI / 2).translate(1.45, 3.05, 0), '#d2562c')]), material: solid }], { reach: 260 })
+    this.rocks = ['#8c583d', '#a56c4a'].map((colour, i) => pool([{ geometry: boulder(i + 3, colour), material: solid }], { reach: 620 }))
+    this.bushes = pool([{ geometry: merge([ball(1, 0, 0.7, 0, '#ffffff', 1, 0.9, 1, 1), ball(0.7, 0.6, 0.5, 0.4, '#dddddd', 1, 1, 1, 1), ball(0.65, -0.5, 0.55, -0.5, '#eeeeee', 1, 1, 1, 1)]), material: solid, tinted: true }], { reach: 200, far: [{ geometry: ball(1.15, 0, 0.65, 0, '#eeeeee', 1, 0.9, 1, 0), material: solid, tinted: true }], farShadow: false })
+  }
+  private put(p: Vec, h: number, sink = 0): Item { return { p, m: pose(p[0], this.city.ground.height(p[0], p[1]) - sink, p[1], h).clone() } }
   /** Things face the nearest walk, path or street unless the map says otherwise. */
-  const facing = (p: Vec) => { let best = Infinity, h = 0; for (const l of ways) if (Math.abs(l.pts[0][0] - p[0]) < l.length + 40 && Math.abs(l.pts[0][1] - p[1]) < l.length + 40) { const q = l.nearest(p); if (q.d < best) { best = q.d; h = Math.atan2(q.p[1] - p[1], q.p[0] - p[0]) } } return h }
-  for (const kind of Object.keys(MODELS) as Thing[]) {
-    const list = streets.things.filter((t) => t.kind === kind)
-    if (list.length) pool(list.map((t) => put(t.p, t.h ?? facing(t.p) + (kind === 'climb' || kind === 'slide' ? Math.PI : 0), 0.05)), [{ geometry: MODELS[kind](), material: solid }], { reach: /^(mast|flagpole|statue|monument|climb)$/.test(kind) ? 620 : 260 })
+  private facing(p: Vec) {
+    let best = Infinity, h = 0
+    const look = (l: Line) => { const q = l.nearest(p); if (q.d < best) { best = q.d; h = Math.atan2(q.p[1] - p[1], q.p[0] - p[0]) } }
+    for (const l of this.walks.around(p, 60)) look(l)
+    for (const e of this.city.graph.around(p, 60)) if (e.src.kind !== 'freeway') look(e.line)
+    return h
   }
-  // Nets and hoops.
-  const nets: Item[] = [], hoops: Item[] = []
-  for (const a of streets.areas) {
-    const c = courtOf(a); if (!c) continue
-    const m = marked(c), at = (s: number): Vec => [c.at[0] + Math.cos(c.heading) * s, c.at[1] + Math.sin(c.heading) * s]
-    if (/tennis|pickleball|volleyball/.test(c.sport)) { const n = put(c.at, c.heading); n.m.scale(new THREE.Vector3(1, c.sport === 'volleyball' ? 2 : 1, m.wide / 10.97)); nets.push(n) }
-    if (c.sport === 'basketball') { hoops.push(put(at(-m.long / 2 - 0.3), c.heading)); if (!m.half) hoops.push(put(at(m.long / 2 + 0.3), c.heading + Math.PI)) }
+  /** What one tile holds: copies for the pools, and fences and walls as meshes of their own. */
+  *build(key: string, tile: PackTile): Generator<void, { items: [Pool, Item[]][]; meshes: THREE.Mesh[] }> {
+    const { stand } = this, out = new Map<Pool, Item[]>(), { size } = this.city.info.tiles, [i, j] = key.split(',').map(Number), here: Box = [i * size, j * size, (i + 1) * size, (j + 1) * size]
+    const add = (pool: Pool, it: Item) => { const l = out.get(pool); if (l) l.push(it); else out.set(pool, [it]) }
+    for (const t of tile.things ?? []) { add(this.things[t.kind]!, this.put(t.p, t.h ?? this.facing(t.p) + (t.kind === 'climb' || t.kind === 'slide' ? Math.PI : 0), 0.05)); yield }
+    for (const c of this.courts.get(key) ?? []) {
+      const m = marked(c), at = (s: number): Vec => [c.at[0] + Math.cos(c.heading) * s, c.at[1] + Math.sin(c.heading) * s]
+      if (/tennis|pickleball|volleyball/.test(c.sport)) { const n = this.put(c.at, c.heading); n.m.scale(new THREE.Vector3(1, c.sport === 'volleyball' ? 2 : 1, m.wide / 10.97)); add(this.nets, n) }
+      if (c.sport === 'basketball') { add(this.hoops, this.put(at(-m.long / 2 - 0.3), c.heading)); if (!m.half) add(this.hoops, this.put(at(m.long / 2 + 0.3), c.heading + Math.PI)) }
+    }
+    const meshes = yield* barriers(this.city, tile.barriers ?? [], this.solid, this.mesh)
+    // Rock: boulders heaped over the outcrop and along the cliff.
+    const heap = (p: Vec, size: number, c: () => number) => { if (!stand.clear(p, size * 1.5)) return; const r = this.put(p, c() * 6.283, size * 0.35); r.m.scale(new THREE.Vector3(size * (0.8 + c() * 0.6), size * (0.55 + c() * 0.6), size * (0.7 + c() * 0.6))); add(this.rocks[c() < 0.5 ? 0 : 1], r) }
+    for (const b of tile.barriers ?? []) if (b.kind === 'cliff') { const l = new Line(b.pts), c = rng(hash(`cliff${b.pts[0]}`)); for (let s = 0; s < l.length; s += 1.6) heap(l.place(s, (c() - 0.5) * 2.4).p, 1 + c() * 1.5, c); yield }
+    // Beds of low planting.
+    const tint = new THREE.Color()
+    for (const { a, box } of this.areas) {
+      const part = meet(box, here)
+      if (!part) continue
+      if (a.kind === 'rock') yield* spread(a, part, 0.09, 1, (p, c) => heap(p, 0.7 + c() * c() * 2.2, c))
+      if (a.kind === 'scrub' || a.kind === 'shrubs' || a.kind === 'garden') yield* spread(a, part, a.kind === 'garden' ? 0.07 : 0.16, 2, (p, c) => { if (!stand.open(p, 0.8)) return; const b = this.put(p, c() * 6.283, 0.1), s = 0.35 + c() * 0.5; b.m.scale(new THREE.Vector3(s * 1.3, s, s * 1.3)); b.c = tint.setHSL(a.kind === 'garden' && c() < 0.3 ? 0.9 + c() * 0.25 : 0.2 + c() * 0.1, 0.32, 0.36 + c() * 0.12).clone(); add(this.bushes, b) })
+    }
+    return { items: [...out], meshes }
   }
-  pool(nets, [{ geometry: merge([box(0.03, 0.72, 11.6, 0, 0.5, 0, '#5b6468'), box(0.05, 0.07, 11.6, 0, 0.9, 0, '#f1efe8'), rod([0, 0, -5.8], [0, 1.05, -5.8], 0.05, '#39433d'), rod([0, 0, 5.8], [0, 1.05, 5.8], 0.05, '#39433d')]), material: solid }], { reach: 260, shadow: false })
-  pool(hoops, [{ geometry: merge([rod([0, 0, 0], [0, 3.2, 0], 0.08, '#4a5154'), rod([0, 3.1, 0], [1.1, 3.4, 0], 0.06, '#4a5154'), box(0.05, 1.05, 1.8, 1.15, 3.45, 0, '#eeeeea'), paint(new THREE.TorusGeometry(0.23, 0.02, 4, 12).rotateX(Math.PI / 2).translate(1.45, 3.05, 0), '#d2562c')]), material: solid }], { reach: 260 })
-  barriers(city, group)
-  // Rock: boulders heaped over the outcrop and along the cliff.
-  const rocks: Item[][] = [[], []], heap = (p: Vec, size: number, c: () => number) => { const r = put(p, c() * 6.283, size * 0.35); r.m.scale(new THREE.Vector3(size * (0.8 + c() * 0.6), size * (0.55 + c() * 0.6), size * (0.7 + c() * 0.6))); rocks[c() < 0.5 ? 0 : 1].push(r) }
-  for (const a of streets.areas) if (a.kind === 'rock') spread(a, 0.09, 1, (p, c) => { const size = 0.7 + c() * c() * 2.2; if (stand.clear(p, size * 1.5)) heap(p, size, c) })
-  for (const b of streets.barriers) if (b.kind === 'cliff') { const l = new Line(b.pts), c = rng(hash(`cliff${b.pts[0]}`)); for (let s = 0; s < l.length; s += 1.6) { const p = l.place(s, (c() - 0.5) * 2.4).p, size = 1 + c() * 1.5; if (stand.clear(p, size * 1.5)) heap(p, size, c) } }
-  rocks.forEach((list, i) => pool(list, [{ geometry: boulder(i + 3, i ? '#a56c4a' : '#8c583d'), material: solid }], { reach: 620 }))
-  // Squares of 8 m that a rider passes close to. Grass anywhere else would never be seen.
-  // Every tuft costs time to place and memory to keep. A city with several times San Francisco's parkland gets them only right beside its ways, and thinner.
-  const tries = streets.areas.reduce((n, a) => { const xs = a.ring.map((p) => p[0]), ys = a.ring.map((p) => p[1]); return n + (a.kind === 'pitch' ? 0 : lookOf(a).tuft?.[2] ?? 0) * (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys)) }, 0), thin = tries > 2e6 ? 1e6 / tries : 1, wide = thin < 1 ? 1 : 2
-  const seen = new Set<number>(), square = (x: number, y: number) => Math.floor(x / 8) * 100_000 + Math.floor(y / 8)
-  for (const e of graph.edges) if (e.src.bikeOk) for (let s = 0; s <= e.line.length; s += 6) { const { p } = e.line.place(s); for (let i = -wide; i <= wide; i++) for (let j = -wide; j <= wide; j++) seen.add(square(p[0] + i * 8, p[1] + j * 8)) }
-  // Beds of low planting, and grass that stands up close to the rider.
-  const bushes: Item[] = [], grass = new Map<string, Item[]>(), tint = new THREE.Color()
-  for (const a of streets.areas) {
-    if (a.kind === 'scrub' || a.kind === 'shrubs' || a.kind === 'garden') spread(a, a.kind === 'garden' ? 0.07 : 0.16, 2, (p, c) => { if (!stand.open(p, 0.8)) return; const b = put(p, c() * 6.283, 0.1), s = 0.35 + c() * 0.5; b.m.scale(new THREE.Vector3(s * 1.3, s, s * 1.3)); b.c = tint.setHSL(a.kind === 'garden' && c() < 0.3 ? 0.9 + c() * 0.25 : 0.2 + c() * 0.1, 0.32, 0.36 + c() * 0.12).clone(); bushes.push(b) })
-    const { tuft } = lookOf(a)
-    if (!tuft || a.kind === 'pitch') continue
-    const [colour, high, many] = tuft, inner = streets.areas.filter((o) => o !== a && Math.abs(area(o.ring)) < Math.abs(area(a.ring)) && inside(o.ring[0], a.ring))
-    spread(a, many * thin, 3, (p, c) => {
-      if (!stand.open(p, 0.3) || inner.some((o) => inside(p, o.ring))) return
-      const t = put(p, c() * 6.283, 0.01), s = high * (0.7 + c() * 0.6), v = 0.85 + c() * 0.3
-      t.m.scale(new THREE.Vector3(0.3 + s * 0.4, s, 0.3 + s * 0.4)); t.c = new THREE.Color(v, v, v * 0.95)
-      const l = grass.get(colour); if (l) l.push(t); else grass.set(colour, [t])
-    }, (p) => seen.has(square(p[0], p[1])))
-  }
-  pool(bushes, [{ geometry: merge([ball(1, 0, 0.7, 0, '#ffffff', 1, 0.9, 1, 1), ball(0.7, 0.6, 0.5, 0.4, '#dddddd', 1, 1, 1, 1), ball(0.65, -0.5, 0.55, -0.5, '#eeeeee', 1, 1, 1, 1)]), material: solid, tinted: true }], { reach: 200 })
-  const blades = new THREE.MeshLambertNodeMaterial({ vertexColors: true, side: THREE.DoubleSide })
-  for (const [colour, list] of grass) pool(list, [{ geometry: blade(colour), material: blades, tinted: true }], { reach: 55, shadow: false, most: 9000 })
 }
-/** Even chance over an area. The seed is its outline, so the same map gives the same picture. */
-function spread(a: Area, many: number, salt: number, visit: (p: Vec, chance: () => number) => void, worth: (p: Vec) => boolean = () => true) {
-  const c = rng(hash(`${salt}${a.kind}${a.ring[0]}`)), xs = a.ring.map((p) => p[0]), ys = a.ring.map((p) => p[1]), x = Math.min(...xs), y = Math.min(...ys), w = Math.max(...xs) - x, h = Math.max(...ys) - y
-  for (let i = 0; i < w * h * many; i++) { const p: Vec = [x + c() * w, y + c() * h]; if (worth(p) && inside(p, a.ring)) visit(p, c) }
+/** Even chance over the part of an area inside a box. The seed is its outline and the box, so the same map gives the same picture. */
+function* spread(a: Area, [x0, y0, x1, y1]: Box, many: number, salt: number, visit: (p: Vec, chance: () => number) => void): Generator<void, void> {
+  const c = rng(hash(`${salt}${a.kind}${a.ring[0]}${x0},${y0}`)), w = x1 - x0, h = y1 - y0
+  for (let i = 0; i < w * h * many; i++) { const p: Vec = [x0 + c() * w, y0 + c() * h]; if (inside(p, a.ring)) visit(p, c); if (i % 40 === 39) yield }
+}
+const CELL = 24, GRASS = 55, DENSE = 1.4
+/** Grass that stands up close to the rider. It grows in small squares just ahead and goes again behind: a whole park of it would fill the memory and never be seen. */
+export class Meadow {
+  private city: City
+  private stand: Standing
+  private pools: Pools
+  private areas = new Grid<{ a: Area; i: number }>(64)
+  private kinds = new Map<string, Pool>()
+  private there = new Set<string>()
+  private job: { key: string; work: Generator<void, void> } | null = null
+  constructor(city: City, pool: AddPool, pools: Pools, stand: Standing) {
+    this.city = city; this.stand = stand; this.pools = pools
+    const blades = new THREE.MeshLambertNodeMaterial({ vertexColors: true, side: THREE.DoubleSide })
+    city.streets.areas.forEach((a, i) => {
+      this.areas.add({ a, i }, ...boxOf(a.ring))
+      const colour = lookOf(a).tuft?.[0]
+      if (colour && a.kind !== 'pitch' && !this.kinds.has(colour)) this.kinds.set(colour, pool([{ geometry: blade(colour), material: blades, tinted: true }], { reach: GRASS, shadow: false, most: 9000 }))
+    })
+  }
+  /** Grows what is near for at most some milliseconds, nearest first. True when all of it is there. */
+  grow([x, y]: Vec, reach: number, ms: number): boolean {
+    const end = performance.now() + ms, far = GRASS * reach + 6, off = (i: number, j: number) => Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - y, 0, y - (j + 1) * CELL))
+    for (const key of this.there) { const [i, j] = key.split(',').map(Number); if (off(i, j) > far + CELL) { this.there.delete(key); this.pools.drop(`grass${key}`) } }
+    for (;;) {
+      if (!this.job) {
+        let best: string | null = null, d = far
+        for (let i = Math.floor((x - far) / CELL); i <= (x + far) / CELL; i++) for (let j = Math.floor((y - far) / CELL); j <= (y + far) / CELL; j++) { const o = off(i, j), key = `${i},${j}`; if (o < d && !this.there.has(key)) { d = o; best = key } }
+        if (!best) return true
+        this.job = { key: best, work: this.sow(best) }
+      }
+      for (;;) { if (performance.now() >= end) return false; if (this.job.work.next().done) break }
+      this.there.add(this.job.key); this.job = null
+    }
+  }
+  private *sow(key: string): Generator<void, void> {
+    const [i, j] = key.split(',').map(Number), x0 = i * CELL, y0 = j * CELL, { graph, ground } = this.city
+    const areas = [...this.areas.near(x0, y0, x0 + CELL, y0 + CELL)].sort((a, b) => b.i - a.i).map(({ a }) => a), ways = [...graph.near(x0 - 20, y0 - 20, x0 + CELL + 20, y0 + CELL + 20)].filter((e) => e.src.bikeOk), out = new Map<string, Item[]>()
+    if (!ways.length || !areas.some((a) => a.kind !== 'pitch' && lookOf(a).tuft)) return
+    const c = rng(hash(`grass${key}`))
+    for (let n = 0; n < CELL * CELL * DENSE; n++) {
+      if (n % 25 === 24) yield
+      const p: Vec = [x0 + c() * CELL, y0 + c() * CELL], pick = c(), turn = c() * 6.283, size = c(), light = c(), a = areas.find((o) => inside(p, o.ring)), tuft = a && a.kind !== 'pitch' ? lookOf(a).tuft : undefined // the areas lie largest first, so the last one that holds a place is the one on top
+      if (!tuft || pick > tuft[2] / DENSE || !ways.some((e) => e.line.nearest(p).d < 20) || !this.stand.open(p, 0.3)) continue
+      const s = tuft[1] * (0.7 + size * 0.6), v = 0.85 + light * 0.3, l = out.get(tuft[0]) ?? []
+      l.push({ p, m: pose(p[0], ground.height(p[0], p[1]) - 0.01, p[1], turn).clone().scale(new THREE.Vector3(0.3 + s * 0.4, s, 0.3 + s * 0.4)), c: new THREE.Color(v, v, v * 0.95) }); out.set(tuft[0], l)
+    }
+    for (const [colour, items] of out) this.pools.put(this.kinds.get(colour)!, `grass${key}`, items)
+  }
 }
 /** A handful of blades, one metre high and wide before it is scaled. */
 function blade(colour: string) {
@@ -102,7 +162,7 @@ function blade(colour: string) {
   return out
 }
 /** Fences of wire on posts, low walls and hedges, following the ground. */
-function barriers(city: City, group: THREE.Group) {
+function* barriers(city: City, list: Barrier[], material: THREE.Material, mesh: THREE.Material): Generator<void, THREE.Mesh[]> {
   const up = (p: Vec) => city.ground.height(p[0], p[1]), solid: THREE.BufferGeometry[] = [], wire = { pos: [] as number[], uv: [] as number[], nor: [] as number[] }
   const strip = (l: Line, side: number, low: number, high: number, colour: string) => { // a standing or, with two sides, a lying band
     const pts = l.offset(side, 0, l.length, 2), pos: number[] = []
@@ -114,8 +174,8 @@ function barriers(city: City, group: THREE.Group) {
     for (let i = 1; i < Math.min(a.length, b.length); i++) { const z0 = up(c[i - 1]) + high, z1 = up(c[i]) + high; for (const [p, z] of [[a[i - 1], z0], [b[i - 1], z0], [b[i], z1], [a[i - 1], z0], [b[i], z1], [a[i], z1]] as [Vec, number][]) pos.push(p[0], z, -p[1]) }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); solid.push(paint(g, colour))
   }
-  for (const b of city.streets.barriers) {
-    const l = new Line(b.pts)
+  for (const b of list) {
+    const l = new Line(b.pts); yield
     if (b.kind === 'cliff' || l.length < 0.6) continue
     if (b.kind === 'fence') {
       const n = Math.max(1, Math.round(l.length / 2.6)), tall = b.high > 2
@@ -127,11 +187,18 @@ function barriers(city: City, group: THREE.Group) {
       for (const side of [half, -half]) strip(l, side, -0.5, b.high, colour); lid(l, half, b.high, b.kind === 'hedge' ? '#5f7d44' : '#c0b9aa')
     }
   }
-  if (solid.length) { const m = new THREE.Mesh(merge(solid), new THREE.MeshLambertNodeMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.castShadow = true; m.receiveShadow = true; group.add(m) }
-  if (!wire.pos.length) return
+  const out: THREE.Mesh[] = []
+  if (solid.length) { const m = new THREE.Mesh(merge(solid), material); m.castShadow = true; m.receiveShadow = true; out.push(m) }
+  if (wire.pos.length) {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(wire.pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(wire.uv, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(wire.nor, 3))
+    out.push(new THREE.Mesh(g, mesh))
+  }
+  return out
+}
+/** Chain link, seen through. */
+function wire() {
   const c = document.createElement('canvas'); c.width = c.height = 64
   const x = c.getContext('2d')!; x.strokeStyle = 'rgba(78,94,84,.85)'; x.lineWidth = 3; for (const s of [-64, 0, 64]) for (const t of [0, 32]) { x.beginPath(); x.moveTo(s + t, 0); x.lineTo(s + t + 64, 64); x.moveTo(s + t + 64, 0); x.lineTo(s + t, 64); x.stroke() }
   const map = new THREE.CanvasTexture(c); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(3, 3); map.colorSpace = THREE.SRGBColorSpace
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(wire.pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(wire.uv, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(wire.nor, 3))
-  group.add(new THREE.Mesh(g, new THREE.MeshLambertNodeMaterial({ map, transparent: true, side: THREE.DoubleSide, depthWrite: false })))
+  return new THREE.MeshLambertNodeMaterial({ map, transparent: true, side: THREE.DoubleSide, depthWrite: false })
 }

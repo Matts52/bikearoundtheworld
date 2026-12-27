@@ -1,5 +1,5 @@
 import type { PackCity, PackInfo, PackStreets } from './pack.ts'
-import { PACK_VERSION } from './pack.ts'
+import { PACK_VERSION, unpackHeights } from './pack.ts'
 import { cityOf, type CitySettings } from './cities.ts'
 import { type Deck, Ground } from './ground.ts'
 import { LaneGraph } from './graph.ts'
@@ -9,7 +9,7 @@ export interface City { settings: CitySettings; info: PackInfo; streets: PackStr
 export function openCity(info: PackInfo, streets: PackStreets, data: PackCity, ground: ArrayBuffer, far: ArrayBuffer): City {
   if (info.version !== PACK_VERSION) throw new Error(`This city pack is version ${info.version}; the game needs ${PACK_VERSION}. Rebuild it.`)
   const settings = cityOf(info.id), graph = new LaneGraph(streets, data, settings)
-  return { settings, info, streets, data, ground: new Ground(new Int16Array(ground), info.ground, info.base, decksOf(graph, data.decks ?? {})), far: new Int16Array(far), graph }
+  return { settings, info, streets, data, ground: new Ground(unpackHeights(new Int16Array(ground), info.ground.nx), info.ground, info.base, decksOf(graph, data.decks ?? {})), far: new Int16Array(far), graph }
 }
 /** How wide each bridge is. Widths are INFERRED like those of streets; bridges side by side share the space between them, so no gap opens over the water. */
 function decksOf(graph: LaneGraph, heights: Record<number, number[]>): Deck[] {

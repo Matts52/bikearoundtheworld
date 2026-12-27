@@ -6,14 +6,15 @@ import { area, clamp, inside } from '../geo/polyline.ts'
 import { rng } from '../geo/random.ts'
 import type { City } from '../world/city.ts'
 import { facing, groundFloor, muralWall, outline, roofOf, type Wall, wallKey } from '../world/fronts.ts'
+import type { PackTile } from '../world/pack.ts'
 import { air, mirrored, noise } from './air.ts'
 import { paintMural } from './mural.ts'
 
-const CHUNK = 220, STOREY = 3.2
+const STOREY = 3.2
 const PAINTS = ['#ece0c4', '#dfe5dd', '#bfd3d8', '#ecc9a4', '#dcae92', '#aec3a4', '#ebdb9f', '#cf9c93', '#97b2c8', '#f4eee1', '#dcd4c0', '#b39f8b', '#bccaad', '#e6bfbb', '#8aa79a', '#d8c18f', '#7f93ad', '#c97f6a']
 const PLAIN = ['#c0b6a5', '#aca9a3', '#cbc3b2', '#a8a095', '#b9a894', '#b98d76', '#9aa3a6']
 /** house and stucco are fronts of homes, block of larger buildings, side and bulk are walls no street looks at. */
-type Style = 'house' | 'stucco' | 'block' | 'shop' | 'garage' | 'side' | 'bulk' | 'plain'
+export type Style = 'house' | 'stucco' | 'block' | 'shop' | 'garage' | 'side' | 'bulk' | 'plain'
 const STYLES: Style[] = ['house', 'stucco', 'block', 'shop', 'garage', 'side', 'bulk', 'plain']
 
 class Mesher {
@@ -49,58 +50,56 @@ class Mesher {
   }
 }
 
-/** `fronts` are walls with a named shop, which always get a shop front. `skip` are buildings drawn elsewhere, as landmarks. */
-export function buildings(city: City, anisotropy: number, fronts: Set<string>, skip: Set<number>): THREE.Group {
-  const group = new THREE.Group(), chunks = new Map<string, Record<Style, Mesher>>(), looks = materials(anisotropy), white = new THREE.Color('#ffffff')
+/** The buildings of one tile, a few at a time: the caller decides how long to go on before drawing the next frame. Walls with a named shop always get a shop front. `skip` are buildings drawn elsewhere, as landmarks. */
+export function* raise(city: City, tile: PackTile, looks: Record<Style, THREE.Material>, anisotropy: number, skip: Set<number>): Generator<void, THREE.Mesh[]> {
+  const out: THREE.Mesh[] = [], fronts = new Set((tile.signs ?? []).map((s) => s.wall)), m = Object.fromEntries(STYLES.map((s) => [s, new Mesher()])) as Record<Style, Mesher>, white = new THREE.Color('#ffffff')
   const tint = new THREE.Color(), trim = new THREE.Color(), roof = new THREE.Color(), dull = new THREE.Color(), dark = new THREE.Color('#5c5b5c'), tar = new THREE.Color()
-  const painted = muralWall(city)
-  city.data.buildings.forEach((b, id) => {
-    const chance = rng(id * 2654435761), ring = outline(b.ring)
-    if (skip.has(id)) return
-    const { low, top } = roofOf(city.ground, ring, b.h), base = low - 1, key = `${Math.floor(ring[0][0] / CHUNK)},${Math.floor(ring[0][1] / CHUNK)}`
-    let m = chunks.get(key)
-    if (!m) chunks.set(key, (m = Object.fromEntries(STYLES.map((s) => [s, new Mesher()])) as Record<Style, Mesher>))
+  const painted = muralWall(city, tile.buildings)
+  for (const b of tile.buildings) {
+    if (skip.has(b.id)) continue
+    const id = b.id, chance = rng(id * 2654435761), ring = outline(b.ring)
+    const { low, top } = roofOf(city.ground, ring, b.h), base = low - 1
     for (const s of STYLES) m[s].seed = id % 977
     const size = Math.abs(area(ring)), big = size > 700 || b.h > 17, front: Style = big ? 'block' : id % 5 < 3 ? 'house' : 'stucco'
     tint.set(big ? PLAIN[Math.floor(chance() * PLAIN.length)] : PAINTS[Math.floor(chance() * PAINTS.length)]).offsetHSL((chance() - 0.5) * 0.03, 0, (chance() - 0.5) * 0.06)
     trim.copy(tint).lerp(white, 0.62); dull.copy(tint).lerp(new THREE.Color('#d8d2c6'), 0.35).multiplyScalar(0.94); roof.set(['#96938e', '#858382', '#aaa499', '#77757a', '#b4b0a8'][Math.floor(chance() * 5)]); tar.copy(roof).multiplyScalar(0.8)
     m.plain.flat(ring, b.holes ?? [], top, roof)
-    for (const hole of b.holes ?? []) { const h = area(hole) > 0 ? hole.slice().reverse() : hole; h.forEach((p, i) => m!.plain.quad(p, h[(i + 1) % h.length], base, top, dull, 1, 1)) }
+    for (const hole of b.holes ?? []) { const h = area(hole) > 0 ? hole.slice().reverse() : hole; h.forEach((p, i) => m.plain.quad(p, h[(i + 1) % h.length], base, top, dull, 1, 1)) }
     let street = -1
     ring.forEach((a, i) => {
       const c = ring[(i + 1) % ring.length], L = Math.hypot(c[0] - a[0], c[1] - a[1])
       if (L < 0.05) return
-      const mid: Vec = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], out = Math.atan2(c[1] - a[1], c[0] - a[0]) - Math.PI / 2, faces = L > 0.9 && b.h > 3.4 ? facing(city, mid, out) : null
+      const mid: Vec = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], out = Math.atan2(c[1] - a[1], c[0] - a[0]) - Math.PI / 2, faces = L > 0.9 && b.h > 3.4 ? facing(city.graph, mid, out) : null
       if (!faces) {
         // Party walls and backs: boards or panels, with a window here and there.
         const wall = top - base
-        if (L > 2.2 && wall > 3.4) m![big ? 'bulk' : 'side'].quad(a, c, base, top, dull, Math.max(1, Math.round(L / (big ? 4.2 : 3.4))), Math.max(1, Math.round(wall / STOREY))); else m!.plain.quad(a, c, base, top, dull, 1, 1)
-        if (L > 2.2) cap(m!.plain, a, c, L, top, 0.1, 0.22, trim)
+        if (L > 2.2 && wall > 3.4) m[big ? 'bulk' : 'side'].quad(a, c, base, top, dull, Math.max(1, Math.round(L / (big ? 4.2 : 3.4))), Math.max(1, Math.round(wall / STOREY))); else m.plain.quad(a, c, base, top, dull, 1, 1)
+        if (L > 2.2) cap(m.plain, a, c, L, top, 0.1, 0.22, trim)
         return
       }
       if (street < 0 || L > Math.hypot(ring[(street + 1) % ring.length][0] - ring[street][0], ring[(street + 1) % ring.length][1] - ring[street][1])) street = i
       const { foot: z0, floor } = groundFloor(city.ground, a, c, top), named = fronts.has(wallKey(id, i))
       const shops = named || (['primary', 'secondary', 'tertiary'].includes(faces) && (big || (id * 7) % 10 < 6)), bays = Math.max(1, Math.round(L / (shops ? 3.6 : 3)))
-      if (L < 1.4) m!.plain.quad(a, c, z0 - 0.6, floor, tint, 1, 1); else m![shops ? 'shop' : 'garage'].quad(a, c, z0 - 0.6, floor, tint, bays, 1)
+      if (L < 1.4) m.plain.quad(a, c, z0 - 0.6, floor, tint, 1, 1); else m[shops ? 'shop' : 'garage'].quad(a, c, z0 - 0.6, floor, tint, bays, 1)
       const upper = top - floor, storeys = Math.max(1, Math.round(upper / STOREY))
-      if (upper > 0.4) { if (upper < 1.8 || L < 0.75) m!.plain.quad(a, c, floor, top, tint, 1, 1); else m![front].quad(a, c, floor, top, tint, big ? Math.max(1, Math.round(L / 3)) : bays, storeys) }
+      if (upper > 0.4) { if (upper < 1.8 || L < 0.75) m.plain.quad(a, c, floor, top, tint, 1, 1); else m[front].quad(a, c, floor, top, tint, big ? Math.max(1, Math.round(L / 3)) : bays, storeys) }
       const ux = (c[0] - a[0]) / L, uy = (c[1] - a[1]) / L, nx = uy, ny = -ux, at = (s: number, o: number): Vec => [a[0] + ux * s + nx * o, a[1] + uy * s + ny * o]
       const bump = (s0: number, s1: number, d: number, lo: number, hi: number, slant: number, col: THREE.Color, style: Style) => {
         const q = [at(s0, 0), at(s0 + slant, d), at(s1 - slant, d), at(s1, 0)], n = Math.max(1, Math.round((hi - lo) / STOREY)), lit = style !== 'plain'
-        for (const k of [0, 1, 2]) m![style].quad(q[k], q[k + 1], lo, hi, col, 1, lit ? n : 1)
-        m!.plain.flat(q, [], hi, trim); m!.plain.flat(q, [], lo, dull, -1)
+        for (const k of [0, 1, 2]) m[style].quad(q[k], q[k + 1], lo, hi, col, 1, lit ? n : 1)
+        m.plain.flat(q, [], hi, trim); m.plain.flat(q, [], lo, dull, -1)
       }
       // Cornice in two steps, and a band above the ground floor.
-      if (L > 1.6) { if (big) cap(m!.plain, a, c, L, top, 0.18, 0.4, trim); else { bump(0, L, 0.34, top - 0.2, top + 0.16, 0, trim, 'plain'); bump(0, L, 0.17, top - 0.62, top - 0.2, 0, trim, 'plain') } if (upper > 2.4) bump(0, L, 0.1, floor - 0.12, floor + 0.12, 0, trim, 'plain') }
+      if (L > 1.6) { if (big) cap(m.plain, a, c, L, top, 0.18, 0.4, trim); else { bump(0, L, 0.34, top - 0.2, top + 0.16, 0, trim, 'plain'); bump(0, L, 0.17, top - 0.62, top - 0.2, 0, trim, 'plain') } if (upper > 2.4) bump(0, L, 0.1, floor - 0.12, floor + 0.12, 0, trim, 'plain') }
       // Awnings over some shops, never over a name that is on record.
-      if (shops && !named && L > 3 && chance() < 0.55) { const cloth = new THREE.Color(['#8c3b36', '#2f5d50', '#33506e', '#c08a3a', '#5b4a63'][Math.floor(chance() * 5)]), s0 = L * 0.08, s1 = Math.min(L * 0.92, s0 + 9), z = floor - 0.3, p = (s: number, o: number, up: number): [number, number, number] => { const q = at(s, o); return [q[0], up, q[1]] }; m!.plain.face([p(s0, 1.1, z - 0.7), p(s1, 1.1, z - 0.7), p(s1, 0.02, z), p(s0, 0.02, z)], cloth); m!.plain.face([p(s0, 1.1, z - 0.95), p(s1, 1.1, z - 0.95), p(s1, 1.1, z - 0.7), p(s0, 1.1, z - 0.7)], cloth) }
+      if (shops && !named && L > 3 && chance() < 0.55) { const cloth = new THREE.Color(['#8c3b36', '#2f5d50', '#33506e', '#c08a3a', '#5b4a63'][Math.floor(chance() * 5)]), s0 = L * 0.08, s1 = Math.min(L * 0.92, s0 + 9), z = floor - 0.3, p = (s: number, o: number, up: number): [number, number, number] => { const q = at(s, o); return [q[0], up, q[1]] }; m.plain.face([p(s0, 1.1, z - 0.7), p(s1, 1.1, z - 0.7), p(s1, 0.02, z), p(s0, 0.02, z)], cloth); m.plain.face([p(s0, 1.1, z - 0.95), p(s1, 1.1, z - 0.95), p(s1, 1.1, z - 0.7), p(s0, 1.1, z - 0.7)], cloth) }
       // Bay windows. Many outlines already have the real ones; add them only where the outline is a plain box.
       if (!big && ring.length < 9 && upper > 2.6 && L > 4.6 && L < 26 && chance() < 0.8) for (let k = 0, n = Math.max(1, Math.floor(L / 7.5)); k < n; k++) { const centre = (L * (k + 0.5)) / n + (n === 1 && L < 9 ? (chance() < 0.5 ? -1 : 1) * clamp(L / 2 - 2, 0, 1) : 0); bump(centre - 1.5, centre + 1.5, 0.75, floor + 0.1, top - 0.68, 0.55, tint, front) }
     })
     // A pitched roof on some small four-sided houses, its gable to the street.
     if (!big && ring.length === 4 && street >= 0 && chance() < 0.45) {
       const q = [0, 1, 2, 3].map((k) => ring[(street + k) % 4]), wide = Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]), up = top + Math.min(2.4, wide * 0.32), f: Vec = [(q[0][0] + q[1][0]) / 2, (q[0][1] + q[1][1]) / 2], r: Vec = [(q[2][0] + q[3][0]) / 2, (q[2][1] + q[3][1]) / 2], c = (p: Vec, z: number): [number, number, number] => [p[0], z, p[1]], slate = tar.clone().lerp(new THREE.Color('#6d5a50'), 0.5)
-      if (wide > 4 && wide < 13) { m.plain.face([c(q[0], top + 0.1), c(q[1], top + 0.1), c(f, up)], tint); m.plain.face([c(q[2], top), c(q[3], top), c(r, up)], dull); m.plain.face([c(q[1], top), c(q[2], top), c(r, up), c(f, up)], slate); m.plain.face([c(q[3], top), c(q[0], top), c(f, up), c(r, up)], slate); return }
+      if (wide > 4 && wide < 13) { m.plain.face([c(q[0], top + 0.1), c(q[1], top + 0.1), c(f, up)], tint); m.plain.face([c(q[2], top), c(q[3], top), c(r, up)], dull); m.plain.face([c(q[1], top), c(q[2], top), c(r, up), c(f, up)], slate); m.plain.face([c(q[3], top), c(q[0], top), c(f, up), c(r, up)], slate); yield; continue }
     }
     // Things that stand on flat roofs: stair heads, vents, skylights, machines.
     if (size > 45) {
@@ -112,14 +111,15 @@ export function buildings(city: City, anisotropy: number, fronts: Set<string>, s
         m.plain.block(p, turn, l, w, top, top + (stairs ? 2.3 : 0.35 + chance() * (big ? 1.3 : 0.6)), stairs ? dull : n % 2 ? dark : trim, roof); n++
       }
     }
-  })
-  for (const set of chunks.values()) for (const [style, mesher] of Object.entries(set)) if (mesher.pos.length) {
+    yield
+  }
+  for (const [style, mesher] of Object.entries(m)) if (mesher.pos.length) {
     const mesh = new THREE.Mesh(mesher.geometry(), looks[style as Style])
     mesh.castShadow = mesh.receiveShadow = true; mesh.matrixAutoUpdate = false
-    group.add(mesh)
+    out.push(mesh); yield
   }
-  if (painted) group.add(muralMesh(city, painted, anisotropy))
-  return group
+  if (painted) out.push(muralMesh(city, painted, anisotropy))
+  return out
 }
 /** A thin coping along the top of a wall. */
 function cap(m: Mesher, a: Vec, c: Vec, L: number, top: number, out: number, tall: number, colour: THREE.Color) {
@@ -133,11 +133,11 @@ function muralMesh(city: City, { a, b, top }: Wall, anisotropy: number) {
   const c = document.createElement('canvas'), k = 4096 / L; c.width = 4096; c.height = Math.round(tall * k)
   paintMural(c.getContext('2d')!, L, tall, k)
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = anisotropy
-  const mesh = new THREE.Mesh(m.geometry(), new THREE.MeshLambertNodeMaterial({ map })); mesh.receiveShadow = true
+  const own = new THREE.MeshLambertNodeMaterial({ map }), mesh = new THREE.Mesh(m.geometry(), own); mesh.receiveShadow = true; mesh.userData.own = own // goes with its tile
   return mesh
 }
 
-function materials(anisotropy: number): Record<Style, THREE.Material> {
+export function materials(anisotropy: number): Record<Style, THREE.Material> {
   const N = 256
   type G = CanvasRenderingContext2D
   /** Draws a wall twice: its colours, and where it is glass (red) and where a window with its frame is (green). `share` is how many windows are really there. */

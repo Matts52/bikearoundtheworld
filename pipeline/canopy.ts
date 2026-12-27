@@ -2,6 +2,7 @@
 // The survey is a tree of files, coarse to fine. We read down to about 1 m between points and keep only heights, so the pinned file is small.
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { projection } from '../src/geo/coords.ts'
+import { ORIGIN } from './pilot-area.ts'
 
 export const SURVEY = 'https://usgs-lidar-public.s3.amazonaws.com/CA_SanFrancisco_1_B23'
 const DEPTH = 7, EARTH = 20037508.342789244, NONE = -32768
@@ -13,7 +14,7 @@ export interface Canopy { x: number; y: number; nx: number; ny: number; z: Int16
 /** Boxes are longitude and latitude: west, south, east, north. */
 export async function surveyCanopy(area: Area, boxes: Box[], get: (url: string) => Promise<Buffer>): Promise<Buffer> {
   const { createLazPerf } = await import('laz-perf'), laz = await createLazPerf()
-  const { toLocal } = projection({ lon: (area.west + area.east) / 2, lat: (area.south + area.north) / 2 })
+  const { toLocal } = projection(ORIGIN)
   const east = (lon: number) => (lon * EARTH) / 180, north = (lat: number) => (Math.log(Math.tan(((90 + lat) * Math.PI) / 360)) / Math.PI) * EARTH
   const flat = boxes.map(([w, s, e, n]) => [east(w), north(s), east(e), north(n)]), local = boxes.map(([w, s, e, n]) => [...toLocal(w, s), ...toLocal(e, n)])
   const info = JSON.parse((await get(`${SURVEY}/ept.json`)).toString()), [X, Y] = info.bounds, size = info.bounds[3] - X
@@ -28,7 +29,7 @@ export async function surveyCanopy(area: Area, boxes: Box[], get: (url: string) 
   const [w, s] = toLocal(area.west, area.south), [e, n] = toLocal(area.east, area.north), x0 = Math.floor(w - 200), y0 = Math.floor(s - 200), nx = Math.ceil(e + 200) - x0, ny = Math.ceil(n + 200) - y0
   const z = new Int16Array(nx * ny).fill(NONE), wanted = new Uint8Array(nx * ny)
   for (const [a, b, c, d] of local) for (let j = Math.max(0, Math.floor(b - y0)); j < Math.min(ny, d - y0); j++) for (let i = Math.max(0, Math.floor(a - x0)); i < Math.min(nx, c - x0); i++) wanted[j * nx + i] = 1
-  let first = Infinity, last = 0, next = 0
+  let first = Infinity, last = 0
   const read = (file: Buffer) => {
     const stride = file.readUInt16LE(105), scale = [131, 139, 147].map((o) => file.readDoubleLE(o)), from = [155, 163, 171].map((o) => file.readDoubleLE(o)), modern = (file[104] & 63) >= 6
     const at = laz._malloc(file.length), one = laz._malloc(stride), zip = new laz.LASZip()
@@ -47,11 +48,16 @@ export async function surveyCanopy(area: Area, boxes: Box[], get: (url: string) 
     }
     zip.delete(); laz._free(at); laz._free(one)
   }
-  // Fetch first and decode after: decoding in between holds up the other downloads until they fail.
-  const bodies: Buffer[] = []
+  // A batch is fetched first and decoded after: decoding in between holds up the other downloads until they fail. Batches keep memory small.
+  const BATCH = 240
   console.log(`     ${files.length} survey files to fetch, about ${Math.round(files.length * 0.4)} MB`)
-  await Promise.all(Array.from({ length: 12 }, async () => { while (next < files.length) { const i = next++; bodies[i] = await get(`${SURVEY}/ept-data/${files[i]}.laz`) } }))
-  for (const body of bodies) read(body)
+  for (let from = 0; from < files.length; from += BATCH) {
+    const batch = files.slice(from, from + BATCH), bodies: Buffer[] = []
+    let next = 0
+    await Promise.all(Array.from({ length: 12 }, async () => { while (next < batch.length) { const i = next++; bodies[i] = await get(`${SURVEY}/ept-data/${batch[i]}.laz`) } }))
+    for (const body of bodies) read(body)
+    console.log(`     ${Math.min(files.length, from + BATCH)} of ${files.length}`)
+  }
   if (!last) throw new Error('the survey has no points here')
   const day = (t: number) => new Date((t + 1e9 + 315964800 - 18) * 1000).toISOString().slice(0, 10) // GPS time, less a thousand million seconds
   return gzipSync(Buffer.concat([Buffer.from(`${JSON.stringify({ x: x0, y: y0, nx, ny, observed: [day(first), day(last)] })}\n`), Buffer.from(z.buffer)]))

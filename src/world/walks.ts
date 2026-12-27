@@ -19,43 +19,64 @@ const crossingKey = (edge: number, end: Dir) => `${edge}:${end}`
 /** Middle and half depth of a crosswalk, back from the junction. Where nothing is painted, people cross just past the corner. */
 const crosswalk = (j: Junction) => (j.marked ? { back: 2.35, half: 1.45 } : { back: 0.5, half: 0.7 })
 
+/** One stretch both ways, each with the place it starts from. */
+const ways = (kind: Way['kind'], pts: Vec[], a: string, b: string, room: number, cross: Crossing | null, edge: Edge): [string, Way][] => [
+  [a, { key: `${kind[0]}${a}>${b}`, kind, line: new Line(pts), to: b, room, cross, edge }], [b, { key: `${kind[0]}${b}>${a}`, kind, line: new Line([...pts].reverse()), to: a, room, cross, edge }],
+]
+
+/** Sidewalks and corners are worked out when first asked for: a whole city of them takes seconds. What comes back never depends on what was asked for before. */
 export class Walks {
   readonly crossings = new Map<string, Crossing>()
-  /** Sidewalks along blocks, each once, for choosing where people start. */
-  readonly blocks = new Map<number, Way[]>()
-  private from = new Map<string, Way[]>()
+  private blocks = new Map<number, Way[]>()
+  /** Corners and crosswalks of a junction, by where they start. */
+  private corners = new Map<number, Map<string, Way[]>>()
   private grid = new Grid<Crossing>(30)
   private graph: LaneGraph
   constructor(graph: LaneGraph) {
     this.graph = graph
-    // Along each block, both sides.
-    for (const e of graph.edges) {
-      if (e.src.kind !== 'street' || e.inner || e.src.cls === 'service') continue
-      const s0 = this.reach(e, -1), s1 = e.line.length - this.reach(e, 1)
-      if (s1 - s0 < 4) continue
-      for (const side of [1, -1] as const) {
-        const pts = e.line.offset(side * this.out(e, side), s0, s1, 12)
-        if (this.onRoad(pts) || this.median(e, side)) continue
-        this.add('walk', pts, `${e.id}:-1:${side}`, `${e.id}:1:${side}`, this.room(e, side), null, e)
-      }
-    }
-    for (const j of graph.junctions) {
-      // Streets in order round the junction. Each one's left corner is the next one's right corner.
-      const ends = j.approaches.filter((a) => graph.edges[a.edge].src.kind === 'street').map((a) => ({ a, e: graph.edges[a.edge], p: this.corner(a, 1), q: this.corner(a, -1), round: this.round(j, a) })).sort((x, y) => x.round - y.round || x.a.edge - y.a.edge)
-      if (ends.length > 1) ends.forEach((x, i) => {
-        const y = ends[(i + 1) % ends.length]
-        if (dist(x.p, y.q) > 45 || this.onRoad(new Line([x.p, y.q]).offset(0, 0, undefined, 2))) return
-        this.add('corner', [x.p, y.q], this.node(x.a, 1), this.node(y.a, -1), Math.min(this.room(x.e, 1), 1), null, x.e)
-      })
-      if (j.approaches.length > 2) for (const x of ends) {
-        const line = new Line([x.p, x.q]), key = crossingKey(x.a.edge, x.a.dir)
-        const cross: Crossing = { key, edge: x.e, junction: j, group: x.a.group, signal: x.a.control === 'signal' && j.groups > 1, ...crosswalk(j), line }
-        this.crossings.set(key, cross); this.grid.add(cross, Math.min(x.p[0], x.q[0]), Math.min(x.p[1], x.q[1]), Math.max(x.p[0], x.q[0]), Math.max(x.p[1], x.q[1]))
-        this.add('cross', [x.p, x.q], this.node(x.a, 1), this.node(x.a, -1), cross.half - 0.3, cross, x.e)
-      }
+    for (const j of graph.junctions) if (j.approaches.length > 2) for (const a of j.approaches) {
+      const e = graph.edges[a.edge]
+      if (e.src.kind !== 'street') continue
+      const p = this.corner(a, 1), q = this.corner(a, -1), key = crossingKey(a.edge, a.dir)
+      const cross: Crossing = { key, edge: e, junction: j, group: a.group, signal: a.control === 'signal' && j.groups > 1, ...crosswalk(j), line: new Line([p, q]) }
+      this.crossings.set(key, cross); this.grid.add(cross, Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1]))
     }
   }
-  leaving(node: string) { return this.from.get(node) ?? [] }
+  /** Sidewalks along a block, both sides and both ways, for choosing where people start. */
+  along(edge: number): Way[] {
+    let out = this.blocks.get(edge)
+    if (out) return out
+    this.blocks.set(edge, (out = []))
+    const e = this.graph.edges[edge]
+    if (e.src.kind !== 'street' || e.inner || e.src.cls === 'service') return out
+    const s0 = this.reach(e, -1), s1 = e.line.length - this.reach(e, 1)
+    if (s1 - s0 < 4) return out
+    for (const side of [1, -1] as const) {
+      const pts = e.line.offset(side * this.out(e, side), s0, s1, 12)
+      if (!this.onRoad(pts) && !this.median(e, side)) out.push(...ways('walk', pts, `${e.id}:-1:${side}`, `${e.id}:1:${side}`, this.room(e, side), null, e).map(([, way]) => way))
+    }
+    return out
+  }
+  /** Where one can go on foot from the end of a sidewalk. */
+  leaving(node: string): Way[] {
+    const [edge, end, side] = node.split(':').map(Number), ap = this.graph.approachOf(edge, end as Dir), start = `w${node}>`
+    return [...this.along(edge).filter((w) => w.key.startsWith(start) && w.to === `${edge}:${-end}:${side}`), ...(ap ? this.around(this.graph.junctions[ap.junction]).get(node) ?? [] : [])]
+  }
+  private around(j: Junction): Map<string, Way[]> {
+    let out = this.corners.get(j.id)
+    if (out) return out
+    this.corners.set(j.id, (out = new Map()))
+    const { graph } = this, add = (...list: [string, Way][]) => { for (const [from, way] of list) { const l = out!.get(from); if (l) l.push(way); else out!.set(from, [way]) } }
+    // Streets in order round the junction. Each one's left corner is the next one's right corner.
+    const ends = j.approaches.filter((a) => graph.edges[a.edge].src.kind === 'street').map((a) => ({ a, e: graph.edges[a.edge], p: this.corner(a, 1), q: this.corner(a, -1), round: this.round(j, a) })).sort((x, y) => x.round - y.round || x.a.edge - y.a.edge)
+    if (ends.length > 1) ends.forEach((x, i) => {
+      const y = ends[(i + 1) % ends.length]
+      if (dist(x.p, y.q) > 45 || this.onRoad(new Line([x.p, y.q]).offset(0, 0, undefined, 2))) return
+      add(...ways('corner', [x.p, y.q], this.node(x.a, 1), this.node(y.a, -1), Math.min(this.room(x.e, 1), 1), null, x.e))
+    })
+    for (const x of ends) { const cross = this.crossings.get(crossingKey(x.a.edge, x.a.dir)); if (cross) add(...ways('cross', [x.p, x.q], this.node(x.a, 1), this.node(x.a, -1), cross.half - 0.3, cross, x.e)) }
+    return out
+  }
 
   /** The crossings a path goes over, wherever it comes from: how far along the path, and how sharply (1 is square on). */
   over(path: Line): { cross: Crossing; s: number; at: Vec; square: number }[] {
@@ -73,11 +94,6 @@ export class Walks {
     return out.sort((x, y) => x.s - y.s || (x.cross.key < y.cross.key ? -1 : 1))
   }
 
-  private add(kind: Way['kind'], pts: Vec[], a: string, b: string, room: number, cross: Crossing | null, edge: Edge) {
-    const there: Way = { key: `${kind[0]}${a}>${b}`, kind, line: new Line(pts), to: b, room, cross, edge }, back: Way = { key: `${kind[0]}${b}>${a}`, kind, line: new Line([...pts].reverse()), to: a, room, cross, edge }
-    for (const [from, way] of [[a, there], [b, back]] as const) { const l = this.from.get(from); if (l) l.push(way); else this.from.set(from, [way]) }
-    if (kind === 'walk') this.blocks.set(edge.id, [...(this.blocks.get(edge.id) ?? []), there, back])
-  }
   /** How far from the end of the line people turn the corner or cross. */
   private reach(e: Edge, end: Dir) {
     const ap = this.graph.approachOf(e.id, end), trim = end === 1 ? e.trimB : e.trimA

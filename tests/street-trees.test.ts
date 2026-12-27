@@ -3,8 +3,7 @@ import { test } from 'node:test'
 import * as THREE from 'three/webgpu'
 import { crownModels, placed, trunkModels } from '../src/render/street-trees.ts'
 import { isPalm, kerbsBy, reachOver, sampleTree, streetTrees, type Tree, STREET_KINDS, treeKind } from '../src/world/street-trees.ts'
-import { pavementOf } from '../src/world/pavement.ts'
-import { load, saskatoon, skip } from './load.ts'
+import { everything, load, paved, saskatoon, skip } from './load.ts'
 
 test('the city\'s names sort into kinds, whatever their spelling, and stumps are no trees', () => {
   const cases: [string, string][] = [
@@ -42,7 +41,7 @@ test('the crown sits on the ground it is given, as high as the tree says', () =>
   assert.ok(at(crown, 1).distanceTo(new THREE.Vector3(10, 30 + t.h, -20)) < 1e-4); assert.ok(Math.abs(at(crown, 0).y - 30 - t.clear) < 1e-4); assert.ok(at(trunk, 0).y < 30 && at(trunk, 1).y > 30 + t.clear)
 })
 test('in the city: every tree has a kind, and none hangs too low or too far over the road', { skip }, () => {
-  const city = load(), trees = streetTrees(city), low: string[] = []
+  const city = load(), trees = streetTrees(city, everything().trees), low: string[] = []
   assert.ok(city.data.species.every((s) => treeKind(s) !== 'none'), 'a stump got through')
   assert.equal(new Set(trees.map((t) => t.kind)).size, STREET_KINDS.length)
   let wide = 0
@@ -59,20 +58,20 @@ test('in the city: every tree has a kind, and none hangs too low or too far over
   assert.ok(dolores.length > 60, `${dolores.length} palms on Dolores`)
 })
 test('in Saskatoon: heights are the survey\'s, no species is made up, and no tree reaches too far over the road', { skip: saskatoon.skip }, () => {
-  const city = saskatoon.load(), trees = streetTrees(city)
+  const city = saskatoon.load(), rows = saskatoon.everything().trees, trees = streetTrees(city, rows)
   assert.equal(city.data.treeHeights, true); assert.ok(trees.every((t) => t.kind === 'plain' || t.kind === 'narrow'))
   let lowered = 0, wide = 0
   trees.forEach((t, i) => {
-    const h = city.data.trees[i][2]
+    const h = rows[i][2]
     assert.ok([t.h, t.w, t.clear, t.trunk, t.r].every((v) => Number.isFinite(v) && v > 0) && t.h > t.clear && t.trunk > t.clear && t.trunk < t.h, JSON.stringify(t))
     if (t.h < h - 0.01) lowered++
     for (const k of kerbsBy(city, t.p).kerbs) if (t.w > 1.2 && t.w / 2 - k.gap > reachOver(t, k) + 1e-6) wide++
   })
   assert.equal(wide, 0); assert.ok(lowered / trees.length < 0.1, `${lowered} of ${trees.length} trees drawn lower than measured`)
 })
-for (const [name, pack] of [['San Francisco', { load, skip }], ['Saskatoon', saskatoon]] as const) test(`in ${name}: no tree stands on a street, a path or a track, nor in the middle of a junction`, { skip: pack.skip }, () => {
-  const city = pack.load(), pavement = pavementOf(city), bad: string[] = []
-  for (const t of streetTrees(city)) {
+for (const [name, pack] of [['San Francisco', { load, skip, paved, everything }], ['Saskatoon', saskatoon]] as const) test(`in ${name}: no tree stands on a street, a path or a track, nor in the middle of a junction`, { skip: pack.skip }, () => {
+  const city = pack.load(), pavement = pack.paved(), bad: string[] = []
+  for (const t of streetTrees(city, pack.everything().trees)) {
     // Asked of the lane graph too, so that a slip in the pavement would show.
     const s = pavement.at(...t.p), on = [...city.graph.around(t.p, 0)].find((e) => e.src.kind !== 'freeway' && !city.ground.decks.has(e.id) && e.line.nearest(t.p).d < e.section.left)
     if (on || s.road < 0.25 || s.open) bad.push(`${t.p} on ${on?.src.name || 'a road'}`)

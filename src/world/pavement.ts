@@ -4,6 +4,7 @@ import type { Vec } from '../geo/coords.ts'
 import { clamp, dist, Grid, inside } from '../geo/polyline.ts'
 import type { City } from './city.ts'
 import type { Edge } from './graph.ts'
+import type { PackTile } from './pack.ts'
 import { walksOf } from './walks.ts'
 
 /** Metres. Heights, joints and ramps are guesses at common San Francisco practice. */
@@ -38,6 +39,10 @@ const THIN = 1
 /** Kept clear each side of the middle of a streetcar track, metres. */
 export const TRACK = 2
 
+type Box = [number, number, number, number]
+const boxOf = (a: Vec, b: Vec, pad = 0): Box => [Math.min(a[0], b[0]) - pad, Math.min(a[1], b[1]) - pad, Math.max(a[0], b[0]) + pad, Math.max(a[1], b[1]) + pad]
+
+/** Walls are known only on the tiles that are open. Without one a sidewalk has its own width. */
 export class Pavement {
   private city: City
   private cells = new Map<number, Near>()
@@ -49,8 +54,7 @@ export class Pavement {
   private medians = new Map<number, boolean>()
   constructor(city: City) {
     this.city = city
-    const add = (grid: Grid<[Vec, Vec]>, a: Vec, b: Vec, pad = 0) => grid.add([a, b], Math.min(a[0], b[0]) - pad, Math.min(a[1], b[1]) - pad, Math.max(a[0], b[0]) + pad, Math.max(a[1], b[1]) + pad)
-    for (const b of city.data.buildings) b.ring.forEach((p, i) => add(this.walls, p, b.ring[(i + 1) % b.ring.length]))
+    const add = (grid: Grid<[Vec, Vec]>, a: Vec, b: Vec, pad = 0) => grid.add([a, b], ...boxOf(a, b, pad))
     for (const { ring } of city.streets.areas) { const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]); this.parks.add(ring, Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)) }
     for (const t of city.streets.tracks) for (let i = 1; i < t.length; i++) add(this.tracks, t[i - 1], t[i], 6)
     for (const c of walksOf(city.graph).crossings.values()) {
@@ -63,6 +67,23 @@ export class Pavement {
       }
     }
   }
+  private tiles = new Map<string, { walls: [Vec, Vec][]; box: Box | null }>()
+  /** Takes note of the walls on a tile. Returns the box in which the sidewalks may now differ, or null if there are no walls. */
+  open(key: string, tile: Pick<PackTile, 'buildings'>): Box | null {
+    this.close(key)
+    const walls = tile.buildings.flatMap((b) => b.ring.map((p, i): [Vec, Vec] => [p, b.ring[(i + 1) % b.ring.length]])), box: Box = [Infinity, Infinity, -Infinity, -Infinity]
+    for (const w of walls) { const b = boxOf(...w, SLAB.widest + 1); this.walls.add(w, ...boxOf(...w)); box[0] = Math.min(box[0], b[0]); box[1] = Math.min(box[1], b[1]); box[2] = Math.max(box[2], b[2]); box[3] = Math.max(box[3], b[3]) }
+    this.tiles.set(key, { walls, box: walls.length ? box : null }); this.forget(walls.length ? box : null)
+    return walls.length ? box : null
+  }
+  close(key: string) {
+    const t = this.tiles.get(key)
+    if (!t) return
+    for (const w of t.walls) this.walls.remove(w, ...boxOf(...w))
+    this.tiles.delete(key); this.forget(t.box)
+  }
+  /** What was worked out with other walls is worked out again when it is next asked for. */
+  private forget(box: Box | null) { if (box) for (const e of this.city.graph.near(...box)) { this.backs.delete(e.id * 2); this.backs.delete(e.id * 2 + 1) } }
   /** Is this side of a divided street its middle? */
   isMedian(e: Edge, side: 1 | -1) {
     const key = e.id * 2 + (side > 0 ? 1 : 0)
@@ -79,7 +100,7 @@ export class Pavement {
     if (!hits) this.backs.set(key, (hits = new Float32Array(last + 1).fill(-1)))
     // Between a near wall and a far one, take the far one: the rest is hidden inside the building.
     let near = 0
-    for (let k = Math.max(0, i - 1); k <= Math.min(last, i + 1); k++) near = Math.max(near, hits[k] < 0 ? (hits[k] = this.wall(e, side, Math.min(k, e.line.length), own)) : hits[k])
+    for (let k = Math.max(0, i - 1); k <= Math.min(last, i + 1); k++) near = Math.max(near, hits[k] < 0 ? (hits[k] = Math.fround(this.wall(e, side, Math.min(k, e.line.length), own))) : hits[k])
     if (near || !e.inner) return near || own
     // A short link inside a junction has a sidewalk only where no other street lies behind it.
     const p = e.line.place(Math.min(i, e.line.length), side * (e.section.left + own + 1)).p
@@ -207,6 +228,7 @@ export class Pavement {
     for (let i = Math.floor(x0 / CELL); i * CELL < x1; i++) for (let j = Math.floor(y0 / CELL); j * CELL < y1; j++) {
       const key = `${i},${j},${step}`
       let gap = this.gaps.get(key)
+      if (!gap && this.gaps.size > 20000) this.gaps.clear()
       if (!gap) this.gaps.set(key, (gap = this.cutsIn(i * CELL, j * CELL, step)))
       out.push(...gap)
     }

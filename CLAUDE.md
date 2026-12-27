@@ -8,6 +8,7 @@ Explore a real city by bike and find your own lower-stress routes. Cities: San F
 - `npm run dev`: play at http://localhost:5173. `npm run build` makes the version to publish.
 - `npm run play:shots -- --tour`: pictures of every screen and hard place. The `run-game` skill has the rest.
 - `npm run perf`: time per frame without the screen's limit, on four fixed scenes of the built game in San Francisco. See the `perf-check` skill.
+- `npm run perf:tiles`: a fast ride across the built city: download size, time to start, frames held for tiles, memory.
 - `npm run perf:load`: time to first pedal, download size and what blocks the page, from an empty cache at 50 Mbit/s. About a minute, after `npm run build`.
 - `npm run play:menus`: uses every menu by keys and by a simulated gamepad, changes city, and checks six window sizes, in under a minute. Run after a menu or HUD change.
 - `npm run traffic:report`: how traffic and people on foot behave at six hard places in San Francisco. Add `-- --people 0` to compare.

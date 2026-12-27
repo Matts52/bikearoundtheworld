@@ -5,27 +5,31 @@ import { angleDiff, clamp } from '../geo/polyline.ts'
 import type { Bike } from '../sim/bike.ts'
 import type { Traffic } from '../sim/traffic.ts'
 import type { City } from '../world/city.ts'
-import { shopSigns } from '../world/fronts.ts'
+import type { PackTile } from '../world/pack.ts'
+import type { Parked, Solid } from '../world/solid.ts'
 import { pavementOf } from '../world/pavement.ts'
-import type { Solid } from '../world/solid.ts'
 import type { Route } from '../route/router.ts'
 import { bridges } from './bridges.ts'
-import { buildings } from './buildings.ts'
+import { materials, raise } from './buildings.ts'
 import { air, setAir, skyDome } from './air.ts'
 import { shineAt } from './finish.ts'
 import { Land } from './land.ts'
 import { landmarks } from './landmarks.ts'
 import { type Label, Labels, shopBoards } from './names.ts'
-import type { Pools } from './pool.ts'
-import { type Air, LEVELS, type Quality, SKIES } from './presets.ts'
+import { type Air, type Level, LEVELS, type Quality, SKIES } from './presets.ts'
 import { Rider } from './rider.ts'
+import { Movers } from './movers.ts'
 import { Slabs } from './pavement.ts'
-import { Movers, type ParkedCars } from './movers.ts'
-import { Signals, stillThings } from './things.ts'
+import { type Block, Signals, Still } from './things.ts'
 import { Walkers } from './walkers.ts'
 
 export interface Look { camera: 'behind' | 'near' | 'eyes'; back: boolean; fov: number; calm: boolean; motor: boolean; quality: Quality; air: Air }
 export interface Marker { p: Vec; kind: 'liked' | 'disliked' | 'end' }
+/** Script time for building new tiles in one frame, milliseconds. */
+const BUILD = 3, GROW = 1
+/** How far off the parked cars, and the kerbs, wires and names, of a tile are drawn, metres. */
+const NEAR = 340, MID = 620
+interface Standing extends Block { group: THREE.Group; x: number; y: number }
 
 export class View {
   readonly renderer: THREE.WebGPURenderer
@@ -41,8 +45,13 @@ export class View {
   private movers!: Movers
   private walkers!: Walkers
   private signals!: Signals
-  private pools!: Pools
-  private parked!: ParkedCars
+  private still!: Still
+  private looks!: ReturnType<typeof materials>
+  private tiles = new Map<string, Standing>()
+  /** Tiles being built, a little in every frame. */
+  private work = new Map<string, Generator<void, Standing>>()
+  /** How sharp pictures stay at a slant. */
+  private slant = 1
   private sky: THREE.Mesh
   private dome = new THREE.HemisphereLight()
   private lamp = new THREE.SpotLight('#fff0cf', 0, 34, 0.5, 0.7, 1)
@@ -73,15 +82,49 @@ export class View {
     this.arrow = new THREE.Mesh(new THREE.ConeGeometry(0.75, 1.5, 4).rotateX(Math.PI), new THREE.MeshBasicNodeMaterial({ color: '#1f6fe5' })); this.arrow.visible = false; this.scene.add(this.arrow)
   }
   /** Builds the city. `tell` is called between steps so a loading bar can move. */
-  async open(solid: Solid, tell: (part: number, what: string) => Promise<void>) {
+  async open(tell: (part: number, what: string) => Promise<void>, rails: Solid['rails'] = []) {
     await this.renderer.init()
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap
     const a = Math.min(16, this.renderer.getMaxAnisotropy())
     await tell(0.45, 'Laying out the streets'); this.land = new Land(this.city, a); this.slabs = new Slabs(this.city); this.scene.add(this.land.group, this.slabs.group)
-    await tell(0.55, `Raising ${this.city.data.buildings.length.toLocaleString('en')} buildings`); const { signs, walls } = shopSigns(this.city), marks = landmarks(this.city); this.scene.add(buildings(this.city, a, walls, marks.skip), marks.group, shopBoards(signs, a))
-    if (this.city.ground.decks.size) { await tell(0.7, 'Building the bridges'); this.scene.add(bridges(this.city, solid, this.land.painter, a)) }
-    await tell(0.75, 'Planting trees'); const still = stillThings(this.city, solid, a); this.scene.add(still.group); this.pools = still.pools; this.parked = still.parked
-    await tell(0.88, 'Timing the lights'); this.signals = new Signals(this.city); this.movers = new Movers(this.city); this.walkers = new Walkers(this.city); this.scene.add(this.signals.group, this.movers.group, this.walkers.group)
+    await tell(0.55, 'Mixing the paint'); this.looks = materials(a); this.slant = a; this.still = new Still(this.city, a)
+    // Bridges are few and seen from afar, so they stand from the start and not tile by tile.
+    if (this.city.ground.decks.size) { await tell(0.58, 'Building the bridges'); this.scene.add(bridges(this.city, rails, this.land.painter, a)) }
+    await tell(0.6, 'Timing the lights'); this.signals = new Signals(this.city); this.movers = new Movers(this.city); this.walkers = new Walkers(this.city); this.scene.add(this.movers.group, this.walkers.group, this.still.group)
+  }
+  /** Starts building what stands on a tile. It appears when it is done, a few frames later. */
+  raise(key: string, tile: PackTile, parked: Parked[]) { this.raze(key); this.slabs.open(key, tile); this.land.open(key, tile); this.work.set(key, this.build(key, tile, parked)) }
+  private *build(key: string, tile: PackTile, parked: Parked[]): Generator<void, Standing> {
+    const marks = landmarks(this.city, tile.buildings), houses = yield* raise(this.city, tile, this.looks, this.slant, marks.skip), boards = shopBoards(tile.signs ?? [], this.slant), { near, mid } = yield* this.still.build(key, tile, parked), lights = this.signals.build(key), group = new THREE.Group(), size = this.city.info.tiles.size, [i, j] = key.split(',').map(Number)
+    for (const m of [...houses, ...marks.meshes, ...boards, ...near, ...mid, ...lights]) group.add(m)
+    group.matrixAutoUpdate = false
+    return { group, near, mid: [...mid, ...boards], x: (i + 0.5) * size, y: (j + 0.5) * size }
+  }
+  /** Takes a tile down and gives its memory back. */
+  raze(key: string) {
+    this.work.delete(key); this.land.close(key); this.slabs.close(key)
+    const t = this.tiles.get(key)
+    if (!t) return
+    this.scene.remove(t.group); this.signals.drop(key); this.still.drop(key); this.tiles.delete(key)
+    for (const m of t.group.children as THREE.Mesh[]) { if (!m.geometry.userData.shared) m.geometry.dispose(); m.dispose?.() /* the renderer remembers each mesh until told */; const own = m.userData.own as THREE.MeshBasicNodeMaterial | undefined; own?.map?.dispose(); own?.dispose() }
+  }
+  /** Goes on building for some milliseconds. True when nothing is left to do. */
+  private toil(ms: number): boolean {
+    const end = performance.now() + ms
+    for (const [key, job] of this.work) for (;;) {
+      if (performance.now() >= end) return false
+      const step = job.next()
+      if (step.done) { this.work.delete(key); this.tiles.set(key, step.value); this.scene.add(step.value.group); break }
+    }
+    return true
+  }
+  /** Small things far away cost nothing. */
+  private cull(p: Vec, level: Level) {
+    const half = this.city.info.tiles.size / 2
+    for (const t of this.tiles.values()) {
+      const d = Math.hypot(Math.max(0, Math.abs(p[0] - t.x) - half), Math.max(0, Math.abs(p[1] - t.y) - half))
+      for (const [list, far] of [[t.near, NEAR], [t.mid, MID]] as const) for (const m of list) { const at = m.userData.at, reach = far * level.reach; m.visible = d < reach && (!at || Math.hypot(at[0] - p[0], at[1] - p[1]) < reach + m.userData.r) }
+    }
   }
   get backend() { return (this.renderer.backend as unknown as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL 2' }
   /** Whether the browser draws without a graphics chip. */
@@ -105,8 +148,8 @@ export class View {
       this.lamp.visible = s.night > 0.3; this.lamp.intensity = s.night * 26
     }
   }
-  /** Paints every tile needed around a place at once, for the start of a ride. */
-  async settle(p: Vec) { while (this.land.update(p[0], p[1], 6) + this.slabs.update(p[0], p[1], within(40))) await new Promise((ok) => setTimeout(ok)); this.fresh = true }
+  /** Builds and paints everything asked for around a place at once, for the start of a ride. */
+  async settle(p: Vec) { while (!this.toil(40) || !this.still.tend(p, 1, 40)) await new Promise((ok) => setTimeout(ok)); while (this.land.update(p[0], p[1], 6) + this.slabs.update(p[0], p[1], within(40))) await new Promise((ok) => setTimeout(ok)); this.fresh = true }
   /** The graphics device went away: nothing more can be drawn until the page is loaded again. */
   onLost: () => void = () => {}
   setRoute(route: Route | null) {
@@ -155,7 +198,8 @@ export class View {
     const world = traffic.time + alpha / 30, passed = clamp(world - this.world, 0, 0.1); this.world = world
     const up = pavementOf(this.city).lift(b.p[0], b.p[1], b.z); this.step = this.fresh ? up : this.step + (up - this.step) * (1 - Math.exp(-dt * 12))
     this.rider.update(b, g.height(b.p[0], b.p[1], b.z) + this.step, passed, calm, eyes, look.motor)
-    this.movers.update(traffic, alpha, b.p, passed, level, calm); this.walkers.update(traffic.people.list, alpha); this.signals.update(traffic.time); this.pools.update(b.p, level, this.fresh); this.parked.update(b.p, level)
+    this.movers.update(traffic, alpha, b.p, passed, level, calm); this.walkers.update(traffic.people.list, alpha); this.signals.update(traffic.time)
+    this.toil(BUILD); this.still.tend(b.p, level.reach, GROW); this.still.pools.update(b.p, level, this.fresh); this.still.parked.update(b.p, level); this.cull(b.p, level)
     air.sway.value = level.sway && !calm ? 1 : 0; air.drift.value = calm ? 0 : 1
     // Chase camera: heading follows gently, height is smoothed so kerbs and bumps do not shake it.
     const ground = g.height(b.p[0], b.p[1], b.z) + this.step, rate = this.fresh ? 1 : 1 - Math.exp(-dt * (calm ? 2.6 : 3.6)), lift = this.fresh ? 1 : 1 - Math.exp(-dt * 7)

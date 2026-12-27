@@ -6,7 +6,7 @@ Ordered. The `game-director` agent moves items into a cycle.
 2. People on foot, and yielding to them at crosswalks: done in [cycle 2](cycles/cycle-2-traffic-and-people.md). Left: an independent look, people at stops and in groups, and whether parked cars get a switch
 3. Kerb lines and street widths from the city's own kerb data, instead of inferred ones. It would also bring back the median trees of Octavia, Guerrero, Divisadero and Market
 4. Opening car doors as something to ride clear of
-5. Slow Streets: show them, and decide how they count for stress
+5. Slow Streets: show them, and decide how they count for stress. Several cross the larger map
 6. Streetcars that move, and tracks that catch a wheel
 7. Buses with routes and stops
 8. Junction by junction review of the ten hard places against dated photos, and how bikeways really end there
@@ -15,7 +15,7 @@ Ordered. The `game-director` agent moves items into a cycle.
 11. Part-time rules: turn bans, transit lanes and parking lanes by hour
 12. Ground where the survey sees walls (Palm Lane), and 2 m steps over 30% on 17th Street
 13. Oak Street's protected lane, planned for 2026-27: watch for new records
-14. GPX files that wander: up to 2 in 100 round trips take a longer way, and not all of them say so
+14. GPX files that wander: a few round trips take a longer way, and not all of them say so; the test allows a share per km
 15. Playtest leftovers: larger small print, a livelier first two minutes, dead ends that say so
 16. A few reversals on divided streets are still told as a plain left, without the warning
 17. Traffic leftovers: a blocking car that fades after 45 seconds instead of driving round; a car and the rider ending a standoff at the same moment and touching; tests for standoffs and for passing the electric bike; vehicles overlapping (Castro worst), cars stopping across bike lanes when they turn, queues over a minute at Market and Church, Duboce and Church, and Castro. `npm run traffic:report` counts these
@@ -37,7 +37,10 @@ Ordered. The `game-director` agent moves items into a cycle.
 33. Winter
 34. Trees leftovers: Matt's verdict on how they look; a jacaranda with its June flowers (80 trees); naming the tree when the player asks about a street; near-to-far changes judged in motion; heights checked against dated photos; about 460 trunks inside building outlines in San Francisco
 35. Saskatoon's trees have measured heights but no species: no open record names them, so they are drawn as plain trees. Find a source for its elms, ashes and spruces
-36. Sidewalk leftovers: see the joints in motion at 25 mph; the kerb hook at McCoppin; wandering joints at Castro; people cutting rounded corners; over a second of extra loading; a second look by the designer in the new light; Matt's verdict
+36. Sidewalk leftovers: six ramps in 13,444 start with a step of up to 9 cm, half of them on Judah; see the joints in motion at 25 mph; the kerb hook at McCoppin; wandering joints at Castro; people cutting rounded corners; over a second of extra loading; a second look by the designer in the new light; Matt's verdict
+37. Downtown, the next step of the larger map ([FRQ-2](frq/frq-2-richer-san-francisco.md)). Matt's verdict on the routes comes first
+38. Larger map leftovers, from its [critique](critiques/cycle-2-larger-map.md): the auditor's look at Harrison and Harriet; bridges that dip during the ride; frames of 25 to 45 ms while tiles open just after a start; script memory of 390 to 590 MB on a fast ride; critics on the merged build; lanes unknown on Judah and 9th Street; starts and doors beside one-way bikeways; 166 bikeway and 83 stop sign records not placed; the list of places the records do not settle; frame times on a quiet machine; a few lamps swallowed by walls at tile edges
+39. Touching at walking pace when squeezing past a queue, by the test pilot
 
 ## Answered by the user, 2026-12-26
 

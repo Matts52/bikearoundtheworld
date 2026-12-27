@@ -84,7 +84,9 @@ table { border-collapse: collapse; width: 100%; font-size: .92rem } td, th { tex
 
 /* Map */
 .map { inset: 0; background: #eceae2; pointer-events: auto } .map > canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair }
-.side { position: absolute; z-index: 1; left: 1rem; top: 1rem; bottom: 1rem; width: min(23rem, calc(100vw - 2rem)); overflow: auto; padding: 1.2rem; display: grid; gap: .8rem; align-content: start; scroll-padding: 1rem } .side > * { min-width: 0 }
+.side { position: absolute; z-index: 1; left: 1rem; top: 1rem; bottom: 1rem; width: min(23rem, calc(100vw - 2rem)); overflow: auto; padding: 1.2rem; display: grid; gap: .8rem; align-content: start; scroll-padding: 1rem 1rem 5rem } .side > * { min-width: 0 }
+/* What to do with a route stays in view while its cards scroll. */
+.side .act { position: sticky; bottom: -1.2rem; z-index: 1; margin: 0 -1.2rem; padding: .6rem 1.2rem; background: inherit; box-shadow: 0 -1px 0 var(--line) }
 .head { display: flex; justify-content: space-between; align-items: center }
 .place { position: relative; display: grid; grid-template-columns: 3rem 1fr; align-items: center; font-weight: 600 } .place input { width: 100%; border: 1.5px solid #8b98a3; border-radius: .5rem; background: #fff; padding: .5rem .7rem; font-weight: 500; text-overflow: ellipsis } .place .small { grid-column: 2; margin-top: .4rem } .place .small:empty { display: none }
 .found { grid-column: 1 / -1; list-style: none; margin: .3rem 0 0; padding: .25rem; border: 1.5px solid var(--line); border-radius: .5rem; background: #fff; max-height: 15rem; overflow: auto } .found li { padding: .35rem .6rem; border-radius: .35rem; cursor: pointer; font-weight: 600 } .found li span { display: block; font-size: .82rem; font-weight: 500; color: var(--soft) } .found li:hover { background: #e6edf5 } .found li[aria-selected=true] { background: var(--blue); color: #fff } .found li[aria-selected=true] span { color: #fff }

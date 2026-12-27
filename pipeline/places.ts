@@ -96,7 +96,7 @@ export function giveDoors(places: (Place & { ring: Vec[] })[], g: LaneGraph, ope
     for (const q of from) for (const e of g.near(q[0] - far, q[1] - far, q[0] + far, q[1] + far)) {
       if (!open.has(e.id) || e.inner || e.line.length - e.trimA - e.trimB < 4) continue
       // The street in the address wins over a nearer alley or side street.
-      const h = e.line.nearest(q), named = want !== '' && plainStreet(e.src.name) === want, d = h.d + (q === place.p ? 0 : 5) - (named && h.d < 45 ? 30 : 0)
+      const h = e.line.nearest(q), named = want !== '' && plainStreet(e.src.name) === want, d = h.d + (q === place.p ? 0 : 5) - (named && h.d < 45 ? 30 : 0) + (!named && (place.kind === 'park' || place.kind === 'sight') && /^(trunk|primary)/.test(e.src.cls) ? 60 : 0)
       if (h.d < far && (!best || d < best.d)) best = { e, s: clamp(h.s, e.trimA + 1.5, e.line.length - e.trimB - 1.5), d }
     }
     if (!best) continue

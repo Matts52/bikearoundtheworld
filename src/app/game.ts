@@ -16,13 +16,18 @@ import { type City, openCity } from '../world/city.ts'
 import { cityOf, HOME } from '../world/cities.ts'
 import type { Dir, Edge, OnStreet } from '../world/graph.ts'
 import { apart } from '../world/ground.ts'
+import type { PackTile } from '../world/pack.ts'
 import { foundIds, type Place } from '../world/places.ts'
 import { pavementOf } from '../world/pavement.ts'
 import { outOfBox, Solid } from '../world/solid.ts'
 import { Controls } from './input.ts'
+import { type Fetch, Nearby } from './nearby.ts'
 import { type Action, type Amount, type Life, LIFE, madeIn, mark, type Ride, type SavedRoute, Store } from './save.ts'
 
 const STEP = 1 / 60
+const FETCHING = 'Fetching the streets around you'
+/** A ride starts when everything this near is there, metres. The rest comes while riding. */
+const START = 450, SLOW = 15_000
 /** How many are kept near the rider. ASSUMED, not taken from counts. */
 const CROWD: Record<Life, Record<Amount, number>> = { cars: { off: 0, light: 35, normal: 80, heavy: 140 }, bikes: { off: 0, light: 8, normal: 14, heavy: 22 }, people: { off: 0, light: 35, normal: 90, heavy: 160 } }
 /** Each press turns it down, and from off it starts again at the top. */
@@ -44,6 +49,7 @@ export class Game {
   readonly controls: Controls
   readonly sound = new Sound()
   readonly solid: Solid
+  readonly nearby: Nearby
   /** The chosen list of places worth finding. Shops are for search and signs, not for finding. */
   readonly places: Place[]
   private found: Set<string>
@@ -73,6 +79,7 @@ export class Game {
   private bank = 0
   private tick = 0
   private last = 0
+  private beat = 0
   private past: Moment[] = []
   private guide: { line: Line; s: number; lost: number } | null = null
   private told = new Map<string, number>()
@@ -87,12 +94,17 @@ export class Game {
   private lastHit = -99
   private crowded = new Set<number>()
   private cool = 0
+  /** Starts asked for, whether the last one is still fetching, and steps spent waiting for streets. */
+  private begun = 0
+  private starting = false
+  private held = 0
   private readonly geo
 
-  constructor(city: City, store: Store, seed = 1) {
+  constructor(city: City, store: Store, seed: number, fetch: Fetch) {
     this.city = city; this.store = store; this.seed = seed; this.geo = projection(city.info.origin)
     this.places = city.streets.places.filter((p) => p.find); if (this.id === HOME) store.data.found = foundIds(store.data.found, this.places) // names alone are from before there was a second city
-    this.found = new Set(store.data.found); this.router = new Router(city); this.router.pace = () => ({ watts: EFFORT[this.settings.effort], motor: this.settings.bike === 'electric' }); this.solid = new Solid(city.graph, city.data, undefined, city.ground, city.streets.areas); this.search = new Search(city, this.router)
+    this.found = new Set(store.data.found); this.router = new Router(city); this.router.pace = () => ({ watts: EFFORT[this.settings.effort], motor: this.settings.bike === 'electric' }); this.solid = new Solid(city.graph, city.info.tiles.size, undefined, city.ground, city.streets.areas); this.search = new Search(city, this.router)
+    this.nearby = new Nearby(city, fetch, (key, tile) => this.view.raise(key, tile, this.solid.open(key, tile)), (key) => { this.solid.close(key); this.view.raze(key) })
     this.bike = newBike([0, 0], 0); this.traffic = new Traffic(city.graph, seed, 0, 0, 0, city.ground)
     this.controls = new Controls(window, () => store.data.settings)
     this.controls.onAction = (a) => this.act(a)
@@ -105,14 +117,16 @@ export class Game {
     for (const id of this.edgeCells.keys()) this.cover(id)
   }
   static async load(base: string, id: string, store: Store, tell: (part: number, what: string) => Promise<void>, seed?: number): Promise<Game> {
-    const get = async (n: string) => { const r = await fetch(`${base}${id}/${n}`); if (!r.ok || /html/.test(r.headers.get('content-type') ?? '')) throw new Error('missing-pack'); return r }
+    const get = async (n: string, seconds = 0) => { const r = await fetch(`${base}${id}/${n}`, seconds ? { signal: AbortSignal.timeout(seconds * 1000) } : {}); if (!r.ok || /html/.test(r.headers.get('content-type') ?? '')) throw new Error('missing-pack'); return r }
     await tell(0.05, `Fetching ${cityOf(id).name}`)
-    const [info, streets, data, ground, far] = await Promise.all([get('pack.json').then((r) => r.json()), get('streets.json').then((r) => r.json()), get('city.json').then((r) => r.json()), get('ground.bin').then((r) => r.arrayBuffer()), get('far.bin').then((r) => r.arrayBuffer())])
+    // Heights are compressed in the pack. Some servers undo that on the way, so look before unpacking.
+    const heights = async (r: Response) => { const b = await r.arrayBuffer(), h = new Uint8Array(b, 0, 2); return h[0] === 0x1f && h[1] === 0x8b ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b }
+    const [info, streets, data, ground, far] = await Promise.all([get('pack.json').then((r) => r.json()), get('streets.json').then((r) => r.json()), get('city.json').then((r) => r.json()), get('ground.bin').then(heights), get('far.bin').then((r) => r.arrayBuffer())])
     await tell(0.35, 'Connecting the lanes')
-    return new Game(openCity(info, streets, data, ground, far), store, seed)
+    return new Game(openCity(info, streets, data, ground, far), store, seed ?? 1, (key) => get(`tiles/${key}.json?${info.hash}`, 10).then((r) => r.json() as Promise<PackTile>))
   }
   async show(canvas: HTMLCanvasElement, webgl: boolean, tell: (part: number, what: string) => Promise<void>) {
-    this.view = new View(this.city, canvas, webgl); await this.view.open(this.solid, tell)
+    this.view = new View(this.city, canvas, webgl); await this.view.open(tell, this.solid.rails)
     this.tuner = new Tuner(firstPick({ webgpu: this.view.backend === 'WebGPU', cores: navigator.hardwareConcurrency || 4, software: this.view.software }))
   }
   private tuner = new Tuner('high')
@@ -121,6 +135,8 @@ export class Game {
   /** What Automatic picks on this machine, whether or not it is chosen. */
   get picked(): Quality { return this.tuner.level }
   get settings() { return this.store.data.settings }
+  /** A ride is being made ready: its streets are still being fetched or drawn. */
+  get busy() { return this.starting }
   /** The city's id, as saved things are marked with it. */
   get id() { return this.city.settings.id }
   get units() { return this.store.units(this.id) }
@@ -132,7 +148,6 @@ export class Game {
   // ---------- Starting and stopping
   /** Puts the rider at the start of a route, or on the nearest street to a point, facing nearest to `look` if given. */
   async begin(where: Route | Vec, name: string, auto = false, look?: number, goal: Place | null = null) {
-    if (this.ride && !this.ride.done) this.keepRide()
     const route = 'runs' in where ? where : null, graph = this.city.graph
     let p: Vec, heading: number, z: number
     if (route) { const l = new Line(route.pts), q = l.place(Math.min(2, l.length / 3)); p = q.p; heading = q.heading; z = this.city.ground.on(route.runs[0].edge, p) } else {
@@ -141,12 +156,20 @@ export class Game {
       const along = look === undefined || Math.cos(s.edge.line.place(s.s).heading - look) > 0 ? 1 : -1, dir: Dir = graph.bikeMay(s.edge, along) ? along : along === 1 ? -1 : 1, q = s.edge.line.place(clamp(s.s, s.edge.trimA, Math.max(s.edge.trimA, s.edge.line.length - s.edge.trimB)), graph.rideSide(s.edge, dir))
       p = q.p; heading = q.heading + (dir === 1 ? 0 : Math.PI); z = this.city.ground.on(s.edge.id, p)
     }
-    this.goal = goal; this.auto = auto; this.bike = newBike(p, angleDiff(heading, 0), z); this.past = []; this.notes = []; this.told.clear(); this.wasOn = null; this.cool = 0; this.bank = 0; this.tick = 0; this.broke = { red: -99, stop: -99 }; this.slowest = Infinity; this.lastHit = -99; this.wrongFor = 0; this.hud.waiting = false; this.planned = route
+    if (this.ride && !this.ride.done) this.keepRide()
+    const call = ++this.begun // a later start wins over one that is still fetching
+    this.starting = true; this.held = 0; this.goal = goal; this.auto = auto; this.bike = newBike(p, angleDiff(heading, 0), z); this.past = []; this.notes = []; this.told.clear(); this.wasOn = null; this.cool = 0; this.bank = 0; this.tick = 0; this.broke = { red: -99, stop: -99 }; this.slowest = Infinity; this.lastHit = -99; this.wrongFor = 0; this.hud.waiting = false; this.planned = route
     this.traffic = new Traffic(graph, this.seed, 0, 0, 0, this.city.ground); this.crowded.clear(); this.crowd(); this.traffic.fill(this.bike)
     for (let i = 0; i < 90; i++) this.traffic.step(1 / 30, { ...this.bike, v: 0 })
     this.follow(route); this.pilot = auto && route ? this.pilotFor(route) : null
     this.ride = auto ? null : { id: `${Date.now()}`, name, made: new Date().toISOString(), metres: 0, climb: 0, seconds: 0, byLevel: [0, 0, 0, 0], unknown: 0, path: [this.world(p)], notes: [], done: false, route: route ? this.wish(route, goal) : undefined, ...mark(this.id) }
-    this.locate(); await this.view.settle(p)
+    this.locate(); this.nearby.update(p, performance.now() / 1000)
+    if (!this.nearby.ready(p)) this.say(FETCHING, 'info', 'fetch', 0)
+    // On a very slow line, start anyway: the ride waits where walls are missing, and says so.
+    await Promise.race([this.nearby.settle(p, START), new Promise((ok) => setTimeout(ok, SLOW))])
+    if (call === this.begun) await this.view.settle(p)
+    if (call !== this.begun) return
+    this.starting = false; if (this.nearby.ready(p)) this.notes = this.notes.filter((n) => n.text !== FETCHING)
     this.setState(auto ? 'title' : 'riding')
     if (!auto) { this.store.data.rodeBefore = true; this.store.write() }
   }
@@ -189,6 +212,7 @@ export class Game {
   // ---------- What the player asks for
   act(a: Action) {
     this.sound.start()
+    if (this.starting) return
     if (a === 'pause') { if (this.state === 'riding') this.setState('paused'); else this.onMenu('back'); return }
     if (a === 'map') { this.onMenu('map'); return }
     if (a === 'info' && this.state === 'paused') { this.onMenu('info'); return }
@@ -237,7 +261,7 @@ export class Game {
     if (this.state === 'title' && this.settings.quality === 'auto') this.tuner.add(now - this.last)
     this.last = now
     this.controls.poll()
-    const live = this.state === 'riding' || this.state === 'title'
+    const live = !this.starting && (this.state === 'riding' || this.state === 'title')
     let input: Input = REST
     if (live) {
       this.bank += dt
@@ -255,6 +279,15 @@ export class Game {
   /** One sixtieth of a second. The same seed and inputs always give the same ride. */
   step(input: Input) {
     const b = this.bike
+    if (this.beat++ % 24 === 0) this.nearby.update(b.p, performance.now() / 1000)
+    // Never ride where the walls are not there yet: a slow line must not change what can be hit.
+    if (!this.nearby.ready(b.p)) {
+      const why = this.nearby.trouble ? 'The next streets could not be fetched. Check your connection: the ride goes on when they arrive.' : 'Fetching the next streets'
+      // Said again for as long as it lasts. The traffic clock stands still, so count steps.
+      if (this.held++ % 270 === 0 || !this.notes.some((n) => n.text === why)) this.say(why, 'info', 'fetch', 0)
+      b.v = 0; return
+    }
+    this.held = 0
     if (this.hud.waiting) { if (input.pedal > 0.1 || Math.abs(input.steer) > 0.2) this.hud.waiting = false; else return }
     this.tick++
     const surface = this.surface(b.p), o = this.on, straight = o && o.s > o.edge.trimA + 2 && o.s < o.edge.line.length - o.edge.trimB - 2 && o.d < o.edge.section.left + 1

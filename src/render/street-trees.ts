@@ -6,7 +6,7 @@ import { rng } from '../geo/random.ts'
 import type { Ground } from '../world/ground.ts'
 import { isPalm, type Tree, STREET_KINDS, type StreetKind } from '../world/street-trees.ts'
 import { PART } from './air.ts'
-import type { AddPool, Item } from './pool.ts'
+import type { AddPool, Item, Pool } from './pool.ts'
 import { merge, paint } from './shapes.ts'
 
 type P3 = [number, number, number]
@@ -174,15 +174,34 @@ export function placed(t: Tree, foot: number): { crown: THREE.Matrix4; trunk: TH
 
 /** Kinds with a second model: the commonest, and red ones with and without flowers. Each model costs a few draws, so the others make do with one. */
 const TWO = new Set<StreetKind>(['evergreen', 'box', 'sycamore', 'cherry', 'elm', 'red'])
-/** Adds every street tree: full models close by and simple ones further off, one pool for each model, however many trees there are. */
-export function streetPools(trees: readonly Tree[], ground: Pick<Ground, 'height'>, pool: AddPool, use: { leafy: THREE.Material; farLeafy: THREE.Material; wood: THREE.Material; farWood: THREE.Material }) {
-  const crown = new Map<string, Item[]>(), trunk = new Map<TrunkKind, Item[]>(), shapes = trunks()
-  const put = <K>(m: Map<K, Item[]>, k: K, it: Item) => { const l = m.get(k); if (l) l.push(it); else m.set(k, [it]) }
-  for (const t of trees) {
-    const at = placed(t, ground.height(t.p[0], t.p[1])), [v, r, b] = t.tint
-    put(crown, `${t.kind} ${TWO.has(t.kind) ? t.look : 0}`, { p: t.p, m: at.crown, c: new THREE.Color(v * r, v, v * b) }); put(trunk, trunkOf(t), { p: t.p, m: at.trunk, c: new THREE.Color(t.kind === 'sycamore' ? '#ddd6c2' : BARK[t.kind]) })
+/** Every street tree in the open tiles: full models close by and simple ones further off, one pool for each model, however many trees there are. A pool is made when the first tree that needs it comes. */
+export class StreetPools {
+  private crowns = new Map<string, Pool>()
+  private stems = new Map<TrunkKind, Pool>()
+  private shapes = trunks()
+  private ground: Pick<Ground, 'height'>
+  private pool: AddPool
+  private use: { leafy: THREE.Material; farLeafy: THREE.Material; wood: THREE.Material; farWood: THREE.Material }
+  constructor(ground: Pick<Ground, 'height'>, pool: AddPool, use: StreetPools['use']) { this.ground = ground; this.pool = pool; this.use = use }
+  private crown(kind: StreetKind, look: 0 | 1): Pool {
+    const k = `${kind} ${look}`
+    let p = this.crowns.get(k)
+    if (!p) this.crowns.set(k, (p = this.pool([{ geometry: crowns(kind, look, true), material: this.use.leafy, tinted: true }], { ...REACH, far: [{ geometry: crowns(kind, look, false), material: this.use.farLeafy, tinted: true }] })))
+    return p
   }
-  const o = { reach: 640, farShadow: false }
-  for (const kind of STREET_KINDS) for (const look of [0, 1] as const) { const items = crown.get(`${kind} ${look}`); if (items) pool(items, [{ geometry: crowns(kind, look, true), material: use.leafy, tinted: true }], { ...o, far: [{ geometry: crowns(kind, look, false), material: use.farLeafy, tinted: true }] }) }
-  for (const [k, items] of trunk) pool(items, [{ geometry: shapes[k].near, material: use.wood, tinted: true }], { ...o, far: [{ geometry: shapes[k].far, material: use.farWood, tinted: true }] })
+  private stem(k: TrunkKind): Pool {
+    let p = this.stems.get(k)
+    if (!p) this.stems.set(k, (p = this.pool([{ geometry: this.shapes[k].near, material: this.use.wood, tinted: true }], { ...REACH, far: [{ geometry: this.shapes[k].far, material: this.use.farWood, tinted: true }] })))
+    return p
+  }
+  /** Copies for the pools, by the pool each belongs in. */
+  items(trees: readonly Tree[]): Map<Pool, Item[]> {
+    const out = new Map<Pool, Item[]>(), put = (p: Pool, it: Item) => { const l = out.get(p); if (l) l.push(it); else out.set(p, [it]) }
+    for (const t of trees) {
+      const at = placed(t, this.ground.height(t.p[0], t.p[1])), [v, r, b] = t.tint
+      put(this.crown(t.kind, TWO.has(t.kind) ? t.look : 0), { p: t.p, m: at.crown, c: new THREE.Color(v * r, v, v * b) }); put(this.stem(trunkOf(t)), { p: t.p, m: at.trunk, c: new THREE.Color(t.kind === 'sycamore' ? '#ddd6c2' : BARK[t.kind]) })
+    }
+    return out
+  }
 }
+const REACH = { reach: 640, farShadow: false }

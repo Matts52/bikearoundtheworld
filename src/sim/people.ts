@@ -60,7 +60,7 @@ export class People {
   private refresh(at: Vec) {
     if (dist(at, this.startsAt) < 30) return
     this.startsAt = [at[0], at[1]]; this.starts = []
-    for (const e of this.graph.near(at[0] - KEEP, at[1] - KEEP, at[0] + KEEP, at[1] + KEEP)) for (const way of this.walks.blocks.get(e.id) ?? []) this.starts.push({ way, weight: way.line.length * (DRAW[e.src.cls] ?? 1) })
+    for (const e of this.graph.near(at[0] - KEEP, at[1] - KEEP, at[0] + KEEP, at[1] + KEEP)) for (const way of this.walks.along(e.id)) this.starts.push({ way, weight: way.line.length * (DRAW[e.src.cls] ?? 1) })
   }
   private spawn(rider: Rider, filling: boolean) {
     let r = this.chance() * this.starts.reduce((sum, x) => sum + x.weight, 0)

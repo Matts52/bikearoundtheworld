@@ -3,7 +3,7 @@ import type { Vec } from '../src/geo/coords.ts'
 import { Line } from '../src/geo/polyline.ts'
 import type { Edge, LaneGraph } from '../src/world/graph.ts'
 import type { Ground } from '../src/world/ground.ts'
-import type { Area, PackCity, PackEdge, PackInfo, PackStreets, ParkTree } from '../src/world/pack.ts'
+import type { Area, PackCity, PackEdge, PackInfo, PackStreets, PackTile, ParkTree } from '../src/world/pack.ts'
 import type { Standing } from '../src/world/standing.ts'
 import type { ParkRecord } from './parks.ts'
 
@@ -28,7 +28,9 @@ export interface Records {
   base?: number
   buildings: Building[]; dates: PackCity['dates']
   /** Bikeways the city's own record already draws beside the kerb. */
-  kerbside: Line[]
+  kerbside: { line: Line; name: string }[]
+  /** A street's name without its 'Street' or 'Ave', so that two spellings match. */
+  plain: (name: string) => string
   /** Something about a piece of street that must not be lost by joining it to the next. */
   tell?: (edge: PackEdge) => string
   fit: (streets: PackStreets, data: PackCity) => void
@@ -37,9 +39,9 @@ export interface Records {
   /** Heights of bridge decks, once the streets' own heights are settled. */
   decks?: (graph: LaneGraph, land: Height) => PackCity['decks']
   /** Where the records or the survey put them: the build moves them off the road. */
-  trees: (graph: LaneGraph, kept: PackCity['buildings']) => Pick<PackCity, 'trees' | 'species' | 'treeHeights'>
+  trees: (graph: LaneGraph, kept: Omit<PackTile['buildings'][number], 'id'>[]) => Pick<PackCity, 'species' | 'treeHeights'> & Pick<PackTile, 'trees'>
   /** Trees in parks from a survey of their own. Left out where `trees` holds them already. */
-  parkTrees?: (areas: Area[], data: PackCity, stand: Standing, mapped: ParkRecord[], ground: Ground) => { trees: ParkTree[]; observed: string; left: Record<string, number>; /** How many stand in parks we have read nothing about. */ unread: number }
+  parkTrees?: (areas: Area[], standing: { trees: PackTile['trees']; buildings: { ring: Vec[] }[] }, stand: Standing, mapped: ParkRecord[], ground: Ground) => { trees: ParkTree[]; observed: string; left: Record<string, number>; /** How many stand in parks we have read nothing about. */ unread: number }
   /** For the report: about the bikeways, about their joins, about the trees. */
   tally: { bikeways: Report; joins: Report; trees: Report }
   sources: PackInfo['sources']; licence: string

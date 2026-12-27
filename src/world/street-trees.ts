@@ -6,7 +6,7 @@ import type { Vec } from '../geo/coords.ts'
 import { clamp, Grid } from '../geo/polyline.ts'
 import { hash, rng, type Rng } from '../geo/random.ts'
 import type { City } from './city.ts'
-import type { PackCity } from './pack.ts'
+import type { PackCity, PackTile } from './pack.ts'
 
 export const STREET_KINDS = ['plain', 'sycamore', 'box', 'magnolia', 'fig', 'evergreen', 'plum', 'cherry', 'narrow', 'elm', 'red', 'weeping', 'olive', 'gum', 'strawberry', 'conifer', 'feather', 'fan'] as const
 export type StreetKind = (typeof STREET_KINDS)[number]
@@ -117,7 +117,7 @@ export function reachOver(t: Tree, k: Kerb): number {
   return t.clear >= 4.3 ? 3.5 : t.clear >= 3.5 ? 2.4 : 1.8
 }
 /** What the street asks of a tree at `p`. */
-export function kerbsBy(city: City, p: Vec): { kerbs: Kerb[]; road: Vec | null } {
+export function kerbsBy(city: Pick<City, 'graph'>, p: Vec): { kerbs: Kerb[]; road: Vec | null } {
   const kerbs: Kerb[] = [], graph = city.graph
   let road: Vec | null = null, best = Infinity
   for (const e of graph.around(p, 4)) {
@@ -162,21 +162,40 @@ const toEdge = (p: Vec, a: Vec, b: Vec) => { const ex = b[0] - a[0], ey = b[1] -
 
 /** Trunks we believe, in inches, or 0. */
 const believed = (inches: number, kind: StreetKind) => (inches > BIGGEST && !isPalm(kind) ? 0 : inches)
-export function streetTrees(city: City): Tree[] {
-  const { trees, species } = city.data, kinds = species.map((s) => { const k = treeKind(s); return k === 'none' || k === 'unnamed' ? 'plain' : k }), factors = species.map(factorOf)
-  const known = new Map<StreetKind, number[]>(), walls = new Grid<PackCity['buildings'][number]>(20)
-  if (!city.data.treeHeights) for (const [, , inches, s] of trees) { const d = believed(inches, kinds[s]); if (d) (known.get(kinds[s]) ?? known.set(kinds[s], []).get(kinds[s])!).push(d) }
-  const middle = new Map([...known].map(([k, l]) => [k, l.sort((a, b) => a - b)[l.length >> 1]]))
-  for (const b of city.data.buildings) { const xs = b.ring.map((p) => p[0]), ys = b.ring.map((p) => p[1]); walls.add(b, Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)) }
-  return trees.map(([x, y, size, s]) => {
-    const p: Vec = [x, y], kind = kinds[s], measured = city.data.treeHeights === true && !isPalm(kind), inches = measured ? 0 : size, d = believed(inches, kind), guess = d || (middle.get(kind) ?? 6) * between(rng(hash(`trunk ${x},${y}`)), 0.7, 1.4)
-    const tree = measured ? measuredTree(p, kind as Exclude<StreetKind, 'feather' | 'fan'>, size) : grown(p, kind, guess, !d, factors[s]), { kerbs, road } = kerbsBy(city, p)
+type Row = PackTile['trees'][number]
+type Told = { graph: City['graph']; data: Pick<PackCity, 'species' | 'treeHeights' | 'trunks'> }
+/** The middle trunk of each kind, for trees whose own is not on record. Worked out by the pipeline, which sees them all. */
+export function middleTrunks(trees: Row[], species: string[]): Record<string, number> {
+  const known = new Map<StreetKind, number[]>()
+  for (const [, , inches, s] of trees) { const kind = plainKind(species[s]), d = believed(inches, kind); if (d) (known.get(kind) ?? known.set(kind, []).get(kind)!).push(d) }
+  return Object.fromEntries([...known].sort(([a], [b]) => a.localeCompare(b)).map(([k, l]) => [k, l.sort((a, b) => a - b)[l.length >> 1]]))
+}
+const plainKind = (name: string): StreetKind => { const k = treeKind(name); return k === 'none' || k === 'unnamed' ? 'plain' : k }
+/** A tree as it would grow with nothing beside it. */
+function wild({ data }: Told, [x, y, size, s]: Row): Tree {
+  const p: Vec = [x, y], kind = plainKind(data.species[s])
+  if (measuredIn(data, kind)) return measuredTree(p, kind as Exclude<StreetKind, 'feather' | 'fan'>, size)
+  const d = believed(size, kind)
+  return grown(p, kind, d || (data.trunks?.[kind] ?? 6) * between(rng(hash(`trunk ${x},${y}`)), 0.7, 1.4), !d, factorOf(data.species[s]))
+}
+const measuredIn = (data: Told['data'], kind: StreetKind) => data.treeHeights === true && !isPalm(kind)
+/** Metres from each tree to the nearest wall as high as its lowest leaves, or undefined with none within six. The pipeline keeps it with the tree, whose wall may stand on the next tile. */
+export function wallsBeside(city: Told, trees: Row[], buildings: Pick<PackTile['buildings'][number], 'ring' | 'h'>[]): (number | undefined)[] {
+  const walls = new Grid<(typeof buildings)[number]>(20)
+  for (const b of buildings) { const xs = b.ring.map((p) => p[0]), ys = b.ring.map((p) => p[1]); walls.add(b, Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)) }
+  return trees.map((t) => {
+    const { p, clear } = wild(city, t)
     let wall = 99
-    for (const b of walls.around(p, 6)) if (b.h > tree.clear) b.ring.forEach((q, i) => { wall = Math.min(wall, toEdge(p, q, b.ring[(i + 1) % b.ring.length])) })
-    prune(tree, kerbs, road, wall, measured)
-    return finished(tree)
+    for (const b of walls.around(p, 6)) if (b.h > clear) b.ring.forEach((q, i) => { wall = Math.min(wall, toEdge(p, q, b.ring[(i + 1) % b.ring.length])) })
+    return wall < 6 ? Math.round(wall * 10) / 10 : undefined
   })
 }
+/** The trees of a tile, fitted to their street. */
+export const streetTrees = (city: Told, trees: Row[]): Tree[] => trees.map((row) => {
+  const tree = wild(city, row), { kerbs, road } = kerbsBy(city, tree.p)
+  prune(tree, kerbs, road, row[4] ?? 99, measuredIn(city.data, tree.kind))
+  return finished(tree)
+})
 const finished = (t: Tree) => { if (!isPalm(t.kind)) t.trunk = t.clear + (t.h - t.clear) * GROWTH[t.kind as keyof typeof GROWTH].into; return t }
 
 /** One tree on its own, away from any street: for pictures and tests. */

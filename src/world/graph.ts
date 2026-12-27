@@ -121,6 +121,28 @@ export class LaneGraph {
     const signalled = new Set<number>()
     for (const p of city.signals) {
       const close = [...nodeGrid.around(p, 24)].filter((n) => dist(this.nodes[n], p) < 24 && degree(n) >= 3)
+      // A wide divided street crosses in two halves, which run opposite ways; the signal is recorded once, for both.
+      const halves = (k: number, cross: string) => this.at[k].map((i) => this.edges[i]).filter(({ src: s }) => s.kind === 'street' && s.oneway && s.name && s.name !== cross).map((e) => ({ name: e.src.name, way: this.leaving(e, k) + (e.a === k ? 0 : Math.PI) }))
+      const over = (from: number, at: number, cross: string, far: number, first: ReturnType<typeof halves>): number | null => {
+        for (const id of this.at[at]) {
+          const e = this.edges[id], m = e.a === at ? e.b : e.a, d = far + e.line.length
+          if (e.src.kind !== 'street' || e.src.name !== cross || d > 42 || m === from) continue
+          if (halves(m, cross).some((x) => first.some((y) => y.name === x.name && Math.abs(angleDiff(x.way, y.way)) > 2.2))) return m
+          const on = over(at, m, cross, d, first)
+          if (on !== null) return on
+        }
+        return null
+      }
+      for (const n of [...close]) for (const cross of new Set(this.at[n].map((id) => this.edges[id].src.name).filter(Boolean))) {
+        const m = over(-1, n, cross, 0, halves(n, cross))
+        if (m !== null && !close.includes(m)) close.push(m)
+      }
+      // A cross street that steps sideways on its way over is still one crossing.
+      const named = (k: number, but: string) => this.at[k].map((i) => this.edges[i].src).filter((s) => s.kind === 'street' && s.name && s.name !== but).map((s) => s.name)
+      for (const n of [...close]) for (const id of this.at[n]) {
+        const e = this.edges[id], m = e.a === n ? e.b : e.a
+        if (e.src.kind === 'street' && e.src.name && e.line.length < 35 && !close.includes(m) && named(n, e.src.name).some((x) => named(m, e.src.name).includes(x))) close.push(m)
+      }
       for (const n of close) { join(close[0], n); signalled.add(n) }
     }
     const members = new Map<number, number[]>()
@@ -163,6 +185,13 @@ export class LaneGraph {
   carMay(e: Edge, dir: Dir) { return e.src.kind === 'street' && (dir === 1 ? e.src.fwd > 0 : e.src.back > 0) }
   /** Not the wrong way, and not where the only lane that way is for buses, unless the city records a bikeway there. */
   bikeMay(e: Edge, dir: Dir) { return e.src.bikeOk && (dir === 1 ? e.src.fwd > 0 || e.bikeF !== null || e.src.kind !== 'street' : !e.src.oneway ? e.src.back > 0 || e.bikeB !== null || e.src.kind !== 'street' : e.src.bikeBack && (!e.src.busB || e.bikeB !== null)) }
+  /** The posted limit, mph, or a guess that never makes a main road look calm: most streets have the city's usual limit, but unposted main roads run faster. */
+  speedOf(e: Edge): number {
+    if (e.speed) return e.speed.mph
+    // Not posted here: the next pieces of the same street are a better guess than its class. The higher of them, and still called assumed.
+    const next = e.src.name ? [e.a, e.b].flatMap((n) => this.at[n]).map((id) => this.edges[id]).filter((o) => o !== e && o.speed && o.src.name === e.src.name).map((o) => o.speed!.mph) : []
+    return next.length ? Math.max(...next) : Math.max(this.rules.speed, /^(trunk|primary)/.test(e.src.cls) ? 35 : e.src.cls.startsWith('secondary') ? 30 : 0)
+  }
   /** The street a bike is riding the wrong way on, or null. Streets and paths run side by side, so one that allows it is enough. */
   against(p: Vec, heading: number, ok: (e: Edge) => boolean = () => true): Edge | null {
     let wrong: Edge | null = null

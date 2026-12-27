@@ -13,8 +13,8 @@ import { saskatoon } from './load.ts'
 const box = (was: Record<string, string> = {}) => ({ was, getItem: (k: string) => was[k] ?? null, setItem: (k: string, v: string) => { was[k] = v } }) as unknown as Storage & { was: Record<string, string> }
 const open = (store: Store, city = home.load()) => {
   Object.assign(globalThis, { window: { addEventListener() {} } })
-  const g = new Game(city, store, 1); Object.assign(g.settings, { cars: 'off', bikes: 'off', people: 'off' })
-  g.view = { settle: async () => {}, setRoute() {}, setMarkers() {}, setLabels() {}, cut() {} } as unknown as Game['view']
+  const g = new Game(city, store, 1, city.info.id === HOME ? home.tile : saskatoon.tile); Object.assign(g.settings, { cars: 'off', bikes: 'off', people: 'off' })
+  g.view = { raise() {}, raze() {}, settle: async () => {}, setRoute() {}, setMarkers() {}, setLabels() {}, cut() {} } as unknown as Game['view']
   return g
 }
 const KEY = 'bike-game', both = home.skip || saskatoon.skip
@@ -77,5 +77,5 @@ test('a route file names the sources of its own city, and its heights are those 
 test('19th Street goes under the freeway, not over it, and the towers downtown are tall', { skip: saskatoon.skip }, () => {
   const c = saskatoon.load(), g = open(new Store(box()), c), p = g.local([-106.66937, 52.12453]), s = g.router.snap(p)!
   assert.equal(s.edge.src.name, '19th Street East'); assert.ok(c.ground.height(...s.p) < 483, `${c.ground.height(...s.p)} m`); assert.ok(c.ground.height(...s.p, Infinity) > 486, 'the freeway passes above')
-  assert.ok(c.data.buildings.filter((b) => b.h > 40).length >= 8)
+  assert.ok(saskatoon.everything().buildings.filter((b) => b.h > 40).length >= 8)
 })

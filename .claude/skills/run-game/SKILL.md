@@ -5,7 +5,7 @@ description: Build the city, start the game, ride a route and take screenshots w
 
 # Run the game
 
-First time in a checkout (about 190 MB to download, or 125 MB with `-- --city sf`, 100 MB of it the laser survey of San Francisco's parks, then under a minute):
+First time in a checkout (about 1 GB to download, 780 MB of it the laser survey of San Francisco's parks, of which 20 MB is kept; or 65 MB with `-- --city saskatoon`; then a minute or two):
 
 ```
 npm install

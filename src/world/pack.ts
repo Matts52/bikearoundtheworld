@@ -1,9 +1,10 @@
 // What a city pack holds on disk. Written by pipeline/build.ts, read by loadCity in city.ts.
+// Streets, records and ground come first and whole, because planning a route needs all of them. Buildings and trees come in square tiles, as the rider nears them.
 // streets.json is OpenStreetMap only. city.json and ground.bin hold city records and surveyed heights fitted to those streets, so all three carry the ODbL.
 import type { Origin, Vec } from '../geo/coords.ts'
 import type { Place } from './places.ts'
 
-export const PACK_VERSION = 6
+export const PACK_VERSION = 7
 export type Bikeway = 'path' | 'separated' | 'buffered' | 'lane' | 'shared' | 'none'
 
 export interface PackInfo {
@@ -12,6 +13,8 @@ export interface PackInfo {
   bounds: [number, number, number, number]
   /** Ground heights: Int16 centimetres above sea level, rows from south to north. */
   ground: { x: number; y: number; step: number; nx: number; ny: number }
+  /** Squares of buildings and trees, `size` metres wide. `have` lists the ones with anything in them, as "column,row", in the order of `tiles/column,row.json`. */
+  tiles: { size: number; have: string[] }
   far: { x: number; y: number; stepX: number; stepY: number; nx: number; ny: number }
   hash: string
   /** Ground heights are above this many metres instead of sea level. */
@@ -40,30 +43,34 @@ export interface PackEdge {
   /** Free space each side from the centre line to the nearest building, metres, at most 30. */
   roomL: number; roomR: number
   bridge: boolean
+  /** The map says the surface is earth, gravel or the like. Absent means paved or not said. */
+  loose?: true
   /** The lane next to the bikeway's side is only for turning that way at the end of the street, a to b and b to a: turning cars cross or share the bikeway. */
   crossF: boolean; crossB: boolean
 }
-export type AreaKind = 'park' | 'wood' | 'scrub' | 'garden' | 'dog' | 'grass' | 'cemetery' | 'pitch' | 'playground' | 'rock' | 'shrubs' | 'water'
+export type AreaKind = 'park' | 'wood' | 'scrub' | 'garden' | 'dog' | 'grass' | 'cemetery' | 'pitch' | 'playground' | 'rock' | 'shrubs' | 'water' | 'beach'
 export interface Area { kind: AreaKind; name: string; ring: Vec[]; /** For a pitch: the game played there. */ sport?: string; surface?: string }
 export type Thing = 'bench' | 'table' | 'bin' | 'water' | 'lamp' | 'mast' | 'flagpole' | 'climb' | 'swing' | 'slide' | 'stone' | 'statue' | 'monument'
 export type TreeKind = 'broadleaf' | 'blossom' | 'cypress' | 'pine' | 'eucalyptus' | 'oak' | 'palm' | 'bush' | 'boulder'
 /** A tree the laser survey saw. Place, height and width are measured from above; the trunk is taken to stand under the top. The kind is ASSUMED from its park. Low tops beside mapped bare rock are taken for boulders. */
 export type ParkTree = [x: number, y: number, height: number, radius: number, kind: TreeKind]
+/** Benches, tables and other single things in parks. `h` is the way it faces, where the map says so. */
+export interface ParkThing { kind: Thing; p: Vec; h?: number }
+/** Fences, walls, hedges and cliffs in and around parks. Heights are the map's or, more often, assumed. */
+export interface Barrier { kind: 'fence' | 'wall' | 'hedge' | 'cliff'; pts: Vec[]; high: number }
 export interface PackStreets {
   nodes: Vec[]; edges: PackEdge[]
   tracks: Vec[][]
   areas: Area[]
   walks: { pts: Vec[]; kind: 'paved' | 'dirt' | 'steps' | 'asphalt' | 'road' | 'unknown' }[]
-  /** Benches, tables and other single things in parks. `h` is the way it faces, where the map says so. */
-  things: { kind: Thing; p: Vec; h?: number }[]
-  /** Fences, walls, hedges and cliffs in and around parks. Heights are the map's or, more often, assumed. */
-  barriers: { kind: 'fence' | 'wall' | 'hedge' | 'cliff'; pts: Vec[]; high: number }[]
   places: Place[]
 }
 export interface PackBike { type: Bikeway; parkingBarrier: boolean; barrier: string; year: number; disputed: boolean; date: string }
 /** From the city's open data and joined to streets by edge number. */
 export interface PackCity {
   bike: Record<number, { f: PackBike | null; b: PackBike | null }>
+  /** Streets with a bikeway record beside them that could not be matched, and streets where the record is a path beside the road. */
+  bikeUnsure?: number[]; beside?: number[]
   speed: Record<number, { mph: number; assumedDefault: boolean; date: string }>
   signals: Vec[]
   stops: { node: number; edge: number }[]
@@ -78,14 +85,37 @@ export interface PackCity {
   /** Turns that signs forbid, at some hour at least. */
   bans: { node: number; from: number; to: number; bikes: boolean }[]
   crosswalks: Vec[]
-  /** Flat rows: ring points, roof height above ground (m). */
-  buildings: { ring: Vec[]; holes?: Vec[][]; h: number }[]
-  /** Trees, those in parks too where `parkTrees` is empty: x, y, trunk diameter as recorded (inches, 0 unknown), or with `treeHeights` the measured height in metres; then the species by its number in `species` */
-  trees: [number, number, number, number][]
-  /** The city's own words, `Latin name :: Common name`. Where nobody recorded a species, only the outline, in brackets. */
+  /** For each kind of park tree, height over radius: where slim ones end and wide ones begin, and the middle of each half. */
+  treeShapes: Partial<Record<TreeKind, [number, number, number]>>
+  /** The city's own words, `Latin name :: Common name`. Where nobody recorded a species, only the outline, in brackets. The trees are in the tiles. */
   species: string[]
   /** The trees come from a height survey, so their heights are measured and their trunks are not known. */
   treeHeights?: boolean
-  parkTrees: ParkTree[]
+  /** The middle trunk of each kind of street tree, inches, for those with none on record. */
+  trunks?: Record<string, number>
   dates: { parkTrees: string; bikeways: string; speeds: string; stops: string; signals: string; buildings: string }
+}
+/** One square of the city: what stands on it. A building belongs to the square its first corner is in. */
+export interface PackTile {
+  /** Outline, courtyards, and roof height above ground (m). `id` is the same whatever else is loaded. */
+  buildings: { id: number; ring: Vec[]; holes?: Vec[][]; h: number }[]
+  /** Trees, those in parks too in a city without `parkTrees`: x, y, trunk diameter as recorded (inches, 0 unknown), or with `treeHeights` the measured height in metres; then the species by its number in `species`, and metres to the nearest wall when it is close */
+  trees: [x: number, y: number, size: number, species: number, wall?: number][]
+  /** What stands in the parks. A barrier belongs to the square its middle is in. */
+  parkTrees?: ParkTree[]; things?: ParkThing[]; barriers?: Barrier[]
+  /** Names on shop fronts, from OpenStreetMap: the place's record, the wall it hangs on, the middle of the board and the way it faces. */
+  signs?: { id: string; name: string; wall: string; p: Vec; heading: number; z: number; width: number; height: number }[]
+}
+export const tileOf = (p: Vec, size: number) => `${Math.floor(p[0] / size)},${Math.floor(p[1] / size)}`
+
+/** Ground heights are kept as the difference from what the three neighbours before them suggest: smooth land becomes small numbers, which compress well. Nothing is lost. */
+export function packHeights(z: Int16Array, nx: number): Int16Array {
+  const out = new Int16Array(z.length)
+  for (let k = 0; k < z.length; k++) { const i = k % nx, west = i ? z[k - 1] : 0, south = k >= nx ? z[k - nx] : 0, corner = i && k >= nx ? z[k - nx - 1] : 0; out[k] = z[k] - (west + south - corner) }
+  return out
+}
+export function unpackHeights(d: Int16Array, nx: number): Int16Array {
+  const z = new Int16Array(d.length)
+  for (let k = 0; k < d.length; k++) { const i = k % nx, west = i ? z[k - 1] : 0, south = k >= nx ? z[k - nx] : 0, corner = i && k >= nx ? z[k - nx - 1] : 0; z[k] = d[k] + west + south - corner }
+  return z
 }

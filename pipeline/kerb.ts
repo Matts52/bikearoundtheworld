@@ -3,14 +3,16 @@ import type { Vec } from '../src/geo/coords.ts'
 import { dist, Grid, inside } from '../src/geo/polyline.ts'
 import type { City } from '../src/world/city.ts'
 import { pavementOf } from '../src/world/pavement.ts'
+import type { PackTile } from '../src/world/pack.ts'
 import { cm } from './frame.ts'
 
 /** Metres: from the kerb to a trunk, the least there may be on a thin median or beside a path, how far a tree may go straight out to a kerb, and how far any other way: not across a carriageway. */
 const KERB = 0.8, LEAST = 0.3, REACH = 8, AROUND = 5
 /** Gives a tree's own place if it is clear of every street, path and track as the game draws them, or else the nearest place that is. Null if there is none within reach. */
-export function roadside(city: City): (p: Vec) => Vec | null {
+export function roadside(city: City, buildings: Omit<PackTile['buildings'][number], 'id'>[]): (p: Vec) => Vec | null {
   const pavement = pavementOf(city), walls = new Grid<Vec[]>(25)
-  for (const { ring } of city.data.buildings) { const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]); walls.add(ring, Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)) }
+  pavement.open('all', { buildings: buildings.map((b, id) => ({ id, ...b })) })
+  for (const { ring } of buildings) { const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]); walls.add(ring, Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)) }
   const clear = (p: Vec, pad: number) => { const s = pavement.at(...p); return s.road >= pad && !s.open }
   const free = (p: Vec, pad: number) => clear(p, pad) && ![...walls.around(p, 0)].some((ring) => inside(p, ring))
   const round = (p: Vec): Vec => [cm(p[0]), cm(p[1])]

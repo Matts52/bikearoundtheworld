@@ -5,13 +5,13 @@ import { Game } from '../src/app/game.ts'
 import { type Ride, type Amount, Store } from '../src/app/save.ts'
 import { dist } from '../src/geo/polyline.ts'
 import { REST } from '../src/sim/bike.ts'
-import { load, skip } from './load.ts'
+import { load, skip, tile } from './load.ts'
 
 const box = (was: Record<string, string> = {}) => ({ getItem: (k: string) => was[k] ?? null, setItem: (k: string, v: string) => { was[k] = v } }) as unknown as Storage
 const open = (store = new Store(box()), seed = 1) => {
   Object.assign(globalThis, { window: { addEventListener() {} } })
-  const g = new Game(load(), store, seed)
-  g.view = { settle: async () => {}, setRoute() {}, setMarkers() {}, setLabels() {}, cut() {} } as unknown as Game['view']
+  const g = new Game(load(), store, seed, tile)
+  g.view = { settle: async () => {}, setRoute() {}, setMarkers() {}, setLabels() {}, cut() {}, raise() {}, raze() {}, draw() {} } as unknown as Game['view']
   return g
 }
 const wiggle = (g: Game) => g.plan([g.local([-122.42723, 37.76935]), g.local([-122.4344, 37.772]), g.local([-122.4425, 37.773])], 'calm')!
@@ -22,7 +22,7 @@ test('typing finds crossings in either order, places, and names with accents, an
   assert.equal(first('Alamo'), 'Alamo Square'); assert.match(first('jose sarria'), /^José Sarria/); assert.equal(first('duboce park'), 'Duboce Park')
   assert.deepEqual(s.find('nowhere at all'), []); assert.deepEqual(s.find('and'), [])
   const all = s.find(''); for (const p of load().streets.places.filter((p) => p.find && p.door)) assert.ok(all.some((n) => n.name === p.name), `${p.name} can be picked without typing`)
-  assert.equal(first('grind'), 'The Grind Cafe'); assert.equal(first('panhandle'), 'Panhandle')
+  assert.equal(first('the grind cafe'), 'The Grind Cafe'); assert.equal(first('panhandle'), 'Panhandle')
   for (const n of all) assert.ok(router.snap(n.p), `${n.name} can be reached`)
 })
 test('a found crossing lies on both of its streets, and a clicked one gets the same name', { skip }, () => {
@@ -42,7 +42,7 @@ test('a ride can be ridden again: by its route, also after a reload, or by the s
   assert.equal(again.again({ ...old, path: [old.path[0]] }), null)
 })
 test('a ride to a place still goes to that place when it is ridden again', { skip }, async () => {
-  const was: Record<string, string> = {}, g = open(new Store(box(was))), cafe = g.search.find('grind')[0], r = g.plan([g.local([-122.42723, 37.76935]), cafe.p], 'calm')!
+  const was: Record<string, string> = {}, g = open(new Store(box(was))), cafe = g.search.find('the grind cafe')[0], r = g.plan([g.local([-122.42723, 37.76935]), cafe.p], 'calm')!
   await g.begin(r, 'x', false, undefined, cafe.place); g.ride!.metres = 500; g.finish(true)
   const again = open(new Store(box(was))); assert.equal(again.goalOf(again.store.data.rides[0])!.name, 'The Grind Cafe')
 })

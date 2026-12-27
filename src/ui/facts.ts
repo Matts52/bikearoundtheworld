@@ -1,10 +1,17 @@
 // Small pieces that say how stressful a street is and how we know.
 import type { Game } from '../app/game.ts'
+import type { Mode } from '../route/router.ts'
 import { type Level, LEVELS, type Stress } from '../route/stress.ts'
 import { evidence } from '../world/evidence.ts'
 import type { Dir, Edge } from '../world/graph.ts'
 import { h } from './dom.ts'
 
+/** What each kind of route is called, and in the middle of a sentence. */
+export const WAYS: Record<Mode, { name: string; way: string; about: string }> = {
+  calm: { name: 'Lower stress', way: 'lower-stress', about: 'Keeps off busy streets, even if much longer' },
+  direct: { name: 'Direct', way: 'direct', about: 'Takes a busy street to save a detour' },
+  shortest: { name: 'Shortest', way: 'shortest', about: 'Whatever the street is like' },
+}
 const ALL: Level[] = [1, 2, 3, 4]
 export const badge = (s: Stress) => h(`span.badge.l${s.level}` as 'span', { 'aria-hidden': true }, `${s.level}${s.atLeast ? '+' : ''}`)
 export const levelName = (s: Stress) => `${LEVELS[s.level].name}${s.atLeast ? ', at least' : ''}`

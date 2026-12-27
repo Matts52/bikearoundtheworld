@@ -3,9 +3,9 @@ import * as THREE from 'three/webgpu'
 import type { Vec } from '../geo/coords.ts'
 import { rng } from '../geo/random.ts'
 import type { City } from '../world/city.ts'
-import type { TreeKind } from '../world/pack.ts'
+import type { ParkTree, TreeKind } from '../world/pack.ts'
 import { PART } from './air.ts'
-import type { AddPool, Item } from './pool.ts'
+import type { AddPool, Item, Pool } from './pool.ts'
 import { merge, paint, rod } from './shapes.ts'
 import { pose } from './place.ts'
 
@@ -67,25 +67,34 @@ export const TREES: Record<TreeKind, Shape> = {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.computeVertexNormals(); return paint(g, colour) })]) },
 }
 
-/** Adds every park tree: a fine shape close by and a plain one far off. */
-export function parkTrees(city: City, pool: AddPool, leafy: THREE.Material, farLeafy: THREE.Material, matt: THREE.Material) {
-  const g = city.graph
-  for (const kind of Object.keys(TREES) as TreeKind[]) {
-    const all = city.data.parkTrees.filter((t) => t[4] === kind), { base, build } = TREES[kind]
-    // Two builds of each kind, one for slim trees and one for wide ones.
-    const slim = (t: (typeof all)[number]) => t[2] / t[3], order = [...all].sort((a, b) => slim(a) - slim(b)), cut = order.length >> 1
-    for (const [look, half] of [order.slice(0, cut), order.slice(cut)].entries()) {
-      if (!half.length) continue
-      round = kind === 'palm' ? 1 : Math.min(2.4, Math.max(0.8, 10 / 3 / slim(half[half.length >> 1])))
-      const items = half.map(([x, y, h, r]): Item => {
-        const c = rng(Math.round(x * 100 + y * 7)), p: Vec = [x, y]
-        // Low branches never reach over a street or a path: a rider has to see, and to fit.
-        if (base > 0 && h * base < 3.4) for (const e of g.around(p, r + 12)) if (e.src.kind !== 'freeway') r = Math.min(r, Math.max(0.9, e.line.nearest(p).d - Math.max(e.section.left, e.section.right) - 0.3))
-        const m = pose(x, city.ground.height(x, y) - 0.1, y, kind === 'boulder' ? 0.6 + c() * 0.5 : c() * 6.283).clone().scale(new THREE.Vector3(r / 3, h / 10, r / 3)), v = 0.84 + c() * 0.22
-        return { p, m, c: new THREE.Color(v * (0.96 + c() * 0.08), v, v * (0.94 + c() * 0.08)) }
-      })
-      const make = (fine: boolean) => build(rng(look + 11), fine), rock = kind === 'boulder'
-      pool(items, [{ geometry: make(true), material: rock ? matt : leafy, tinted: true }], { reach: 640, farShadow: false, far: rock ? undefined : [{ geometry: make(false), material: farLeafy, tinted: true }] })
+/** Park trees, tile by tile: a fine shape close by and a plain one far off. Two builds of each kind, one for slim trees and one for wide ones. */
+export class ParkTrees {
+  private city: City
+  private pools: { pool: Pool; kind: TreeKind; look: number }[] = []
+  constructor(city: City, pool: AddPool, leafy: THREE.Material, farLeafy: THREE.Material, matt: THREE.Material) {
+    this.city = city
+    for (const kind of Object.keys(TREES) as TreeKind[]) {
+      const shape = city.data.treeShapes[kind], rock = kind === 'boulder'
+      if (!shape) continue
+      for (const look of [0, 1]) {
+        round = kind === 'palm' ? 1 : Math.min(2.4, Math.max(0.8, 10 / 3 / shape[1 + look]))
+        const make = (fine: boolean) => TREES[kind].build(rng(look + 11), fine)
+        this.pools.push({ kind, look, pool: pool([{ geometry: make(true), material: rock ? matt : leafy, tinted: true }], { reach: 640, farShadow: false, far: rock ? undefined : [{ geometry: make(false), material: farLeafy, tinted: true }] }) })
+      }
     }
+  }
+  /** The trees of one tile, by the pool each belongs in. */
+  *build(trees: ParkTree[]): Generator<void, [Pool, Item[]][]> {
+    const g = this.city.graph, out = this.pools.map((p): [Pool, Item[]] => [p.pool, []])
+    for (const [n, tree] of trees.entries()) {
+      if (n % 40 === 39) yield
+      const [x, y, h, , kind] = tree, { base } = TREES[kind], look = h / tree[3] < this.city.data.treeShapes[kind]![0] ? 0 : 1, c = rng(Math.round(x * 100 + y * 7)), p: Vec = [x, y]
+      let r = tree[3]
+      // Low branches never reach over a street or a path: a rider has to see, and to fit.
+      if (base > 0 && h * base < 3.4) for (const e of g.around(p, r + 12)) if (e.src.kind !== 'freeway') r = Math.min(r, Math.max(0.9, e.line.nearest(p).d - Math.max(e.section.left, e.section.right) - 0.3))
+      const m = pose(x, this.city.ground.height(x, y) - 0.1, y, kind === 'boulder' ? 0.6 + c() * 0.5 : c() * 6.283).clone().scale(new THREE.Vector3(r / 3, h / 10, r / 3)), v = 0.84 + c() * 0.22
+      out[this.pools.findIndex((q) => q.kind === kind && q.look === look)][1].push({ p, m, c: new THREE.Color(v * (0.96 + c() * 0.08), v, v * (0.94 + c() * 0.08)) })
+    }
+    return out
   }
 }

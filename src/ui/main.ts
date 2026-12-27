@@ -44,7 +44,7 @@ async function start() {
   addEventListener('resize', fit); refresh()
 
   let shownFor: Route | null = null // the ridden route the map was last opened on, so changes being made are not lost. It leaves the map when the ride ends
-  const waited = () => { if (shell.name === 'wait') s.main() }
+  const waited = () => { if (shell.name === 'wait' && !game.busy) s.main() /* a later start may still be on its way */ }
   const s: Screens = {
     game, shell, suggested, refresh, move,
     go: (where, name, goal = null, look) => { shell.wait(); shownFor = null; hud.hint(!store.data.rodeBefore || (store.data.rides.at(-1)?.metres ?? 0) < 300); void game.begin(where, name, false, look, goal).then(waited) },

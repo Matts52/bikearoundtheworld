@@ -1,6 +1,6 @@
 # BUG-1: The first loading screen is far too slow
 
-Status: open, reported by Matt, the player, 2026-12-26. Severity: high. **Matt's verdict: far too slow, and unacceptable.** Nothing is fixed here.
+Status: open, reported by Matt, the player, 2026-12-26. Severity: high. **Matt's verdict: far too slow, and unacceptable.** **Partly better since the city loads in tiles ([larger map](../cycles/cycle-2-larger-map.md)): first pedal 4.5 s, from 6.1; longest block 0.6 s, from 1.8. Not fixed: the targets below are not met, and the title screen and Saskatoon were not timed again.** The rest of this page describes the state before that.
 
 ## What happens
 

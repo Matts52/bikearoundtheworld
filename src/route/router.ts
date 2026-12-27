@@ -6,10 +6,11 @@ import { hillPush, RIDER, steadySpeed } from '../world/effort.ts'
 import type { Dir, Edge } from '../world/graph.ts'
 import { crossingStress, type Level, type Stress, streetStress } from './stress.ts'
 
-export type Mode = 'calm' | 'shortest'
+export const MODES = ['calm', 'direct', 'shortest'] as const
+export type Mode = (typeof MODES)[number]
 export interface Run { edge: number; dir: Dir; s0: number; s1: number }
 export interface Step { at: number; p: Vec; text: string; turn: 'left' | 'right' | 'on' | 'back' | 'start' | 'end'; street: string }
-export interface Watch { at: number; p: Vec; text: string; kind: 'stress' | 'crossing' | 'tracks' | 'hill' | 'oneway' | 'doors' | 'turn' }
+export interface Watch { at: number; p: Vec; text: string; kind: 'stress' | 'crossing' | 'tracks' | 'hill' | 'oneway' | 'doors' | 'turn' | 'surface' }
 export interface Route {
   /** All distances are along `pts`, the line the rider follows. `stopsAt` is where each stop falls on it. */
   mode: Mode; stops: Vec[]; stopsAt: number[]; runs: Run[]; pts: Vec[]; length: number; seconds: number; climb: number; steepest: number; descent: number
@@ -18,15 +19,30 @@ export interface Route {
   z0: number
 }
 interface Snap { edge: Edge; s: number; p: Vec; dir?: Dir }
+/** Why no route joins some stops: which one is the trouble, what is wrong there, and the nearest place that works. */
+export interface Trouble { stop: number; what: 'nowhere to ride' | 'no way out' | 'no way in' | 'no way between'; near: Snap | null }
 const WATTS = 175
 /** Riders are held this far inside the edge of the map, metres. */
 export const EDGE = 5
+/** How many metres further on foot a calmer street is worth, when choosing where to stop for a park. */
+const AWAY: Record<Level, number> = { 1: 0, 2: 0, 3: 60, 4: 200 }
 const CALM: Record<Level, number> = { 1: 1, 2: 1.15, 3: 2.4, 4: 5 }
+/** "Direct" is the least stressful way found that is at most this many times as long as the shortest. */
+export const DIRECT = 1.1
+/** How much stress counts in the searches between the shortest way (0) and the least stressful (1). */
+const BLENDS = [0.6, 0.35, 0.2, 0.1, 0.05]
+
+interface Link { edge: Edge; dir: Dir; key: number; away: number; turn: number }
+const keyOf = (edge: number, dir: Dir) => edge * 2 + (dir === 1 ? 0 : 1)
 
 export class Router {
   private city: City
-  private stress = new Map<string, Stress>()
-  private cross = new Map<string, ReturnType<typeof crossingStress>>()
+  // Worked out once for each street and direction, by `keyOf`.
+  private stress: Stress[] = []
+  private cross: ReturnType<typeof crossingStress>[] = []
+  private links: Link[][] = []
+  private calmly: number[] = []
+  private pause: number[] = []
   private secs = new Map<string, number>()
   private tracked: Set<number>
   /** Streets that leave the part of the map one can ride in. */
@@ -41,8 +57,8 @@ export class Router {
   }
 
   private within(p: Vec, inset = EDGE) { const [w, s, e, n] = this.city.info.bounds; return p[0] >= w + inset && p[0] <= e - inset && p[1] >= s + inset && p[1] <= n - inset }
-  stressOf(e: Edge, dir: Dir): Stress { const k = `${e.id}:${dir}`; let v = this.stress.get(k); if (!v) this.stress.set(k, (v = streetStress(this.city.graph, e, dir))); return v }
-  crossingOf(e: Edge, dir: Dir) { const k = `${e.id}:${dir}`; let v = this.cross.get(k); if (v === undefined) this.cross.set(k, (v = crossingStress(this.city.graph, e, dir))); return v }
+  stressOf(e: Edge, dir: Dir): Stress { return (this.stress[keyOf(e.id, dir)] ??= streetStress(this.city.graph, e, dir)) }
+  crossingOf(e: Edge, dir: Dir) { const k = keyOf(e.id, dir); let v = this.cross[k]; if (v === undefined) this.cross[k] = v = crossingStress(this.city.graph, e, dir); return v }
   hasTracks(e: Edge) { return this.tracked.has(e.id) }
   /** Seconds to ride a street at a steady effort, hills included. */
   private ride(e: Edge, dir: Dir, { watts, motor } = { watts: WATTS, motor: false }): number {
@@ -75,46 +91,120 @@ export class Router {
     return null
   }
 
-  private cost(e: Edge, dir: Dir, mode: Mode, share: number): number {
-    if (mode === 'shortest') return e.line.length * share
+  private joined: { out: Set<number>; in: Set<number> } | null = null
+  /** Streets one can ride away from, and streets one can ride to, from most of the map. Worked out once. */
+  private get ends() {
+    if (this.joined) return this.joined
+    const g = this.city.graph, next = new Map<number, number[]>(), prev = new Map<number, number[]>()
+    for (const e of g.edges) for (const dir of [1, -1] as Dir[]) {
+      if (!g.bikeMay(e, dir)) continue
+      const k = keyOf(e.id, dir), list = this.linksOf(k).map((l) => l.key)
+      for (const n of list) { const p = prev.get(n); if (p) p.push(k); else prev.set(n, [k]) }
+      next.set(k, list)
+    }
+    // Streets off the edge can start or end a ride but never lie in the middle of one.
+    const spread = (from: number, links: Map<number, number[]>) => { const seen = new Set([from]), queue = [from]; for (const k of queue) if (k === from || !this.outside.has(k >> 1)) for (const n of links.get(k) ?? []) if (!seen.has(n)) { seen.add(n); queue.push(n) } return seen }
+    let best = { out: new Set<number>(), in: new Set<number>() }, size = 0
+    const tried = new Set<number>()
+    for (const from of next.keys()) {
+      if (tried.has(from) || this.outside.has(from >> 1)) continue
+      const to = spread(from, next), back = spread(from, prev), core = [...to].filter((k) => back.has(k))
+      for (const k of core) tried.add(k)
+      if (core.length > size) { size = core.length; best = { out: back, in: to } }
+      if (size > next.size / 2) break
+    }
+    const whole = (s: Set<number>) => new Set([...s].map((k) => k >> 1))
+    return (this.joined = { out: whole(best.out), in: whole(best.in) })
+  }
+  /** The nearest place to a point, at most `reach` metres off, that can be ridden to and away from. For the middle of a park that is a path in it or a street at its edge. */
+  aim(p: Vec, reach = 700): Snap | null {
+    const { out, in: into } = this.ends
+    for (let r = 40; ; r = Math.min(reach, r * 2)) {
+      const good = (e: Edge) => out.has(e.id) && into.has(e.id) && !this.outside.has(e.id), found: (Snap & { d: number; cost: number })[] = []
+      for (const e of this.city.graph.near(p[0] - r, p[1] - r, p[0] + r, p[1] + r)) {
+        if (!e.src.bikeOk || e.inner || !good(e)) continue
+        // Clear of the corners, where the nearest street could be another one.
+        const s = clamp(e.line.nearest(p).s, Math.min(e.trimA + 3, e.line.length / 2), Math.max(e.line.length - e.trimB - 3, e.line.length / 2)), q = e.line.place(s).p, d = Math.hypot(q[0] - p[0], q[1] - p[1])
+        if (d < r) found.push({ edge: e, s, p: q, d, cost: d + AWAY[Math.min(...([1, -1] as Dir[]).filter((k) => this.city.graph.bikeMay(e, k)).map((k) => this.stressOf(e, k).level)) as Level] })
+      }
+      const best = found.sort((a, b) => a.cost - b.cost || a.edge.id - b.edge.id).find((f) => { const s = this.snap(f.p); return s && good(s.edge) })
+      if (best || r >= reach) return best ?? null
+    }
+  }
+  /** Which stop keeps a route from being found. Null when nothing does. */
+  trouble(stops: Vec[]): Trouble | null {
+    const snaps = stops.map((p) => this.snap(p)), { out, in: into } = this.ends
+    for (const [stop, s] of snaps.entries()) if (!s) return { stop, what: 'nowhere to ride', near: this.aim(stops[stop]) }
+    for (let i = 1; i < snaps.length; i++) {
+      const a = snaps[i - 1]!, b = snaps[i]!
+      if (this.leg(a, b, 0)) continue
+      if (!out.has(a.edge.id)) return { stop: i - 1, what: 'no way out', near: this.aim(stops[i - 1]) }
+      return { stop: i, what: into.has(b.edge.id) ? 'no way between' : 'no way in', near: this.aim(stops[i]) }
+    }
+    return null
+  }
+
+  /** What a stretch costs. `calm` is how much stress counts: 0 is plain metres, 1 is seconds weighed by stress and hills. */
+  private cost(e: Edge, dir: Dir, calm: number, share: number): number {
+    if (calm === 0) return e.line.length * share
+    const k = keyOf(e.id, dir), whole = (this.calmly[k] ??= this.effort(e, dir))
+    return blend(e.line.length * share, whole * share, calm)
+  }
+  /** Seconds to ride the whole of a street, weighed by stress and hills. */
+  private effort(e: Edge, dir: Dir): number {
     const s = this.stressOf(e, dir), marked = this.city.graph.bike(e, dir)?.type === 'shared' ? 0.08 : 0
     // A little extra for climbs over 5%: they cost more than time.
     const a = e.line.place(0).p, b = e.line.place(e.line.length).p, up = (dir * (this.city.ground.on(e.id, b) - this.city.ground.on(e.id, a))) / Math.max(20, e.line.length)
-    const factor = CALM[s.level] + (s.atLeast ? 0.08 : 0) - marked + Math.max(0, up - 0.05) * 6
-    return this.ride(e, dir) * share * factor + (this.tracked.has(e.id) ? 0.15 * e.line.length * share * 0.15 : 0)
+    const factor = (e.src.loose ? 0.3 : 0) + CALM[s.level] + (s.atLeast ? 0.08 : 0) - marked + Math.max(0, up - 0.05) * 6
+    return this.ride(e, dir) * factor + (this.tracked.has(e.id) ? 0.15 * e.line.length * 0.15 : 0)
   }
   /** The best way between two points, leaving out streets and crossings above `max` stress, except those it starts and ends on. */
-  private leg(from: Snap, to: Snap, mode: Mode, max: Level = 4, weigh: (e: Edge, dir: Dir) => number = () => 1): Run[] | null {
+  /** Seconds lost, and stress counted, at the end of a street. */
+  private passing(e: Edge, dir: Dir) { const k = keyOf(e.id, dir); let v = this.pause[k]; if (v === undefined) { const cross = this.crossingOf(e, dir); this.pause[k] = v = this.wait(e, dir) + (cross ? [0, 0, 6, 45, 120][cross.level] : 0) } return v }
+  /** Where a bike may go from the end of a street, and how sharply it turns. */
+  private linksOf(k: number): Link[] {
+    let list = this.links[k]
+    if (list) return list
+    const g = this.city.graph, e = g.edges[k >> 1], node = g.end(e, k & 1 ? -1 : 1), into = g.leaving(e, node) + Math.PI
+    list = []
+    if (g.bikeMay(e, k & 1 ? -1 : 1)) for (const id of g.at[node]) {
+      const o = g.edges[id], dir: Dir = o.a === node ? 1 : -1
+      if (o === e || !g.bikeMay(o, dir) || g.banned(node, e.id, id, true)) continue
+      const away = g.leaving(o, node)
+      list.push({ edge: o, dir, key: keyOf(id, dir), away, turn: angleDiff(away, into) })
+    }
+    return (this.links[k] = list)
+  }
+  private leg(from: Snap, to: Snap, calm: number, max: Level = 4, weigh: (e: Edge, dir: Dir) => number = () => 1): Run[] | null {
     const g = this.city.graph, ways = (s: Snap) => (s.dir ? [s.dir] : [1, -1]) as Dir[]
     if (from.edge === to.edge) { const dir: Dir = to.s >= from.s ? 1 : -1; if (g.bikeMay(from.edge, dir) && ways(from).includes(dir) && ways(to).includes(dir)) return [{ edge: from.edge.id, dir, s0: from.s, s1: to.s }] }
-    const key = (e: Edge, d: Dir) => e.id * 2 + (d === 1 ? 0 : 1), best = new Map<number, number>(), back = new Map<number, number>(), heap: [number, number][] = []
-    const push = (k: number, c: number, prev: number) => { if (c < (best.get(k) ?? Infinity) - 1e-9) { best.set(k, c); back.set(k, prev); heapPush(heap, [c, k]) } }
-    for (const dir of ways(from)) if (g.bikeMay(from.edge, dir)) push(key(from.edge, dir), this.cost(from.edge, dir, mode, (dir === 1 ? from.edge.line.length - from.s : from.s) / from.edge.line.length), -1)
-    let bestEnd = Infinity, endKey = -1
+    const key = (e: Edge, d: Dir) => keyOf(e.id, d), best = new Float64Array(g.edges.length * 2).fill(Infinity), back = new Int32Array(g.edges.length * 2).fill(-1), heap: [number, number][] = []
+    const push = (k: number, c: number, prev: number) => { if (c < best[k] - 1e-9) { best[k] = c; back[k] = prev; heapPush(heap, [c, k]) } }
+    for (const dir of ways(from)) if (g.bikeMay(from.edge, dir)) push(key(from.edge, dir), this.cost(from.edge, dir, calm, (dir === 1 ? from.edge.line.length - from.s : from.s) / from.edge.line.length), -1)
+    let bestEnd = Infinity, endKey = -1, beforeEnd = -1
     while (heap.length) {
       const [c, k] = heapPop(heap)!
       if (c > bestEnd) break
-      if (c > (best.get(k) ?? Infinity)) continue
-      const e = g.edges[k >> 1], dir: Dir = k & 1 ? -1 : 1, node = g.end(e, dir), into = g.leaving(e, node) + Math.PI
-      const cross = this.crossingOf(e, dir), at = c + (mode === 'calm' ? this.wait(e, dir) + (cross ? [0, 0, 6, 45, 120][cross.level] : 0) : 0)
+      if (c > best[k]) continue
+      const e = g.edges[k >> 1], dir: Dir = k & 1 ? -1 : 1
+      const cross = this.crossingOf(e, dir), at = c + blend(0, this.passing(e, dir), calm)
       if (cross && cross.level > max) continue
-      for (const id of g.at[node]) {
-        const o = g.edges[id], d: Dir = o.a === node ? 1 : -1
-        if (o === e || !g.bikeMay(o, d) || g.banned(node, e.id, id, true)) continue
+      for (const { edge: o, dir: d, key: next, away: leaving, turn } of this.linksOf(k)) {
+        const id = o.id
         if (o !== to.edge && (this.stressOf(o, d).level > max || this.outside.has(id))) continue
         // Turning right round, also when the way back is the other half of a divided street, is rarely easy.
-        let from = e, away = into
-        for (let b = k, i = 0; !o.inner && from.inner && i < 5; i++) { b = back.get(b) ?? -1; if (b < 0) break; from = g.edges[b >> 1]; away = g.leaving(from, g.end(from, b & 1 ? -1 : 1)) + Math.PI }
-        const round = from !== e && !from.inner && Math.abs(angleDiff(g.leaving(o, node), away)) > 2.6 ? (mode === 'calm' ? 60 : 40) : 0
-        const turn = angleDiff(g.leaving(o, node), into), bend = round + (mode === 'calm' ? (Math.abs(turn) > 2.6 ? 20 : turn > 0.6 ? 5 : turn < -0.6 ? 2 : 0) : Math.abs(turn) > 2.6 ? 40 : Math.abs(turn) > 0.6 ? 1 : 0)
+        let from = e, away = leaving - turn
+        for (let b = k, i = 0; !o.inner && from.inner && i < 5; i++) { b = back[b]; if (b < 0) break; from = g.edges[b >> 1]; away = g.leaving(from, g.end(from, b & 1 ? -1 : 1)) + Math.PI }
+        const round = from !== e && !from.inner && Math.abs(angleDiff(leaving, away)) > 2.6 ? blend(40, 60, calm) : 0
+        const bend = round + blend(Math.abs(turn) > 2.6 ? 40 : Math.abs(turn) > 0.6 ? 1 : 0, Math.abs(turn) > 2.6 ? 20 : turn > 0.6 ? 5 : turn < -0.6 ? 2 : 0, calm)
         const w = weigh(o, d)
-        if (o === to.edge && ways(to).includes(d)) { const total = at + bend + this.cost(o, d, mode, (d === 1 ? to.s : o.line.length - to.s) / o.line.length) * w; if (total < bestEnd) { bestEnd = total; endKey = key(o, d); back.set(-2, k) } }
-        push(key(o, d), at + bend + this.cost(o, d, mode, 1) * w, k)
+        if (o === to.edge && ways(to).includes(d)) { const total = at + bend + this.cost(o, d, calm, (d === 1 ? to.s : o.line.length - to.s) / o.line.length) * w; if (total < bestEnd) { bestEnd = total; endKey = next; beforeEnd = k } }
+        push(next, at + bend + this.cost(o, d, calm, 1) * w, k)
       }
     }
     if (endKey < 0) return null
     const keys = [endKey]
-    for (let k = back.get(-2)!; k !== -1; k = back.get(k)!) keys.unshift(k)
+    for (let k = beforeEnd; k !== -1; k = back[k]) keys.unshift(k)
     return keys.map((k, i) => {
       const e = g.edges[k >> 1], dir: Dir = k & 1 ? -1 : 1
       return { edge: e.id, dir, s0: i === 0 ? from.s : dir === 1 ? 0 : e.line.length, s1: i === keys.length - 1 ? to.s : dir === 1 ? e.line.length : 0 }
@@ -148,7 +238,7 @@ export class Router {
     const weigh = (e: Edge, dir: Dir) => { const v = seen.get(`${e.id}:${dir}`); return v && v.n * 8 > e.line.length * 0.5 - 10 ? 1 + v.d / v.n / 4 : e.inner ? 3 : 12 }
     const legs: Run[][] = [], used = [vias[0]]
     for (const next of vias.slice(1)) {
-      const leg = this.leg(used[used.length - 1], next, 'shortest', 4, weigh); const gap = next.along - used[used.length - 1].along
+      const leg = this.leg(used[used.length - 1], next, 0, 4, weigh); const gap = next.along - used[used.length - 1].along
       // A point matched to the wrong street shows as a detour: leave it out and try the next.
       if (leg && this.lengthOf(leg) < (gap > 700 ? 3 : 1.35) * gap + 40) { legs.push(leg); used.push(next) }
     }
@@ -168,13 +258,31 @@ export class Router {
     if (snaps.length < 2 || snaps.some((s) => !s)) return null
     const legs: Run[][] = []
     for (let i = 1; i < snaps.length; i++) {
-      const a = snaps[i - 1]!, b = snaps[i]!, any = this.leg(a, b, mode)
-      if (!any) return null
-      // Lower stress means no busy street at all where there is such a way, unless it is far out of proportion.
-      const easy = mode === 'calm' ? this.leg(a, b, mode, 2) : null
-      legs.push(easy && this.seconds(easy) < 1.6 * this.seconds(any) + 120 ? easy : any)
+      const a = snaps[i - 1]!, b = snaps[i]!, way = mode === 'shortest' ? this.leg(a, b, 0) : mode === 'calm' ? this.calmLeg(a, b) : this.directLeg(a, b)
+      if (!way) return null
+      legs.push(way)
     }
     return this.describe(legs, mode, snaps.map((s) => s!.p))
+  }
+
+  /** Lower stress means no busy street at all where there is such a way, unless it is far out of proportion. */
+  private calmLeg(a: Snap, b: Snap): Run[] | null {
+    const any = this.leg(a, b, 1), easy = any && this.leg(a, b, 1, 2)
+    return easy && this.seconds(easy) < 1.6 * this.seconds(any) + 120 ? easy : any
+  }
+  /** Direct means the least stressful way of those hardly longer than the shortest. A little busy street is allowed when it saves a real detour, but never more of the hardest kind than the shortest way has. */
+  private directLeg(a: Snap, b: Snap): Run[] | null {
+    const short = this.leg(a, b, 0), most = short && this.lengthOf(short) * DIRECT
+    if (!short || !most) return short
+    const hard = (runs: Run[]) => runs.reduce((sum, r, i) => { const e = this.city.graph.edges[r.edge]; return sum + this.cost(e, r.dir, 1, Math.abs(r.s1 - r.s0) / e.line.length) + (i < runs.length - 1 ? this.passing(e, r.dir) : 0) }, 0)
+    const worst = (runs: Run[]) => runs.reduce((sum, r) => { const e = this.city.graph.edges[r.edge]; return sum + (this.stressOf(e, r.dir).level === 4 ? Math.abs(r.s1 - r.s0) : 0) }, 0), limit = worst(short) + 10
+    let best = short, least = hard(short)
+    const take = (runs: Run[] | null) => { if (!runs || this.lengthOf(runs) > most || worst(runs) > limit) return false; const h = hard(runs); if (h < least) { best = runs; least = h } return true }
+    // The lower-stress way itself, when it is short enough, needs no compromise.
+    const calm = this.calmLeg(a, b)
+    if (take(calm)) return calm
+    for (const w of BLENDS) if (take(this.leg(a, b, w))) break // less weight on stress only gives shorter and harder ways
+    return best
   }
 
   describe(legs: Run[][], mode: Mode, stops: Vec[]): Route | null {
@@ -196,6 +304,8 @@ export class Router {
     const note = (kind: Watch['kind'], key: string, at: number, text: string) => { if (!heard.has(key)) { heard.add(key); watch.push({ at, p: [0, 0], text, kind }) } }
     // A few metres on a cross street, to carry on along the same one, is not two turns.
     const plain = runs.filter((r) => { const e = g.edges[r.edge]; return !e.inner && Math.abs(r.s1 - r.s0) - e.trimA - e.trimB > 4 }), jog = new Set(plain.filter((r, i) => i > 0 && i < plain.length - 1 && Math.abs(r.s1 - r.s0) < 40 && nameOf(g.edges[plain[i - 1].edge]) === nameOf(g.edges[plain[i + 1].edge]) && nameOf(g.edges[r.edge]) !== nameOf(g.edges[plain[i + 1].edge])))
+    const longest: Partial<Record<Level, { metres: number; stress: Stress; name: string }>> = {} // short pieces count too, when nothing longer is as hard
+    const spans: [number, number][] = [], loose: { at: number; metres: number } = { at: 0, metres: 0 }
     let before: Level | 0 = 0 // taking out a doubled-back corner can shorten the piece before
     let sidestep: { at: number; run: Run; edge: Edge } | null = null
     runs.forEach((r, i) => {
@@ -205,13 +315,16 @@ export class Router {
         const cut = (from: number, to: number) => { const l = e.line.offset(side, from, Math.max(to, from + 0.1), 12); return r.dir === -1 ? l.reverse() : l }
         let piece = cut(a, b)
         const corner = bend(pts, piece), end = pts[pts.length - 1], next = piece[1]
-        // Where the riding place shifts sideways from one street piece to the next, drift over instead of stepping across.
-        if (end && !corner.length && Math.abs((piece[0][0] - end[0]) * (next[1] - piece[0][1]) - (piece[0][1] - end[1]) * (next[0] - piece[0][0])) / Math.max(0.01, Math.hypot(next[0] - piece[0][0], next[1] - piece[0][1])) > 0.25) { const drift = Math.min(10, (b - a) / 2); piece = r.dir === 1 ? cut(a + drift, b) : cut(a, b - drift) }
+        // Where the riding place shifts sideways from one street piece to the next, drift over instead of stepping across. Coming off a path in the middle of a two-way street, get out of the oncoming lane first.
+        if (end && !corner.length && Math.abs((piece[0][0] - end[0]) * (next[1] - piece[0][1]) - (piece[0][1] - end[1]) * (next[0] - piece[0][0])) / Math.max(0.01, Math.hypot(next[0] - piece[0][0], next[1] - piece[0][1])) > 0.25) { const from = e.line.nearest(end).side, own = g.lanes(e, r.dir), against = !e.src.oneway && own.length > 0 && !own.some((l) => from > l.from - 0.2 && from < l.to + 0.2) && Math.abs(from) < e.section.left, drift = Math.min(against ? 4 : 10, (b - a) / 2); piece = r.dir === 1 ? cut(a + drift, b) : cut(a, b - drift) }
         add([...corner, ...piece])
       }
       const ridden = length - was
-      byLevel[ridden < 0 && before ? before : stress.level] += ridden; before = stress.level;  atLeast ||= stress.atLeast
+      byLevel[ridden < 0 && before ? before : stress.level] += ridden; before = stress.level; atLeast ||= stress.atLeast
+      if (e.src.bridge && ridden > 1 && !ground.decks.has(e.id)) spans.push([was, length]) // where the pack has no height for the bridge itself
+      if (e.src.loose && ridden > 0) { loose.at ||= was || 1; loose.metres += ridden }
       if (ends.has(i)) { stopsAt.push(length); fixed = pts.length - 1 }
+      if (ridden > 5 && ridden > (longest[stress.level]?.metres ?? 0)) longest[stress.level] = { metres: ridden, stress, name }
       if (ridden > 15 && (!worst || stress.level > worst.level || (stress.level === worst.level && stress.atLeast && !worst.atLeast))) worst = { ...stress, where: name }
       // Words for turns compare the street you were on with the street you go to, not the short pieces inside a junction.
       if (jog.has(r)) sidestep = { at: was, run: r, edge: e }
@@ -248,8 +361,10 @@ export class Router {
       }
     })
     if (pts.length < 2 || length < 2) return null
+    for (const level of [3, 4] as Level[]) { const l = longest[level], w = worst as Route['worst']; if (l && (!w || w.level < level)) { worst = { ...l.stress, where: l.name }; atLeast ||= l.stress.atLeast; note('stress', `s${l.name}${level}`, 0, `${l.name}, for a few metres: ${l.stress.reason}`) } }
     this.railCrossings(pts, (at, square, street) => note('tracks', `x${Math.round(at)}`, Math.max(0, at - 15), square ? `Streetcar tracks to cross${street}. Take them square on` : `Streetcar tracks cut across your line${street}. Slow down and turn to meet them square on`))
-    const z0 = ground.on(runs[0].edge, pts[0]), profile = ground.profile(pts, z0), line = new Line(pts)
+    if (loose.metres > 30) note('surface', 'loose', loose.at, 'Unpaved path: earth or gravel, soft or slippery after rain')
+    const z0 = ground.on(runs[0].edge, pts[0]), profile = ground.profile(pts, z0, 5, spans), line = new Line(pts)
     if (profile.steepest > 0.08) note('hill', 'up', profile.steepestAt, `Steepest climb: ${Math.round(profile.steepest * 100)}%`)
     if (profile.descent > 0.08) note('hill', 'down', profile.descentAt, `Steep way down: ${Math.round(profile.descent * 100)}%. Brake before it, not on it`)
     for (const w of watch) w.p = line.place(w.at).p
@@ -280,6 +395,8 @@ export class Router {
     }
   }
 }
+/** Between metres (0) and seconds of calm riding (1), a second counting as 8 metres. */
+const blend = (metres: number, seconds: number, calm: number) => (calm === 0 ? metres : calm === 1 ? seconds : (1 - calm) * metres + calm * 8 * seconds)
 /** From here on, radians, it is a U-turn. */
 const ROUND = 2.5
 const TURN = 0.6

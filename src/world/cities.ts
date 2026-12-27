@@ -36,7 +36,7 @@ export const CITIES: CitySettings[] = [
     ride: { name: 'The Wiggle', button: 'Ride the Wiggle', detail: (l) => `Market Street to the Panhandle, ${l}`, stops: [[-122.42723, 37.76935], [-122.4344, 37.772], [-122.4425, 37.773]] },
     scene: [[-122.43215, 37.77085], [-122.4344, 37.772], [-122.4425, 37.773]], fogBank: true, // the middle of the Wiggle
     wander: { at: [-122.4331, 37.76935], look: 0, detail: 'Start by Duboce Park, go anywhere, find places' },
-    start: 'where the Wiggle does, by Market Street', covers: 'the streets around the Wiggle', crossing: 'haight scott',
+    start: 'where the Wiggle does, by Market Street', covers: 'the Mission to Ocean Beach, and leaves out downtown', crossing: 'haight scott',
   },
   {
     // 50 km/h where nothing else is posted: City of Saskatoon, residential speed limit review, June 2021. No record needs it today, except where the map and the city differ.

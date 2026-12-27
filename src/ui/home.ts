@@ -21,7 +21,7 @@ export function home(s: Screens) {
       last && !again ? choose(`Ride again: ${last.ride.name}`, `${metres(last.route.length, u)}, last ridden ${day(last.ride.made)}`, () => s.go(last.route, last.ride.name, game.goalOf(last.ride)), true) : null,
       choose(`${city.ride.button}${again ? ' again' : ''}`, city.ride.detail(metres(suggested.length, u)), () => s.go(suggested, city.ride.name), !last || !!again),
       kept ? choose('Your routes and rides', kept, () => s.library()) : null,
-      choose('Plan a route', 'Search or click, and compare two ways by stress', () => s.map()), choose('Wander', city.wander.detail, () => s.wander())),
+      choose('Plan a route', 'Search or click, and compare three ways by stress', () => s.map()), choose('Wander', city.wander.detail, () => s.wander())),
     h('div.row', {}, shell.button('Settings', () => s.settings()), shell.button('Controls', () => s.controls())),
     game.store.problem || game.store.notice ? h('p.small', { role: 'alert' }, [game.store.problem, game.store.notice].filter(Boolean).join(' ')) : null,
     h('p.small', {}, `Streets, hills and bikeways come from public records; some are old or incomplete. ${game.city.data.treeHeights ? 'Trees stand where a height survey found them; their kinds are not known.' : 'Street trees stand where the city records them, at sizes estimated from their trunks.'} Traffic, people, light timings, house fronts${game.city.settings.id === HOME ? ", street furniture and the mural's picture" : ' and street furniture'} are invented, ${game.city.info.sources.parkTrees ? 'kinds of park tree and heights of fences' : 'heights of fences'} are assumed, and drivers here are more careful than real ones.`)))

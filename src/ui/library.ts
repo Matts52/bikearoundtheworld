@@ -2,6 +2,7 @@
 import type { Game } from '../app/game.ts'
 import { madeIn, type Ride, type SavedRoute } from '../app/save.ts'
 import { h, metres, minutes } from './dom.ts'
+import { WAYS } from './facts.ts'
 import type { Screens } from './shell.ts'
 
 export const day = (made: string) => { const d = new Date(made); return Number.isNaN(d.getTime()) ? 'some time ago' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) }) }
@@ -9,7 +10,7 @@ const FIRST = 8
 
 /** The saved routes, each with a way to open it and to delete it. Deleting can be undone. */
 export function routeList(game: Game, open: { label: string; f: (r: SavedRoute) => void }[], changed: (said: Node) => void) {
-  return game.store.data.routes.filter((r) => madeIn(r, game.id)).reverse().map((r) => h('div.item', {}, h('button', { onclick: () => open[0].f(r) }, r.name, h('span', {}, `${r.mode === 'calm' ? 'Lower stress' : 'Shortest'}, saved ${day(r.made)}`)),
+  return game.store.data.routes.filter((r) => madeIn(r, game.id)).reverse().map((r) => h('div.item', {}, h('button', { onclick: () => open[0].f(r) }, r.name, h('span', {}, `${WAYS[r.mode].name}, saved ${day(r.made)}`)),
     ...open.slice(1).map((o) => h('button', { 'aria-label': `${o.label}: ${r.name}`, onclick: () => o.f(r) }, o.label)),
     h('button', { 'aria-label': `Delete ${r.name}`, onclick: () => {
       game.store.forget(r.id)

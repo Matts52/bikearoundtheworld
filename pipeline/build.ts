@@ -2,22 +2,24 @@
 // Usage: npm run data:build [-- --city saskatoon]. Without a city, builds them all, side by side.
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { gzipSync } from 'node:zlib'
 import { cm, count, type Frame, type Osm, type Records, type Report } from './frame.ts'
-import { AREAS, chosen, PILOT, SASKATOON } from './pilot-area.ts'
+import { AREAS, chosen, ORIGIN, PILOT, SASKATOON } from './pilot-area.ts'
 import { roadside } from './kerb.ts'
-import { areaKind, type ParkRecord, readParks } from './parks.ts'
+import { areaKind, type ParkRecord, readParks, treeShapes } from './parks.ts'
 import { giveDoors, openStreets, readPlaces } from './places.ts'
 import { sanFrancisco } from './san-francisco.ts'
 import { saskatoon } from './saskatoon.ts'
 import { projection, type Vec } from '../src/geo/coords.ts'
 import { angleDiff, area, Grid, inside, Line, simplify } from '../src/geo/polyline.ts'
-import { PACK_VERSION, type PackCity, type PackEdge, type PackInfo, type PackStreets } from '../src/world/pack.ts'
+import { packHeights, PACK_VERSION, type PackCity, type PackEdge, type PackInfo, type PackStreets, type PackTile, tileOf } from '../src/world/pack.ts'
+import { shopSigns } from '../src/world/fronts.ts'
 import { openCity } from '../src/world/city.ts'
 import { LaneGraph } from '../src/world/graph.ts'
-import { treeKind } from '../src/world/street-trees.ts'
+import { middleTrunks, treeKind, wallsBeside } from '../src/world/street-trees.ts'
 import { Ground } from '../src/world/ground.ts'
-import { standing } from '../src/world/standing.ts'
+import { standing as room } from '../src/world/standing.ts'
 
 const CITIES: Record<string, (frame: Frame) => Promise<Records>> = { [PILOT.id]: sanFrancisco, [SASKATOON.id]: saskatoon }
 const wanted = chosen(AREAS), AREA = wanted[0]
@@ -32,7 +34,7 @@ const manifest = JSON.parse(raw('manifest.json').toString())
 for (const [name, m] of Object.entries<any>(manifest))
   if (createHash('sha256').update(raw(name)).digest('hex') !== m.sha256) { console.error(`${name} does not match the manifest. Run: npm run data:get -- --force`); process.exit(1) }
 
-const origin = { lon: (AREA.west + AREA.east) / 2, lat: (AREA.south + AREA.north) / 2 }
+const origin = AREA === PILOT ? ORIGIN : { lon: (AREA.west + AREA.east) / 2, lat: (AREA.south + AREA.north) / 2 }
 const { toLocal, toLonLat } = projection(origin)
 const pt = ([lon, lat]: number[]): Vec => { const [x, y] = toLocal(lon, lat); return [cm(x), cm(y)] }
 const [w, s] = pt([AREA.west, AREA.south]), [e, n] = pt([AREA.east, AREA.north])
@@ -78,6 +80,7 @@ const kindOf = (t: Record<string, string>): PackEdge['kind'] | null => {
   if (h === 'motorway' || h === 'motorway_link') return 'freeway'
   if (t.area === 'yes' || t.access === 'private' || t.access === 'no') return null
   if (h === 'busway') return 'busway'
+  if ((STREET.has(h) || (h === 'service' && t.name && !t.service && t.bicycle !== 'no')) && t.motor_vehicle === 'no' && ![t.bus, t.psv, t.taxi].includes('yes')) return 'path' // closed to cars
   if (STREET.has(h)) return 'street'
   if (h === 'service') return t.service === 'alley' || (t.name && !t.service) ? 'street' : null
   if (h === 'cycleway') return 'path'
@@ -94,6 +97,7 @@ const parking = (t: Record<string, string>, side: 'left' | 'right') => {
   const v = t[`parking:${side}`] ?? t['parking:both'] ?? t[`parking:lane:${side}`] ?? t['parking:lane:both']
   return v === undefined ? null : !['no', 'no_parking', 'no_stopping', 'separate', 'fire_lane'].includes(v)
 }
+const LOOSE = new Set(['dirt', 'earth', 'ground', 'gravel', 'fine_gravel', 'pebblestone', 'compacted', 'unpaved', 'sand', 'mud', 'grass', 'woodchips'])
 let busSideless = 0
 const edges: PackEdge[] = []
 for (const way of ways) {
@@ -120,7 +124,7 @@ for (const way of ways) {
     bikeBack: oneway && (t['oneway:bicycle'] === 'no' || /^opposite/.test(t.cycleway ?? t['cycleway:left'] ?? '')),
     bikeOk: way.kind !== 'freeway' && t.bicycle !== 'no' && (way.kind !== 'busway' || ['yes', 'designated'].includes(t.bicycle)),
     bikeLeft: oneway && ['track', 'lane', 'separate'].includes(t['cycleway:left']) && !['track', 'lane', 'separate'].includes(t['cycleway:right']) && t['oneway:bicycle'] !== 'no',
-    parkL: parking(t, turned ? 'right' : 'left'), parkR: parking(t, turned ? 'left' : 'right'), bridge: t.bridge !== undefined && t.bridge !== 'no',
+    parkL: parking(t, turned ? 'right' : 'left'), parkR: parking(t, turned ? 'left' : 'right'), bridge: t.bridge !== undefined && t.bridge !== 'no', ...(LOOSE.has(t.surface) ? { loose: true as const } : {}),
   }
   // Is the lane beside the bikeway a turn lane? Bus and bike lanes at that edge are skipped.
   const across = (side: 'forward' | 'backward' | '', left: boolean) => {
@@ -166,19 +170,32 @@ for (const o of osm) {
   if (!always) turnsOff['part of the day']++
 }
 // The map draws some kerbside bikeways a second time, as a path beside the street. The city's record is the source for bikeways, so drop the copy.
-let copies = 0
+let copies = 0, copiesKept = 0
 {
-  const kerbside = records.kerbside, g = new Grid<Line>(30)
-  for (const line of kerbside) { const xs = line.pts.map((p) => p[0]), ys = line.pts.map((p) => p[1]); g.add(line, Math.min(...xs) - 16, Math.min(...ys) - 16, Math.max(...xs) + 16, Math.max(...ys) + 16) }
+  const { kerbside, plain } = records, g = new Grid<(typeof kerbside)[number]>(30)
+  for (const k of kerbside) { const { line } = k; const xs = line.pts.map((p) => p[0]), ys = line.pts.map((p) => p[1]); g.add(k, Math.min(...xs) - 16, Math.min(...ys) - 16, Math.max(...xs) + 16, Math.max(...ys) + 16) }
+  const twice = new Set<PackEdge>(), streetGrid = new Grid<{ o: PackEdge; l: Line }>(40)
+  for (const o of edges) if (o.kind === 'street') { const xs = o.pts.map((p) => p[0]), ys = o.pts.map((p) => p[1]); streetGrid.add({ o, l: new Line(o.pts) }, Math.min(...xs) - 16, Math.min(...ys) - 16, Math.max(...xs) + 16, Math.max(...ys) + 16) }
   for (let i = edges.length - 1; i >= 0; i--) {
     if (edges[i].kind !== 'path' || edges[i].cls !== 'cycleway') continue
     const line = new Line(edges[i].pts), N = 9
     let near = 0
-    for (let k = 0; k < N; k++) { const q = line.place((line.length * (k + 0.5)) / N); if ([...g.near(q.p[0], q.p[1], q.p[0], q.p[1])].some((l) => { const h = l.nearest(q.p); return h.d < 14 && h.s > 0.5 && h.s < l.length - 0.5 && Math.abs(Math.cos(h.heading - q.heading)) > 0.92 })) near++ }
-    // Only a true copy: the street beside it must carry riders the same way. A path against a one-way street is a bikeway of its own.
-    const mid = line.place(line.length / 2), carries = (way: number) => edges.some((o) => { if (o.kind !== 'street') return false; const h = new Line(o.pts).nearest(mid.p), cos = Math.cos(h.heading - mid.heading) * way; return h.d < 16 && Math.abs(cos) > 0.9 && (cos > 0 || !o.oneway) })
-    if (near / N > 0.7 && carries(1) && (edges[i].oneway || carries(-1))) { edges.splice(i, 1); copies++ }
+    const recorded = new Set<string>()
+    for (let k = 0; k < N; k++) { const q = line.place((line.length * (k + 0.5)) / N); if ([...g.near(q.p[0], q.p[1], q.p[0], q.p[1])].filter(({ line: l, name }) => { const h = l.nearest(q.p), hit = h.d < 14 && h.s > 0.5 && h.s < l.length - 0.5 && Math.abs(Math.cos(h.heading - q.heading)) > 0.92; if (hit) recorded.add(name); return hit }).length) near++ }
+    // Only a true copy: the street beside it must be the one the record names, and carry riders the same way. A path against a one-way street is a bikeway of its own.
+    const mid = line.place(line.length / 2), carries = (way: number) => [...streetGrid.near(mid.p[0], mid.p[1], mid.p[0], mid.p[1])].some(({ o, l }) => { if (!recorded.has(plain(o.name))) return false; const h = l.nearest(mid.p), cos = Math.cos(h.heading - mid.heading) * way; return h.d < 16 && Math.abs(cos) > 0.9 && (cos > 0 || !o.oneway) })
+    if (near / N > 0.7 && carries(1) && (edges[i].oneway || carries(-1))) twice.add(edges[i])
   }
+  // Half a path is worse than two: a path goes only if every piece of it is a copy.
+  for (const e of [...twice]) if (edges.some((o) => o.way === e.way && !twice.has(o) && o.kind === 'path')) { twice.delete(e); copiesKept++ }
+  // A copy stays where it is the only way on: a path that goes on across a junction must still be joined to the street network.
+  const meet = nodes.map(() => [] as PackEdge[]), on = (id: number, e: PackEdge) => meet[id].filter((o) => o !== e)
+  for (const e of edges) { meet[e.a].push(e); meet[e.b].push(e) }
+  for (let again = true; again;) {
+    again = false
+    for (const e of twice) if ([e.a, e.b].some((id) => { const rest = on(id, e).filter((o) => !twice.has(o)); return rest.some((o) => o.kind === 'path') && !rest.some((o) => o.kind === 'street') })) { twice.delete(e); copiesKept++; again = true }
+  }
+  copies = twice.size; edges.splice(0, edges.length, ...edges.filter((e) => !twice.has(e)))
 }
 // The map cuts a street wherever a tag changes. Join the pieces again when nothing we use differs, or when one is too short to drive on.
 let joined = 0
@@ -193,7 +210,7 @@ let joined = 0
     for (let n = 0; n < nodes.length; n++) {
       if (at[n].size !== 2) continue
       let [p, q] = [...at[n]]
-      if (p.a === p.b || q.a === q.b || p.kind !== q.kind || p.kind === 'freeway' || p.name !== q.name || p.oneway !== q.oneway || p.bridge !== q.bridge || p.bikeOk !== q.bikeOk || (records.tell && records.tell(p) !== records.tell(q))) continue
+      if (p.a === p.b || q.a === q.b || p.kind !== q.kind || p.kind === 'freeway' || p.name !== q.name || p.oneway !== q.oneway || p.bridge !== q.bridge || p.loose !== q.loose || p.bikeOk !== q.bikeOk || (records.tell && records.tell(p) !== records.tell(q))) continue
       const [p0, q0] = [p, q]
       if (p.oneway) { if (p.b !== n) [p, q] = [q, p]; if (p.b !== n || q.a !== n) continue } else { if (p.b !== n) p = turned(p); if (q.a !== n) q = turned(q) }
       if (p.a === q.b) continue // would close a loop
@@ -241,7 +258,7 @@ const clip = (ring: Vec[]): Vec[] => {
   }
   return ring
 }
-const areas: PackStreets['areas'] = []
+const areas: PackStreets['areas'] = [], islands = new Set<PackStreets['areas'][number]>()
 const parkRecords: ParkRecord[] = JSON.parse(raw('parks.json').toString()).elements
 for (const o of [...osm, ...parkRecords.filter((r) => r.tags?.natural === 'bare_rock' || r.tags?.natural === 'shrubbery') as Osm[]]) {
   const t = o.tags
@@ -267,23 +284,35 @@ for (const o of [...osm, ...parkRecords.filter((r) => r.tags?.natural === 'bare_
     outers.splice(0, outers.length, ...rings)
   }
   for (const g of outers) { const ring = kind === 'water' ? clip(ringOf(g)) : ringOf(g); if (ring.length >= 4 && Math.abs(area(ring)) > 30) areas.push({ kind, name: t.name ?? '', ring, ...(kind === 'pitch' && t.sport ? { sport: t.sport } : {}), ...(t.surface ? { surface: t.surface } : {}) }) }
+  // An island in a lake is land again. Only whole rings: an island in pieces is left out.
+  if (kind === 'water') for (const m of o.members ?? []) if (m.role === 'inner' && m.geometry) { const ring = ringOf(m.geometry); if (ring.length >= 4 && Math.abs(area(ring)) > 200) { const island: PackStreets['areas'][number] = { kind: 'wood', name: '', ring }; islands.add(island); areas.push(island) } }
 }
-areas.sort((a, b) => Number(a.kind === 'water') - Number(b.kind === 'water') || Math.abs(area(b.ring)) - Math.abs(area(a.ring))) // water is painted last
+// Water is painted last, and its islands after it.
+const layer = (a: PackStreets['areas'][number]) => (islands.has(a) ? 2 : a.kind === 'water' ? 1 : 0)
+areas.sort((a, b) => layer(a) - layer(b) || Math.abs(area(b.ring)) - Math.abs(area(a.ring)))
 // Walks, and roads inside parks that the map gives no lanes for. A way that leaves the area is cut at its edge.
-const inGreen = (p: Vec) => areas.some((a) => a.kind !== 'grass' && a.kind !== 'pitch' && a.kind !== 'water' && inside(p, a.ring))
-const within = (pts: Vec[], ok: (p: Vec) => boolean) => { const runs: Vec[][] = [[]]; for (const p of pts) if (ok(p)) runs[runs.length - 1].push(p); else if (runs[runs.length - 1].length) runs.push([]); return runs.filter((r) => r.length > 1) }
-const mapped = osm.filter((o) => o.type === 'way' && o.geometry && o.tags?.highway && !(Number(o.tags.layer) < 0) && !['yes', 'building_passage'].includes(o.tags.tunnel ?? '')), FOOT = ['footway', 'path', 'pedestrian']
+const inGreen = (p: Vec) => areas.some((a) => !['grass', 'pitch', 'water', 'beach'].includes(a.kind) && inside(p, a.ring))
+/** The parts of a line where something holds, cut where it stops holding and not at the last point before: points can lie hundreds of metres apart. */
+const within = (pts: Vec[], ok: (p: Vec) => boolean) => {
+  const runs: Vec[][] = [[]]
+  pts.forEach((p, i) => {
+    if (i && ok(pts[i - 1]) !== ok(p)) { let a = pts[i - 1], b = p; const was = ok(a); for (let k = 0; k < 16; k++) { const m: Vec = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (ok(m) === was) a = m; else b = m } const e = was ? a : b; if (!was) runs.push([]); runs[runs.length - 1].push([cm(e[0]), cm(e[1])]) }
+    if (ok(p)) runs[runs.length - 1].push(p)
+  })
+  return runs.filter((r) => r.length > 1)
+}
+const mapped = osm.filter((o) => o.type === 'way' && o.geometry && o.tags?.highway && !(Number(o.tags.layer) < 0) && !['yes', 'building_passage'].includes(o.tags.tunnel ?? '')), FOOT = ['footway', 'path', 'pedestrian', 'bridleway']
 const footing = (t: Record<string, string>) => (t.highway === 'steps' ? 'steps' : t.highway === 'service' ? 'road' : !t.surface ? 'unknown' : t.surface === 'asphalt' ? 'asphalt' : /^(dirt|ground|earth|gravel|fine_gravel|compacted|woodchips|sand|unpaved)$/.test(t.surface) ? 'dirt' : 'paved')
 const sidewalk = (t: Record<string, string>) => ['sidewalk', 'crossing', 'traffic_island'].includes(t.footway ?? '')
 const walks = mapped.filter(({ tags: t }) => t!.highway === 'steps' || (FOOT.includes(t!.highway) && !sidewalk(t!) && t!.indoor !== 'yes') || t!.highway === 'service')
   .flatMap((o) => within(ringOf(o.geometry!), inArea).map((pts): PackStreets['walks'][number] => ({ pts, kind: footing(o.tags!) }))).filter((w) => w.kind !== 'road' || w.pts.some(inGreen))
-/** Sidewalks mapped as lines of their own. The game draws sidewalks from its streets; these only keep things out of the way. */
-const sidewalks = mapped.filter((o) => FOOT.includes(o.tags!.highway) && sidewalk(o.tags!)).flatMap((o) => within(ringOf(o.geometry!), inArea))
+/** Every way on the map, sidewalks and those the game leaves out as well: nothing in a park may stand on one. */
+const anyWay = mapped.filter(({ tags: t }) => !['motorway', 'motorway_link', 'corridor', 'proposed', 'construction', 'elevator'].includes(t!.highway) && t!.indoor !== 'yes' && t!.area !== 'yes').flatMap((o) => within(ringOf(o.geometry!), inArea))
 const tracks = osm.filter((o) => o.type === 'way' && o.geometry && o.tags?.railway && o.tags.tunnel !== 'yes' && !(Number(o.tags.layer) < 0)).map((o) => o.geometry!.map((g) => pt([g.lon, g.lat])).filter((p) => inArea(p, 100))).filter((g) => g.length > 1)
-const streets: PackStreets = { nodes, edges, tracks, areas, walks, things: [], barriers: [], places: [] }
+const streets: PackStreets = { nodes, edges, tracks, areas, walks, places: [] }
 
 // ---------- The city's records, fitted to the streets
-const data: PackCity = { bike: {}, speed: {}, signals: [], stops: [], crosswalks: [], buildings: [], trees: [], species: [], parkTrees: [], bans: [], dates: records.dates }
+const data: PackCity = { bike: {}, speed: {}, signals: [], stops: [], crosswalks: [], bans: [], treeShapes: {}, species: [], dates: records.dates }
 records.fit(streets, data)
 {
   const g = new LaneGraph(streets, data)
@@ -325,7 +354,7 @@ if (records.decks) data.decks = records.decks(new LaneGraph(streets, data), (x, 
 // ---------- Remove buildings that stand on a street today, and place trees beside it
 const graph = new LaneGraph(streets, data)
 let gone = 0
-data.buildings = buildings.filter((b) => {
+const standing = buildings.filter((b) => {
   const A = Math.abs(area(b.ring))
   let on = 0
   for (const g of graph.near(Math.min(...b.ring.map((p: Vec) => p[0])), Math.min(...b.ring.map((p: Vec) => p[1])), Math.max(...b.ring.map((p: Vec) => p[0])), Math.max(...b.ring.map((p: Vec) => p[1])))) {
@@ -335,23 +364,25 @@ data.buildings = buildings.filter((b) => {
   if (on > 8 || (A < 60 && on > 3)) { gone++; return false }
   return true
 }).map((b) => (b.holes.length ? b : { ring: b.ring, h: b.h }))
-Object.assign(data, records.trees(graph, data.buildings))
+const planting = records.trees(graph, standing)
 const treesPut = { 'moved off the road': 0, 'no room beside the road': 0 }
 {
-  const place = roadside(openCity({ version: PACK_VERSION, id: AREA.id, ground, base } as PackInfo, streets, data, z.buffer as ArrayBuffer, new ArrayBuffer(0)))
-  data.trees = data.trees.flatMap((t): PackCity['trees'] => {
+  const place = roadside(openCity({ version: PACK_VERSION, id: AREA.id, ground, base } as PackInfo, streets, data, packHeights(z, ground.nx).buffer as ArrayBuffer, new ArrayBuffer(0)), standing)
+  planting.trees = planting.trees.flatMap((t): PackTile['trees'] => {
     const p: Vec = [t[0], t[1]], q = place(p)
     if (!q) { treesPut['no room beside the road']++; return [] }
     if (q !== p) treesPut['moved off the road']++
     return inArea(q, 0) ? [[q[0], q[1], t[2], t[3]]] : []
   }).sort((a, b) => a[0] - b[0] || a[1] - b[1])
 }
+Object.assign(data, { species: planting.species, ...(planting.treeHeights ? { treeHeights: true } : { trunks: middleTrunks(planting.trees, planting.species) }) })
+// The wall nearest to a tree may stand on another tile, so the tree keeps how far it is.
+const trees = wallsBeside({ graph, data }, planting.trees, standing).map((wall, i): PackTile['trees'][number] => { const [x, y, size, species] = planting.trees[i]; return wall === undefined ? [x, y, size, species] : [x, y, size, species, wall] })
 
 // ---------- Parks: trees where the city's records have a survey of their own for them, everything else from OpenStreetMap
-const stand = standing(graph, streets, data.buildings, sidewalks), parks = readParks(parkRecords, pt, (p) => inArea(p, 100), areas, stand)
-streets.things = parks.things; streets.barriers = parks.barriers
-const planted = records.parkTrees?.(areas, data, stand, parkRecords, new Ground(z, ground))
-if (planted) { data.parkTrees = planted.trees; data.dates.parkTrees = planted.observed }
+const stand = room(graph, streets, standing, anyWay), parks = readParks(parkRecords, pt, (p) => inArea(p, 100), areas, stand)
+const planted = records.parkTrees?.(areas, { trees, buildings: standing }, stand, parkRecords, new Ground(z, ground, base)), parkTrees = planted?.trees ?? []
+if (planted) { data.treeShapes = treeShapes(parkTrees); data.dates.parkTrees = planted.observed }
 
 // ---------- Places (OpenStreetMap only), each with a spot on a street a rider can reach
 const { places, left: placesLeft } = readPlaces(JSON.parse(raw('places.json').toString()).elements, pt, (p) => inArea(p, 0))
@@ -376,36 +407,50 @@ Object.assign(report, records.tally.bikeways)
 report['bikeway direction-km by type'] = Object.fromEntries(Object.entries(graph.edges.reduce((c, x) => { for (const b of [x.bikeF, x.bikeB]) if (b) c[b.type] = (c[b.type] ?? 0) + x.line.length / 1000; return c }, {} as Record<string, number>)).map(([k, v]) => [k, Math.round(v * 10) / 10]))
 Object.assign(report, records.tally.joins)
 report['banned turns'] = turnsOff
-report['bikeways drawn twice on the map, copy dropped'] = copies
+report['bikeways drawn twice on the map'] = { 'copy dropped': copies, 'kept, as the only way on': copiesKept }
+report['unpaved path km'] = km(edges.filter((x) => x.loose).map((edge) => ({ edge })))
 report['bus lanes on the map with no side given, not placed'] = busSideless
 report['junctions'] = { signal: graph.junctions.filter((j) => j.signal).length, 'with a stop sign': graph.junctions.filter((j) => j.approaches.some((a) => a.control === 'stop')).length, all: graph.junctions.length }
 report['signal timings'] = 'assumed'
-report['buildings'] = { kept: data.buildings.length, 'removed, on a street today': gone }
-report['trees'] = { street: data.trees.length, ...treesPut, ...records.tally.trees, kinds: count(data.trees, (t) => { const k = treeKind(data.species[t[3]]); return k === 'unnamed' ? 'plain' : k }) } as PackInfo['report'][string]
-if (records.parkTrees) Object.assign(report, { 'park trees': { ...count(data.parkTrees, (t) => t[4]), ...planted!.left }, 'park tree kinds': 'assumed from the mix written for each park in pipeline/planting.ts', 'park trees where we have read nothing about the park': planted!.unread })
+report['buildings'] = { kept: standing.length, 'removed, on a street today': gone }
+report['trees'] = { street: trees.length, ...treesPut, ...records.tally.trees, kinds: count(trees, (t) => { const k = treeKind(data.species[t[3]]); return k === 'unnamed' ? 'plain' : k }) } as PackInfo['report'][string]
+if (records.parkTrees) Object.assign(report, { 'park trees': { ...count(parkTrees, (t) => t[4]), ...planted!.left }, 'park tree kinds': 'assumed from the mix written for each park in pipeline/planting.ts', 'park trees where we have read nothing about the park': planted!.unread })
 report['heights of fences and walls'] = 'assumed where the map gives none'
 report['walks'] = count(walks, (w) => w.kind)
-report['things in parks'] = { ...count(streets.things, (t) => t.kind), ...count(streets.barriers, (b) => b.kind), ...parks.left }
+report['things in parks'] = { ...count(parks.things, (t) => t.kind), ...count(parks.barriers, (b) => b.kind), ...parks.left }
+const TILE = 256, tiles = new Map<string, PackTile>()
+const tileAt = (p: Vec) => { const k = tileOf(p, TILE); let t = tiles.get(k); if (!t) tiles.set(k, (t = { buildings: [], trees: [] })); return t }
+standing.forEach((b, id) => tileAt(b.ring[0]).buildings.push({ id, ...b }))
+// Shop names hang on a wall, so they go where the building goes.
+const { signs: boards, left: signsLeft } = shopSigns(graph, new Ground(z, ground, base), places, standing.map((b, id) => ({ id, ...b })))
+for (const { place, p, heading, z, width, height, wall } of boards) (tileAt(standing[Number(wall.split(':')[0])].ring[0]).signs ??= []).push({ id: place.id, name: place.name, wall, p: [cm(p[0]), cm(p[1])], heading: Math.round(heading * 1e4) / 1e4, z: cm(z), width: cm(width), height: cm(height) })
+for (const t of trees) tileAt([t[0], t[1]]).trees.push(t)
+for (const t of parkTrees) (tileAt([t[0], t[1]]).parkTrees ??= []).push(t)
+for (const t of parks.things) (tileAt(t.p).things ??= []).push(t)
+for (const b of parks.barriers) { const l = new Line(b.pts); (tileAt(l.place(l.length / 2).p).barriers ??= []).push(b) }
 report['places'] = count(places, (p) => p.kind)
 report['places worth finding'] = places.filter((p) => p.find).length
 report['places with no street a rider can reach'] = places.filter((p) => !p.door).length
 report['place records left out'] = placesLeft
 report['place records by year last changed'] = count(places, (p) => p.date.slice(0, 4))
+report['shop signs'] = { hung: boards.length, ...signsLeft }
 const info: PackInfo = {
-  version: PACK_VERSION, id: AREA.id, name: AREA.name, origin, bounds, ground, far, hash: '', report,
+  version: PACK_VERSION, id: AREA.id, name: AREA.name, origin, bounds, ground, far, tiles: { size: TILE, have: [...tiles.keys()].sort() }, hash: '', report,
   sources: records.sources, ...(base ? { base } : {}),
 }
 const files: Record<string, Buffer> = {
   'streets.json': Buffer.from(JSON.stringify(streets)), 'city.json': Buffer.from(JSON.stringify(data)),
-  'ground.bin': Buffer.from(z.buffer), 'far.bin': Buffer.from(zFar.buffer),
+  'ground.bin': Buffer.from(packHeights(z, ground.nx).buffer), 'far.bin': Buffer.from(zFar.buffer),
   'LICENCE.txt': Buffer.from(records.licence),
 }
+for (const [k, t] of tiles) files[`tiles/${k}.json`] = Buffer.from(JSON.stringify(t))
 const digest = createHash('sha256')
 for (const name of Object.keys(files).sort()) digest.update(name).update(files[name])
 info.hash = digest.digest('hex').slice(0, 12)
-mkdirSync(OUT, { recursive: true })
-for (const [name, body] of Object.entries(files)) writeFileSync(new URL(name, OUT), body)
+rmSync(OUT, { recursive: true, force: true }); mkdirSync(new URL('tiles/', OUT), { recursive: true })
+// Heights are written compressed, because hosts that compress text leave .bin files alone. The hash above is of what is inside.
+for (const [name, body] of Object.entries(files)) writeFileSync(new URL(name, OUT), name === 'ground.bin' ? gzipSync(body) : body)
 writeFileSync(new URL('pack.json', OUT), JSON.stringify(info, null, 1))
 console.log(JSON.stringify(report, null, 2))
 if (process.argv.includes('--joins')) records.joins()
-console.log(`Pack ${info.id} ${info.hash}: ${Object.entries(files).map(([k, v]) => `${k} ${(v.length / 1e6).toFixed(1)} MB`).join(', ')}`)
+console.log(`Pack ${info.id} ${info.hash}: ${Object.entries(files).filter(([k]) => !k.startsWith('tiles/')).map(([k, v]) => `${k} ${(v.length / 1e6).toFixed(1)} MB`).join(', ')}, ${tiles.size} tiles ${(Object.entries(files).reduce((n, [k, v]) => n + (k.startsWith('tiles/') ? v.length : 0), 0) / 1e6).toFixed(1)} MB`)

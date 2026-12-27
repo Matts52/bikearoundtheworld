@@ -22,7 +22,7 @@ class Shape {
     return m
   }
 }
-export function bridges(city: City, solid: Solid, painter: Painter, anisotropy: number): THREE.Group {
+export function bridges(city: City, rails: Solid['rails'], painter: Painter, anisotropy: number): THREE.Group {
   const group = new THREE.Group(), body = new Shape(), rail = new Shape(), { ground, graph } = city
   for (const d of ground.decks.values()) {
     group.add(top(city, d, painter, anisotropy))
@@ -41,7 +41,7 @@ export function bridges(city: City, solid: Solid, painter: Painter, anisotropy: 
       ring.forEach((p, i) => { const o = ring[(i + 1) % 4]; body.quad([p, land - 1], [o, land - 1], [o, z], [p, z]) })
     }
   }
-  for (const { a, b, za, zb } of solid.rails) {
+  for (const { a, b, za, zb } of rails) {
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 2)), ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L
     for (const [lo, hi] of [[1.02, 1.12], [0.6, 0.64], [0.2, 0.24]]) rail.quad([a, za + lo], [b, zb + lo], [b, zb + hi], [a, za + hi])
     for (let i = 0; i < n; i++) { const s = (L * i) / n, p: Vec = [a[0] + ux * s, a[1] + uy * s], o: Vec = [p[0] + ux * 0.08, p[1] + uy * 0.08], z = za + ((zb - za) * i) / n; rail.quad([p, z], [o, z], [o, z + 1.1], [p, z + 1.1]) }

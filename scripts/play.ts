@@ -19,6 +19,7 @@ const PLACES: Record<string, [string, number, number, number][]> = {
   'sf-wiggle': [
   ['duboce-church', -122.42945, 37.76937, 172], ['steiner-waller', -122.43225, 37.7709, 85], ['scott-fell', -122.4354, 37.7731, 85], ['fell-divisadero', -122.4368, 37.77405, 172], ['panhandle', -122.4425, 37.77312, 172],
   ['market-octavia', -122.4238, 37.7715, 40], ['valencia-16th', -122.42178, 37.7646, 265], ['market-church', -122.4288, 37.7675, 40], ['alamo-square', -122.4326, 37.7761, 200], ['castro', -122.4349, 37.7625, 265], ['duboce-mural', -122.4279, 37.76948, 184],
+  ['jfk-promenade', -122.4580, 37.7713, 180], ['blue-heron-lake', -122.4745, 37.7702, 200], ['ocean-beach', -122.5098, 37.7645, 175], ['irving-9th', -122.4664, 37.7641, 180], ['mission-24th', -122.4184, 37.7523, 90], ['twin-peaks', -122.4470, 37.7530, 60], ['cesar-chavez', -122.4180, 37.7482, 0],
   ],
   saskatoon: [
     ['broadway-bridge', -106.6585, 52.1216, 125], ['broadway-walkway', -106.65945, 52.12235, 310], ['traffic-bridge', -106.6640, 52.1222, 300], ['university-bridge', -106.6485, 52.1300, 330], ['under-broadway-bridge', -106.6602, 52.1236, 30],
@@ -77,7 +78,7 @@ const base = `${server.resolvedUrls!.local[0]}?city=${city}&seed=1${has('webgl')
 /** Types a name as a player would, rides there, and looks at the landmarks from a standstill. */
 async function places() {
   await page.goto(base); await ready(page); await page.getByRole('button', { name: /Plan a route/ }).click()
-  await page.locator('#to').fill('grind'); await page.waitForTimeout(200); await shot('find-1-typed'); await page.keyboard.press('Enter'); await page.waitForTimeout(300); await shot('find-2-route')
+  await page.locator('#to').fill('the grind cafe'); await page.waitForTimeout(200); await shot('find-1-typed'); await page.keyboard.press('Enter'); await page.waitForTimeout(300); await shot('find-2-route')
   await page.getByRole('button', { name: 'Ride this' }).click(); await page.waitForTimeout(1500)
   await page.evaluate(() => { const { game } = window as any, l = game.guide.line, q = l.place(l.length - 26); game.bike.p = [...q.p]; game.bike.heading = q.heading; game.guide.s = l.length - 26; game.traffic.vehicles.length = 0; game.view.cut() })
   await page.waitForTimeout(1500); await shot('find-4-nearly'); await page.evaluate(() => { const { game } = window as any, l = game.guide.line; game.bike.p = [...l.place(l.length - 3).p] }); await page.waitForTimeout(800); await shot('find-5-arrived')
@@ -91,6 +92,7 @@ async function places() {
 const PARKS: [string, number, number, number][] = [
   ['panhandle', -122.4425, 37.77312, 172], ['mckinley', -122.44108, 37.77316, 183], ['buena-vista-east', -122.4392, 37.7699, 200], ['buena-vista-north', -122.4412, 37.7705, 230], ['alamo-square', -122.4327, 37.7765, 190], ['alamo-square-top', -122.4346, 37.7763, 200],
   ['duboce', -122.4325, 37.7694, 160], ['duboce-scott', -122.4350, 37.7699, 330], ['corona-heights-top', -122.43915, 37.76530, 228], ['corona-path-top', -122.4388, 37.7648, 60], ['dolores', -122.4262, 37.7614, 215], ['patricias-green', -122.42425, 37.77625, 165],
+  ['golden-gate-east', -122.4577, 37.7717, 265], ['golden-gate-middle', -122.4835, 37.7700, 280], ['blue-heron-lake', -122.4735, 37.7690, 250], ['twin-peaks', -122.4470, 37.7530, 180], ['ocean-beach', -122.5106, 37.7625, 180],
 ]
 /** Parks without words on the screen, so a critic can say which is which. Cars are taken out so they do not hide what is being looked at. */
 async function parks() {

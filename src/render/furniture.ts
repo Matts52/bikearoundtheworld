@@ -5,6 +5,7 @@ import { Grid, inside } from '../geo/polyline.ts'
 import { hash, rng } from '../geo/random.ts'
 import type { City } from '../world/city.ts'
 import type { Edge } from '../world/graph.ts'
+import type { PackTile } from '../world/pack.ts'
 import { pavementOf } from '../world/pavement.ts'
 import { stand } from './place.ts'
 import type { Item } from './pool.ts'
@@ -19,15 +20,16 @@ function standable(city: City, trees: Grid<Vec>, walls: Grid<Vec[]>, p: Vec, own
   for (const ring of walls.around(p, 0)) if (inside(p, ring)) return false
   return true
 }
-export function furniture(city: City, place: Place): Furniture {
+/** What stands on one tile: along the streets whose middle is in it. */
+export function furniture(city: City, tile: PackTile, edges: Edge[], place: Place): Furniture {
   const out: Furniture = { lamps: [], poles: [], bins: [], hydrants: [], wires: [] }, trees = new Grid<Vec>(8), walls = new Grid<Vec[]>(30), ground = city.ground
-  for (const t of [...city.data.trees, ...city.data.parkTrees]) trees.add([t[0], t[1]], t[0], t[1])
-  for (const { ring } of city.data.buildings) { const x = ring.map((p) => p[0]), y = ring.map((p) => p[1]); walls.add(ring, Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)) }
+  for (const t of [...tile.trees, ...(tile.parkTrees ?? [])]) trees.add([t[0], t[1]], t[0], t[1])
+  for (const { ring } of tile.buildings) { const x = ring.map((p) => p[0]), y = ring.map((p) => p[1]); walls.add(ring, Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)) }
   // Where there are bridges, nothing stands under one, in the water or on a freeway.
   const water = city.streets.areas.filter((a) => a.kind === 'water')
   const clear = (p: Vec) => !ground.decks.size || (ground.height(p[0], p[1], Infinity) - ground.height(p[0], p[1]) < 0.5 && !water.some((a) => inside(p, a.ring)) && ![...city.graph.around(p, 9)].some((e) => e.src.kind === 'freeway' && e.line.nearest(p).d < e.section.left + 0.35))
   const put = (list: Item[], p: Vec, heading: number, own: Edge | null) => { if (!clear(p) || pavementOf(city).clear(p) !== p || !standable(city, trees, walls, p, own)) return false; list.push({ p, m: place(p, stand(city, p).z, heading).clone() }); return true }
-  for (const e of city.graph.edges) {
+  for (const e of edges) {
     if (e.src.kind !== 'street' || e.inner || e.src.cls === 'service' || e.src.bridge || ground.decks.has(e.id)) continue
     const s0 = e.trimA + 5, s1 = e.line.length - e.trimB - 5, chance = rng(hash(`furniture${e.src.way}:${e.id}`)), busy = ['primary', 'secondary', 'tertiary', 'trunk'].includes(e.src.cls)
     if (s1 - s0 < 14 || Math.min(e.section.sidewalkL, e.section.sidewalkR) < 1.5) continue

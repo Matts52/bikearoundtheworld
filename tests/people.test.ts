@@ -12,7 +12,7 @@ import { light } from '../src/sim/signals.ts'
 import { NEAR, Traffic } from '../src/sim/traffic.ts'
 import { outOfBox } from '../src/world/solid.ts'
 import { walksOf } from '../src/world/walks.ts'
-import { load, skip } from './load.ts'
+import { load, skip, tile } from './load.ts'
 
 const place = (lon: number, lat: number) => projection(load().info.origin).toLocal(lon, lat)
 const OCTAVIA = place(-122.4238, 37.7715), VALENCIA = place(-122.42178, 37.7646), DIVISADERO = place(-122.4368, 37.77405)
@@ -20,8 +20,8 @@ const START = place(-122.42723, 37.76935), HAIGHT = place(-122.4344, 37.772), EN
 const box = (was: Record<string, string> = {}) => ({ was, getItem: (k: string) => was[k] ?? null, setItem: (k: string, v: string) => { was[k] = v } }) as unknown as Storage & { was: Record<string, string> }
 const open = (store = new Store(box())) => {
   Object.assign(globalThis, { window: { addEventListener() {} } })
-  const g = new Game(load(), store, 1)
-  g.view = { settle: async () => {}, setRoute() {}, setMarkers() {}, setLabels() {}, cut() {} } as unknown as Game['view']
+  const g = new Game(load(), store, 1, tile)
+  g.view = { settle: async () => {}, raise() {}, raze() {}, setRoute() {}, setMarkers() {}, setLabels() {}, cut() {} } as unknown as Game['view']
   return g
 }
 const aside = (p: Vec) => ({ p: [p[0] + 9, p[1] + 9] as Vec, heading: 0, v: 0 })
@@ -29,7 +29,7 @@ const aside = (p: Vec) => ({ p: [p[0] + 9, p[1] + 9] as Vec, heading: 0, v: 0 })
 test('sidewalks lie beside the road, and a crossing joins both sides of every street at a junction', { skip }, () => {
   const g = load().graph, w = walksOf(g)
   let inRoad = 0, all = 0
-  for (const list of w.blocks.values()) for (const way of list) for (let s = 0; s < way.line.length; s += 4) {
+  for (const e of g.edges) for (const way of w.along(e.id)) for (let s = 0; s < way.line.length; s += 4) {
     const p = way.line.place(s).p; all++
     if ([...g.around(p, 0)].some((e) => { const h = e.line.nearest(p); return e.src.kind === 'street' && h.d < e.section.left - 0.1 })) inRoad++
   }
