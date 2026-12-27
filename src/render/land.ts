@@ -2,16 +2,23 @@
 import * as THREE from 'three/webgpu'
 import { texture as sample } from 'three/tsl'
 import type { City } from '../world/city.ts'
+import { inside as within } from '../geo/polyline.ts'
 import { air } from './air.ts'
 import { Painter } from './paint.ts'
 
 const TOP = 512, LEAF = 32
 interface Tile { x: number; y: number; size: number; mesh: THREE.Mesh; texture: THREE.CanvasTexture; used: number }
 
+/** Road paint throws light back at dusk, as the real thing does, so lanes stay plain to see. Dark asphalt hardly changes. */
+export function roadMaterial(map: THREE.Texture, side: THREE.Side = THREE.FrontSide) {
+  const m = new THREE.MeshLambertNodeMaterial({ map, side }), own = sample(map)
+  m.emissiveNode = own.rgb.mul(own.r).mul(air.night).mul(0.42)
+  return m
+}
 export class Land {
   readonly group = new THREE.Group()
   private city: City
-  private painter: Painter
+  readonly painter: Painter
   private tiles = new Map<string, Tile>()
   private roots: [number, number][] = []
   private frame = 0
@@ -60,10 +67,7 @@ export class Land {
     this.painter.paint(canvas.getContext('2d')!, x, y, size, px)
     const texture = new THREE.CanvasTexture(canvas)
     texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = this.anisotropy; texture.generateMipmaps = true; texture.minFilter = THREE.LinearMipmapLinearFilter
-    const material = new THREE.MeshLambertNodeMaterial({ map: texture }), own = sample(texture)
-    // Road paint throws light back at dusk, as the real thing does, so lanes stay plain to see. Dark asphalt hardly changes.
-    material.emissiveNode = own.rgb.mul(own.r).mul(air.night).mul(0.42)
-    const mesh = new THREE.Mesh(this.geometry(x, y, size), material)
+    const mesh = new THREE.Mesh(this.geometry(x, y, size), roadMaterial(texture))
     mesh.receiveShadow = true; mesh.matrixAutoUpdate = true
     this.group.add(mesh); this.painted++
     const t = { x, y, size, mesh, texture, used: this.frame }
@@ -94,12 +98,12 @@ export class Land {
 
 /** The hills beyond the pack: real heights, plain colour. */
 function farLand(city: City) {
-  const { x, y, stepX, stepY, nx, ny } = city.info.far, z = city.far, near = city.info.ground, pos = new Float32Array(nx * ny * 3), col = new Float32Array(nx * ny * 3), c = new THREE.Color()
+  const { x, y, stepX, stepY, nx, ny } = city.info.far, z = city.far, near = city.info.ground, base = city.info.base ?? 0, water = city.streets.areas.filter((a) => a.kind === 'water' && a.ring.length > 40), pos = new Float32Array(nx * ny * 3), col = new Float32Array(nx * ny * 3), c = new THREE.Color()
   const inside = (px: number, py: number, pad: number) => px > near.x + pad && px < near.x + near.nx * near.step - pad && py > near.y + pad && py < near.y + near.ny * near.step - pad
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-    const k = j * nx + i, px = x + i * stepX, py = y + j * stepY, h = z[k] / 100, up = (z[Math.min(k + 1, j * nx + nx - 1)] - h * 100) / 100 / stepX, side = j + 1 < ny ? (z[k + nx] / 100 - h) / stepY : 0
+    const k = j * nx + i, px = x + i * stepX, py = y + j * stepY, h = z[k] / 100 + base, up = (z[Math.min(k + 1, j * nx + nx - 1)] - z[k]) / 100 / stepX, side = j + 1 < ny ? (z[k + nx] - z[k]) / 100 / stepY : 0
     pos.set([px, inside(px, py, 0) ? h - 25 : h - 1.5, -py], k * 3)
-    if (h < 0.7) c.set('#86a9bd'); else if (Math.hypot(up, side) > 0.17) c.set('#8b9a68'); else c.set('#b7b3a6')
+    if (h < 0.7 || water.some((a) => within([px, py], a.ring))) c.set('#86a9bd'); else if (Math.hypot(up, side) > 0.17) c.set('#8b9a68'); else c.set('#b7b3a6')
     col.set([c.r, c.g, c.b], k * 3)
   }
   const ids: number[] = []

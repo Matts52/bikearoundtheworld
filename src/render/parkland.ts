@@ -21,6 +21,7 @@ const LOOKS: Record<AreaKind, Look> = {
   cemetery: { base: '#7b8b53', patches: ['#8a7a55', '#6b7f48'], grain: 'floor', tuft: ['#7f8f50', 0.2, 0.8] },
   pitch: LAWN, playground: { base: '#c3ac80', patches: ['#cdb88d', '#b69f76'], grain: 'floor' },
   rock: { base: '#a2653f', patches: ['#8b4c31', '#bb855a', '#7a4a36', '#b0744a'], grain: 'stone' },
+  water: { base: '#6f93a3', patches: [], grain: 'none' },
   shrubs: { base: '#66713f', patches: ['#5a6638', '#75663f'], grain: 'floor' },
 }
 /** Parks that do not look like a plain lawn or a plain wood. */
@@ -51,7 +52,10 @@ export class Parkland {
   private grains = new Map<string, CanvasPattern | null>()
   constructor(city: City) {
     this.areas = city.streets.areas.map((a) => ({ a, look: lookOf(a), box: boxOf(a.ring) }))
-    this.walks = city.streets.walks.map((w) => ({ w, box: boxOf(w.pts) }))
+    // A walk along a bridge is on its deck, not on the ground below.
+    const { decks } = city.ground, high = (a: Vec, b: Vec) => { const m: Vec = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; return [...city.graph.around(m, 6)].some((e) => { const d = decks.get(e.id), h = d && d.line.nearest(m); return !!h && h.d < Math.max(d.left, d.right) + 3 && Math.abs(Math.cos(h.heading - Math.atan2(b[1] - a[1], b[0] - a[0]))) > 0.9 && city.ground.on(e.id, m) - city.ground.height(...m) > 2 }) }
+    const walks = decks.size ? city.streets.walks.flatMap((w) => { const out: Vec[][] = [[w.pts[0]]]; w.pts.forEach((p, i) => { if (!i) return; if (high(w.pts[i - 1], p)) out.push([p]); else out[out.length - 1].push(p) }); return out.filter((l) => l.length > 1).map((pts) => ({ ...w, pts })) }) : city.streets.walks
+    this.walks = walks.map((w) => ({ w, box: boxOf(w.pts) }))
     for (const t of city.data.parkTrees) if (t[2] > 5 || t[4] === 'boulder') this.trees.add(t, t[0] - 2.2 * t[3], t[1] - 2.2 * t[3], t[0] + 2.2 * t[3], t[1] + 2.2 * t[3])
   }
   /** Expects a canvas already scaled to metres, `k` pixels to one. */

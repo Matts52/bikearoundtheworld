@@ -31,6 +31,10 @@ interface Near { edges: Edge[]; tracks: [Vec, Vec][]; ramps: Ramp[] | null }
 interface Side { out: number; gx: number; gy: number; curve: number }
 
 const CELL = 8
+/** A bridge lower than this over the ground leaves no room for a sidewalk under it, metres. */
+const LOW = 2.2
+/** Metres. */
+const THIN = 1
 /** Kept clear each side of the middle of a streetcar track, metres. */
 export const TRACK = 2
 
@@ -54,7 +58,7 @@ export class Pavement {
       if (L < 3) continue
       for (const [end, from] of [[p, q], [q, p]]) {
         const side = c.edge.line.nearest(end).side > 0 ? 1 : -1
-        if (c.edge.src.cls === 'service' || this.isMedian(c.edge, side)) continue
+        if (c.edge.src.cls === 'service' || city.ground.decks.has(c.edge.id) || this.isMedian(c.edge, side)) continue
         this.ends.add({ end, n: [(end[0] - from[0]) / L, (end[1] - from[1]) / L], width: side > 0 ? c.edge.section.sidewalkL : c.edge.section.sidewalkR }, end[0] - 8, end[1] - 8, end[0] + 8, end[1] + 8)
       }
     }
@@ -98,7 +102,7 @@ export class Pavement {
     if (!c) {
       const x0 = i * CELL, y0 = j * CELL
       if (this.cells.size > 20000) this.cells.clear()
-      c = { edges: [...this.city.graph.near(x0 - 10, y0 - 10, x0 + CELL + 10, y0 + CELL + 10)].filter((e) => e.src.kind !== 'freeway').sort((a, b) => a.id - b.id), tracks: [...this.tracks.near(x0, y0, x0 + CELL, y0 + CELL)], ramps: null }
+      c = { edges: [...this.city.graph.near(x0 - 10, y0 - 10, x0 + CELL + 10, y0 + CELL + 10)].filter((e) => e.src.kind !== 'freeway' || (this.city.ground.decks.size > 0 && !e.src.bridge)).sort((a, b) => a.id - b.id), tracks: [...this.tracks.near(x0, y0, x0 + CELL, y0 + CELL)], ramps: null }
       this.cells.set(key, c)
     }
     return c
@@ -123,7 +127,7 @@ export class Pavement {
   /** What is at a place. With `behind` off it leaves out the back of the sidewalk, which takes longer to find. */
   at(x: number, y: number, behind = true): Spot {
     const near = this.near(x, y), sides: Side[] = [], seen: Seen[] = []
-    let road = Infinity, walk = Infinity, median = false, wall = Infinity, link = false, best = Infinity
+    let road = Infinity, walk = Infinity, median = false, wall = Infinity, link = false, best = Infinity, toStreet = Infinity, toPath = Infinity
     for (const e of near.edges) {
       // The nearest place on the line, without making objects for every piece.
       const { pts, at } = e.line
@@ -132,8 +136,15 @@ export class Pavement {
         const a = pts[i], L = at[i + 1] - at[i], vx = (pts[i + 1][0] - a[0]) / L, vy = (pts[i + 1][1] - a[1]) / L, along = (x - a[0]) * vx + (y - a[1]) * vy, t = clamp(along, 0, L), dx = x - a[0] - vx * t, dy = y - a[1] - vy * t, d = dx * dx + dy * dy
         if (d < d2) { d2 = d; ux = vx; uy = vy; s = at[i] + along; off = vx * dy - vy * dx; within = !((i === 0 && along < 0) || (i === pts.length - 2 && along > L)) }
       }
+      const deck = this.city.ground.decks.get(e.id)
+      if (deck) { // Where a bridge comes down to the ground it is road, so no kerb crosses its end. Where it is high, the ground below is not its concern.
+        const p: Vec = [x, y]
+        if (d2 < 400 && this.city.ground.on(e.id, p) - this.city.ground.height(x, y) < LOW) road = Math.min(road, Math.sqrt(d2) - (off >= 0 ? deck.left : deck.right))
+        continue
+      }
       const d = Math.sqrt(d2), street = e.src.kind === 'street', main = street && e.src.cls !== 'service', side = off >= 0 ? 1 : -1, out = d - e.section.left - (e.src.kind === 'path' ? 0.25 : 0)
       road = Math.min(road, out)
+      if (e.src.kind === 'path') toPath = Math.min(toPath, out); else toStreet = Math.min(toStreet, out)
       if (!main || e.section.sidewalkL <= 0) { if (street && within && out < 1.5) sides.push({ out, gx: -uy * side, gy: ux * side, curve: 1 }); continue }
       const own = side > 0 ? e.section.sidewalkL : e.section.sidewalkR
       if (within && out < SLAB.curve) sides.push({ out, gx: -uy * side, gy: ux * side, curve: clamp(own, 1, SLAB.curve) })
@@ -152,6 +163,8 @@ export class Pavement {
       if (p.out <= 0 || q.out <= 0 || c < -0.77 || c > 0.87 || a <= 0 || b <= 0 || a <= b * c || b <= a * c) continue
       road = Math.min(road, r - Math.sqrt((a * a + b * b - 2 * a * b * c) / (1 - c * c)))
     }
+    // A strip between a street and a path beside it stays flat if it is too thin to be a sidewalk.
+    walk = Math.max(walk, THIN - toStreet - toPath)
     seen.sort((p, q) => p.out - q.out)
     const a = seen[0] ?? null, b = seen.find((o) => Math.abs(o.ux * a!.ux + o.uy * a!.uy) < 0.8) ?? null
     return { road, walk, cut: plain > 0 && road <= 0, open: link && walk > 0, median, wall, a, b }
@@ -169,8 +182,11 @@ export class Pavement {
     }
     return h
   }
-  /** How far whatever stands here is raised above the ground. A step up is spread over a hand's breadth. */
-  lift(x: number, y: number) {
+  /** Is someone at height z on a bridge here, and not on the ground? */
+  above(x: number, y: number, z?: number) { const g = this.city.ground; return z !== undefined && g.decks.size > 0 && g.height(x, y, z) > g.height(x, y) }
+  /** How far whatever stands here is raised above the ground. A step up is spread over a hand's breadth. Nothing on a bridge, for someone at height z. */
+  lift(x: number, y: number, z?: number) {
+    if (this.above(x, y, z)) return 0
     const s = this.at(x, y), on = Math.min(s.road, -s.walk)
     return on <= 0 ? 0 : this.rise(x, y, s.road) * Math.min(1, on / 0.2)
   }

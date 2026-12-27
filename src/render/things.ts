@@ -29,13 +29,14 @@ export function stillThings(city: City, solid: Solid, anisotropy: number): { gro
   }
   kinds.forEach((set, k) => set.forEach((s, i) => pool(planted[k][i], [{ geometry: s.fine, material: leafy, tinted: true }], { reach: 640, farShadow: false, far: [{ geometry: s.far, material: farLeafy, tinted: true }] })))
   // Posts beside separated bikeways, stop signs, street names.
-  const post = merge([rod([0, 0, 0], [0, 0.95, 0], 0.045, '#f3f1ea'), rod([0, 0.62, 0], [0, 0.72, 0], 0.048, '#c9ccd0')]), posts: Item[] = [], poles: typeof posts = [], signs: typeof posts = []
+  const at = (e: { id: number }, p: Vec) => ground.on(e.id, p) // on a bridge, its height
+  const post = merge([rod([0, 0, 0], [0, 0.95, 0], 0.045, '#f3f1ea'), rod([0, 0.62, 0], [0, 0.72, 0], 0.048, '#c9ccd0')]), posts: Item[] = [], poles: typeof posts = [], signs: typeof posts = [], yields: typeof posts = []
   for (const e of graph.edges) {
     if (e.inner) continue
-    for (const s of e.section.strips) if (s.guard === 'posts') for (let way = (e.section.strips.find((b) => b.kind === 'bike' && (Math.abs(b.to - s.from) < 0.05 || Math.abs(b.from - s.to) < 0.05))?.dir || 1) as Dir, d = e.trimA + graph.mixing(e, -1, way); d < e.line.length - e.trimB - graph.mixing(e, 1, way); d += 4) { const q = e.line.place(d, (s.from + s.to) / 2); posts.push({ p: q.p, m: pose(q.p[0], ground.height(...q.p), q.p[1], 0).clone() }) }
-    for (const dir of [1, -1] as Dir[]) if (graph.approachOf(e.id, dir)?.control === 'stop') {
-      const q = e.line.place(dir === 1 ? e.line.length - e.trimB - 3 : e.trimA + 3, dir === 1 ? -e.section.right - 0.7 : e.section.left + 0.7), h = q.heading + (dir === 1 ? 0 : Math.PI), { p, z } = footing(city, q.p), m = pose(p[0], z, p[1], h).clone()
-      poles.push({ p, m }); signs.push({ p, m })
+    for (const s of e.section.strips) if (s.guard === 'posts') for (let way = (e.section.strips.find((b) => b.kind === 'bike' && (Math.abs(b.to - s.from) < 0.05 || Math.abs(b.from - s.to) < 0.05))?.dir || 1) as Dir, d = e.trimA + graph.mixing(e, -1, way); d < e.line.length - e.trimB - graph.mixing(e, 1, way); d += 4) { const q = e.line.place(d, (s.from + s.to) / 2); posts.push({ p: q.p, m: pose(q.p[0], at(e, q.p), q.p[1], 0).clone() }) }
+    for (const dir of [1, -1] as Dir[]) if (['stop', 'yield'].includes(graph.approachOf(e.id, dir)?.control ?? '')) {
+      const q = e.line.place(dir === 1 ? e.line.length - e.trimB - 3 : e.trimA + 3, dir === 1 ? -e.section.right - 0.7 : e.section.left + 0.7), h = q.heading + (dir === 1 ? 0 : Math.PI), { p, z } = footing(city, q.p, e.id), m = pose(p[0], z, p[1], h).clone()
+      poles.push({ p, m }); (graph.approachOf(e.id, dir)!.control === 'stop' ? signs : yields).push({ p, m })
     }
   }
   const face = document.createElement('canvas'); face.width = face.height = 128
@@ -45,6 +46,10 @@ export function stillThings(city: City, solid: Solid, anisotropy: number): { gro
   pool(posts, [{ geometry: post, material: paint }], still)
   pool(poles, [{ geometry: rod([0, 0, 0], [0, 2.75, 0], 0.035, '#9a9da0'), material: thin }], still)
   pool(signs, [{ geometry: plate, material: new THREE.MeshLambertNodeMaterial({ map: faceMap, emissiveMap: faceMap, emissive: '#ffffff', emissiveIntensity: 0.12 }) }, { geometry: new THREE.CircleGeometry(0.4, 8, Math.PI / 8).rotateY(Math.PI / 2).translate(-0.04, 2.5, 0), material: new THREE.MeshLambertNodeMaterial({ color: '#8f9396' }) }], still)
+  if (yields.length) { // white with a red edge, point down
+    const down = (r: number, x: number) => new THREE.CircleGeometry(r, 3, -Math.PI / 2).rotateY(-Math.PI / 2).translate(x, 2.45, 0), flat = (color: string) => new THREE.MeshLambertNodeMaterial({ color, emissive: color, emissiveIntensity: 0.12, side: THREE.DoubleSide })
+    pool(yields, [{ geometry: down(0.5, -0.04), material: flat('#c0271d') }, { geometry: down(0.3, -0.055), material: flat('#ffffff') }], still)
+  }
   // Street furniture, invented.
   const extra = furniture(city, (p, z, h) => pose(p[0], z, p[1], h))
   pool(extra.lamps, [{ geometry: lampPost(), material: thin }], { reach: 420, shadow: true })
@@ -61,7 +66,7 @@ export function stillThings(city: City, solid: Solid, anisotropy: number): { gro
   return { group, pools, parked }
 }
 
-/** White street-name blades at junctions, as in San Francisco. */
+/** White street-name blades at junctions, as in San Francisco. Other cities have others; theirs are not drawn yet. */
 function names(city: City, anisotropy: number): THREE.Object3D {
   const g = city.graph, all = [...new Set(g.edges.map((e) => e.src.name).filter(Boolean))].sort(), cols = 8, rows = 64, W = 2048, H = 2048, c = document.createElement('canvas')
   c.width = W; c.height = H
@@ -74,8 +79,8 @@ function names(city: City, anisotropy: number): THREE.Object3D {
     if (new Set(street.map((a) => g.edges[a.edge].src.name)).size < 2) continue
     const a0 = street[0], e = g.edges[a0.edge], at = e.line.place(a0.dir === 1 ? e.line.length - e.trimB : e.trimA, a0.dir === 1 ? -e.section.right - 0.9 : e.section.left + 0.9).p
     // A name with no sidewalk to stand on is left out. Signals and stop signs never are: riders act on them.
-    if (!pavementOf(city).clear(at)) continue
-    const q = footing(city, at), z = q.z, done = new Set<string>()
+    if (!city.ground.decks.has(e.id) && !pavementOf(city).clear(at)) continue
+    const q = footing(city, at, e.id), z = q.z, done = new Set<string>()
     poles.push(rod([q.p[0], z, -q.p[1]], [q.p[0], z + 3.7, -q.p[1]], 0.04, '#8f9396', 5))
     for (const a of street) {
       const name = g.edges[a.edge].src.name, i = all.indexOf(name)
@@ -106,7 +111,7 @@ export class Signals {
       const e = g.edges[a.edge]
       if (!g.carMay(e, a.dir) && !g.bikeMay(e, a.dir)) continue
       for (const side of e.src.kind === 'path' ? [1] : [1, -1]) {
-        const q = footing(city, e.line.place(a.dir === 1 ? e.line.length - e.trimB + 0.2 : e.trimA - 0.2, a.dir * -side * (e.section.left + 0.7)).p), z = q.z
+        const q = footing(city, e.line.place(a.dir === 1 ? e.line.length - e.trimB + 0.2 : e.trimA - 0.2, a.dir * -side * (e.section.left + 0.7)).p, e.id), z = q.z
         poles.push({ p: q.p, m: pose(q.p[0], z, q.p[1], a.heading).clone() })
         this.heads.push({ junction: j.id, group: a.group, first: bulbs.length, shown: '' })
         for (let k = 0; k < 3; k++) { const back = 0.17; bulbs.push(pose(q.p[0] - Math.cos(a.heading) * back, z + 3.75 - k * 0.3, q.p[1] - Math.sin(a.heading) * back, a.heading).clone()) }

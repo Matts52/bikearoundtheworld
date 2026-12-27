@@ -5,7 +5,7 @@ import { inside } from '../src/geo/polyline.ts'
 import { Slabs } from '../src/render/pavement.ts'
 import { clip, pavementOf, SLAB } from '../src/world/pavement.ts'
 import { walksOf } from '../src/world/walks.ts'
-import { load, skip } from './load.ts'
+import { load, saskatoon, skip } from './load.ts'
 
 const blocks = () => { const city = load(); return city.graph.edges.filter((e) => e.src.kind === 'street' && e.src.cls !== 'service' && !e.inner && e.line.length - e.trimA - e.trimB > 20) }
 
@@ -71,4 +71,19 @@ test('sidewalks: the slab near a rider stays within its budget', { skip }, () =>
   const meshes = slabs.group.children as unknown as { geometry: { attributes: Record<string, { count: number; array: ArrayLike<number> }> } }[]
   assert.ok(meshes.length <= 60, `${meshes.length} meshes`); assert.ok(meshes.reduce((n, m) => n + m.geometry.attributes.position.count / 3, 0) < 250_000)
   for (const m of meshes) for (const a of Object.values(m.geometry.attributes)) assert.ok(Array.prototype.every.call(a.array, Number.isFinite), 'a broken corner')
+})
+test('sidewalks: bridges carry none, no kerb crosses their ends, and the streets below keep theirs', { skip: saskatoon.skip }, () => {
+  const city = saskatoon.load(), walk = pavementOf(city), { ground } = city, open = [...ground.decks.values()].filter((d) => !d.closed)
+  let low = 0, high = 0
+  assert.ok(open.length > 0)
+  for (const d of open) for (let s = 0; s <= d.line.length; s += 2) for (const o of [-0.8, 0, 0.8]) {
+    const p = d.line.place(s, o * (o > 0 ? d.left : d.right)).p, z = ground.on(d.edge, p), over = z - ground.height(...p)
+    if (over > 0.01) { high++; assert.equal(walk.lift(...p, z), 0, `someone on bridge ${d.edge} is raised`) }
+    if (over < 1) { low++; assert.ok(walk.at(...p).road <= 0, `a kerb across the end of bridge ${d.edge} at ${s}`) }
+  }
+  assert.ok(low > 20 && high > 200, `${low} low places, ${high} on bridges`)
+  for (const e of city.graph.edges) {
+    if (e.src.kind === 'freeway' || ground.decks.has(e.id)) continue
+    for (let s = 0; s < e.line.length; s += 14) for (const share of [-0.98, 0, 0.98]) { const p = e.line.place(s, share * e.section.left).p; assert.equal(walk.lift(...p), 0, `raised on ${e.src.name || e.src.kind} ${e.id} at ${s}`) }
+  }
 })

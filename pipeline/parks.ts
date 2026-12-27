@@ -24,6 +24,7 @@ way[barrier~"^(fence|wall|retaining_wall|hedge)$"]${area};
 );out body geom;`
 
 export function areaKind(t: Record<string, string>): AreaKind | null {
+  if (t.natural === 'water') return 'water'
   if (t.leisure === 'pitch') return 'pitch'
   if (t.leisure === 'playground') return 'playground'
   if (t.natural === 'wood') return 'wood'
@@ -60,7 +61,7 @@ const metres = (v?: string) => { const x = parseFloat(v ?? ''); return !Number.i
 
 export function readParks(records: ParkRecord[], pt: (c: number[]) => Vec, inArea: (p: Vec) => boolean, areas: Area[], stand: Standing) {
   const things: PackStreets['things'] = [], barriers: PackStreets['barriers'] = [], left = { 'no position': 0, 'not in a park': 0, 'no room to stand': 0 }
-  const parks = areas.filter((a) => a.kind !== 'grass').map((a) => ({ a, edge: new Line([...a.ring, a.ring[0]]) })), inPark = (p: Vec, pad: number) => parks.some(({ a, edge }) => inside(p, a.ring) || edge.nearest(p).d < pad)
+  const parks = areas.filter((a) => a.kind !== 'grass' && a.kind !== 'water').map((a) => ({ a, edge: new Line([...a.ring, a.ring[0]]) })), inPark = (p: Vec, pad: number) => parks.some(({ a, edge }) => inside(p, a.ring) || edge.nearest(p).d < pad)
   for (const o of [...records].sort((a, b) => a.type.localeCompare(b.type) || a.id - b.id)) {
     const t = o.tags ?? {}, line = (o.geometry ?? []).filter((q): q is LonLat => q !== null && Number.isFinite(q.lat) && Number.isFinite(q.lon)).map((q) => pt([q.lon, q.lat]))
     if (t.barrier || t.natural === 'cliff') {

@@ -10,7 +10,7 @@ export const PART = { matt: 0, lamp: 1, leaf: 3 } as const
 /** Values every material reads. The view sets them; materials never need rebuilding when the light changes. */
 export const air = {
   night: uniform(0), sway: uniform(1), rider: uniform(new THREE.Vector3()), top: uniform(new THREE.Color()), middle: uniform(new THREE.Color()), haze: uniform(new THREE.Color()),
-  cloud: uniform(new THREE.Color()), cover: uniform(0.4), sun: uniform(new THREE.Vector3(0, 1, 0)), sunColour: uniform(new THREE.Color()), drift: uniform(1),
+  cloud: uniform(new THREE.Color()), cover: uniform(0.4), sun: uniform(new THREE.Vector3(0, 1, 0)), sunColour: uniform(new THREE.Color()), drift: uniform(1), bank: uniform(1),
 }
 export function setAir(s: Sky) {
   air.night.value = s.night; air.top.value.set(s.top); air.middle.value.set(s.middle); air.haze.value.set(s.haze); air.cloud.value.set(s.cloud); air.cover.value = s.cover
@@ -79,7 +79,7 @@ export function skyDome() {
     const edge = float(0.62).sub(air.cover.mul(0.32)), cloud = smoothstep(edge, edge.add(0.13), thick).mul(smoothstep(0.03, 0.2, up))
     const body = mix(air.cloud, mix(air.middle, air.cloud, 0.45), smoothstep(-0.05, 0.12, shade.sub(edge)))
     const west = smoothstep(0.1, 0.8, d.x.negate()), bank = float(1).sub(smoothstep(0.02, 0.085, up.add(texture(noise, vec2(d.z.mul(1.1).add(time.mul(0.0008).mul(air.drift)), 0.3)).r.sub(0.5).mul(0.11)))).mul(west)
-    return mix(mix(lit, body, cloud.mul(0.88)), mix(air.haze, color('#ffffff'), 0.35), bank.mul(0.85))
+    return mix(mix(lit, body, cloud.mul(0.88)), mix(air.haze, color('#ffffff'), 0.35), bank.mul(0.85).mul(air.bank))
   })()
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(6000, 32, 20), m); mesh.renderOrder = -1; mesh.frustumCulled = false
   return mesh

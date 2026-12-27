@@ -59,6 +59,8 @@ Eight tests are in `tests/pavement.test.ts`. No raised paving was found on any r
 - **Starting takes about 1.3 s longer:** first pedal after 6.0 s against 4.7, from `npm run perf:load`, two runs each. The budget is 10. The paving around the start is built before the first picture.
 - WebGL 2, one run before that last change: medians 6.4 to 9.0, 99th percentile up to 16.0.
 
+**With Saskatoon and its bridges:** the slab follows the same rules in both cities. A bridge carries no slab; where it comes down to the ground it counts as road, so no kerb crosses its entrance, and the street under a high one keeps its sidewalks. A test holds this for every open bridge. A strip under a metre wide between a street and a path stays flat, because its kerb broke into chips at Traffic Bridge. Four bridge ends and two Saskatoon streets were looked at, by the builder.
+
 Measured on: Apple M1 Pro, Chrome without a window, pack `ae9b62398239`, seed 1.
 
 Not tested: joints and the 130 m edge at 25 mph, a player's frame times in a visible window, Safari, Firefox, and any corner in person.

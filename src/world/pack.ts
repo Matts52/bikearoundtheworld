@@ -1,5 +1,5 @@
 // What a city pack holds on disk. Written by pipeline/build.ts, read by loadCity in city.ts.
-// streets.json is OpenStreetMap only. city.json and ground.bin hold city and USGS data fitted to those streets, so all three carry the ODbL.
+// streets.json is OpenStreetMap only. city.json and ground.bin hold city records and surveyed heights fitted to those streets, so all three carry the ODbL.
 import type { Origin, Vec } from '../geo/coords.ts'
 import type { Place } from './places.ts'
 
@@ -14,6 +14,8 @@ export interface PackInfo {
   ground: { x: number; y: number; step: number; nx: number; ny: number }
   far: { x: number; y: number; stepX: number; stepY: number; nx: number; ny: number }
   hash: string
+  /** Ground heights are above this many metres instead of sea level. */
+  base?: number
   sources: Record<string, { name: string; licence: string; taken: string; url: string }>
   report: Record<string, number | string | Record<string, number>>
 }
@@ -41,7 +43,7 @@ export interface PackEdge {
   /** The lane next to the bikeway's side is only for turning that way at the end of the street, a to b and b to a: turning cars cross or share the bikeway. */
   crossF: boolean; crossB: boolean
 }
-export type AreaKind = 'park' | 'wood' | 'scrub' | 'garden' | 'dog' | 'grass' | 'cemetery' | 'pitch' | 'playground' | 'rock' | 'shrubs'
+export type AreaKind = 'park' | 'wood' | 'scrub' | 'garden' | 'dog' | 'grass' | 'cemetery' | 'pitch' | 'playground' | 'rock' | 'shrubs' | 'water'
 export interface Area { kind: AreaKind; name: string; ring: Vec[]; /** For a pitch: the game played there. */ sport?: string; surface?: string }
 export type Thing = 'bench' | 'table' | 'bin' | 'water' | 'lamp' | 'mast' | 'flagpole' | 'climb' | 'swing' | 'slide' | 'stone' | 'statue' | 'monument'
 export type TreeKind = 'broadleaf' | 'blossom' | 'cypress' | 'pine' | 'eucalyptus' | 'oak' | 'palm' | 'bush' | 'boulder'
@@ -65,12 +67,20 @@ export interface PackCity {
   speed: Record<number, { mph: number; assumedDefault: boolean; date: string }>
   signals: Vec[]
   stops: { node: number; edge: number }[]
+  /** Yield signs, where the city records them. */
+  yields?: { node: number; edge: number }[]
+  /** Street ends the city's records say nothing about. A city without this list records only the signs that exist. */
+  unsure?: { node: number; edge: number }[]
+  /** Street ends with a signal that people on foot or on a bike call with a button. The game does not run these. */
+  buttons?: { node: number; edge: number }[]
+  /** Height of the roadway on bridges, metres above sea level: evenly spaced along the edge, from its first point to its last. The ground stays what lies under them. */
+  decks?: Record<number, number[]>
   /** Turns that signs forbid, at some hour at least. */
   bans: { node: number; from: number; to: number; bikes: boolean }[]
   crosswalks: Vec[]
   /** Flat rows: ring points, roof height above ground (m). */
   buildings: { ring: Vec[]; holes?: Vec[][]; h: number }[]
-  /** x, y, trunk diameter (inches, 0 unknown), shape: 0 round, 1 tall, 2 palm, 3 blossom */
+  /** x, y, trunk diameter (inches, 0 unknown; guessed from the height where trees come from a height survey), shape: 0 round, 1 tall, 2 palm, 3 blossom */
   trees: [number, number, number, number][]
   parkTrees: ParkTree[]
   dates: { parkTrees: string; bikeways: string; speeds: string; stops: string; signals: string; buildings: string }
