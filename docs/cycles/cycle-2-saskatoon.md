@@ -24,21 +24,23 @@ Goal: [FRQ-1](../frq/frq-1-saskatoon.md). Choose a city when starting, and in Sa
 
 ## Not this cycle
 
-People on foot, winter, button signals that work, wider menus (FRQ-6).
+People on foot, winter, button signals that work, menus (FRQ-6, done beside this).
 
 ## Result
 
 | Item | Result | Evidence |
 |---|---|---|
-| S-1 | Met | San Francisco pack `3813cb75085b` compared with a copy made before the change: identical. Saskatoon built twice: `760b8e6f53fc` both times |
+| S-1 | Met | San Francisco pack `11bfc2807e94`, compared with one built by the code without Saskatoon from the same downloads: identical, all six files. Saskatoon built twice: `fc0b7e3f6c71` both times |
 | S-2 | Met | Tests: the riverbank and Broadway Bridge on the ordinary bike, and the Traffic Bridge roadway on the electric one. In Chrome the pilot arrived after 1.3 km |
-| S-3 | Met | Test with a version 1 save, and once in Chrome: San Francisco, Saskatoon and back |
+| S-3 | Met | Test with a version 1 save; `npm run play:menus` goes from an old save to Saskatoon and back in Chrome |
 | S-4 | Met | Tests |
-| S-5 | Met; the builder ran it | [Critique 2](../critiques/cycle-2.md) |
-| S-6 | Met | Chrome, by a script. The offer to go back when a city will not open was not tried |
+| S-5 | Met; the builder ran it | [Critique 2](../critiques/cycle-2-saskatoon.md) |
+| S-6 | Met | `npm run play:menus`. The offer to go back when a city will not open was not tried |
 
-Measured on: Apple silicon, 10 cores, macOS 27, Chrome without a window, WebGPU, 1920 by 1080. Over the 260 s river ride: 16.7 ms median, 16.8 ms at the 99th percentile and worst; ready in 1.8 s. These are not a player's frame times.
+Measured on: Apple silicon, 10 cores, macOS 27, Chrome without a window, WebGPU, 1920 by 1080. Over the 260 s river ride: 16.7 ms median, 16.8 ms at the 99th percentile and worst; ready in 1.8 s. With places and the new menus, over 45 s: the same, ready in 1.7 s. These are not a player's frame times.
 
 **Not tested:** WebGL 2 in Saskatoon, other browsers, a person riding it, any street in person, memory over 30 minutes.
+
+**Joined with [places](cycle-2-places.md) and [menus](cycle-2-menus.md)**, which were built at the same time. Saskatoon has 851 places to search for and 43 to find, all from OpenStreetMap, with shop names on 301 fronts. None has a line on why it matters yet, so no landmark names float over the roofs there. Found places are kept by their OpenStreetMap record, which no two cities share. `check:places` covers San Francisco only.
 
 **Surprises:** the survey that leaves out bridges keeps some overpasses as ground, and the 2021 flight has no tall buildings at all. Both looked plausible in the numbers; comparing with other records found the towers, and random rides found the overpass.

@@ -10,7 +10,7 @@ Ordered. The `game-director` agent moves items into a cycle.
 6. Streetcars that move, and tracks that catch a wheel
 7. Buses with routes and stops
 8. Junction by junction review of the ten hard places against dated photos, and how bikeways really end there
-9. Gamepad and sound checked by someone with a pad and ears
+9. Gamepad and sound checked by someone with a pad and ears, menus too: FRQ-6 waits for it, and for Matt's verdict
 10. Exploration rewards beyond the filled-in map (EXPL-1)
 11. Part-time rules: turn bans, transit lanes and parking lanes by hour
 12. Ground where the survey sees walls (Palm Lane), and 2 m steps over 30% on 17th Street
@@ -20,15 +20,17 @@ Ordered. The `game-director` agent moves items into a cycle.
 16. A few reversals on divided streets are still told as a plain left, without the warning
 17. Traffic leftovers: a blocking car that vanishes after 45 seconds instead of driving round; tests for standoffs and for passing the electric bike; vehicles overlapping (Castro worst), cars stopping across bike lanes when they turn, queues that lock at Market and Church
 18. Fidelity leftovers: Saturn at Temple, an all-way stop by its signs but not in the stop records; Church's transit lane from 16th to Market; the Market path held twice; two halves of Market overlapping near -122.4335, 37.7638
-19. The map legend covers part of the route at 1280 by 720; layout below 800 px wide, and a message when a download stalls
+19. A message when a download stalls. Menu leftovers: the planner's sheet at 600 by 800, arrival's many buttons, plainer words for "at least"
 20. Electron app and smart trainers (HW-1)
-21. Saskatoon: 19th at Avenue B, a signal or stop signs? And critics who did not build it, and someone who knows the streets. Dated photos of the stop signs, which only 26 places could check
-22. Saskatoon: signed on-road bike routes that the map lacks (64 blocks in the city's guide), by asking the city to list its guide or by mapping them
-23. Saskatoon: use the city's traffic counts, so quiet residential streets need not score "busy"
-24. Dirt and rough trails on the riverbank count as calm paths, though some climb 20% and more: tell surface and steepness
-25. Button signals and flashing crossings that work; Nutrien Tower, missing from both surveys; street-name signs as they look in Saskatoon
-26. The electric bike helps up to 40 km/h when pushed; Canada's limit is 32 km/h
-27. Winter
+21. Places leftovers: 42 at the map edge with no street a rider can reach and leave, some of them on Castro at 18th; about 100 shops with no street wall near enough for a sign; shops the map still lists after they closed; an independent look at the landmarks
+22. Saskatoon: 19th at Avenue B, a signal or stop signs? And critics who did not build it, and someone who knows the streets. Dated photos of the stop signs, which only 26 places could check
+23. Saskatoon: signed on-road bike routes that the map lacks (64 blocks in the city's guide), by asking the city to list its guide or by mapping them
+24. Saskatoon: use the city's traffic counts, so quiet residential streets need not score "busy"
+25. Dirt and rough trails on the riverbank count as calm paths, though some climb 20% and more: tell surface and steepness
+26. Button signals and flashing crossings that work; Nutrien Tower, missing from both surveys; street-name signs as they look in Saskatoon
+27. The electric bike helps up to 40 km/h when pushed; Canada's limit is 32 km/h
+28. Places in Saskatoon: say why a find matters, as in San Francisco; 41 places with no street a rider can reach; `check:places` against a record of its own
+29. Winter
 
 ## Answered by the user, 2026-12-26
 

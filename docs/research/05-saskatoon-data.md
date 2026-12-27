@@ -27,7 +27,7 @@ Downtown, the riverbank paths, Nutana and Broadway down to 8th Street: 2.9 by 2.
 
 ## Not used
 
-The city's server also answers for sign points, signals, lane counts and a cycling guide. The city does not list these as open data, so nothing from them is in the pack. They were looked at once, to check our work: [critique 2](../critiques/cycle-2.md).
+The city's server also answers for sign points, signals, lane counts and a cycling guide. The city does not list these as open data, so nothing from them is in the pack. They were looked at once, to check our work: [critique, Saskatoon](../critiques/cycle-2-saskatoon.md).
 
 ## Still missing
 

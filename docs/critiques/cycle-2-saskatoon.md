@@ -1,6 +1,6 @@
-# Critique, cycle 2
+# Critique, cycle 2: Saskatoon
 
-Build: branch for FRQ-1, Saskatoon pack `760b8e6f53fc`, San Francisco pack `3813cb75085b`. **No independent critic ran.** The builder did the fidelity check and the code tests alone, so every result here is weaker than cycle 1's. Skipped: the safety, playtest, code and QA critics and the release gate. No human has played it.
+Build: branch for FRQ-1, Saskatoon pack `760b8e6f53fc`. Places and the new menus were joined in afterwards, giving pack `fc0b7e3f6c71`: a comparison shows only its list of places differs, so the numbers below still hold. **No independent critic ran.** The builder did the fidelity check and the code tests alone, so every result here is weaker than cycle 1's. Skipped: the safety, playtest, code and QA critics and the release gate. No human has played it.
 
 ## Fidelity check, Saskatoon
 
@@ -31,6 +31,7 @@ The two wrong in the sample: Elliott at Munroe, where the city has more yield si
 | Major | "No bike lane" said where the map is only silent | Now "No bike lane on the map" |
 | Major | Crossings with a button signal said "with no signal" | Fixed: told, and that the game does not run it |
 | Major | Passing beside the low end of a bridge lifted the rider onto it | Fixed: 0.4 m is the most a wheel climbs |
+| Major | After places were joined in: River Landing, Friendship Park and a toilet under a bridge were "reached" from its deck | Fixed in the pipeline, test |
 | Major | 19th at Avenue B: a signal in one city record, stop signs in the one we use | Open: backlog |
 | Major | Rough dirt trails score "calm" | Open: backlog |
 | Minor | Steps of about 1 m where a path runs under a bridge end, 2 places | Open |

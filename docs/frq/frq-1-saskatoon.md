@@ -1,6 +1,6 @@
 # FRQ-1: A map of Saskatoon
 
-Status: done in [cycle 2](../cycles/cycle-2.md), 2026-12-26. No independent critic and no local has checked it. Requirement: CITY-3 (a second city built by the same pipeline).
+Status: done in [cycle 2, Saskatoon](../cycles/cycle-2-saskatoon.md), 2026-12-26. No independent critic and no local has checked it. Requirement: CITY-3 (a second city built by the same pipeline).
 
 ## Request
 

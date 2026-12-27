@@ -15,7 +15,7 @@ const START = place(-122.42723, 37.76935), HAIGHT = place(-122.4344, 37.772), EN
 const open = async (store = new Store(box()), seed = 1) => {
   Object.assign(globalThis, { window: { addEventListener() {} } })
   const g = new Game(load(), store, seed); g.settings.traffic = 'none'
-  g.view = { settle: async () => {}, setRoute() {}, setMarkers() {}, cut() {} } as unknown as Game['view']
+  g.view = { settle: async () => {}, setRoute() {}, setMarkers() {}, setLabels() {}, cut() {} } as unknown as Game['view']
   return g
 }
 /** Carries the rider along a line at a steady speed, as the game would see it. */
@@ -89,6 +89,15 @@ test('going back after changing the route does not end the ride or skip ahead', 
   assert.ok(near.length < 900); assert.equal(g.change(near), true)
   carry(g, near.pts, 6, 0, 12); g.rewind(5); for (let i = 0; i < 60; i++) g.step(REST)
   assert.equal(g.state, 'riding'); assert.ok(g.hud.left!.metres > near.length - 60, `${g.hud.left!.metres} of ${near.length} m left`)
+})
+test('a ride to a place chosen by name says its name, and finds are kept by record, not by name', { skip }, async () => {
+  const c = load(), store = new Store(box({ 'bike-game': JSON.stringify({ version: 1, found: ['Duboce Park'] }) })), g = await open(store), cafe = c.streets.places.find((p) => p.name === 'The Grind Cafe')!
+  assert.equal(g.explored().places, 1, 'a find from before still counts')
+  const r = g.plan([START, cafe.door!], 'calm')!
+  await g.begin(r, 'to the cafe', false, undefined, cafe); carry(g, r.pts, 6, 2, r.length - 20)
+  assert.equal(g.hud.next?.text, 'Arrive at The Grind Cafe'); carry(g, r.pts, 6, r.length - 20); assert.equal(g.state, 'arrived')
+  const park = c.streets.places.find((p) => p.name === 'Buena Vista Park')!; await g.begin(park.door!, 'x'); for (let i = 0; i < 12; i++) g.step({ ...REST, pedal: 1 })
+  assert.equal(g.goal, null); assert.ok(g.wasFound(park), 'a big park is found at its edge'); assert.ok(store.data.found.includes(park.id))
 })
 test('a slow climb in traffic: no crash comes twice in a row, and the rider is not blamed for being hit from behind', { skip }, async () => {
   let hits = 0

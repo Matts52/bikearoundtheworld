@@ -6,6 +6,7 @@ import { gzipSync } from 'node:zlib'
 import { fromUrl, type GeoTIFFImage } from 'geotiff'
 import { toLambert } from './lambert.ts'
 import { type Area, AREAS, chosen, PILOT, SASKATOON } from './pilot-area.ts'
+import { placesQuery } from './places.ts'
 
 const force = process.argv.includes('--force')
 
@@ -45,25 +46,24 @@ way[leisure~"^(park|playground|pitch|garden|dog_park)$"]${area};
 relation[leisure=park]${area};
 way[landuse~"^(grass|cemetery)$"]${area};
 way[natural~"^(wood|scrub|grassland)$"]${area};
-node[tourism~"^(attraction|museum|viewpoint|artwork)$"][name]${area};
-way[tourism~"^(attraction|museum|viewpoint)$"][name]${area};
-way[historic][name]${area};
-node[historic][name]${area};
-node[railway~"^(tram_stop|station)$"][name]${area};
 ${also.map((q) => `${q}${area};\n`).join('')});out body geom;>;out skel qt;`
-  const asked = createHash('sha256').update(query).digest('hex').slice(0, 8) // a changed question is a new download
-  await save('osm.json', `https://overpass-api.de/api/interpreter#${asked}`, async () => {
-    let last: unknown
-    for (const host of ['https://overpass-api.de', 'https://overpass.private.coffee']) {
-      try {
-        const data = await get(`${host}/api/interpreter`, { method: 'POST', body: new URLSearchParams({ data: query }) })
-        const json = JSON.parse(data.toString())
-        if (json.remark || !json.elements?.length) throw new Error(json.remark ?? 'empty')
-        return data
-      } catch (error) { last = error }
-    }
-    throw last
-  })
+  const overpass = (name: string, query: string) => {
+    const asked = createHash('sha256').update(query).digest('hex').slice(0, 8) // a changed question is a new download
+    return save(name, `https://overpass-api.de/api/interpreter#${asked}`, async () => {
+      let last: unknown
+      for (const host of ['https://overpass-api.de', 'https://overpass.private.coffee']) {
+        try {
+          const data = await get(`${host}/api/interpreter`, { method: 'POST', body: new URLSearchParams({ data: query }) })
+          const json = JSON.parse(data.toString())
+          if (json.remark || !json.elements?.length) throw new Error(json.remark ?? 'empty')
+          return data
+        } catch (error) { last = error }
+      }
+      throw last
+    })
+  }
+  await overpass('osm.json', query)
+  await overpass('places.json', placesQuery(area))
 }
 
 async function sanFrancisco(P: Area, save: Save) {

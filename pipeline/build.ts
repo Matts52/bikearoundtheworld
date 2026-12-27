@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { cm, count, type Frame, type Osm, type Records, type Report } from './frame.ts'
 import { AREAS, chosen, PILOT, SASKATOON } from './pilot-area.ts'
+import { giveDoors, openStreets, readPlaces } from './places.ts'
 import { sanFrancisco } from './san-francisco.ts'
 import { saskatoon } from './saskatoon.ts'
 import { projection, type Vec } from '../src/geo/coords.ts'
@@ -263,13 +264,7 @@ areas.sort((a, b) => Number(a.kind === 'water') - Number(b.kind === 'water') || 
 const walks = osm.filter((o) => o.type === 'way' && o.geometry && (o.tags?.highway === 'steps' || (['footway', 'path', 'pedestrian'].includes(o.tags?.highway ?? '') && !['sidewalk', 'crossing', 'traffic_island'].includes(o.tags?.footway ?? '') && o.tags?.indoor !== 'yes')))
   .map((o) => ringOf(o.geometry!)).filter((g) => g.length > 1 && g.every((p) => inArea(p)))
 const tracks = osm.filter((o) => o.type === 'way' && o.geometry && o.tags?.railway && o.tags.tunnel !== 'yes' && !(Number(o.tags.layer) < 0)).map((o) => o.geometry!.map((g) => pt([g.lon, g.lat])).filter((p) => inArea(p, 100))).filter((g) => g.length > 1)
-const placeAt = (o: Osm): Vec => o.geometry ? o.geometry.map((g) => pt([g.lon, g.lat])).reduce((a, p, _, all) => [a[0] + p[0] / all.length, a[1] + p[1] / all.length], [0, 0] as Vec) : pt([o.lon!, o.lat!])
-const seen = new Set<string>()
-const places = osm.filter((o) => o.tags?.name && (o.tags.tourism || o.tags.historic || o.tags.leisure === 'park' || o.tags.railway) && (o.geometry || o.lat !== undefined) && o.type !== 'relation')
-  .map((o) => ({ name: o.tags!.name, kind: o.tags!.leisure ? 'park' : o.tags!.railway ? 'stop' : o.tags!.tourism ?? 'historic', p: placeAt(o).map(cm) as Vec }))
-  .concat(areas.filter((a) => a.name && a.kind === 'park').map((a) => ({ name: a.name, kind: 'park', p: a.ring.reduce((c, p, _, all) => [c[0] + p[0] / all.length, c[1] + p[1] / all.length], [0, 0] as Vec).map(cm) as Vec })))
-  .filter((p) => inArea(p.p, 0) && !seen.has(p.name) && seen.add(p.name))
-const streets: PackStreets = { nodes, edges, tracks, areas, walks, places }
+const streets: PackStreets = { nodes, edges, tracks, areas, walks, places: [] }
 
 // ---------- The city's records, fitted to the streets
 const data: PackCity = { bike: {}, speed: {}, signals: [], stops: [], crosswalks: [], buildings: [], trees: [], bans: [], dates: records.dates }
@@ -326,6 +321,14 @@ data.buildings = buildings.filter((b) => {
 }).map((b) => (b.holes.length ? b : { ring: b.ring, h: b.h }))
 data.trees = records.trees(graph, data.buildings)
 
+// ---------- Places (OpenStreetMap only), each with a spot on a street a rider can reach
+const { places, left: placesLeft } = readPlaces(JSON.parse(raw('places.json').toString()).elements, pt, (p) => inArea(p, 0))
+// Nobody gets off a bridge at what lies under it.
+const reachable = openStreets(graph, bounds)
+for (const id of Object.keys(data.decks ?? {})) reachable.delete(Number(id))
+giveDoors(places, graph, reachable)
+streets.places = places.map(({ ring: _, ...p }) => p)
+
 // ---------- Report and write
 const road = edges.map((edge, id) => ({ edge, id })).filter(({ edge }) => edge.kind === 'street' && edge.cls !== 'service')
 const km = (list: { edge: PackEdge }[]) => Math.round(list.reduce((sum, { edge }) => sum + new Line(edge.pts).length, 0) / 100) / 10
@@ -347,6 +350,11 @@ report['junctions'] = { signal: graph.junctions.filter((j) => j.signal).length, 
 report['signal timings'] = 'assumed'
 report['buildings'] = { kept: data.buildings.length, 'removed, on a street today': gone }
 report['trees'] = { street: data.trees.length, ...(records.tally.trees as Record<string, number>) }
+report['places'] = count(places, (p) => p.kind)
+report['places worth finding'] = places.filter((p) => p.find).length
+report['places with no street a rider can reach'] = places.filter((p) => !p.door).length
+report['place records left out'] = placesLeft
+report['place records by year last changed'] = count(places, (p) => p.date.slice(0, 4))
 const info: PackInfo = {
   version: PACK_VERSION, id: AREA.id, name: AREA.name, origin, bounds, ground, far, hash: '', report,
   sources: records.sources, ...(base ? { base } : {}),

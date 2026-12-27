@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Game } from '../src/app/game.ts'
-import { foundAs, madeIn, Store } from '../src/app/save.ts'
+import { madeIn, Store } from '../src/app/save.ts'
 import { toGpx } from '../src/route/gpx.ts'
 import { crossingStress, streetStress } from '../src/route/stress.ts'
 import { CITIES, HOME, posted } from '../src/world/cities.ts'
@@ -14,7 +14,7 @@ const box = (was: Record<string, string> = {}) => ({ was, getItem: (k: string) =
 const open = (store: Store, city = home.load()) => {
   Object.assign(globalThis, { window: { addEventListener() {} } })
   const g = new Game(city, store, 1); g.settings.traffic = 'none'
-  g.view = { settle: async () => {}, setRoute() {}, setMarkers() {}, cut() {} } as unknown as Game['view']
+  g.view = { settle: async () => {}, setRoute() {}, setMarkers() {}, setLabels() {}, cut() {} } as unknown as Game['view']
   return g
 }
 const KEY = 'bike-game', both = home.skip || saskatoon.skip
@@ -35,12 +35,21 @@ test('what was saved before there was a second city opens under San Francisco', 
   for (const k of ['routes', 'pins', 'rides'] as const) { assert.equal(store.data[k].length, 1, k); assert.ok(madeIn(store.data[k][0], HOME)); assert.ok(!madeIn(store.data[k][0], 'saskatoon')) }
   assert.equal(sf.explored().places, 1); assert.equal(sk.explored().places, 0)
   assert.ok(sf.plan(store.data.routes[0].stops.map((p) => sf.local(p)), 'calm'), 'the saved route can still be planned')
-  // The same name in the other city is another place, and nothing old is touched.
-  store.data.found.push(foundAs('Victoria Park', 'saskatoon')); assert.equal(sk.explored().places, 1); assert.equal(sf.explored().places, 1)
+  assert.ok(store.data.found.every((f) => /^[nwr]\d+$/.test(f)), 'the old name became a record number')
+  // Playing one city leaves the finds of the other alone, and an old name is never taken for a place of the second city.
+  store.data.found.push(sk.places.find((p) => p.name === 'Victoria Park')!.id, 'Rotary Park')
+  const sk2 = open(store, saskatoon.load()); assert.equal(sk2.explored().places, 1); assert.equal(open(store).explored().places, 1); assert.equal(store.data.found.length, 3)
   await sk.begin(sk.local(sk.city.settings.wander.at), 'Wander'); sk.ride!.metres = 500; sk.finish(false)
   store.write(); const again = new Store(disk)
   assert.equal(again.data.rides.length, 2); assert.equal(again.data.routes.length, 1); assert.equal(again.data.rides.filter((r) => madeIn(r, 'saskatoon')).length, 1)
   assert.equal(store.data.rides.filter((r) => madeIn(r, HOME)).length, 1)
+})
+test('places in Saskatoon can be searched for, ridden to and left, and none is reached from the bridge above it', { skip: saskatoon.skip }, () => {
+  const c = saskatoon.load(), g = open(new Store(box()), c), from = g.local(c.settings.ride.stops[0]), open_ = c.streets.places.filter((p) => p.door)
+  assert.ok(open_.length > 700 && open_.length / c.streets.places.length > 0.9, `${open_.length} of ${c.streets.places.length}`); assert.ok(g.places.length > 30 && g.places.length < 80, `${g.places.length}`)
+  for (const p of open_) assert.ok(!c.ground.decks.has(g.router.snap(p.door!)!.edge.id), `${p.name} is reached from a bridge`)
+  for (const p of open_.filter((p, i) => p.find || i % 12 === 0)) { assert.ok(g.router.find([from, p.door!], 'shortest'), `to ${p.name}`); assert.ok(g.router.find([p.door!, from], 'shortest'), `from ${p.name}`) }
+  assert.equal(g.search.find(c.settings.crossing, from)[0].name, 'Broadway Avenue and Main Street'); assert.equal(g.search.find('bessborough gardens', from)[0].name, 'Bessborough Gardens')
 })
 test('a missing sign record is said, never taken for no sign', { skip: saskatoon.skip }, () => {
   const { graph } = saskatoon.load()

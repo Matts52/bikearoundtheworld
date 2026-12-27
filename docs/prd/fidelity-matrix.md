@@ -20,7 +20,7 @@ What the real street has and what the game shows. The counterpart of Quillody's 
 | Buildings | Finding your way | DataSF (2010) | partial: 2010 outlines and heights |
 | Roof shapes, facades | Recognition | Inferred | partial: invented |
 | Street trees | Look, shade | DataSF | partial: city list, sizes partly assumed |
-| Shops and landmarks | Finding your way | OpenStreetMap | partial: names on the map only |
+| Shops and landmarks | Finding your way | OpenStreetMap | partial: searchable, with date; names on shop fronts, on a wall chosen by us; four landmarks modelled by eye. 2 of 20 sampled places wrong, 3 unsettled ([record](../cycles/cycle-2-places.md)) |
 | Cars | Stress | Volumes assumed | partial: volumes assumed |
 | Buses and streetcars | Stress, hazards | To be found (Muni schedules) | partial: buses as large cars, no routes or stops; no streetcars |
 | Cyclists and people | Life, hazards | Volumes assumed | partial: cyclists; nobody on foot |
@@ -29,7 +29,7 @@ What the real street has and what the game shows. The counterpart of Quillody's 
 
 ## Saskatoon
 
-Checked by the builder, not by an independent critic: [critique 2](../critiques/cycle-2.md). Rows not listed are as in San Francisco.
+Checked by the builder, not by an independent critic: [critique 2](../critiques/cycle-2-saskatoon.md). Rows not listed are as in San Francisco.
 
 | Feature | Source | Status |
 |---|---|---|
@@ -41,4 +41,5 @@ Checked by the builder, not by an independent critic: [critique 2](../critiques/
 | Traffic signals | City; timings assumed | partial: 66 of 67; button signals not simulated |
 | Stop and yield signs | City | partial: unverified for most stops; unknown where records are missing or disagree |
 | Buildings | OpenStreetMap, NRCan lidar | partial: 63% within 2 m of mapped heights; Nutrien Tower missing |
+| Shops and landmarks | OpenStreetMap | partial: searchable, with date; names on shop fronts; no sample checked, no landmark modelled |
 | Trees | NRCan lidar, 2021 | partial: inferred from the height of crowns |

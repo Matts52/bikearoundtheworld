@@ -1,6 +1,6 @@
 # FRQ-6: A better menu experience
 
-Status: requested, 2026-12-26. Requirement: RIDE-2 (keyboard or gamepad; comfort settings).
+Status: built in [cycle 2](../cycles/cycle-2-menus.md), 2026-12-26; waiting for the player's verdict and a real gamepad. "Today" below is the version before. Requirement: RIDE-2 (keyboard or gamepad; comfort settings).
 
 ## Request
 

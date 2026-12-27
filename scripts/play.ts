@@ -1,6 +1,7 @@
 // Starts the game in Chrome, rides a fixed route with the pilot, saves pictures and prints what happened.
 // Usage: npm run play:shots -- [--keys] [--ride wiggle|shortest|lon,lat] [--every 15] [--for 60] [--webgl] [--window] [--city saskatoon] [--out artifacts/shots] [--query "a=b"]
 //        npm run play:shots -- --tour   pictures of every screen and of the known hard places in the fidelity-check skill
+//        npm run play:shots -- --places   finds a cafe by name, rides to it, and takes the landmarks and some shop fronts
 // --keys rides with real key presses, as a player would, instead of the built-in pilot. It needs a route, and it is clumsier.
 // Uses the installed Google Chrome. --window shows it: only then do frame times describe a player's machine.
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -18,6 +19,11 @@ const PLACES: Record<string, [string, number, number, number][]> = {
     ['five-corners', -106.6566, 52.1193, 90], ['broadway-10th', -106.65655, 52.1180, 90], ['meewasin-bessborough', -106.65737, 52.12594, 50], ['23rd-3rd', -106.6600, 52.1296, 180], ['spadina-20th', -106.6640, 52.1246, 60], ['idylwyld-trail', -106.6690, 52.1214, 0], ['8th-broadway', -106.6565, 52.1146, 180], ['19th-underpass', -106.6684, 52.12435, 180], ['downtown', -106.6640, 52.1246, 60], ['14th-bike-street', -106.6500, 52.1218, 0],
   ],
 }
+/** Landmarks and shopping streets: where to stand, and which way to look. The camera is a few metres behind. */
+const FRONTS: [string, number, number, number][] = [
+  ['painted-ladies', -122.43315, 37.77622, -8], ['painted-ladies-street', -122.43289, 37.7759, 75], ['castro-theatre', -122.4352, 37.76178, 42], ['castro-street', -122.4351, 37.7613, 85], ['mission-dolores', -122.42604, 37.76418, 165], ['mission-dolores-street', -122.42623, 37.7634, 105],
+  ['haight-shops', -122.4318, 37.7719, 190], ['valencia-shops', -122.4217, 37.7648, 265],
+]
 const flag = (name: string, fallback = '') => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? fallback : process.argv[i + 1] ?? '' }
 const has = (name: string) => process.argv.includes(`--${name}`)
 const city = flag('city', 'sf-wiggle')
@@ -50,8 +56,21 @@ async function keys() {
     await page.waitForTimeout(50)
   }
 }
+const base = `${server.resolvedUrls!.local[0]}?city=${city}&seed=1${has('webgl') ? '&webgl' : ''}`, ready = () => page.waitForFunction(() => document.documentElement.dataset.ready === 'yes', undefined, { timeout: 90_000 })
+/** Types a name as a player would, rides there, and looks at the landmarks from a standstill. */
+async function places() {
+  await page.goto(base); await ready(); await page.getByRole('button', { name: /Plan a route/ }).click()
+  await page.locator('#to').fill('grind'); await page.waitForTimeout(200); await shot('find-1-typed'); await page.keyboard.press('Enter'); await page.waitForTimeout(300); await shot('find-2-route')
+  await page.getByRole('button', { name: 'Ride this' }).click(); await page.waitForTimeout(1500)
+  await page.evaluate(() => { const { game } = window as any, l = game.guide.line, q = l.place(l.length - 26); game.bike.p = [...q.p]; game.bike.heading = q.heading; game.guide.s = l.length - 26; game.traffic.vehicles.length = 0; game.view.cut() })
+  await page.waitForTimeout(1500); await shot('find-4-nearly'); await page.evaluate(() => { const { game } = window as any, l = game.guide.line; game.bike.p = [...l.place(l.length - 3).p] }); await page.waitForTimeout(800); await shot('find-5-arrived')
+  for (const [name, lon, lat, look] of FRONTS) {
+    // From where a rider could stand, not only from the line a rider would ride. Cars are taken out so they do not hide what is being looked at.
+    await page.evaluate(async ({ at: [lon, lat, look], shops }) => { const { game } = window as any, p = game.local([lon, lat]); document.querySelector('.layer')!.replaceChildren(); await game.begin(p, 'x', false, (look * Math.PI) / 180); await game.view.settle(p); if (!shops) { game.bike.p = p; game.bike.heading = (look * Math.PI) / 180 } game.traffic.vehicles.length = 0; game.view.cut() }, { at: [lon, lat, look], shops: name.endsWith('shops') })
+    await page.waitForTimeout(900); await shot(`front-${name}`)
+  }
+}
 async function tour() {
-  const base = `${server.resolvedUrls!.local[0]}?city=${city}&seed=1${has('webgl') ? '&webgl' : ''}`, ready = () => page.waitForFunction(() => document.documentElement.dataset.ready === 'yes', undefined, { timeout: 90_000 })
   await page.goto(base); await ready(); await page.waitForTimeout(2500); await shot('1-title')
   await page.getByRole('button', { name: /Plan a route/ }).click(); await page.waitForTimeout(400); await shot('2-map')
   await page.mouse.click(1100, 560); await page.waitForTimeout(200); await page.getByRole('button', { name: 'How do we know?' }).click(); await shot('3-street')
@@ -65,6 +84,7 @@ async function tour() {
   }
 }
 try {
+  if (has('places')) { await places(); console.log(problems.length ? [...new Set(problems)].join('\n') : `Pictures are in ${out}`); throw null }
   if (has('tour')) { await tour(); console.log(problems.length ? [...new Set(problems)].join('\n') : `Pictures are in ${out}`); throw null }
   const ride = flag('ride', 'wiggle'), t0 = Date.now()
   await page.goto(`${server.resolvedUrls!.local[0]}?city=${city}&ride=${ride}${has('keys') ? '' : '&auto'}${has('webgl') ? '&webgl' : ''}${flag('query') ? `&${flag('query')}` : ''}`)
