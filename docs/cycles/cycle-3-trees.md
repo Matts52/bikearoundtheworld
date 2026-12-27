@@ -202,6 +202,8 @@ Middle frame / 99th percentile in ms, `npm run perf`, high detail, by day, WebGP
 
 WebGL 2, after only, one run: 7.9 to 12.6 ms in the middle, 23.8 at most at the 99th percentile. Other work kept the machine very busy (load near 200), so the size of the difference is rough. The middle frame is inside the budget of 16.7 everywhere; Market once went over 33 at the 99th percentile, and so did Scott before the change.
 
+Loading, `npm run perf:load`, three runs each: planting the trees takes 1.7 s against 1.6 before; the download stays at 4.9 MB.
+
 Measured on: Apple M1 Pro, macOS 27, headless Chrome, 1920 by 1080, pack `98612dbbbdcb`, before = `2198750`, seed 1.
 
 Not tested: a person's verdict, anything in motion (near-to-far changes most of all), trees at dusk and in fog, a base laptop, a visible window, Safari, Firefox, and heights or species against photos or in person. The designer reviewed the version before the merge.
