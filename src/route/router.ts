@@ -11,6 +11,8 @@ export const MODES = ['calm', 'direct', 'shortest'] as const
 export type Mode = (typeof MODES)[number]
 export interface Run { edge: number; dir: Dir; s0: number; s1: number }
 export interface Step { at: number; p: Vec; text: string; turn: 'left' | 'right' | 'on' | 'back' | 'start' | 'end'; street: string }
+/** Too steep to coast, or for most people to ride up. A rule of thumb from the safety review, not a standard. */
+const STEEP = 0.15
 export interface Watch { at: number; p: Vec; text: string; kind: 'stress' | 'crossing' | 'tracks' | 'hill' | 'oneway' | 'doors' | 'turn' | 'surface' }
 export interface Route {
   /** All distances are along `pts`, the line the rider follows. `stopsAt` is where each stop falls on it. */
@@ -156,7 +158,7 @@ export class Router {
     const s = this.stressOf(e, dir), marked = this.city.graph.bike(e, dir)?.type === 'shared' ? 0.08 : 0
     // A little extra for climbs over 5%: they cost more than time.
     const a = e.line.place(0).p, b = e.line.place(e.line.length).p, up = (dir * (this.city.ground.on(e.id, b) - this.city.ground.on(e.id, a))) / Math.max(20, e.line.length)
-    const factor = (e.src.loose ? 0.3 : 0) + CALM[s.level] + (s.atLeast ? 0.08 : 0) - marked + Math.max(0, up - 0.05) * 6
+    const factor = (e.src.loose ? 0.3 : 0) + CALM[s.level] + (s.atLeast ? 0.08 : 0) - marked + Math.max(0, up - 0.05) * 6 + Math.max(0, -up - 0.1) * 12 // and long braking on a steep way down, though it takes few seconds
     return this.ride(e, dir) * factor + (this.tracked.has(e.id) ? 0.15 * e.line.length * 0.15 : 0)
   }
   /** The best way between two points, leaving out streets and crossings above `max` stress, except those it starts and ends on. */
@@ -306,6 +308,7 @@ export class Router {
     // A few metres on a cross street, to carry on along the same one, is not two turns.
     const plain = runs.filter((r) => { const e = g.edges[r.edge]; return !e.inner && Math.abs(r.s1 - r.s0) - e.trimA - e.trimB > 4 }), jog = new Set(plain.filter((r, i) => i > 0 && i < plain.length - 1 && Math.abs(r.s1 - r.s0) < 40 && nameOf(g.edges[plain[i - 1].edge]) === nameOf(g.edges[plain[i + 1].edge]) && nameOf(g.edges[r.edge]) !== nameOf(g.edges[plain[i + 1].edge])))
     const longest: Partial<Record<Level, { metres: number; stress: Stress; name: string }>> = {} // short pieces count too, when nothing longer is as hard
+    const names: { at: number; name: string }[] = [], nameAt = (at: number) => { const n = (names.findLast((x) => x.at <= at + 1) ?? names[0])?.name ?? 'the street'; return n[0].toUpperCase() + n.slice(1) }, walkers = { at: 0, metres: 0 }
     const spans: [number, number][] = [], loose: { at: number; metres: number } = { at: 0, metres: 0 }
     let before: Level | 0 = 0 // taking out a doubled-back corner can shorten the piece before
     let sidestep: { at: number; run: Run; edge: Edge } | null = null
@@ -323,6 +326,8 @@ export class Router {
       const ridden = length - was
       byLevel[ridden < 0 && before ? before : stress.level] += ridden; before = stress.level; atLeast ||= stress.atLeast
       if (e.src.bridge && ridden > 1 && !ground.decks.has(e.id)) spans.push([was, length]) // where the pack has no height for the bridge itself
+      if (ridden > 5) names.push({ at: was, name })
+      if (e.src.shared && ridden > 0) { walkers.at ||= was || 1; walkers.metres += ridden }
       if (e.src.loose && ridden > 0) { loose.at ||= was || 1; loose.metres += ridden }
       if (ends.has(i)) { stopsAt.push(length); fixed = pts.length - 1 }
       if (ridden > 5 && ridden > (longest[stress.level]?.metres ?? 0)) longest[stress.level] = { metres: ridden, stress, name }
@@ -365,9 +370,10 @@ export class Router {
     for (const level of [3, 4] as Level[]) { const l = longest[level], w = worst as Route['worst']; if (l && (!w || w.level < level)) { worst = { ...l.stress, where: l.name }; atLeast ||= l.stress.atLeast; note('stress', `s${l.name}${level}`, 0, `${l.name}, for a few metres: ${l.stress.reason}`) } }
     this.railCrossings(pts, (at, square, street) => note('tracks', `x${Math.round(at)}`, Math.max(0, at - 15), square ? `Streetcar tracks to cross${street}. Take them square on` : `Streetcar tracks cut across your line${street}. Slow down and turn to meet them square on`))
     if (loose.metres > 30) note('surface', 'loose', loose.at, 'Unpaved path: earth or gravel, soft or slippery after rain')
+    if (walkers.metres > 150) note('surface', 'foot', walkers.at, 'Path shared with people on foot. Ride slowly, pass wide, and walk the bike when it is crowded')
     const z0 = ground.on(runs[0].edge, pts[0]), profile = ground.profile(pts, z0, 5, spans), line = new Line(pts)
-    if (profile.steepest > 0.08) note('hill', 'up', profile.steepestAt, `Steepest climb: ${Math.round(profile.steepest * 100)}%`)
-    if (profile.descent > 0.08) note('hill', 'down', profile.descentAt, `Steep way down: ${Math.round(profile.descent * 100)}%. Brake before it, not on it`)
+    if (profile.steepest > 0.08) note('hill', 'up', profile.steepestAt, profile.steepest > STEEP ? `${nameAt(profile.steepestAt)} climbs ${Math.round(profile.steepest * 100)}%. Most riders walk this` : `Steepest climb: ${Math.round(profile.steepest * 100)}%`)
+    if (profile.descent > 0.08) note('hill', 'down', profile.descentAt, profile.descent > STEEP ? `${nameAt(profile.descentAt)} drops ${Math.round(profile.descent * 100)}%. Slow down before the top, keep both brakes on all the way, or walk it` : `Steep way down: ${Math.round(profile.descent * 100)}%. Slow down before it`)
     for (const w of watch) w.p = line.place(w.at).p
     watch.sort((a, b) => a.at - b.at)
     const steps: Step[] = [...turns.map((t) => ({ ...t, p: line.place(t.at).p })), { at: length, p: pts[pts.length - 1], text: 'You have arrived', turn: 'end', street: '' }]

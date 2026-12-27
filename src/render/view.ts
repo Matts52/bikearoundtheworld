@@ -97,7 +97,8 @@ export class View {
     await tell(0.6, 'Timing the lights'); this.signals = new Signals(this.city); this.movers = new Movers(this.city); this.walkers = new Walkers(this.city); this.scene.add(this.movers.group, this.walkers.group, this.still.group)
   }
   /** Puts up the tall buildings of the whole city. They come after the ride has begun. */
-  rise(tall: Tall[]) { this.skyline = new Skyline(tall); for (const key of this.tiles.keys()) this.skyline.hide(key, true); this.scene.add(this.skyline.group) }
+  rise(tall: Tall[]) { this.rising = Skyline.build(tall) }
+  private rising: Generator<void, Skyline> | null = null
   private skyline: Skyline | null = null
   /** Starts building what stands on a tile. It appears when it is done, a few frames later. */
   raise(key: string, tile: PackTile, parked: Parked[]) { this.raze(key); this.slabs.open(key, tile); this.land.open(key, tile); this.work.set(key, this.build(key, tile, parked)) }
@@ -122,6 +123,11 @@ export class View {
       if (performance.now() >= end) return false
       const step = job.next()
       if (step.done) { this.work.delete(key); this.tiles.set(key, step.value); this.scene.add(step.value.group); this.skyline?.hide(key, true); break }
+    }
+    while (this.rising) {
+      if (performance.now() >= end) return false
+      const step = this.rising.next()
+      if (step.done) { this.rising = null; this.skyline = step.value; for (const key of this.tiles.keys()) this.skyline.hide(key, true); this.scene.add(this.skyline.group) }
     }
     return true
   }

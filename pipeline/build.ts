@@ -82,15 +82,20 @@ for (const b of buildings) { const xs = b.ring.map((p: Vec) => p[0]), ys = b.rin
 // ---------- Streets (OpenStreetMap only)
 const STREET = new Set(['trunk', 'primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'living_street', 'trunk_link', 'primary_link', 'secondary_link', 'tertiary_link'])
 const busesRun = (t: Record<string, string>) => [t.bus, t.psv, t.taxi].some((v) => v === 'yes' || v === 'designated')
+const MAJOR = new Set(['primary', 'secondary', 'tertiary'])
+/** Closed to private cars. */
+const shut = (t: Record<string, string>) => [t.motor_vehicle, t.motorcar, t.vehicle].some((v) => v === 'no' || v === 'private')
+/** Streets closed to private cars that buses run along. A short piece without the bus tag, in the middle of one, is no path. */
+const busStreets = new Set(osm.filter((o) => o.type === 'way' && o.tags && STREET.has(o.tags.highway) && o.tags.name && shut(o.tags) && busesRun(o.tags)).map((o) => o.tags!.name))
 /** Buses and taxis may, private cars may not. */
-const noCars = (t: Record<string, string>) => [t.motor_vehicle, t.motorcar].some((v) => v === 'no' || v === 'private') && busesRun(t)
+const noCars = (t: Record<string, string>) => shut(t) && (busesRun(t) || (MAJOR.has(t.highway) && busStreets.has(t.name)))
 const kindOf = (t: Record<string, string>): PackEdge['kind'] | null => {
   const h = t.highway
   if (t.tunnel === 'yes' && (STREET.has(h) || h === 'service' || h?.startsWith('motorway') || h === 'busway')) return null // under the ground: named in the report
   if (h === 'motorway' || h === 'motorway_link') return 'freeway'
   if (t.area === 'yes' || t.access === 'private' || t.access === 'no') return null
   if (h === 'busway') return 'busway'
-  if ((STREET.has(h) || (h === 'service' && t.name && !t.service && t.bicycle !== 'no')) && t.motor_vehicle === 'no' && !busesRun(t)) return 'path' // closed to cars
+  if ((STREET.has(h) || (h === 'service' && t.name && !t.service && t.bicycle !== 'no')) && [t.motor_vehicle, t.vehicle].includes('no') && !noCars(t)) return 'path' // closed to cars
   if (STREET.has(h)) return 'street'
   if (h === 'service') return t.service === 'alley' || (t.name && !t.service) ? 'street' : null
   if (h === 'cycleway') return 'path'
@@ -129,11 +134,15 @@ for (const way of ways) {
     if (!fwd && !back) { fwd = busF; back = busB; busF = busB = 0 }
     if (!fwd) { pts.reverse(); way.nodes!.reverse(); [fwd, back, busF, busB] = [back, fwd, busB, busF]; turned = true }
   }
+  // Both ways of a bikeway at one kerb: the only side of a one-way street that has one, where bikes may go both ways, and not marked as being for one way.
+  const kerb = (side: 'left' | 'right') => ['track', 'lane', 'separate'].includes(t[`cycleway:${side}`]), bare = (side: 'left' | 'right') => [undefined, 'no'].includes(t[`cycleway:${side}`]) && [undefined, 'no'].includes(t['cycleway:both'])
+  const sameSide = oneway && t.oneway !== '-1' && (t['oneway:bicycle'] === 'no' || t['cycleway:left:oneway'] === 'no' || t['cycleway:right:oneway'] === 'no') ? (['left', 'right'] as const).find((s) => kerb(s) && bare(s === 'left' ? 'right' : 'left') && t[`cycleway:${s}:oneway`] !== '-1' && t[`cycleway:${s}:oneway`] !== 'yes') : undefined
   const base = {
     way: way.id, name: t.name ?? '', kind: way.kind!, cls: t.highway, fwd, back, mid, busF, busB, lanesKnown: (lanes !== null && !(!oneway && t.busway === 'lane' && !busF && !busB) && (oneway || lanes > 1)) || link, oneway: oneway || back === 0, // one way for everyone but the bus is one way
     bikeBack: oneway && (t['oneway:bicycle'] === 'no' || /^opposite/.test(t.cycleway ?? t['cycleway:left'] ?? '')),
-    bikeOk: way.kind !== 'freeway' && t.bicycle !== 'no' && (way.kind !== 'busway' || ['yes', 'designated'].includes(t.bicycle)),
-    bikeLeft: oneway && ['track', 'lane', 'separate'].includes(t['cycleway:left']) && !['track', 'lane', 'separate'].includes(t['cycleway:right']) && t['oneway:bicycle'] !== 'no',
+    bikeOk: way.kind !== 'freeway' && t.bicycle !== 'no' && ((way.kind !== 'busway' && t.vehicle !== 'no') || ['yes', 'designated'].includes(t.bicycle)),
+    ...(way.kind === 'path' && t.segregated !== 'yes' && t.foot !== 'no' && (t.highway !== 'cycleway' || ['yes', 'designated'].includes(t.foot)) ? { shared: true as const } : {}), ...(sameSide ? { together: true as const } : {}),
+    bikeLeft: sameSide ? sameSide === 'left' : oneway && ['track', 'lane', 'separate'].includes(t['cycleway:left']) && !['track', 'lane', 'separate'].includes(t['cycleway:right']) && t['oneway:bicycle'] !== 'no',
     parkL: parking(t, turned ? 'right' : 'left'), parkR: parking(t, turned ? 'left' : 'right'), bridge: t.bridge !== undefined && t.bridge !== 'no', ...(way.kind === 'street' && noCars(t) ? { noCars: true as const } : {}), ...(LOOSE.has(t.surface) ? { loose: true as const } : {}),
   }
   // Is the lane beside the bikeway a turn lane? Bus and bike lanes at that edge are skipped.
@@ -224,7 +233,7 @@ let joined = 0
       const [p0, q0] = [p, q]
       if (p.oneway) { if (p.b !== n) [p, q] = [q, p]; if (p.b !== n || q.a !== n) continue } else { if (p.b !== n) p = turned(p); if (q.a !== n) q = turned(q) }
       if (p.a === q.b) continue // would close a loop
-      const same = (['fwd', 'back', 'mid', 'busF', 'busB', 'bikeBack', 'bikeLeft', 'parkL', 'parkR', 'cls', 'crossF', 'crossB'] as const).every((k) => p[k] === q[k]), lp = size(p), lq = size(q)
+      const same = (['fwd', 'back', 'mid', 'busF', 'busB', 'bikeBack', 'bikeLeft', 'together', 'shared', 'parkL', 'parkR', 'cls', 'crossF', 'crossB'] as const).every((k) => p[k] === q[k]), lp = size(p), lq = size(q)
       if (!same && Math.min(lp, lq) > 22) continue
       const m: PackEdge = { ...(lp >= lq ? p : q), a: p.a, b: q.b, pts: [...p.pts, ...q.pts.slice(1)], lanesKnown: p.lanesKnown && q.lanesKnown, crossF: q.crossF, crossB: p.crossB }
       for (const o of [p0, q0]) { gone.add(o); at[o.a].delete(o); at[o.b].delete(o) }
@@ -492,9 +501,9 @@ report['places with no street a rider can reach'] = places.filter((p) => !p.door
 report['place records left out'] = placesLeft
 report['place records by year last changed'] = count(places, (p) => p.date.slice(0, 4))
 report['shop signs'] = { hung: boards.length, ...signsLeft }
-// Everything tall, once more, for seeing it from across the city before its tile is open.
+// Everything tall downtown, once more, for seeing it from across the city before its tile is open.
 const TALL = 45, core = AREA === PILOT ? ([...pt([DOWNTOWN.west, DOWNTOWN.south]), ...pt([DOWNTOWN.east, DOWNTOWN.north])] as Bounds) : undefined, final = whole()
-const skyline: Tall[] = core ? standing.flatMap((b, id) => { const top = Math.max(b.h, ...(b.tiers ?? []).map((t) => t.h)); if (top < TALL) return []; const ring = b.ring, { low, top: roof } = roofOf(final, ring, b.h), up = roof - b.h; return [{ id, tile: tileOf(ring[0], TILE), ring: simplify(ring, 1), foot: cm(low), top: cm(roof), ...(b.tiers ? { tiers: b.tiers.map((t) => ({ ring: t.ring, top: cm(up + t.h) })) } : {}) }] }) : []
+const skyline: Tall[] = core ? standing.flatMap((b, id) => { const top = Math.max(b.h, ...(b.tiers ?? []).map((t) => t.h)); if (top < TALL || b.ring[0][0] < core[0] || b.ring[0][0] > core[2] || b.ring[0][1] < core[1] || b.ring[0][1] > core[3]) return []; const ring = b.ring, { low, top: roof } = roofOf(final, ring, b.h), up = roof - b.h; return [{ id, tile: tileOf(ring[0], TILE), ring: simplify(ring, 1), foot: cm(low), top: cm(roof), ...(b.tiers ? { tiers: b.tiers.map((t) => ({ ring: t.ring, top: cm(up + t.h) })) } : {}) }] }) : []
 report['tall buildings kept for the skyline'] = skyline.length
 const info: PackInfo = {
   version: PACK_VERSION, id: AREA.id, name: AREA.name, origin, bounds, boxes, ...(core ? { core } : {}), ...(skyline.length ? { skyline: true as const } : {}), ground: grids.map((o) => o.g), far, tiles: { size: TILE, have: [...tiles.keys()].sort() }, hash: '', report,

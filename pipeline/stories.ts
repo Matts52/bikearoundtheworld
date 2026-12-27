@@ -18,6 +18,16 @@ export const STORIES_BY_NAME: Record<string, { text: string; source: string }> =
   'Clarion Alley': { text: 'Neighbours began painting murals along this alley in 1992, and new ones still go up.', source: wiki('Clarion_Alley') },
   'Pink Triangle Memorial': { text: 'Fifteen granite columns for the gay, bisexual and transgender people killed by the Nazis.', source: wiki('Pink_Triangle_Park') },
   'Triumph of Light': { text: 'Only the base is left of a statue Adolph Sutro gave, on a hill once taken for the middle of the city.', source: wiki('Mount_Olympus_(San_Francisco)') },
+  'Transamerica Pyramid': { text: 'Finished in 1972, and the tallest building in the city until Salesforce Tower passed it in 2017. Its company has long since moved out.', source: wiki('Transamerica_Pyramid') },
+  'San Francisco Ferry Building': { text: 'Ferries still leave from behind it, across the bay. Inside is a food hall.', source: wiki('San_Francisco_Ferry_Building') },
+  'Coit Tower': { text: 'Built in 1932 and 1933 with money Lillie Hitchcock Coit left to make the city more beautiful. The way up is steep.', source: wiki('Coit_Tower') },
+  'Pier 39': { text: 'Shops, a carousel, and wild sea lions that haul out on the docks of its marina.', source: wiki('Pier_39') },
+  'Cupid\'s Span': { text: 'Part of a bow and arrow, 70 feet tall, by Claes Oldenburg and Coosje van Bruggen.', source: wiki('Cupid%27s_Span') },
+  'Lotta\'s Fountain': { text: 'A gift from the actress Lotta Crabtree in 1875. After the earthquake of 1906 people came here to find each other.', source: wiki('Lotta%27s_Fountain') },
+  'Exploratorium': { text: 'A museum of science to touch, founded by the physicist Frank Oppenheimer in 1969. It moved to these piers in 2013.', source: wiki('Exploratorium') },
+  'Union Square': { text: 'Named after the rallies held here for the Union army in the Civil War.', source: wiki('Union_Square,_San_Francisco') },
+  'Washington Square Park': { text: 'One of the city\'s first parks, set out in 1847, below the towers of Saints Peter and Paul.', source: wiki('Washington_Square_(San_Francisco)') },
+  'Lombard Street': { text: 'One steep block with eight hairpin turns. Around two million people come to see it in a year.', source: wiki('Lombard_Street_(San_Francisco)') },
 }
 /** On the map as sights or parks, but nothing to go and find: a ball field, a second record of the same thing, a dog run, a name with no meaning. */
 export const NOT_WORTH_FINDING = /^(w970291481|n6440026713|w287770227|Community Garden|(Koshland Park|Kid Power Park|Page & Laguna) Community Garden|United States Mint|Cityc|MURAL 2|Dog Play Area|Corona Heights Dog Play Area|Buena Vista Dog Run|SoMa West Dog Park|Clarion Alley Mural Project|Ulrich Field)$/

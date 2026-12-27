@@ -45,6 +45,8 @@ export interface PackEdge {
   bikeOk: boolean
   /** Which side of a one-way street carries the bikeway: from the map tag. */
   bikeLeft: boolean
+  /** A one-way street whose bikeway carries both directions, side by side at the same kerb. */
+  together?: true
   parkL: boolean | null; parkR: boolean | null
   /** Nobody mapped the parking, but a bike path runs where the cars would stand, so none are drawn. Scores go on taking parking as unknown. */
   tightL?: true; tightR?: true
@@ -53,6 +55,8 @@ export interface PackEdge {
   bridge: boolean
   /** Closed to private cars, though buses and taxis run. */
   noCars?: true
+  /** A path the map also gives to people on foot, with no line between. */
+  shared?: true
   /** The map says the surface is earth, gravel or the like. Absent means paved or not said. */
   loose?: true
   /** The lane next to the bikeway's side is only for turning that way at the end of the street, a to b and b to a: turning cars cross or share the bikeway. */
@@ -88,6 +92,8 @@ export interface PackCity {
   yields?: { node: number; edge: number }[]
   /** Street ends the city's records say nothing about. A city without this list records only the signs that exist. */
   unsure?: { node: number; edge: number }[]
+  /** `unsure` names only places where a record was lost. Elsewhere, no sign on record still means only that. */
+  partial?: true
   /** Street ends with a signal that people on foot or on a bike call with a button. The game does not run these. */
   buttons?: { node: number; edge: number }[]
   /** Height of the roadway on bridges, metres above sea level: evenly spaced along the edge, from its first point to its last. The ground stays what lies under them. */

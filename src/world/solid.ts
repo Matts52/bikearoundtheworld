@@ -75,9 +75,9 @@ export class Solid {
       if (graph.edges[d.edge].src.kind === 'freeway') continue
       const n = Math.max(1, Math.round(d.line.length / 4)), step = d.line.length / n
       for (const side of [1, -1]) for (let i = 0; i < n; i++) {
-        const at = (s: number, out = 0) => d.line.place(s, side * ((side > 0 ? d.left : d.right) + out)).p, a = at(i * step), b = at((i + 1) * step), beyond = at((i + 0.5) * step, 0.8), za = ground.on(d.edge, a), zb = ground.on(d.edge, b), z = (za + zb) / 2
-        // Open where another bridge lies alongside, and where the ground does.
-        if (Math.abs(ground.height(beyond[0], beyond[1], z) - z) < 0.7) continue
+        const at = (s: number, out = 0) => d.line.place(s, side * ((side > 0 ? d.left : d.right) + out)).p, a = at(i * step), b = at((i + 1) * step), za = ground.on(d.edge, a), zb = ground.on(d.edge, b), z = (za + zb) / 2
+        // Open where another bridge lies alongside, and where the ground does, with no gap a wheel fits in.
+        if ([0.1, 0.3, 0.5, 0.8].every((out) => [0.1, 0.5, 0.9].every((k) => { const p = at((i + k) * step, out); return Math.abs(ground.height(p[0], p[1], z) - z) < 0.7 }))) continue
         this.wall(a, b, z); this.rails.push({ a, b, za, zb })
       }
     }

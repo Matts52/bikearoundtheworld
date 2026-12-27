@@ -127,7 +127,8 @@ test('lower stress stays off busy streets when there is another way', { skip }, 
     if (!middle) { quiet++; continue }
     forced++; assert.ok(!quietWay(r), `${r.steps.map((s) => s.street).join(' > ')} uses a busy street though a quieter way exists`)
   }
-  assert.ok(quiet > 50 && forced > 0, `${quiet} quiet, ${forced} forced`)
+  // One-way streets count twice their lanes since cycle 3, so more places can only be reached along a busy one.
+  assert.ok(quiet > 40 && forced > 0, `${quiet} quiet, ${forced} forced`)
   // Both sides of a divided street count.
   for (const name of ['Divisadero Street', 'Guerrero Street', 'Dolores Street']) { const halves = g.edges.filter((e) => e.src.name === name && e.divided); assert.ok(halves.length > 3, name); for (const e of halves) if (e.whole >= 4 && !g.bike(e, 1)) assert.ok(streetStress(g, e, 1).level >= 3, `${name} ${e.whole} lanes`) }
 })

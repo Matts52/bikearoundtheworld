@@ -54,7 +54,7 @@ test('sidewalks: poles that a corner or a wide junction left in the road are mov
     const at = walk.at(...q); assert.ok(!at.cut && !at.open)
     if (q !== p) { moved++; assert.ok(at.road >= 0.4 && at.walk <= -0.4) }
   }
-  assert.ok(moved > 20, `${moved} moved`); assert.ok(stuck < all * 0.008, `${stuck} of ${all} have nowhere to stand`)
+  assert.ok(moved > 20, `${moved} moved`); assert.ok(stuck < all * 0.005, `${stuck} of ${all} have nowhere to stand`)
 })
 test('sidewalks: the painter fills what a rounded corner gives to the road', { skip }, () => {
   const city = load(), walk = paved()

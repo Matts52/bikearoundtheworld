@@ -7,14 +7,14 @@ import type { Bikeway, PackBike, PackEdge } from '../src/world/pack.ts'
 import { treeKind } from '../src/world/street-trees.ts'
 import { readCanopy } from './canopy.ts'
 import { findTrees, plant } from './parks.ts'
-import { heightsFrom, onPier, passages, readBuildings, readDecks, readPiers, readRoads, roofHeights } from './downtown.ts'
+import { cranes, heightsFrom, onPier, passages, readBuildings, readDecks, readPiers, readRoads, roofHeights } from './downtown.ts'
 import { DOWNTOWN, PART, pieceAt, SURVEY, WEST } from './pilot-area.ts'
 import { PLANTING } from './planting.ts'
 import { type Building, cm, count, type Feature, type Frame, type Height, linesOf, type Osm, type Records } from './frame.ts'
 
 /** Names the city and the map write differently for the same road. */
-const ALIAS: [RegExp, string][] = [[/\bmartin l(uther)? king( jr| junior)?\b/, 'martin luther king'], [/\b(upper|lower) great (highway|hwy)\b/, 'great highway'], [/\b(stow|blue heron) lake\b.*/, 'blue heron lake'], [/.*\btea garden\b.*/, 'tea garden'], [/\bnancy pelosi\b.*|\bmiddle ?(dr(ive)? )?(east|west)\b.*/, 'middle'], [/\b(chain of lakes)\b.*/, '$1']]
-const plain = (name: string) => ALIAS.reduce((s, [a, b]) => s.replace(a, b), name.toLowerCase()).replace(/\b(street|highway|hwy|st|avenue|ave|av|boulevard|blvd|road|rd|terrace|ter|lane|ln|alley|al|place|pl|terr|way|wy|drive|dr|court|ct|park)\b\.?/g, '').replace(/\b0+(\d)/g, '$1').replace(/[^a-z0-9]/g, '')
+const ALIAS: [RegExp, string][] = [[/\bmartin l(uther)? king( jr| junior)?\b/, 'martin luther king'], [/\b(upper|lower) great (highway|hwy)\b/, 'great highway'], [/\b(stow|blue heron) lake\b.*/, 'blue heron lake'], [/.*\btea garden\b.*/, 'tea garden'], [/\bnancy pelosi\b.*|\bmiddle ?(dr(ive)? )?(east|west)\b.*/, 'middle'], [/\b(chain of lakes)\b.*/, '$1'], [/\bterry (a\.? )?fran[cç]ois\b/, 'terry francois'], [/\bcolin p\.? kelly( jr\.?| junior)?\b/, 'colin p kelly'], [/\bdaniel burnham\b/, 'hemlock']]
+const plain = (name: string) => ALIAS.reduce((s, [a, b]) => s.replace(a, b), name.toLowerCase()).replace(/\b(street|highway|hwy|st|avenue|ave|av|boulevard|blvd|road|rd|terrace|ter|lane|ln|alley|aly|al|place|pl|terr|way|wy|drive|dr|court|ct|park)\b\.?/g, '').replace(/\b0+(\d)/g, '$1').replace(/[^a-z0-9]/g, '')
 const COMPASS: Record<string, number> = { E: 0, N: Math.PI / 2, W: Math.PI, S: -Math.PI / 2 }
 const RANK: Bikeway[] = ['none', 'shared', 'lane', 'buffered', 'separated', 'path']
 const day = (p: Record<string, string | null>) => (p.data_as_of ?? '').slice(0, 10)
@@ -63,10 +63,12 @@ export async function sanFrancisco({ raw, taken, pt, toLonLat, inArea, osm }: Fr
   }) as Building[]
   const buildings = [...older, ...towers]
 
+  /** How far a record's line may lie from its street, metres. One line stands for both roadways of the Embarcadero, 40 m across. */
+  const FAR = 25
   /** For one edge: the records whose line runs along it, by the share of the edge they cover. */
   function joiner(rows: { f: Feature; name: string }[]) {
     const g = new Grid<{ row: number; line: Line }>(30)
-    rows.forEach(({ f }, row) => { for (const line of lines(f)) { const xs = line.pts.map((p) => p[0]), ys = line.pts.map((p) => p[1]); g.add({ row, line }, Math.min(...xs) - 16, Math.min(...ys) - 16, Math.max(...xs) + 16, Math.max(...ys) + 16) } })
+    rows.forEach(({ f }, row) => { for (const line of lines(f)) { const xs = line.pts.map((p) => p[0]), ys = line.pts.map((p) => p[1]); g.add({ row, line }, Math.min(...xs) - FAR, Math.min(...ys) - FAR, Math.max(...xs) + FAR, Math.max(...ys) + FAR) } })
     return (edge: PackEdge) => {
       const line = new Line(edge.pts), cover = new Map<number, number>(), want = plain(edge.name), N = 7
       for (let k = 0; k < N; k++) {
@@ -74,7 +76,7 @@ export async function sanFrancisco({ raw, taken, pt, toLonLat, inArea, osm }: Fr
         for (const { row, line: l } of g.near(q.p[0], q.p[1], q.p[0], q.p[1])) {
           if (want !== plain(rows[row].name)) continue
           const hit = l.nearest(q.p), turn = Math.abs(angleDiff(hit.heading, q.heading))
-          if (hit.d < 16 && Math.min(turn, Math.PI - turn) < 0.45 && hit.s > -1) cover.set(row, (cover.get(row) ?? 0) + (hit.d < 15.9 && ((hit.s > 0.5 && hit.s < l.length - 0.5) || hit.d < 3) ? 1 / N : 0))
+          if (hit.d < FAR && Math.min(turn, Math.PI - turn) < 0.45 && hit.s > -1) cover.set(row, (cover.get(row) ?? 0) + (hit.d < FAR - 0.1 && ((hit.s > 0.5 && hit.s < l.length - 0.5) || hit.d < 3) ? 1 / N : 0))
         }
       }
       return [...cover].filter(([, c]) => c > 0.4).sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([row]) => rows[row].f)
@@ -85,24 +87,30 @@ export async function sanFrancisco({ raw, taken, pt, toLonLat, inArea, osm }: Fr
   const bikeRows = features('bikeways'), speedRows = features('speeds')
   const bikeFor = joiner(bikeRows.map((f) => ({ f, name: f.properties.streetname ?? '' }))), speedFor = joiner(speedRows.map((f) => ({ f, name: `${f.properties.street} ${f.properties.st_type ?? ''}` })))
   const dropped = { 'against a one-way street': 0 }, usedBike = new Set<Feature>(), offRoad = new Set<Feature>(), besideOnly = new Set<number>(), disputes: string[] = [], droppedAt: Record<string, number> = {}
-  const signalRows = features('signals').filter((f) => f.properties.type === 'SIGNAL'), stopRows = features('stops'), stopsLost: string[] = []
+  const signalRows = features('signals').filter((f) => f.properties.type === 'SIGNAL'), stopRows = features('stops'), stopsLost: string[] = [], stopsLostAt: Vec[] = []
 
   // ---------- City records joined to streets by name, position and direction
   let placed = 0, stopsShared = 0, stopsMoved = 0, unmatched = 0
   const fit: Records['fit'] = (streets, data) => {
-    const { edges, nodes } = streets
+    const { edges, nodes } = streets, turnedRound = new Set<number>()
     edges.forEach((edge, id) => {
       if (edge.kind !== 'street' || !edge.name) return
       const line = new Line(edge.pts), first = line.pts[0], last = line.pts[line.pts.length - 1], heading = Math.atan2(last[1] - first[1], last[0] - first[0])
-      const sides: { f: PackBike[]; b: PackBike[] } = { f: [], b: [] }
+      const sides: { f: PackBike[]; b: PackBike[] } = { f: [], b: [] }, contra = new Set<PackBike>()
       for (const row of bikeFor(edge)) {
         usedBike.add(row)
         // Class I is a path away from the road by definition. The map draws the path itself, so the road beside it gets nothing from this record.
         if (row.properties.facility_t === 'CLASS I') { offRoad.add(row); besideOnly.add(id); continue }
         const d = COMPASS[(row.properties.dir ?? '').toUpperCase()], bike = toBike(row.properties)
+        if (row.properties.contraflow === 'YES') contra.add(bike)
         // Records near a right angle to their own compass letter cannot be given a direction, so they count for both.
         const along = d === undefined ? 0 : Math.cos(angleDiff(heading, d))
         if (d === undefined || Math.abs(along) < 0.2) { sides.f.push(bike); sides.b.push(bike) } else sides[along > 0 ? 'f' : 'b'].push(bike)
+      }
+      // A lane against the traffic belongs to the roadway whose traffic it runs against, and to no other. Two records for one way of a divided street, and none for the other, are a wrong compass letter: nobody can say which.
+      if (edge.oneway) {
+        sides.f = sides.f.filter((x) => !contra.has(x)); if (sides.b.some((x) => contra.has(x))) sides.b = sides.b.filter((x) => contra.has(x))
+        if (!sides.f.length && sides.b.filter((x) => !contra.has(x)).length > 1) turnedRound.add(id)
       }
       if (edge.oneway && !edge.bikeBack && sides.b.length) { dropped['against a one-way street']++; droppedAt[edge.name] = (droppedAt[edge.name] ?? 0) + 1; sides.b = [] }
       // Records that disagree: take the newest; if equally new, the less protected, and say so.
@@ -114,6 +122,8 @@ export async function sanFrancisco({ raw, taken, pt, toLonLat, inArea, osm }: Fr
         return { ...now[0], disputed }
       }
       const f = pick(sides.f), b = pick(sides.b)
+      // Where the map does not say at which kerb, two of the same kind and year, one of them against the traffic, are one bikeway on the right.
+      if (edge.oneway && !edge.together && f?.type === 'separated' && b?.type === 'separated' && f.year === b.year && sides.b.some((x) => contra.has(x))) edge.together = true
       if (f || b) data.bike[id] = { f, b }
       const v = speedFor(edge).map((r) => ({ mph: Number(r.properties.speedlimit), date: day(r.properties) })).filter((x) => x.mph !== 99).sort((a, b) => b.mph - a.mph)
       if (v.length) data.speed[id] = v[0].mph > 0 ? { mph: v[0].mph, assumedDefault: false, date: v[0].date } : { mph: 25, assumedDefault: true, date: v[0].date }
@@ -124,6 +134,7 @@ export async function sanFrancisco({ raw, taken, pt, toLonLat, inArea, osm }: Fr
       for (const l of lost) { const xs = l.pts.map((p) => p[0]), ys = l.pts.map((p) => p[1]); g.add(l, Math.min(...xs) - 12, Math.min(...ys) - 12, Math.max(...xs) + 12, Math.max(...ys) + 12) }
       data.bikeUnsure = edges.flatMap((edge, id) => {
         if (edge.kind !== 'street' || data.bike[id]) return []
+        if (turnedRound.has(id)) return [id]
         const line = new Line(edge.pts), near = [0.25, 0.5, 0.75].filter((k) => { const q = line.place(line.length * k); return [...g.near(q.p[0], q.p[1], q.p[0], q.p[1])].some((l) => { const h = l.nearest(q.p); return h.d < 12 && Math.abs(Math.cos(h.heading - q.heading)) > 0.9 }) })
         return near.length > 1 ? [id] : []
       })
@@ -160,7 +171,7 @@ export async function sanFrancisco({ raw, taken, pt, toLonLat, inArea, osm }: Fr
         const same = loose.filter((o) => o.want === want && o.cross === cross && dist(o.p, p) < 20).length
         if (free.length && free.length <= same) for (const { edge, node } of free) stopKeys.add(`${edge}:${node}`)
         // Some junctions list every sign under one of the two names; the way it faces then tells which street it is on. Only then: signs that all face along one line belong to the street they name.
-        else if (!turned(want, cross, p) || !place(p, cross, want, FACING[f.properties.st_facing ?? ''])) stopsLost.push(`${f.properties.street} at ${f.properties.x_street}, ${f.properties.st_facing}`)
+        else if (!turned(want, cross, p) || !place(p, cross, want, FACING[f.properties.st_facing ?? ''])) { stopsLostAt.push(p); stopsLost.push(`${f.properties.street} at ${f.properties.x_street}, ${f.properties.st_facing}`) }
       }
       // Where a street runs as two roadways side by side, past a platform or an island, one record speaks for both.
       const signed = g.junctions.flatMap((j) => j.approaches.map((a) => ({ a, j, node: g.end(g.edges[a.edge], a.dir), name: plain(edges[a.edge].name) }))).filter((x) => x.name && edges[x.a.edge].kind === 'street' && (g.carMay(g.edges[x.a.edge], x.a.dir) || g.bikeMay(g.edges[x.a.edge], x.a.dir)))
@@ -189,6 +200,9 @@ export async function sanFrancisco({ raw, taken, pt, toLonLat, inArea, osm }: Fr
       // A path that enters a junction beside a street obeys the same sign.
       for (const j of g.junctions) for (const a of j.approaches) if (edges[a.edge].kind === 'path' && j.approaches.some((o) => stopKeys.has(`${o.edge}:${g.end(g.edges[o.edge], o.dir)}`) && Math.cos(angleDiff(o.heading, a.heading)) > 0.85)) stopKeys.add(`${a.edge}:${g.end(g.edges[a.edge], a.dir)}`)
       data.stops = [...stopKeys].map((k) => { const [edge, node] = k.split(':').map(Number); return { node, edge } }).sort((a, b) => a.edge - b.edge || a.node - b.node); placed = data.stops.length
+      // Near a record that found no street, nobody may say that there is no sign.
+      const lost = stopsLostAt.map((p) => g.junctions.filter((j) => !j.signal && dist(j.p, p) < 40).sort((a, b) => dist(a.p, p) - dist(b.p, p))[0]).filter((j) => j !== undefined)
+      data.unsure = [...new Set(lost)].flatMap((j) => j.approaches.filter((a) => edges[a.edge].kind === 'street' && !stopKeys.has(`${a.edge}:${g.end(g.edges[a.edge], a.dir)}`)).map((a) => ({ node: g.end(g.edges[a.edge], a.dir), edge: a.edge }))).sort((a, b) => a.edge - b.edge || a.node - b.node); data.partial = true
     }
     data.crosswalks = features('crosswalks').filter((f) => f.properties.continental === 'YES').map((f) => pt(f.geometry.coordinates))
   }
@@ -219,7 +233,7 @@ export async function sanFrancisco({ raw, taken, pt, toLonLat, inArea, osm }: Fr
   }
   const tally: Records['tally'] = {
     get bikeways() { return { 'bikeway records': { joined: usedBike.size, 'not joined': bikeRows.length - usedBike.size }, 'city path records beside a road, left to the map': offRoad.size, 'streets beside a bikeway record that was not matched, shown as unknown': unmatched } },
-    get joins() { return { 'building heights downtown from': heightsFrom, 'bikeway records dropped': dropped, 'bikeway disputes': disputes.length, 'stop signs': { records: stopRows.length, approaches: placed, 'not placed': stopsLost.length, 'shared with a roadway beside': stopsShared, 'moved to before the first of two roadways': stopsMoved } } },
+    get joins() { return { 'building heights downtown from': heightsFrom, 'parts of towers left out as cranes': cranes.left, 'bikeway records dropped': dropped, 'bikeway disputes': disputes.length, 'stop signs': { records: stopRows.length, approaches: placed, 'not placed': stopsLost.length, 'shared with a roadway beside': stopsShared, 'moved to before the first of two roadways': stopsMoved } } },
     get trees() { return { 'left out': treesLeft, 'trunk size unknown': unsized } },
   }
   const layers = new Map(osm.filter((o) => o.type === 'way' && o.tags?.bridge).map((o) => [o.id, Number(o.tags!.layer) || 1]))

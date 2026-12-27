@@ -39,7 +39,7 @@ test('T-1: one ride goes from Ocean Beach to the Ferry Building, and nothing off
 test('T-2: the ten tallest buildings are as tall as their published heights', { skip: skip || (!existsSync(RAW) && 'no map download') }, () => {
   const { toLocal } = projection(load().info.origin), all = everything().buildings
   type Way = { type: string; id: number; tags?: Record<string, string>; geometry?: { lon: number; lat: number }[] }
-  // The survey is of 2023. A building of which it saw less than half was still going up, so it is no test of the height.
+  // The survey is of 2023. What the map calls a construction site is no test of the height.
   const known = (JSON.parse(readFileSync(RAW, 'utf8')).elements as Way[]).filter((o) => o.type === 'way' && o.geometry && !o.tags?.['bridge:support'] && o.tags?.building !== 'construction' && parseFloat(o.tags?.height ?? '') > 100)
     .map((o) => { const ring = o.geometry!.map((g) => toLocal(g.lon, g.lat)), xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]); return { o, said: parseFloat(o.tags!.height), mid: [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2] as Vec } }).sort((a, b) => b.said - a.said).slice(0, 10)
   assert.equal(known.length, 10)
@@ -55,15 +55,27 @@ test('T-3: the bay is level, no ground lies under it, and no rider can get into 
   for (const a of c.streets.areas) if (a.kind === 'water') for (const p of a.ring) if (onMap(c.info, p)) { wet++; assert.ok(ground.height(...p) > -0.01, `below the sea at ${p.map(Math.round)}`) }
   assert.ok(wet > 100, `${wet} points of shore`)
   // Along the shore from Mission Bay to Aquatic Park, each heading out over the water.
-  const spots: [string, number, number, number][] = [['Mission Bay', -122.3865, 37.7702, 0], ['the ballpark', -122.3878, 37.7793, 0], ['Pier 40', -122.3879, 37.7823, 0], ['Rincon Park', -122.3888, 37.7912, 0], ['Pier 14', -122.3917, 37.7936, 0.3], ['the Ferry Building', -122.3937, 37.7951, 0.5], ['Pier 7', -122.3968, 37.7989, 0.8], ['Pier 23', -122.4025, 37.8035, 0.8], ['Pier 39', -122.4085, 37.8086, 1.4], ['Aquatic Park', -122.4225, 37.8065, 1.57]]
+  const spots: [string, number, number, number][] = [['Mission Bay', -122.3865, 37.7702, 0], ['the ballpark', -122.3878, 37.7793, 0], ['Pier 40', -122.3879, 37.7823, 0], ['Rincon Park', -122.3888, 37.7912, 0], ['Pier 14', -122.3917, 37.7936, 0.3], ['the Ferry Building', -122.3937, 37.7951, 0.5], ['Pier 7', -122.3968, 37.7989, 0.8], ['Pier 23', -122.4025, 37.8035, 0.8], ['Pier 39', -122.4085, 37.8086, 1.4], ['Aquatic Park', -122.4225, 37.8065, 1.57], ['the 3rd Street bridge', -122.3902, 37.7767, 0.6], ['the same bridge, the other way', -122.3902, 37.7767, 3.7]]
   for (const [name, lon, lat, heading] of spots) {
     const from = place(lon, lat); assert.ok(g.router.snap(from), name)
     await g.begin(from, 'Wander')
     let out = 0
     // Pushed at the water for half a minute: steered back to the same heading all the time.
-    for (let i = 0; i < 1800; i++) { g.bike.heading = heading; g.bike.v = Math.max(g.bike.v, 5); g.step({ ...REST, pedal: 1 }); if (ground.sea(g.bike.p[0], g.bike.p[1], g.bike.z)) out++; assert.ok(ground.height(g.bike.p[0], g.bike.p[1], g.bike.z) > 0.5, `${name}: in the bay`) }
+    for (let i = 0; i < 1800; i++) { g.bike.heading = heading; g.bike.v = Math.max(g.bike.v, 5); g.step({ ...REST, pedal: 1 }); if (ground.sea(g.bike.p[0], g.bike.p[1], g.bike.z) !== false) out++; assert.ok(ground.height(g.bike.p[0], g.bike.p[1], g.bike.z) > 0.5, `${name}: in the bay`) }
     assert.ok(out < 60, `${name}: ${out} steps over water`)
   }
+})
+test('T-3: a rider who steers hard on the 3rd Street bridge stays on it, and can ride on', { skip }, async () => {
+  const g = await open(), { ground, graph } = g.city, at = place(-122.3902, 37.7767)
+  const lanes = [...graph.around(at, 25)].filter((e) => e.src.bridge && e.src.bikeOk && ground.decks.has(e.id)); assert.ok(lanes.length > 1, `${lanes.length} ways over the creek`)
+  for (const e of lanes) for (const dir of [1, -1] as const) { if (!graph.bikeMay(e, dir)) continue; for (const steer of [-1, -0.6, 0.6, 1]) {
+    const q = e.line.place(e.line.length / 2), name = `${e.src.name || e.src.kind} ${e.id}, ${dir}, steering ${steer}`
+    await g.begin(q.p, 'Wander'); g.bike.heading = q.heading + (dir === 1 ? 0 : Math.PI); g.bike.z = ground.on(e.id, q.p); g.bike.v = 5
+    for (let i = 0; i < 90; i++) { g.step({ ...REST, pedal: 1, steer }); assert.equal(ground.sea(g.bike.p[0], g.bike.p[1], g.bike.z), false, `${name}: in the creek`) }
+    const was: Vec = [g.bike.p[0], g.bike.p[1]]; let far = 0
+    for (let i = 0; i < 600; i++) { g.step({ ...REST, pedal: 1, steer: i < 200 ? -steer : 0 }); far = Math.max(far, dist(g.bike.p, was)) }
+    assert.ok(far > 2, `${name}: stuck, moved ${far.toFixed(1)} m`)
+  } }
 })
 test('T-4: on Market Street east of 10th there are buses and bikes, and no private cars', { skip }, () => {
   const { graph: g } = load(), market = g.edges.filter((e) => e.src.noCars && e.src.name === 'Market Street')
@@ -74,6 +86,27 @@ test('T-4: on Market Street east of 10th there are buses and bikes, and no priva
   let cars = 0, seen = 0
   for (let i = 0; i < 30 * 60; i++) { t.step(1 / 30, b as never); if (i % 30) continue; for (const v of t.vehicles) if (v.kind !== 'bike' && market.some((e) => dist(e.line.nearest(v.p).p, v.p) < 3 && Math.abs(Math.sin(e.line.nearest(v.p).heading - v.heading)) < 0.2)) { seen++; if (v.kind !== 'bus') cars++ } }
   assert.equal(cars, 0, `${cars} of ${seen} sightings`); assert.ok(seen > 0, 'some buses')
+})
+test('one-way streets count twice their lanes, as the method says, and the card says so', { skip }, () => {
+  const { graph: g } = load(), plain = (n: number) => g.edges.filter((e) => e.src.kind === 'street' && e.src.oneway && !e.divided && !e.src.noCars && e.src.fwd === n && !e.src.busF && !e.src.busB && e.src.lanesKnown && !g.bike(e, 1) && e.speed?.mph === 25)
+  for (const [n, level] of [[1, 2], [2, 3], [3, 4]] as const) { const l = plain(n); assert.ok(l.length > 10, `${l.length} with ${n}`); for (const e of l) assert.equal(streetStress(g, e, 1).level, level, `${e.src.name}, ${n} lanes`) }
+  assert.match(streetStress(g, plain(3)[0], 1).reason, /3 lanes, all one way/)
+  for (const e of g.edges) if (e.divided && !g.bike(e, 1) && e.src.fwd === 1 && e.whole === 2 && e.speed?.mph === 25 && !e.src.noCars && e.src.lanesKnown) assert.equal(streetStress(g, e, 1).level, 2, 'a divided street is counted across both sides already')
+})
+test('a bikeway for both directions lies at one kerb', { skip }, () => {
+  const { graph: g } = load(), sides: Record<string, number> = {}
+  for (const e of g.edges) if (e.src.together) { const l = e.section.strips.filter((s) => s.kind === 'bike'); if (l.length < 2) continue
+    assert.ok(l.some((s) => s.dir === 1) && l.some((s) => s.dir === -1), e.src.name)
+    assert.ok(l.every((s) => (e.src.bikeLeft ? s.from >= 0 : s.to <= 0)), `${e.src.name} ${e.id} has it on both sides`)
+    const at = (d: 1 | -1) => { const s = l.find((x) => x.dir === d)!; return (s.from + s.to) / 2 }; assert.ok(at(1) < at(-1), `${e.src.name}: people keep right`)
+    sides[e.src.name] = (sides[e.src.name] ?? 0) + e.line.length }
+  for (const name of ['Folsom Street', 'Battery Street', 'The Embarcadero']) assert.ok(sides[name] > 700, `${name}: ${sides[name]} m`)
+})
+test('landmarks with a tower on a wide roof have it', { skip }, () => {
+  for (const [name, lon, lat, least, most] of [['the Ferry Building', -122.3937, 37.7955, 65, 90], ['City Hall', -122.4192, 37.7793, 80, 100], ['the Transamerica Pyramid', -122.4028, 37.7952, 220, 275]] as const) {
+    const p = place(lon, lat), b = everything().buildings.find((x) => inside(p, x.ring)); assert.ok(b, name)
+    const top = Math.max(b.h, ...(b.tiers ?? []).map((t) => t.h)); assert.ok(top > least && top < most, `${name}: ${top} m`)
+  }
 })
 test('T-5: tunnels are off the surface, and the build names them', { skip }, () => {
   const c = load(), left = JSON.stringify(c.info.report)
@@ -91,7 +124,9 @@ test('T-6: bridges meet their streets without a step, and no bike gets on to a f
 test('T-8: the Embarcadero ride is planned, stays by the bay, and the pilot can ride it to its end', { skip }, async () => {
   const g = await open(), ride = g.city.settings.more!.embarcadero, r = g.suggest(ride)!
   assert.ok(r); assert.equal(g.suggest(ride), r); assert.ok(r.length > 4000 && r.length < 6000, `${r.length.toFixed(0)} m`); assert.ok(r.climb < 25, `${r.climb.toFixed(0)} m of climb`)
-  assert.equal(r.byLevel[3] + r.byLevel[4], 0, `busy streets: ${r.byLevel}`)
+  // The last few metres, where the Embarcadero turns into Jefferson Street, are three lanes one way. The ride says so.
+  assert.ok(r.byLevel[1] > r.length * 0.9 && r.byLevel[3] + r.byLevel[4] < 100, `metres by level: ${JSON.stringify(r.byLevel)}`); assert.ok(r.watch.some((w) => w.kind === 'stress'))
+  assert.ok(r.watch.some((w) => /shared with people on foot/.test(w.text)))
   await g.begin(r, ride.name); const pilot = new Pilot(g.city.graph, r.pts)
   for (let i = 0; i < 60 * 60 * 25 && g.state === 'riding'; i++) g.step(pilot.input(g.bike, g.traffic, 1 / 60))
   assert.equal(g.state, 'arrived', `stopped after ${Math.round(g.ride!.metres)} of ${Math.round(r.length)} m`); assert.equal(g.ride!.done, true)

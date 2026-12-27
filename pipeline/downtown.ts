@@ -50,6 +50,8 @@ export const onPier = (piers: Pier[]) => { const g = new Grid<Pier>(40); for (co
 // ---------- Buildings
 /** Parts of a roof this far apart in height are different roofs, metres. */
 const APART = 4
+/** The least that counts as a tower on a wide building: square metres, and metres above the roof around it. */
+const TOWER = 50, RISES = 10
 /** Splits a building into its lowest roof and what stands on it. Shapes are read on a grid that lies along the building's own walls, so they keep its corners. */
 export function shapeOf(ring: Vec[], holes: Vec[][], roof: Height, land: number): { h: number; tiers: Tier[]; seen: number } {
   let long = 0, turn = 0
@@ -68,7 +70,8 @@ export function shapeOf(ring: Vec[], holes: Vec[][], roof: Height, land: number)
   if (all.length < 6 || all.length < inside_ * 0.15) return { h: 0, tiers: [], seen: all.length }
   up(all)
   const whole = middle(all)
-  if (share(all, 0.96) - share(all, 0.06) < APART + 1 || share(all, 0.96) < 14 || inside_ < 150) return { h: cm(whole), tiers: [], seen: all.length }
+  const flat = share(all, 0.96) - share(all, 0.06) < APART + 1 || share(all, 0.96) < 14 || inside_ < 150
+  if (flat && (inside_ < 600 || share(all, 1 - TOWER / all.length) < whole + RISES)) return { h: cm(whole), tiers: [], seen: all.length }
   // A cell the survey missed takes the height of its nearest neighbours.
   for (let round = 0; round < 6; round++) { const was = z.slice(); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i; if (!here[k] || !Number.isNaN(was[k])) continue; const l: number[] = []; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = i + a, v = j + b; if (u >= 0 && v >= 0 && u < nx && v < ny && was[v * nx + u] > 0) l.push(was[v * nx + u]) } if (l.length) z[k] = middle(up(l)) } }
   // The roofs: heights that much of the building shares, found from the commonest down.
@@ -81,6 +84,7 @@ export function shapeOf(ring: Vec[], holes: Vec[][], roof: Height, land: number)
   }
   // A roof that slopes, or a tower that narrows all the way up, has no common heights: cut it in even steps.
   if (left.length > all.length * 0.4 || !roofs.length) { roofs.length = 0; const lo = share(all, 0.1), hi = share(all, 0.985), steps = clamp(Math.round((hi - lo) / 9), 2, 7); for (let i = 0; i <= steps; i++) roofs.push(lo + ((hi - lo) * i) / steps) }
+  if (flat) roofs.splice(0, roofs.length, whole)
   up(roofs)
   const level: number[] = []
   for (const r of roofs) if (level.length && r - level[level.length - 1] < APART) level[level.length - 1] = (level[level.length - 1] + r) / 2; else level.push(r)
@@ -99,6 +103,21 @@ export function shapeOf(ring: Vec[], holes: Vec[][], roof: Height, land: number)
     }
   }
   while (tiers.length && tiers[0].ring === ring) { level[0] = tiers[0].h; tiers.shift() }
+  // A clock tower or a dome on a wide building is too small a share of it to be a roof above. It is read again as a building of its own.
+  {
+    const top = Math.max(level[0], ...tiers.map((t) => t.h)), over = new Uint8Array(nx * ny)
+    for (let k = 0; k < over.length; k++) over[k] = z[k] > top + RISES ? 1 : 0
+    tidy(over, nx, ny)
+    if (inside_ >= 600) for (const { ring: found, cells } of shapes(over, nx, ny)) {
+      if (cells.length < TOWER || cells.length > inside_ * 0.5) continue
+      // What goes on past the walls belongs to a neighbour, or is a bridge overhead.
+      let rim = 0, past = 0
+      for (const k of cells) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const i = k % nx, j = Math.floor(k / nx), u = i + a, v = j + b; if (u >= 0 && v >= 0 && u < nx && v < ny && over[v * nx + u]) continue; rim++; const [px, py] = out([w + i + 0.5 + a * 3, so + j + 0.5 + b * 3]); if (!inside([px, py], ring) && roof(px, py) - land > top + RISES) past++ }
+      if (past > rim * 0.1) continue
+      const foot = simplify([...found, found[0]], 1.5).slice(0, -1).map(([i, j]) => out([w + i, so + j])), own = shapeOf(foot, [], roof, land)
+      if (foot.length >= 3 && own.h > top + 1.5) tiers.push({ ring: foot, h: own.h }, ...own.tiers)
+    }
+  }
   // A spire or a crown is too thin to be a roof. On a tower, what the survey saw well above the highest roof is one, as long as it is no taller than a spire: a crane beside a low building is not.
   const highest = Math.max(level[0], ...tiers.map((t) => t.h)), above = new Uint8Array(nx * ny)
   if (highest > 60) {
@@ -140,6 +159,7 @@ function shapes(m: Uint8Array, nx: number, ny: number): { ring: Vec[]; cells: nu
 
 /** `newer`: outlines the survey saw no building in. Their height is the map's own, or told by its count of floors, or left at one floor. */
 export const heightsFrom = { 'the 2023 survey': 0, 'the map: built since the survey': 0, 'nothing: one floor assumed': 0 }
+export const cranes = { left: 0 }
 const metres = (v = '') => { const n = parseFloat(v); return Number.isFinite(n) ? (/'|ft/.test(v) ? n * 0.3048 : n) : 0 }
 export function readBuildings(records: Osm[], pt: Frame['pt'], take: (p: Vec) => boolean, surface: Height, roof: Height): Building[] {
   const out: Building[] = [], grid = new Grid<Building>(40)
@@ -148,8 +168,10 @@ export function readBuildings(records: Osm[], pt: Frame['pt'], take: (p: Vec) =>
     // The map holds some buildings twice, whole and in parts: the whole one is enough, since its parts are read from the survey.
     const [w, s, e, n] = boxOf(ring), mid: Vec = [(w + e) / 2, (s + n) / 2]
     if ([...grid.near(...mid, ...mid)].some((b) => ring.every((p) => inside([p[0] + (mid[0] - p[0]) * 0.1, p[1] + (mid[1] - p[1]) * 0.1], b.ring)) && !b.holes.some((h) => inside(mid, h)))) continue
-    const land = ring.reduce((t, p) => t + surface(...p), 0) / ring.length, { h, tiers } = shapeOf(ring, holes, roof, land), told = metres(o.tags!.height) || (Number(o.tags!['building:levels']) || 0) * 3.4
+    const land = ring.reduce((t, p) => t + surface(...p), 0) / ring.length, { h, tiers: all } = shapeOf(ring, holes, roof, land), told = metres(o.tags!.height) || (Number(o.tags!['building:levels']) || 0) * 3.4
     const real = h >= 2
+    // Far above what the map says of a tower: the survey met the crane that was building it.
+    const tiers = told > 40 && h < told * 1.45 ? all.filter((t) => t.h < told * 1.45) : all; cranes.left += all.length - tiers.length
     heightsFrom[real ? 'the 2023 survey' : told > 2 ? 'the map: built since the survey' : 'nothing: one floor assumed']++
     const b: Building = { ring, holes, h: real ? h : cm(told > 2 ? told : 3.2), ...(tiers.length ? { tiers } : {}) }
     out.push(b); grid.add(b, w, s, e, n)

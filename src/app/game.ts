@@ -301,9 +301,9 @@ export class Game {
     this.tick++
     const surface = this.surface(b.p), o = this.on, straight = o && o.s > o.edge.trimA + 2 && o.s < o.edge.line.length - o.edge.trimB - 2 && o.d < o.edge.section.left + 1
     const along = this.settings.assist && straight && !this.pilot ? (this.dir === 1 ? o.heading : o.heading + Math.PI) : null
-    const before: Vec = [b.p[0], b.p[1]], climb = b.climb
+    const before: Vec = [b.p[0], b.p[1]], level = b.z, climb = b.climb
     stepBike(b, input, STEP, this.city.ground, surface, EFFORT[this.settings.effort], along, this.settings.bike === 'electric')
-    this.stay(b); this.touch(b, before)
+    this.stay(b); this.touch(b, before, level)
     if (this.tick % 2 === 0) { this.crowd(); this.traffic.step(STEP * 2, b); if (this.meet()) return }
     this.cool = Math.max(0, this.cool - STEP)
     if (this.ride) {
@@ -328,9 +328,9 @@ export class Game {
     const [x, y] = pullIn(this.city.info, b.p, EDGE)
     if (x !== b.p[0] || y !== b.p[1]) { b.p[0] = x; b.p[1] = y; b.v = Math.min(b.v, 0.5); this.say('This is the edge of the map for now. Turn around, or press M to pick another place.', 'info', 'edge', 8) }
   }
-  private touch(b: Bike, before: Vec) {
+  private touch(b: Bike, before: Vec, level: number) {
     const dry = this.city.ground.sea(b.p[0], b.p[1], b.z)
-    if (dry !== false) { const [x, y] = dry ?? before; b.p[0] = x; b.p[1] = y; b.v = Math.min(b.v, 1); this.say('That is the water. Turn back towards the street.', 'info', 'shore', 12) }
+    if (dry !== false) { const [x, y] = dry ?? before; b.p[0] = x; b.p[1] = y; if (!dry) b.z = level; b.v = Math.min(b.v, 1); this.say('That is the water. Turn back towards the street.', 'info', 'shore', 12) }
     for (const r of [0.45, -0.45]) { // front and back of the bike
       const at: Vec = [b.p[0] + Math.cos(b.heading) * r, b.p[1] + Math.sin(b.heading) * r], hit = this.solid.push(at, 0.32, b.z)
       if (!hit) continue

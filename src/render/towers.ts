@@ -74,19 +74,23 @@ export class Skyline {
   readonly group = new THREE.Group()
   private parts: { mesh: THREE.Mesh; runs: Map<string, [number, number][]>; all: Uint32Array }[] = []
   private open = new Set<string>()
-  constructor(tall: Tall[]) {
+  /** Built a few at a time: all of it at once would hold up a frame of the ride for a fifth of a second. */
+  static *build(tall: Tall[]): Generator<void, Skyline> { const s = new Skyline(); yield* s.raise(tall); return s }
+  private *raise(tall: Tall[]): Generator<void> {
+    let n = 0
     const plain = new THREE.MeshLambertNodeMaterial({ vertexColors: true }); hazy(plain)
     const looks = { tower: frontMaterial(true), plain }, kinds = ['tower', 'plain'] as const, m = Object.fromEntries(kinds.map((k) => [k, new Mesher()])) as Meshers, runs = Object.fromEntries(kinds.map((k) => [k, new Map<string, [number, number][]>()])) as Record<'tower' | 'plain', Map<string, [number, number][]>>
     // Landmarks with a model of their own have the survey's shape while they are far away.
     for (const b of tall) {
       const was = kinds.map((k) => m[k].pos.length / 3)
       tower(m, b.id, { ring: b.ring, top: b.top }, [], b.foot - 1, b.tiers ?? [])
+      if (++n % 3 === 0) yield
       kinds.forEach((k, i) => { const now = m[k].pos.length / 3; if (now > was[i]) { const l = runs[k].get(b.tile); if (l) l.push([was[i], now]); else runs[k].set(b.tile, [[was[i], now]]) } })
     }
     for (const k of kinds) if (m[k].pos.length) {
       const geo = m[k].geometry(), all = Uint32Array.from({ length: m[k].pos.length / 3 }, (_, i) => i); geo.setIndex(new THREE.BufferAttribute(all.slice(), 1))
       const mesh = new THREE.Mesh(geo, looks[k]); mesh.matrixAutoUpdate = false; mesh.name = 'skyline'
-      this.parts.push({ mesh, runs: runs[k], all }); this.group.add(mesh)
+      this.parts.push({ mesh, runs: runs[k], all }); this.group.add(mesh); yield
     }
   }
   /** A tile now draws its own towers, or no longer does. */
