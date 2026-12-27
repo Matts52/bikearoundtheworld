@@ -11,7 +11,7 @@ Goal: make the Wiggle and the streets around it handsome from the first screen, 
 | G-3 | 1 | Light and air | Four lights to choose from; none hides the street |
 | G-4 | 1 | Trees and street furniture | Kinds of tree differ; what hides the rider fades |
 | G-5 | 1 | Walls, roofs, ground | No blank side walls beside the route |
-| G-6 | 1 | Cars, buses, bikes, rider | New models, turning wheels, smoother movement |
+| G-6 | 1 | Cars, buses, bikes, rider | Taken over by [FRQ-7](cycle-2-movers.md); here they take the light, fading and detail settings |
 | G-7 | 1 | One picture setting | Low, medium, high or automatic, instead of two |
 | G-8 | 1 | Budget kept | Middle frame under 16.7 ms and 99th percentile under 33 ms, on both backends |
 
@@ -42,13 +42,15 @@ People on the sidewalks (FRQ-3), light from the real clock or weather, rain, nig
 | G-3 | Met in the builder's own judgement, from pictures on WebGPU and some on WebGL 2 |
 | G-4 | Met. A tree put between camera and rider faded on both backends |
 | G-5 | Met in the builder's own judgement |
-| G-6 | Built. Movement was checked in pictures and by riding with the pilot, not judged by a player |
+| G-6 | FRQ-7 was built at the same time and merged first, so its models and movement are used and the ones made here were dropped. Added to them: head and tail lamps at dusk, reflections that dim, fading, and simpler models sooner on the low picture. A test holds that indicators never glow by themselves |
 | G-7 | Met. All levels and lights switched during a ride on both backends without console errors, and kept after a reload |
 | G-8 | Met on this machine; numbers below |
 
 **The request is not closed.** It asks for pictures the player has looked at and prefers, and that has not happened yet.
 
 ### Time per frame
+
+The table was measured before FRQ-6 and FRQ-7 were merged in, with this branch's own vehicles. One run of each after that merge, with FRQ-7's vehicles: medians 7.4 to 9.1 ms on WebGPU and 7.1 to 10.1 on WebGL 2, 99th percentiles up to 13.1 and 14.2. Dusk was not measured again.
 
 Milliseconds at 1920 by 1080, high picture, clear day. `main` with FRQ-4 (`eb3a5e8`) against this branch, in turns. Three runs each on WebGPU, two on WebGL 2; lowest to highest.
 

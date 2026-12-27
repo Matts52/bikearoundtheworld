@@ -5,7 +5,7 @@ import { rng } from '../geo/random.ts'
 import type { Sky } from './presets.ts'
 
 /** What a part is made of, kept on each corner of the small models. */
-export const PART = { matt: 0, lamp: 1, gloss: 2, leaf: 3, glass: 4 } as const
+export const PART = { matt: 0, lamp: 1, leaf: 3 } as const
 
 /** Values every material reads. The view sets them; materials never need rebuilding when the light changes. */
 export const air = {
@@ -46,8 +46,8 @@ export const clearOfRider = (least: number) => Fn(() => {
   return keep.greaterThan(speck)
 })()
 
-/** The one material for small models: colour by corner, with lamps that light up, paint that shines and glass that mirrors. */
-export function modelMaterial(o: { least?: number; leaves?: boolean; /** Seen only from afar: no broken edges, no wind and nothing to see past, which costs far less to draw. */ far?: boolean; /** Nobody is in it, so its lamps are off. */ parked?: boolean } = {}) {
+/** The one material for small models: colour by corner, with lamps that light up. */
+export function modelMaterial(o: { least?: number; leaves?: boolean; /** Seen only from afar: no broken edges, no wind and nothing to see past, which costs far less to draw. */ far?: boolean } = {}) {
   const m = new THREE.MeshLambertNodeMaterial({ vertexColors: true, side: o.leaves ? THREE.DoubleSide : THREE.FrontSide }), part = attribute<'float'>('part', 'float'), own = attribute<'vec3'>('color', 'vec3')
   const is = (k: number) => part.sub(k).abs().lessThan(0.5).select(float(1), float(0))
   if (o.leaves && o.far) {
@@ -61,8 +61,7 @@ export function modelMaterial(o: { least?: number; leaves?: boolean; /** Seen on
     m.positionNode = positionLocal.add(vec3(1, 0, 0.6).mul(gust).mul(leaf).mul(air.sway).mul(0.05))
     m.maskShadowNode = float(1).greaterThan(0)
   } else {
-    const shine = is(PART.gloss).mul(rim().mul(0.34).add(0.015)).add(is(PART.glass).mul(rim().mul(0.6).add(0.13)))
-    m.emissiveNode = own.mul(is(PART.lamp)).mul(o.parked ? float(0) : air.night.mul(1.5)).add(mirrored().mul(shine).mul(float(1).sub(air.night.mul(0.45))))
+    m.emissiveNode = own.mul(is(PART.lamp)).mul(air.night.mul(1.5))
     if (o.least !== undefined) { m.maskNode = clearOfRider(o.least); m.maskShadowNode = float(1).greaterThan(0) }
   }
   return m

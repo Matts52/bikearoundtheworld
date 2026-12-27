@@ -1,6 +1,6 @@
 # FRQ-5: Better graphics
 
-Status: all seven slices built, 2026-12-26, in [cycle 2, graphics](../cycles/cycle-2-graphics.md). Not done until the player has looked at the pictures and prefers them. "Today" below describes the game before. Requirement: CITY-1. Budget: [the quality PRD](../prd/02-quality.md).
+Status: built, 2026-12-26, in [cycle 2, graphics](../cycles/cycle-2-graphics.md); slice 6, movers, was taken over by [FRQ-7](frq-7-realistic-riders-and-vehicles.md). Not done until the player has looked at the pictures and prefers them. "Today" below describes the game before. Requirement: CITY-1. Budget: [the quality PRD](../prd/02-quality.md).
 
 ## Request
 
@@ -30,7 +30,7 @@ From new pictures of every screen and hard place (`npm run play:shots -- --tour`
 3. **Light and air.** Warmer light, soft contact shadows, clouds, and San Francisco fog. Time of day as a setting.
 4. **Trees and street furniture.** Several kinds of tree, lamp posts, wires, bins and benches. Fade whatever hides the rider.
 5. **Walls, roofs and ground.** Side walls, roof detail, and asphalt, concrete and grass with more life in them.
-6. **Movers.** Better cars, buses, bikes and rider, with smoother movement.
+6. **Movers.** Better cars, buses, bikes and rider, with smoother movement. Now [FRQ-7](frq-7-realistic-riders-and-vehicles.md).
 7. **Quality setting.** One low, medium or high choice in place of "Shadows" and "Picture", with a sensible first pick for the machine.
 
 Landmarks with their own shape are in [FRQ-4](frq-4-places-and-landmarks.md).

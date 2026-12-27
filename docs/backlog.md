@@ -25,6 +25,7 @@ Ordered. The `game-director` agent moves items into a cycle.
 21. A second city (CITY-3)
 22. Places leftovers: 42 at the map edge with no street a rider can reach and leave, some of them on Castro at 18th; about 100 shops with no street wall near enough for a sign; shops the map still lists after they closed; an independent look at the landmarks
 23. Graphics leftovers: the player's view of the new pictures; frame times on a base laptop; an independent look at fog and dusk; people on the sidewalks (item 2)
+24. Movers leftovers: Matt's verdict on the new rider and cars in motion; choosing your own rider; dark vans that are hard to make out; a plain face; posing cyclists without making objects every frame; frame times at heavy traffic and in a visible window
 
 ## Answered by the user, 2026-12-26
 

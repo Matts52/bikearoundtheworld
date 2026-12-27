@@ -5,29 +5,21 @@ import type { Vec } from '../geo/coords.ts'
 import { area, inside } from '../geo/polyline.ts'
 import { rng } from '../geo/random.ts'
 import { light } from '../sim/signals.ts'
-import type { Traffic, Vehicle } from '../sim/traffic.ts'
 import type { City } from '../world/city.ts'
 import type { Dir } from '../world/graph.ts'
 import type { Solid } from '../world/solid.ts'
 import { air, modelMaterial } from './air.ts'
 import { furniture } from './furniture.ts'
+import { ParkedCars } from './movers.ts'
+import { pose } from './place.ts'
 import { type Item, type Part, Pool, Pools } from './pool.ts'
-import { bench, bin, box, BUS, busShape, carShapes, cyclist, hydrant, lampPost, merge, POSES, rod, treeShapes, utilityPole, wheelShape } from './shapes.ts'
+import { bench, bin, box, hydrant, lampPost, merge, rod, treeShapes, utilityPole } from './shapes.ts'
 
-const CARS = ['#f2f2f0', '#e3e4e4', '#2c2f34', '#3a3e44', '#8c9196', '#b8bcbf', '#5d6166', '#8a1c1e', '#274468', '#40648a', '#3a5644', '#c4b590', '#a33316', '#33363b', '#d9d6cd']
-const colour = (t: number) => new THREE.Color(CARS[Math.floor(t * CARS.length) % CARS.length])
-const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YZX'), P = new THREE.Vector3(), S = new THREE.Vector3(1, 1, 1)
-export const pose = (x: number, z: number, y: number, heading: number, pitch = 0, roll = 0, scale = 1) => M.compose(P.set(x, z, -y), Q.setFromEuler(E.set(roll, heading, pitch, 'YZX')), S.setScalar(scale))
 const kerbSide = (n: number, w: number) => (n >= 0 ? n + w : n - w)
 
-export function stillThings(city: City, solid: Solid, anisotropy: number): { group: THREE.Group; pools: Pools } {
-  const group = new THREE.Group(), pools = new Pools(), ground = city.ground, graph = city.graph, paint = modelMaterial({ parked: true }), thin = modelMaterial({ least: 0.12 }), leafy = modelMaterial({ leaves: true }), farLeafy = modelMaterial({ leaves: true, far: true })
+export function stillThings(city: City, solid: Solid, anisotropy: number): { group: THREE.Group; pools: Pools; parked: ParkedCars } {
+  const group = new THREE.Group(), pools = new Pools(), ground = city.ground, graph = city.graph, paint = modelMaterial(), parked = new ParkedCars(solid.parked, ground), thin = modelMaterial({ least: 0.12 }), leafy = modelMaterial({ leaves: true }), farLeafy = modelMaterial({ leaves: true, far: true })
   const pool = (items: Item[], fine: Part[], o: ConstructorParameters<typeof Pool>[3]) => { if (items.length) pools.add(new Pool(group, items, fine, o)) }
-  // Parked cars.
-  carShapes().forEach((shape, k) => {
-    const list = solid.parked.filter((c) => c.shape === k).map((c) => ({ p: c.p, m: pose(c.p[0], ground.height(...c.p), c.p[1], c.heading, Math.atan(ground.grade(c.p[0], c.p[1], c.heading, 3))).clone(), c: colour(c.tint) }))
-    pool(list, [{ geometry: shape.body, material: paint, tinted: true }, { geometry: merge([shape.rest, shape.wheels]), material: paint }], { reach: 330, detail: 0.7, far: [{ geometry: shape.far.body, material: paint, tinted: true }, { geometry: shape.far.rest, material: paint }] })
-  })
   // Street trees are the city's records. Park trees are SCATTERED: no source here maps them one by one.
   const trees: [number, number, number, number][] = city.data.trees.slice(), chance = rng(5)
   for (const a of city.streets.areas) {
@@ -76,8 +68,8 @@ export function stillThings(city: City, solid: Solid, anisotropy: number): { gro
   const glow = extra.lamps.map(({ p, m }): Item => { const h = new THREE.Euler().setFromRotationMatrix(m, 'YZX').y, q: Vec = [p[0] + Math.cos(h) * 1.9, p[1] + Math.sin(h) * 1.9]; return { p: q, m: pose(q[0], ground.height(q[0], q[1]) + 0.07, q[1], h, Math.atan(ground.grade(q[0], q[1], h, 6)), -Math.atan(ground.grade(q[0], q[1], h + Math.PI / 2, 6))).clone() } })
   pool(glow, [{ geometry: new THREE.PlaneGeometry(15, 15).rotateX(-Math.PI / 2), material: shine }], { reach: 200, shadow: false })
   const wires = new THREE.BufferGeometry(); wires.setAttribute('position', new THREE.Float32BufferAttribute(extra.wires, 3))
-  group.add(new THREE.LineSegments(wires, new THREE.LineBasicNodeMaterial({ color: '#3a3f44', transparent: true, opacity: 0.55 })), names(city, anisotropy), kerbs(city))
-  return { group, pools }
+  group.add(new THREE.LineSegments(wires, new THREE.LineBasicNodeMaterial({ color: '#3a3f44', transparent: true, opacity: 0.55 })), names(city, anisotropy), kerbs(city), parked.group)
+  return { group, pools, parked }
 }
 const near2 = (p: Vec, a: Vec, b: Vec) => { const ex = b[0] - a[0], ey = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * ex + (p[1] - a[1]) * ey) / (ex * ex + ey * ey || 1))); return Math.hypot(p[0] - a[0] - ex * t, p[1] - a[1] - ey * t) }
 
@@ -171,74 +163,3 @@ export class Signals {
   }
 }
 const C = new THREE.Color()
-
-/** What a moving vehicle looks like it is doing, eased from one step of the world to the next. Drawing only: where it is stays the simulation's. */
-interface Feel { x: number; y: number; heading: number; pitch: number; dive: number; roll: number; v: number; turned: number; steer: number; seen: number }
-interface Kind { of: (v: Vehicle) => boolean; meshes: THREE.InstancedMesh[]; n: number; wheels?: { mesh: THREE.InstancedMesh; axles: [number, number]; track: number; r: number }; poses?: boolean }
-/** Moving vehicles, their wheels, brake lights and indicators. */
-export class Movers {
-  readonly group = new THREE.Group()
-  private kinds: Kind[]
-  private lights: THREE.InstancedMesh
-  private feel = new Map<number, Feel>()
-  private city: City
-  private max: number
-  private frame = 0
-  constructor(city: City, max = 220) {
-    this.city = city; this.max = max
-    // A vehicle close behind may stand between the camera and the rider. Half of it stays, so nobody forgets that it is there.
-    const paint = modelMaterial({ least: 0.5 }), cars = carShapes(), one = (g: THREE.BufferGeometry, n = max) => { const mesh = new THREE.InstancedMesh(g, paint, n); mesh.castShadow = true; mesh.frustumCulled = false; mesh.count = 0; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.group.add(mesh); return mesh }
-    const car = (k: number, of: Kind['of']): Kind => { const c = cars[k], body = one(c.body); body.setColorAt(0, C.set('#fff')); return { of, n: 0, meshes: [body, one(c.rest)], wheels: { mesh: one(wheelShape(c.r), max * 4), axles: c.axles, track: c.track, r: c.r } } }
-    const rider = (shirt: string, frame: string, helmet: string, of: Kind['of']): Kind => ({ of, n: 0, poses: true, meshes: Array.from({ length: POSES }, (_, i) => one(cyclist(shirt, frame, helmet, i), 60)) }), third = (v: Vehicle) => Math.floor(v.tint * 3)
-    this.kinds = [car(0, (v) => v.kind === 'car' && v.tint * 10 % 1 < 0.5), car(1, (v) => v.kind === 'car'), car(2, (v) => v.kind === 'van'), { of: (v) => v.kind === 'bus', n: 0, meshes: [one(busShape())], wheels: { mesh: one(wheelShape(BUS.r, 0.3), max * 4), ...BUS } },
-      rider('#c8553d', '#2f6f8f', '#f1efe9', (v) => third(v) === 0), rider('#e0b84c', '#7a2f3a', '#2c3440', (v) => third(v) === 1), rider('#4c7d8c', '#c9c4b8', '#d8543a', () => true)]
-    this.lights = new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 0.15, 0.3), new THREE.MeshBasicNodeMaterial(), max * 4)
-    this.lights.setColorAt(0, C.set('#f00')); this.lights.frustumCulled = false; this.group.add(this.lights)
-  }
-  update(traffic: Traffic, alpha: number, dt: number, calm: boolean) {
-    const g = this.city.ground, blinkOn = traffic.time % 0.8 < 0.45, ease = (rate: number) => 1 - Math.exp(-dt * rate)
-    let l = 0
-    this.frame++
-    for (const k of this.kinds) { k.n = 0; if (k.poses) for (const m of k.meshes) m.count = 0 }
-    for (const v of traffic.vehicles) {
-      const kind = this.kinds.find((s) => s.of(v))!, x = v.was[0] + (v.p[0] - v.was[0]) * alpha, y = v.was[1] + (v.p[1] - v.was[1]) * alpha
-      let dh = v.heading - v.wasHeading; if (dh > Math.PI) dh -= 2 * Math.PI; if (dh < -Math.PI) dh += 2 * Math.PI
-      const aim = v.wasHeading + dh * alpha, z = g.height(x, y), slope = Math.atan(g.grade(x, y, aim, Math.max(2, v.len * 0.6)))
-      let f = this.feel.get(v.id)
-      if (!f || this.frame - f.seen > 2 || Math.hypot(x - f.x, y - f.y) > 6) this.feel.set(v.id, (f = { x, y, heading: aim, pitch: slope, dive: 0, roll: 0, v: v.v, turned: v.tint * 9, steer: 0, seen: 0 }))
-      const moved = Math.hypot(x - f.x, y - f.y), was = f.heading, off = Math.atan2(Math.sin(aim - was), Math.cos(aim - was))
-      f.x = x; f.y = y; f.seen = this.frame; f.heading = was + off * ease(14); f.pitch += (slope - f.pitch) * ease(10); f.turned += moved
-      const speedUp = dt > 0 ? (v.v - f.v) / dt : 0, bend = moved > 0.002 ? Math.max(-0.5, Math.min(0.5, (Math.atan2(Math.sin(f.heading - was), Math.cos(f.heading - was)) / moved) * v.len * 0.6)) : f.steer
-      f.v += (v.v - f.v) * ease(8); f.steer += (bend - f.steer) * ease(8)
-      // Bodies dip when braking and lean out of a bend.
-      if (calm) f.dive = f.roll = 0; else { f.dive += (Math.max(-0.028, Math.min(0.02, speedUp * 0.006)) - f.dive) * ease(5); f.roll += (Math.max(-0.035, Math.min(0.035, f.steer * v.v * 0.012)) - f.roll) * ease(5) }
-      const h = f.heading, pitch = f.pitch
-      if (kind.poses) { // Riders pedal while they move.
-        const turn = f.turned / 4.6, mesh = kind.meshes[Math.floor((turn - Math.floor(turn)) * POSES) % POSES]
-        if (mesh.count < 60) mesh.setMatrixAt(mesh.count++, pose(x, z, y, h, pitch, calm ? 0 : -f.steer * v.v * 0.09))
-        continue
-      }
-      if (kind.n >= this.max) continue
-      const i = kind.n++
-      pose(x, z, y, h, pitch + f.dive, f.roll)
-      for (const m of kind.meshes) m.setMatrixAt(i, M)
-      if (kind.meshes[0].instanceColor) kind.meshes[0].setColorAt(i, colour(v.tint * 7.3 % 1))
-      const cp = Math.cos(pitch), sp = Math.sin(pitch), cos = Math.cos(h), sin = Math.sin(h), w = kind.wheels!
-      w.axles.forEach((fore, a) => [-1, 1].forEach((side, b) => w.mesh.setMatrixAt(i * 4 + a * 2 + b, pose(x + cos * fore * cp - sin * side * w.track, z + w.r + fore * sp, y + sin * fore * cp + cos * side * w.track, h + (a ? f.steer : 0), pitch - f.turned / w.r))))
-      const lamp = (fore: number, side: number, up: number, c: string) => {
-        if (l >= this.max * 4) return
-        this.lights.setMatrixAt(l, pose(x + cos * fore * cp - sin * side, z + up + fore * sp, y + sin * fore * cp + cos * side, h, pitch)); this.lights.setColorAt(l++, C.set(c))
-      }
-      const up = v.kind === 'car' ? 0.84 : 1.05, wide = v.width / 2 - 0.2, e = v.len / 2 + 0.06
-      if (v.braking) { lamp(-e, wide, up, '#ff2a1a'); lamp(-e, -wide, up, '#ff2a1a') }
-      if (v.blink && blinkOn) { lamp(-e, v.blink * (wide + 0.02), up - 0.17, '#ffa21a'); lamp(e, v.blink * (wide + 0.02), up - 0.1, '#ffa21a') }
-    }
-    this.lights.count = l; this.lights.visible = l > 0
-    for (const k of this.kinds) {
-      for (const m of k.meshes) { if (!k.poses) m.count = k.n; m.visible = m.count > 0; if (m.visible) m.instanceMatrix.needsUpdate = true; if (m.instanceColor && m.visible) m.instanceColor.needsUpdate = true }
-      if (k.wheels) { k.wheels.mesh.count = k.n * 4; k.wheels.mesh.visible = k.n > 0; k.wheels.mesh.instanceMatrix.needsUpdate = true }
-    }
-    this.lights.instanceMatrix.needsUpdate = true; this.lights.instanceColor!.needsUpdate = true
-    if (this.frame % 600 === 0) for (const [id, f] of this.feel) if (this.frame - f.seen > 600) this.feel.delete(id)
-  }
-}

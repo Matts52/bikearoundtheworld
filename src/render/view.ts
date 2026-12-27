@@ -9,15 +9,17 @@ import { shopSigns } from '../world/fronts.ts'
 import type { Solid } from '../world/solid.ts'
 import { buildings } from './buildings.ts'
 import { air, setAir, skyDome } from './air.ts'
+import { shineAt } from './finish.ts'
 import { Land } from './land.ts'
 import { landmarks } from './landmarks.ts'
 import { type Label, Labels, shopBoards } from './names.ts'
 import type { Pools } from './pool.ts'
 import { type Air, LEVELS, type Quality, SKIES } from './presets.ts'
 import { Rider } from './rider.ts'
-import { Movers, Signals, stillThings } from './things.ts'
+import { Movers, type ParkedCars } from './movers.ts'
+import { Signals, stillThings } from './things.ts'
 
-export interface Look { camera: 'behind' | 'near' | 'eyes'; back: boolean; fov: number; calm: boolean; quality: Quality; air: Air }
+export interface Look { camera: 'behind' | 'near' | 'eyes'; back: boolean; fov: number; calm: boolean; motor: boolean; quality: Quality; air: Air }
 export interface Marker { p: Vec; kind: 'liked' | 'disliked' | 'end' }
 
 export class View {
@@ -31,6 +33,7 @@ export class View {
   private movers!: Movers
   private signals!: Signals
   private pools!: Pools
+  private parked!: ParkedCars
   private sky: THREE.Mesh
   private dome = new THREE.HemisphereLight()
   private lamp = new THREE.SpotLight('#fff0cf', 0, 34, 0.5, 0.7, 1)
@@ -45,6 +48,7 @@ export class View {
   private height = 0
   private at = new THREE.Vector3()
   private fresh = true
+  private world = 0
   constructor(city: City, canvas: HTMLCanvasElement, webgl: boolean) {
     this.city = city
     this.renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: webgl, powerPreference: 'high-performance' })
@@ -64,7 +68,7 @@ export class View {
     const a = Math.min(16, this.renderer.getMaxAnisotropy())
     await tell(0.45, 'Laying out the streets'); this.land = new Land(this.city, a); this.scene.add(this.land.group)
     await tell(0.55, 'Raising 8,000 buildings'); const { signs, walls } = shopSigns(this.city), marks = landmarks(this.city); this.scene.add(buildings(this.city, a, walls, marks.skip), marks.group, shopBoards(signs, a))
-    await tell(0.75, 'Planting trees'); const still = stillThings(this.city, solid, a); this.scene.add(still.group); this.pools = still.pools
+    await tell(0.75, 'Planting trees'); const still = stillThings(this.city, solid, a); this.scene.add(still.group); this.pools = still.pools; this.parked = still.parked
     await tell(0.88, 'Timing the lights'); this.signals = new Signals(this.city); this.movers = new Movers(this.city); this.scene.add(this.signals.group, this.movers.group)
   }
   get backend() { return (this.renderer.backend as unknown as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL 2' }
@@ -83,7 +87,7 @@ export class View {
     }
     if (a !== this.shown.air) {
       this.shown.air = a
-      const s = SKIES[a]; setAir(s)
+      const s = SKIES[a]; setAir(s); shineAt(s.night)
       this.haze.color.set(s.haze); this.haze.near = s.clear; this.haze.far = s.hidden
       this.sun.color.set(s.sunColour); this.sun.intensity = s.sunPower; this.dome.color.set(s.above); this.dome.groundColor.set(s.below); this.dome.intensity = s.ambient
       this.lamp.visible = s.night > 0.3; this.lamp.intensity = s.night * 26
@@ -133,8 +137,10 @@ export class View {
     const g = this.city.ground, eyes = look.camera === 'eyes', calm = look.calm
     this.dress(look.quality, look.air)
     const level = LEVELS[look.quality], sky = SKIES[look.air]
-    this.rider.update(b, g, dt, calm, eyes)
-    this.movers.update(traffic, alpha, dt, calm); this.signals.update(traffic.time); this.pools.update(b.p, level, this.fresh)
+    // Bodies and wheels go by the world's own time, so nothing stirs while the game is paused.
+    const world = traffic.time + alpha / 30, passed = clamp(world - this.world, 0, 0.1); this.world = world
+    this.rider.update(b, g, passed, calm, eyes, look.motor)
+    this.movers.update(traffic, alpha, b.p, passed, level, calm); this.signals.update(traffic.time); this.pools.update(b.p, level, this.fresh); this.parked.update(b.p, level)
     air.sway.value = level.sway && !calm ? 1 : 0; air.drift.value = calm ? 0 : 1
     // Chase camera: heading follows gently, height is smoothed so kerbs and bumps do not shake it.
     const ground = g.height(b.p[0], b.p[1]), rate = this.fresh ? 1 : 1 - Math.exp(-dt * (calm ? 2.6 : 3.6)), lift = this.fresh ? 1 : 1 - Math.exp(-dt * 7)

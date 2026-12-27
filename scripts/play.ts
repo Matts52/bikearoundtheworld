@@ -4,6 +4,8 @@
 //        --tour --only castro,title     only places or screens whose name holds one of these words; 'place-' is all places, no screens
 // --light day|golden|fog|dusk and --quality low|medium|high set those choices first.
 //        npm run play:shots -- --places   finds a cafe by name, rides to it, and takes the landmarks and some shop fronts
+//        npm run play:shots -- --closeup   the rider, other cyclists and every kind of vehicle from close by
+// --free lifts the 60 Hz limit, so frameMs shows the real cost of a frame. Compare it only with another --free run on the same machine.
 // --keys rides with real key presses, as a player would, instead of the built-in pilot. It needs a route, and it is clumsier.
 // Uses the installed Google Chrome. --window shows it: only then do frame times describe a player's machine.
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -26,7 +28,7 @@ const out = flag('out', 'artifacts/shots'), every = Number(flag('every', '15')),
 mkdirSync(out, { recursive: true })
 const server = await createServer({ server: { port: 5199, strictPort: false }, logLevel: 'error' })
 await server.listen()
-const browser = await chromium.launch({ channel: 'chrome', headless: !has('window'), args: ['--enable-unsafe-webgpu', '--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu'] })
+const browser = await chromium.launch({ channel: 'chrome', headless: !has('window'), args: ['--enable-unsafe-webgpu', '--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu', ...(has('free') ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : [])] })
 const problems: string[] = [], choices = Object.fromEntries(['light', 'quality'].filter(has).map((k) => [k, flag(k)]))
 async function open() {
   // A context each, so pages opened side by side do not share a save.
@@ -89,8 +91,49 @@ async function tour() {
   const places = async () => { const p = await open(); for (let next = left.shift(); next; next = left.shift()) { const [name, lon, lat, look] = next; await p.goto(`${base}&ride=${lon},${lat}&look=${look}`); await ready(p); await p.waitForTimeout(3500); await p.screenshot({ path: `${out}/place-${name}.png` }) } }
   await Promise.all([wanted ? screens() : places(), places(), places()])
 }
+/** Lines the movers up on a real street, stops the world and walks a camera round them. Placed for the picture: not how traffic behaves. */
+async function closeup() {
+  await page.goto(`${server.resolvedUrls!.local[0]}?seed=1&ride=-122.4425,37.77312&look=172${has('webgl') ? '&webgl' : ''}`)
+  await page.waitForFunction(() => document.documentElement.dataset.ready === 'yes', undefined, { timeout: 90_000 })
+  await page.addStyleTag({ content: 'body * { visibility: hidden !important } #view, body > canvas { visibility: visible !important }' })
+  await page.evaluate(() => {
+    const g = (window as any).game, r = g.view.renderer, render = r.render.bind(r), w = window as any
+    // `eye` and `at` are [ahead, left, up] in metres from the subject.
+    r.render = (scene: any, camera: any) => {
+      if (w.shoot) {
+        const { p, h, eye, at, fov } = w.shoot, z = g.city.ground.height(p[0], p[1]), set = (o: number[]) => [p[0] + Math.cos(h) * o[0] - Math.sin(h) * o[1], z + o[2], -(p[1] + Math.sin(h) * o[0] + Math.cos(h) * o[1])]
+        camera.position.set(...set(eye)); camera.fov = fov; camera.updateProjectionMatrix(); const t = set(at); camera.lookAt(t[0], t[1], t[2])
+      }
+      return render(scene, camera)
+    }
+  })
+  const views: [string, number[], number[], number][] = [['back', [-3.4, 1.1, 1.7], [0, 0, 0.95], 36], ['side', [0.1, -3.6, 1.1], [0, 0, 0.92], 36], ['front', [3, -1.7, 1.5], [0, 0, 0.95], 36]]
+  const look = async (name: string, eye: number[], at: number[], fov: number, kind = '') => {
+    await page.evaluate(([eye, at, fov, kind]) => { const g = (window as any).game, v = kind ? g.traffic.vehicles.find((v: any) => v.show === kind) : g.bike; if (kind) { g.bike.p = [v.p[0] - Math.sin(v.heading) * 25, v.p[1] + Math.cos(v.heading) * 25]; g.traffic.time = Math.floor(g.traffic.time / 0.8) * 0.8 + 0.1 } /* the rider stands 25 m to the left, so full models show; indicators are lit */ (window as any).shoot = { p: v.p, h: v.heading, eye, at, fov } }, [eye, at, fov, kind] as const)
+    await page.waitForTimeout(350); await shot(`close-${name}`)
+  }
+  const start = await page.evaluate(() => { const b = (window as any).game.bike; return { p: [...b.p], heading: b.heading } })
+  for (const [name, eye, at, fov] of views) await look(`stopped-${name}`, eye, at, fov)
+  await page.keyboard.down('KeyW'); await page.waitForTimeout(3000)
+  // The camera holds on to the bike's own place, so it follows.
+  for (const [name, eye, at, fov] of views) await look(`riding-${name}`, eye, at, fov)
+  await page.keyboard.down('KeyA'); await page.waitForTimeout(250); await look('turning-back', views[0][1], views[0][2], 36); await page.keyboard.up('KeyA'); await page.keyboard.up('KeyW')
+  await page.evaluate((b) => {
+    const g = (window as any).game, t = g.traffic, h = b.heading, wanted = ['car', 'car', 'car', 'car', 'van', 'bus', 'bike', 'bike', 'bike']
+    g.state = 'paused'
+    const like = t.vehicles.find((v: any) => v.kind === 'car'), size: any = { car: [4.6, 1.8], van: [5.5, 2], bus: [12, 2.55], bike: [1.8, 0.6] }
+    t.vehicles.length = 0
+    wanted.forEach((kind, i) => { const p = [b.p[0] + Math.cos(h) * (14 + i * 13), b.p[1] + Math.sin(h) * (14 + i * 13)]; t.vehicles.push({ ...like, id: 9000 + i, kind, show: `${kind}${i}`, len: size[kind][0], width: size[kind][1], tint: [0.41, 0.56, 0.23, 0.77, 0.3, 0.1, 0.21, 0.62, 0.9][i], p, was: [...p], heading: h, wasHeading: h, v: kind === 'bike' ? 5 : 0, braking: i % 2 === 1, blink: i === 2 ? 1 : 0 }) })
+  }, start)
+  for (const [kind, k] of [['car0', 1], ['car1', 1], ['car2', 1], ['car3', 1], ['van4', 1.2], ['bus5', 2.2]] as const) {
+    await look(`${kind}-front`, [5.4 * k, -3.6 * k, 1.8 * k], [0, 0, 0.7 * k], 40, kind); await look(`${kind}-back`, [-5.4 * k, 3.6 * k, 1.8 * k], [0, 0, 0.7 * k], 40, kind)
+  }
+  await look('car0-side', [0, -6.4, 1.2], [0, 0, 0.7], 42, 'car0'); await look('car2-side', [0, -6.4, 1.2], [0, 0, 0.7], 42, 'car2')
+  for (const kind of ['bike6', 'bike7', 'bike8']) await look(`${kind}-side`, [1.6, -3.2, 1.4], [0, 0, 0.92], 36, kind)
+}
 try {
   if (has('places')) { await places(); console.log(problems.length ? [...new Set(problems)].join('\n') : `Pictures are in ${out}`); throw null }
+  if (has('closeup')) { await closeup(); console.log(problems.length ? [...new Set(problems)].join('\n') : `Pictures are in ${out}`); throw null }
   if (has('tour')) { await tour(); console.log(problems.length ? [...new Set(problems)].join('\n') : `Pictures are in ${out}`); throw null }
   const ride = flag('ride', 'wiggle'), t0 = Date.now()
   await page.goto(`${server.resolvedUrls!.local[0]}?ride=${ride}${has('keys') ? '' : '&auto'}${has('webgl') ? '&webgl' : ''}${flag('query') ? `&${flag('query')}` : ''}`)

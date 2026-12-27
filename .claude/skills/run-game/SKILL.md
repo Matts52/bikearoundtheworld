@@ -20,6 +20,8 @@ Look at it without playing. This needs Google Chrome; pictures and `log.json` go
 - Add `--only castro,title` for a few places or screens, `--light fog` (day, golden, fog, dusk) or `--quality low` (medium, high) to see those.
 - `npm run play:shots -- --places` finds a cafe by name, routes to it, arrives, and pictures the landmarks and some shop fronts.
 - `npm run play:shots -- --for 540 --every 30` lets the pilot ride the Wiggle, about 8 minutes, and logs street, stress, speed, grade and signals.
+- `npm run play:shots -- --closeup` takes the rider, other cyclists and every vehicle from close by. Use it after a change to a model.
+- `--free` lifts the 60 Hz limit, to compare what a frame costs before and after a change on one machine.
 - `--keys` rides with real key presses instead. `--ride shortest` takes the direct hill; `--ride -122.4218,37.7646` starts at a place.
 - `--window` shows the browser. Only then are `frameMs` a player's frame times. `--webgl` forces the fallback.
 
