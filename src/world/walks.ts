@@ -1,5 +1,5 @@
 // Where people walk: sidewalks, corners and crosswalks, all worked out from the lane graph.
-// Sidewalk widths are INFERRED, as in section.ts. A crosswalk is taken to exist across every street at a junction, painted or not, as California law has it.
+// Sidewalk widths are INFERRED, as in section.ts. A crosswalk is taken to exist across every street at a junction, painted or not, as California law and Saskatchewan's driver's handbook have it.
 import type { Vec } from '../geo/coords.ts'
 import { dist, Grid, Line } from '../geo/polyline.ts'
 import type { Approach, Dir, Edge, Junction, LaneGraph } from './graph.ts'

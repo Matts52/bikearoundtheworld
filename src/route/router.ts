@@ -14,6 +14,8 @@ export interface Route {
   /** All distances are along `pts`, the line the rider follows. `stopsAt` is where each stop falls on it. */
   mode: Mode; stops: Vec[]; stopsAt: number[]; runs: Run[]; pts: Vec[]; length: number; seconds: number; climb: number; steepest: number; descent: number
   byLevel: Record<Level, number>; atLeast: boolean; worst: (Stress & { where: string }) | null; steps: Step[]; watch: Watch[]
+  /** Height of the street it starts on: it may be a bridge. */
+  z0: number
 }
 interface Snap { edge: Edge; s: number; p: Vec; dir?: Dir }
 const WATTS = 175
@@ -51,21 +53,22 @@ export class Router {
       t = 0
       for (let i = 0; i < n; i++) {
         const a = e.line.place(i * step).p, b = e.line.place((i + 1) * step).p
-        const grade = (dir * (this.city.ground.height(b[0], b[1]) - this.city.ground.height(a[0], a[1]))) / step
+        const grade = (dir * (this.city.ground.on(e.id, b) - this.city.ground.on(e.id, a))) / step
         t += step / steadySpeed(motor ? watts : watts * hillPush(grade), grade, motor ? 9 : 8, RIDER, motor)
       }
       this.secs.set(k, t)
     }
     return t
   }
-  private wait(e: Edge, dir: Dir) { const c = this.city.graph.approachOf(e.id, dir)?.control; return c === 'signal' ? 10 : c === 'stop' ? 4 : 0 }
-  snap(p: Vec): Snap | null {
+  private wait(e: Edge, dir: Dir) { const c = this.city.graph.approachOf(e.id, dir)?.control; return c === 'signal' ? 10 : c === 'stop' ? 4 : c === 'yield' ? 2 : 0 }
+  /** The nearest place to ride, on the same level as height `z` if given: not the path under the bridge one is on. */
+  snap(p: Vec, z = NaN): Snap | null {
     let best: Snap | null = null, score = 80
     for (const r of [15, 40, 80]) {
       for (const e of this.city.graph.near(p[0] - r, p[1] - r, p[0] + r, p[1] + r)) {
         if (!e.src.bikeOk || (e.inner && e.line.length < 12)) continue
         const h = e.line.nearest(p)
-        if (h.d < score && this.within(h.p)) { score = h.d; best = { edge: e, s: clamp(h.s, 1, Math.max(1, e.line.length - 1)), p: h.p } }
+        if (h.d < score && this.within(h.p) && this.city.ground.level(e.id, h.p, z)) { score = h.d; best = { edge: e, s: clamp(h.s, 1, Math.max(1, e.line.length - 1)), p: h.p } }
       }
       if (best) return best
     }
@@ -76,7 +79,7 @@ export class Router {
     if (mode === 'shortest') return e.line.length * share
     const s = this.stressOf(e, dir), marked = this.city.graph.bike(e, dir)?.type === 'shared' ? 0.08 : 0
     // A little extra for climbs over 5%: they cost more than time.
-    const a = e.line.place(0).p, b = e.line.place(e.line.length).p, up = (dir * (this.city.ground.height(b[0], b[1]) - this.city.ground.height(a[0], a[1]))) / Math.max(20, e.line.length)
+    const a = e.line.place(0).p, b = e.line.place(e.line.length).p, up = (dir * (this.city.ground.on(e.id, b) - this.city.ground.on(e.id, a))) / Math.max(20, e.line.length)
     const factor = CALM[s.level] + (s.atLeast ? 0.08 : 0) - marked + Math.max(0, up - 0.05) * 6
     return this.ride(e, dir) * share * factor + (this.tracked.has(e.id) ? 0.15 * e.line.length * share * 0.15 : 0)
   }
@@ -159,9 +162,9 @@ export class Router {
   }
   private lengthOf(runs: Run[]) { return runs.reduce((s, r) => s + Math.abs(r.s1 - r.s0), 0) }
   private seconds(runs: Run[], pace?: ReturnType<Router['pace']>) { return runs.reduce((sum, r, i) => { const e = this.city.graph.edges[r.edge]; return sum + (this.ride(e, r.dir, pace) * Math.abs(r.s1 - r.s0)) / e.line.length + (i < runs.length - 1 ? this.wait(e, r.dir) : 0) }, 0) }
-  /** A route through the given points in order, or null when one of them cannot be reached by bike. */
-  find(stops: Vec[], mode: Mode): Route | null {
-    const snaps = stops.map((p) => this.snap(p))
+  /** A route through the given points in order, or null when one of them cannot be reached by bike. `z`: the height of whoever starts it. */
+  find(stops: Vec[], mode: Mode, z?: number): Route | null {
+    const snaps = stops.map((p, i) => this.snap(p, i ? undefined : z))
     if (snaps.length < 2 || snaps.some((s) => !s)) return null
     const legs: Run[][] = []
     for (let i = 1; i < snaps.length; i++) {
@@ -246,13 +249,13 @@ export class Router {
     })
     if (pts.length < 2 || length < 2) return null
     this.railCrossings(pts, (at, square, street) => note('tracks', `x${Math.round(at)}`, Math.max(0, at - 15), square ? `Streetcar tracks to cross${street}. Take them square on` : `Streetcar tracks cut across your line${street}. Slow down and turn to meet them square on`))
-    const profile = ground.profile(pts), line = new Line(pts)
+    const z0 = ground.on(runs[0].edge, pts[0]), profile = ground.profile(pts, z0), line = new Line(pts)
     if (profile.steepest > 0.08) note('hill', 'up', profile.steepestAt, `Steepest climb: ${Math.round(profile.steepest * 100)}%`)
     if (profile.descent > 0.08) note('hill', 'down', profile.descentAt, `Steep way down: ${Math.round(profile.descent * 100)}%. Brake before it, not on it`)
     for (const w of watch) w.p = line.place(w.at).p
     watch.sort((a, b) => a.at - b.at)
     const steps: Step[] = [...turns.map((t) => ({ ...t, p: line.place(t.at).p })), { at: length, p: pts[pts.length - 1], text: 'You have arrived', turn: 'end', street: '' }]
-    return { mode, stops, stopsAt, runs, pts, length, seconds: this.seconds(runs, this.pace()), climb: profile.climb, steepest: profile.steepest, descent: profile.descent, byLevel, atLeast, worst, steps, watch }
+    return { mode, stops, stopsAt, runs, pts, length, seconds: this.seconds(runs, this.pace()), climb: profile.climb, steepest: profile.steepest, descent: profile.descent, byLevel, atLeast, worst, steps, watch, z0 }
   }
   /** Where the line crosses rails, and whether it does so near a right angle. */
   private railCrossings(pts: Vec[], tell: (at: number, square: boolean, street: string) => void) {

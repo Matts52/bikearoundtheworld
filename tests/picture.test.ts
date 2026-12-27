@@ -6,7 +6,7 @@ import { Grid } from '../src/geo/polyline.ts'
 import type { Vec } from '../src/geo/coords.ts'
 import { AIRS, firstPick, LEVELS, QUALITIES, seen, SKIES, Tuner } from '../src/render/presets.ts'
 import { muralWall } from '../src/world/fronts.ts'
-import { load, skip } from './load.ts'
+import { load, saskatoon, skip } from './load.ts'
 
 const saved = (settings: object) => { const box = new Map([['bike-game', JSON.stringify({ version: 1, settings })]]); return new Store({ getItem: (k: string) => box.get(k) ?? null, setItem: (k: string, v: string) => { box.set(k, v) } } as unknown as Storage).data.settings }
 
@@ -42,16 +42,19 @@ test('no light hides the street a rider needs: things 100 m ahead keep nearly al
   // From 25 mph a rider needs about 30 m to stop on a dry street, with time to react.
   for (const a of AIRS) { assert.ok(seen(SKIES[a], 100) > 0.95, a); assert.ok(seen(SKIES[a], 200) > 0.8, a); assert.ok(SKIES[a].ambient >= 1.7, a) }
 })
-test('invented street furniture stands clear of every lane and path', { skip }, async () => {
-  const { furniture } = await import('../src/render/furniture.ts'), city = load()
+for (const [name, place, least] of [['San Francisco', { load, skip }, 500], ['Saskatoon', saskatoon, 300]] as const) test(`invented street furniture stands clear of every lane and path in ${name}`, { skip: place.skip }, async () => {
+  const { furniture } = await import('../src/render/furniture.ts'), city = place.load()
   const f = furniture(city, () => ({ clone() { return this } }) as never)
-  assert.ok(f.lamps.length > 500 && f.poles.length > 200)
-  for (const i of [...f.lamps, ...f.poles, ...f.bins, ...f.hydrants]) for (const e of city.graph.around(i.p, 20)) if (e.src.kind !== 'freeway') assert.ok(e.line.nearest(i.p).d >= e.section.left, `${e.src.name} at ${i.p}`)
+  assert.ok(f.lamps.length > least && f.poles.length > 200, `${f.lamps.length} lamps, ${f.poles.length} poles`)
+  for (const i of [...f.lamps, ...f.poles, ...f.bins, ...f.hydrants]) for (const e of city.graph.around(i.p, 20)) if (e.src.kind !== 'freeway' || (city.ground.decks.size && !e.src.bridge)) assert.ok(e.line.nearest(i.p).d >= e.section.left, `${e.src.name} at ${i.p}`)
   // Not inside a building either.
   const walls = new Grid<Vec[]>(30); for (const b of city.data.buildings) { const x = b.ring.map((p) => p[0]), y = b.ring.map((p) => p[1]); walls.add(b.ring, Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)) }
   const { inside } = await import('../src/geo/polyline.ts'), all = [...f.lamps, ...f.poles, ...f.bins, ...f.hydrants]
   const buried = all.filter((i) => [...walls.around(i.p, 0)].some((r) => inside(i.p, r)))
   assert.equal(buried.length, 0, `${buried.length} of ${all.length} inside buildings`)
+  // Nor in the river, nor up through a bridge.
+  const water = city.streets.areas.filter((a) => a.kind === 'water'), high = (p: Vec) => city.ground.height(...p, Infinity) - city.ground.height(...p)
+  assert.equal(all.filter((i) => water.some((a) => inside(i.p, a.ring)) || high(i.p) > 0.5).length, 0)
 })
 test('the Wiggle mural still finds its long wall on Duboce', { skip }, async () => {
   const wall = muralWall(load())

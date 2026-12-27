@@ -3,18 +3,22 @@ import type { Vec } from '../geo/coords.ts'
 import { Grid } from '../geo/polyline.ts'
 import { hash, rng } from '../geo/random.ts'
 import type { LaneGraph } from './graph.ts'
-import type { PackCity } from './pack.ts'
+import { apart, type Ground } from './ground.ts'
+import type { PackCity, PackStreets } from './pack.ts'
 
 export interface Parked { p: Vec; heading: number; len: number; width: number; tint: number; shape: 0 | 1 | 2 }
 /** Length and width of a parked car by shape, metres. */
 export const PARKED_SIZE: [number, number][] = [[4.5, 1.78], [4.7, 1.85], [5.4, 1.95]]
-interface Wall { a: Vec; b: Vec; nx: number; ny: number }
+/** z: a railing or a river bank, only for those at that height. Without it, a wall for everyone. */
+interface Wall { a: Vec; b: Vec; nx: number; ny: number; z?: number }
 
 export class Solid {
   readonly parked: Parked[] = []
   private cars = new Grid<Parked>(12)
   private walls = new Grid<Wall>(12)
-  constructor(graph: LaneGraph, data: PackCity, share = 0.82) {
+  /** Railings along the bridges, for drawing: pieces a few metres long, with the height of each end. */
+  readonly rails: { a: Vec; b: Vec; za: number; zb: number }[] = []
+  constructor(graph: LaneGraph, data: PackCity, share = 0.82, ground?: Ground, areas: PackStreets['areas'] = []) {
     for (const e of graph.edges) for (const strip of e.section.strips) {
       if (strip.kind !== 'park' || e.src.kind !== 'street') continue
       const chance = rng(hash(`park${e.src.way}:${e.id}:${strip.from.toFixed(1)}`)), dir = strip.dir || 1
@@ -32,19 +36,40 @@ export class Solid {
         if (chance() < 0.16) s += 3.6 // a driveway
       }
     }
+    if (ground) this.edges(graph, ground, areas)
     for (const b of data.buildings) for (let i = 0; i < b.ring.length; i++) {
       const a = b.ring[i], c = b.ring[(i + 1) % b.ring.length], L = Math.hypot(c[0] - a[0], c[1] - a[1])
       if (L > 0.1) this.walls.add({ a, b: c, nx: -(c[1] - a[1]) / L, ny: (c[0] - a[0]) / L }, Math.min(a[0], c[0]), Math.min(a[1], c[1]), Math.max(a[0], c[0]), Math.max(a[1], c[1]))
     }
   }
+  private wall(a: Vec, c: Vec, z: number) { const L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L > 0.1) this.walls.add({ a, b: c, nx: -(c[1] - a[1]) / L, ny: (c[0] - a[0]) / L, z }, Math.min(a[0], c[0]), Math.min(a[1], c[1]), Math.max(a[0], c[0]), Math.max(a[1], c[1])) }
+  /** What keeps a rider on a bridge and out of the river. */
+  private edges(graph: LaneGraph, ground: Ground, areas: PackStreets['areas']) {
+    for (const d of ground.decks.values()) {
+      if (graph.edges[d.edge].src.kind === 'freeway') continue
+      const n = Math.max(1, Math.round(d.line.length / 4)), step = d.line.length / n
+      for (const side of [1, -1]) for (let i = 0; i < n; i++) {
+        const at = (s: number, out = 0) => d.line.place(s, side * ((side > 0 ? d.left : d.right) + out)).p, a = at(i * step), b = at((i + 1) * step), beyond = at((i + 0.5) * step, 0.8), za = ground.on(d.edge, a), zb = ground.on(d.edge, b), z = (za + zb) / 2
+        // Open where another bridge lies alongside, and where the ground does.
+        if (Math.abs(ground.height(beyond[0], beyond[1], z) - z) < 0.7) continue
+        this.wall(a, b, z); this.rails.push({ a, b, za, zb })
+      }
+    }
+    for (const w of areas) if (w.kind === 'water') w.ring.forEach((a, i) => { const b = w.ring[(i + 1) % w.ring.length], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 20)), at = (k: number): Vec => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]; for (let k = 0; k < n; k++) {
+      // The map's water line is rough: a path that crosses it stays open.
+      const p = at(k + 0.5)
+      if (![...graph.around(p, 14)].some((e) => e.src.bikeOk && !ground.decks.has(e.id) && e.line.nearest(p).d < 13)) this.wall(at(k), at(k + 1), ground.height(...p))
+    } })
+  }
   parkedNear(p: Vec, r: number) { return this.cars.around(p, r) }
   /** Pushes a circle out of anything solid. Returns what was hit and the way out, or null. */
-  push(p: Vec, r: number): { what: 'parked car' | 'wall'; p: Vec; nx: number; ny: number } | null {
+  push(p: Vec, r: number, z?: number): { what: 'parked car' | 'wall'; p: Vec; nx: number; ny: number } | null {
     for (const c of this.cars.around(p, r)) {
       const out = outOfBox(p, r, c.p, c.heading, c.len, c.width)
       if (out) return { what: 'parked car', ...out }
     }
     for (const w of this.walls.around(p, r)) {
+      if (apart(w.z, z)) continue
       const ex = w.b[0] - w.a[0], ey = w.b[1] - w.a[1], t = Math.max(0, Math.min(1, ((p[0] - w.a[0]) * ex + (p[1] - w.a[1]) * ey) / (ex * ex + ey * ey)))
       const dx = p[0] - w.a[0] - ex * t, dy = p[1] - w.a[1] - ey * t, d = Math.hypot(dx, dy)
       if (d < r && d > 1e-6) return { what: 'wall', p: [p[0] + (dx / d) * (r - d), p[1] + (dy / d) * (r - d)], nx: dx / d, ny: dy / d }

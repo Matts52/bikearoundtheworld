@@ -4,6 +4,7 @@ import type { Vec } from '../geo/coords.ts'
 import { angleDiff, clamp, dist } from '../geo/polyline.ts'
 import { type Rng, rng } from '../geo/random.ts'
 import type { LaneGraph } from '../world/graph.ts'
+import { apart, type Ground } from '../world/ground.ts'
 import { type Crossing, type Walks, walksOf, type Way } from '../world/walks.ts'
 import { light } from './signals.ts'
 
@@ -20,10 +21,12 @@ export interface Person {
   /** 1 is fully there. `going` is on the way out. */
   fade: number; going: boolean
   p: Vec; heading: number; was: Vec; wasHeading: number
+  /** Height, in a city with bridges: those above and below take no notice of each other. */
+  z?: number
 }
 /** Something on wheels whose path goes over a crosswalk. */
 export interface Coming { p: Vec; heading: number; v: number; len: number; width: number; /** Metres from its front to the crosswalk. */ to: number }
-interface Rider { p: Vec; heading: number; v: number }
+interface Rider { p: Vec; heading: number; v: number; z?: number }
 interface Body extends Rider { len: number; width: number }
 
 const KEEP = 170
@@ -33,6 +36,8 @@ export const FADE = 1.5
 /** Busier streets draw more people. ASSUMED. */
 const DRAW: Record<string, number> = { trunk: 2, primary: 2.5, secondary: 2.5, tertiary: 2.5, residential: 1, unclassified: 1, living_street: 1 }
 const BOLD = 0.05
+/** Nobody near: what someone on another level sees of the rider. */
+const AWAY: Rider = { p: [1e6, 1e6], heading: 0, v: 0 }
 
 /** From a point to the side of a turned box, metres; 0 inside it. */
 export const gapTo = (o: Vec, p: Vec, h: number, len: number, width: number) => { const x = o[0] - p[0], y = o[1] - p[1], c = Math.cos(h), s = Math.sin(h); return Math.hypot(Math.max(0, Math.abs(x * c + y * s) - len / 2), Math.max(0, Math.abs(y * c - x * s) - width / 2)) }
@@ -47,7 +52,8 @@ export class People {
   private ids = 0
   private starts: { way: Way; weight: number }[] = []
   private startsAt: Vec = [Infinity, Infinity]
-  constructor(graph: LaneGraph, seed: number, want: number) { this.graph = graph; this.chance = rng(seed ^ 0x5eed); this.want = want }
+  private ground: Ground | null
+  constructor(graph: LaneGraph, seed: number, want: number, ground: Ground | null = null) { this.ground = ground; this.graph = graph; this.chance = rng(seed ^ 0x5eed); this.want = want }
   private get walks(): Walks { return walksOf(this.graph) }
 
   // ---------- Comings and goings
@@ -64,6 +70,7 @@ export class People {
     const front = Math.abs(angleDiff(Math.atan2(at.p[1] - rider.p[1], at.p[0] - rider.p[0]), rider.heading)) < 0.8
     if (d > KEEP - 5 || d < (filling ? 3 : front ? AHEAD : NEAR) || this.list.some((o) => dist(o.p, at.p) < 0.9)) return
     const w: Person = { id: ++this.ids, tint, tall, pace, way, next: null, s: s * way.line.length, v: pace, side, bold, go: false, off: 0, offUntil: 0, wait: 0, walked: tint * 9, fade: filling ? 1 : 0, going: false, p: at.p, heading: at.heading, was: at.p, wasHeading: at.heading }
+    if (this.ground) w.z = this.ground.on(way.edge.id, at.p)
     w.next = this.choose(w)
     this.list.push(w)
   }
@@ -115,7 +122,12 @@ export class People {
     if (this.list.reduce((n, w) => n + (w.going ? 0 : 1), 0) < this.want) this.spawn(rider, false)
     const byWay = new Map<string, Person[]>()
     for (const w of this.list) { const l = byWay.get(w.way.key); if (l) l.push(w); else byWay.set(w.way.key, [w]) }
-    for (const w of this.list) this.move(w, dt, time, rider, coming, byWay.get(w.way.key)!, bodies)
+    const g = this.ground
+    for (const w of this.list) {
+      if (!g) { this.move(w, dt, time, rider, coming, byWay.get(w.way.key)!, bodies); continue }
+      this.move(w, dt, time, apart(rider.z, w.z) ? AWAY : rider, coming, byWay.get(w.way.key)!, bodies.filter((b) => Math.abs(b.p[0] - w.p[0]) < 40 && Math.abs(b.p[1] - w.p[1]) < 40 && !apart(b.z, w.z)))
+      w.z = g.on(w.way.edge.id, w.p)
+    }
     this.index()
   }
   private index() {
@@ -221,7 +233,7 @@ export class People {
     let best: number | null = null
     const cos = Math.cos(r.heading), sin = Math.sin(r.heading)
     for (const w of this.list) {
-      if (w.going) continue
+      if (w.going || apart(w.z, r.z)) continue
       const dx = w.p[0] - r.p[0], dy = w.p[1] - r.p[1], fore = dx * cos + dy * sin, side = -dx * sin + dy * cos
       if (fore < 0.5 || fore > reach || Math.abs(side) > 9) continue
       if (!w.way.cross && !w.go) { if (Math.abs(side) < 0.9 && (best === null || fore < best)) best = fore; continue } // on foot where a bike path crosses, or on the sidewalk with the rider

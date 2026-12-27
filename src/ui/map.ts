@@ -16,7 +16,7 @@ export interface Seen { p: Place; x: number; y: number }
 
 /** Steepness of each street, and which end is higher. */
 const steep = new WeakMap<Edge, number>()
-const gradeOf = (game: Game, e: Edge) => { let g = steep.get(e); if (g === undefined) { const a = e.line.place(0).p, b = e.line.place(e.line.length).p, h = game.city.ground; g = (h.height(b[0], b[1]) - h.height(a[0], a[1])) / Math.max(20, e.line.length); steep.set(e, g) } return g }
+const gradeOf = (game: Game, e: Edge) => { let g = steep.get(e); if (g === undefined) { const a = e.line.place(0).p, b = e.line.place(e.line.length).p, h = game.city.ground; g = (h.on(e.id, b) - h.on(e.id, a)) / Math.max(20, e.line.length); steep.set(e, g) } return g }
 
 export function drawMap(ctx: CanvasRenderingContext2D, game: Game, w: number, hgt: number, cam: Camera, extra: Partial<Extras> = {}) {
   const { city, router } = game, g = city.graph, dpr = ctx.canvas.width / w, k = cam.k
@@ -24,7 +24,8 @@ export function drawMap(ctx: CanvasRenderingContext2D, game: Game, w: number, hg
   ctx.translate(w / 2, hgt / 2); ctx.rotate(cam.turn); ctx.scale(k, -k); ctx.translate(-cam.x, -cam.y)
   const reach = Math.hypot(w, hgt) / 2 / k + 20
   const path = (pts: Vec[]) => { ctx.beginPath(); for (const p of pts) ctx.lineTo(p[0], p[1]) }
-  for (const a of city.streets.areas) if (a.kind !== 'pitch' && a.kind !== 'playground') { path(a.ring); ctx.fillStyle = a.kind === 'rock' ? '#dcc6ae' : a.kind === 'wood' ? '#bfd6a8' : '#cfe0bb'; ctx.fill() }
+  for (const a of city.streets.areas) if (a.kind !== 'pitch' && a.kind !== 'playground' && a.kind !== 'water') { path(a.ring); ctx.fillStyle = a.kind === 'rock' ? '#dcc6ae' : a.kind === 'wood' ? '#bfd6a8' : '#cfe0bb'; ctx.fill() }
+  for (const a of city.streets.areas) if (a.kind === 'water') { path(a.ring); ctx.fillStyle = '#b5d3e3'; ctx.fill() }
   ctx.lineJoin = 'round'; ctx.lineCap = 'butt'
   const edges = [...g.near(cam.x - reach, cam.y - reach, cam.x + reach, cam.y + reach)]
   for (const e of edges) if (e.src.kind !== 'path') { path(e.src.pts); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(e.section.left * 2, 7 / k); ctx.stroke() }

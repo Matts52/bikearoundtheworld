@@ -1,25 +1,26 @@
 # Bike game
 
-Explore a real city by bike and find your own lower-stress routes. First city: San Francisco, starting with the Wiggle. First player: Matt, the user. Free and open source (MIT). **Status: a first playable prototype**, built in `docs/cycles/cycle-1.md`; menus rebuilt in `docs/cycles/cycle-2-menus.md`.
+Explore a real city by bike and find your own lower-stress routes. Cities: San Francisco, starting with the Wiggle, and Saskatoon. First player: Matt, the user. Free and open source (MIT). **Status: a first playable prototype**, built in `docs/cycles`.
 
 ## Commands
 - `npm run check`: types, layers, harness and tests, about a minute. Run after every change.
-- `npm run data:get`, then `npm run data:build`: download the public data, then build the city pack. Rebuild after any change in `pipeline/`.
+- `npm run data:get`, then `npm run data:build`: download the public data, then build the city pack. Rebuild after any change in `pipeline/`. Both do every city, or one with `-- --city saskatoon`. `play:shots` and `data:audit` take `--city` too.
 - `npm run dev`: play at http://localhost:5173. `npm run build` makes the version to publish.
 - `npm run play:shots -- --tour`: pictures of every screen and hard place. The `run-game` skill has the rest.
-- `npm run perf`: time per frame without the screen's limit, on four fixed scenes of the built game. See the `perf-check` skill.
+- `npm run perf`: time per frame without the screen's limit, on four fixed scenes of the built game in San Francisco. See the `perf-check` skill.
 - `npm run perf:load`: time to first pedal, download size and what blocks the page, from an empty cache at 50 Mbit/s. About a minute, after `npm run build`.
-- `npm run play:menus`: uses every menu by keys and by a simulated gamepad, and checks six window sizes, in under a minute. Run after a menu or HUD change.
-- `npm run traffic:report`: how traffic and people on foot behave at six hard places. Add `-- --people 0` to compare.
+- `npm run play:menus`: uses every menu by keys and by a simulated gamepad, changes city, and checks six window sizes, in under a minute. Run after a menu or HUD change.
+- `npm run traffic:report`: how traffic and people on foot behave at six hard places in San Francisco. Add `-- --people 0` to compare.
 - `npm run design:deal -- "topic"`: deals six hands of idea cards for the `creative-design` skill; the same topic gives the same hands.
-- `npm run check:places`: 20 random places beside the city's own records, live, for you to judge.
-- `npm run data:audit`: counts what public data holds for the pilot area, live. Add `-- --write` to save it.
+- `npm run check:places`: 20 random places beside the city's own records, San Francisco only, live, for you to judge.
+- `npm run data:audit`: counts what public data holds for each pilot area, live. Add `-- --write` to save it.
 
 Add new commands here when they exist, not before.
 
 ## Architecture (docs/adr/0001-platform-and-architecture.md)
 TypeScript and Three.js, browser first. City packs are built offline; the game never calls live map services.
 `ui > app > render, audio > sim, route > world > geo`; `pipeline` uses only `world` and `geo`. `scripts/check-layers.mjs` enforces it.
+- What differs by city is in `pipeline/<city>.ts` (sources) and `src/world/cities.ts` (units, default speed, credits, rides). Bridges make height depend on where you are: use `ground.on(edge, p)` or pass the rider's `z`.
 - The lane graph is the core model. Drawing, traffic, scores and routing all derive from it.
 - `geo`, `world`, `sim` and `route` are deterministic: no clock, no unseeded chance, no page access.
 - SI units and local metres inside; the player's units on screen only.
