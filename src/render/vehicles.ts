@@ -131,13 +131,13 @@ function build(s: Spec, fine: boolean) {
   body.push(sheet(spread(0, 1, n(24, 6)).map((t) => spread(-1, 1, n(10, 4)).map((u): P3 => { const bow = (1 - u * u) * (s.kind === 'bus' ? 0.045 : 0.06); return [rim(t) + bow * (s.kind === 'van' ? 1 - 1.333 * t : 1 - 2 * t), roofAt(t) + (1 - u * u) * 0.035, u * roofWide(t)] })), PAINT, 'paint'))
 
   // Lamps, plates and grilles.
-  rest.push(...pair(1, s.head, 0.008, fine ? '#262c31' : LENS, 'lamp'), ...pair(-1, s.tail, n(0.012, 0.02), RED, 'lamp'))
+  rest.push(...pair(1, s.head, 0.008, fine ? '#262c31' : LENS, fine ? 'lens' : 'lamp'), ...pair(-1, s.tail, n(0.012, 0.02), RED, 'lamp'))
   const cars = s.kind !== 'bus', chin = sill + (s.kind === 'car' ? 0.03 : 0.05)
   rest.push(patchEnd(1, -W * 0.62, W * 0.62, chin, chin + (cars ? 0.13 : 0.1), 0.006, TRIM, 'plastic'), patchEnd(-1, -W * 0.62, W * 0.62, chin, chin + 0.13, 0.006, TRIM, 'plastic'))
   if (cars) rest.push(patchEnd(1, -s.head[0] * 0.92, s.head[0] * 0.92, s.head[2] - 0.05, s.head[3] - 0.035, 0.007, TRIM, 'plastic'))
   rest.push(patchEnd(-1, -0.155, 0.155, s.rearSignal[2] - 0.1, s.rearSignal[2] + 0.05, 0.02, '#e9e7df', 'plastic', 1))
   if (fine) {
-    rest.push(patchEnd(1, -0.155, 0.155, chin + 0.09, chin + 0.24, 0.022, '#e9e7df', 'plastic', 1), ...pair(1, s.signal, 0.007, '#c9b9a0', 'lamp'), ...pair(-1, s.rearSignal, 0.007, '#a5672f', 'lamp'))
+    rest.push(patchEnd(1, -0.155, 0.155, chin + 0.09, chin + 0.24, 0.022, '#e9e7df', 'plastic', 1), ...pair(1, s.signal, 0.007, '#c9b9a0', 'lens'), ...pair(-1, s.rearSignal, 0.007, '#a5672f', 'lens'))
     const [z0, z1, y0, y1] = s.head, mid = (y0 + y1) / 2, unit = z0 + (z1 - z0) * 0.42 // a dark lens with one bright unit under a thin strip
     for (const w of [1, -1]) rest.push(patchEnd(1, w * (z0 + 0.015), w * (z1 - 0.02), y1 - 0.028, y1 - 0.012, 0.013, '#f4f7f8', 'lamp'), patchEnd(1, w * (unit - 0.04), w * (unit + 0.04), mid - 0.04, mid + 0.018, 0.013, '#c3ccd1', 'metal', 3))
     if (s.kind === 'van') rest.push(patchEnd(-1, -0.006, 0.006, sill + 0.17, 1.17, 0.006, TRIM, 'plastic', 1), sheet(spread(0, 0.95, 6).map((h) => [-0.007, 0.007].map((u) => screen(-1, u, h, 0.016))), TRIM, 'plastic')) // two doors at the back

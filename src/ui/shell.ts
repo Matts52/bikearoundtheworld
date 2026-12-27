@@ -20,7 +20,7 @@ export interface Screens {
   /** The screen that belongs to the state of the game. */
   main(): void
   settings(): void; controls(): void; library(): void
-  /** Larger text, reduced motion and sharpness, after a setting changed. */
+  /** Larger text and reduced motion, after a setting changed. */
   refresh(): void
 }
 export type PadMove = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'next'

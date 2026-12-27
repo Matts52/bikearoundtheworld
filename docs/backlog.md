@@ -16,22 +16,23 @@ Ordered. The `game-director` agent moves items into a cycle.
 12. Ground where the survey sees walls (Palm Lane), and 2 m steps over 30% on 17th Street
 13. Oak Street's protected lane, planned for 2026-27: watch for new records
 14. GPX files that wander: up to 2 in 100 round trips take a longer way, and not all of them say so
-15. Playtest leftovers: trees and poles that hide the rider, larger small print, painted murals on blank walls, a livelier first two minutes, dead ends that say so
+15. Playtest leftovers: larger small print, a livelier first two minutes, dead ends that say so
 16. A few reversals on divided streets are still told as a plain left, without the warning
 17. Traffic leftovers: a blocking car that fades after 45 seconds instead of driving round; a car and the rider ending a standoff at the same moment and touching; tests for standoffs and for passing the electric bike; vehicles overlapping (Castro worst), cars stopping across bike lanes when they turn, queues over a minute at Market and Church, Duboce and Church, and Castro. `npm run traffic:report` counts these
 18. Fidelity leftovers: Saturn at Temple, an all-way stop by its signs but not in the stop records; Church's transit lane from 16th to Market; the Market path held twice; two halves of Market overlapping near -122.4335, 37.7638
 19. A message when a download stalls. Menu leftovers: the planner's sheet at 600 by 800, arrival's many buttons, plainer words for "at least"
 20. Electron app and smart trainers (HW-1)
 21. Places leftovers: 42 at the map edge with no street a rider can reach and leave, some of them on Castro at 18th; about 100 shops with no street wall near enough for a sign; shops the map still lists after they closed; an independent look at the landmarks
-22. Movers leftovers: Matt's verdict on the new rider and cars in motion; choosing your own rider; dark vans that are hard to make out; a plain face; posing cyclists without making objects every frame; frame times at heavy traffic and in a visible window
-23. Saskatoon: 19th at Avenue B, a signal or stop signs? And critics who did not build it, and someone who knows the streets. Dated photos of the stop signs, which only 26 places could check
-24. Saskatoon: signed on-road bike routes that the map lacks (64 blocks in the city's guide), by asking the city to list its guide or by mapping them
-25. Saskatoon: use the city's traffic counts, so quiet residential streets need not score "busy"
-26. Dirt and rough trails on the riverbank count as calm paths, though some climb 20% and more: tell surface and steepness
-27. Button signals and flashing crossings that work; Nutrien Tower, missing from both surveys; street-name signs as they look in Saskatoon
-28. The electric bike helps up to 40 km/h when pushed; Canada's limit is 32 km/h
-29. Places in Saskatoon: say why a find matters, as in San Francisco; 41 places with no street a rider can reach; `check:places` against a record of its own
-30. Winter
+22. Graphics leftovers: the player's view of the new pictures; frame times on a base laptop; an independent look at fog and dusk
+23. Movers leftovers: Matt's verdict on the new rider and cars in motion; choosing your own rider; dark vans that are hard to make out; a plain face; posing cyclists without making objects every frame; frame times at heavy traffic and in a visible window
+24. Saskatoon: 19th at Avenue B, a signal or stop signs? And critics who did not build it, and someone who knows the streets. Dated photos of the stop signs, which only 26 places could check
+25. Saskatoon: signed on-road bike routes that the map lacks (64 blocks in the city's guide), by asking the city to list its guide or by mapping them
+26. Saskatoon: use the city's traffic counts, so quiet residential streets need not score "busy"
+27. Dirt and rough trails on the riverbank count as calm paths, though some climb 20% and more: tell surface and steepness
+28. Button signals and flashing crossings that work; Nutrien Tower, missing from both surveys; street-name signs as they look in Saskatoon
+29. The electric bike helps up to 40 km/h when pushed; Canada's limit is 32 km/h
+30. Places in Saskatoon: say why a find matters, as in San Francisco; 41 places with no street a rider can reach; `check:places` against a record of its own
+31. Winter
 
 ## Answered by the user, 2026-12-26
 

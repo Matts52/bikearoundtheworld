@@ -37,7 +37,8 @@ export class Pilot {
   private paved(p: Vec) { return [...this.graph.around(p, 0)].some((e) => e.src.kind !== 'freeway' && e.line.nearest(p).d < e.section.left) }
   get done() { return this.s > this.line.length - 3 }
   input(b: Bike, traffic: Traffic, dt: number): Input {
-    const near = this.line.nearest(b.p)
+    // Close to where it was first: a route may pass under a bridge that it crosses later.
+    const close = this.line.nearest(b.p, this.s - 15, this.s + 25), near = close.d < 4 ? close : this.line.nearest(b.p)
     if (Math.abs(near.s - this.s) < 40 || near.d < 4) this.s = Math.max(this.s, Math.min(near.s, this.s + 12))
     if (this.dodge && this.s > this.until) this.dodge = 0
     const aim = this.line.place(Math.min(this.line.length, this.s + 3 + b.v * 0.55), this.dodge).p, want = Math.atan2(aim[1] - b.p[1], aim[0] - b.p[0]), off = angleDiff(want, b.heading)

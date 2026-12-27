@@ -15,6 +15,7 @@
     "data:get": "node --use-bundled-ca pipeline/download.ts",
     "data:build": "node pipeline/build.ts",
     "play:shots": "node scripts/play.ts",
+    "perf": "node scripts/perf.ts",
     "play:menus": "node scripts/menus.ts",
     "check": "node scripts/check.mjs",
     "types": "tsc --noEmit",

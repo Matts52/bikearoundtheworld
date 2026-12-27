@@ -4,6 +4,7 @@ import type { Vec } from '../geo/coords.ts'
 import type { City } from '../world/city.ts'
 import type { Deck } from '../world/ground.ts'
 import type { Solid } from '../world/solid.ts'
+import { roadMaterial } from './land.ts'
 import type { Painter } from './paint.ts'
 
 const THICK = 1.3, PIER = 45
@@ -64,6 +65,6 @@ function top(city: City, d: Deck, painter: Painter, anisotropy: number): THREE.M
   }))
   const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = anisotropy
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ids)
-  const m = new THREE.Mesh(g, new THREE.MeshLambertNodeMaterial({ map, side: THREE.DoubleSide })); m.receiveShadow = m.castShadow = true; m.matrixAutoUpdate = false
+  const m = new THREE.Mesh(g, roadMaterial(map, THREE.DoubleSide)); m.receiveShadow = m.castShadow = true; m.matrixAutoUpdate = false
   return m
 }

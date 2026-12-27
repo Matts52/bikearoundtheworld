@@ -2,9 +2,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type * as THREE from 'three/webgpu'
+import { projection } from '../src/geo/coords.ts'
 import { Movers } from '../src/render/movers.ts'
 import { Rider } from '../src/render/rider.ts'
-import { newBike } from '../src/sim/bike.ts'
+import { Router } from '../src/route/router.ts'
+import { newBike, stepBike } from '../src/sim/bike.ts'
+import { Pilot } from '../src/sim/pilot.ts'
 import { SIZE, Traffic, type Vehicle } from '../src/sim/traffic.ts'
 import { crossing } from './crossing.ts'
 import { saskatoon } from './load.ts'
@@ -48,4 +51,10 @@ test('someone on foot below a bridge is no concern of a rider on it', { skip }, 
   t.fill({ p: town, heading: 0, v: 0 }); const who = t.people.list[0]; assert.ok(who && who.z !== undefined, 'people know how high they are'); t.people.list.splice(1)
   Object.assign(who, { p, was: p, z: land }); assert.equal(t.people.ahead(rider, 20), null)
   who.z = top; assert.notEqual(t.people.ahead(rider, 20), null, 'on the bridge they count')
+})
+test('the pilot stays on the trail where the suggested ride passes under the bridge it crosses later', { skip }, () => {
+  const c = load(), at = projection(c.info.origin), r = new Router(c).find(c.settings.ride.stops.map((p) => at.toLocal(...p)), 'calm')!, pilot = new Pilot(c.graph, r.pts), q = pilot.line.place(2), b = newBike(q.p, q.heading, r.z0), t = new Traffic(c.graph, 1, 0, 0, 0, c.ground)
+  let was = pilot.s, worst = 0
+  while (pilot.s < 700) { stepBike(b, pilot.input(b, t, 1 / 60), 1 / 60, c.ground, 'road', 175, null, true); assert.ok(pilot.s - was < 5, `jumped from ${Math.round(was)} to ${Math.round(pilot.s)} m`); was = pilot.s; worst = Math.max(worst, pilot.line.nearest(b.p).d) }
+  assert.ok(worst < 1.2, `${worst.toFixed(1)} m off the route`)
 })

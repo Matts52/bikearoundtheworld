@@ -18,6 +18,10 @@ export interface CitySettings {
   doors: string
   /** Suggested rides: name, what it is, and the places it goes through, as longitude and latitude. */
   ride: { name: string; button: string; detail: (length: string) => string; stops: [number, number][] }
+  /** The ride behind the title, where another one looks better than the suggested one. */
+  scene?: [number, number][]
+  /** A bank of fog waits to the west on a clear day. */
+  fogBank: boolean
   wander: { at: [number, number]; look: number; detail: string }
   /** Where the suggested ride starts, what the map covers, and two streets that cross, as said on the map. */
   start: string; covers: string; crossing: string
@@ -30,6 +34,7 @@ export const CITIES: CitySettings[] = [
     sidewalk: 'In San Francisco nobody over 12 may ride on the sidewalk.', doors: 'four to five feet',
     // Duboce path by Market; the signed Wiggle uses Haight between Pierce and Scott; the Panhandle path near Lyon.
     ride: { name: 'The Wiggle', button: 'Ride the Wiggle', detail: (l) => `Market Street to the Panhandle, ${l}`, stops: [[-122.42723, 37.76935], [-122.4344, 37.772], [-122.4425, 37.773]] },
+    scene: [[-122.43215, 37.77085], [-122.4344, 37.772], [-122.4425, 37.773]], fogBank: true, // the middle of the Wiggle
     wander: { at: [-122.4331, 37.76935], look: 0, detail: 'Start by Duboce Park, go anywhere, find places' },
     start: 'where the Wiggle does, by Market Street', covers: 'the streets around the Wiggle', crossing: 'haight scott',
   },
@@ -41,6 +46,7 @@ export const CITIES: CitySettings[] = [
     sidewalk: 'In Saskatoon nobody over 13 may ride on the sidewalk, unless it is signed as a shared path or crosses a bridge.', doors: 'about a metre and a half',
     // The Meewasin Trail below the Bessborough; Five Corners, where Broadway starts.
     ride: { name: 'Over the river', button: 'Ride over the river', detail: (l) => `The riverbank trail and the Broadway Bridge to Five Corners, ${l}`, stops: [[-106.65737, 52.12594], [-106.6564, 52.1199]] },
+    fogBank: false,
     wander: { at: [-106.65737, 52.12594], look: 50, detail: 'Start by the river downtown, go anywhere, find places' },
     start: 'by the river, below the Bessborough', covers: 'downtown, the river and the streets around Broadway', crossing: 'broadway main',
   },

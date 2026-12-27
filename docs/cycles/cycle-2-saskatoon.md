@@ -37,10 +37,20 @@ Winter, button signals that work, menus (FRQ-6, done beside this).
 | S-5 | Met; the builder ran it | [Critique 2](../critiques/cycle-2-saskatoon.md) |
 | S-6 | Met | `npm run play:menus`. The offer to go back when a city will not open was not tried |
 
-Measured on: Apple silicon, 10 cores, macOS 27, Chrome without a window, WebGPU, 1920 by 1080. Over the 260 s river ride: 16.7 ms median, 16.8 ms at the 99th percentile and worst; ready in 1.8 s. With places, the new menus and the new riders and cars, over 60 s: the same, ready in 1.7 s, 2.0 million triangles. With people on foot added, 40 s standing at 23rd and 4th: 16.7 ms median, 16.8 ms at the 99th percentile, one frame of 83 ms, on a computer busy with other work. These are not a player's frame times.
+Measured on: Apple silicon, 10 cores, macOS 27, Chrome without a window, WebGPU, 1920 by 1080. Over the 260 s river ride: 16.7 ms median, 16.8 ms at the 99th percentile and worst; ready in 1.8 s. With places, the new menus and the new riders and cars, over 60 s: the same, ready in 1.7 s, 2.0 million triangles. With people on foot added, 40 s standing at 23rd and 4th: 16.7 ms median, 16.8 ms at the 99th percentile, one frame of 83 ms, on a computer busy with other work. With the new light and trees, 45 s of the river ride at high quality: 16.7 ms median, 16.8 ms at the 99th percentile, two frames over 33 ms, 2.7 million triangles. These are not a player's frame times.
 
 **Not tested:** WebGL 2 in Saskatoon, other browsers, a person riding it, any street in person, memory over 30 minutes.
 
 **Joined with [places](cycle-2-places.md) and [menus](cycle-2-menus.md)**, which were built at the same time. Saskatoon has 851 places to search for and 43 to find, all from OpenStreetMap, with shop names on 301 fronts. None has a line on why it matters yet, so no landmark names float over the roofs there. Found places are kept by their OpenStreetMap record, which no two cities share. `check:places` covers San Francisco only. The [new riders and cars](cycle-2-movers.md) are drawn at the height of the bridge they are on, with a test, because joining the two pieces of work would have put them on the river without any error. [People on foot](cycle-2-traffic-and-people.md) know their height too; the bridges have none, because their walkways are mapped as shared paths.
 
 **Surprises:** the survey that leaves out bridges keeps some overpasses as ground, and the 2021 flight has no tall buildings at all. Both looked plausible in the numbers; comparing with other records found the towers, and random rides found the overpass.
+
+## Joining the other cycles
+
+This branch was merged four times with work done beside it. What that turned up, each fixed, and tested where a test can see it:
+
+- Places under a bridge counted as reached from its deck.
+- Cars, cyclists and the rider were drawn at river level on a bridge.
+- People on foot had no height, so someone below a bridge could have stopped a rider on it.
+- Lamp posts and benches could have stood in the river, on a freeway or up through a bridge. San Francisco's fog bank stood west of Saskatoon, and squares of earth lay round trees on grass.
+- The pilot, passing under the Broadway Bridge, took itself to be on it, 400 m further along, and left the trail by up to 2.3 m. The player's own guidance never did this.

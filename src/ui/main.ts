@@ -34,10 +34,12 @@ async function start() {
   document.title = `Wiggle: ride ${CITY.name}`
   if (store.data.city !== CITY.id) { store.data.city = CITY.id; store.write() }
   const stops = CITY.ride.stops.map((p) => game.local(p)), suggested = game.plan(stops, 'calm')!
+  // Behind the title: ridden round and round.
+  const scene = CITY.scene ? game.plan(CITY.scene.map((p) => game.local(p)), 'calm') ?? suggested : suggested
   await tell(0.95, 'Painting the road')
   const hud = new HudView(game), scout = new Scout(game), shell = new Shell(game), bottom = credit(game)
   game.view.onLost = () => { if (game.state === 'riding') game.setState('paused'); shell.panel('lost', 'The picture stopped', [h('p', {}, 'The graphics device was lost. Your ride is kept. Reload to go on.')], [shell.button('Reload', () => location.reload(), 'main')]) }
-  const fit = () => game.view.resize(innerWidth, innerHeight, game.settings.sharpness)
+  const fit = () => game.view.resize(innerWidth, innerHeight)
   const refresh = () => { document.documentElement.classList.toggle('big', game.settings.bigText); document.documentElement.classList.toggle('calm', game.settings.calm); fit() }
   addEventListener('resize', fit); refresh()
 
@@ -48,7 +50,7 @@ async function start() {
     go: (where, name, goal = null, look) => { shell.wait(); shownFor = null; hud.hint(!store.data.rodeBefore || (store.data.rides.at(-1)?.metres ?? 0) < 300); void game.begin(where, name, false, look, goal).then(waited) },
     wander: () => s.go(game.local(CITY.wander.at), 'Wander', null, (CITY.wander.look * Math.PI) / 180),
     resume: () => { shell.clear(); game.setState('riding') },
-    leave: () => { game.finish(false); game.ride = null; shell.wait(); if (shownFor) { shownFor = null; scout.reset() } void game.begin(suggested, '', true).then(waited) },
+    leave: () => { game.finish(false); game.ride = null; shell.wait(); if (shownFor) { shownFor = null; scout.reset() } void game.begin(scene, '', true).then(waited) },
     map: (on, back, goal = null) => {
       const riding = game.state === 'riding'
       if (riding) game.setState('paused')
@@ -96,7 +98,7 @@ async function start() {
     const at = ride.split(',').map(Number), where = at.length === 2 && at.every(Number.isFinite) ? game.local([at[0], at[1]]) : ride === 'shortest' ? game.plan([stops[0], stops[stops.length - 1]], 'shortest')! : suggested
     await game.begin('pts' in where || game.router.snap(where) ? where : suggested, CITY.ride.name, false, ask.has('look') ? (Number(ask.get('look')) * Math.PI) / 180 : undefined)
     if (ask.has('auto') && 'pts' in where) game.ridePilot()
-  } else await game.begin(suggested, '', true)
+  } else await game.begin(scene, '', true)
   requestAnimationFrame(loop)
   loading.remove()
   document.documentElement.dataset.ready = 'yes'
