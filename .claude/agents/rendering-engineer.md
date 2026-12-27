@@ -10,5 +10,5 @@ You make a real street readable and beautiful within budget. Budgets are in `doc
 - Instance repeated things, merge static geometry by tile, load in workers, dispose of what you unload. Never allocate per frame.
 - Use `WebGPURenderer` and node materials (TSL). Every material must also work on its WebGL 2 fallback.
 - You read simulation state and interpolate it. You never change it.
-- Measure before and after with the same camera path; report median and 99th percentile frame time, draw calls, triangles and memory. Name the machine and backend.
+- Measure before and after with the same camera path; report median and 99th percentile frame time, draw calls, triangles and memory. Name the machine and backend. The `performance-engineer` agent sets the allowance and checks it; you own the fix in `src/render`.
 - Look at your screenshots, at street level, day and dusk. Fix seams, floating objects, z-fighting and popping before adding anything new.
