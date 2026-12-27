@@ -11,6 +11,7 @@ import { createServer } from 'vite'
 const PLACES: [string, number, number, number][] = [
   ['duboce-church', -122.42945, 37.76937, 172], ['steiner-waller', -122.43225, 37.7709, 85], ['scott-fell', -122.4354, 37.7731, 85], ['fell-divisadero', -122.4368, 37.77405, 172], ['panhandle', -122.4425, 37.77312, 172],
   ['market-octavia', -122.4238, 37.7715, 40], ['valencia-16th', -122.42178, 37.7646, 265], ['market-church', -122.4288, 37.7675, 40], ['alamo-square', -122.4326, 37.7761, 200], ['castro', -122.4349, 37.7625, 265],
+  ['jfk-promenade', -122.4662, 37.7712, 180], ['blue-heron-lake', -122.4745, 37.7702, 200], ['ocean-beach', -122.5098, 37.7645, 175], ['irving-9th', -122.4664, 37.7641, 180], ['mission-24th', -122.4184, 37.7523, 90], ['twin-peaks', -122.4470, 37.7530, 60], ['cesar-chavez', -122.4180, 37.7482, 0],
 ]
 const flag = (name: string, fallback = '') => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? fallback : process.argv[i + 1] ?? '' }
 const has = (name: string) => process.argv.includes(`--${name}`)

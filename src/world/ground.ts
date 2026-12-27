@@ -1,6 +1,8 @@
 import type { Vec } from '../geo/coords.ts'
 import type { PackInfo } from './pack.ts'
 
+/** Ground lower than this, metres, is the sea. In San Francisco's pack only the ocean is that low; no source here draws the shore. */
+export const SEA = 0.7
 /** Ground height from a regular grid, smooth enough to ride on. */
 export class Ground {
   private z: Int16Array

@@ -12,11 +12,15 @@ import { type Light, light } from '../sim/signals.ts'
 import { Traffic } from '../sim/traffic.ts'
 import { type City, openCity } from '../world/city.ts'
 import type { Dir, Edge, OnStreet } from '../world/graph.ts'
+import type { PackTile } from '../world/pack.ts'
 import { outOfBox, Solid } from '../world/solid.ts'
 import { Controls } from './input.ts'
+import { type Fetch, Nearby } from './nearby.ts'
 import { type Action, type Ride, Store } from './save.ts'
 
 const STEP = 1 / 60
+/** A ride starts when everything this near is there, metres. The rest comes while riding. */
+const START = 450
 const CROWD = { none: [0, 0], light: [35, 8], normal: [80, 14], heavy: [140, 22] } as const
 export type State = 'loading' | 'title' | 'riding' | 'paused' | 'arrived'
 export interface Hud {
@@ -34,6 +38,7 @@ export class Game {
   readonly controls: Controls
   readonly sound = new Sound()
   readonly solid: Solid
+  readonly nearby: Nearby
   /** Places worth finding. Transit stops are on the map, but finding one is no discovery. */
   readonly places: City['streets']['places']
   view!: View
@@ -58,6 +63,7 @@ export class Game {
   private bank = 0
   private tick = 0
   private last = 0
+  private beat = 0
   private past: Moment[] = []
   private guide: { line: Line; s: number; lost: number } | null = null
   private told = new Map<string, number>()
@@ -73,9 +79,10 @@ export class Game {
   private cool = 0
   private readonly geo
 
-  constructor(city: City, store: Store, seed = 1) {
+  constructor(city: City, store: Store, seed: number, fetch: Fetch) {
     this.city = city; this.store = store; this.seed = seed; this.geo = projection(city.info.origin)
-    this.places = city.streets.places.filter((p) => p.kind !== 'stop'); this.router = new Router(city); this.router.pace = () => ({ watts: EFFORT[this.settings.effort], motor: this.settings.bike === 'electric' }); this.solid = new Solid(city.graph, city.data)
+    this.places = city.streets.places.filter((p) => p.kind !== 'stop'); this.router = new Router(city); this.router.pace = () => ({ watts: EFFORT[this.settings.effort], motor: this.settings.bike === 'electric' }); this.solid = new Solid(city.graph, city.info.tiles.size)
+    this.nearby = new Nearby(city, fetch, (key, tile) => this.view.raise(key, tile, this.solid.open(key, tile)), (key) => { this.solid.close(key); this.view.raze(key) })
     this.bike = newBike([0, 0], 0); this.traffic = new Traffic(city.graph, seed, 0, 0)
     this.controls = new Controls(window, () => store.data.settings)
     this.controls.onAction = (a) => this.act(a)
@@ -90,12 +97,14 @@ export class Game {
   static async load(base: string, store: Store, tell: (part: number, what: string) => Promise<void>, seed?: number): Promise<Game> {
     const get = async (n: string) => { const r = await fetch(`${base}${n}`); if (!r.ok || /html/.test(r.headers.get('content-type') ?? '')) throw new Error('missing-pack'); return r }
     await tell(0.05, 'Fetching San Francisco')
-    const [info, streets, data, ground, far] = await Promise.all([get('pack.json').then((r) => r.json()), get('streets.json').then((r) => r.json()), get('city.json').then((r) => r.json()), get('ground.bin').then((r) => r.arrayBuffer()), get('far.bin').then((r) => r.arrayBuffer())])
+    // Heights are compressed in the pack. Some servers undo that on the way, so look before unpacking.
+    const heights = async (r: Response) => { const b = await r.arrayBuffer(), h = new Uint8Array(b, 0, 2); return h[0] === 0x1f && h[1] === 0x8b ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b }
+    const [info, streets, data, ground, far] = await Promise.all([get('pack.json').then((r) => r.json()), get('streets.json').then((r) => r.json()), get('city.json').then((r) => r.json()), get('ground.bin').then(heights), get('far.bin').then((r) => r.arrayBuffer())])
     await tell(0.35, 'Connecting the lanes')
-    return new Game(openCity(info, streets, data, ground, far), store, seed)
+    return new Game(openCity(info, streets, data, ground, far), store, seed ?? 1, (key) => get(`tiles/${key}.json`).then((r) => r.json() as Promise<PackTile>))
   }
   async show(canvas: HTMLCanvasElement, webgl: boolean, tell: (part: number, what: string) => Promise<void>) {
-    this.view = new View(this.city, canvas, webgl); await this.view.open(this.solid, tell)
+    this.view = new View(this.city, canvas, webgl); await this.view.open(tell)
   }
   get settings() { return this.store.data.settings }
   local(at: [number, number]): Vec { return this.geo.toLocal(at[0], at[1]) }
@@ -119,7 +128,7 @@ export class Game {
     for (let i = 0; i < 90; i++) this.traffic.step(1 / 30, { ...this.bike, v: 0 })
     this.follow(route); this.pilot = auto && route ? new Pilot(graph, route.pts) : null
     this.ride = auto ? null : { id: `${Date.now()}`, name, made: new Date().toISOString(), metres: 0, climb: 0, seconds: 0, byLevel: [0, 0, 0, 0], unknown: 0, path: [this.world(p)], notes: [], done: false }
-    this.locate(); await this.view.settle(p)
+    this.locate(); this.nearby.update(p, performance.now() / 1000); await this.nearby.settle(p, START); await this.view.settle(p)
     this.setState(auto ? 'title' : 'riding')
     if (!auto) { this.store.data.rodeBefore = true; this.store.write() }
   }
@@ -213,6 +222,9 @@ export class Game {
   /** One sixtieth of a second. The same seed and inputs always give the same ride. */
   step(input: Input) {
     const b = this.bike
+    if (this.beat++ % 24 === 0) this.nearby.update(b.p, performance.now() / 1000)
+    // Never ride where the walls are not there yet: a slow line must not change what can be hit.
+    if (!this.nearby.ready(b.p)) { b.v = 0; this.say(this.nearby.trouble ? 'The next streets could not be fetched. Check your connection: the ride goes on when they arrive.' : 'Fetching the next streets', 'info', 'fetch', 5); return }
     if (this.hud.waiting) { if (input.pedal > 0.1 || Math.abs(input.steer) > 0.2) this.hud.waiting = false; else return }
     this.tick++
     const surface = this.surface(b.p), o = this.on, straight = o && o.s > o.edge.trimA + 2 && o.s < o.edge.line.length - o.edge.trimB - 2 && o.d < o.edge.section.left + 1

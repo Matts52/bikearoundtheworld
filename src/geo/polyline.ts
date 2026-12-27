@@ -109,6 +109,14 @@ export class Grid<T> {
         if (cell) cell.push(item); else this.cells.set(k, [item])
       }
   }
+  /** Takes a thing out again. Give the same box it was added with. */
+  remove(item: T, x0: number, y0: number, x1 = x0, y1 = y0) {
+    for (let i = Math.floor(x0 / this.size); i <= Math.floor(x1 / this.size); i++)
+      for (let j = Math.floor(y0 / this.size); j <= Math.floor(y1 / this.size); j++) {
+        const k = this.key(i, j), cell = this.cells.get(k), at = cell ? cell.indexOf(item) : -1
+        if (at >= 0) { cell!.splice(at, 1); if (!cell!.length) this.cells.delete(k) }
+      }
+  }
   near(x0: number, y0: number, x1: number, y1: number): Set<T> {
     const out = new Set<T>()
     for (let i = Math.floor(x0 / this.size); i <= Math.floor(x1 / this.size); i++)

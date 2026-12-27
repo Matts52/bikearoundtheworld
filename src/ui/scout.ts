@@ -19,7 +19,7 @@ export const factTable = (game: Game, e: Edge, dir: Dir) => h('table', {}, ...ev
 export const WAYS: Record<Mode, { name: string; way: string; about: string }> = {
   calm: { name: 'Lower stress', way: 'lower-stress', about: 'Keeps off busy streets, even when that is a good deal longer' },
   direct: { name: 'Direct', way: 'direct', about: 'At most about a tenth longer than the shortest. Takes a busy street where that saves a detour' },
-  shortest: { name: 'Shortest', way: 'shortest', about: 'Fewest metres, whatever the street' },
+  shortest: { name: 'Shortest', way: 'shortest', about: 'As short as it gets, whatever the street' },
 }
 /** Two ways that come to the same thing. */
 const alike = (a: Route, b: Route) => a.runs.length === b.runs.length && a.runs.every((r, i) => r.edge === b.runs[i].edge && r.dir === b.runs[i].dir)
@@ -31,6 +31,7 @@ export class Scout {
   private side = h('div.side.card'); private about = h('div.about.card')
   private game: Game
   private cam: Camera
+  private widest: number
   private stops: Vec[] = []
   private found: Partial<Record<Mode, Route>> = {}
   private mode: Mode
@@ -49,7 +50,8 @@ export class Scout {
   constructor(game: Game) {
     this.game = game; this.mode = game.settings.way
     const [w, s, e, n] = game.city.info.bounds
-    this.cam = { x: (w + e) / 2 - 150, y: (s + n) / 2, k: Math.min(innerWidth / (e - w), innerHeight / (n - s)) * 0.98, turn: 0 }
+    // Opens on the neighbourhood round the rider, about two miles across. The whole map is a few turns of the wheel away.
+    this.cam = { x: game.bike.p[0], y: game.bike.p[1], k: Math.min(innerWidth / 3200, innerHeight / 1900), turn: 0 }; this.widest = Math.min(innerWidth / (e - w), innerHeight / (n - s), 0.25) * 0.95
     const line = (l: Level) => { const c = h('canvas', { width: 92, height: 24 }), x = c.getContext('2d')!; x.strokeStyle = LINE[l].colour; x.lineWidth = LINE[l].width * 2; x.setLineDash(LINE[l].dash.map((d) => d * 2)); x.moveTo(0, 12); x.lineTo(92, 12); x.stroke(); return c }
     const hollow = h('canvas', { width: 92, height: 24 }), x = hollow.getContext('2d')!; x.strokeStyle = LINE[1].colour; x.lineWidth = 8.4; x.moveTo(0, 12); x.lineTo(92, 12); x.stroke(); x.strokeStyle = '#fff'; x.lineWidth = 2.6; x.stroke()
     const s2 = game.city.info.sources
@@ -102,7 +104,7 @@ export class Scout {
       if (go[e.key]) { e.preventDefault(); go[e.key](); this.keepIn() }
     }
   }
-  private zoom(f: number, x = this.el.clientWidth / 2, y = this.el.clientHeight / 2) { const p = this.world(x, y); this.cam.k = Math.min(6, Math.max(0.25, this.cam.k * f)); const q = this.world(x, y); this.cam.x += p[0] - q[0]; this.cam.y += p[1] - q[1]; this.keepIn(); this.about.hidden = true }
+  private zoom(f: number, x = this.el.clientWidth / 2, y = this.el.clientHeight / 2) { const p = this.world(x, y); this.cam.k = Math.min(6, Math.max(this.widest, this.cam.k * f)); const q = this.world(x, y); this.cam.x += p[0] - q[0]; this.cam.y += p[1] - q[1]; this.keepIn(); this.about.hidden = true }
   /** The middle of the view stays on the map. */
   private keepIn() { const [w, s, e, n] = this.game.city.info.bounds; this.cam.x = Math.min(e, Math.max(w, this.cam.x)); this.cam.y = Math.min(n, Math.max(s, this.cam.y)) }
   /** A click asks about a street, and offers what can be done there. */
@@ -143,10 +145,10 @@ export class Scout {
     this.placeAbout(x, y)
   }
   private option(mode: Mode, r: Route) {
-    const u = this.game.settings.units
-    return h('button.option', { 'aria-pressed': this.mode === mode, onclick: () => { this.mode = mode; this.game.settings.way = mode; this.game.store.write(); this.render() } }, h('b', {}, `${WAYS[mode].name}${r.stops.length > 2 ? ', by your stops' : ''}`), h('span.small', {}, WAYS[mode].about), this.figures(r, u), levels(r), h('span.small', {}, r.worst ? `Hardest part: ${r.worst.where}, ${levelName(r.worst).toLowerCase()}. ${r.worst.reason}.${r.atLeast ? ' Some facts on this route are missing, so parts may be busier than shown.' : ''}` : ''))
+    const u = this.game.settings.units, same = mode !== 'calm' && this.found.calm && alike(r, this.found.calm), busy = r.byLevel[3] + r.byLevel[4]
+    return h('button.option', { 'aria-pressed': this.mode === mode, onclick: () => { this.mode = mode; this.game.settings.way = mode; this.game.store.write(); this.render() } }, h('b', {}, `${WAYS[mode].name}${r.stops.length > 2 ? ', by your stops' : ''}`), h('span.small', {}, same ? 'The same way as Lower stress here' : WAYS[mode].about), ...(same ? [] : [this.figures(r, u), levels(r), h('span.small', {}, busy > 15 ? `${metres(busy, u)} on busy or hard streets` : 'No busy streets, by what is known'), h('span.small', {}, r.worst ? `Hardest part: ${r.worst.where}, ${levelName(r.worst).toLowerCase()}. ${r.worst.reason}.${r.atLeast ? ' Some facts on this route are missing, so parts may be busier than shown.' : ''}` : '')]))
   }
-  private figures(r: Route, u: string) { return h('div.facts', {}, ...([[metres(r.length, u), 'distance'], [minutes(r.seconds), this.game.settings.bike === 'electric' ? 'by e-bike' : 'riding'], [rise(r.climb, u), 'climb'], [`${Math.round(r.steepest * 100)}%`, 'steepest'], [metres(r.byLevel[3] + r.byLevel[4], u), 'on busy streets']]).map(([v, l]) => h('span.small', {}, h('b', { style: 'color:var(--ink)' }, v), l))) }
+  private figures(r: Route, u: string) { return h('div.facts', {}, ...([[metres(r.length, u), 'distance'], [minutes(r.seconds), this.game.settings.bike === 'electric' ? 'by e-bike' : 'riding'], [rise(r.climb, u), 'climb'], [`${Math.round(r.steepest * 100)}%`, 'steepest']]).map(([v, l]) => h('span.small', {}, h('b', { style: 'color:var(--ink)' }, v), l))) }
   /** What a way costs and saves beside the shortest. */
   private trade(mode: Mode, a: Route, b: Route) {
     if (alike(a, b)) return `${WAYS[mode].name} is the shortest way here.`
@@ -170,7 +172,7 @@ export class Scout {
       this.fix ? h('div.row', {}, h('button.main', { onclick: () => { const f = this.fix!; this.stops[f.stop] = f.p; this.search(); this.render() } }, `Use the nearest place that works, on ${this.fix.name}`)) : null,
       ...(this.imported ? [h('div.option', {}, h('b', {}, 'This ride'), this.figures(this.imported, u), levels(this.imported))] : []),
       ...MODES.map((m) => (this.found[m] ? this.option(m, this.found[m]) : null)),
-      this.found.calm && this.found.shortest ? h('p.small', {}, `${this.trade('calm', this.found.calm, this.found.shortest)} ${!this.found.direct ? '' : alike(this.found.direct, this.found.calm) ? 'Direct is the same way as Lower stress.' : this.trade('direct', this.found.direct, this.found.shortest)}`) : null,
+      this.found.calm && this.found.shortest ? h('p.small', {}, `${this.trade('calm', this.found.calm, this.found.shortest)} ${!this.found.direct || alike(this.found.direct, this.found.calm) ? '' : this.trade('direct', this.found.direct, this.found.shortest)}`) : null,
       r ? h('div.row', {}, this.onChange ? h('button.main', { onclick: () => { if (!this.onChange!(r)) { this.message = 'No rideable way joins it from where you are.'; this.render() } } }, 'Follow this from here') : null, h(this.onChange ? 'button' : 'button.main', { onclick: () => this.onRide(r, name()) }, this.onChange ? 'Start again at A' : 'Ride this'), h('button', { onclick: () => { saved.push({ id: `${Date.now()}`, name: name(), mode: r.mode, stops: r.stops.map((p) => g.world(p)), made: new Date().toISOString() }); g.store.write(); this.message = g.store.problem || 'Saved.'; this.render() } }, 'Save'),
         h('button', { onclick: () => { const a = h('a', { href: URL.createObjectURL(new Blob([toGpx(g.city, r, name())], { type: 'application/gpx+xml' })), download: `${name().toLowerCase().replace(/[^a-z0-9]+/g, '-')}.gpx` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000) } }, 'Export GPX'), h('button.plain', { onclick: () => { this.stops = []; this.search(); this.render() } }, 'Clear')) : null,
       r && !this.imported ? h('p.small', {}, 'To change it, click a street and choose Go through here, or drag A, B or a stop.') : null,

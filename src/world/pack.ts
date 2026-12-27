@@ -1,8 +1,9 @@
 // What a city pack holds on disk. Written by pipeline/build.ts, read by loadCity in city.ts.
+// Streets, records and ground come first and whole, because planning a route needs all of them. Buildings and trees come in square tiles, as the rider nears them.
 // streets.json is OpenStreetMap only. city.json and ground.bin hold city and USGS data fitted to those streets, so all three carry the ODbL.
 import type { Origin, Vec } from '../geo/coords.ts'
 
-export const PACK_VERSION = 3
+export const PACK_VERSION = 4
 export type Bikeway = 'path' | 'separated' | 'buffered' | 'lane' | 'shared' | 'none'
 
 export interface PackInfo {
@@ -11,6 +12,8 @@ export interface PackInfo {
   bounds: [number, number, number, number]
   /** Ground heights: Int16 centimetres above sea level, rows from south to north. */
   ground: { x: number; y: number; step: number; nx: number; ny: number }
+  /** Squares of buildings and trees, `size` metres wide. `have` lists the ones with anything in them, as "column,row", in the order of `tiles/column,row.json`. */
+  tiles: { size: number; have: string[] }
   far: { x: number; y: number; stepX: number; stepY: number; nx: number; ny: number }
   hash: string
   sources: Record<string, { name: string; licence: string; taken: string; url: string }>
@@ -43,7 +46,7 @@ export interface PackEdge {
 export interface PackStreets {
   nodes: Vec[]; edges: PackEdge[]
   tracks: Vec[][]
-  areas: { kind: 'park' | 'wood' | 'pitch' | 'playground'; name: string; ring: Vec[] }[]
+  areas: { kind: 'park' | 'wood' | 'pitch' | 'playground' | 'water' | 'beach'; name: string; ring: Vec[] }[]
   walks: Vec[][]
   places: { name: string; kind: string; p: Vec }[]
 }
@@ -57,9 +60,25 @@ export interface PackCity {
   /** Turns that signs forbid, at some hour at least. */
   bans: { node: number; from: number; to: number; bikes: boolean }[]
   crosswalks: Vec[]
-  /** Flat rows: ring points, roof height above ground (m). */
-  buildings: { ring: Vec[]; holes?: Vec[][]; h: number }[]
+  dates: { bikeways: string; speeds: string; stops: string; signals: string; buildings: string }
+}
+/** One square of the city: what stands on it. A building belongs to the square its first corner is in. */
+export interface PackTile {
+  /** Outline, courtyards, and roof height above ground (m). `id` is the same whatever else is loaded. */
+  buildings: { id: number; ring: Vec[]; holes?: Vec[][]; h: number }[]
   /** x, y, trunk diameter (inches, 0 unknown), shape: 0 round, 1 tall, 2 palm, 3 blossom */
   trees: [number, number, number, number][]
-  dates: { bikeways: string; speeds: string; stops: string; signals: string; buildings: string }
+}
+export const tileOf = (p: Vec, size: number) => `${Math.floor(p[0] / size)},${Math.floor(p[1] / size)}`
+
+/** Ground heights are kept as the difference from what the three neighbours before them suggest: smooth land becomes small numbers, which compress well. Nothing is lost. */
+export function packHeights(z: Int16Array, nx: number): Int16Array {
+  const out = new Int16Array(z.length)
+  for (let k = 0; k < z.length; k++) { const i = k % nx, west = i ? z[k - 1] : 0, south = k >= nx ? z[k - nx] : 0, corner = i && k >= nx ? z[k - nx - 1] : 0; out[k] = z[k] - (west + south - corner) }
+  return out
+}
+export function unpackHeights(d: Int16Array, nx: number): Int16Array {
+  const z = new Int16Array(d.length)
+  for (let k = 0; k < d.length; k++) { const i = k % nx, west = i ? z[k - 1] : 0, south = k >= nx ? z[k - nx] : 0, corner = i && k >= nx ? z[k - nx - 1] : 0; z[k] = d[k] + west + south - corner }
+  return z
 }

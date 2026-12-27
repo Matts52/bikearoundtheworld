@@ -3,10 +3,11 @@
 import type { Vec } from '../geo/coords.ts'
 import type { City } from '../world/city.ts'
 import type { Dir, Edge } from '../world/graph.ts'
+import { SEA } from '../world/ground.ts'
 
 type Ctx = CanvasRenderingContext2D
 export const COLOUR = {
-  yard: '#98a07c', park: '#7ea65a', wood: '#6f9150', pitch: '#8cb562', playground: '#c9b48a', walk: '#cfc7b6', sidewalk: '#bdb8ad', joint: '#aaa59a',
+  yard: '#98a07c', park: '#7ea65a', wood: '#6f9150', pitch: '#8cb562', playground: '#c9b48a', water: '#7f9fb0', beach: '#d9cba6', walk: '#cfc7b6', sidewalk: '#bdb8ad', joint: '#aaa59a',
   asphalt: '#5b5d62', alley: '#66686b', parking: '#64666a', path: '#6d6f70', bike: '#4a7c62', separated: '#3a8a5f', white: '#eceae2', yellow: '#e0b03a', bus: '#54565c', rail: '#8d9196', railbed: '#51535a',
 }
 export class Painter {
@@ -30,6 +31,10 @@ export class Painter {
     ctx.setTransform(k, 0, 0, -k, -x0 * k, y1 * k)
     ctx.lineJoin = 'round'
     const hits = (b: [number, number, number, number], pad = 4) => b[0] < x1 + pad && b[2] > x0 - pad && b[1] < y1 + pad && b[3] > y0 - pad
+    // The sea, by height: no other source here draws the shore. Water runs a little under the beach, so there is no gap.
+    const cell = size / 32, low = this.city.ground
+    ctx.fillStyle = COLOUR.water
+    for (let j = 0; j < 32; j++) for (let i = 0; i < 32; i++) if (low.height(x0 + (i + 0.5) * cell, y0 + (j + 0.5) * cell) < SEA) ctx.fillRect(x0 + i * cell, y0 + j * cell, cell * 1.02, cell * 1.02)
     for (const a of this.parks) if (hits(a.box)) { ctx.fillStyle = COLOUR[a.kind as 'park']; this.fill(ctx, a.ring) }
     ctx.lineCap = 'round'
     for (const w of this.walks) if (hits(w.box)) this.stroke(ctx, w.pts, 2.2, COLOUR.walk)

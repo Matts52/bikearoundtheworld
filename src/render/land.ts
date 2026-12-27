@@ -1,9 +1,13 @@
 // Ground near and far. Near ground is a tree of square tiles, each with its own painted picture, finer close to the rider.
 import * as THREE from 'three/webgpu'
 import type { City } from '../world/city.ts'
-import { Painter } from './paint.ts'
+import { inside } from '../geo/polyline.ts'
+import { SEA } from '../world/ground.ts'
+import { COLOUR, Painter } from './paint.ts'
 
 const TOP = 512, LEAF = 32
+/** Beyond this many metres the ground is plain colours. */
+const REACH = 1500
 interface Tile { x: number; y: number; size: number; mesh: THREE.Mesh; texture: THREE.CanvasTexture; used: number }
 
 export class Land {
@@ -11,15 +15,15 @@ export class Land {
   private city: City
   private painter: Painter
   private tiles = new Map<string, Tile>()
-  private roots: [number, number][] = []
+  private roots: { x: number; y: number; plain: THREE.Mesh }[] = []
   private frame = 0
   private grids = new Map<number, THREE.BufferAttribute>()
   painted = 0
   constructor(city: City, anisotropy: number) {
     this.city = city; this.painter = new Painter(city); this.anisotropy = anisotropy
     const { x, y, step, nx, ny } = city.info.ground
-    for (let i = x; i < x + nx * step; i += TOP) for (let j = y; j < y + ny * step; j += TOP) this.roots.push([i, j])
-    this.group.add(farLand(city))
+    for (let i = x; i < x + nx * step; i += TOP) for (let j = y; j < y + ny * step; j += TOP) this.roots.push({ x: i, y: j, plain: this.plain(i, j) })
+    this.group.add(farLand(city), ...this.roots.map((r) => r.plain))
   }
   private anisotropy: number
   /** Chooses tiles for a viewpoint and paints at most `budget` new ones. Returns how many are still missing. */
@@ -31,7 +35,8 @@ export class Land {
       const dx = Math.max(x - px, 0, px - x - size), dy = Math.max(y - py, 0, py - y - size), d = Math.hypot(dx, dy)
       if (size > LEAF && d < size * 1.25) { const h = size / 2; for (const [i, j] of [[0, 0], [h, 0], [0, h], [h, h]]) visit(x + i, y + j, h) } else want.push([x, y, size])
     }
-    for (const [x, y] of this.roots) visit(x, y, TOP)
+    const close = new Set(this.roots.filter(({ x, y }) => Math.hypot(Math.max(x - px, 0, px - x - TOP), Math.max(y - py, 0, py - y - TOP)) < REACH)), bare = new Set<string>()
+    for (const { x, y } of close) visit(x, y, TOP)
     want.sort((a, b) => a[2] - b[2] || Math.hypot(a[0] + a[2] / 2 - px, a[1] + a[2] / 2 - py) - Math.hypot(b[0] + b[2] / 2 - px, b[1] + b[2] / 2 - py))
     const show = new Set<Tile>()
     for (const [x, y, size] of want) {
@@ -40,12 +45,15 @@ export class Land {
         if (budget > 0) { budget--; t = this.make(x, y, size) } else {
           missing++
           // Until it is painted, keep whatever already covers this place: a larger tile, or smaller ones.
-          for (let s = size * 2; s <= TOP && !t; s *= 2) { const r = this.roots[0], bx = r[0] + Math.floor((x - r[0]) / s) * s, by = r[1] + Math.floor((y - r[1]) / s) * s; t = this.tiles.get(`${bx},${by},${s}`) }
+          for (let s = size * 2; s <= TOP && !t; s *= 2) { const r = this.roots[0], bx = r.x + Math.floor((x - r.x) / s) * s, by = r.y + Math.floor((y - r.y) / s) * s; t = this.tiles.get(`${bx},${by},${s}`) }
+          if (!t) { const r = this.roots[0]; bare.add(`${Math.floor((x - r.x) / TOP)},${Math.floor((y - r.y) / TOP)}`) }
           if (!t) for (const o of this.tiles.values()) if (o.size < size && o.x >= x && o.y >= y && o.x < x + size && o.y < y + size) show.add(o)
         }
       }
       if (t) show.add(t)
     }
+    // Plain ground stands in where nothing is painted yet, a little lower so that painted tiles beside it win.
+    for (const r of this.roots) { const o = this.roots[0], gap = bare.has(`${(r.x - o.x) / TOP},${(r.y - o.y) / TOP}`); r.plain.visible = !close.has(r) || gap; r.plain.position.y = close.has(r) ? -0.6 : 0 }
     for (const t of this.tiles.values()) { t.mesh.visible = show.has(t); if (t.mesh.visible) t.used = this.frame; t.mesh.position.y = 0 }
     // Where a stand-in larger tile overlaps finer ones, sink it a little so the finer picture wins.
     if (missing) for (const t of show) if (t.size > LEAF) t.mesh.position.y = -0.02 * Math.log2(t.size / LEAF)
@@ -65,6 +73,17 @@ export class Land {
     this.tiles.set(`${x},${y},${size}`, t)
     return t
   }
+  /** A square of ground without a picture: parks, water and town in one colour each. */
+  private plain(x0: number, y0: number): THREE.Mesh {
+    const geo = this.geometry(x0, y0, TOP), p = geo.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color(), near = this.city.streets.areas.filter((a) => a.kind !== 'pitch' && a.kind !== 'playground' && a.ring.some((q) => q[0] > x0 - TOP && q[0] < x0 + 2 * TOP && q[1] > y0 - TOP && q[1] < y0 + 2 * TOP))
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = -p.getZ(i), over = near.findLast((a) => inside([x, y], a.ring))
+      c.set(over ? COLOUR[over.kind] : this.city.ground.height(x, y) < SEA ? COLOUR.water : '#a8a595'); col.set([c.r, c.g, c.b], i * 3)
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3))
+    return new THREE.Mesh(geo, this.tint)
+  }
+  private tint = new THREE.MeshLambertNodeMaterial({ vertexColors: true })
   private geometry(x0: number, y0: number, size: number) {
     const n = size === LEAF ? 16 : 32, step = size / n, w = n + 3, pos = new Float32Array(w * w * 3), nor = new Float32Array(w * w * 3), uv = new Float32Array(w * w * 2), g = this.city.ground
     for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) {

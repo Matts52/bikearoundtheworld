@@ -1,12 +1,13 @@
 // Builds the San Francisco city pack from the pinned files in data/raw/sf. The same files always give the same bytes.
 // Usage: npm run data:build
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { gzipSync } from 'node:zlib'
 import { fromArrayBuffer } from 'geotiff'
-import { PILOT } from './pilot-area.ts'
+import { ORIGIN, PILOT, pieceAt, SURVEY } from './pilot-area.ts'
 import { projection, type Vec } from '../src/geo/coords.ts'
 import { angleDiff, area, dist, Grid, inside, Line, simplify } from '../src/geo/polyline.ts'
-import { type Bikeway, PACK_VERSION, type PackBike, type PackCity, type PackEdge, type PackInfo, type PackStreets } from '../src/world/pack.ts'
+import { type Bikeway, packHeights, PACK_VERSION, type PackBike, type PackCity, type PackEdge, type PackInfo, type PackStreets, type PackTile, tileOf } from '../src/world/pack.ts'
 import { LaneGraph } from '../src/world/graph.ts'
 
 const RAW = new URL('../data/raw/sf/', import.meta.url), OUT = new URL('../data/packs/sf-wiggle/', import.meta.url)
@@ -19,7 +20,7 @@ for (const [name, m] of Object.entries<any>(manifest))
 interface Feature { properties: Record<string, string | null>; geometry: { type: string; coordinates: any } }
 const features = (name: string): Feature[] => JSON.parse(raw(`${name}.geojson`).toString()).features.filter((f: Feature) => f.geometry || f.properties.latitude)
 const cm = (v: number) => Math.round(v * 100) / 100
-const origin = { lon: (PILOT.west + PILOT.east) / 2, lat: (PILOT.south + PILOT.north) / 2 }
+const origin = ORIGIN
 const { toLocal, toLonLat } = projection(origin)
 const pt = ([lon, lat]: number[]): Vec => { const [x, y] = toLocal(lon, lat); return [cm(x), cm(y)] }
 const [w, s] = pt([PILOT.west, PILOT.south]), [e, n] = pt([PILOT.east, PILOT.north])
@@ -40,7 +41,7 @@ async function open(name: string) {
     const at = (q: number) => (px[q] > -100 && px[q] < 5000 ? px[q] : 0) // No-data over the bay is sea level.
     return (at(k) * (1 - fu) + at(k + 1) * fu) * (1 - fv) + (at(k + pw) * (1 - fu) + at(k + pw + 1) * fu) * fv
   }
-  return (x: number, y: number) => { const [lon, lat] = toLonLat(x, y); return read(lon, lat) }
+  return read
 }
 type Height = (x: number, y: number) => number
 function grid(at: Height, x: number, y: number, stepX: number, stepY: number, nx: number, ny: number, blur: number): Float64Array {
@@ -62,9 +63,10 @@ function grid(at: Height, x: number, y: number, stepX: number, stepY: number, nx
 const centimetres = (z: Float64Array) => Int16Array.from(z, (v) => Math.round(v * 100))
 const step = 2, ground = { x: Math.floor(w - 200), y: Math.floor(s - 200), step, nx: 0, ny: 0 }
 ground.nx = Math.ceil((e + 200 - ground.x) / step) + 1; ground.ny = Math.ceil((n + 200 - ground.y) / step) + 1
-const surface = await open('ground.tif'), land = grid(surface, ground.x, ground.y, step, step, ground.nx, ground.ny, 2)
+const pieces = await Promise.all(SURVEY.map((t) => open(t.name))), surface = (x: number, y: number) => { const [lon, lat] = toLonLat(x, y); return pieces[pieceAt(lon, lat)](lon, lat) }
+const land = grid(surface, ground.x, ground.y, step, step, ground.nx, ground.ny, 2)
 const far = { x: Math.floor(w - 4500), y: Math.floor(s - 4500), stepX: 60, stepY: 60, nx: Math.ceil((e - w + 9000) / 60), ny: Math.ceil((n - s + 9000) / 60) }
-const zFar = centimetres(grid(await open('ground-far.tif'), far.x, far.y, far.stepX, far.stepY, far.nx, far.ny, 0))
+const zFar = centimetres(grid(((read) => (x: number, y: number) => read(...toLonLat(x, y)))(await open('ground-far.tif')), far.x, far.y, far.stepX, far.stepY, far.nx, far.ny, 0))
 
 // ---------- Buildings (city, 2010)
 const buildings = features('buildings').flatMap((f) => f.geometry.coordinates.map((poly: number[][][]) => {
@@ -237,7 +239,7 @@ const areas: PackStreets['areas'] = []
 for (const o of osm) {
   const t = o.tags
   if (!t) continue
-  const kind = t.natural === 'wood' || t.natural === 'scrub' ? 'wood' : t.leisure === 'pitch' ? 'pitch' : t.leisure === 'playground' ? 'playground' : t.leisure || t.landuse || t.natural ? 'park' : null
+  const kind = t.natural === 'water' ? 'water' : t.natural === 'beach' || t.natural === 'sand' ? 'beach' : t.natural === 'wood' || t.natural === 'scrub' ? 'wood' : t.leisure === 'pitch' ? 'pitch' : t.leisure === 'playground' ? 'playground' : t.leisure || t.landuse || t.natural ? 'park' : null
   if (!kind) continue
   const outers = o.type === 'way' && o.geometry ? [o.geometry] : (o.members ?? []).filter((m) => m.role === 'outer' && m.geometry).map((m) => m.geometry!)
   if (o.type === 'relation') { // Join the pieces of a park outline end to end.
@@ -257,6 +259,8 @@ for (const o of osm) {
     outers.splice(0, outers.length, ...rings)
   }
   for (const g of outers) { const ring = ringOf(g); if (ring.length >= 4 && Math.abs(area(ring)) > 30) areas.push({ kind, name: t.name ?? '', ring }) }
+  // An island in a lake is land again. Only whole rings: an island in pieces is left out.
+  if (kind === 'water') for (const m of o.members ?? []) if (m.role === 'inner' && m.geometry) { const ring = ringOf(m.geometry); if (ring.length >= 4 && Math.abs(area(ring)) > 200) areas.push({ kind: 'wood', name: '', ring }) }
 }
 areas.sort((a, b) => Math.abs(area(b.ring)) - Math.abs(area(a.ring)))
 const walks = osm.filter((o) => o.type === 'way' && o.geometry && (o.tags?.highway === 'steps' || (['footway', 'path', 'pedestrian'].includes(o.tags?.highway ?? '') && !['sidewalk', 'crossing', 'traffic_island'].includes(o.tags?.footway ?? '') && o.tags?.indoor !== 'yes')))
@@ -296,7 +300,7 @@ const toBike = (p: Record<string, string | null>): PackBike => ({
   type: p.facility_t === 'CLASS I' ? 'path' : p.facility_t === 'CLASS IV' ? 'separated' : p.facility_t === 'CLASS III' ? 'shared' : p.buffered === 'YES' ? 'buffered' : 'lane',
   parkingBarrier: /PARKING/.test(p.barrier ?? ''), barrier: (p.barrier ?? '').toLowerCase(), year: Math.max(Number(p.update_yr) || 0, Number(p.install_yr) || 0), disputed: false, date: day(p),
 })
-const data: PackCity = { bike: {}, speed: {}, signals: [], stops: [], crosswalks: [], buildings: [], trees: [], bans: [], dates: { bikeways: '', speeds: '', stops: '', signals: '', buildings: '2010' } }
+const data: PackCity = { bike: {}, speed: {}, signals: [], stops: [], crosswalks: [], bans: [], dates: { bikeways: '', speeds: '', stops: '', signals: '', buildings: '2010' } }
 /** The date most rows carry. The newest would make old records look fresh. */
 const asOf = (fs: Feature[]) => { const c = count(fs, (f) => day(f.properties)); return Object.keys(c).sort((a, b) => c[b] - c[a] || a.localeCompare(b))[0] ?? '' }
 const bikeRows = features('bikeways'), speedRows = features('speeds')
@@ -400,7 +404,7 @@ const z = centimetres(land)
 // ---------- Remove 2010 buildings that stand on a street today, and place trees at the kerb
 const graph = new LaneGraph(streets, data)
 let gone = 0
-data.buildings = buildings.filter((b) => {
+const standing = buildings.filter((b) => {
   const A = Math.abs(area(b.ring))
   let on = 0
   for (const g of graph.near(Math.min(...b.ring.map((p: Vec) => p[0])), Math.min(...b.ring.map((p: Vec) => p[1])), Math.max(...b.ring.map((p: Vec) => p[0])), Math.max(...b.ring.map((p: Vec) => p[1])))) {
@@ -412,7 +416,7 @@ data.buildings = buildings.filter((b) => {
 }).map((b) => (b.holes?.length ? b : { ring: b.ring, h: b.h }))
 const shapeOf = (species: string) => /palm|phoenix|washingtonia|trachycarpus|syagrus|cordyline|dracaena/i.test(species) ? 2 : /prunus|cherry|plum|magnolia|pear|malus|crape|jacaranda/i.test(species) ? 3 : /pine|pinus|cypress|cupress|redwood|sequoia|ginkgo|poplar|populus|eucalyptus|brisbane|cedar|podocarpus/i.test(species) ? 1 : 0
 let treesMoved = 0
-data.trees = features('trees').map((f) => {
+const trees = features('trees').map((f) => {
   let p = pt([Number(f.properties.longitude), Number(f.properties.latitude)])
   for (const g of graph.near(p[0], p[1], p[0], p[1])) {
     if (g.src.kind !== 'street') continue
@@ -443,30 +447,36 @@ report['bikeways drawn twice on the map, copy dropped'] = copies
 report['bus lanes on the map with no side given, not placed'] = busSideless
 report['junctions'] = { signal: graph.junctions.filter((j) => j.signal).length, 'with a stop sign': graph.junctions.filter((j) => j.approaches.some((a) => a.control === 'stop')).length, all: graph.junctions.length }
 report['signal timings'] = 'assumed'
-report['buildings'] = { kept: data.buildings.length, 'removed, on a street today': gone }
-report['trees'] = { street: data.trees.length, 'moved to the kerb': treesMoved }
+report['buildings'] = { kept: standing.length, 'removed, on a street today': gone }
+report['trees'] = { street: trees.length, 'moved to the kerb': treesMoved }
+const TILE = 256, tiles = new Map<string, PackTile>()
+const tileAt = (p: Vec) => { const k = tileOf(p, TILE); let t = tiles.get(k); if (!t) tiles.set(k, (t = { buildings: [], trees: [] })); return t }
+standing.forEach((b, id) => tileAt(b.ring[0]).buildings.push({ id, ...b }))
+for (const t of trees) tileAt([t[0], t[1]]).trees.push(t)
 const info: PackInfo = {
-  version: PACK_VERSION, id: 'sf-wiggle', name: PILOT.name, origin, bounds, ground, far, hash: '', report,
+  version: PACK_VERSION, id: 'sf-wiggle', name: PILOT.name, origin, bounds, ground, far, tiles: { size: TILE, have: [...tiles.keys()].sort() }, hash: '', report,
   sources: {
     streets: { name: '© OpenStreetMap contributors', licence: 'ODbL 1.0', taken: manifest['osm.json'].taken, url: 'https://www.openstreetmap.org/copyright' },
     city: { name: 'DataSF, City and County of San Francisco', licence: 'PDDL', taken: manifest['bikeways.geojson'].taken, url: 'https://data.sf.gov' },
-    ground: { name: 'USGS 3D Elevation Program', licence: 'Public domain', taken: manifest['ground.tif'].taken, url: 'https://www.usgs.gov/3d-elevation-program' },
+    ground: { name: 'USGS 3D Elevation Program', licence: 'Public domain', taken: manifest[SURVEY[0].name].taken, url: 'https://www.usgs.gov/3d-elevation-program' },
   },
 }
 const files: Record<string, Buffer> = {
   'streets.json': Buffer.from(JSON.stringify(streets)), 'city.json': Buffer.from(JSON.stringify(data)),
-  'ground.bin': Buffer.from(z.buffer), 'far.bin': Buffer.from(zFar.buffer),
-  'LICENCE.txt': Buffer.from('streets.json, city.json and ground.bin contain information from OpenStreetMap, © OpenStreetMap contributors, and are available under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).\ncity.json is DataSF records (Public Domain Dedication and License) joined and fitted to OpenStreetMap streets. ground.bin is USGS 3D Elevation Program heights (public domain) shaped along OpenStreetMap streets.\nfar.bin: USGS 3D Elevation Program, public domain.\nMade by pipeline/build.ts in the project this pack comes with.\n'),
+  'ground.bin': Buffer.from(packHeights(z, ground.nx).buffer), 'far.bin': Buffer.from(zFar.buffer),
+  'LICENCE.txt': Buffer.from('streets.json, city.json, ground.bin and tiles contain information from OpenStreetMap, © OpenStreetMap contributors, and are available under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).\ncity.json is DataSF records (Public Domain Dedication and License) joined and fitted to OpenStreetMap streets. tiles holds DataSF buildings and trees, moved or left out to fit those streets. ground.bin is USGS 3D Elevation Program heights (public domain) shaped along OpenStreetMap streets.\nfar.bin: USGS 3D Elevation Program, public domain.\nMade by pipeline/build.ts in the project this pack comes with.\n'),
 }
+for (const [k, t] of tiles) files[`tiles/${k}.json`] = Buffer.from(JSON.stringify(t))
 const digest = createHash('sha256')
 for (const name of Object.keys(files).sort()) digest.update(name).update(files[name])
 info.hash = digest.digest('hex').slice(0, 12)
-mkdirSync(OUT, { recursive: true })
-for (const [name, body] of Object.entries(files)) writeFileSync(new URL(name, OUT), body)
+rmSync(OUT, { recursive: true, force: true }); mkdirSync(new URL('tiles/', OUT), { recursive: true })
+// Heights are written compressed, because hosts that compress text leave .bin files alone. The hash above is of what is inside.
+for (const [name, body] of Object.entries(files)) writeFileSync(new URL(name, OUT), name === 'ground.bin' ? gzipSync(body) : body)
 writeFileSync(new URL('pack.json', OUT), JSON.stringify(info, null, 1))
 console.log(JSON.stringify(report, null, 2))
 if (process.argv.includes('--joins')) {
   console.log('not joined:', bikeRows.filter((f) => !usedBike.has(f)).map((f) => `${f.properties.streetname} ${f.properties.from_st}-${f.properties.to_st} ${f.properties.dir}`))
   console.log('stops not placed:', stopsLost); console.log('disputes:', disputes); console.log('dropped:', droppedAt)
 }
-console.log(`Pack ${info.id} ${info.hash}: ${Object.entries(files).map(([k, v]) => `${k} ${(v.length / 1e6).toFixed(1)} MB`).join(', ')}`)
+console.log(`Pack ${info.id} ${info.hash}: ${Object.entries(files).filter(([k]) => !k.startsWith('tiles/')).map(([k, v]) => `${k} ${(v.length / 1e6).toFixed(1)} MB`).join(', ')}, ${tiles.size} tiles ${(Object.entries(files).reduce((n, [k, v]) => n + (k.startsWith('tiles/') ? v.length : 0), 0) / 1e6).toFixed(1)} MB`)

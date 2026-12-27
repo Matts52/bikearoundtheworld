@@ -5,14 +5,20 @@ import { angleDiff, clamp } from '../geo/polyline.ts'
 import type { Bike } from '../sim/bike.ts'
 import type { Traffic } from '../sim/traffic.ts'
 import type { City } from '../world/city.ts'
-import type { Solid } from '../world/solid.ts'
-import { buildings } from './buildings.ts'
+import type { PackTile } from '../world/pack.ts'
+import type { Parked } from '../world/solid.ts'
+import { materials, raise } from './buildings.ts'
 import { Land } from './land.ts'
 import { Rider } from './rider.ts'
-import { Movers, Signals, stillThings } from './things.ts'
+import { type Block, Movers, Signals, Still } from './things.ts'
 
 export interface Look { camera: 'behind' | 'near' | 'eyes'; back: boolean; fov: number; calm: boolean; shadows: boolean; sharpness: number }
 export interface Marker { p: Vec; kind: 'liked' | 'disliked' | 'end' }
+/** Script time for building new tiles in one frame, milliseconds. */
+const BUILD = 3
+/** How far off the small things of a tile are drawn, metres. */
+const NEAR = 260, MID = 620
+interface Standing extends Block { group: THREE.Group; x: number; y: number }
 const SKY = '#8fbbdd', HAZE = '#dfe6e6'
 
 export class View {
@@ -25,7 +31,11 @@ export class View {
   private rider = new Rider()
   private movers!: Movers
   private signals!: Signals
-  private cull!: (p: Vec) => void
+  private still!: Still
+  private looks!: ReturnType<typeof materials>
+  private tiles = new Map<string, Standing>()
+  /** Tiles being built, a little in every frame. */
+  private work = new Map<string, Generator<void, Standing>>()
   private sky: THREE.Mesh
   private line: THREE.Mesh | null = null
   private arrow: THREE.Mesh
@@ -47,21 +57,54 @@ export class View {
     this.arrow = new THREE.Mesh(new THREE.ConeGeometry(0.75, 1.5, 4).rotateX(Math.PI), new THREE.MeshBasicNodeMaterial({ color: '#1f6fe5' })); this.arrow.visible = false; this.scene.add(this.arrow)
   }
   /** Builds the city. `tell` is called between steps so a loading bar can move. */
-  async open(solid: Solid, tell: (part: number, what: string) => Promise<void>) {
+  async open(tell: (part: number, what: string) => Promise<void>) {
     await this.renderer.init()
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap
     const a = Math.min(16, this.renderer.getMaxAnisotropy())
     await tell(0.45, 'Laying out the streets'); this.land = new Land(this.city, a); this.scene.add(this.land.group)
-    await tell(0.55, 'Raising 8,000 buildings'); this.scene.add(buildings(this.city, a))
-    await tell(0.75, 'Planting trees'); const still = stillThings(this.city, solid, a); this.scene.add(still.group); this.cull = still.cull
-    await tell(0.88, 'Timing the lights'); this.signals = new Signals(this.city); this.movers = new Movers(this.city); this.scene.add(this.signals.group, this.movers.group)
+    await tell(0.55, 'Mixing the paint'); this.looks = materials(a); this.still = new Still(this.city, a)
+    await tell(0.6, 'Timing the lights'); this.signals = new Signals(this.city); this.movers = new Movers(this.city); this.scene.add(this.movers.group)
+  }
+  /** Starts building what stands on a tile. It appears when it is done, a few frames later. */
+  raise(key: string, tile: PackTile, parked: Parked[]) { this.raze(key); this.work.set(key, this.build(key, tile, parked)) }
+  private *build(key: string, tile: PackTile, parked: Parked[]): Generator<void, Standing> {
+    const houses = yield* raise(this.city, tile.buildings, this.looks), { near, mid } = yield* this.still.build(key, tile, parked), lights = this.signals.build(key), group = new THREE.Group(), size = this.city.info.tiles.size, [i, j] = key.split(',').map(Number)
+    for (const m of [...houses, ...near, ...mid, ...lights]) group.add(m)
+    group.matrixAutoUpdate = false
+    return { group, near, mid: [...mid, ...lights], x: (i + 0.5) * size, y: (j + 0.5) * size }
+  }
+  /** Takes a tile down and gives its memory back. */
+  raze(key: string) {
+    this.work.delete(key)
+    const t = this.tiles.get(key)
+    if (!t) return
+    this.scene.remove(t.group); this.signals.drop(key); this.tiles.delete(key)
+    for (const m of t.group.children as THREE.Mesh[]) { if (!m.geometry.userData.shared) m.geometry.dispose(); if (m instanceof THREE.InstancedMesh) m.dispose() }
+  }
+  /** Goes on building for some milliseconds. True when nothing is left to do. */
+  private toil(ms: number): boolean {
+    const end = performance.now() + ms
+    for (const [key, job] of this.work) for (;;) {
+      if (performance.now() >= end) return false
+      const step = job.next()
+      if (step.done) { this.work.delete(key); this.tiles.set(key, step.value); this.scene.add(step.value.group); break }
+    }
+    return true
+  }
+  /** Small things far away cost nothing. */
+  private cull(p: Vec) {
+    const half = this.city.info.tiles.size / 2
+    for (const t of this.tiles.values()) {
+      const d = Math.hypot(Math.max(0, Math.abs(p[0] - t.x) - half), Math.max(0, Math.abs(p[1] - t.y) - half))
+      for (const [list, reach] of [[t.near, NEAR], [t.mid, MID]] as const) for (const m of list) { const at = m.userData.at; m.visible = d < reach && (!at || Math.hypot(at[0] - p[0], at[1] - p[1]) < reach + m.userData.r) }
+    }
   }
   get backend() { return (this.renderer.backend as unknown as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL 2' }
   /** Draw calls and triangles of the last frame. */
   info = { calls: 0, triangles: 0, painted: 0 }
   resize(w: number, h: number, sharpness: number) { this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * sharpness); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix() }
-  /** Paints every tile needed around a place at once, for the start of a ride. */
-  async settle(p: Vec) { while (this.land.update(p[0], p[1], 6)) await new Promise((ok) => setTimeout(ok)); this.fresh = true }
+  /** Builds and paints everything asked for around a place at once, for the start of a ride. */
+  async settle(p: Vec) { while (!this.toil(40)) await new Promise((ok) => setTimeout(ok)); while (this.land.update(p[0], p[1], 6)) await new Promise((ok) => setTimeout(ok)); this.fresh = true }
   /** The graphics device went away: nothing more can be drawn until the page is loaded again. */
   onLost: () => void = () => {}
   setRoute(pts: Vec[] | null) {
@@ -101,7 +144,7 @@ export class View {
   draw(b: Bike, traffic: Traffic, alpha: number, look: Look, dt: number, turn: Vec | null, clock: number) {
     const g = this.city.ground, eyes = look.camera === 'eyes', calm = look.calm
     this.rider.update(b, g, dt, calm, eyes)
-    this.movers.update(traffic, alpha); this.signals.update(traffic.time); this.cull(b.p)
+    this.toil(BUILD); this.movers.update(traffic, alpha); this.signals.update(traffic.time); this.cull(b.p)
     // Chase camera: heading follows gently, height is smoothed so kerbs and bumps do not shake it.
     const ground = g.height(b.p[0], b.p[1]), rate = this.fresh ? 1 : 1 - Math.exp(-dt * (calm ? 2.6 : 3.6)), lift = this.fresh ? 1 : 1 - Math.exp(-dt * 7)
     this.aim = this.fresh ? b.heading : this.aim + angleDiff(b.heading, this.aim) * rate; this.height += (ground - this.height) * lift

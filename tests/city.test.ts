@@ -72,7 +72,8 @@ test('every lane lies inside its street and streets have room to ride', { skip }
   }
 })
 test('parked cars never stand in a lane or a bikeway', { skip }, () => {
-  const c = load(), solid = new Solid(c.graph, c.data)
+  const c = load(), solid = new Solid(c.graph, c.info.tiles.size), [w, s, e, n] = c.info.bounds.map((v) => Math.floor(v / c.info.tiles.size))
+  for (let i = w; i <= e; i++) for (let j = s; j <= n; j++) solid.open(`${i},${j}`, { buildings: [], trees: [] })
   assert.ok(solid.parked.length > 3000)
   for (const e of c.graph.edges) for (const s of e.section.strips) if (s.kind === 'bike' && !e.inner) for (let d = e.trimA + 8; d < e.line.length - e.trimB - 8; d += 5) {
     const p = e.line.place(d, (s.from + s.to) / 2).p

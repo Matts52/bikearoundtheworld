@@ -3,12 +3,30 @@ import type { Game } from '../app/game.ts'
 import type { Vec } from '../geo/coords.ts'
 import type { Route } from '../route/router.ts'
 import type { Level } from '../route/stress.ts'
+import type { City } from '../world/city.ts'
 import type { Edge } from '../world/graph.ts'
+import { SEA } from '../world/ground.ts'
 
 export const LINE: Record<Level, { colour: string; width: number; dash: number[] }> = { 1: { colour: '#16805f', width: 4.2, dash: [] }, 2: { colour: '#6fa53a', width: 2.6, dash: [] }, 3: { colour: '#e08a1e', width: 3.4, dash: [9, 3] }, 4: { colour: '#b5303a', width: 4.6, dash: [2.5, 3] } }
 export interface Camera { x: number; y: number; k: number; turn: number }
 export interface Extras { routes: { route: Route; on: boolean }[]; stops: Vec[]; picked: Edge | null; names: boolean }
 
+const GROUND: Partial<Record<City['streets']['areas'][number]['kind'], string>> = { park: '#cfe0bb', wood: '#cfe0bb', water: '#b5cfdc', beach: '#efe3bf' }
+const ROW = 25, seas = new WeakMap<City, [number, number, number][]>()
+/** The sea as strips: where each starts, and how wide it is. */
+function seaOf(city: City) {
+  let out = seas.get(city)
+  if (out) return out
+  seas.set(city, (out = []))
+  const [w, s, e, n] = city.info.bounds
+  for (let y = s; y < n; y += ROW) for (let x = w, from: number | null = null; x <= e + ROW; x += ROW) {
+    const wet = x <= e && city.ground.height(x, y + ROW / 2) < SEA
+    if (wet) from ??= x; else if (from !== null) { out.push([from, y, x - from]); from = null }
+  }
+  return out
+}
+const boxes = new WeakMap<Vec[], [number, number, number, number]>()
+const boxOf = (pts: Vec[]) => { let b = boxes.get(pts); if (!b) { b = [Infinity, Infinity, -Infinity, -Infinity]; for (const p of pts) { b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]) } boxes.set(pts, b) } return b }
 /** Steepness of each street, and which end is higher. */
 const steep = new WeakMap<Edge, number>()
 const gradeOf = (game: Game, e: Edge) => { let g = steep.get(e); if (g === undefined) { const a = e.line.place(0).p, b = e.line.place(e.line.length).p, h = game.city.ground; g = (h.height(b[0], b[1]) - h.height(a[0], a[1])) / Math.max(20, e.line.length); steep.set(e, g) } return g }
@@ -19,11 +37,14 @@ export function drawMap(ctx: CanvasRenderingContext2D, game: Game, w: number, hg
   ctx.translate(w / 2, hgt / 2); ctx.rotate(cam.turn); ctx.scale(k, -k); ctx.translate(-cam.x, -cam.y)
   const reach = Math.hypot(w, hgt) / 2 / k + 20
   const path = (pts: Vec[]) => { ctx.beginPath(); for (const p of pts) ctx.lineTo(p[0], p[1]) }
-  for (const a of city.streets.areas) if (a.kind === 'park' || a.kind === 'wood') { path(a.ring); ctx.fillStyle = '#cfe0bb'; ctx.fill() }
+  const [x0, y0, x1, y1] = [cam.x - reach, cam.y - reach, cam.x + reach, cam.y + reach], seen = (pts: Vec[]) => { const b = boxOf(pts); return b[0] < x1 && b[2] > x0 && b[1] < y1 && b[3] > y0 }
+  for (const a of city.streets.areas) if (GROUND[a.kind] && seen(a.ring)) { path(a.ring); ctx.fillStyle = GROUND[a.kind]!; ctx.fill() }
+  ctx.fillStyle = GROUND.water!
+  for (const [x, y, wide] of seaOf(city)) if (y < y1 && y + ROW > y0) ctx.fillRect(x, y, wide, ROW + 1)
   ctx.lineJoin = 'round'; ctx.lineCap = 'butt'
   const edges = [...g.near(cam.x - reach, cam.y - reach, cam.x + reach, cam.y + reach)]
   for (const e of edges) if (e.src.kind !== 'path') { path(e.src.pts); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(e.section.left * 2, 7 / k); ctx.stroke() }
-  for (const t of city.streets.tracks) { path(t); ctx.strokeStyle = '#a9afb3'; ctx.lineWidth = 1 / k; ctx.stroke() }
+  for (const t of city.streets.tracks) if (seen(t)) { path(t); ctx.strokeStyle = '#a9afb3'; ctx.lineWidth = 1 / k; ctx.stroke() }
   for (const e of edges) {
     if (!e.src.bikeOk) continue
     const a = g.bikeMay(e, 1) ? router.stressOf(e, 1) : null, b = g.bikeMay(e, -1) ? router.stressOf(e, -1) : null, worse = !a ? b : !b || a.level >= b.level ? a : b, s = worse && { level: worse.level, atLeast: !!(a?.atLeast || b?.atLeast) }

@@ -7,15 +7,15 @@ import { projection, type Vec } from '../src/geo/coords.ts'
 import { dist, Line } from '../src/geo/polyline.ts'
 import { REST } from '../src/sim/bike.ts'
 import { light } from '../src/sim/signals.ts'
-import { load, skip } from './load.ts'
+import { load, skip, tile } from './load.ts'
 
 const box = (was: Record<string, string> = {}) => ({ was, getItem: (k: string) => was[k] ?? null, setItem: (k: string, v: string) => { was[k] = v } }) as unknown as Storage & { was: Record<string, string> }
 const place = (lon: number, lat: number) => projection(load().info.origin).toLocal(lon, lat)
 const START = place(-122.42723, 37.76935), HAIGHT = place(-122.4344, 37.772), END = place(-122.4425, 37.773)
 const open = async (store = new Store(box()), seed = 1) => {
   Object.assign(globalThis, { window: { addEventListener() {} } })
-  const g = new Game(load(), store, seed); g.settings.traffic = 'none'
-  g.view = { settle: async () => {}, setRoute() {}, setMarkers() {}, cut() {} } as unknown as Game['view']
+  const g = new Game(load(), store, seed, tile); g.settings.traffic = 'none'
+  g.view = { settle: async () => {}, raise() {}, raze() {}, setRoute() {}, setMarkers() {}, cut() {} } as unknown as Game['view']
   return g
 }
 /** Carries the rider along a line at a steady speed, as the game would see it. */
