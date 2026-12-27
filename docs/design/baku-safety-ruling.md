@@ -1,5 +1,7 @@
 # Ruling: FRQ-13 part A (lane 0f)
 
+> By the `cycling-safety-expert` agent, 2026-12-27, for [FRQ-13](../frq/frq-13-a-mostly-unknown-city.md) and [cycle 5](../cycles/cycle-5-baku-a.md). Where an amendment and an earlier rule differ, the amendment holds. One wording was changed since: [the design](baku-unknown-and-estimated.md), "Settled by the main session". The scripts and hand scores behind it were throwaway work and are not in the repository.
+
 **A range, not a level.** Its ends come from the city's mapped limits; the law's default can only raise the top. For cities where `facts.speeds.kind` is `map`; the other two keep today's rule.
 
 ## Evidence
@@ -108,3 +110,53 @@ Baku only. Source: Law 517-IQ, joined up to 26 October 2026 (research 7); I chec
 **Instead:** start at 28 May Street and Bülbül Avenue, `[49.84337, 40.37502]`, and keep the rest: 1.8 km, all on mapped cycleways. The signals at Neftçilər still need confirming.
 
 **Not checked:** photos, fines, park rules. Rerun these tests on the built pack.
+
+# Amendment 2: detours, and lanes with no stated direction
+
+Tested on a rough pack with flat ground: the same 82 trips, all law rules on. Scripts and outputs: `artifacts/ruling/a2`.
+
+## A. The compulsory bikeway: join, push, and a cap
+
+**What went wrong.** All ten lower-stress detours over 300 m avoid three streets, mostly Neftçilər. Its cycleway lies 11 to 20 m away, but the map joins the two at few places. In five trips the whole reason is 58 m and 68 m of street.
+
+**Drop the factor of 20.** Instead, wherever `useBikeway` holds:
+
+1. **Join.** Link a street node to the nearest cycleway node within 25 m, for riders going either way between them, if
+   - a mapped crossing lies within 20 m of the street node and 25 m of the cycleway node, or
+   - the cycleway is on the rider's right, so no lane is crossed.
+
+   Cost: 25 s, plus the distance at 1.4 m/s. Shortest: 125 m plus the distance. Words: "Get off and push across to the bikeway", or "... to the street".
+2. **Push.** A piece beside a bikeway costs its length at 1.4 m/s (walking, assumed), with no stress factor. Shortest: 3.6 times its length. First and last piece stay free. Its metres keep the street's level in the summary.
+3. **Cap.** Search again with the joins but without the price in 2. If the first way is over 1.25 times as long as today's route without `useBikeway`, take the second. If that is over too, take the route without the rule. The words below still apply to it.
+
+Why 1.25: in [Metro Vancouver](https://doi.org/10.3141/2190-01) at least 90% of trips were within 25% of the shortest distance. Bike trips were 360 m longer on average. That study had 50 bike trips and measured against the shortest way; using it here is my step.
+
+| Mode | Without the rule | As built: total, longest | Ruled: total, longest | Capped |
+|---|--:|--:|--:|--:|
+| Lower stress | 205.6 km | 215.0 km, x2.08 | 204.8 km, x1.17 | 1 trip |
+| Direct | 194.4 km | 204.8 km, x2.08 | 195.6 km, x1.22 | 2 |
+| Shortest | 191.9 km | 203.7 km, x2.06 | 193.0 km, x1.22 | 2 |
+
+All three modes do the same. Direct keeps its own limit of 1.1 times the shortest way, both measured after this rule.
+
+**Words**, for each stretch left beside a bikeway. Pieces under 50 m apart count as one stretch (untested).
+- Up to 150 m (my choice): "A bikeway runs beside this street. The law says to use it. Get off and push 126 m." Riding time uses walking speed.
+- Longer, bikeway on the right: "The bikeway is on your right, about 16 m away. The map shows no way onto it here. Push across where you can, and ride it for 470 m."
+- Longer, on the left: "The bikeway is on your left. Cross to it on foot at the next crossing. The map shows no way onto it here."
+
+Three or fewer such longer stretches are left in each mode. Never say "ride on along the street".
+
+## B. A bikeway whose direction the map does not state
+
+Only the panel is not enough, but a mark on all 200 would hide the network. The [map's own guide](https://wiki.openstreetmap.org/wiki/Bicycle) reads a lane on the left of a one-way street, with nothing more said, as running with the cars. So the score follows that reading, and three cases show more:
+
+| Case | Ways in the download | Do |
+|---|--:|---|
+| On the right, or on a two-way street | about 140 | Score as now. Panel only |
+| On the left of a one-way street | 44, 5.1 km | `atLeast`, "which way the bikeway runs" in `unknown`, and a route note: "The map does not say which way the bikeway on X runs. If its arrows point at you, do not ride it: get off and push." |
+| Used against the cars, by `oneway:bicycle=no` and a track | 16, 1.9 km | The same, and the note comes before the rider turns in: "Look for arrows before you ride against the cars." |
+| A touching piece of the same street marks that side as running the other way | Azadlıq | A range, as in rule 1: `low` with the lane, `level` without it. Dots on the map |
+
+**Correction to Amendment 1.** By that guide, the 103 m on Azadlıq more likely has a lane going with the cars. The first ride stays rejected: the lane changes from the right side to the left across three lanes, and the left off 28 May Street is banned from the saddle.
+
+**Not checked:** photos, kerbs and fences between street and bikeway, the built pack.
