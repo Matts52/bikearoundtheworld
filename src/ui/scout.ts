@@ -1,6 +1,6 @@
 // The scout map: look at the city by stress, choose two places, compare two ways, ride one.
 import type { Game } from '../app/game.ts'
-import type { SavedRoute } from '../app/save.ts'
+import { madeIn, mark, type SavedRoute } from '../app/save.ts'
 import type { Vec } from '../geo/coords.ts'
 import { fromGpx, toGpx } from '../route/gpx.ts'
 import type { Mode, Route } from '../route/router.ts'
@@ -40,7 +40,7 @@ export class Scout {
     const line = (l: Level) => { const c = h('canvas', { width: 92, height: 24 }), x = c.getContext('2d')!; x.strokeStyle = LINE[l].colour; x.lineWidth = LINE[l].width * 2; x.setLineDash(LINE[l].dash.map((d) => d * 2)); x.moveTo(0, 12); x.lineTo(92, 12); x.stroke(); return c }
     const hollow = h('canvas', { width: 92, height: 24 }), x = hollow.getContext('2d')!; x.strokeStyle = LINE[1].colour; x.lineWidth = 8.4; x.moveTo(0, 12); x.lineTo(92, 12); x.stroke(); x.strokeStyle = '#fff'; x.lineWidth = 2.6; x.stroke()
     const s2 = game.city.info.sources
-    this.el.append(this.canvas, this.side, h('div.legend.card', {}, h('b', {}, 'Traffic stress'), ...([1, 2, 3, 4] as Level[]).map((l) => h('div', {}, line(l), `${l} ${LEVELS[l].name}, ${LEVELS[l].who}`)), h('div', {}, hollow, 'Hollow line, or 2+: at least this. Some facts are missing'), h('div', {}, 'Arrows point uphill: \u203a 5%, \u203a\u203a 10%, \u203a\u203a\u203a 15% or more'), h('div.small', {}, `Estimated from public records downloaded ${s2.city.taken}. Many are years older: click a street to see its dates.`)), this.about, credit())
+    this.el.append(this.canvas, this.side, h('div.legend.card', {}, h('b', {}, 'Traffic stress'), ...([1, 2, 3, 4] as Level[]).map((l) => h('div', {}, line(l), `${l} ${LEVELS[l].name}, ${LEVELS[l].who}`)), h('div', {}, hollow, 'Hollow line, or 2+: at least this. Some facts are missing'), h('div', {}, 'Arrows point uphill: \u203a 5%, \u203a\u203a 10%, \u203a\u203a\u203a 15% or more'), h('div.small', {}, `Estimated from public records downloaded ${s2.city.taken}. Many are years older: click a street to see its dates.`)), this.about, credit(game))
     this.about.hidden = true
     this.bind()
   }
@@ -94,7 +94,7 @@ export class Scout {
     const g = this.game.city.graph, e = snap.edge, dirs = ([1, -1] as Dir[]).filter((d) => g.bikeMay(e, d)), one = dirs.map((d) => this.game.router.stressOf(e, d)), same = one.length === 2 && one[0].reason === one[1].reason
     const compass = (d: Dir) => ['east', 'north-east', 'north', 'north-west', 'west', 'south-west', 'south', 'south-east'][((Math.round((e.line.place(e.line.length / 2).heading + (d === 1 ? 0 : Math.PI)) / (Math.PI / 4)) % 8) + 8) % 8]
     const use = (label: string, f: () => void) => h('button', { onclick: () => { f(); this.about.hidden = true; this.picked = null; this.search(); this.render() } }, label)
-    const detail = h('div'), a = this.game.city.ground.height(...e.line.place(0).p), b = this.game.city.ground.height(...e.line.place(e.line.length).p), grade = Math.round((Math.abs(b - a) / Math.max(1, e.line.length)) * 100)
+    const detail = h('div'), a = this.game.city.ground.on(e.id, e.line.place(0).p), b = this.game.city.ground.on(e.id, e.line.place(e.line.length).p), grade = Math.round((Math.abs(b - a) / Math.max(1, e.line.length)) * 100)
     this.about.replaceChildren(h('h3', {}, e.src.name || (e.src.kind === 'path' ? 'Bike path' : 'Unnamed street')),
       ...one.slice(0, same ? 1 : 2).map((s, i) => h('div.row', { style: 'flex-wrap:nowrap' }, badge(s), h('div', {}, h('b', {}, `${levelName(s)}${same || dirs.length === 1 ? '' : `, going ${compass(dirs[i])}`}`), h('div.small', {}, s.reason)))),
       h('div.small', {}, `${grade < 1 ? 'Flat' : `${grade}% on average over this block`}${this.game.router.hasTracks(e) ? '. Streetcar tracks' : ''}`),
@@ -108,19 +108,19 @@ export class Scout {
     this.about.style.maxHeight = `${this.el.clientHeight - 60}px`; this.about.style.overflow = 'auto'; place()
   }
   private option(mode: Mode, r: Route) {
-    const u = this.game.settings.units
+    const u = this.game.units
     return h('button.option', { 'aria-pressed': this.mode === mode, onclick: () => { this.mode = mode; this.render() } }, h('b', {}, `${mode === 'calm' ? 'Lower stress' : 'Shortest'}${r.stops.length > 2 ? ', by your stops' : ''}`), this.figures(r, u), levels(r), h('span.small', {}, r.worst ? `Hardest part: ${r.worst.where}, ${levelName(r.worst).toLowerCase()}. ${r.worst.reason}.${r.atLeast ? ' Some facts on this route are missing, so parts may be busier than shown.' : ''}` : ''))
   }
   private figures(r: Route, u: string) { return h('div.facts', {}, ...([[metres(r.length, u), 'distance'], [minutes(r.seconds), this.game.settings.bike === 'electric' ? 'by e-bike' : 'riding'], [rise(r.climb, u), 'climb'], [`${Math.round(r.steepest * 100)}%`, 'steepest']]).map(([v, l]) => h('span.small', {}, h('b', { style: 'color:var(--ink)' }, v), l))) }
   private trade(a: Route, b: Route) {
-    const u = this.game.settings.units, more = a.length - b.length, up = b.climb - a.climb, hard = b.byLevel[3] + b.byLevel[4] - a.byLevel[3] - a.byLevel[4], parts: string[] = []
+    const u = this.game.units, more = a.length - b.length, up = b.climb - a.climb, hard = b.byLevel[3] + b.byLevel[4] - a.byLevel[3] - a.byLevel[4], parts: string[] = []
     if (Math.abs(more) > 15) parts.push(`${metres(Math.abs(more), u)} ${more > 0 ? 'longer' : 'shorter'}`)
     if (Math.abs(up) > 2) parts.push(`${rise(Math.abs(up), u)} ${up > 0 ? 'less' : 'more'} climbing`)
     if (Math.abs(hard) > 15) parts.push(`${metres(Math.abs(hard), u)} ${hard > 0 ? 'less' : 'more'} on busy streets`)
     return parts.length ? `The lower-stress way is ${parts.join(', ')}.` : 'Both ways come out much the same.'
   }
   render() {
-    const g = this.game, r = this.chosen, saved = g.store.data.routes, x = g.explored(), u = g.settings.units
+    const g = this.game, r = this.chosen, saved = g.store.data.routes.filter((s) => madeIn(s, g.id)), x = g.explored(), u = g.units
     const file = h('input', { type: 'file', accept: '.gpx', style: 'display:none', onchange: async (e: Event) => {
       const f = (e.target as HTMLInputElement).files?.[0]; if (!f) return
       try { const { route, missed } = fromGpx(g.city, g.router, await f.text()); this.imported = route; this.stops = []; this.found = {}; this.message = missed > 40 ? `Matched ${f.name}, except about ${metres(missed, u)} that could not be followed here.` : `Matched ${f.name} to these streets.`; this.fit(route) } catch (error) { this.message = (error as Error).message }
@@ -133,7 +133,7 @@ export class Scout {
       ...(this.imported ? [h('div.option', {}, h('b', {}, 'This ride'), this.figures(this.imported, u), levels(this.imported))] : []),
       this.found.calm ? this.option('calm', this.found.calm) : null, this.found.shortest ? this.option('shortest', this.found.shortest) : null,
       this.found.calm && this.found.shortest ? h('p.small', {}, this.trade(this.found.calm, this.found.shortest)) : null,
-      r ? h('div.row', {}, this.onChange ? h('button.main', { onclick: () => { if (!this.onChange!(r)) { this.message = 'No rideable way joins it from where you are.'; this.render() } } }, 'Follow this from here') : null, h(this.onChange ? 'button' : 'button.main', { onclick: () => this.onRide(r, name()) }, this.onChange ? 'Start again at A' : 'Ride this'), h('button', { onclick: () => { saved.push({ id: `${Date.now()}`, name: name(), mode: r.mode, stops: r.stops.map((p) => g.world(p)), made: new Date().toISOString() }); g.store.write(); this.message = g.store.problem || 'Saved.'; this.render() } }, 'Save'),
+      r ? h('div.row', {}, this.onChange ? h('button.main', { onclick: () => { if (!this.onChange!(r)) { this.message = 'No rideable way joins it from where you are.'; this.render() } } }, 'Follow this from here') : null, h(this.onChange ? 'button' : 'button.main', { onclick: () => this.onRide(r, name()) }, this.onChange ? 'Start again at A' : 'Ride this'), h('button', { onclick: () => { g.store.data.routes.push({ id: `${Date.now()}`, name: name(), mode: r.mode, stops: r.stops.map((p) => g.world(p)), made: new Date().toISOString(), ...mark(g.id) }); g.store.write(); this.message = g.store.problem || 'Saved.'; this.render() } }, 'Save'),
         h('button', { onclick: () => { const a = h('a', { href: URL.createObjectURL(new Blob([toGpx(g.city, r, name())], { type: 'application/gpx+xml' })), download: `${name().toLowerCase().replace(/[^a-z0-9]+/g, '-')}.gpx` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000) } }, 'Export GPX'), h('button.plain', { onclick: () => { this.stops = []; this.search(); this.render() } }, 'Clear')) : null,
       r && !this.imported ? h('p.small', {}, 'To change it, click a street and choose Go through here, or drag A, B or a stop.') : null,
       r?.watch.length ? h('div', {}, h('h3', {}, 'Watch for'), h('ul', { style: 'margin:.3rem 0 0;padding-left:1.1rem' }, ...r.watch.map((w) => h('li.small', {}, w.text)))) : null,
@@ -144,4 +144,4 @@ export class Scout {
   private load(s: SavedRoute) { this.mode = s.mode; this.stops = s.stops.map((p) => this.game.local(p)); this.search(); if (this.chosen) this.fit(this.chosen); this.render() }
   private fit(r: Route) { const xs = r.pts.map((p) => p[0]), ys = r.pts.map((p) => p[1]), w = Math.max(...xs) - Math.min(...xs), hh = Math.max(...ys) - Math.min(...ys); this.cam.k = Math.min(3, (this.el.clientWidth * 0.6) / Math.max(200, w), (this.el.clientHeight * 0.7) / Math.max(200, hh)); this.cam.x = (Math.max(...xs) + Math.min(...xs)) / 2 - (this.el.clientWidth * 0.12) / this.cam.k; this.cam.y = (Math.max(...ys) + Math.min(...ys)) / 2 }
 }
-export const credit = () => h('div.credit', {}, h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noreferrer' }, '© OpenStreetMap contributors'), '. City data: DataSF. Ground: USGS.')
+export const credit = (game: Game) => h('div.credit', {}, h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noreferrer' }, '© OpenStreetMap contributors'), `. City data: ${game.city.settings.records}. Ground: ${game.city.settings.ground}.`, ...(game.city.info.sources.ground.licence.startsWith('Open Government') ? [' ', h('a', { href: game.city.info.sources.ground.url, target: '_blank', rel: 'noreferrer' }, 'Contains information licensed under the Open Government Licence \u2013 Canada.')] : []))

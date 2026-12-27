@@ -15,6 +15,10 @@ Status: proposed, 2026-12-26. This is an engineering reading of the licences, no
 8. **The game is free and open source.** Code and docs are [MIT](../../LICENSE); third-party data keeps its own licence, so OpenStreetMap-derived pack files stay ODbL.
 9. **No non-commercial or no-derivatives data or art**, even though we do not sell: MIT lets others reuse the game commercially, and such terms would break that.
 
+10. **Saskatoon** (cycle 2). OpenStreetMap, as above. Ground, bridges, trees and building heights: Natural Resources Canada, under the [Open Government Licence - Canada 2.0](https://open.canada.ca/en/open-government-licence-canada), which asks for its own line of thanks; the game shows it. Heights use two flights of the same product, 2021 and, for towers it left out, 2019: one source, two dates.
+11. **The city's street record has no formal licence.** Its catalogue says it is "investigating options for formal open data licensing" and asks to "treat this as a broad license to use" the data; its [web page](https://www.saskatoon.ca/services-residents/connect-your-city/open-data) says free to use, re-use and redistribute; the item itself is marked CC-BY-SA. We use only the listed "Road Network - Divided", thank the city, repeat that it keeps its rights and gives no warranty, and use nothing its server holds but does not list. If the city settles on other terms, this must be looked at again.
+12. Signs on OpenStreetMap are **compared** with the city's in Saskatoon. Where they disagree the game says it is not known who must stop; neither fills in for the other.
+
 ## Consequences
 
 - Being free does not relax ODbL or Google's terms. Attribution and share-alike apply all the same.

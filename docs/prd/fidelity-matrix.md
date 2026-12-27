@@ -26,3 +26,19 @@ What the real street has and what the game shows. The counterpart of Quillody's 
 | Cyclists and people | Life, hazards | Volumes assumed | partial: cyclists; nobody on foot |
 | Road surface | Comfort, tracks | To be found | none |
 | Wind, fog, dusk | Feel, visibility | To be found | none |
+
+## Saskatoon
+
+Checked by the builder, not by an independent critic: [critique 2](../critiques/cycle-2.md). Rows not listed are as in San Francisco.
+
+| Feature | Source | Status |
+|---|---|---|
+| Ground and grade | NRCan lidar, 2021 | partial: 13 of 13 blocks within 1 point of the 2019 flight |
+| Bridges | NRCan lidar, 2021 | partial: four crossings at their surveyed height; everything below the roadway is invented |
+| Travel lanes and directions | OpenStreetMap | partial: lanes differ from the city's count on 7% of blocks |
+| Bikeways | OpenStreetMap | partial: signed on-road routes largely missing; the game says "on the map" |
+| Speed limits | City | partial: 8% differ from the map |
+| Traffic signals | City; timings assumed | partial: 66 of 67; button signals not simulated |
+| Stop and yield signs | City | partial: unverified for most stops; unknown where records are missing or disagree |
+| Buildings | OpenStreetMap, NRCan lidar | partial: 63% within 2 m of mapped heights; Nutrien Tower missing |
+| Trees | NRCan lidar, 2021 | partial: inferred from the height of crowns |

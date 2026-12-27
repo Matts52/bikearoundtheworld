@@ -22,7 +22,13 @@ Ordered. The `game-director` agent moves items into a cycle.
 18. Fidelity leftovers: Saturn at Temple, an all-way stop by its signs but not in the stop records; Church's transit lane from 16th to Market; the Market path held twice; two halves of Market overlapping near -122.4335, 37.7638
 19. The map legend covers part of the route at 1280 by 720; layout below 800 px wide, and a message when a download stalls
 20. Electron app and smart trainers (HW-1)
-21. A second city (CITY-3)
+21. Saskatoon: 19th at Avenue B, a signal or stop signs? And critics who did not build it, and someone who knows the streets. Dated photos of the stop signs, which only 26 places could check
+22. Saskatoon: signed on-road bike routes that the map lacks (64 blocks in the city's guide), by asking the city to list its guide or by mapping them
+23. Saskatoon: use the city's traffic counts, so quiet residential streets need not score "busy"
+24. Dirt and rough trails on the riverbank count as calm paths, though some climb 20% and more: tell surface and steepness
+25. Button signals and flashing crossings that work; Nutrien Tower, missing from both surveys; street-name signs as they look in Saskatoon
+26. The electric bike helps up to 40 km/h when pushed; Canada's limit is 32 km/h
+27. Winter
 
 ## Answered by the user, 2026-12-26
 

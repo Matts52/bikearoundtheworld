@@ -1,6 +1,7 @@
 // Rides a line by itself, stopping for lights, signs and traffic. For the title screen, demos and tests.
 import type { Vec } from '../geo/coords.ts'
 import { angleDiff, clamp, Line } from '../geo/polyline.ts'
+import { apart } from '../world/ground.ts'
 import type { Approach, Junction, LaneGraph } from '../world/graph.ts'
 import type { Bike, Input } from './bike.ts'
 import { light } from './signals.ts'
@@ -18,12 +19,13 @@ export class Pilot {
   /** Every stop line on the way, known from the start, so one just past a corner is no surprise. */
   private lines: { at: number; ap: Approach; j: Junction; waited: number }[] = []
   private graph: LaneGraph
-  constructor(graph: LaneGraph, pts: Vec[]) {
+  /** `level`: is this street on the level the line runs on there? Tells a bridge from the path below it. */
+  constructor(graph: LaneGraph, pts: Vec[], level: (edge: number, p: Vec, i: number) => boolean = () => true) {
     this.graph = graph
     this.line = new Line(pts)
     const seen = new Map<Approach, number>()
     for (let s = 0; s < this.line.length; s += 1.5) {
-      const q = this.line.place(s), on = graph.locate(q.p, q.heading, (e) => !e.inner)
+      const q = this.line.place(s), on = graph.locate(q.p, q.heading, (e) => !e.inner && level(e.id, q.p, s))
       if (!on || on.d > on.edge.section.left) continue
       const cos = Math.cos(angleDiff(on.heading, q.heading)), dir = cos > 0 ? 1 : -1, ap = graph.approachOf(on.edge.id, dir), j = ap && graph.junctions[ap.junction]
       const left = dir === 1 ? on.edge.line.length - on.edge.trimB - on.s : on.s - on.edge.trimA
@@ -49,15 +51,18 @@ export class Pilot {
       if (x.ap.control === 'signal') { const l = light(x.j, x.ap.group, traffic.time).light; if (l === 'red' || (l === 'yellow' && to > (b.v * b.v) / 5)) stop = Math.min(stop, to) }
       if (x.ap.control === 'stop' && x.waited < 1) { stop = Math.min(stop, to + 0.3); if (b.v < 0.6 && to < 2.5) x.waited += dt }
     }
+    // Ready to give way: slow enough to stop when someone comes.
+    for (const x of this.lines) { const to = x.at - this.s; if (x.ap.control === 'yield' && to > -1.5 && to < 40) top = Math.min(top, Math.sqrt(2.6 ** 2 + 2 * 1.5 * Math.max(0, to))) }
     const held = stop < 1.5
-    for (const v of traffic.vehicles) for (let d = 1.5; d < 14; d += 1.5) {
+    const around = traffic.vehicles.filter((v) => !apart(v.z, b.z))
+    for (const v of around) for (let d = 1.5; d < 14; d += 1.5) {
       const q = this.line.place(Math.min(this.line.length, this.s + d), this.dodge).p, t = d / Math.max(2, b.v), cos = Math.cos(v.heading), sin = Math.sin(v.heading), x = q[0] - v.p[0] - cos * v.v * t, y = q[1] - v.p[1] - sin * v.v * t
       if (Math.abs(x * cos + y * sin) < v.len / 2 + 0.8 && Math.abs(-x * sin + y * cos) < v.width / 2 + 0.6) { stop = Math.min(stop, d - 2.5); break }
     }
     // Two people each waiting for the other: after a while, go round.
     this.still = b.v < 0.2 && !held && stop < 2.5 ? this.still + dt : 0
     if (this.still > 7) {
-      const free = (side: number) => Math.min(...traffic.vehicles.filter((v) => Math.hypot(v.p[0] - b.p[0], v.p[1] - b.p[1]) < 16).map((v) => { let gap = 9; for (let d = 1; d < 8; d += 1) { const q = this.line.place(Math.min(this.line.length, this.s + d), side * Math.min(1, d / 2)).p, x = Math.abs((q[0] - v.p[0]) * Math.cos(v.heading) + (q[1] - v.p[1]) * Math.sin(v.heading)) - v.len / 2, y = Math.abs(-(q[0] - v.p[0]) * Math.sin(v.heading) + (q[1] - v.p[1]) * Math.cos(v.heading)) - v.width / 2; gap = Math.min(gap, Math.max(x, y)) } return gap }), 9)
+      const free = (side: number) => Math.min(...around.filter((v) => Math.hypot(v.p[0] - b.p[0], v.p[1] - b.p[1]) < 16).map((v) => { let gap = 9; for (let d = 1; d < 8; d += 1) { const q = this.line.place(Math.min(this.line.length, this.s + d), side * Math.min(1, d / 2)).p, x = Math.abs((q[0] - v.p[0]) * Math.cos(v.heading) + (q[1] - v.p[1]) * Math.sin(v.heading)) - v.len / 2, y = Math.abs(-(q[0] - v.p[0]) * Math.sin(v.heading) + (q[1] - v.p[1]) * Math.cos(v.heading)) - v.width / 2; gap = Math.min(gap, Math.max(x, y)) } return gap }), 9)
       const way = [1.2, -1.2, 2, -2, 3, -3, 4, -4].find((side) => free(side) > 0.65 && [2, 4, 6, 8].every((d) => this.paved(this.line.place(Math.min(this.line.length, this.s + d), side).p)))
       if (way !== undefined) { this.dodge = way; this.until = this.s + 9 }
       this.still = 0
@@ -65,7 +70,7 @@ export class Pilot {
     // Keep a gap behind anyone ahead going the same way.
     if (this.dodge) top = Math.min(top, 1.8)
     const here = this.line.place(this.s).heading
-    for (const v of traffic.vehicles) {
+    for (const v of around) {
       const dx = v.p[0] - b.p[0], dy = v.p[1] - b.p[1], fore = dx * Math.cos(here) + dy * Math.sin(here), side = Math.abs(-dx * Math.sin(here) + dy * Math.cos(here)), gap = fore - v.len / 2 - 0.9
       if (fore > 0.5 && gap < 14 && side < v.width / 2 + 0.6 && Math.cos(angleDiff(v.heading, here)) > 0.5) top = Math.min(top, Math.max(0, v.v + (gap - 1 - v.v * 0.6) * 0.7))
     }

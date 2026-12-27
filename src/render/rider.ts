@@ -24,7 +24,7 @@ export class Rider {
     this.group.add(this.body)
   }
   update(b: Bike, ground: Ground, dt: number, calm: boolean, firstPerson: boolean) {
-    const z = ground.height(b.p[0], b.p[1])
+    const z = ground.height(b.p[0], b.p[1], b.z)
     this.group.position.set(b.p[0], z, -b.p[1])
     this.group.rotation.set(-b.lean * (calm ? 0.4 : 1), b.heading, Math.atan(b.grade), 'YZX')
     this.roll -= (b.v / 0.34) * dt

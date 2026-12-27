@@ -4,6 +4,7 @@ import type { Vec } from '../geo/coords.ts'
 import { angleDiff, clamp, dist, Line } from '../geo/polyline.ts'
 import { type Rng, rng } from '../geo/random.ts'
 import type { Approach, Dir, Edge, LaneGraph } from '../world/graph.ts'
+import { apart, type Ground } from '../world/ground.ts'
 import { light } from './signals.ts'
 
 export type Kind = 'car' | 'van' | 'bus' | 'bike'
@@ -20,8 +21,10 @@ export interface Vehicle {
   /** Seconds stopped because of someone on a bike, not a light or a queue. */
   held: number; byRider: boolean
   p: Vec; heading: number; was: Vec; wasHeading: number; braking: boolean; blink: -1 | 0 | 1; passing: boolean
+  /** Height, in a city with bridges: someone below one is not in the way of someone on it. */
+  z?: number
 }
-export interface Rider { p: Vec; heading: number; v: number }
+export interface Rider { p: Vec; heading: number; v: number; z?: number }
 
 const SIZE: Record<Kind, [number, number]> = { car: [4.6, 1.8], van: [5.5, 2], bus: [12, 2.55], bike: [1.8, 0.6] }
 const BUSY: Record<string, number> = { trunk: 7, primary: 6, secondary: 5, tertiary: 3, residential: 1, unclassified: 1, living_street: 0.2, service: 0.05 }
@@ -51,7 +54,8 @@ export class Traffic {
   cars: number
   bikes: number
 
-  constructor(graph: LaneGraph, seed: number, cars: number, bikes: number) { this.graph = graph; this.chance = rng(seed); this.cars = cars; this.bikes = bikes }
+  private ground: Ground | null
+  constructor(graph: LaneGraph, seed: number, cars: number, bikes: number, ground?: Ground) { this.ground = ground?.decks.size ? ground : null; this.graph = graph; this.chance = rng(seed); this.cars = cars; this.bikes = bikes }
 
   // ---------- Paths
   private side(run: Run, bike: boolean, lane: number): number {
@@ -76,7 +80,7 @@ export class Traffic {
       if (dir === -1) pts.reverse()
       const line = new Line(pts), approach = this.graph.approachOf(edge.id, dir), j = approach && this.graph.junctions[approach.junction]
       const back = j && j.approaches.length > 2 ? (j.marked ? 4.6 : 1.6) : 0
-      leg = { key, line, run, stopAt: Math.max(0.2, line.length - back), limit: ((edge.speed?.mph ?? 25) * 0.447) * (edge.src.cls === 'service' ? 0.5 : 1), approach, to: null }
+      leg = { key, line, run, stopAt: Math.max(0.2, line.length - back), limit: ((edge.speed?.mph ?? this.graph.rules.speed) * 0.447) * (edge.src.cls === 'service' ? 0.5 : 1), approach, to: null }
       this.legs.set(key, leg)
     }
     return leg
@@ -168,7 +172,7 @@ export class Traffic {
     if ((this.byLeg.get(leg.key) ?? []).some((o) => Math.abs(o.s - s) < (o.len + len) / 2 + 7)) return
     const v: Vehicle = {
       id: ++this.ids, kind, len, width, tint: this.chance(), bold: 0.85 + this.chance() * 0.25, leg, next: null, s, v: leg.limit * (bike ? 0.4 : 0.7), lat: 0, latGoal: 0,
-      waited: 0, arrived: 0, cleared: false, stuck: 0, creep: -1, held: 0, byRider: false, p: at.p, heading: at.heading, was: at.p, wasHeading: at.heading, braking: false, blink: 0, passing: false,
+      waited: 0, arrived: 0, cleared: false, stuck: 0, creep: -1, held: 0, byRider: false, p: at.p, heading: at.heading, was: at.p, wasHeading: at.heading, braking: false, blink: 0, passing: false, ...(this.ground ? { z: this.ground.on(pick.run.edge.id, at.p) } : {}),
     }
     this.plan(v)
     this.vehicles.push(v)
@@ -206,7 +210,7 @@ export class Traffic {
     if (this.vehicles.length - wheels < this.cars) this.spawn(rider, false, NEAR, ahead)
     if (wheels < this.bikes) this.spawn(rider, true, NEAR, ahead)
 
-    const riders: (Rider & { self?: Vehicle })[] = [rider, ...this.vehicles.filter((v) => v.kind === 'bike').map((v) => ({ p: v.p, heading: v.heading, v: v.v, self: v }))]
+    const riders: (Rider & { self?: Vehicle })[] = [rider, ...this.vehicles.filter((v) => v.kind === 'bike').map((v) => ({ p: v.p, heading: v.heading, v: v.v, z: v.z, self: v }))]
     for (const v of this.vehicles) v.was = v.p, v.wasHeading = v.heading
     const accel = this.vehicles.map((v) => this.decide(v, riders, rider))
     this.vehicles.forEach((v, i) => this.move(v, accel[i], dt))
@@ -314,7 +318,7 @@ export class Traffic {
     }
     return true
   }
-  private rank(a: Approach) { return a.control === 'stop' ? 0 : BUSY[this.graph.edges[a.edge].src.cls] >= 3 ? 2 : 1 }
+  private rank(a: Approach) { return a.control === 'stop' || a.control === 'yield' ? 0 : BUSY[this.graph.edges[a.edge].src.cls] >= 3 ? 2 : 1 }
 
   /** Never drive into someone on a bike: follow them, wait for them to cross, or pass with room. */
   private riderRule(v: Vehicle, riders: (Rider & { self?: Vehicle })[], top: number): number {
@@ -322,7 +326,7 @@ export class Traffic {
     const reach = Math.max(12, v.v * 3.2)
     if (v.held > 14) v.creep = this.time + 7
     for (const r of riders) {
-      if (r.self === v) continue
+      if (r.self === v || apart(r.z, v.z)) continue
       const dx = r.p[0] - v.p[0], dy = r.p[1] - v.p[1]
       if (dx * dx + dy * dy > 45 * 45) continue
       const cos = Math.cos(v.heading), sin = Math.sin(v.heading), fore = dx * cos + dy * sin
@@ -402,6 +406,7 @@ export class Traffic {
   private oncomingClear(v: Vehicle, riders: Rider[]) {
     const { edge, dir } = v.leg.run!, mine = v.s + (dir === 1 ? edge.trimA : edge.trimB)
     for (const r of riders) { // someone on a bike coming the other way has the same right to the lane
+      if (apart(r.z, v.z)) continue
       const dx = r.p[0] - v.p[0], dy = r.p[1] - v.p[1], fore = dx * Math.cos(v.heading) + dy * Math.sin(v.heading), side = Math.abs(-dx * Math.sin(v.heading) + dy * Math.cos(v.heading))
       if (fore > -4 && fore < 75 && side < 7 && Math.cos(angleDiff(r.heading, v.heading)) < -0.5) return false
     }
@@ -438,6 +443,7 @@ export class Traffic {
     if (v.kind === 'bike') v.latGoal = v.leg.key[0] === 'c' ? -0.35 : 0
     const q = v.leg.line.place(v.s, v.lat)
     v.p = q.p
+    if (this.ground) v.z = this.ground.height(q.p[0], q.p[1], v.z)
     // Turn smoothly over corners in the path.
     v.heading = angleDiff(v.heading + clamp(angleDiff(q.heading, v.heading), -2.5 * dt, 2.5 * dt), 0)
   }

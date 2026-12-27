@@ -31,7 +31,7 @@ export class HudView {
   }
   private once(slot: string, value: string, set: () => void) { if (this.was[slot] !== value) { this.was[slot] = value; set() } }
   update(now: number) {
-    const { hud: d, settings: s } = this.game, u = s.units
+    const { hud: d, settings: s, units: u } = this.game
     this.once('speed', `${pace(Math.abs(d.speed), u)}${u}`, () => { this.speed.textContent = String(pace(Math.abs(d.speed), u)); this.unit.textContent = u })
     const g = Math.round(d.grade * 100)
     this.once('grade', String(g), () => { this.grade.textContent = g === 0 ? 'flat' : `${Math.abs(g)}% ${g > 0 ? 'up' : 'down'}`; const r = Math.max(-7, Math.min(7, g * 0.45)); this.slope.firstElementChild!.setAttribute('d', `M2 ${8 + r} 22 ${8 - r}`) })
@@ -43,8 +43,8 @@ export class HudView {
       this.turn.hidden = !next
       if (next) this.turn.replaceChildren(icon(TURNS[next.turn] ?? TURNS.on) as unknown as Node, h('div', {}, next.metres < 0 ? null : h('div.far', {}, metres(next.metres, u)), h('div', {}, next.text), d.left && !d.offRoute ? h('div.small', {}, `${metres(d.left.metres, u)}, about ${minutes(d.left.seconds)} to go`) : null))
     })
-    const sign = d.signal ? d.signal.light : d.stopSign !== null ? 'stop' : ''
-    this.once('signal', sign, () => { this.signal.hidden = !sign; this.signal.className = `signal card ${sign === 'stop' ? 'red' : sign}`; if (sign) this.signal.replaceChildren(h('i'), { red: 'Red light', yellow: 'Yellow light', green: 'Green light', stop: 'Stop sign' }[sign] ?? '') })
+    const sign = d.signal ? d.signal.light : d.stopSign !== null ? 'stop' : d.giveWay ?? ''
+    this.once('signal', sign, () => { this.signal.hidden = !sign; this.signal.className = `signal card ${sign === 'stop' ? 'red' : sign === 'yield' || sign === 'unsure' ? 'yellow' : sign}`; if (sign) this.signal.replaceChildren(h('i'), { red: 'Red light', yellow: 'Yellow light', green: 'Green light', stop: 'Stop sign', yield: 'Yield sign', unsure: 'Not known who must stop' }[sign] ?? '') })
     const back = d.behind === null ? '' : `Car behind, ${metres(Math.round(d.behind / 3) * 3, u)}`
     this.once('behind', back, () => { this.behind.hidden = !back; this.behind.textContent = back })
     this.once('waiting', String(d.waiting), () => { this.waiting.hidden = !d.waiting; this.waiting.textContent = 'Ready when you are. Pedal to go on.' })

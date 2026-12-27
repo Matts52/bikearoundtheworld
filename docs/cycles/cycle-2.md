@@ -1,0 +1,44 @@
+# Cycle 2: Saskatoon, over the river
+
+Goal: [FRQ-1](../frq/frq-1-saskatoon.md). Choose a city when starting, and in Saskatoon plan and ride a route from downtown over the river to Broadway.
+
+## Items
+
+| ID | P | Item | Accepted when |
+|---|---|---|---|
+| S-1 | 0 | Both cities from the same commands | `data:get` and `data:build` make either; the San Francisco pack is byte for byte what it was |
+| S-2 | 0 | Bridges | A route across the river is planned and ridden end to end, in traffic; someone below a bridge stays below |
+| S-3 | 0 | Nothing saved is lost | Routes, pins, rides and found places from before open under San Francisco |
+| S-4 | 0 | Honest about missing records | A missing sign record is shown as unknown; 50 km/h default with a source; km/h from the start |
+| S-5 | 0 | `fidelity-check` on Saskatoon | Error rates written down |
+| S-6 | 1 | City choice on the title screen | Remembered; a city that will not open offers San Francisco |
+
+## Design
+
+- **Cities:** `pipeline/<city>.ts` turns a city's own records into one common form; `build.ts` knows no city. What the running game needs to know is in `src/world/cities.ts`.
+- **Bridges:** the pack holds heights along each bridge, fitted to the lidar surface. Height then depends on where you already are, so bike, cars, pilot, route line and labels carry their own. Freeway decks are drawn, but nobody can get onto one.
+- **Saves** stay version 1. Things made outside San Francisco carry a city; no mark means San Francisco.
+- **Disagreeing sign records** count as unknown, not as the friendlier of the two.
+
+**Assumed, not answered by the player:** the area suggested in FRQ-1, and summer.
+
+## Not this cycle
+
+People on foot, winter, button signals that work, wider menus (FRQ-6).
+
+## Result
+
+| Item | Result | Evidence |
+|---|---|---|
+| S-1 | Met | San Francisco pack `3813cb75085b` compared with a copy made before the change: identical. Saskatoon built twice: `760b8e6f53fc` both times |
+| S-2 | Met | Tests: the riverbank and Broadway Bridge on the ordinary bike, and the Traffic Bridge roadway on the electric one. In Chrome the pilot arrived after 1.3 km |
+| S-3 | Met | Test with a version 1 save, and once in Chrome: San Francisco, Saskatoon and back |
+| S-4 | Met | Tests |
+| S-5 | Met; the builder ran it | [Critique 2](../critiques/cycle-2.md) |
+| S-6 | Met | Chrome, by a script. The offer to go back when a city will not open was not tried |
+
+Measured on: Apple silicon, 10 cores, macOS 27, Chrome without a window, WebGPU, 1920 by 1080. Over the 260 s river ride: 16.7 ms median, 16.8 ms at the 99th percentile and worst; ready in 1.8 s. These are not a player's frame times.
+
+**Not tested:** WebGL 2 in Saskatoon, other browsers, a person riding it, any street in person, memory over 30 minutes.
+
+**Surprises:** the survey that leaves out bridges keeps some overpasses as ground, and the 2021 flight has no tall buildings at all. Both looked plausible in the numbers; comparing with other records found the towers, and random rides found the overpass.

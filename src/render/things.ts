@@ -42,7 +42,7 @@ export function stillThings(city: City, solid: Solid, anisotropy: number): { gro
   })
   // Street trees are the city's records. Park trees are SCATTERED: no source here maps them one by one.
   const trees: [number, number, number, number][] = city.data.trees.slice(), chance = rng(5)
-  for (const a of city.streets.areas) {
+  if (!city.settings.allTrees) for (const a of city.streets.areas) {
     if (a.kind !== 'park' && a.kind !== 'wood') continue
     const xs = a.ring.map((p) => p[0]), ys = a.ring.map((p) => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0
     if (Math.abs(area(a.ring)) < 900) continue
@@ -59,13 +59,14 @@ export function stillThings(city: City, solid: Solid, anisotropy: number): { gro
     return { p: [t[0], t[1]] as Vec, m: pose(t[0], ground.height(t[0], t[1]), t[1], r() * 6.28, 0, 0, size).clone(), c }
   }), 130))
   // Posts beside separated bikeways, stop signs, street names, kerbs.
-  const post = merge([rod([0, 0, 0], [0, 0.95, 0], 0.045, '#f3f1ea'), rod([0, 0.62, 0], [0, 0.72, 0], 0.048, '#c9ccd0')]), posts: { p: Vec; m: THREE.Matrix4 }[] = [], poles: typeof posts = [], signs: typeof posts = []
+  const at = (e: { id: number }, p: Vec) => ground.on(e.id, p) // on a bridge, its height
+  const post = merge([rod([0, 0, 0], [0, 0.95, 0], 0.045, '#f3f1ea'), rod([0, 0.62, 0], [0, 0.72, 0], 0.048, '#c9ccd0')]), posts: { p: Vec; m: THREE.Matrix4 }[] = [], poles: typeof posts = [], signs: typeof posts = [], yields: typeof posts = []
   for (const e of graph.edges) {
     if (e.inner) continue
-    for (const s of e.section.strips) if (s.guard === 'posts') for (let way = (e.section.strips.find((b) => b.kind === 'bike' && (Math.abs(b.to - s.from) < 0.05 || Math.abs(b.from - s.to) < 0.05))?.dir || 1) as Dir, d = e.trimA + graph.mixing(e, -1, way); d < e.line.length - e.trimB - graph.mixing(e, 1, way); d += 4) { const q = e.line.place(d, (s.from + s.to) / 2); posts.push({ p: q.p, m: pose(q.p[0], ground.height(...q.p), q.p[1], 0).clone() }) }
-    for (const dir of [1, -1] as Dir[]) if (graph.approachOf(e.id, dir)?.control === 'stop') {
-      const q = e.line.place(dir === 1 ? e.line.length - e.trimB - 3 : e.trimA + 3, dir === 1 ? -e.section.right - 0.7 : e.section.left + 0.7), h = q.heading + (dir === 1 ? 0 : Math.PI), m = pose(q.p[0], ground.height(...q.p), q.p[1], h).clone()
-      poles.push({ p: q.p, m }); signs.push({ p: q.p, m })
+    for (const s of e.section.strips) if (s.guard === 'posts') for (let way = (e.section.strips.find((b) => b.kind === 'bike' && (Math.abs(b.to - s.from) < 0.05 || Math.abs(b.from - s.to) < 0.05))?.dir || 1) as Dir, d = e.trimA + graph.mixing(e, -1, way); d < e.line.length - e.trimB - graph.mixing(e, 1, way); d += 4) { const q = e.line.place(d, (s.from + s.to) / 2); posts.push({ p: q.p, m: pose(q.p[0], at(e, q.p), q.p[1], 0).clone() }) }
+    for (const dir of [1, -1] as Dir[]) if (['stop', 'yield'].includes(graph.approachOf(e.id, dir)?.control ?? '')) {
+      const q = e.line.place(dir === 1 ? e.line.length - e.trimB - 3 : e.trimA + 3, dir === 1 ? -e.section.right - 0.7 : e.section.left + 0.7), h = q.heading + (dir === 1 ? 0 : Math.PI), m = pose(q.p[0], at(e, q.p), q.p[1], h).clone()
+      poles.push({ p: q.p, m }); (graph.approachOf(e.id, dir)!.control === 'stop' ? signs : yields).push({ p: q.p, m })
     }
   }
   scatter(near, post, paint, posts, 110, false)
@@ -75,12 +76,16 @@ export function stillThings(city: City, solid: Solid, anisotropy: number): { gro
   const plate = new THREE.CircleGeometry(0.4, 8, Math.PI / 8).rotateY(-Math.PI / 2).translate(-0.05, 2.5, 0), faceMap = new THREE.CanvasTexture(face); faceMap.colorSpace = THREE.SRGBColorSpace
   scatter(near, plate, new THREE.MeshLambertNodeMaterial({ map: faceMap }), signs, 220, false)
   scatter(near, new THREE.CircleGeometry(0.4, 8, Math.PI / 8).rotateY(Math.PI / 2).translate(-0.04, 2.5, 0), new THREE.MeshLambertNodeMaterial({ color: '#8f9396' }), signs, 220, false)
+  if (yields.length) { // white with a red edge, point down
+    const down = (r: number, x: number) => new THREE.CircleGeometry(r, 3, -Math.PI / 2).rotateY(-Math.PI / 2).translate(x, 2.45, 0), flat = (color: string) => new THREE.MeshLambertNodeMaterial({ color, side: THREE.DoubleSide })
+    scatter(near, down(0.5, -0.04), flat('#c0271d'), yields, 220, false); scatter(near, down(0.3, -0.055), flat('#ffffff'), yields, 220, false)
+  }
   mid.add(names(city, anisotropy)); mid.add(kerbs(city))
   return { group, cull: (p) => { for (const [g, reach] of [[near, 260], [mid, 620]] as const) for (const m of g.children) if (m.userData.at) m.visible = dist(m.userData.at, p) < reach + m.userData.r } }
 }
 const near2 = (p: Vec, a: Vec, b: Vec) => { const ex = b[0] - a[0], ey = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * ex + (p[1] - a[1]) * ey) / (ex * ex + ey * ey || 1))); return Math.hypot(p[0] - a[0] - ex * t, p[1] - a[1] - ey * t) }
 
-/** White street-name blades at junctions, as in San Francisco. */
+/** White street-name blades at junctions, as in San Francisco. Other cities have others; theirs are not drawn yet. */
 function names(city: City, anisotropy: number): THREE.Object3D {
   const g = city.graph, all = [...new Set(g.edges.map((e) => e.src.name).filter(Boolean))].sort(), cols = 8, rows = 64, W = 2048, H = 2048, c = document.createElement('canvas')
   c.width = W; c.height = H
@@ -91,7 +96,7 @@ function names(city: City, anisotropy: number): THREE.Object3D {
   for (const j of g.junctions) {
     const street = j.approaches.filter((a) => g.edges[a.edge].src.kind === 'street' && g.edges[a.edge].src.name)
     if (new Set(street.map((a) => g.edges[a.edge].src.name)).size < 2) continue
-    const a0 = street[0], e = g.edges[a0.edge], q = e.line.place(a0.dir === 1 ? e.line.length - e.trimB : e.trimA, a0.dir === 1 ? -e.section.right - 0.9 : e.section.left + 0.9), z = city.ground.height(...q.p), done = new Set<string>()
+    const a0 = street[0], e = g.edges[a0.edge], q = e.line.place(a0.dir === 1 ? e.line.length - e.trimB : e.trimA, a0.dir === 1 ? -e.section.right - 0.9 : e.section.left + 0.9), z = city.ground.on(e.id, q.p), done = new Set<string>()
     poles.push(rod([q.p[0], z, -q.p[1]], [q.p[0], z + 3.7, -q.p[1]], 0.04, '#8f9396', 5))
     for (const a of street) {
       const name = g.edges[a.edge].src.name, i = all.indexOf(name)
@@ -118,7 +123,7 @@ function kerbs(city: City): THREE.Object3D {
     chunks.set(key, c)
     for (const side of [e.section.left, -e.section.right]) {
       const s0 = e.trimA + 1, s1 = e.line.length - e.trimB - 1, rows = [[0, -0.02], [0, 0.13], [0.16, 0.13], [0.7, 0.01]].map(([o, h]) => ({ pts: e.line.offset(kerbSide(side, o), s0, s1, 5), h })), start = c.pos.length / 3, n = rows[0].pts.length
-      rows.forEach(({ pts, h }, r) => pts.forEach((p) => { c.pos.push(p[0], city.ground.height(p[0], p[1]) + h, -p[1]); c.nor.push(0, r === 0 ? 0.35 : 1, 0) }))
+      rows.forEach(({ pts, h }, r) => pts.forEach((p) => { c.pos.push(p[0], city.ground.on(e.id, p) + h, -p[1]); c.nor.push(0, r === 0 ? 0.35 : 1, 0) }))
       for (let r = 0; r < 3; r++) for (let i = 0; i < n - 1; i++) { const a = start + r * n + i, b = a + 1, d = a + n, f = d + 1; c.ids.push(...(side > 0 ? [a, b, f, a, f, d] : [a, f, b, a, d, f])) }
     }
   }
@@ -143,7 +148,7 @@ export class Signals {
       const e = g.edges[a.edge]
       if (!g.carMay(e, a.dir) && !g.bikeMay(e, a.dir)) continue
       for (const side of e.src.kind === 'path' ? [1] : [1, -1]) {
-        const q = e.line.place(a.dir === 1 ? e.line.length - e.trimB + 0.2 : e.trimA - 0.2, a.dir * -side * (e.section.left + 0.7)), z = city.ground.height(...q.p)
+        const q = e.line.place(a.dir === 1 ? e.line.length - e.trimB + 0.2 : e.trimA - 0.2, a.dir * -side * (e.section.left + 0.7)), z = city.ground.on(e.id, q.p)
         poles.push({ p: q.p, m: pose(q.p[0], z, q.p[1], a.heading).clone() })
         this.heads.push({ junction: j.id, group: a.group, first: bulbs.length, shown: '' })
         for (let k = 0; k < 3; k++) { const back = 0.17; bulbs.push(pose(q.p[0] - Math.cos(a.heading) * back, z + 3.75 - k * 0.3, q.p[1] - Math.sin(a.heading) * back, a.heading).clone()) }
@@ -197,7 +202,7 @@ export class Movers {
       set.mesh.count++
       const x = v.was[0] + (v.p[0] - v.was[0]) * alpha, y = v.was[1] + (v.p[1] - v.was[1]) * alpha
       let dh = v.heading - v.wasHeading; if (dh > Math.PI) dh -= 2 * Math.PI; if (dh < -Math.PI) dh += 2 * Math.PI
-      const h = v.wasHeading + dh * alpha, z = g.height(x, y), pitch = Math.atan(g.grade(x, y, h, Math.max(2, v.len * 0.6)))
+      const h = v.wasHeading + dh * alpha, z = g.height(x, y, v.z), pitch = Math.atan(g.grade(x, y, h, Math.max(2, v.len * 0.6), v.z))
       set.mesh.setMatrixAt(i, pose(x, z, y, h, pitch)); set.rest?.setMatrixAt(i, M)
       set.mesh.setColorAt(i, v.kind === 'bike' || v.kind === 'bus' ? C.set('#ffffff') : colour(v.tint * 7.3 % 1))
       if (v.kind === 'bike') continue

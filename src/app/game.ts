@@ -11,17 +11,19 @@ import { Pilot } from '../sim/pilot.ts'
 import { type Light, light } from '../sim/signals.ts'
 import { Traffic } from '../sim/traffic.ts'
 import { type City, openCity } from '../world/city.ts'
+import { cityOf } from '../world/cities.ts'
 import type { Dir, Edge, OnStreet } from '../world/graph.ts'
+import { apart } from '../world/ground.ts'
 import { outOfBox, Solid } from '../world/solid.ts'
 import { Controls } from './input.ts'
-import { type Action, type Ride, Store } from './save.ts'
+import { type Action, foundAs, madeIn, mark, type Ride, Store } from './save.ts'
 
 const STEP = 1 / 60
 const CROWD = { none: [0, 0], light: [35, 8], normal: [80, 14], heavy: [140, 22] } as const
 export type State = 'loading' | 'title' | 'riding' | 'paused' | 'arrived'
 export interface Hud {
   speed: number; grade: number; legs: number; watts: number; street: string; stress: Stress | null; next: { text: string; turn: string; metres: number } | null
-  left: { metres: number; seconds: number } | null; signal: { light: Light; metres: number } | null; stopSign: number | null; behind: number | null; offRoute: boolean; surface: 'road' | 'off'; waiting: boolean
+  left: { metres: number; seconds: number } | null; signal: { light: Light; metres: number } | null; stopSign: number | null; /** A yield sign, or no record of who must stop. */ giveWay: 'yield' | 'unsure' | null; behind: number | null; offRoute: boolean; surface: 'road' | 'off'; waiting: boolean
 }
 export interface Note { id: number; text: string; kind: 'info' | 'teach' | 'found' | 'watch' }
 interface Moment { bike: Bike; traffic: ReturnType<Traffic['save']>; ride: Pick<Ride, 'metres' | 'climb' | 'seconds' | 'byLevel' | 'unknown'> | null; path: number; line: number; route: Route | null }
@@ -43,7 +45,7 @@ export class Game {
   route: Route | null = null
   /** The route as chosen, before any new line drawn on the way. */
   planned: Route | null = null
-  hud: Hud = { speed: 0, grade: 0, legs: 1, watts: 0, street: '', stress: null, next: null, left: null, signal: null, stopSign: null, behind: null, offRoute: false, surface: 'road', waiting: false }
+  hud: Hud = { speed: 0, grade: 0, legs: 1, watts: 0, street: '', stress: null, next: null, left: null, signal: null, stopSign: null, giveWay: null, behind: null, offRoute: false, surface: 'road', waiting: false }
   notes: Note[] = []
   ride: Ride | null = null
   on: OnStreet | null = null
@@ -75,8 +77,8 @@ export class Game {
 
   constructor(city: City, store: Store, seed = 1) {
     this.city = city; this.store = store; this.seed = seed; this.geo = projection(city.info.origin)
-    this.places = city.streets.places.filter((p) => p.kind !== 'stop'); this.router = new Router(city); this.router.pace = () => ({ watts: EFFORT[this.settings.effort], motor: this.settings.bike === 'electric' }); this.solid = new Solid(city.graph, city.data)
-    this.bike = newBike([0, 0], 0); this.traffic = new Traffic(city.graph, seed, 0, 0)
+    this.places = city.streets.places.filter((p) => p.kind !== 'stop'); this.router = new Router(city); this.router.pace = () => ({ watts: EFFORT[this.settings.effort], motor: this.settings.bike === 'electric' }); this.solid = new Solid(city.graph, city.data, undefined, city.ground, city.streets.areas)
+    this.bike = newBike([0, 0], 0); this.traffic = new Traffic(city.graph, seed, 0, 0, city.ground)
     this.controls = new Controls(window, () => store.data.settings)
     this.controls.onAction = (a) => this.act(a)
     this.cells = new Set(store.data.ridden)
@@ -87,9 +89,9 @@ export class Game {
     }
     for (const id of this.edgeCells.keys()) this.cover(id)
   }
-  static async load(base: string, store: Store, tell: (part: number, what: string) => Promise<void>, seed?: number): Promise<Game> {
-    const get = async (n: string) => { const r = await fetch(`${base}${n}`); if (!r.ok || /html/.test(r.headers.get('content-type') ?? '')) throw new Error('missing-pack'); return r }
-    await tell(0.05, 'Fetching San Francisco')
+  static async load(base: string, id: string, store: Store, tell: (part: number, what: string) => Promise<void>, seed?: number): Promise<Game> {
+    const get = async (n: string) => { const r = await fetch(`${base}${id}/${n}`); if (!r.ok || /html/.test(r.headers.get('content-type') ?? '')) throw new Error('missing-pack'); return r }
+    await tell(0.05, `Fetching ${cityOf(id).name}`)
     const [info, streets, data, ground, far] = await Promise.all([get('pack.json').then((r) => r.json()), get('streets.json').then((r) => r.json()), get('city.json').then((r) => r.json()), get('ground.bin').then((r) => r.arrayBuffer()), get('far.bin').then((r) => r.arrayBuffer())])
     await tell(0.35, 'Connecting the lanes')
     return new Game(openCity(info, streets, data, ground, far), store, seed)
@@ -98,6 +100,12 @@ export class Game {
     this.view = new View(this.city, canvas, webgl); await this.view.open(this.solid, tell)
   }
   get settings() { return this.store.data.settings }
+  /** The city's id, as saved things are marked with it. */
+  get id() { return this.city.settings.id }
+  get units() { return this.store.units(this.id) }
+  isFound(name: string) { return this.store.data.found.includes(foundAs(name, this.id)) }
+  /** Is that street on the level the rider is on? */
+  private level = (e: Edge, p: Vec = this.bike.p) => this.city.ground.level(e.id, p, this.bike.z)
   local(at: [number, number]): Vec { return this.geo.toLocal(at[0], at[1]) }
   world(p: Vec): [number, number] { const [lon, lat] = this.geo.toLonLat(p[0], p[1]); return [Number(lon.toFixed(6)), Number(lat.toFixed(6))] }
 
@@ -106,32 +114,36 @@ export class Game {
   async begin(where: Route | Vec, name: string, auto = false, look?: number) {
     if (this.ride && !this.ride.done) this.keepRide()
     const route = 'runs' in where ? where : null, graph = this.city.graph
-    let p: Vec, heading: number
-    if (route) { const l = new Line(route.pts), q = l.place(Math.min(2, l.length / 3)); p = q.p; heading = q.heading } else {
+    let p: Vec, heading: number, z: number
+    if (route) { const l = new Line(route.pts), q = l.place(Math.min(2, l.length / 3)); p = q.p; heading = q.heading; z = this.city.ground.on(route.runs[0].edge, p) } else {
       const s = this.router.snap(where as Vec)
       if (!s) return
       const along = look === undefined || Math.cos(s.edge.line.place(s.s).heading - look) > 0 ? 1 : -1, dir: Dir = graph.bikeMay(s.edge, along) ? along : along === 1 ? -1 : 1, q = s.edge.line.place(clamp(s.s, s.edge.trimA, Math.max(s.edge.trimA, s.edge.line.length - s.edge.trimB)), graph.rideSide(s.edge, dir))
-      p = q.p; heading = q.heading + (dir === 1 ? 0 : Math.PI)
+      p = q.p; heading = q.heading + (dir === 1 ? 0 : Math.PI); z = this.city.ground.on(s.edge.id, p)
     }
-    this.auto = auto; this.bike = newBike(p, angleDiff(heading, 0)); this.past = []; this.notes = []; this.told.clear(); this.wasOn = null; this.cool = 0; this.bank = 0; this.tick = 0; this.broke = { red: -99, stop: -99 }; this.slowest = Infinity; this.lastHit = -99; this.wrongFor = 0; this.hud.waiting = false; this.planned = route
+    this.auto = auto; this.bike = newBike(p, angleDiff(heading, 0), z); this.past = []; this.notes = []; this.told.clear(); this.wasOn = null; this.cool = 0; this.bank = 0; this.tick = 0; this.broke = { red: -99, stop: -99 }; this.slowest = Infinity; this.lastHit = -99; this.wrongFor = 0; this.hud.waiting = false; this.planned = route
     const [cars, bikes] = CROWD[this.settings.traffic]
-    this.traffic = new Traffic(graph, this.seed, cars, bikes); this.traffic.fill(this.bike)
+    this.traffic = new Traffic(graph, this.seed, cars, bikes, this.city.ground); this.traffic.fill(this.bike)
     for (let i = 0; i < 90; i++) this.traffic.step(1 / 30, { ...this.bike, v: 0 })
-    this.follow(route); this.pilot = auto && route ? new Pilot(graph, route.pts) : null
-    this.ride = auto ? null : { id: `${Date.now()}`, name, made: new Date().toISOString(), metres: 0, climb: 0, seconds: 0, byLevel: [0, 0, 0, 0], unknown: 0, path: [this.world(p)], notes: [], done: false }
+    this.follow(route); this.pilot = auto && route ? this.pilotFor(route) : null
+    this.ride = auto ? null : { id: `${Date.now()}`, name, made: new Date().toISOString(), metres: 0, climb: 0, seconds: 0, byLevel: [0, 0, 0, 0], unknown: 0, path: [this.world(p)], notes: [], done: false, ...mark(this.id) }
     this.locate(); await this.view.settle(p)
     this.setState(auto ? 'title' : 'riding')
     if (!auto) { this.store.data.rodeBefore = true; this.store.write() }
   }
   /** Lets the pilot ride the current route, with everything else as in a normal ride. */
-  ridePilot() { if (this.route) this.pilot = new Pilot(this.city.graph, this.route.pts) }
+  ridePilot() { if (this.route) this.pilot = this.pilotFor(this.route) }
+  private pilotFor(route: Route) {
+    const { graph, ground } = this.city, line = new Line(route.pts), n = Math.max(1, Math.ceil(line.length / 4)), z = ground.follow(Array.from({ length: n + 1 }, (_, i) => line.place((line.length * i) / n).p), route.z0)
+    return new Pilot(graph, route.pts, (e, p, s) => ground.level(e, p, z[Math.min(n, Math.round((s / line.length) * n))]))
+  }
   follow(route: Route | null) {
     this.route = route; this.guide = route ? { line: new Line(route.pts), s: 0, lost: 0 } : null
-    if (this.pilot && route) this.pilot = new Pilot(this.city.graph, route.pts)
-    this.view.setRoute(this.auto ? null : route?.pts ?? null); this.marks()
+    if (this.pilot && route) this.pilot = this.pilotFor(route)
+    this.view.setRoute(this.auto ? null : route); this.marks()
   }
   marks() {
-    const list: Marker[] = this.store.data.pins.map((p) => ({ p: this.local(p.at), kind: p.kind }))
+    const list: Marker[] = this.store.data.pins.filter((p) => madeIn(p, this.id)).map((p) => ({ p: this.local(p.at), kind: p.kind }))
     if (this.route && !this.auto) list.push({ p: this.route.pts[this.route.pts.length - 1], kind: 'end' })
     this.view.setMarkers(list)
   }
@@ -165,7 +177,7 @@ export class Game {
     if (a === 'info') this.onMenu('info')
     if (a === 'like' || a === 'dislike') {
       const kind = a === 'like' ? 'liked' : 'disliked', street = this.hud.street
-      this.store.data.pins.push({ at: this.world(this.bike.p), kind, street, made: new Date().toISOString() }); this.store.write(); this.marks(); this.sound.pin()
+      this.store.data.pins.push({ at: this.world(this.bike.p), kind, street, made: new Date().toISOString(), ...mark(this.id) }); this.store.write(); this.marks(); this.sound.pin()
       this.say(a === 'like' ? `Pinned: you like ${street || 'this spot'}` : `Pinned: you do not like ${street || 'this spot'}`, 'info', 'pin', 0)
     }
   }
@@ -233,7 +245,7 @@ export class Game {
   }
   private wrongFor = 0
   private surface(p: Vec): 'road' | 'off' {
-    for (const e of this.city.graph.around(p, 0)) if (e.src.kind !== 'freeway' && e.line.nearest(p).d < e.section.left + 0.15) return 'road'
+    for (const e of this.city.graph.around(p, 0)) if (e.src.kind !== 'freeway' && this.level(e, p) && e.line.nearest(p).d < e.section.left + 0.15) return 'road'
     // The middle of a junction is road too, between the streets that meet there.
     if (this.city.graph.junctions.some((j) => j.approaches.length > 2 && dist(j.p, p) < j.radius)) return 'road'
     return 'off'
@@ -244,11 +256,11 @@ export class Game {
   }
   private touch(b: Bike, before: Vec) {
     for (const r of [0.45, -0.45]) { // front and back of the bike
-      const at: Vec = [b.p[0] + Math.cos(b.heading) * r, b.p[1] + Math.sin(b.heading) * r], hit = this.solid.push(at, 0.32)
+      const at: Vec = [b.p[0] + Math.cos(b.heading) * r, b.p[1] + Math.sin(b.heading) * r], hit = this.solid.push(at, 0.32, b.z)
       if (!hit) continue
       b.p[0] += hit.p[0] - at[0]; b.p[1] += hit.p[1] - at[1]
       const into = -(Math.cos(b.heading) * hit.nx + Math.sin(b.heading) * hit.ny) * b.v
-      if (into > 1.6 && this.cool <= 0) { this.sound.bump(); this.cool = 1; b.v *= 0.15; if (hit.what === 'parked car') this.say('You hit a parked car. Ride about a car door\'s width, four to five feet, away from them.', 'teach', 'parked', 20) } else b.v *= into > 0.3 ? 0.9 : 1
+      if (into > 1.6 && this.cool <= 0) { this.sound.bump(); this.cool = 1; b.v *= 0.15; if (hit.what === 'parked car') this.say(`You hit a parked car. Ride about a car door's width, ${this.city.settings.doors}, away from them.`, 'teach', 'parked', 20) } else b.v *= into > 0.3 ? 0.9 : 1
       if (dist(b.p, before) > 1) { b.p[0] = before[0]; b.p[1] = before[1]; b.v = 0 }
     }
   }
@@ -257,7 +269,7 @@ export class Game {
     const b = this.bike
     if (this.cool > 0) return false
     for (const v of this.traffic.vehicles) {
-      if (Math.abs(v.p[0] - b.p[0]) > 8 || Math.abs(v.p[1] - b.p[1]) > 8) continue
+      if (Math.abs(v.p[0] - b.p[0]) > 8 || Math.abs(v.p[1] - b.p[1]) > 8 || apart(v.z, b.z)) continue
       if (!outOfBox(b.p, 0.3, v.p, v.heading, v.len, v.width) || (b.v < 0.3 && v.v < 0.3)) continue
       if (this.pilot) { this.cool = 2; return false }
       this.sound.bump()
@@ -285,21 +297,22 @@ export class Game {
 
   // ---------- Where am I, and what should I know?
   private locate() {
-    const b = this.bike, g = this.city.graph, on = g.locate(b.p, b.heading)
+    const b = this.bike, g = this.city.graph, on = g.locate(b.p, b.heading, (e) => e.src.bikeOk && this.level(e))
     this.on = on && on.d < Math.max(on.edge.section.left, 3) + 7 ? on : null
     const h = this.hud
     h.speed = b.v; h.grade += (b.grade - h.grade) * 0.12; h.legs = b.legs; h.watts = b.watts
-    if (!this.on) { h.street = ''; h.stress = null; h.signal = null; h.stopSign = null } else {
+    if (!this.on) { h.street = ''; h.stress = null; h.signal = null; h.stopSign = null; h.giveWay = null } else {
       const { edge, s, heading } = this.on
       this.dir = Math.cos(angleDiff(heading, b.heading)) >= 0 ? 1 : -1
       if (!edge.inner || !h.street) h.street = edge.src.name || (edge.src.kind === 'path' ? 'Bike path' : 'Unnamed street')
       if (!edge.inner) h.stress = this.router.stressOf(edge, this.dir)
       const ap = g.approachOf(edge.id, this.dir), left = this.dir === 1 ? edge.line.length - edge.trimB - s : s - edge.trimA, j = ap && g.junctions[ap.junction]
       const to = left - (j?.marked ? 4.2 : 1.2)
-      h.signal = null; h.stopSign = null
+      h.signal = null; h.stopSign = null; h.giveWay = null
       if (ap && j && j.approaches.length > 2 && to < 70 && to > -6) {
         if (ap.control === 'signal') { const l = light(j, ap.group, this.traffic.time); h.signal = { light: l.light, metres: Math.max(0, to) } }
         if (ap.control === 'stop' && to > -1) h.stopSign = Math.max(0, to)
+        if (to < 40 && to > -1 && (ap.control === 'yield' || (ap.unsure && edge.src.cls !== 'service'))) h.giveWay = ap.unsure ? 'unsure' : 'yield'
         // Crossing the line.
         const w = this.wasOn
         if (!w || w.edge !== edge.id || w.dir !== this.dir) this.slowest = Infinity
@@ -314,7 +327,7 @@ export class Game {
     // Something coming up behind: shown, because not everyone can hear it.
     h.behind = null
     for (const v of this.traffic.vehicles) {
-      if (v.kind === 'bike') continue
+      if (v.kind === 'bike' || apart(v.z, b.z)) continue
       const dx = v.p[0] - b.p[0], dy = v.p[1] - b.p[1], fore = dx * Math.cos(b.heading) + dy * Math.sin(b.heading), side = -dx * Math.sin(b.heading) + dy * Math.cos(b.heading)
       if (fore < -1 && fore > -32 && Math.abs(side) < 5 && Math.cos(angleDiff(v.heading, b.heading)) > 0.7 && v.v > 1 && (h.behind === null || -fore < h.behind)) h.behind = -fore - v.len / 2
     }
@@ -334,7 +347,7 @@ export class Game {
     h.offRoute = g.lost > 1.5
     if (g.lost > 5 && !this.auto && this.on) { // A new line from here, by the same rule. Not every wrong turn is wrong.
       g.lost = 0
-      const fresh = this.router.find([this.bike.p, ...r.stops.filter((_, i) => i > 0 && (i === r.stops.length - 1 || r.stopsAt[i] > g.s + 5))], r.mode)
+      const fresh = this.router.find([this.bike.p, ...r.stops.filter((_, i) => i > 0 && (i === r.stops.length - 1 || r.stopsAt[i] > g.s + 5))], r.mode, this.bike.z)
       if (fresh) { this.follow(fresh); this.say('New line from here', 'info', 'reroute', 0) }
       return
     }
@@ -349,9 +362,9 @@ export class Game {
   private wander() {
     const b = this.bike
     let near: { name: string; p: Vec; d: number } | null = null
-    for (const p of this.places) { const d = dist(p.p, b.p); if (!this.store.data.found.includes(p.name) && d < 900 && (!near || d < near.d)) near = { name: p.name, p: p.p, d } }
+    for (const p of this.places) { const d = dist(p.p, b.p); if (!this.isFound(p.name) && d < 900 && (!near || d < near.d)) near = { name: p.name, p: p.p, d } }
     if (!near) return
-    const kept = this.places.find((p) => p.name === this.target && !this.store.data.found.includes(p.name))
+    const kept = this.places.find((p) => p.name === this.target && !this.isFound(p.name))
     if (kept && dist(kept.p, b.p) < near.d + 250) near = { name: kept.name, p: kept.p, d: dist(kept.p, b.p) }
     this.target = near.name
     const a = angleDiff(Math.atan2(near.p[1] - b.p[1], near.p[0] - b.p[0]), b.heading), side = Math.abs(a) < 0.6 ? 'ahead' : Math.abs(a) > 2.4 ? 'behind you' : a > 0 ? 'to your left' : 'to your right'
@@ -360,7 +373,7 @@ export class Game {
   /** Changes the route without starting again: from here, by the places still ahead. */
   change(route: Route): boolean {
     const along = new Line(route.pts).nearest(this.bike.p), ahead = along.d < 30 ? along.s : 0
-    const fresh = this.router.find([this.bike.p, ...route.stops.filter((_, i) => i === route.stops.length - 1 || (i > 0 && route.stopsAt[i] > ahead + 5) || (i === 0 && !ahead && along.d >= 30))], route.mode)
+    const fresh = this.router.find([this.bike.p, ...route.stops.filter((_, i) => i === route.stops.length - 1 || (i > 0 && route.stopsAt[i] > ahead + 5) || (i === 0 && !ahead && along.d >= 30))], route.mode, this.bike.z)
     if (!fresh) return false
     this.planned = route; this.follow(fresh); this.locate()
     return true
@@ -370,8 +383,8 @@ export class Game {
     this.hud.surface = surface
     if (this.auto || !this.on) return
     const { edge } = this.on, b = this.bike
-    if (surface === 'off' && b.v > 0.5) this.say('Off the road you walk the bike. In San Francisco nobody over 12 may ride on the sidewalk.', 'info', 'walk', 90)
-    const wrong = b.v > 1 ? this.city.graph.against(b.p, b.heading) : null
+    if (surface === 'off' && b.v > 0.5) this.say(`Off the road you walk the bike. ${this.city.settings.sidewalk}`, 'info', 'walk', 90)
+    const wrong = b.v > 1 ? this.city.graph.against(b.p, b.heading, (e) => this.level(e)) : null
     this.wrongFor = wrong ? this.wrongFor + 0.1 : 0
     if (wrong && this.wrongFor > 1.5) this.say(`${wrong.src.name || 'This street'} is one-way, and you are riding against it.`, 'teach', `way${wrong.id}`, 60)
     if (b.legs < 0.05) this.say('Your legs are empty. Ease off and they come back.', 'info', 'legs', 60)
@@ -382,8 +395,8 @@ export class Game {
       for (const id of this.cellEdges.get(cell) ?? []) { const was = this.ridden.get(id) ?? 0; if (this.cover(id) >= 0.6 && was < 0.6) more = true }
       if (more) this.onChange()
     }
-    for (const p of this.places) if (dist(p.p, b.p) < (p.kind === 'park' ? 60 : 32) && !this.store.data.found.includes(p.name)) {
-      this.store.data.found.push(p.name); this.store.write(); this.sound.found(); this.say(`Found: ${p.name}`, 'found', `f${p.name}`, 1e6); break
+    for (const p of this.places) if (dist(p.p, b.p) < (p.kind === 'park' ? 60 : 32) && !this.isFound(p.name)) {
+      this.store.data.found.push(foundAs(p.name, this.id)); this.store.write(); this.sound.found(); this.say(`Found: ${p.name}`, 'found', `f${p.name}`, 1e6); break
     }
   }
   private cell(p: Vec) { const [lon, lat] = this.geo.toLonLat(p[0], p[1]); return `${Math.round(lon * 5000)},${Math.round(lat * 6500)}` }
@@ -398,7 +411,7 @@ export class Game {
   explored() {
     let done = 0, all = 0
     for (const id of this.edgeCells.keys()) { const e = this.city.graph.edges[id]; if (!e.src.bikeOk) continue; all += e.line.length; if ((this.ridden.get(id) ?? 0) >= 0.6) done += e.line.length }
-    return { done: done / 1000, all: all / 1000, places: this.store.data.found.length, ofPlaces: this.places.length }
+    return { done: done / 1000, all: all / 1000, places: this.places.filter((p) => this.isFound(p.name)).length, ofPlaces: this.places.length }
   }
   wasRidden(e: Edge) { return (this.ridden.get(e.id) ?? 0) >= 0.6 }
   plan(stops: Vec[], mode: Mode) { return this.router.find(stops, mode) }

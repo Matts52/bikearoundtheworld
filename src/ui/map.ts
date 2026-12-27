@@ -11,7 +11,7 @@ export interface Extras { routes: { route: Route; on: boolean }[]; stops: Vec[];
 
 /** Steepness of each street, and which end is higher. */
 const steep = new WeakMap<Edge, number>()
-const gradeOf = (game: Game, e: Edge) => { let g = steep.get(e); if (g === undefined) { const a = e.line.place(0).p, b = e.line.place(e.line.length).p, h = game.city.ground; g = (h.height(b[0], b[1]) - h.height(a[0], a[1])) / Math.max(20, e.line.length); steep.set(e, g) } return g }
+const gradeOf = (game: Game, e: Edge) => { let g = steep.get(e); if (g === undefined) { const a = e.line.place(0).p, b = e.line.place(e.line.length).p, h = game.city.ground; g = (h.on(e.id, b) - h.on(e.id, a)) / Math.max(20, e.line.length); steep.set(e, g) } return g }
 
 export function drawMap(ctx: CanvasRenderingContext2D, game: Game, w: number, hgt: number, cam: Camera, extra: Partial<Extras> = {}) {
   const { city, router } = game, g = city.graph, dpr = ctx.canvas.width / w, k = cam.k
@@ -20,6 +20,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, game: Game, w: number, hg
   const reach = Math.hypot(w, hgt) / 2 / k + 20
   const path = (pts: Vec[]) => { ctx.beginPath(); for (const p of pts) ctx.lineTo(p[0], p[1]) }
   for (const a of city.streets.areas) if (a.kind === 'park' || a.kind === 'wood') { path(a.ring); ctx.fillStyle = '#cfe0bb'; ctx.fill() }
+  for (const a of city.streets.areas) if (a.kind === 'water') { path(a.ring); ctx.fillStyle = '#b5d3e3'; ctx.fill() }
   ctx.lineJoin = 'round'; ctx.lineCap = 'butt'
   const edges = [...g.near(cam.x - reach, cam.y - reach, cam.x + reach, cam.y + reach)]
   for (const e of edges) if (e.src.kind !== 'path') { path(e.src.pts); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(e.section.left * 2, 7 / k); ctx.stroke() }
@@ -51,7 +52,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, game: Game, w: number, hg
   const text = (s: string, x: number, y: number, font: string, colour: string) => { ctx.font = font; ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.strokeText(s, x, y); ctx.fillStyle = colour; ctx.fillText(s, x, y) }
   if (extra.names) {
     const taken: [number, number, number, number][] = [], free = (x: number, y: number, rw: number, rh: number) => { if (taken.some((t) => Math.abs(t[0] - x) < t[2] + rw && Math.abs(t[1] - y) < t[3] + rh)) return false; taken.push([x, y, rw, rh]); return true }
-    for (const p of city.streets.places) { if (p.kind === 'stop') continue; const [x, y] = at(p.p); if (x < 0 || y < 0 || x > w || y > hgt || (p.kind !== 'park' && k < 0.75)) continue; const known = game.store.data.found.includes(p.name); if (free(x, y, p.name.length * 3.3, 8)) text(known ? `${p.name} ✓` : p.name, x, y, '600 12px system-ui', p.kind === 'park' ? '#3f6b2c' : '#6a4a8c') }
+    for (const p of city.streets.places) { if (p.kind === 'stop') continue; const [x, y] = at(p.p); if (x < 0 || y < 0 || x > w || y > hgt || (p.kind !== 'park' && k < 0.75)) continue; const known = game.isFound(p.name); if (free(x, y, p.name.length * 3.3, 8)) text(known ? `${p.name} ✓` : p.name, x, y, '600 12px system-ui', p.kind === 'park' ? '#3f6b2c' : '#6a4a8c') }
     const last = new Map<string, Vec[]>()
     for (const e of edges.slice().sort((a, b) => b.line.length - a.line.length)) {
       if (!e.src.name || e.line.length * k < 60 || e.src.kind === 'freeway') continue

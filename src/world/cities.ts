@@ -1,0 +1,47 @@
+// What differs from one city to the next and is not in its pack: the words, the law, the units, where to start.
+// The id is the pack's folder. Everything saved before there was a second city belongs to HOME.
+export interface CitySettings {
+  id: string; name: string
+  /** What the signs show, and what the player sees until they choose otherwise. */
+  units: 'mph' | 'km/h'
+  /** ASSUMED where the city has no record: what the law says where nothing is posted, mph. */
+  speed: number
+  /** Whose records these are, as named beside each fact. */
+  records: string; ground: string
+  /** Who maps the bikeways: the city's own record, or the map. */
+  bikeways: 'city' | 'map'
+  /** The trees in the pack include those in parks, so none are invented there. */
+  allTrees: boolean
+  tagline: string
+  /** Said when the rider leaves the road. */
+  sidewalk: string
+  doors: string
+  /** Suggested rides: name, what it is, and the places it goes through, as longitude and latitude. */
+  ride: { name: string; button: string; detail: (length: string) => string; stops: [number, number][] }
+  wander: { at: [number, number]; look: number; detail: string }
+}
+export const HOME = 'sf-wiggle'
+export const CITIES: CitySettings[] = [
+  {
+    id: HOME, name: 'San Francisco', units: 'mph', speed: 25, records: 'DataSF', ground: 'USGS', bikeways: 'city', allTrees: false,
+    tagline: 'Ride the real streets of San Francisco. Find your own calmer way across town.',
+    sidewalk: 'In San Francisco nobody over 12 may ride on the sidewalk.', doors: 'four to five feet',
+    // Duboce path by Market; the signed Wiggle uses Haight between Pierce and Scott; the Panhandle path near Lyon.
+    ride: { name: 'The Wiggle', button: 'Ride the Wiggle', detail: (l) => `Market Street to the Panhandle, ${l}, around the hills`, stops: [[-122.42723, 37.76935], [-122.4344, 37.772], [-122.4425, 37.773]] },
+    wander: { at: [-122.4331, 37.76935], look: 0, detail: 'Start by Duboce Park, go anywhere, find places' },
+  },
+  {
+    // 50 km/h where nothing else is posted: City of Saskatoon, residential speed limit review, June 2021. No record needs it today, except where the map and the city differ.
+    id: 'saskatoon', name: 'Saskatoon', units: 'km/h', speed: 50 / 1.609344, records: 'City of Saskatoon', ground: 'Natural Resources Canada', bikeways: 'map', allTrees: true,
+    tagline: 'Ride the real streets of Saskatoon. Find your own calmer way across the river.',
+    // Bicycle Bylaw 9705 (2020), sections on sidewalks and bridges.
+    sidewalk: 'In Saskatoon nobody over 13 may ride on the sidewalk, unless it is signed as a shared path or crosses a bridge.', doors: 'about a metre and a half',
+    // The Meewasin Trail below the Bessborough; Five Corners, where Broadway starts.
+    ride: { name: 'Over the river', button: 'Ride over the river', detail: (l) => `The riverbank trail and the Broadway Bridge to Five Corners, ${l}`, stops: [[-106.65737, 52.12594], [-106.6564, 52.1199]] },
+    wander: { at: [-106.65737, 52.12594], look: 50, detail: 'Start by the river downtown, go anywhere, find places' },
+  },
+]
+export const cityOf = (id: string) => CITIES.find((c) => c.id === id) ?? CITIES[0]
+const KM = 1.609344
+/** A speed limit as its sign shows it. */
+export const posted = (mph: number, units: CitySettings['units']) => (units === 'mph' ? `${mph} mph` : `${Math.round(mph * KM)} km/h`)

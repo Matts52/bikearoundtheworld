@@ -6,7 +6,7 @@ import type { Dir, Edge } from '../world/graph.ts'
 
 type Ctx = CanvasRenderingContext2D
 export const COLOUR = {
-  yard: '#98a07c', park: '#7ea65a', wood: '#6f9150', pitch: '#8cb562', playground: '#c9b48a', walk: '#cfc7b6', sidewalk: '#bdb8ad', joint: '#aaa59a',
+  yard: '#98a07c', park: '#7ea65a', wood: '#6f9150', pitch: '#8cb562', playground: '#c9b48a', water: '#6f93a3', walk: '#cfc7b6', sidewalk: '#bdb8ad', joint: '#aaa59a',
   asphalt: '#5b5d62', alley: '#66686b', parking: '#64666a', path: '#6d6f70', bike: '#4a7c62', separated: '#3a8a5f', white: '#eceae2', yellow: '#e0b03a', bus: '#54565c', rail: '#8d9196', railbed: '#51535a',
 }
 export class Painter {
@@ -19,8 +19,19 @@ export class Painter {
     this.city = city
     const box = (pts: Vec[]): [number, number, number, number] => [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))]
     this.parks = city.streets.areas.map((a) => ({ ring: a.ring, kind: a.kind, box: box(a.ring) }))
-    this.walks = city.streets.walks.map((pts) => ({ pts, box: box(pts) }))
+    // A walk along a bridge is on its deck, not on the ground below.
+    const { decks } = city.ground, high = (a: Vec, b: Vec) => { const m: Vec = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; return [...city.graph.around(m, 6)].some((e) => { const d = decks.get(e.id), h = d && d.line.nearest(m); return !!h && h.d < Math.max(d.left, d.right) + 3 && Math.abs(Math.cos(h.heading - Math.atan2(b[1] - a[1], b[0] - a[0]))) > 0.9 && city.ground.on(e.id, m) - city.ground.height(...m) > 2 }) }
+    const walks = decks.size ? city.streets.walks.flatMap((w) => { const out: Vec[][] = [[w[0]]]; for (let i = 1; i < w.length; i++) if (high(w[i - 1], w[i])) out.push([w[i]]); else out[out.length - 1].push(w[i]); return out.filter((l) => l.length > 1) }) : city.streets.walks
+    this.walks = walks.map((pts) => ({ pts, box: box(pts) }))
     this.tracks = city.streets.tracks.map((pts) => ({ pts, box: box(pts) }))
+  }
+  /** Paints a bridge's roadway. `to` turns world metres into the picture. */
+  deck(ctx: Ctx, e: Edge, to: [number, number, number, number, number, number], k: number, w: number, h: number) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = COLOUR.sidewalk; ctx.fillRect(0, 0, w, h)
+    ctx.setTransform(...to); ctx.lineJoin = 'round'; ctx.lineCap = 'butt'
+    this.stroke(ctx, e.src.pts, 2 * e.section.left, e.src.kind === 'path' ? COLOUR.path : COLOUR.asphalt)
+    if (e.src.kind === 'street') this.lanes(ctx, e, k > 6, k)
+    if (e.src.kind === 'path' && !e.src.oneway && e.line.length > 30) this.dash(ctx, e, 0, 0.1, 1, 2.5, COLOUR.yellow)
   }
   /** Paints a square of ground with its south-west corner at x0, y0. */
   paint(ctx: Ctx, x0: number, y0: number, size: number, px: number) {
@@ -33,7 +44,8 @@ export class Painter {
     for (const a of this.parks) if (hits(a.box)) { ctx.fillStyle = COLOUR[a.kind as 'park']; this.fill(ctx, a.ring) }
     ctx.lineCap = 'round'
     for (const w of this.walks) if (hits(w.box)) this.stroke(ctx, w.pts, 2.2, COLOUR.walk)
-    const edges = [...this.city.graph.near(x0 - 12, y0 - 12, x1 + 12, y1 + 12)].filter((e) => e.src.kind !== 'freeway').sort((a, b) => a.id - b.id)
+    // A bridge is painted on its own deck; the ground below keeps what lies there. Where bridges stand at their height, so do freeways, and their parts on the ground are painted too.
+    const { decks } = this.city.ground, edges = [...this.city.graph.near(x0 - 12, y0 - 12, x1 + 12, y1 + 12)].filter((e) => !decks.has(e.id) && (e.src.kind !== 'freeway' || (decks.size > 0 && !e.src.bridge))).sort((a, b) => a.id - b.id)
     const streets = edges.filter((e) => e.src.kind !== 'path'), paths = edges.filter((e) => e.src.kind === 'path')
     for (const e of streets) if (e.section.sidewalkL > 0) this.stroke(ctx, e.src.pts, 2 * (e.section.left + Math.max(e.section.sidewalkL, e.section.sidewalkR)), COLOUR.sidewalk)
     for (const e of paths) this.stroke(ctx, e.src.pts, 2 * e.section.left + 0.5, COLOUR.walk)

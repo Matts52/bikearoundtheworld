@@ -1,8 +1,8 @@
 # bike-game
 
-Ride a real city before you ride it, and leave with a route you trust. San Francisco first.
+Ride a real city before you ride it, and leave with a route you trust. San Francisco first, then Saskatoon.
 
-**Status:** first playable version, for one area: the Wiggle and the streets around it.
+**Status:** first playable version, for two areas: the Wiggle in San Francisco, and downtown, the river and Broadway in Saskatoon.
 
 ## Play
 
@@ -10,12 +10,12 @@ Needs Node 22.18 or later and a current browser.
 
 ```
 npm install
-npm run data:get     # downloads public data, about 25 MB
-npm run data:build   # builds the city, a few seconds
+npm run data:get     # downloads public data, about 90 MB; -- --city sf for San Francisco only, 25 MB
+npm run data:build   # builds the cities, under a minute
 npm run dev          # then open http://localhost:5173
 ```
 
-Start with **Ride the Wiggle**. You ride an electric bike; Settings has an ordinary one. W pedals, S brakes, A and D steer, M opens the map, I explains the street you are on, Esc pauses. A gamepad works too, though nobody has tried one yet.
+Choose a city, then start with **Ride the Wiggle** or **Ride over the river**. You ride an electric bike; Settings has an ordinary one. W pedals, S brakes, A and D steer, M opens the map, I explains the street you are on, Esc pauses. A gamepad works too, though nobody has tried one yet.
 
 Streets, hills, bikeways, signals and stop signs come from public records. Traffic, light timings, parked cars and house fronts are invented. Stress scores are estimates: what you see outside wins.
 
@@ -23,18 +23,18 @@ Streets, hills, bikeways, signals and stop signs come from public records. Traff
 
 - What it is: [product](docs/prd/01-product.md), [prior art](docs/research/01-product-and-prior-art.md)
 - What it is built with, and why: [platform](docs/research/02-platform.md), [architecture](docs/adr/0001-platform-and-architecture.md)
-- The real city: [San Francisco data](docs/research/03-san-francisco-data.md), [licences](docs/adr/0002-data-and-licences.md)
+- The real city: [San Francisco data](docs/research/03-san-francisco-data.md), [Saskatoon data](docs/research/05-saskatoon-data.md), [licences](docs/adr/0002-data-and-licences.md)
 - Traffic and stress: [research](docs/research/04-traffic-and-safety.md)
-- Progress: [cycle 1](docs/cycles/cycle-1.md), [backlog](docs/backlog.md)
+- Progress: [cycle 1](docs/cycles/cycle-1.md), [cycle 2](docs/cycles/cycle-2.md), [backlog](docs/backlog.md)
 
 ## Working on it
 
 ```
 npm run check        # types, layers, harness, tests
 npm run play:shots   # rides the game and takes pictures (needs Google Chrome)
-npm run data:audit   # what public data holds for the pilot area
+npm run data:audit   # what public data holds for each pilot area
 ```
 
 With Claude Code, ask it to "start the next cycle". The `sdlc-cycle` skill plans and builds with specialist agents; the `critique-cycle` skill has independent critics judge the result.
 
-Free and open source under the [MIT licence](LICENSE). Data keeps its own licences: map data © OpenStreetMap contributors (ODbL). City data from DataSF; elevation from USGS.
+Free and open source under the [MIT licence](LICENSE). Data keeps its own licences: map data © OpenStreetMap contributors (ODbL). City data from DataSF; elevation from USGS. In Saskatoon: streets data from the City of Saskatoon, which keeps its rights in it; elevation contains information licensed under the Open Government Licence – Canada.

@@ -1,0 +1,45 @@
+// What the build needs from each city, and the small tools their files share.
+import type { Vec } from '../src/geo/coords.ts'
+import { Line } from '../src/geo/polyline.ts'
+import type { Edge, LaneGraph } from '../src/world/graph.ts'
+import type { PackCity, PackEdge, PackInfo, PackStreets } from '../src/world/pack.ts'
+
+export type Height = (x: number, y: number) => number
+export interface Osm { type: string; id: number; tags?: Record<string, string>; nodes?: number[]; geometry?: { lat: number; lon: number }[]; lat?: number; lon?: number; members?: { role: string; geometry?: { lat: number; lon: number }[] }[] }
+export interface Feature { properties: Record<string, string | null>; geometry: { type: string; coordinates: any } }
+export type Report = Record<string, number | string | Record<string, number>>
+/** The pinned files of one city, and its local metres. */
+export interface Frame {
+  raw: (name: string) => Buffer
+  taken: (name: string) => string
+  pt: (lonLat: number[]) => Vec
+  toLonLat: (x: number, y: number) => [number, number]
+  inArea: (p: Vec, pad?: number) => boolean
+  osm: Osm[]
+}
+export interface Building { ring: Vec[]; holes: Vec[][]; h: number }
+/** One city's own records, ready to be fitted to the streets. */
+export interface Records {
+  surface: Height; far: Height
+  /** Heights are stored in centimetres above this many metres. Left out at sea level. */
+  base?: number
+  buildings: Building[]; dates: PackCity['dates']
+  /** Bikeways the city's own record already draws beside the kerb. */
+  kerbside: Line[]
+  /** Something about a piece of street that must not be lost by joining it to the next. */
+  tell?: (edge: PackEdge) => string
+  fit: (streets: PackStreets, data: PackCity) => void
+  /** Height of a street or path, metres along it. Left out: the ground there. */
+  road?: (graph: LaneGraph) => (edge: Edge, s: number) => number
+  /** Heights of bridge decks, once the streets' own heights are settled. */
+  decks?: (graph: LaneGraph, land: Height) => PackCity['decks']
+  trees: (graph: LaneGraph, kept: PackCity['buildings']) => PackCity['trees']
+  /** For the report: about the bikeways, about their joins, about the trees. */
+  tally: { bikeways: Report; joins: Report; trees: Report }
+  sources: PackInfo['sources']; licence: string
+  /** Prints what could not be joined. */
+  joins: () => void
+}
+export const cm = (v: number) => Math.round(v * 100) / 100
+export const count = <T>(items: T[], key: (t: T) => string) => { const c: Record<string, number> = {}; for (const i of items) c[key(i)] = (c[key(i)] ?? 0) + 1; return c }
+export const linesOf = (f: Feature, pt: Frame['pt']): Line[] => (f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates).filter((c: any) => c.length > 1).map((c: number[][]) => new Line(c.map(pt)))

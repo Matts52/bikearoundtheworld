@@ -5,7 +5,7 @@ description: Measure what public data really holds for an area before relying on
 
 # Data audit
 
-`npm run data:audit` counts the pilot area's records live; add `-- --write` to save `docs/research/data/sf-pilot-audit.json`. It takes under a minute. An unreachable source is reported as unavailable, never as zero.
+`npm run data:audit` counts each pilot area's records live, or one with `-- --city saskatoon`; add `--write` to save `docs/research/data/<city>-pilot-audit.json`. It takes under a minute. An unreachable source is reported as unavailable, never as zero.
 
 To judge a new source:
 1. **Licence first.** Read the licence itself, not a summary. Check redistribution, offline use and derived works against ADR 0002. If it fails, stop.
@@ -13,6 +13,6 @@ To judge a new source:
 3. **Count** inside the area: rows, rows with the property filled, distinct values.
 4. **Date it**: when it was observed, not when it was last uploaded. The building masses are uploaded daily and describe 2010.
 5. **Spot-check** ten random features against an independent source.
-6. **Add the count** to `scripts/data-audit.mjs` and the verdict to `docs/research/03-san-francisco-data.md`.
+6. **Add the count** to `scripts/data-audit.mjs` and the verdict to the city's file in `docs/research`.
 
-For a new city, change `scripts/pilot-area.mjs`, list its official sources, and compare with San Francisco's table before promising anything.
+For a new city, add an area to `pipeline/pilot-area.ts`, list its official sources, and compare with San Francisco's table before promising anything.
