@@ -5,7 +5,7 @@ description: Build the city, start the game, ride a route and take screenshots w
 
 # Run the game
 
-First time in a checkout (about 25 MB to download, then seconds):
+First time in a checkout (about 135 MB to download, then up to a minute):
 
 ```
 npm install

@@ -1,6 +1,15 @@
 # FRQ-2: More direct routes, and a larger San Francisco
 
-Status: requested, 2026-12-26. Requirements: ROUTE-2, ROUTE-4, RIDE-1.
+Status: built in [cycle 2, larger map](../cycles/cycle-2-larger-map.md), waiting for the player to ride it. Requirements: ROUTE-2, ROUTE-4, RIDE-1.
+
+| Done when | |
+|---|---|
+| Direct within 1.1 times the shortest for nine pairs in ten | Met: 1.08, by `tests/direct.test.ts` |
+| Every named place reachable from every other, or the game says why not | Met |
+| `route-safety-review` has passed "Direct" | Met, at the third try |
+| The player has ridden the routes that annoyed them and agrees | **Open** |
+
+The text below is the request as it was written, about the earlier build.
 
 ## Request
 
@@ -72,6 +81,8 @@ So about 33 m more of busy street, on average, removes two thirds of the long de
 
 ## Questions for the player
 
-- Which trips felt wrong? Two or three starts and ends would become the first test cases.
-- Should "Direct" or "Lower stress" be picked at first?
-- Which neighbourhood should be added first?
+Not answered yet. What was built in the meantime:
+
+- Which trips felt wrong? Two or three starts and ends would become the first test cases. *Random pairs were used instead.*
+- Should "Direct" or "Lower stress" be picked at first? *Lower stress, and after that whatever was picked last.*
+- Which neighbourhood should be added first? *The rest of the Mission, the Haight, the Sunset and Golden Gate Park. Downtown is next.*

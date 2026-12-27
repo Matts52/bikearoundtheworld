@@ -7,13 +7,13 @@ What the real street has and what the game shows. The counterpart of Quillody's 
 | Feature | Matters because | Best source | Status |
 |---|---|---|---|
 | Ground and grade | Effort, route choice | USGS 1 m | partial: 9 of 10 sampled blocks within 1 point; Palm Lane is off by 5 where the survey sees a wall |
-| Road and junction shape | Everything | OpenStreetMap | partial: centre lines real, corners approximate, widths inferred (median 1.4 m narrower than the city's kerbs) |
-| Travel lanes and directions | Stress, traffic | OpenStreetMap | partial: from the map, transit lanes and turn bans included; not re-audited since the cycle 1 fixes |
-| Bikeway type and barrier | Stress | DataSF | partial: city record by class and direction; how it ends at a junction is unknown; Slow Streets not shown |
+| Road and junction shape | Everything | OpenStreetMap | partial: centre lines real, corners approximate, widths inferred (median 1.4 m narrower than the city's kerbs; up to 7.9 m too narrow in the Sunset) |
+| Travel lanes and directions | Stress, traffic | OpenStreetMap | partial: from the map, transit lanes and turn bans included; sampled again on the [larger map](../critiques/cycle-2-larger-map.md) |
+| Bikeway type and barrier | Stress | DataSF | partial: city record by class and direction; how it ends at a junction is unknown; 166 of 1,594 records not joined, and 22 streets beside one are `unknown`; Slow Streets not shown |
 | Speed limits | Stress | DataSF | partial: used for stress, with date; not drawn as signs |
 | Kerbs, islands, sidewalks | Where you can ride | DataSF (2014, 2016) | partial: sidewalks inferred; no islands or real kerb lines |
 | Traffic signals | Right of way | DataSF; timings assumed | partial: places recorded, timings assumed |
-| Stop signs | Right of way | DataSF | partial: placed per approach from the city list; 18 of 436 records not placed, mostly at the map edge |
+| Stop signs | Right of way | DataSF | partial: placed per approach from the city list; 83 of 3,290 records not placed. Rules for divided streets were audited, the last fix was not |
 | Crosswalks | People crossing | DataSF, partly | partial: at marked junctions, one pattern |
 | Streetcar tracks | Wheel hazard | OpenStreetMap | partial: drawn, warned about; no wheel hazard in play |
 | Parked cars | Doors, sight lines | To be found | partial: where parking is mapped or assumed; cars invented |
@@ -25,5 +25,6 @@ What the real street has and what the game shows. The counterpart of Quillody's 
 | Cars | Stress | Volumes assumed | partial: volumes assumed; five made-up body types, no real makes |
 | Buses and streetcars | Stress, hazards | To be found (Muni schedules) | partial: buses have their own shape but behave as large cars, no routes or stops; no streetcars |
 | Cyclists and people | Life, hazards | Volumes assumed | partial: cyclists pedal, steer and put a foot down, clothes and bikes made up; people on sidewalks and crosswalks. How many is assumed; sidewalks are where the street data says or assumes them |
-| Road surface | Comfort, tracks | To be found | none |
+| Road surface | Comfort, tracks | OpenStreetMap | partial: unpaved paths warned about; streets not |
+| Lakes, sea and beach | Finding your way | OpenStreetMap; the sea from ground height | partial: drawn flat, no waves or tide |
 | Wind, fog, dusk | Feel, visibility | None used | partial: fog, late afternoon and dusk as a choice, not from weather or clock; no wind in the riding |
