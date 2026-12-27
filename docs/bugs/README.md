@@ -11,6 +11,8 @@ Something the game does wrong today. A bug says what happens, what should happen
 | [BUG-5](bug-5-street-signs-wrong-capitals.md) | Street signs write Azerbaijani names with the wrong capital I | Reading the code, then run | Medium | open, latent |
 | [BUG-6](bug-6-tunnel-streets-on-the-surface.md) | A street in a tunnel is drawn on the surface | Reading the code | Low | fixed for a city that asks, in [cycle 5](../cycles/cycle-5-baku-a.md). **Live in Saskatoon**: one parking ramp |
 | [BUG-7](bug-7-two-way-bikeway-one-direction.md) | A two-way bikeway on a one-way street serves one direction only | Reading the code | Blocks Baku | fixed in [cycle 5](../cycles/cycle-5-baku-a.md), `tests/baku-pipeline.test.ts` |
+| [BUG-8](bug-8-route-cards-in-feet.md) | Route cards in a metric city say feet | An agent, in the running game | Medium | open |
+| [BUG-9](bug-9-exported-ride-comes-back-short.md) | An exported ride can come back cut short | An agent, with a test | High | open |
 
 **Latent** means the fault is in the code and cannot be met in San Francisco or Saskatoon as they are built today. Each of these would show in Baku. BUG-6 turned out not to be latent: Saskatoon's pack holds one underground parking ramp as a surface street. BUG-2 to BUG-7 belong to [the Baku lifecycle](../cycles/baku-lifecycle.md), stage A.
 

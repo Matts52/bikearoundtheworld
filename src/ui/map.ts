@@ -5,7 +5,6 @@ import type { Route } from '../route/router.ts'
 import type { Level } from '../route/stress.ts'
 import type { City } from '../world/city.ts'
 import type { Edge } from '../world/graph.ts'
-import { SEA } from '../world/ground.ts'
 import type { Place } from '../world/places.ts'
 import { drawPlaces } from './places.ts'
 
@@ -27,7 +26,7 @@ function seaOf(city: City) {
   seas.set(city, (out = []))
   const [w, s, e, n] = city.info.bounds
   for (let y = s; y < n; y += ROW) for (let x = w, from: number | null = null; x <= e + ROW; x += ROW) {
-    const wet = x <= e && city.ground.height(x, y + ROW / 2) < SEA
+    const wet = x <= e && city.ground.isSea(x, y + ROW / 2)
     if (wet) from ??= x; else if (from !== null) { out.push([from, y, x - from]); from = null }
   }
   return out

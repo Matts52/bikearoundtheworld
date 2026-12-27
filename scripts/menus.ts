@@ -1,5 +1,5 @@
 // Uses every menu in Chrome from end to end, once with keys alone and once with a simulated gamepad alone, then looks at each screen in several window sizes.
-// Usage: npm run play:menus -- [--out artifacts/menus] [--only keys|gamepad|returning|found|cities|1280x720...]    Pictures go there. Stops with an error if a step fails, or if something is cut off or covered.
+// Usage: npm run play:menus -- [--out artifacts/menus] [--only keys|gamepad|returning|found|cities|hidden|1280x720...]    Pictures go there. Stops with an error if a step fails, or if something is cut off or covered.
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { chromium, type Browser, type Page } from 'playwright-core'
@@ -15,12 +15,13 @@ const SAVE = { version: 1, routes: [{ id: '1', name: 'Haight Street to Fell Stre
   // A ride as it was saved before rides kept their route.
   rides: [{ id: '2', name: 'To the Panhandle', made: '2026-12-21T10:00:00Z', metres: 900, climb: 9, seconds: 200, byLevel: [300, 500, 100, 0], path: [[-122.42723, 37.76935], [-122.4300, 37.76935], [-122.4322, 37.7696], [-122.4322, 37.7709]], notes: [], done: true }], settings: { traffic: 'light', units: 'km/h' } }
 
-async function open(size: [number, number], save?: object, before?: () => void) {
+async function open(size: [number, number], save?: object, before?: () => void, prepare?: (p: Page) => Promise<unknown>) {
   const context = await browser.newContext({ viewport: { width: size[0], height: size[1] } }), page = await context.newPage()
   page.setDefaultTimeout(8000)
   page.on('pageerror', (e) => problems.push(`error: ${e.message}`)); page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()) })
   if (save) await page.addInitScript((s) => { if (!localStorage.getItem('bike-game')) localStorage.setItem('bike-game', s) }, JSON.stringify(save))
   if (before) await page.addInitScript(before)
+  await prepare?.(page)
   await page.goto(base); await page.waitForFunction(() => document.documentElement.dataset.ready === 'yes', undefined, { timeout: 25_000 })
   return page
 }
@@ -153,7 +154,19 @@ async function cities() {
   assert.match(await title(), /Ride again: To the Panhandle[\s\S]* mi/); await p.getByRole('button', { name: /^Your routes/ }).click(); const list = await p.locator('.panel').innerText(); assert.match(list, /Haight Street to Fell Street/); assert.doesNotMatch(list, /Remai/)
   await p.context().close(); console.log('ok   another city and back, each with its own routes, units and credits')
 }
-const jobs = ([['keys', keys], ['gamepad', pad], ['returning', returning], ['found', found], ['cities', cities], ...([[1280, 720], [1280, 720, true], [1024, 640], [768, 900], [600, 800], [390, 780]] as [number, number, boolean?][]).map((a): [string, () => Promise<void>] => [a.join('x'), () => look(...a)])] as [string, () => Promise<void>][]).filter(([name]) => !only || name === only)
+/** A hidden city: Saskatoon with the mark put on its settings as the page loads them, by someone who played it last. No button, open by its address, its saves kept, and back on the title once the mark is gone. */
+async function hidden() {
+  let marked = true, found = 0
+  const p = await open([1280, 720], { ...SAVE, city: 'saskatoon' }, undefined, (page) => page.route('**/src/world/cities.ts*', async (r) => { const was = await r.fetch(), text = await was.text(), now = marked ? text.replace(/id: (["'])saskatoon\1,/, (m) => { found++; return `${m} hidden: true,` }) : text; await r.fulfill({ response: was, body: now, headers: { ...was.headers(), 'cache-control': 'no-store' } }) }))
+  const ready = async (id: string) => { await p.waitForFunction((x) => document.documentElement.dataset.ready === 'yes' && (window as any).game?.id === x, id, { timeout: 25_000 }); await p.waitForSelector('.title') }, names = () => p.locator('.cities button').allInnerTexts(), on = () => p.locator('.cities button[aria-pressed=true]').innerText()
+  await ready('sf-wiggle'); assert.equal(found, 1, 'the mark was put on'); assert.deepEqual(await names(), ['San Francisco'], 'the plain address opens a city on offer'); await p.waitForTimeout(500); await p.screenshot({ path: `${out}/hidden-title.png` })
+  await p.goto(`${base}&city=saskatoon`); await ready('saskatoon'); assert.equal(await on(), 'Saskatoon'); assert.deepEqual(await names(), ['San Francisco', 'Saskatoon']); await p.waitForTimeout(500); await p.screenshot({ path: `${out}/hidden-open.png` })
+  await p.getByRole('button', { name: /^Plan/ }).click(); await p.locator('#to').fill('remai modern'); await p.keyboard.press('Enter'); await p.waitForSelector('.option'); await p.getByRole('button', { name: 'Save', exact: true }).click()
+  await p.reload(); await ready('saskatoon'); await p.getByRole('button', { name: /^Your routes/ }).click(); await p.getByRole('button', { name: /Remai Modern/ }).first().click(); await until(p, 'riding')
+  marked = false; await p.goto(`${base}&city=sf-wiggle`); await ready('sf-wiggle'); assert.deepEqual(await names(), ['San Francisco', 'Saskatoon'], 'without the mark the button is back')
+  await p.context().close(); console.log('ok   a hidden city: no button, open by its address with its saves, and back without the mark')
+}
+const jobs = ([['keys', keys], ['gamepad', pad], ['returning', returning], ['found', found], ['cities', cities], ['hidden', hidden], ...([[1280, 720], [1280, 720, true], [1024, 640], [768, 900], [600, 800], [390, 780]] as [number, number, boolean?][]).map((a): [string, () => Promise<void>] => [a.join('x'), () => look(...a)])] as [string, () => Promise<void>][]).filter(([name]) => !only || name === only)
 // Two at a time: each one draws the city.
 await Promise.all([0, 1].map(async () => { for (let job = jobs.shift(); job; job = jobs.shift()) await Promise.race([job[1](), new Promise<never>((_, no) => setTimeout(() => no(new Error('no end after 60 seconds')), 60_000).unref())]).catch((e: Error) => problems.push(`${job![0]}: ${e.message}\n${e.stack?.split('\n').filter((l) => /menus\.ts/.test(l)).slice(0, 3).join('\n')}`)) }))
 await browser.close(); await server.close()

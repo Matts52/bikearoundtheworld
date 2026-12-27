@@ -2,7 +2,7 @@
 import { type Air, AIRS, QUALITIES, type Quality, SKIES } from '../render/presets.ts'
 import { type Mode, MODES } from '../route/router.ts'
 import { EFFORT } from '../sim/bike.ts'
-import { CITIES, cityOf, HOME } from '../world/cities.ts'
+import { CITIES, cityOf, HOME, listed } from '../world/cities.ts'
 import { type Kind, KINDS } from '../world/places.ts'
 
 export type Action = 'pedal' | 'brake' | 'left' | 'right' | 'push' | 'look' | 'camera' | 'map' | 'like' | 'dislike' | 'info' | 'rewind' | 'pause' | 'mute' | 'cars' | 'bikes' | 'people'
@@ -65,7 +65,8 @@ function tidy(d: Saved): Saved {
   d.rides = d.rides.filter((r) => r && text(r.id, r.name, r.made) && Array.isArray(r.path) && Array.isArray(r.notes) && Array.isArray(r.byLevel) && r.path.every(spot))
   for (const r of d.rides) if (r.route) { if (way(r.route)) r.route = known(r.route); else delete r.route }
   for (const x of [...d.routes, ...d.pins, ...d.rides]) if (typeof x.city !== 'string') delete x.city
-  if (!CITIES.some((c) => c.id === d.city)) d.city = HOME
+  // A hidden city opens from the address bar only. What was saved there stays, under its own mark.
+  if (!listed().some((c) => c.id === d.city)) d.city = HOME
   return d
 }
 /** Was this made in that city? */
