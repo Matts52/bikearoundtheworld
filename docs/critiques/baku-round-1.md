@@ -8,18 +8,28 @@ Build: commit fbd39f4, Baku pack 97b1e923bdf6, 2026-12-27. Critics back: `cyclin
 
 | Severity | Finding | Outcome |
 |---|---|---|
-| Blocker | Station to Old City, Fikrət Əmirov into 28 May: "Turn right" while the line sweeps over four lanes; the note to cross never shows (shared key) | fixed, to be judged again |
-| High | Neftçilər from the sea, then left: three lanes said, six crossed | fixed, to be judged again |
-| High | A path crossing one road alone: the rider must give way (Article 46, III), the game said priority to the right | fixed, to be judged again |
-| High | Exported file leaves out "Not checked on the street" | fixed, to be judged again |
-| High | 100 of 130 push steps have no waypoint in the file | fixed, to be judged again |
-| Medium | Hard streets get a waypoint named "Busy", in every city | fixed, to be judged again |
+| Blocker | Station to Old City, Fikrət Əmirov into 28 May: "Turn right" while the line sweeps over four lanes; the note to cross never shows (shared key) | closed: judged again by the critic on 120 rides |
+| High | Neftçilər from the sea, then left: three lanes said, six crossed | closed: judged again by the critic on 120 rides |
+| High | A path crossing one road alone: the rider must give way (Article 46, III), the game said priority to the right | closed: judged again by the critic on 120 rides |
+| High | Exported file leaves out "Not checked on the street" | closed: judged again by the critic on 120 rides |
+| High | 100 of 130 push steps have no waypoint in the file | closed: judged again by the critic on 120 rides |
+| Medium | Hard streets get a waypoint named "Busy", in every city | closed: judged again by the critic on 120 rides |
 | Medium | 7.7 notes per km, mostly repeats; 18% come after their place | fixed: none late, 161 words per km from 231, still 7.2 notes |
-| Medium | The suggested ride's card sounds like a guarantee | fixed, to be judged again |
-| Medium | U-turn on a main road with uncounted lanes lacks the push wording | fixed, to be judged again |
+| Medium | The suggested ride's card sounds like a guarantee | closed: judged again by the critic on 120 rides |
+| Medium | U-turn on a main road with uncounted lanes lacks the push wording | closed: judged again by the critic on 120 rides |
 | Low | Living streets without a limit score up to Hard; "1 lanes"; three bikeways without a crossing score | last two fixed |
 
 Cost of the first two: up to 5 pushes in a ride, from 3. The critic has not seen the result yet. To judge: 60 km/h is read in the 35 mph row; the 40 row would raise some scores.
+
+**Second look, commit c7a8874.** No blocker is left. The pushes are ruled the right trade (0.44 per km, at most 5 in a ride, about 13 s a ride): none is to be removed. New:
+
+| Severity | Finding | Outcome |
+|---|---|---|
+| High | İstiqlaliyyət, on the way down from the Flame Towers: 449 m on a Hard street, 6 m from a bikeway of 535 m with no point to join | open |
+| Medium | One U-turn on that way is told as three steps | open |
+| Medium | 22 of 61 pushed turns say "push across" where the map shows no crossing near | open |
+| Medium | Notes: about 7.5 per km can be 4.4 without hiding what matters | open |
+| Low | "Away from a junction" where one is 20 m off; 20 of 1,035 crossings at the start never told; living streets | open |
 
 ## Code
 
