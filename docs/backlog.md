@@ -23,14 +23,15 @@ Ordered. The `game-director` agent moves items into a cycle.
 19. A message when a download stalls. Menu leftovers: the planner's sheet at 600 by 800, arrival's many buttons, plainer words for "at least"
 20. Electron app and smart trainers (HW-1)
 21. Places leftovers: 42 at the map edge with no street a rider can reach and leave, some of them on Castro at 18th; about 100 shops with no street wall near enough for a sign; shops the map still lists after they closed; an independent look at the landmarks
-22. Saskatoon: 19th at Avenue B, a signal or stop signs? And critics who did not build it, and someone who knows the streets. Dated photos of the stop signs, which only 26 places could check
-23. Saskatoon: signed on-road bike routes that the map lacks (64 blocks in the city's guide), by asking the city to list its guide or by mapping them
-24. Saskatoon: use the city's traffic counts, so quiet residential streets need not score "busy"
-25. Dirt and rough trails on the riverbank count as calm paths, though some climb 20% and more: tell surface and steepness
-26. Button signals and flashing crossings that work; Nutrien Tower, missing from both surveys; street-name signs as they look in Saskatoon
-27. The electric bike helps up to 40 km/h when pushed; Canada's limit is 32 km/h
-28. Places in Saskatoon: say why a find matters, as in San Francisco; 41 places with no street a rider can reach; `check:places` against a record of its own
-29. Winter
+22. Movers leftovers: Matt's verdict on the new rider and cars in motion; choosing your own rider; dark vans that are hard to make out; a plain face; posing cyclists without making objects every frame; frame times at heavy traffic and in a visible window
+23. Saskatoon: 19th at Avenue B, a signal or stop signs? And critics who did not build it, and someone who knows the streets. Dated photos of the stop signs, which only 26 places could check
+24. Saskatoon: signed on-road bike routes that the map lacks (64 blocks in the city's guide), by asking the city to list its guide or by mapping them
+25. Saskatoon: use the city's traffic counts, so quiet residential streets need not score "busy"
+26. Dirt and rough trails on the riverbank count as calm paths, though some climb 20% and more: tell surface and steepness
+27. Button signals and flashing crossings that work; Nutrien Tower, missing from both surveys; street-name signs as they look in Saskatoon
+28. The electric bike helps up to 40 km/h when pushed; Canada's limit is 32 km/h
+29. Places in Saskatoon: say why a find matters, as in San Francisco; 41 places with no street a rider can reach; `check:places` against a record of its own
+30. Winter
 
 ## Answered by the user, 2026-12-26
 

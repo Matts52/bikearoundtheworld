@@ -37,10 +37,10 @@ People on foot, winter, button signals that work, menus (FRQ-6, done beside this
 | S-5 | Met; the builder ran it | [Critique 2](../critiques/cycle-2-saskatoon.md) |
 | S-6 | Met | `npm run play:menus`. The offer to go back when a city will not open was not tried |
 
-Measured on: Apple silicon, 10 cores, macOS 27, Chrome without a window, WebGPU, 1920 by 1080. Over the 260 s river ride: 16.7 ms median, 16.8 ms at the 99th percentile and worst; ready in 1.8 s. With places and the new menus, over 45 s: the same, ready in 1.7 s. These are not a player's frame times.
+Measured on: Apple silicon, 10 cores, macOS 27, Chrome without a window, WebGPU, 1920 by 1080. Over the 260 s river ride: 16.7 ms median, 16.8 ms at the 99th percentile and worst; ready in 1.8 s. With places, the new menus and the new riders and cars, over 60 s: the same, ready in 1.7 s, 2.0 million triangles. These are not a player's frame times.
 
 **Not tested:** WebGL 2 in Saskatoon, other browsers, a person riding it, any street in person, memory over 30 minutes.
 
-**Joined with [places](cycle-2-places.md) and [menus](cycle-2-menus.md)**, which were built at the same time. Saskatoon has 851 places to search for and 43 to find, all from OpenStreetMap, with shop names on 301 fronts. None has a line on why it matters yet, so no landmark names float over the roofs there. Found places are kept by their OpenStreetMap record, which no two cities share. `check:places` covers San Francisco only.
+**Joined with [places](cycle-2-places.md) and [menus](cycle-2-menus.md)**, which were built at the same time. Saskatoon has 851 places to search for and 43 to find, all from OpenStreetMap, with shop names on 301 fronts. None has a line on why it matters yet, so no landmark names float over the roofs there. Found places are kept by their OpenStreetMap record, which no two cities share. `check:places` covers San Francisco only. The [new riders and cars](cycle-2-movers.md) are drawn at the height of the bridge they are on, with a test, because joining the two pieces of work would have put them on the river without any error.
 
 **Surprises:** the survey that leaves out bridges keeps some overpasses as ground, and the 2021 flight has no tall buildings at all. Both looked plausible in the numbers; comparing with other records found the towers, and random rides found the overpass.

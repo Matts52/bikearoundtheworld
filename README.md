@@ -25,7 +25,7 @@ Streets, hills, bikeways, signals and stop signs come from public records. Traff
 - What it is built with, and why: [platform](docs/research/02-platform.md), [architecture](docs/adr/0001-platform-and-architecture.md)
 - The real city: [San Francisco data](docs/research/03-san-francisco-data.md), [Saskatoon data](docs/research/05-saskatoon-data.md), [licences](docs/adr/0002-data-and-licences.md)
 - Traffic and stress: [research](docs/research/04-traffic-and-safety.md)
-- Progress: [cycle 1](docs/cycles/cycle-1.md), [cycle 2, places](docs/cycles/cycle-2-places.md), [cycle 2, menus](docs/cycles/cycle-2-menus.md), [cycle 2, Saskatoon](docs/cycles/cycle-2-saskatoon.md), [backlog](docs/backlog.md)
+- Progress: [cycle 1](docs/cycles/cycle-1.md), [cycle 2, places](docs/cycles/cycle-2-places.md), [cycle 2, menus](docs/cycles/cycle-2-menus.md), [cycle 2, riders and cars](docs/cycles/cycle-2-movers.md), [cycle 2, Saskatoon](docs/cycles/cycle-2-saskatoon.md), [backlog](docs/backlog.md)
 
 ## Working on it
 

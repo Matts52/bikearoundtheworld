@@ -223,10 +223,10 @@ export class Game {
       while (this.bank >= STEP) { this.bank -= STEP; input = this.pilot ? this.pilot.input(this.bike, this.traffic, STEP) : this.controls.read(STEP); this.step(input) }
       if (this.auto && this.pilot?.done) void this.begin(this.route!, '', true)
     }
-    const s = this.settings, look: Look = { camera: this.auto && this.state === 'title' && !this.choosing ? 'behind' : s.camera, back: this.controls.look(), fov: s.fov, calm: s.calm, shadows: s.shadows, sharpness: s.sharpness }
+    const s = this.settings, look: Look = { camera: this.auto && this.state === 'title' && !this.choosing ? 'behind' : s.camera, back: this.controls.look(), fov: s.fov, calm: s.calm, motor: s.bike === 'electric', shadows: s.shadows, sharpness: s.sharpness }
     const next = this.route && this.guide && !this.auto ? this.route.steps.find((x) => x.at > this.guide!.s + 3 && x.turn !== 'on' && x.turn !== 'start') : null
     // The world moves in whole steps; the picture shows the moment in between, so motion is smooth at any screen rate.
-    const b = this.bike, ahead = live && !this.hud.waiting ? this.bank : 0, shown: Bike = { ...b, p: [b.p[0] + Math.cos(b.heading) * b.v * ahead, b.p[1] + Math.sin(b.heading) * b.v * ahead], heading: b.heading + b.yaw * ahead }
+    const b = this.bike, ahead = live && !this.hud.waiting ? this.bank : 0, shown: Bike = { ...b, p: [b.p[0] + Math.cos(b.heading) * b.v * ahead, b.p[1] + Math.sin(b.heading) * b.v * ahead], heading: b.heading + b.yaw * ahead, odometer: b.odometer + Math.abs(b.v) * ahead }
     this.view.draw(shown, this.traffic, (this.tick % 2 ? 0.5 : 0) + ahead / STEP / 2, look, dt, next && next.turn !== 'end' ? next.p : null, now / 1000)
     if (this.state === 'riding') { this.sound.volume = s.volume; this.sound.update(this.bike, input, this.traffic, dt) }
   }

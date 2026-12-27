@@ -14,9 +14,10 @@ import { Land } from './land.ts'
 import { landmarks } from './landmarks.ts'
 import { type Label, Labels, shopBoards } from './names.ts'
 import { Rider } from './rider.ts'
-import { Movers, Signals, stillThings } from './things.ts'
+import { Movers } from './movers.ts'
+import { Signals, stillThings } from './things.ts'
 
-export interface Look { camera: 'behind' | 'near' | 'eyes'; back: boolean; fov: number; calm: boolean; shadows: boolean; sharpness: number }
+export interface Look { camera: 'behind' | 'near' | 'eyes'; back: boolean; fov: number; calm: boolean; motor: boolean; shadows: boolean; sharpness: number }
 export interface Marker { p: Vec; kind: 'liked' | 'disliked' | 'end' }
 const SKY = '#8fbbdd', HAZE = '#dfe6e6'
 
@@ -42,6 +43,7 @@ export class View {
   /** Height at the end of the route, which may be on a bridge. */
   private end: number | null = null
   private fresh = true
+  private world = 0
   constructor(city: City, canvas: HTMLCanvasElement, webgl: boolean) {
     this.city = city
     this.renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: webgl, powerPreference: 'high-performance' })
@@ -113,8 +115,10 @@ export class View {
 
   draw(b: Bike, traffic: Traffic, alpha: number, look: Look, dt: number, turn: Vec | null, clock: number) {
     const g = this.city.ground, eyes = look.camera === 'eyes', calm = look.calm
-    this.rider.update(b, g, dt, calm, eyes)
-    this.movers.update(traffic, alpha); this.signals.update(traffic.time); this.cull(b.p)
+    // Bodies and wheels go by the world's own time, so nothing stirs while the game is paused.
+    const world = traffic.time + alpha / 30, passed = clamp(world - this.world, 0, 0.1); this.world = world
+    this.rider.update(b, g, passed, calm, eyes, look.motor)
+    this.movers.update(traffic, alpha, b.p, passed); this.signals.update(traffic.time); this.cull(b.p)
     // Chase camera: heading follows gently, height is smoothed so kerbs and bumps do not shake it.
     const ground = g.height(b.p[0], b.p[1], b.z), rate = this.fresh ? 1 : 1 - Math.exp(-dt * (calm ? 2.6 : 3.6)), lift = this.fresh ? 1 : 1 - Math.exp(-dt * 7)
     this.aim = this.fresh ? b.heading : this.aim + angleDiff(b.heading, this.aim) * rate; this.height += (ground - this.height) * lift

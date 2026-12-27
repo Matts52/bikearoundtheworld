@@ -1,6 +1,11 @@
 // Saskatoon: over the river by the city's own ride, on the riverbank trail and the Broadway Bridge.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import type * as THREE from 'three/webgpu'
+import { Movers } from '../src/render/movers.ts'
+import { Rider } from '../src/render/rider.ts'
+import { newBike } from '../src/sim/bike.ts'
+import { SIZE, type Traffic, type Vehicle } from '../src/sim/traffic.ts'
 import { crossing } from './crossing.ts'
 import { saskatoon } from './load.ts'
 
@@ -20,4 +25,20 @@ test('someone on a path below a bridge stays below, and someone on it stays on i
     }
   }
   assert.ok(seen > 10, `${seen} places under bridges`)
+})
+test('cars, cyclists and the rider are drawn on the bridge they are on, not at the river below', { skip }, () => {
+  const city = load(), { ground } = city, deck = [...ground.decks.values()].filter((d) => !d.closed).sort((a, b) => b.line.length - a.line.length)[0], { p, heading } = deck.line.place(deck.line.length / 2), z = ground.on(deck.edge, p)
+  assert.ok(z - ground.height(...p) > 4, 'high over the water')
+  /** How high each part is drawn. Parts shrunk to nothing are hidden. */
+  const heights = (group: THREE.Group) => {
+    const out: number[] = []
+    group.traverse((o) => { const { isInstancedMesh, visible, count, instanceMatrix } = o as THREE.InstancedMesh; if (isInstancedMesh && visible) for (let k = 0; k < count * 16; k += 16) if (Math.hypot(...[0, 1, 2].map((i) => instanceMatrix.array[k + i])) > 0) out.push(instanceMatrix.array[k + 13]) })
+    return out
+  }
+  const on = (group: THREE.Group, what: string) => { const all = heights(group); assert.ok(all.length > 0, what); for (const h of all) assert.ok(h > z - 0.5 && h < z + 3, `${what} drawn ${(h - z).toFixed(1)} m from the deck`) }
+  for (const kind of ['car', 'bus', 'bike'] as const) for (const eye of [p, [p[0] + 200, p[1]]] as [number, number][]) {
+    const movers = new Movers(city, 4), v = { id: 1, kind, tint: 0.3, len: SIZE[kind][0], width: SIZE[kind][1], p, was: p, z, heading, wasHeading: heading, v: 6, braking: true, blink: 0 } as unknown as Vehicle
+    movers.update({ time: 0, vehicles: [v] } as unknown as Traffic, 0, eye, 1 / 60); on(movers.group, kind)
+  }
+  const rider = new Rider(); rider.update(newBike(p, heading, z), ground, 1 / 60, false, false, true); on(rider.group, 'the rider')
 })
