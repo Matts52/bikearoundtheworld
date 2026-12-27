@@ -3,7 +3,7 @@
 import type { Origin, Vec } from '../geo/coords.ts'
 import type { Place } from './places.ts'
 
-export const PACK_VERSION = 4
+export const PACK_VERSION = 5
 export type Bikeway = 'path' | 'separated' | 'buffered' | 'lane' | 'shared' | 'none'
 
 export interface PackInfo {
@@ -15,7 +15,7 @@ export interface PackInfo {
   far: { x: number; y: number; stepX: number; stepY: number; nx: number; ny: number }
   hash: string
   sources: Record<string, { name: string; licence: string; taken: string; url: string }>
-  report: Record<string, number | string | Record<string, number>>
+  report: Record<string, number | string | Record<string, number | Record<string, number>>>
 }
 /** From OpenStreetMap only. */
 export interface PackEdge {
@@ -60,7 +60,9 @@ export interface PackCity {
   crosswalks: Vec[]
   /** Flat rows: ring points, roof height above ground (m). */
   buildings: { ring: Vec[]; holes?: Vec[][]; h: number }[]
-  /** x, y, trunk diameter (inches, 0 unknown), shape: 0 round, 1 tall, 2 palm, 3 blossom */
+  /** x, y, trunk diameter as recorded (inches, 0 unknown), species by its number in `species` */
   trees: [number, number, number, number][]
+  /** The city's own words, `Latin name :: Common name`. */
+  species: string[]
   dates: { bikeways: string; speeds: string; stops: string; signals: string; buildings: string }
 }

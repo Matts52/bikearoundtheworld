@@ -2,18 +2,17 @@
 import * as THREE from 'three/webgpu'
 import type { Vec } from '../geo/coords.ts'
 import { dist } from '../geo/polyline.ts'
-import { rng } from '../geo/random.ts'
 import { light } from '../sim/signals.ts'
 import type { City } from '../world/city.ts'
 import type { Dir } from '../world/graph.ts'
 import type { Solid } from '../world/solid.ts'
-import { area, inside } from '../geo/polyline.ts'
+import { parkTrees, streetTrees } from '../world/trees.ts'
 import { ParkedCars } from './movers.ts'
 import { pose } from './place.ts'
-import { box, merge, rod, treeShapes } from './shapes.ts'
+import { box, merge, rod } from './shapes.ts'
+import { Trees } from './trees.ts'
 
 const lambert = () => new THREE.MeshLambertNodeMaterial({ vertexColors: true })
-/** Paint for things that come and go: each instance has its own `fade`, drawn as a fine scatter of holes, so nothing needs sorting. */
 const kerbSide = (n: number, w: number) => (n >= 0 ? n + w : n - w)
 
 /** Instances sorted into squares, so far ones cost nothing. */
@@ -34,24 +33,8 @@ export function stillThings(city: City, solid: Solid, anisotropy: number): { gro
   group.add(near, mid)
   const parked = new ParkedCars(solid.parked, ground), paint = lambert()
   group.add(parked.group)
-  // Street trees are the city's records. Park trees are SCATTERED: no source here maps them one by one.
-  const trees: [number, number, number, number][] = city.data.trees.slice(), chance = rng(5)
-  for (const a of city.streets.areas) {
-    if (a.kind !== 'park' && a.kind !== 'wood') continue
-    const xs = a.ring.map((p) => p[0]), ys = a.ring.map((p) => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0
-    if (Math.abs(area(a.ring)) < 900) continue
-    const gap = a.kind === 'wood' ? 9 : 17
-    for (let i = 0; i < (w * h) / (gap * gap); i++) {
-      const p: Vec = [x0 + chance() * w, y0 + chance() * h], size = 10 + chance() * 22, shape = chance() < 0.55 ? 0 : 1
-      if (!inside(p, a.ring) || [...graph.around(p, 6)].some((e) => e.line.nearest(p).d < e.section.left + 3)) continue
-      if (city.streets.walks.some((l) => l.some((q, i) => i > 0 && near2(p, l[i - 1], q) < 2)) || city.streets.areas.some((o) => (o.kind === 'pitch' || o.kind === 'playground') && inside(p, o.ring))) continue
-      trees.push([p[0], p[1], size, shape])
-    }
-  }
-  treeShapes().forEach((shape, k) => scatter(mid, shape, paint, trees.filter((t) => t[3] === k).map((t) => {
-    const r = rng(Math.round(t[0] * 100 + t[1])), size = 0.5 + Math.min(1, (t[2] || 5) / 24) * 0.75 + r() * 0.2, c = new THREE.Color().setHSL(0, 0, 0.86 + r() * 0.14)
-    return { p: [t[0], t[1]] as Vec, m: pose(t[0], ground.height(t[0], t[1]), t[1], r() * 6.28, 0, 0, size).clone(), c }
-  }), 130))
+  const trees = new Trees([...streetTrees(city), ...parkTrees(city)], ground)
+  group.add(trees.group)
   // Posts beside separated bikeways, stop signs, street names, kerbs.
   const post = merge([rod([0, 0, 0], [0, 0.95, 0], 0.045, '#f3f1ea'), rod([0, 0.62, 0], [0, 0.72, 0], 0.048, '#c9ccd0')]), posts: { p: Vec; m: THREE.Matrix4 }[] = [], poles: typeof posts = [], signs: typeof posts = []
   for (const e of graph.edges) {
@@ -70,9 +53,8 @@ export function stillThings(city: City, solid: Solid, anisotropy: number): { gro
   scatter(near, plate, new THREE.MeshLambertNodeMaterial({ map: faceMap }), signs, 220, false)
   scatter(near, new THREE.CircleGeometry(0.4, 8, Math.PI / 8).rotateY(Math.PI / 2).translate(-0.04, 2.5, 0), new THREE.MeshLambertNodeMaterial({ color: '#8f9396' }), signs, 220, false)
   mid.add(names(city, anisotropy)); mid.add(kerbs(city))
-  return { group, cull: (p) => { parked.update(p); for (const [g, reach] of [[near, 260], [mid, 620]] as const) for (const m of g.children) if (m.userData.at) m.visible = dist(m.userData.at, p) < reach + m.userData.r } }
+  return { group, cull: (p) => { parked.update(p); trees.update(p); for (const [g, reach] of [[near, 260], [mid, 620]] as const) for (const m of g.children) if (m.userData.at) m.visible = dist(m.userData.at, p) < reach + m.userData.r } }
 }
-const near2 = (p: Vec, a: Vec, b: Vec) => { const ex = b[0] - a[0], ey = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * ex + (p[1] - a[1]) * ey) / (ex * ex + ey * ey || 1))); return Math.hypot(p[0] - a[0] - ex * t, p[1] - a[1] - ey * t) }
 
 /** White street-name blades at junctions, as in San Francisco. */
 function names(city: City, anisotropy: number): THREE.Object3D {

@@ -28,7 +28,7 @@ From new pictures of every screen and hard place (`npm run play:shots -- --tour`
 1. **First view (small).** Open the title screen somewhere that looks good, and dress the blank walls at the start of the ride. The real Duboce path has a bike mural, which the game already lists as a place; paint a mural of our own, not a copy.
 2. **Measure.** Find the real time per frame without the 60 Hz limit, here and on a base laptop. Every later slice spends from that.
 3. **Light and air.** Warmer light, soft contact shadows, clouds, and San Francisco fog. Time of day as a setting.
-4. **Trees and street furniture.** Several kinds of tree, lamp posts, wires, bins and benches. Fade whatever hides the rider.
+4. **Trees and street furniture.** Several kinds of tree, lamp posts, wires, bins and benches. Fade whatever hides the rider. The kinds of tree, from the city's own species records, are built in [cycle 3](../cycles/cycle-3-trees.md).
 5. **Walls, roofs and ground.** Side walls, roof detail, and asphalt, concrete and grass with more life in them.
 6. **Movers.** Better cars, buses, bikes and rider, with smoother movement. Now [FRQ-7](frq-7-realistic-riders-and-vehicles.md).
 7. **Quality setting.** One low, medium or high choice in place of "Shadows" and "Picture", with a sensible first pick for the machine.

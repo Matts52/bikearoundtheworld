@@ -19,7 +19,7 @@ What the real street has and what the game shows. The counterpart of Quillody's 
 | Parked cars | Doors, sight lines | To be found | partial: where parking is mapped or assumed; cars invented |
 | Buildings | Finding your way | DataSF (2010) | partial: 2010 outlines and heights |
 | Roof shapes, facades | Recognition | Inferred | partial: invented |
-| Street trees | Look, shade | DataSF | partial: city list, sizes partly assumed |
+| Street trees | Look, shade, finding your way | DataSF | partial: place, species and trunk from the city list, drawn as 18 kinds; height and width estimated, crowns pruned by us; park trees invented ([record](../cycles/cycle-3-trees.md)) |
 | Shops and landmarks | Finding your way | OpenStreetMap | partial: searchable, with date; names on shop fronts, on a wall chosen by us; four landmarks modelled by eye. 2 of 20 sampled places wrong, 3 unsettled ([record](../cycles/cycle-2-places.md)) |
 | Cars | Stress | Volumes assumed | partial: volumes assumed; five made-up body types, no real makes |
 | Buses and streetcars | Stress, hazards | To be found (Muni schedules) | partial: buses have their own shape but behave as large cars, no routes or stops; no streetcars |

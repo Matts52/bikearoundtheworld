@@ -3,6 +3,7 @@
 //        npm run play:shots -- --tour   pictures of every screen and of the known hard places in the fidelity-check skill
 //        npm run play:shots -- --places   finds a cafe by name, rides to it, and takes the landmarks and some shop fronts
 //        npm run play:shots -- --closeup   the rider, other cyclists and every kind of vehicle from close by
+//        npm run play:shots -- --trees   every kind of tree side by side, in colour and in grey, and streets where the city records them
 // --free lifts the 60 Hz limit, so frameMs shows the real cost of a frame. Compare it only with another --free run on the same machine.
 // --keys rides with real key presses, as a player would, instead of the built-in pilot. It needs a route, and it is clumsier.
 // Uses the installed Google Chrome. --window shows it: only then do frame times describe a player's machine.
@@ -19,6 +20,10 @@ const PLACES: [string, number, number, number][] = [
 const FRONTS: [string, number, number, number][] = [
   ['painted-ladies', -122.43315, 37.77622, -8], ['painted-ladies-street', -122.43289, 37.7759, 75], ['castro-theatre', -122.4352, 37.76178, 42], ['castro-street', -122.4351, 37.7613, 85], ['mission-dolores', -122.42604, 37.76418, 165], ['mission-dolores-street', -122.42623, 37.7634, 105],
   ['haight-shops', -122.4318, 37.7719, 190], ['valencia-shops', -122.4217, 37.7648, 265],
+]
+/** Streets where the city records many trees of one kind. */
+const GROVES: [string, number, number, number][] = [
+  ['dolores-palms', -122.42623, 37.7634, 85], ['duboce-park', -122.4329, 37.7694, 0],
 ]
 const flag = (name: string, fallback = '') => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? fallback : process.argv[i + 1] ?? '' }
 const has = (name: string) => process.argv.includes(`--${name}`)
@@ -119,7 +124,14 @@ async function closeup() {
   await look('car0-side', [0, -6.4, 1.2], [0, 0, 0.7], 42, 'car0'); await look('car2-side', [0, -6.4, 1.2], [0, 0, 0.7], 42, 'car2')
   for (const kind of ['bike6', 'bike7', 'bike8']) await look(`${kind}-side`, [1.6, -3.2, 1.4], [0, 0, 0.92], 36, kind)
 }
+/** Every kind of tree in rows, young to old, then real streets known for one kind. */
+async function trees() {
+  await page.goto(base); await ready()
+  for (const [name, kinds, grey] of [['1', 0, false], ['2', 9, false], ['grey', 0, true], ['grey-2', 9, true]] as const) { await page.evaluate(async ([from, grey]) => { const url = '/scripts/tree-sheet.ts'; await (await import(url)).sheet(from, grey) }, [kinds, grey] as const); await shot(`trees-${name}`) }
+  for (const [name, lon, lat, look] of GROVES) { await page.goto(`${base}&ride=${lon},${lat}&look=${look}`); await ready(); await page.waitForTimeout(2500); await shot(`grove-${name}`) }
+}
 try {
+  if (has('trees')) { await trees(); console.log(problems.length ? [...new Set(problems)].join('\n') : `Pictures are in ${out}`); throw null }
   if (has('places')) { await places(); console.log(problems.length ? [...new Set(problems)].join('\n') : `Pictures are in ${out}`); throw null }
   if (has('closeup')) { await closeup(); console.log(problems.length ? [...new Set(problems)].join('\n') : `Pictures are in ${out}`); throw null }
   if (has('tour')) { await tour(); console.log(problems.length ? [...new Set(problems)].join('\n') : `Pictures are in ${out}`); throw null }

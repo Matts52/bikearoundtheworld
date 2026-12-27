@@ -8,6 +8,7 @@ import { giveDoors, openStreets, readPlaces } from './places.ts'
 import { projection, type Vec } from '../src/geo/coords.ts'
 import { angleDiff, area, dist, Grid, inside, Line, simplify } from '../src/geo/polyline.ts'
 import { type Bikeway, PACK_VERSION, type PackBike, type PackCity, type PackEdge, type PackInfo, type PackStreets } from '../src/world/pack.ts'
+import { treeKind } from '../src/world/trees.ts'
 import { LaneGraph } from '../src/world/graph.ts'
 
 const RAW = new URL('../data/raw/sf/', import.meta.url), OUT = new URL('../data/packs/sf-wiggle/', import.meta.url)
@@ -26,7 +27,7 @@ const pt = ([lon, lat]: number[]): Vec => { const [x, y] = toLocal(lon, lat); re
 const [w, s] = pt([PILOT.west, PILOT.south]), [e, n] = pt([PILOT.east, PILOT.north])
 const bounds: [number, number, number, number] = [w, s, e, n]
 const inArea = (p: Vec, pad = 25) => p[0] > w - pad && p[0] < e + pad && p[1] > s - pad && p[1] < n + pad
-const report: Record<string, number | string | Record<string, number>> = {}
+const report: PackInfo['report'] = {}
 const lines = (f: Feature): Line[] => (f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates).filter((c: any) => c.length > 1).map((c: number[][]) => new Line(c.map(pt)))
 const count = <T>(items: T[], key: (t: T) => string) => { const c: Record<string, number> = {}; for (const i of items) c[key(i)] = (c[key(i)] ?? 0) + 1; return c }
 
@@ -291,7 +292,7 @@ const toBike = (p: Record<string, string | null>): PackBike => ({
   type: p.facility_t === 'CLASS I' ? 'path' : p.facility_t === 'CLASS IV' ? 'separated' : p.facility_t === 'CLASS III' ? 'shared' : p.buffered === 'YES' ? 'buffered' : 'lane',
   parkingBarrier: /PARKING/.test(p.barrier ?? ''), barrier: (p.barrier ?? '').toLowerCase(), year: Math.max(Number(p.update_yr) || 0, Number(p.install_yr) || 0), disputed: false, date: day(p),
 })
-const data: PackCity = { bike: {}, speed: {}, signals: [], stops: [], crosswalks: [], buildings: [], trees: [], bans: [], dates: { bikeways: '', speeds: '', stops: '', signals: '', buildings: '2010' } }
+const data: PackCity = { bike: {}, speed: {}, signals: [], stops: [], crosswalks: [], buildings: [], trees: [], species: [], bans: [], dates: { bikeways: '', speeds: '', stops: '', signals: '', buildings: '2010' } }
 /** The date most rows carry. The newest would make old records look fresh. */
 const asOf = (fs: Feature[]) => { const c = count(fs, (f) => day(f.properties)); return Object.keys(c).sort((a, b) => c[b] - c[a] || a.localeCompare(b))[0] ?? '' }
 const bikeRows = features('bikeways'), speedRows = features('speeds')
@@ -405,16 +406,24 @@ data.buildings = buildings.filter((b) => {
   if (on > 8 || (A < 60 && on > 3)) { gone++; return false }
   return true
 }).map((b) => (b.holes?.length ? b : { ring: b.ring, h: b.h }))
-const shapeOf = (species: string) => /palm|phoenix|washingtonia|trachycarpus|syagrus|cordyline|dracaena/i.test(species) ? 2 : /prunus|cherry|plum|magnolia|pear|malus|crape|jacaranda/i.test(species) ? 3 : /pine|pinus|cypress|cupress|redwood|sequoia|ginkgo|poplar|populus|eucalyptus|brisbane|cedar|podocarpus/i.test(species) ? 1 : 0
 let treesMoved = 0
-data.trees = features('trees').map((f) => {
+const treesLeft = { 'a stump, an empty site or a shrub': 0, 'no name and no trunk size': 0 }, inchesOf = (f: Feature) => Math.max(0, Math.round(Number(f.properties.mapdbh)) || 0)
+const treeRows = features('trees').filter((f) => {
+  const kind = treeKind(f.properties.species ?? '')
+  if (kind === 'none') { treesLeft['a stump, an empty site or a shrub']++; return false }
+  if (kind === 'unnamed' && !inchesOf(f)) { treesLeft['no name and no trunk size']++; return false }
+  return true
+})
+data.species = [...new Set(treeRows.map((f) => String(f.properties.species ?? '').trim()))].sort()
+const speciesAt = new Map(data.species.map((s, i) => [s, i]))
+data.trees = treeRows.map((f) => {
   let p = pt([Number(f.properties.longitude), Number(f.properties.latitude)])
   for (const g of graph.near(p[0], p[1], p[0], p[1])) {
     if (g.src.kind !== 'street') continue
     const h = g.line.nearest(p), half = g.section.left + 0.8
     if (h.d < half && h.d > 1.5 && h.s > 0.5 && h.s < g.line.length - 0.5) { const q = g.line.place(h.s, Math.sign(h.side) * half).p; p = [cm(q[0]), cm(q[1])]; treesMoved++ }
   }
-  return [p[0], p[1], Math.min(60, Number(f.properties.mapdbh) || 0), shapeOf(f.properties.species ?? '')] as [number, number, number, number]
+  return [p[0], p[1], inchesOf(f), speciesAt.get(String(f.properties.species ?? '').trim())!] as [number, number, number, number]
 }).filter((t) => inArea([t[0], t[1]], 0)).sort((a, b) => a[0] - b[0] || a[1] - b[1])
 
 // ---------- Places (OpenStreetMap only), each with a spot on a street a rider can reach
@@ -444,7 +453,7 @@ report['bus lanes on the map with no side given, not placed'] = busSideless
 report['junctions'] = { signal: graph.junctions.filter((j) => j.signal).length, 'with a stop sign': graph.junctions.filter((j) => j.approaches.some((a) => a.control === 'stop')).length, all: graph.junctions.length }
 report['signal timings'] = 'assumed'
 report['buildings'] = { kept: data.buildings.length, 'removed, on a street today': gone }
-report['trees'] = { street: data.trees.length, 'moved to the kerb': treesMoved }
+report['trees'] = { street: data.trees.length, 'moved to the kerb': treesMoved, 'left out': treesLeft, 'trunk size unknown': data.trees.filter((t) => !t[2]).length, species: data.species.length, kinds: count(data.trees, (t) => { const k = treeKind(data.species[t[3]]); return k === 'unnamed' ? 'plain' : k }) }
 report['places'] = count(places, (p) => p.kind)
 report['places worth finding'] = places.filter((p) => p.find).length
 report['places with no street a rider can reach'] = places.filter((p) => !p.door).length
