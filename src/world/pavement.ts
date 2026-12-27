@@ -1,7 +1,7 @@
 // The shape of the sidewalks: where they are, how high they stand, and where kerb ramps cut them. Worked out from the lane graph and building outlines.
 // Widths, corner curves and ramps are INFERRED, drawn by rule and not surveyed. The slab, the painted ground, feet, wheels and poles all read this one shape.
 import type { Vec } from '../geo/coords.ts'
-import { clamp, dist, Grid, inside } from '../geo/polyline.ts'
+import { clamp, dist, Grid, within } from '../geo/polyline.ts'
 import type { City } from './city.ts'
 import type { Edge } from './graph.ts'
 import type { PackTile } from './pack.ts'
@@ -114,7 +114,7 @@ export class Pavement {
     if (t > 1) return 0
     const back = 0.3 + t * (far - 0.3)
     // Paving is never carried into a mapped park.
-    if (back > own + 0.3) { const m = e.line.place(s, side * (e.section.left + (own + back) / 2)).p; if ([...this.parks.around(m, 0)].some((ring) => inside(m, ring))) return 0 }
+    if (back > own + 0.3) { const m = e.line.place(s, side * (e.section.left + (own + back) / 2)).p; if ([...this.parks.around(m, 0)].some((ring) => within(m, ring))) return 0 }
     return Math.min(SLAB.widest, back + 0.15)
   }
   private near(x: number, y: number): Near {

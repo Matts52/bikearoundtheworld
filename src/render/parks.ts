@@ -2,7 +2,7 @@
 // Boulders and the hedge-like planting in beds are INVENTED inside outlines the map gives as bare rock, scrub or garden.
 import * as THREE from 'three/webgpu'
 import type { Vec } from '../geo/coords.ts'
-import { Grid, inside, Line } from '../geo/polyline.ts'
+import { Grid, Line, within } from '../geo/polyline.ts'
 import { hash, rng } from '../geo/random.ts'
 import type { City } from '../world/city.ts'
 import { type Area, type Barrier, type PackTile, type Thing, tileOf } from '../world/pack.ts'
@@ -101,7 +101,7 @@ export class ParkThings {
 /** Even chance over the part of an area inside a box. The seed is its outline and the box, so the same map gives the same picture. */
 function* spread(a: Area, [x0, y0, x1, y1]: Box, many: number, salt: number, visit: (p: Vec, chance: () => number) => void): Generator<void, void> {
   const c = rng(hash(`${salt}${a.kind}${a.ring[0]}${x0},${y0}`)), w = x1 - x0, h = y1 - y0
-  for (let i = 0; i < w * h * many; i++) { const p: Vec = [x0 + c() * w, y0 + c() * h]; if (inside(p, a.ring)) visit(p, c); if (i % 40 === 39) yield }
+  for (let i = 0; i < w * h * many; i++) { const p: Vec = [x0 + c() * w, y0 + c() * h]; if (within(p, a.ring)) visit(p, c); if (i % 40 === 39) yield }
 }
 const CELL = 24, GRASS = 55, DENSE = 1.4
 /** Grass that stands up close to the rider. It grows in small squares just ahead and goes again behind: a whole park of it would fill the memory and never be seen. */
@@ -144,7 +144,7 @@ export class Meadow {
     const c = rng(hash(`grass${key}`))
     for (let n = 0; n < CELL * CELL * DENSE; n++) {
       if (n % 25 === 24) yield
-      const p: Vec = [x0 + c() * CELL, y0 + c() * CELL], pick = c(), turn = c() * 6.283, size = c(), light = c(), a = areas.find((o) => inside(p, o.ring)), tuft = a && a.kind !== 'pitch' ? lookOf(a).tuft : undefined // the areas lie largest first, so the last one that holds a place is the one on top
+      const p: Vec = [x0 + c() * CELL, y0 + c() * CELL], pick = c(), turn = c() * 6.283, size = c(), light = c(), a = areas.find((o) => within(p, o.ring)), tuft = a && a.kind !== 'pitch' ? lookOf(a).tuft : undefined // the areas lie largest first, so the last one that holds a place is the one on top
       if (!tuft || pick > tuft[2] / DENSE || !ways.some((e) => e.line.nearest(p).d < 20) || !this.stand.open(p, 0.3)) continue
       const s = tuft[1] * (0.7 + size * 0.6), v = 0.85 + light * 0.3, l = out.get(tuft[0]) ?? []
       l.push({ p, m: pose(p[0], ground.height(p[0], p[1]) - 0.01, p[1], turn).clone().scale(new THREE.Vector3(0.3 + s * 0.4, s, 0.3 + s * 0.4)), c: new THREE.Color(v, v, v * 0.95) }); out.set(tuft[0], l)

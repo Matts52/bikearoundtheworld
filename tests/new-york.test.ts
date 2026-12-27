@@ -5,6 +5,8 @@ import { fromNewYorkFeet, toNewYorkFeet } from '../pipeline/lambert.ts'
 import { plain } from '../pipeline/new-york.ts'
 import { projection } from '../src/geo/coords.ts'
 import type { Vec } from '../src/geo/coords.ts'
+import { inside, within } from '../src/geo/polyline.ts'
+import { rng } from '../src/geo/random.ts'
 import { Router } from '../src/route/router.ts'
 import { toGpx } from '../src/route/gpx.ts'
 import { crossingStress } from '../src/route/stress.ts'
@@ -78,4 +80,10 @@ test('known streets are what they are', { skip }, () => {
 test('a route file says where its facts come from', { skip }, () => {
   const c = load(), r = new Router(c).find(c.settings.ride.stops.map((p) => local(...p)), 'calm')!, x = toGpx(c, r, 'Over the East River')
   assert.match(x, /bikeways, speeds and stop signs from NYC Open Data/); assert.doesNotMatch(x, /DataSF|signals/)
+})
+test('the quick test for a place in a long ring agrees with the plain one, on the river\'s own shape', { skip }, () => {
+  const ring = load().streets.areas.filter((a) => a.kind === 'water').sort((a, b) => b.ring.length - a.ring.length)[0].ring, xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]), chance = rng(7), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0
+  assert.ok(ring.length > 500); let wet = 0
+  for (const p of [...ring, ...Array.from({ length: 20_000 }, (): Vec => [x0 + (chance() * 1.1 - 0.05) * w, y0 + (chance() * 1.1 - 0.05) * h])]) { assert.equal(within(p, ring), inside(p, ring), String(p)); if (inside(p, ring)) wet++ }
+  assert.ok(wet > 1000)
 })

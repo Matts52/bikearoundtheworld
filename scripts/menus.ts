@@ -152,7 +152,7 @@ async function cities() {
   await p.getByRole('button', { name: 'New York', exact: true }).click(); await ready('new-york'); await p.waitForTimeout(500); await p.screenshot({ path: `${out}/new-york-title.png` })
   assert.match(await title(), /Ride over the Manhattan Bridge[\s\S]* mi\b/); assert.doesNotMatch(await title(), /Your routes|Ride again|Wiggle does| km\b/, 'nothing of the other cities here')
   await p.getByRole('button', { name: /^Plan/ }).click(); await p.locator('#to').fill('bedford grand'); await p.keyboard.press('Enter'); await p.waitForSelector('.option')
-  assert.match(await p.locator('.credit').first().innerText(), /NYC Open Data[\s\S]*OpenStreetMap/); await p.screenshot({ path: `${out}/new-york-map.png` }); await p.getByRole('button', { name: 'Close' }).click()
+  assert.match(await p.locator('.credit').first().innerText(), /OpenStreetMap[\s\S]*NYC Open Data/); await p.screenshot({ path: `${out}/new-york-map.png` }); await p.getByRole('button', { name: 'Close' }).click()
   await p.reload(); await ready('new-york'); await p.getByRole('button', { name: 'San Francisco', exact: true }).click(); await ready('sf-wiggle')
   assert.match(await title(), /Ride again: To the Panhandle[\s\S]* mi/); await p.getByRole('button', { name: /^Your routes/ }).click(); const list = await p.locator('.panel').innerText(); assert.match(list, /Haight Street to Fell Street/); assert.doesNotMatch(list, /Remai/)
   await p.context().close(); console.log('ok   another city and back, each with its own routes, units and credits')
