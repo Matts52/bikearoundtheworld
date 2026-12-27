@@ -93,7 +93,7 @@ export class View {
     await tell(0.55, 'Mixing the paint'); this.looks = materials(a); this.slant = a; this.still = new Still(this.city, a)
     // Bridges are few and seen from afar, so they stand from the start and not tile by tile.
     if (this.city.ground.decks.size) { await tell(0.58, 'Building the bridges'); this.scene.add(bridges(this.city, rails, this.land.painter, a)); if (this.city.info.core) this.scene.add(viaducts(this.city)) }
-    if (!this.city.info.base) for (const m of [sea(this.city), piers(this.city), bayBridge(this.city)]) if (m) this.scene.add(m)
+    if (this.city.info.sea) for (const m of [sea(this.city), piers(this.city), bayBridge(this.city)]) if (m) this.scene.add(m)
     await tell(0.6, 'Timing the lights'); this.signals = new Signals(this.city); this.movers = new Movers(this.city); this.walkers = new Walkers(this.city); this.scene.add(this.movers.group, this.walkers.group, this.still.group)
   }
   /** Puts up the tall buildings of the whole city. They come after the ride has begun. */

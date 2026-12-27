@@ -121,6 +121,9 @@ export async function sanFrancisco({ raw, taken, pt, toLonLat, inArea, osm }: Fr
     {
       const lost = bikeRows.filter((f) => !usedBike.has(f)).flatMap(lines), g = new Grid<Line>(30)
       for (const l of lost) { const xs = l.pts.map((p) => p[0]), ys = l.pts.map((p) => p[1]); g.add(l, Math.min(...xs) - 12, Math.min(...ys) - 12, Math.max(...xs) + 12, Math.max(...ys) + 12) }
+      // The next pieces of the same roadway, when the crooked record reaches them no better: up to the next piece that has one.
+      const at = nodes.map(() => [] as number[]); edges.forEach((e, i) => { at[e.a].push(i); at[e.b].push(i) })
+      for (const id of turnedRound) for (const n of [edges[id].a, edges[id].b]) for (const i of at[n]) if (edges[i].kind === 'street' && edges[i].oneway && edges[i].name === edges[id].name && !data.bike[i]) turnedRound.add(i)
       data.bikeUnsure = edges.flatMap((edge, id) => {
         if (edge.kind !== 'street' || data.bike[id]) return []
         if (turnedRound.has(id)) return [id]

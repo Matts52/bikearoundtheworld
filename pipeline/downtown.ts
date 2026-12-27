@@ -165,8 +165,8 @@ const taper = (ring: Vec[], from: number, to: number): Tier[] => {
   const n = Math.round((to - from) / 4), mid: Vec = [ring.reduce((s, p) => s + p[0], 0) / ring.length, ring.reduce((s, p) => s + p[1], 0) / ring.length]
   return Array.from({ length: n }, (_, i) => { const k = 1 - (i + 0.5) / n; return { ring: ring.map((p): Vec => [cm(mid[0] + (p[0] - mid[0]) * k), cm(mid[1] + (p[1] - mid[1]) * k)]), h: cm(from + ((to - from) * (i + 1)) / n) } })
 }
-/** Stone, not glass: where the map gives a colour, or says the building is old or a landmark. The colour of the pyramid is by eye. */
-const lookOf = (t: Record<string, string>) => { const c = t['building:colour'] ?? '', look = /^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : t['roof:shape'] === 'pyramidal' ? '#e4e0d6' : parseInt(t.start_date ?? '') < 1945 || t.heritage || t.historic ? 'stone' : ''; return look ? { look } : {} }
+/** Glass where the map says so. Stone where it gives a colour, or says the building is old or a landmark. The colour of the pyramid is by eye. */
+const lookOf = (t: Record<string, string>) => { const c = t['building:colour'] ?? '', year = Number(/\b\d{4}\b/.exec(t.start_date ?? '')?.[0] ?? NaN), look = /glass/.test(t['building:material'] ?? '') ? 'glass' : /^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : t['roof:shape'] === 'pyramidal' ? '#e4e0d6' : year < 1945 || t.heritage || t.historic ? 'stone' : ''; return look ? { look } : {} }
 const metres = (v = '') => { const n = parseFloat(v); return Number.isFinite(n) ? (/'|ft/.test(v) ? n * 0.3048 : n) : 0 }
 export function readBuildings(records: Osm[], pt: Frame['pt'], take: (p: Vec) => boolean, surface: Height, roof: Height): Building[] {
   const out: Building[] = [], grid = new Grid<Building>(40)
@@ -177,8 +177,8 @@ export function readBuildings(records: Osm[], pt: Frame['pt'], take: (p: Vec) =>
     if ([...grid.near(...mid, ...mid)].some((b) => ring.every((p) => inside([p[0] + (mid[0] - p[0]) * 0.1, p[1] + (mid[1] - p[1]) * 0.1], b.ring)) && !b.holes.some((h) => inside(mid, h)))) continue
     const land = ring.reduce((t, p) => t + surface(...p), 0) / ring.length, { h, tiers: all } = shapeOf(ring, holes, roof, land), told = metres(o.tags!.height) || (Number(o.tags!['building:levels']) || 0) * 3.4
     const real = h >= 2
-    // Far above what the map says of a tower: the survey met the crane that was building it.
-    const tiers = told > 40 && h < told * 1.45 ? all.filter((t) => t.h < told * 1.45) : all; cranes.left += all.length - tiers.length
+    // Thin, and far above what the map says of a tower: the survey met the crane that was building it, or a flagpole. Something wide up there is a tower that the map leaves out.
+    const tiers = told > 40 ? all.filter((t) => t.h < told * 1.45 || Math.abs(area(t.ring)) > 100) : all; cranes.left += all.length - tiers.length
     heightsFrom[real ? 'the 2023 survey' : told > 2 ? 'the map: built since the survey' : 'nothing: one floor assumed']++
     const b: Building = { ring, holes, h: real ? h : cm(told > 2 ? told : 3.2), ...(tiers.length ? { tiers: o.tags!['roof:shape'] === 'pyramidal' && Math.max(...tiers.map((t) => t.h)) > 100 ? taper(ring, h, Math.max(...tiers.map((t) => t.h))) : tiers } : {}), ...lookOf(o.tags!) }
     out.push(b); grid.add(b, w, s, e, n)

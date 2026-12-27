@@ -22,7 +22,7 @@ const SKINS: Record<Front, string[]> = {
 }
 /** What a tower is made of. Low ones downtown are mostly the older stone and brick; the highest are mostly glass. */
 export function skinOf(id: number, high: number, look?: string): { front: Front; tint: THREE.Color } {
-  const chance = rng(id * 2654435761 + 11), roll = chance(), glassy = look ? 0 : clamp((high - 40) / 220, 0.12, 0.6), front: Front = roll < glassy ? 'glass' : roll < glassy + 0.18 ? 'bands' : 'grid', list = SKINS[front]
+  const chance = rng(id * 2654435761 + 11), roll = chance(), glassy = look === 'glass' ? 1 : look ? 0 : clamp((high - 40) / 220, 0.12, 0.6), front: Front = roll < glassy ? 'glass' : roll < glassy + 0.18 ? 'bands' : 'grid', list = SKINS[front]
   if (look?.startsWith('#')) return { front: 'grid', tint: new THREE.Color(look) }
   return { front, tint: new THREE.Color(list[Math.floor(chance() * list.length)]).offsetHSL((chance() - 0.5) * 0.02, 0, (chance() - 0.5) * 0.05) }
 }

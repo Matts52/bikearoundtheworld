@@ -9,7 +9,7 @@ What the real street has and what the game shows. The counterpart of Quillody's 
 | Ground and grade | Effort, route choice | USGS 1 m | partial: 9 of 10 sampled blocks within 1 point; Palm Lane is off by 5 where the survey sees a wall |
 | Road and junction shape | Everything | OpenStreetMap | partial: centre lines real, corners approximate, widths inferred (median 1.4 m narrower than the city's kerbs; up to 7.9 m too narrow in the Sunset) |
 | Travel lanes and directions | Stress, traffic | OpenStreetMap | partial: from the map, transit lanes, turn bans and streets closed to private cars included, part-time one-ways not; sampled again on the [larger map](../critiques/cycle-2-larger-map.md) |
-| Bikeway type and barrier | Stress | DataSF | partial: city record by class and direction; how it ends at a junction is unknown; 208 of 2,590 records not joined, and 64 streets beside one are `unknown`; about 650 m downtown drawn twice; Slow Streets not shown |
+| Bikeway type and barrier | Stress | DataSF | partial: city record by class and direction; how it ends at a junction is unknown; 208 of 2,590 records not joined, and 68 streets beside one are `unknown`; about 650 m downtown drawn twice; Slow Streets not shown |
 | Speed limits | Stress | DataSF | partial: used for stress, with date; not drawn as signs |
 | Kerbs, islands, sidewalks | Where you can ride | DataSF (2014, 2016) | partial: raised sidewalks with kerbs, rounded corners and ramps, all drawn by rule; no islands or real kerb lines |
 | Traffic signals | Right of way | DataSF; timings assumed | partial: places recorded, timings assumed |
@@ -17,7 +17,7 @@ What the real street has and what the game shows. The counterpart of Quillody's 
 | Crosswalks | People crossing | DataSF, partly | partial: at marked junctions, one pattern |
 | Streetcar tracks | Wheel hazard | OpenStreetMap | partial: drawn, warned about; no wheel hazard in play |
 | Parked cars | Doors, sight lines | To be found | partial: where parking is mapped or assumed; cars invented |
-| Buildings | Finding your way | Downtown: OpenStreetMap, heights from the USGS laser survey of 2023. Elsewhere: DataSF (2010) | partial: downtown in several heights, the ten tallest checked by test, 23 parts taken for cranes and left out; elsewhere outlines and one height of 2010 |
+| Buildings | Finding your way | Downtown: OpenStreetMap, heights from the USGS laser survey of 2023. Elsewhere: DataSF (2010) | partial: downtown in several heights, the ten tallest checked by test, 13 thin parts taken for cranes or poles and left out; elsewhere outlines and one height of 2010 |
 | Roof shapes, facades | Recognition | Inferred | partial: invented. The mural on Duboce is on record; its wall is inferred and its picture is our own |
 | Lamp posts, poles, wires, bins, hydrants on streets | Look | None used | invented: placed by rule, clear of lanes and paths |
 | Street trees | Look, shade, finding your way | DataSF | partial: place, species and trunk from the city list, drawn as 18 kinds; height and width estimated, crowns pruned by us; moved off the road where our street is too wide, and 276 records left out, many on medians we do not draw ([record](../cycles/cycle-3-trees.md)) |

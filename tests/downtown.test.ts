@@ -12,7 +12,7 @@ import { Pilot } from '../src/sim/pilot.ts'
 import { REST } from '../src/sim/bike.ts'
 import { Traffic } from '../src/sim/traffic.ts'
 import { onMap } from '../src/world/area.ts'
-import { everything, load, skip, tile } from './load.ts'
+import { everything, load, skip, tile, newYork, saskatoon } from './load.ts'
 
 const RAW = new URL('../data/raw/sf/buildings-downtown.json', import.meta.url)
 const place = (lon: number, lat: number) => projection(load().info.origin).toLocal(lon, lat)
@@ -103,8 +103,11 @@ test('a bikeway for both directions lies at one kerb', { skip }, () => {
     sides[e.src.name] = (sides[e.src.name] ?? 0) + e.line.length }
   for (const name of ['Folsom Street', 'Battery Street', 'The Embarcadero']) assert.ok(sides[name] > 700, `${name}: ${sides[name]} m`)
 })
+test('no street or path that a bike may use lies in the sea, in any city', { skip }, () => {
+  for (const c of [load(), ...[saskatoon, newYork].filter((o) => o.built).map((o) => o.load())]) for (const e of c.graph.edges) if (c.graph.bikeMay(e, 1) || c.graph.bikeMay(e, -1)) for (let s = 0; s < e.line.length; s += 4) { const p = e.line.place(s).p; if (onMap(c.info, p)) assert.equal(c.ground.sea(p[0], p[1], c.ground.on(e.id, p)), false, `${c.info.name}: ${e.src.name || e.src.kind} ${e.id}`) }
+})
 test('landmarks with a tower on a wide roof have it', { skip }, () => {
-  for (const [name, lon, lat, least, most] of [['the Ferry Building', -122.3937, 37.7955, 65, 90], ['City Hall', -122.4192, 37.7793, 80, 100], ['the Transamerica Pyramid', -122.4028, 37.7952, 220, 275]] as const) {
+  for (const [name, lon, lat, least, most] of [['the Ferry Building', -122.3937, 37.7955, 65, 90], ['City Hall', -122.4192, 37.7793, 80, 100], ['the Transamerica Pyramid', -122.4028, 37.7952, 220, 275], ['the Westin St. Francis', -122.40898, 37.78776, 110, 125]] as const) {
     const p = place(lon, lat), b = everything().buildings.find((x) => inside(p, x.ring)); assert.ok(b, name)
     const top = Math.max(b.h, ...(b.tiers ?? []).map((t) => t.h)); assert.ok(top > least && top < most, `${name}: ${top} m`)
   }

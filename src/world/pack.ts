@@ -25,6 +25,8 @@ export interface PackInfo {
   hash: string
   /** Ground heights are above this many metres instead of sea level. */
   base?: number
+  /** Ground under `SEA` is the sea: nobody rides there, and it is drawn as open water. Only where the shore was looked at: a city can have paths that low. */
+  sea?: true
   sources: Record<string, { name: string; licence: string; taken: string; url: string }>
   report: Record<string, number | string | Record<string, number | Record<string, number>>>
 }
@@ -122,7 +124,7 @@ export interface Tall { id: number; tile: string; ring: Vec[]; foot: number; top
 /** One square of the city: what stands on it. A building belongs to the square its first corner is in. */
 export interface PackTile {
   /** Outline, courtyards, and height of the lowest roof above ground (m). `id` is the same whatever else is loaded. `tiers` stand on that roof, lowest first. `lift`: a street runs under it, and it begins this far up, but for the walls in `legs`. */
-  buildings: { id: number; ring: Vec[]; holes?: Vec[][]; h: number; tiers?: Tier[]; lift?: number; legs?: [Vec, Vec][]; /** The map says it is old or a landmark, or gives its colour: then it is stone and not glass. 'stone', or that colour. */ look?: string }[]
+  buildings: { id: number; ring: Vec[]; holes?: Vec[][]; h: number; tiers?: Tier[]; lift?: number; legs?: [Vec, Vec][]; /** The map says it is old or a landmark, or gives its colour: then it is stone and not glass. 'stone', or that colour. 'glass' where the map says glass. */ look?: string }[]
   /** Trees, those in parks too in a city without `parkTrees`: x, y, trunk diameter as recorded (inches, 0 unknown), or with `treeHeights` the measured height in metres; then the species by its number in `species`, and metres to the nearest wall when it is close */
   trees: [x: number, y: number, size: number, species: number, wall?: number][]
   /** What stands in the parks. A barrier belongs to the square its middle is in. */

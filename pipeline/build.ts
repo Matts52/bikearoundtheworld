@@ -530,7 +530,7 @@ const skyline: Tall[] = core ? standing.flatMap((b, id) => { const top = Math.ma
 report['tall buildings kept for the skyline'] = skyline.length
 const info: PackInfo = {
   version: PACK_VERSION, id: AREA.id, name: AREA.name, origin, bounds, boxes, ...(core ? { core } : {}), ...(skyline.length ? { skyline: true as const } : {}), ground: grids.map((o) => o.g), far, tiles: { size: TILE, have: [...tiles.keys()].sort() }, hash: '', report,
-  sources: records.sources, ...(base ? { base } : {}),
+  sources: records.sources, ...(base ? { base } : {}), ...(AREA === PILOT ? { sea: true as const } : {}),
 }
 const files: Record<string, Buffer> = {
   'streets.json': Buffer.from(JSON.stringify(streets)), 'city.json': Buffer.from(JSON.stringify(data)),

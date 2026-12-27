@@ -2,7 +2,7 @@ import type { Vec } from '../geo/coords.ts'
 import { clamp, Grid, type Line } from '../geo/polyline.ts'
 import type { GroundGrid, PackInfo } from './pack.ts'
 
-/** Ground lower than this, metres, is the sea. In San Francisco's pack only the ocean is that low; no source here draws the shore. */
+/** Ground lower than this, metres, is the sea. In San Francisco's pack only the ocean and the bay are that low; no source here draws the shore. */
 export const SEA = 0.7
 /** A bridge: the line of its street, how far it reaches to each side of that line, and its height along it. */
 export interface Deck { edge: number; line: Line; left: number; right: number; z: number[]; /** Nobody in the game goes there: a freeway. */ closed: boolean }
@@ -24,11 +24,13 @@ export class Ground {
   private grids: Grids
   private far: Far | undefined
   private base: number
+  /** Low ground is the sea here. */
+  private shore: boolean
   /** Bridges by the number of their street. */
   readonly decks = new Map<number, Deck>()
   private over = new Grid<Deck>(40)
-  constructor(grids: Grids, base = 0, decks: Deck[] = [], far?: Far) {
-    this.grids = grids; this.base = base; this.far = far
+  constructor(grids: Grids, base = 0, decks: Deck[] = [], far?: Far, shore = false) {
+    this.grids = grids; this.base = base; this.shore = shore; this.far = far
     for (const d of decks) { const xs = d.line.pts.map((p) => p[0]), ys = d.line.pts.map((p) => p[1]), r = Math.max(d.left, d.right) + 1; this.decks.set(d.edge, d); this.over.add(d, Math.min(...xs) - r, Math.min(...ys) - r, Math.max(...xs) + r, Math.max(...ys) + r) }
   }
   /** Height of the ground, or, for someone at height `from`, of the bridge they are on. Someone below a bridge stays below it. */
@@ -61,9 +63,9 @@ export class Ground {
       return z
     })
   }
-  /** Where someone at height `z` would stand in the sea: the nearest dry place within a few metres, or null when there is none so near. False on dry land. In a city whose heights are kept above a base, no sea is known. */
+  /** Where someone at height `z` would stand in the sea: the nearest dry place within a few metres, or null when there is none so near. False on dry land. A city says itself whether its low ground is the sea. */
   sea(x: number, y: number, z?: number): Vec | null | false {
-    if (this.base || this.height(x, y, z) >= SEA) return false
+    if (!this.shore || this.height(x, y, z) >= SEA) return false
     let p: Vec = [x, y]
     for (let i = 0; i < 12; i++) {
       const gx = this.land(p[0] + 1, p[1]) - this.land(p[0] - 1, p[1]), gy = this.land(p[0], p[1] + 1) - this.land(p[0], p[1] - 1), n = Math.hypot(gx, gy)
