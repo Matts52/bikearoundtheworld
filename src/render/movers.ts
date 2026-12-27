@@ -1,0 +1,151 @@
+// Vehicles and other cyclists, moving or parked. Near ones are full models with turning wheels; far ones are the same shapes with fewer triangles.
+import * as THREE from 'three/webgpu'
+import type { Vec } from '../geo/coords.ts'
+import { angleDiff, clamp, dist } from '../geo/polyline.ts'
+import type { Traffic, Vehicle } from '../sim/traffic.ts'
+import type { City } from '../world/city.ts'
+import type { Ground } from '../world/ground.ts'
+import type { Parked } from '../world/solid.ts'
+import { BONES, Cyclists, type Outfit } from './cyclists.ts'
+import { finish } from './finish.ts'
+import { pose } from './place.ts'
+import { BASE } from './rider.ts'
+import { type Model, modelFor, vehicleModels } from './vehicles.ts'
+
+const PAINTS = ['#f2f2f0', '#e3e4e4', '#34373c', '#43474d', '#8c9196', '#b8bcbf', '#5d6166', '#7a2323', '#27405f', '#3b5a7a', '#38503f', '#c8b88a', '#93351f', '#46494f', '#d9d6cd'].map((c) => new THREE.Color(c)), WHITE = new THREE.Color('#fff')
+const paintOf = (t: number) => PAINTS[Math.floor(t * PAINTS.length) % PAINTS.length]
+let made: Model[] | null = null
+const models = () => (made ??= vehicleModels())
+/** Full models within this many metres of the rider. */
+const CLOSE = 60, CLOSE_PARKED = 42, CLOSE_BIKE = 170
+
+/** A list of the same thing, filled again each frame. */
+class Batch {
+  readonly mesh: THREE.InstancedMesh
+  private n = 0
+  constructor(group: THREE.Group, g: THREE.BufferGeometry, material: THREE.Material, max: number, shadow: boolean) {
+    this.mesh = new THREE.InstancedMesh(g, material, max); this.mesh.setColorAt(0, WHITE); this.mesh.castShadow = shadow; this.mesh.frustumCulled = false; this.mesh.count = 0; this.mesh.visible = false; group.add(this.mesh)
+  }
+  begin() { this.n = 0 }
+  add(m: THREE.Matrix4, c: THREE.Color = WHITE) { if (this.n >= this.mesh.instanceMatrix.count) return; this.mesh.setMatrixAt(this.n, m); this.mesh.setColorAt(this.n++, c) }
+  end() { this.mesh.count = this.n; this.mesh.visible = this.n > 0; if (this.n) { this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor!.needsUpdate = true } }
+}
+
+/** Parked cars, in squares so far ones cost nothing. Those beside the rider are swapped for full models. */
+export class ParkedCars {
+  readonly group = new THREE.Group()
+  private cells: { at: Vec; meshes: THREE.InstancedMesh[]; cars: { p: Vec; m: THREE.Matrix4; model: number; tint: THREE.Color; slots: [THREE.InstancedMesh, number][]; near: boolean }[] }[] = []
+  private near: { body: Batch; whole: Batch }[]
+  private was: Vec = [Infinity, Infinity]
+  constructor(parked: readonly Parked[], ground: Ground) {
+    const size = 110, cells = new Map<string, Parked[]>(), all = models()
+    for (const c of parked) { const k = `${Math.floor(c.p[0] / size)},${Math.floor(c.p[1] / size)}`, l = cells.get(k); if (l) l.push(c); else cells.set(k, [c]) }
+    for (const list of cells.values()) {
+      const at: Vec = [list.reduce((a, c) => a + c.p[0], 0) / list.length, list.reduce((a, c) => a + c.p[1], 0) / list.length], cell: (typeof this.cells)[number] = { at, meshes: [], cars: [] }
+      for (let k = 0; k < all.length; k++) {
+        const some = list.filter((c) => modelFor(c.shape, c.tint) === k)
+        if (!some.length) continue
+        const [body, rest] = [all[k].farBody, all[k].farRest].map((g) => { const m = new THREE.InstancedMesh(g, finish(), some.length); m.castShadow = true; m.matrixAutoUpdate = false; this.group.add(m); cell.meshes.push(m); return m })
+        some.forEach((c, i) => {
+          const m = pose(c.p[0], ground.height(...c.p), c.p[1], c.heading, Math.atan(ground.grade(c.p[0], c.p[1], c.heading, 3))).clone(), tint = paintOf(c.tint)
+          body.setMatrixAt(i, m); body.setColorAt(i, tint); rest.setMatrixAt(i, m); cell.cars.push({ p: c.p, m, model: k, tint, slots: [[body, i], [rest, i]], near: false })
+        })
+        body.computeBoundingSphere(); rest.computeBoundingSphere()
+      }
+      this.cells.push(cell)
+    }
+    this.near = all.map((m) => ({ body: new Batch(this.group, m.body, finish(), 90, true), whole: new Batch(this.group, m.whole, finish(), 90, true) }))
+  }
+  update(p: Vec) {
+    if (dist(p, this.was) < 4) return
+    this.was = [p[0], p[1]]
+    for (const n of this.near) { n.body.begin(); n.whole.begin() }
+    for (const cell of this.cells) {
+      const d = dist(cell.at, p), changed = new Set<THREE.InstancedMesh>()
+      for (const m of cell.meshes) m.visible = d < 340
+      if (d > CLOSE_PARKED + 160 && !cell.cars.some((c) => c.near)) continue
+      for (const c of cell.cars) {
+        const near = dist(c.p, p) < CLOSE_PARKED
+        if (near !== c.near) { c.near = near; for (const [mesh, i] of c.slots) { mesh.setMatrixAt(i, near ? GONE : c.m); changed.add(mesh) } }
+        if (near) { this.near[c.model].body.add(c.m, c.tint); this.near[c.model].whole.add(c.m) }
+      }
+      for (const mesh of changed) mesh.instanceMatrix.needsUpdate = true
+    }
+    for (const n of this.near) { n.body.end(); n.whole.end() }
+  }
+}
+const GONE = new THREE.Matrix4().makeScale(0, 0, 0)
+
+const pick = <T>(list: readonly T[], t: number) => list[Math.floor(t * list.length) % list.length]
+/** Clothes, skin and bike of another cyclist: made up from their number, and the same every time. */
+export function outfitOf(v: Pick<Vehicle, 'id' | 'tint'>): Outfit {
+  const roll = (k: number) => { const x = Math.sin(v.id * 12.9898 + v.tint * 78.233 + k * 37.719) * 43758.5453; return x - Math.floor(x) }
+  const skin = pick(['#f0c8a8', '#d9a57f', '#b97f58', '#8a5a3c', '#5f3d2a'], roll(1)), shorts = pick(['#2b3038', '#3d4658', '#5a5348', '#1f2226', '#6b6f73'], roll(2))
+  return {
+    frame: pick(['#2f6f8f', '#7a2f3a', '#1f2124', '#c9ccce', '#3f6b45', '#c77b2a', '#5b4a86'], roll(3)), shirt: pick(['#c8553d', '#e0b84c', '#4f7d9c', '#e6e4dc', '#54755a', '#31363d', '#b9718c', '#8fa7b8'], roll(4)),
+    shorts, legs: roll(5) < 0.45 ? skin : shorts, skin, helmet: pick(['#f1efe9', '#22262a', '#b83a2e', '#3c6fa0', '#d7d94a'], roll(6)), hair: pick(['#1d1713', '#3a2a20', '#6a4a30', '#a58a5c', '#8b8b8b'], roll(7)),
+    pack: roll(8) < 0.5 ? pick(['#30343a', '#6b3a34', '#445a3c', '#2c4a66'], roll(9)) : null, motor: roll(10) < 0.35,
+  }
+}
+
+/** What the picture remembers about something that moves: the simulation has no wheels to turn. */
+interface Motion { x: number; y: number; h: number; roll: number; crank: number; bend: number; dive: number; down: number; seen: number; outfit: Outfit | null }
+export class Movers {
+  readonly group = new THREE.Group()
+  private sets: Record<'body' | 'rest' | 'wheel' | 'farBody' | 'farRest' | 'brake' | 'left' | 'right', Batch>[]
+  private people: Cyclists
+  private moves = new Map<number, Motion>()
+  private city: City
+  private frame = 0
+  constructor(city: City, max = 220) {
+    this.city = city
+    const lit = (c: string) => new THREE.MeshBasicNodeMaterial({ color: c, side: THREE.DoubleSide }), red = lit('#ff2a1a'), amber = lit('#ffa21a')
+    this.sets = models().map((m) => { const one = (g: THREE.BufferGeometry, material: THREE.Material = finish(), shadow = true, n = max) => new Batch(this.group, g, material, n, shadow); return { body: one(m.body), rest: one(m.rest), wheel: one(m.wheel, finish(), true, max * 4), farBody: one(m.farBody), farRest: one(m.farRest), brake: one(m.brake, red, false), left: one(m.left, amber, false), right: one(m.right, amber, false) } })
+    this.people = new Cyclists(40); this.group.add(this.people.group)
+  }
+  update(traffic: Traffic, alpha: number, eye: Vec, dt: number) {
+    const g = this.city.ground, blinkOn = traffic.time % 0.8 < 0.45
+    this.frame++
+    for (const s of this.sets) for (const b of Object.values(s)) b.begin()
+    this.people.begin()
+    for (const v of traffic.vehicles) {
+      const x = v.was[0] + (v.p[0] - v.was[0]) * alpha, y = v.was[1] + (v.p[1] - v.was[1]) * alpha, h = v.wasHeading + angleDiff(v.heading, v.wasHeading) * alpha
+      const z = g.height(x, y), pitch = Math.atan(g.grade(x, y, h, Math.max(2, v.len * 0.6))), move = this.follow(v, x, y, h, dt), away = Math.hypot(x - eye[0], y - eye[1])
+      if (v.kind === 'bike') {
+        if (away > CLOSE_BIKE) continue
+        const lean = clamp(Math.atan(v.v * v.v * move.bend / 9.81), -0.4, 0.4), steer = clamp(Math.atan(BASE * move.bend), -0.6, 0.6)
+        this.people.add(pose(x, z, y, h, pitch, -lean + 0.07 * move.down), { crank: move.crank, roll: move.roll, steer, down: move.down, look: clamp(steer * 1.6, -0.6, 0.6) }, (move.outfit ??= outfitOf(v)))
+        continue
+      }
+      const k = modelFor(v.kind === 'bus' ? 'bus' : v.kind === 'van' ? 2 : (v.tint * 10) % 1 < 0.5 ? 0 : 1, v.tint), set = this.sets[k], model = models()[k], tint = v.kind === 'bus' ? WHITE : paintOf((v.tint * 7.3) % 1)
+      if (away < CLOSE) {
+        const road = ROAD.copy(pose(x, z, y, h, pitch)), steer = clamp(Math.atan((model.axles[1] - model.axles[0]) * move.bend), -0.6, 0.6)
+        model.axles.forEach((ax, i) => { for (const w of [1, -1]) set.wheel.add(WHEEL.copy(road).multiply(LOCAL.compose(AT.set(ax, model.r, w * model.track), TURN.setFromEuler(ANGLES.set(0, (i ? steer : 0) + (w < 0 ? Math.PI : 0), -w * move.roll * (BONES.wheel / model.r), 'YZX')), UNIT))) })
+      }
+      // The body sits on springs: it leans out of bends and dips when braking. The wheels stay on the road.
+      const m = pose(x, z, y, h, pitch - move.dive, clamp(v.v * v.v * move.bend * 0.006, -0.03, 0.03))
+      if (away < CLOSE) { set.body.add(m, tint); set.rest.add(m) } else { set.farBody.add(m, tint); set.farRest.add(m) }
+      if (v.braking) set.brake.add(m)
+      if (v.blink && blinkOn) (v.blink === 1 ? set.left : set.right).add(m)
+    }
+    for (const s of this.sets) for (const b of Object.values(s)) b.end()
+    this.people.end()
+    if (this.frame % 120 === 0) for (const [id, m] of this.moves) if (this.frame - m.seen > 120) this.moves.delete(id)
+  }
+  /** Works out how far something has rolled and how sharply it is turning from where it was drawn last. */
+  private follow(v: Vehicle, x: number, y: number, h: number, dt: number): Motion {
+    let m = this.moves.get(v.id)
+    if (!m) this.moves.set(v.id, (m = { x, y, h, roll: 0, crank: v.tint * 6.28, bend: 0, dive: 0, down: v.v < 0.25 ? 1 : 0, seen: 0, outfit: null }))
+    const d = Math.hypot(x - m.x, y - m.y)
+    if (d > 0.0005 && d < 3) { // further than that and it was moved, not driven
+      m.roll = (m.roll + d / BONES.wheel) % (Math.PI * 2)
+      if (!v.braking && v.v > 0.3) m.crank = (m.crank + (d / v.v) * clamp(v.v * 1.5, 2.5, 8.5)) % (Math.PI * 2)
+      m.bend += (clamp(angleDiff(h, m.h) / Math.max(d, 0.02), -0.35, 0.35) - m.bend) * (1 - Math.exp(-d * 1.5))
+      m.dive += ((v.braking && v.v > 0.8 ? 0.014 : 0) - m.dive) * (1 - Math.exp(-dt * 6))
+    }
+    if (d > 0 || m.seen === 0 || v.v < 0.25) m.down += clamp((v.v < 0.25 ? 1 : 0) - m.down, -dt * 3.5, dt * 3.5)
+    m.x = x; m.y = y; m.h = h; m.seen = this.frame
+    return m
+  }
+}
+const ROAD = new THREE.Matrix4(), WHEEL = new THREE.Matrix4(), LOCAL = new THREE.Matrix4(), AT = new THREE.Vector3(), TURN = new THREE.Quaternion(), ANGLES = new THREE.Euler(), UNIT = new THREE.Vector3(1, 1, 1)
