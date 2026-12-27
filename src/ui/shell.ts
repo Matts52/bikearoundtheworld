@@ -29,20 +29,35 @@ export class Shell {
   /** What to undo when this screen goes away. */
   onLeave: () => void = () => {}
   private game: Game
+  /** The button each screen was left by, to come back to it. */
+  private left = new Map<string, string>()
   constructor(game: Game) {
     this.game = game
     const byPad = (on: boolean) => document.documentElement.classList.toggle('pad', on)
     addEventListener('pointerdown', () => byPad(false), true); addEventListener('keydown', (e) => { if (e.isTrusted) byPad(false) }, true)
+    // Arrow keys go between buttons, as the d-pad does. Choices, sliders, boxes and the map have their own use for them.
+    addEventListener('keydown', (e) => {
+      const on = document.activeElement, way = ({ ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' } as Record<string, PadMove>)[e.key]
+      if (!way || e.defaultPrevented || !e.isTrusted || game.controls.riding || !this.layer.contains(on) || !(on instanceof HTMLButtonElement || on?.matches('summary, .switch'))) return
+      e.preventDefault(); this.move(way)
+    })
     game.controls.onMenuPad = (b) => { byPad(true); this.move(b) }
     game.controls.onMenuScroll = (y) => { const box = this.scroller(); if (box) box.scrollTop += y * 14 }
   }
-  clear() { this.put('') }
-  put(name: string, ...children: Node[]) { const leave = this.onLeave; this.onLeave = () => {}; leave(); this.name = name; this.layer.replaceChildren(...children) }
+  clear() { this.put(''); this.left.clear() }
+  /** Nothing to press until the game has moved on: starting or ending a ride takes a moment. */
+  wait() { this.put('wait'); this.left.clear() }
+  put(name: string, ...children: Node[]) { const on = document.activeElement; if (on instanceof HTMLButtonElement && this.layer.contains(on)) this.left.set(this.name, on.textContent!); const leave = this.onLeave; this.onLeave = () => {}; leave(); this.name = name; this.layer.replaceChildren(...children) }
   /** A dialog: what it says scrolls, and its last row of buttons always stays in view. `beside` leaves the street visible, to see a change as it is made. */
   panel(name: string, title: string, children: (Node | string | null)[], foot: (Node | null)[] = [], beside = false) {
     const body = h('div.body', {}, h('h2', { id: 'panel-title' }, title), ...children), last = foot.filter((c) => c !== null)
     this.put(name, h(beside ? 'div.shade.light' : 'div.shade'), h(beside ? 'div.panel.card.beside' : 'div.panel.card', { role: name === 'lost' ? 'alertdialog' : 'dialog', 'aria-modal': true, 'aria-labelledby': 'panel-title' }, body, last.length ? h('div.foot.row', {}, ...last) : null))
-    ;(this.layer.querySelector<HTMLElement>('[data-first] input:checked, [data-first] button') ?? this.layer.querySelector<HTMLElement>('button.main') ?? this.layer.querySelector<HTMLElement>('button'))?.focus({ preventScroll: true })
+    this.focus()
+  }
+  /** Where this screen was left, or else where it starts. */
+  focus() {
+    const left = this.left.get(this.name), was = left && [...this.layer.querySelectorAll('button')].find((b) => b.textContent === left)
+    ;((was || null) ?? this.layer.querySelector<HTMLElement>('[data-first] input:checked, [data-first] button') ?? this.layer.querySelector<HTMLElement>('button.main') ?? this.layer.querySelector<HTMLElement>('button'))?.focus({ preventScroll: true })
   }
   /** Any press lets the browser start the sound. */
   button(label: string, onclick: () => void, kind: '' | 'main' | 'end' = '') { return h(kind ? `button.${kind}` as 'button' : 'button', { onclick: () => { this.game.sound.start(); onclick() } }, label) }

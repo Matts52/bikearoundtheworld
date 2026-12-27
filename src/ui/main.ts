@@ -38,18 +38,24 @@ async function start() {
   addEventListener('resize', fit); refresh()
 
   let shownFor: Route | null = null // the ridden route the map was last opened on, so changes being made are not lost. It leaves the map when the ride ends
+  const waited = () => { if (shell.name === 'wait') s.main() }
   const s: Screens = {
     game, shell, wiggle, refresh,
-    go: (where, name, look) => { shell.clear(); hud.hint(!store.data.rodeBefore || (store.data.rides.at(-1)?.metres ?? 0) < 300); void game.begin(where, name, false, look) },
+    go: (where, name, look) => { shell.wait(); shownFor = null; hud.hint(!store.data.rodeBefore || (store.data.rides.at(-1)?.metres ?? 0) < 300); void game.begin(where, name, false, look).then(waited) },
     wander: () => s.go(toLocal(-122.4331, 37.76935), 'Wander', 0),
     resume: () => { shell.clear(); game.setState('riding') },
-    leave: () => { game.finish(false); game.ride = null; shell.clear(); if (shownFor) { shownFor = null; scout.reset() } void game.begin(wiggle, '', true) },
+    leave: () => { game.finish(false); game.ride = null; shell.wait(); if (shownFor) { shownFor = null; scout.reset() } void game.begin(wiggle, '', true).then(waited) },
     map: (on, back) => {
       const riding = game.state === 'riding'
       if (riding) game.setState('paused')
       shell.put('map', scout.el)
       const live = game.state === 'paused' && game.ride !== null
-      scout.onChange = live ? (r) => { const ok = game.change(r); if (ok) s.resume(); return ok } : null
+      scout.onChange = live ? (r, name) => {
+        const was = game.ride!.route, ok = game.change(r)
+        if (ok && JSON.stringify(was) !== JSON.stringify(game.ride!.route)) game.ride!.name = name // another route, so not "The Wiggle" any more
+        if (ok) s.resume()
+        return ok
+      } : null
       scout.onClose = back ?? (riding ? s.resume : s.main)
       if (on && 'runs' in on) scout.show(on)
       else if (live && !on && game.planned && shownFor !== game.planned) { shownFor = game.planned; scout.show(game.planned) } else scout.open(on)
@@ -59,8 +65,9 @@ async function start() {
   }
   scout.onRide = (r, name) => s.go(r, name)
   scout.onDrop = (p) => s.go(p, 'Wander')
-  game.onChange = () => { if (shell.name === '' || game.state === 'arrived') s.main() }
+  game.onChange = () => { if (shell.name === '' || shell.name === 'wait' || game.state === 'arrived') s.main() }
   game.onMenu = (w) => {
+    if (shell.name === 'wait') return
     if (w === 'info') { if (game.state === 'riding' && game.on) { game.setState('paused'); street(s) } else if (shell.name === 'street') s.resume() }
     else if (shell.name === 'lost') return
     else if (shell.name === 'map') { if (w === 'map' || !scout.back()) scout.onClose() }

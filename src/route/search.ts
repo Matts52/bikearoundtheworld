@@ -24,6 +24,13 @@ export class Search {
       if (!best) { let near = 400; for (const e of g.near(p.p[0] - 400, p.p[1] - 400, p.p[0] + 400, p.p[1] + 400)) if (e.src.bikeOk) { const h = e.line.nearest(p.p); if (h.d < near && this.router.snap(h.p)) { near = h.d; best = this.router.snap(h.p)!.p } } }
       if (best) add(p.name, KIND[p.kind] ?? 'Place', best, p.kind === 'stop' ? 3 : 0)
     }
+    // A park that runs off the map has no place of its own: use the part of it that can be reached.
+    const named = new Set(city.streets.places.map((p) => p.name)), [w, s, e, n] = city.info.bounds
+    for (const a of city.streets.areas) if (a.name && !named.has(a.name)) {
+      const on = a.ring.filter((p) => p[0] > w && p[0] < e && p[1] > s && p[1] < n), mid: Vec = [on.reduce((t, p) => t + p[0], 0) / on.length, on.reduce((t, p) => t + p[1], 0) / on.length]
+      const at = on.map((p) => router.snap(p)?.p).filter((p) => p !== undefined).sort((x, y) => dist(x, mid) - dist(y, mid))[0]
+      if (at) { named.add(a.name); add(a.name, { park: 'Park', playground: 'Playground', pitch: 'Sports ground', wood: 'Wood' }[a.kind], at, 0) }
+    }
     const seen = new Map<string, Vec[]>()
     for (const j of g.junctions) {
       const at = this.router.snap(j.p)
@@ -41,7 +48,7 @@ export class Search {
     }
   }
   /** Best first. With nothing typed, the named places in order, so there is something to pick without a keyboard. */
-  find(text: string, limit = 8): Named[] {
+  find(text: string, limit = 40): Named[] {
     const all = words(text), want = all.filter((w) => !SMALL.has(w))
     if (!want.length) return all.length ? [] : this.entries.filter((e) => e.rank === 0).sort((a, b) => a.name.localeCompare(b.name))
     const fits = (word: string, w: string) => word.startsWith(w) || (w in LONG && word === LONG[w])

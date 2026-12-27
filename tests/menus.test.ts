@@ -21,7 +21,7 @@ test('typing finds crossings in either order, places, and names with accents, an
   assert.equal(first('haight and scott'), 'Haight Street and Scott Street'); assert.equal(first('scott st & haight st'), 'Scott Street and Haight Street'); assert.deepEqual(s.find('scott haight')[0].p, s.find('haight scott')[0].p)
   assert.equal(first('Alamo'), 'Alamo Square'); assert.match(first('jose sarria'), /^José Sarria/); assert.equal(first('duboce park'), 'Duboce Park')
   assert.deepEqual(s.find('nowhere at all'), []); assert.deepEqual(s.find('and'), [])
-  const all = s.find(''); assert.equal(all.length, load().streets.places.filter((p) => p.kind !== 'stop').length, 'every place can be picked without typing')
+  const all = s.find(''); for (const p of [...load().streets.places.filter((p) => p.kind !== 'stop'), { name: 'Panhandle' }, { name: 'Mission Dolores Park' }]) assert.ok(all.some((n) => n.name === p.name), `${p.name} can be picked without typing`)
   for (const n of [...all, ...s.find('street', 1e4)]) assert.ok(router.snap(n.p), `${n.name} can be reached`)
 })
 test('a found crossing lies on both of its streets, and a clicked one gets the same name', { skip }, () => {

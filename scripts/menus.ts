@@ -1,5 +1,5 @@
 // Uses every menu in Chrome from end to end, once with keys alone and once with a simulated gamepad alone, then looks at each screen in several window sizes.
-// Usage: npm run play:menus -- [--out artifacts/menus] [--only keys|gamepad|returning|1280x720...]    Pictures go there. Stops with an error if a step fails, or if something is cut off or covered.
+// Usage: npm run play:menus -- [--out artifacts/menus] [--only keys|gamepad|returning|found|1280x720...]    Pictures go there. Stops with an error if a step fails, or if something is cut off or covered.
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { chromium, type Browser, type Page } from 'playwright-core'
@@ -17,10 +17,11 @@ const SAVE = { version: 1, routes: [{ id: '1', name: 'Haight Street to Fell Stre
 
 async function open(size: [number, number], save?: object, before?: () => void) {
   const context = await browser.newContext({ viewport: { width: size[0], height: size[1] } }), page = await context.newPage()
+  page.setDefaultTimeout(8000)
   page.on('pageerror', (e) => problems.push(`error: ${e.message}`)); page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()) })
   if (save) await page.addInitScript((s) => { if (!localStorage.getItem('bike-game')) localStorage.setItem('bike-game', s) }, JSON.stringify(save))
   if (before) await page.addInitScript(before)
-  await page.goto(base); await page.waitForFunction(() => document.documentElement.dataset.ready === 'yes', undefined, { timeout: 90_000 })
+  await page.goto(base); await page.waitForFunction(() => document.documentElement.dataset.ready === 'yes', undefined, { timeout: 25_000 })
   return page
 }
 const state = (p: Page) => p.evaluate(() => { const g = (window as any).game; return { state: g.state, cars: g.traffic.vehicles.length, traffic: g.settings.traffic, name: g.ride?.name ?? '', route: !!g.route } })
@@ -110,6 +111,23 @@ async function look(w: number, hgt: number, big = false) {
   await p.keyboard.press('Escape'); await shot('8-pause'); await press('Keep riding'); await p.evaluate(() => (window as any).game.finish(true)); await shot('9-arrived')
   await p.context().close(); console.log(`     looked at ${at}`)
 }
+/** What the critics of cycle 2 found, so it stays fixed. */
+async function found() {
+  const p = await open([1280, 720], SAVE), title = () => p.locator('#panel-title').innerText()
+  await p.keyboard.press('ArrowDown'); assert.match((await focus(p)).text, /^Ride the Wiggle/, 'arrow keys move between buttons')
+  await reach(p, async (k) => { await p.keyboard.press(k) }, 'ArrowDown', /^Settings$/); await p.keyboard.press('Enter'); await p.keyboard.press('Escape'); assert.equal((await focus(p)).text, 'Settings', 'back where one came from')
+  await p.getByRole('button', { name: /^Your routes/ }).click(); await p.getByRole('button', { name: /^Delete/ }).click(); assert.equal((await focus(p)).text, 'Undo'); await p.keyboard.press('Enter'); assert.equal(await p.getByRole('button', { name: /^Delete/ }).count(), 1); await p.keyboard.press('Escape')
+  await p.getByRole('button', { name: /^Plan/ }).click(); await p.keyboard.type('zzzz'); await p.keyboard.press('Escape'); assert.ok(await p.locator('.map').isVisible(), 'Escape empties the box first')
+  await p.locator('#to').click(); await p.keyboard.press('Enter'); assert.equal(await p.locator('#to').inputValue(), '', 'Enter alone chooses nothing'); await p.keyboard.press('Escape')
+  await p.locator('#from').click(); await p.keyboard.type('scott haight'); await p.keyboard.press('Tab'); assert.equal(await p.locator('#from').inputValue(), 'Scott Street and Haight Street'); assert.equal((await focus(p)).id, 'to')
+  await p.keyboard.type('panhandle'); await p.getByRole('heading', { name: 'Plan a route' }).click(); await p.waitForSelector('.option'); assert.equal(await p.locator('#to').inputValue(), 'Panhandle', 'typed and left by mouse')
+  // This route has missing facts away from its hardest part. Its card must say so while everything is closed.
+  await p.evaluate(() => { const { scout, game } = window as any; scout.open([game.local([-122.447999, 37.771523]), game.local([-122.424659, 37.765692])]) }); assert.match(await p.locator('.option').first().innerText(), /facts are missing/)
+  await p.getByRole('button', { name: 'Close' }).click(); await p.getByRole('button', { name: /^Ride the Wiggle/ }).click(); await until(p, 'riding')
+  await p.keyboard.press('Escape'); assert.match(await title(), /Paused/); await p.getByRole('button', { name: 'End ride' }).click(); await p.keyboard.press('Escape'); await p.keyboard.press('Escape')
+  await until(p, 'title'); await p.waitForSelector('.title'); assert.equal((await state(p)).state, 'title', 'keys pressed while a ride ends start nothing')
+  await p.context().close(); console.log('ok   what the critics found')
+}
 /** A returning player rides a saved route in two presses, and a ride saved by an older version can be ridden again. */
 async function returning() {
   const p = await open([1280, 720], SAVE); assert.match((await focus(p)).text, /^Ride again: To the Panhandle/)
@@ -117,9 +135,9 @@ async function returning() {
   assert.deepEqual({ ...(await state(p)), cars: 0 }, { state: 'riding', cars: 0, traffic: 'light', name: 'Haight Street to Fell Street', route: true })
   await p.context().close(); console.log('ok   a saved route in two presses; an older save opens')
 }
-const jobs = ([['keys', keys], ['gamepad', pad], ['returning', returning], ...([[1280, 720], [1280, 720, true], [1024, 640], [768, 900], [600, 800], [390, 780]] as [number, number, boolean?][]).map((a): [string, () => Promise<void>] => [a.join('x'), () => look(...a)])] as [string, () => Promise<void>][]).filter(([name]) => !only || name === only)
+const jobs = ([['keys', keys], ['gamepad', pad], ['returning', returning], ['found', found], ...([[1280, 720], [1280, 720, true], [1024, 640], [768, 900], [600, 800], [390, 780]] as [number, number, boolean?][]).map((a): [string, () => Promise<void>] => [a.join('x'), () => look(...a)])] as [string, () => Promise<void>][]).filter(([name]) => !only || name === only)
 // Two at a time: each one draws the city.
-await Promise.all([0, 1].map(async () => { for (let job = jobs.shift(); job; job = jobs.shift()) await job[1]().catch((e: Error) => problems.push(`${job![0]}: ${e.message}\n${e.stack?.split('\n').filter((l) => /menus\.ts/.test(l)).slice(0, 3).join('\n')}`)) }))
+await Promise.all([0, 1].map(async () => { for (let job = jobs.shift(); job; job = jobs.shift()) await Promise.race([job[1](), new Promise<never>((_, no) => setTimeout(() => no(new Error('no end after 60 seconds')), 60_000).unref())]).catch((e: Error) => problems.push(`${job![0]}: ${e.message}\n${e.stack?.split('\n').filter((l) => /menus\.ts/.test(l)).slice(0, 3).join('\n')}`)) }))
 await browser.close(); await server.close()
 console.log(problems.length ? `FAIL\n${[...new Set(problems)].join('\n')}` : `ok   nothing cut off or covered. Pictures are in ${out}: look at them`)
 process.exit(problems.length ? 1 : 0)

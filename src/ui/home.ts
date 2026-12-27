@@ -23,5 +23,5 @@ export function home(s: Screens) {
     h('div.row', {}, shell.button('Settings', () => s.settings()), shell.button('Controls', () => s.controls())),
     game.store.problem || game.store.notice ? h('p.small', { role: 'alert' }, [game.store.problem, game.store.notice].filter(Boolean).join(' ')) : null,
     h('p.small', {}, 'Streets, hills and bikeways come from public records; some are old or incomplete. Traffic, light timings and house fronts are invented, and drivers here are more careful than real ones.')))
-  shell.layer.querySelector<HTMLElement>('button.main')!.focus({ preventScroll: true })
+  shell.focus()
 }

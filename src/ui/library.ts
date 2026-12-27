@@ -25,7 +25,7 @@ export function library(s: Screens, said: Node | null = null, all = false) {
   const rides = [...d.rides].reverse(), shown = all ? rides : rides.slice(0, FIRST)
   const calm = (r: Ride) => Math.round(((r.byLevel[0] + r.byLevel[1]) / Math.max(1, r.metres)) * 100)
   shell.panel('library', 'Your routes and rides', [said, h('p.small', {}, 'Press one to ride it again.'),
-    h('h3', {}, 'Saved routes'), d.routes.length ? h('div.list', { 'data-first': true }, ...routeList(game, [{ label: 'Ride', f: ride }, { label: 'Map', f: look }], (n) => library(s, n, all))) : h('p.small', {}, 'None yet. Plan a route, then choose Save.'),
+    h('h3', {}, 'Saved routes'), d.routes.length ? h('div.list', { 'data-first': true }, ...routeList(game, [{ label: 'Ride', f: ride }, { label: 'Map', f: look }], (n) => { library(s, n, all); shell.layer.querySelector<HTMLElement>('.said button')?.focus() })) : h('p.small', {}, 'None yet. Plan a route, then choose Save.'),
     h('h3', {}, 'Past rides'), rides.length ? h('div.list', { 'data-first': !d.routes.length }, ...shown.map((r) => h('div.item', {}, h('button', { onclick: () => ride(r) }, r.name, h('span', {}, `${day(r.made)}, ${metres(r.metres, u)}, ${minutes(r.seconds)}, ${calm(r)}% calm or easy${(r.unknown ?? 0) > 30 ? ' by what is known' : ''}${r.done ? '' : ', not finished'}`)), h('button', { 'aria-label': `Map: ${r.name}, ${day(r.made)}`, onclick: () => look(r) }, 'Map')))) : h('p.small', {}, 'None yet.'),
     rides.length > shown.length ? shell.button(`Show all ${rides.length} rides`, () => library(s, null, true)) : null],
   [shell.button('Done', () => s.main(), 'main')])
