@@ -58,7 +58,7 @@ export const CITIES: CitySettings[] = [
     // 25 mph unless signed since 7 November 2014: the city's own note on its list of speed limits (NYC Open Data, 5mad-ntua).
     id: 'new-york', name: 'New York', units: 'mph', speed: 25, records: 'NYC Open Data', ground: 'USGS', bikeways: 'city', signals: 'map', walkUps: true, allTrees: true,
     tagline: 'Ride the real streets of New York. Find your own calmer way over the East River.',
-    // Administrative Code 19-176: not on sidewalks unless a sign allows it; riders of 12 and under on small wheels are exempt.
+    // Administrative Code 19-176 and traffic rule 34 RCNY 4-07(c): not on sidewalks unless a sign allows it; riders of 12 and under on small wheels are exempt. From memory: both sites refused to be read, so somebody has to check it.
     sidewalk: 'In New York nobody over 12 may ride on the sidewalk, unless a sign allows it.', doors: 'four to five feet',
     // Chrystie Street by Sara D. Roosevelt Park; the foot of the Manhattan Bridge path at Jay and Sands; the water at Dumbo.
     ride: { name: 'Over the East River', button: 'Ride over the Manhattan Bridge', detail: (l) => `Chrystie Street to the water in Dumbo, ${l}`, stops: [[-73.99335, 40.71985], [-73.98665, 40.69965], [-73.9897, 40.70345]] },

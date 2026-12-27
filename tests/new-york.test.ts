@@ -9,7 +9,7 @@ import { inside, within } from '../src/geo/polyline.ts'
 import { rng } from '../src/geo/random.ts'
 import { Router } from '../src/route/router.ts'
 import { toGpx } from '../src/route/gpx.ts'
-import { crossingStress } from '../src/route/stress.ts'
+import { crossingStress, streetStress } from '../src/route/stress.ts'
 import { evidence } from '../src/world/evidence.ts'
 import type { Dir } from '../src/world/graph.ts'
 import { SEA } from '../src/world/ground.ts'
@@ -86,4 +86,23 @@ test('the quick test for a place in a long ring agrees with the plain one, on th
   assert.ok(ring.length > 500); let wet = 0
   for (const p of [...ring, ...Array.from({ length: 20_000 }, (): Vec => [x0 + (chance() * 1.1 - 0.05) * w, y0 + (chance() * 1.1 - 0.05) * h])]) { assert.equal(within(p, ring), inside(p, ring), String(p)); if (inside(p, ring)) wet++ }
   assert.ok(wet > 1000)
+})
+test('a bikeway is on the side of the street, and goes the ways, that the records and the map give', { skip }, () => {
+  const { graph, data } = load(), way = (id: number) => graph.edges.filter((e) => e.src.way === id), bikes = (e: (typeof graph.edges)[number]) => e.section.strips.filter((s) => s.kind === 'bike')
+  // Two-way on one kerb: Kent Avenue on the river side, Chrystie Street on the park side.
+  for (const [id, left] of [[40837877, true], [1136699157, false]] as const) for (const e of way(id)) { assert.equal(bikes(e).length, 2); assert.ok(bikes(e).every((s) => left ? s.from > 0 : s.to < 0), e.src.name); assert.deepEqual(new Set(bikes(e).map((s) => s.dir)), new Set([1, -1])); assert.ok(graph.rideSide(e, 1) < graph.rideSide(e, -1), 'everyone keeps right') }
+  // Pieces of 1st Avenue for which the map gives no side.
+  for (const id of [654560924, 954955253, 954955255, 420872176, 954178925]) for (const e of way(id)) assert.ok(e.src.bikeLeft && bikes(e).every((s) => s.from > 0), `1st Avenue, way ${id}`)
+  assert.ok((data.sideUnsure?.length ?? 0) < 10)
+  assert.ok(way(78288188).some((e) => e.bikeF?.type === 'lane'), 'Flushing Avenue has a lane beside its path')
+  const alley = way(507432922)[0]; assert.match(streetStress(graph, alley, 1).reason, /not known/)
+})
+test('no route goes against a one-way bikeway, and Delancey Street is open both ways', { skip }, () => {
+  const c = load(), { graph } = c, r = new Router(c), park = graph.edges.find((e) => e.src.way === 39250165)!
+  assert.ok(park.src.oneway && !graph.bikeMay(park, -1), 'Rivington Street through the park runs west only')
+  const over = r.find([local(-73.9859, 40.7178), local(-73.9903, 40.7192)], 'calm')!; assert.ok(over.length < 500, `${over.length} m along Delancey Street`)
+})
+test('streets do not climb what stands over them', { skip }, () => {
+  const { graph, ground } = load(), climb = (name: RegExp) => Math.max(...graph.edges.filter((e) => name.test(e.src.name) && e.src.kind === 'street' && !e.src.bridge).flatMap((e) => Array.from({ length: Math.max(0, Math.ceil((e.line.length - 20) / 4)) }, (_, i) => Math.abs(ground.on(e.id, e.line.place(i * 4 + 20).p) - ground.on(e.id, e.line.place(i * 4).p)) / 20)))
+  assert.ok(climb(/^East Houston Street$/) < 0.08, 'over the highway'); assert.ok(climb(/^Broadway$/) < 0.15, 'beside the elevated railway')
 })

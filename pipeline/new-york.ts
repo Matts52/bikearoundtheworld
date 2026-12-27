@@ -51,7 +51,19 @@ export async function newYork({ raw, taken, pt, toLonLat, inArea, osm }: Frame):
 
   // ---------- Ground, and the laser survey along the bridges
   const pieces = await Promise.all(NEW_YORK_SURVEY.map((t) => openPicture(raw(t.name)))), farLand = await openPicture(raw('ground-far.tif'))
-  const surface = (x: number, y: number) => { const [lon, lat] = toLonLat(x, y); return pieces[newYorkPieceAt(lon, lat)](lon, lat) }
+  const bare = (x: number, y: number) => { const [lon, lat] = toLonLat(x, y); return pieces[newYorkPieceAt(lon, lat)](lon, lat) }
+  // Where a highway dives under a street the survey has cut the street away, down to the highway. There the ground runs straight from one rim to the other.
+  const sunk = new Grid<Line>(40)
+  for (const o of osm) if (o.type === 'way' && o.geometry && /^(motorway|trunk)/.test(o.tags?.highway ?? '') && (o.tags!.tunnel ?? 'no') !== 'no') { const l = new Line(o.geometry.map((g) => pt([g.lon, g.lat]))), xs = l.pts.map((p) => p[0]), ys = l.pts.map((p) => p[1]); sunk.add(l, Math.min(...xs) - 14, Math.min(...ys) - 14, Math.max(...xs) + 14, Math.max(...ys) + 14) }
+  const surface = (x: number, y: number) => {
+    const z = bare(x, y); let best = z
+    for (const l of sunk.near(x, y, x, y)) {
+      const h = l.nearest([x, y]); if (h.d > 14 || h.s <= 0 || h.s >= l.length) continue
+      const rim = (way: number) => { let top = { d: 0, z }; for (let d = 2; d <= 34; d += 2) { const at = bare(x - Math.sin(h.heading) * way * d, y + Math.cos(h.heading) * way * d); if (at > top.z + 0.1) top = { d, z: at } } return top }
+      const a = rim(1), b = rim(-1); if (a.z > z + 2 && b.z > z + 2) best = Math.max(best, a.z + ((b.z - a.z) * a.d) / (a.d + b.d))
+    }
+    return best
+  }
   const laser = readCanopy(raw('bridges.bin.gz')), roof = (x: number, y: number) => { const i = Math.floor(x - laser.x), j = Math.floor(y - laser.y), z = i < 0 || j < 0 || i >= laser.nx || j >= laser.ny ? -32768 : laser.z[j * laser.nx + i]; return z === -32768 ? NaN : z / 100 }
   const { road, decks } = bridges(surface, roof, 90)
 
@@ -86,12 +98,15 @@ export async function newYork({ raw, taken, pt, toLonLat, inArea, osm }: Frame):
   const bikeRows = features('bikeways').map(row), speedRows = features('speeds').map(row), bikeFor = joiner(bikeRows), speedFor = joiner(speedRows)
   const onRoad = (p: Feature['properties']) => p.onoffst === 'ON', usedBike = new Set<number>(), against: Record<string, number> = {}, disputes: string[] = []
   const signs: (Sign & { p: Vec })[] = (JSON.parse(raw('stops.json').toString()) as Sign[]).map((s) => ({ ...s, p: pt(fromNewYorkFeet(Number(s.sign_x_coord), Number(s.sign_y_coord))) })).filter((s) => inArea(s.p, 0))
-  const signTally = { records: signs.length, placed: 0, 'at a traffic light on the map, not used': 0, 'not placed': 0, 'street ends with a stop sign': 0 }, unsureTally = { 'no sign on record at the junction': 0, 'a stop sign on the map, none on record': 0, 'beside a stop sign that fits no street': 0 }, agree = { 'on the map and on record': 0, 'on the map only': 0 }, lostSigns: string[] = []
+  const signTally = { records: signs.length, placed: 0, 'at a traffic light on the map, not used': 0, 'not placed': 0, 'fits two streets, not placed': 0, 'street ends with a stop sign': 0 }, unsureTally = { 'no sign on record at the junction': 0, 'a stop sign on the map, none on record': 0, 'beside a stop sign that fits no street': 0, 'a stop sign that could be for either street': 0 }, agree = { 'on the map and on record': 0, 'on the map only': 0 }, lostSigns: string[] = []
   let unmatched = 0
   interface Piece { share: number; bike: PackBike }
 
   const fit: Records['fit'] = (streets, data) => {
     const { edges, nodes } = streets, besideOnly = new Set<number>()
+    const paths = new Grid<Line>(30)
+    for (const e of edges) if (e.kind === 'path' && e.cls === 'cycleway' && !e.oneway) { const xs = e.pts.map((p) => p[0]), ys = e.pts.map((p) => p[1]); paths.add(new Line(e.pts), Math.min(...xs) - 18, Math.min(...ys) - 18, Math.max(...xs) + 18, Math.max(...ys) + 18) }
+    const pathBeside = (edge: PackEdge) => { const line = new Line(edge.pts); return [0.2, 0.5, 0.8].filter((k) => { const q = line.place(line.length * k); return [...paths.near(q.p[0], q.p[1], q.p[0], q.p[1])].some((l) => { const h = l.nearest(q.p); return h.d < 18 && Math.abs(Math.cos(h.heading - q.heading)) > 0.9 }) }).length > 1 }
     edges.forEach((edge, id) => {
       if (edge.kind !== 'street' || !edge.name) return
       const f: Piece[] = [], b: Piece[] = []
@@ -99,8 +114,12 @@ export async function newYork({ raw, taken, pt, toLonLat, inArea, osm }: Frame):
       if (edge.bikeOk) for (const { row, way, share } of bikeFor(edge)) {
         usedBike.add(row)
         const p = bikeRows[row].f.properties
-        if (!onRoad(p)) { besideOnly.add(id); continue }
-        for (const [side, dir] of [[p.ft_facilit, way], [p.tf_facilit, -way]] as const) {
+        // Off the road, the second kind is what is on the road beside it.
+        const off = !onRoad(p), both = !off && p.ft_facilit === 'Protected' && p.tf_facilit === 'Protected'
+        // Both directions on one line, and this street goes one way for bikes too: the map draws that bikeway as a path of its own, which stays.
+        if (off || (both && edge.oneway && !edge.bikeBack && pathBeside(edge))) besideOnly.add(id)
+        if (!off && besideOnly.has(id) && both) continue
+        for (const [side, dir] of [[off ? p.ft2facilit : p.ft_facilit, way], [off ? p.tf2facilit : p.tf_facilit, -way]] as const) {
           if (!side) continue
           const type = FACILITY[side]
           if (!type) { besideOnly.add(id); continue }
@@ -133,13 +152,13 @@ export async function newYork({ raw, taken, pt, toLonLat, inArea, osm }: Frame):
         const line = new Line(edge.pts), near = [0.25, 0.5, 0.75].filter((k) => { const q = line.place(line.length * k); return [...g.near(q.p[0], q.p[1], q.p[0], q.p[1])].some((l) => { const h = l.nearest(q.p); return h.d < 12 && Math.abs(Math.cos(h.heading - q.heading)) > 0.9 }) })
         return near.length > 1 ? [id] : []
       })
-      data.beside = [...besideOnly].filter((id) => !data.bike[id]); unmatched = data.bikeUnsure.length
+      data.beside = [...besideOnly].filter((id) => !data.bike[id]?.f || !data.bike[id]?.b); unmatched = data.bikeUnsure.length
     }
     data.signals = osm.filter((o) => o.type === 'node' && o.tags?.highway === 'traffic_signals').map((o) => pt([o.lon!, o.lat!])).sort((a, b) => a[0] - b[0] || a[1] - b[1])
     data.crosswalks = osm.filter((o) => o.type === 'node' && o.tags?.highway === 'crossing' && (o.tags['crossing:markings'] ? o.tags['crossing:markings'] !== 'no' : ['marked', 'zebra'].includes(o.tags.crossing))).map((o) => pt([o.lon!, o.lat!]))
 
     // ---------- Stop signs. A record gives a point beside the kerb, the way the face looks and the two streets that meet, but not which of them has to stop.
-    const g = new LaneGraph(streets, data), stops = new Set<string>(), unsure = new Set<string>(), near = new Set<string>()
+    const g = new LaneGraph(streets, data), stops = new Set<string>(), unsure = new Set<string>(), near = new Set<string>(), either = new Set<string>()
     const ends = g.junctions.filter((j) => j.approaches.length > 2).flatMap((j) => j.approaches.map((a) => { const e = g.edges[a.edge]; return { j, a, e, n: g.end(e, a.dir), name: plain(e.src.name) } })).filter(({ e, a }) => e.src.kind === 'street' && (g.carMay(e, a.dir) || (a.dir === 1 ? e.src.busF : e.src.busB) > 0))
     const at = new Grid<(typeof ends)[number]>(40)
     for (const x of ends) at.add(x, nodes[x.n][0], nodes[x.n][1])
@@ -159,10 +178,14 @@ export async function newYork({ raw, taken, pt, toLonLat, inArea, osm }: Frame):
       }
       const { x } = hits[0]
       if (x.j.signal) { signTally['at a traffic light on the map, not used']++; continue }
+      // The compass is coarse and the streets stand askew: a sign that fits another street as well could be for either.
+      const rival = hits.find((h) => h.x.name !== x.name && hits[0].score - h.score < 0.3)
+      if (rival) { for (const h of [x, rival.x]) either.add(`${h.e.id}:${h.n}`); signTally['fits two streets, not placed']++; continue }
       signTally.placed++; stops.add(`${x.e.id}:${x.n}`)
     }
     signTally['street ends with a stop sign'] = stops.size
     for (const k of near) if (!stops.has(k)) { unsure.add(k); unsureTally['beside a stop sign that fits no street']++ }
+    for (const k of either) if (!stops.has(k) && !unsure.has(k)) { unsure.add(k); unsureTally['a stop sign that could be for either street']++ }
     // Signs on the map are only compared with the city's, never used in their place.
     for (const o of osm) if (o.type === 'node' && o.tags?.highway === 'stop') {
       const p = pt([o.lon!, o.lat!])
@@ -204,7 +227,7 @@ export async function newYork({ raw, taken, pt, toLonLat, inArea, osm }: Frame):
   return {
     surface, far: (x, y) => farLand(...toLonLat(x, y)), buildings, plain, fit, road, decks, trees,
     dates: { parkTrees: '', bikeways: bikesOf, speeds: speedsOf, stops: middleOf(signs.map((s) => (s.order_completed_on_date ?? '').slice(0, 10))), signals: mapped, buildings: taken('buildings.geojson') },
-    kerbside: bikeRows.filter(({ f }) => onRoad(f.properties) && [f.properties.ft_facilit, f.properties.tf_facilit].includes('Protected')).flatMap(({ lines, name }) => lines.map((line) => ({ line, name }))),
+    kerbside: bikeRows.filter(({ f }) => onRoad(f.properties) && [f.properties.ft_facilit, f.properties.tf_facilit].includes('Protected')).flatMap(({ f, lines, name }) => lines.map((line) => ({ line, name, both: !!f.properties.ft_facilit && !!f.properties.tf_facilit }))), sides: true,
     tally: {
       get bikeways() { return { 'bikeway records': { joined: usedBike.size, 'not joined': bikeRows.length - usedBike.size }, 'streets beside a bikeway record that was not matched, shown as unknown': unmatched, 'one-way streets with a bikeway record for the other way, not used there': Object.values(against).reduce((s, n) => s + n, 0), 'bikeway disputes': disputes.length } },
       get joins() { return { 'stop signs': signTally, 'street ends where who must stop is not known': unsureTally, 'stop signs on the map, compared': agree, 'buildings with no height, left out': noHeight } },

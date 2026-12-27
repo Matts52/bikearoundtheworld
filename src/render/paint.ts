@@ -131,7 +131,7 @@ export class Painter {
       if (s.kind === 'park') this.band(ctx, e, s.from, s.to, a, b, COLOUR.parking)
       if (s.kind === 'bus') this.band(ctx, e, s.from, s.to, a, b, COLOUR.bus)
       if (s.kind === 'bike') {
-        const colour = s.to - s.from > 1.7 ? COLOUR.separated : COLOUR.bike, guarded = sec.strips.some((x) => x.guard && (Math.abs(x.to - s.from) < 0.05 || Math.abs(x.from - s.to) < 0.05))
+        const touch = (x: typeof s, y: typeof s) => Math.abs(x.to - y.from) < 0.05 || Math.abs(x.from - y.to) < 0.05, guarded = sec.strips.some((x) => x.guard && (touch(x, s) || sec.strips.some((y) => y !== s && y.kind === 'bike' && touch(y, s) && touch(x, y)))), colour = guarded || s.to - s.from > 1.7 ? COLOUR.separated : COLOUR.bike
         // A separated bikeway opens up before a marked junction: broken green says cars may cross here.
         const g = this.city.graph, a2 = guarded ? trimA + g.mixing(e, -1, (s.dir || 1) as Dir) : a, b2 = guarded ? line.length - trimB - g.mixing(e, 1, (s.dir || 1) as Dir) : b
         this.band(ctx, e, s.from, s.to, a2, b2, colour)
@@ -156,6 +156,7 @@ export class Painter {
       else if ((pair === 'drive/bus' || pair === 'bus/drive') && s.dir !== n.dir) for (const o of [-0.13, 0.13]) this.band(ctx, e, at + o - thin / 2, at + o + thin / 2, a1, b1, COLOUR.yellow)
       else if (pair === 'drive/bus' || pair === 'bus/drive') this.band(ctx, e, at - thin / 2, at + thin / 2, a1, b1, COLOUR.white)
       else if (pair === 'drive/turn' || pair === 'turn/drive') this.band(ctx, e, at - thin / 2, at + thin / 2, a1, b1, COLOUR.yellow)
+      else if (pair === 'bike/bike') this.dash(ctx, e, at, thin, 1, 2, COLOUR.yellow, a1, b1)
       else if ((s.kind === 'bike') !== (n.kind === 'bike') && s.kind !== 'buffer' && n.kind !== 'buffer') this.band(ctx, e, at - thin / 2, at + thin / 2, a1, b1, COLOUR.white)
       else if (fine && (s.kind === 'park' || n.kind === 'park') && s.kind !== 'buffer' && n.kind !== 'buffer') this.dash(ctx, e, at, 0.08, 0.5, 5.4, COLOUR.white, a1, b1)
     }

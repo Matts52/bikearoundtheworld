@@ -38,14 +38,17 @@ export function streetStress(g: LaneGraph, e: Edge, dir: Dir): Stress {
   }
   // Mixed traffic. The lower value needs a count of at most 3,000 vehicles a day, and there are no counts here, so it is never given.
   unknown.push('traffic volume')
+  const untold = !bike && g.bikeUntold(e)
+  if (untold) unknown.push('bikeway')
   const lanes = Math.max(e.whole, 2 * fewest(e))
   const level: Level = mph >= 35 ? 4 : mph >= 30 ? (lanes <= 3 ? 3 : 4) : lanes <= 3 ? 2 : lanes <= 5 ? 3 : 4
-  const shared = bike?.type === 'shared' ? 'Marked bike route, but no lane of your own' : g.rules.bikeways === 'map' ? 'No bike lane on the map: you share with cars' : 'No bike lane: you share with cars'
+  const shared = bike?.type === 'shared' ? 'Marked bike route, but no lane of your own' : untold ? 'Whether there is a bike lane here is not known: expect to share with cars' : g.rules.bikeways === 'map' ? 'No bike lane on the map: you share with cars' : 'No bike lane: you share with cars'
   return { level, atLeast: disputed || !e.speed || !e.src.lanesKnown, unknown, reason: `${shared}. ${lanes} lane${lanes > 1 ? 's' : ''}${e.divided ? ' in all, divided' : ''}, ${speed}` }
 }
 /** Parking on the bikeway's side, as the map has it: null where nobody mapped it. Never read from the drawn section, which drops parking to fit. */
 function parkingBeside(e: Edge, dir: Dir): boolean | null {
   if (e.src.cls === 'service') return false
+  if (e.src.bikeBoth && e.bikeF && e.bikeB) return e.src.bikeBoth === 'right' ? e.src.parkR : e.src.parkL
   const right = e.src.oneway && e.src.bikeLeft ? dir === -1 : dir === 1
   return right ? e.src.parkR : e.src.parkL
 }

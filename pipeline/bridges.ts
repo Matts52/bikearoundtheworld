@@ -46,6 +46,8 @@ export function bridges(surface: Height, roof: Height, reachAll = Infinity): Req
     }
     function lift(e: Edge, s: number) {
       const low = filled(e, s), reach = Math.min(1.8, e.section.left - 0.3), z = [-1, -0.5, 0, 0.5, 1].map((o) => roof(...e.line.place(s, o * reach).p)).filter(Number.isFinite), high = Math.min(...z)
+      // On a street that comes down from a bridge the solid end is highest at the bridge. What stands higher than the street could have come down by here is not the street: an elevated railway.
+      if (reachAll < Infinity) return z.length && high > low ? Math.min(high, low + Math.max(0, NEAR - Math.min(from[e.a] + s, from[e.b] + e.line.length - s)) * STEEPEST) : low
       return z.length && high > low && high - low < 7 ? high : low
     }
   }
@@ -70,8 +72,6 @@ export function bridges(surface: Height, roof: Height, reachAll = Infinity): Req
       // Where the survey missed a stretch, look further along the bridge.
       return got.map(({ t }) => { for (let r = near; ; r *= 1.5) { const z = lowest(got.filter((q) => Math.abs(q.t - t) <= r))(t); if (Number.isFinite(z) || r > 1) return z } })
     }
-    /** No street climbs off a bridge steeper than this, so what the survey saw further above the readings beside it hangs over the street. Only where trusses are common: cities that give a reach. */
-    const STEEPEST = 0.065
     const under = (e: Edge, z: number[]) => {
       if (reachAll === Infinity) return z
       // A bridge begins at the height of the street that leads to it, whatever else the survey saw there: an elevated railway, a gantry.
@@ -122,6 +122,8 @@ export function bridges(surface: Height, roof: Height, reachAll = Infinity): Req
   }
   return { road, decks }
 }
+/** ASSUMED: no street climbs off a bridge steeper than this, so what the survey saw further above the readings beside it hangs over the street. Only where trusses are common: cities that give a reach. */
+const STEEPEST = 0.065
 const between = (z: number[], t: number) => { const u = clamp(t, 0, 1) * (z.length - 1), i = Math.min(z.length - 2, Math.floor(u)); return z[i] + (z[i + 1] - z[i]) * (u - i) }
 /** A curve with one reading in five below it. Fitted by weighing each reading again and again by how far off it is and on which side. */
 function lowest(read: { t: number; z: number }[]): (t: number) => number {

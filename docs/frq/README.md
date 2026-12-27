@@ -37,6 +37,7 @@ Written 2026-12-26, then revised against the first playable version (pull reques
 | [FRQ-29](frq-29-a-binary-city-pack.md) | A binary city pack | CITY-1, CITY-3 | Large, in parts | No; builds FRQ-9 part A | requested; waits for two research answers |
 | [FRQ-30](frq-30-ground-without-big-pictures.md) | Ground without big pictures | CITY-1 | Large | No | requested; waits for research |
 | [FRQ-31](frq-31-steady-frames-on-any-machine.md) | Steady frames on any machine | RIDE-2 | Medium | Partly: frame times on a base laptop | requested; two parts wait for a way to time the graphics card |
+| [FRQ-32](frq-32-new-york.md) | A map of New York | CITY-3 | Large | No | built in [cycle 3, New York](../cycles/cycle-3-new-york.md), waiting for the player to ride it |
 
 Sizes are guesses. Requirements are in [the product PRD](../prd/01-product.md).
 

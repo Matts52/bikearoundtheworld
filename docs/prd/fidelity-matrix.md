@@ -48,6 +48,23 @@ Checked by the builder, not by an independent critic: [critique 2](../critiques/
 | Shops and landmarks | OpenStreetMap | partial: searchable, with date; names on shop fronts; no sample checked, no landmark modelled |
 | Trees | NRCan lidar, 2021 | partial: inferred from the height of crowns |
 
+## New York
+
+Checked by independent critics against a second record, not against photos: [critique](../critiques/cycle-3-new-york.md). Rows not listed are as in San Francisco.
+
+| Feature | Source | Status |
+|---|---|---|
+| Ground and grade | USGS 1 m | partial: a few streets far too steep, up to 21%, where the survey misreads them |
+| Bridges | USGS laser survey, 2014 | partial: decks at their surveyed height; no towers or cables |
+| Travel lanes and directions | OpenStreetMap | partial: 74% of ways have a lane count; not checked |
+| Bikeways | City; side from OpenStreetMap | partial: side assumed on 224 m; lanes against the cars missing on a few streets |
+| Speed limits | City | partial: 1% differ from the map |
+| Traffic signals | OpenStreetMap; timings assumed | partial: the city publishes no list |
+| Stop signs | City | partial: 255 street ends unknown; 21 signs known to be missing |
+| Buildings | City | partial: one outline and one height each |
+| Trees | City, with species and trunk | partial: height inferred |
+| Parked cars | Nearly all assumed | partial: mapped on 20 of 279 km |
+
 ## Baku
 
 **Not built.** Planned in [the Baku lifecycle](../cycles/baku-lifecycle.md); sources from [research 7](../research/07-baku-data.md), counted for one central box on 2026-12-27. No licence has been read and no street has been looked at in a photo. There is no official record for any row, so a check here rests on dated photos and on a second height source.

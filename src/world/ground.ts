@@ -8,6 +8,8 @@ export const SEA = 0.7
 export interface Deck { edge: number; line: Line; left: number; right: number; z: number[]; /** Nobody in the game goes there: a freeway. */ closed: boolean }
 /** How far above your wheels a surface can be and still be the one you are on, metres. More, and someone passing beside the low end of a bridge hops onto it. */
 const STEP = 0.4
+/** A bridge holds you this far past its edge, metres: railings are straight pieces, and at a bend they stand a little outside it. */
+export const RIM = 0.35
 /** Further apart than this in height, two things are on different levels, metres. */
 export const LEVEL = 2.5
 /** Are they on different levels? Unknown heights never are. */
@@ -33,7 +35,7 @@ export class Ground {
     for (const d of this.over.near(x, y, x, y)) {
       if (d.closed && from !== Infinity) continue
       const h = d.line.nearest([x, y])
-      if (h.side > d.left || h.side < -d.right || h.d > Math.max(d.left, d.right) + 0.3) continue
+      if (h.side > d.left + RIM || h.side < -d.right - RIM || h.d > Math.max(d.left, d.right) + RIM) continue
       const z = deckAt(d, h.s)
       if (z > from + STEP || z <= land) continue
       // Two levels of one bridge can start side by side and cross in height: stay on the one whose middle is closer, not on the higher.

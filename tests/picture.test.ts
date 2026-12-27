@@ -50,7 +50,8 @@ for (const [name, place, least] of [['San Francisco', { load, skip, tile }, 3000
   for (const e of city.graph.edges) { const k = tileOf(e.line.place(e.line.length / 2).p, size); edges.set(k, [...(edges.get(k) ?? []), e]) }
   let lamps = 0, poles = 0
   for (const [k, t] of tiles) { const f = furniture(city, t, edges.get(k) ?? [], () => ({ clone() { return this } }) as never); lamps += f.lamps.length; poles += f.poles.length; all.push(...f.lamps, ...f.poles, ...f.bins, ...f.hydrants) }
-  assert.ok(lamps > least && poles > 200, `${lamps} lamps, ${poles} poles`)
+  assert.ok(lamps > least && (city.settings.walkUps ? poles === 0 : poles > 200), // no wires overhead in New York
+     `${lamps} lamps, ${poles} poles`)
   for (const i of all) for (const e of city.graph.around(i.p, 20)) if (e.src.kind !== 'freeway' || (city.ground.decks.size && !e.src.bridge)) assert.ok(e.line.nearest(i.p).d >= e.section.left, `${e.src.name} at ${i.p}`)
   // Nor inside a building. A tile knows only its own, so where a street runs on into the next one a wall there can swallow a lamp: nobody sees it.
   const walls = new Grid<Vec[]>(30); for (const t of tiles.values()) for (const b of t.buildings) { const x = b.ring.map((p) => p[0]), y = b.ring.map((p) => p[1]); walls.add(b.ring, Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)) }
