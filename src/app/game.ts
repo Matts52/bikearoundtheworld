@@ -7,7 +7,7 @@ import { View } from '../render/view.ts'
 import { firstPick, type Quality, Tuner } from '../render/presets.ts'
 import { EDGE, type Mode, type Route, Router, type Watch } from '../route/router.ts'
 import { Search } from '../route/search.ts'
-import { gaps, isOpen, nobodyKnows, type Stress, unsaid } from '../route/stress.ts'
+import { gaps, isOpen, nobodyKnows, type Stress, unsaid, whoFirst } from '../route/stress.ts'
 import { type Bike, EFFORT, type Input, newBike, REST, stepBike } from '../sim/bike.ts'
 import { Pilot } from '../sim/pilot.ts'
 import { type Light, light } from '../sim/signals.ts'
@@ -42,6 +42,12 @@ export interface Hud {
 }
 /** Seconds a note stays alone before the next one of its kind may take its place. */
 const READ = 5
+/** Milliseconds a note stays on screen: the longer, the longer. */
+export const upFor = (text: string) => 3200 + text.length * 55
+/** How often a ride is told in full what to do where nobody knows who must stop. After that a note says only that nobody knows. */
+const WHOLE = 2
+/** What a rider must act on comes before what is good to know: the law, crossing a road, which way to ride, where to brake. */
+const LESSER = 3, rank = (w: Watch) => (w.kind === 'law' ? 0 : w.kind === 'crossing' ? 1 : w.kind === 'stress' || w.kind === 'doors' || w.kind === 'tracks' || w.kind === 'turn' ? LESSER : 2)
 /** The route writes its lengths in metres. For a player who reads miles they become feet. */
 export const inUnits = (text: string, units: string) => (units === 'mph' ? text.replace(/(\d+) m\b/g, (_, m: string) => `${Math.max(10, Math.round((Number(m) * 3.281) / 10) * 10)} ft`) : text)
 export interface Note { id: number; text: string; kind: 'info' | 'teach' | 'found' | 'watch' }
@@ -169,7 +175,7 @@ export class Game {
     }
     if (this.ride && !this.ride.done) this.keepRide()
     const call = ++this.begun // a later start wins over one that is still fetching
-    this.starting = true; this.held = 0; this.goal = goal; this.auto = auto; this.bike = newBike(p, angleDiff(heading, 0), z); this.past = []; this.notes = []; this.told.clear(); this.asked.clear(); this.wasOn = null; this.lastTold = -Infinity; this.holding = null; this.cool = 0; this.bank = 0; this.tick = 0; this.broke = { red: -99, stop: -99 }; this.slowest = Infinity; this.lastHit = -99; this.wrongFor = 0; this.hud.waiting = false; this.planned = route
+    this.starting = true; this.held = 0; this.goal = goal; this.auto = auto; this.bike = newBike(p, angleDiff(heading, 0), z); this.past = []; this.notes = []; this.told.clear(); this.asked.clear(); this.wasOn = null; this.lastTold = this.gone = -Infinity; this.lastRank = LESSER; this.crossing = this.holding = null; this.whole = 0; this.cool = 0; this.bank = 0; this.tick = 0; this.broke = { red: -99, stop: -99 }; this.slowest = Infinity; this.lastHit = -99; this.wrongFor = 0; this.hud.waiting = false; this.planned = route
     this.traffic = new Traffic(graph, this.seed, 0, 0, 0, this.city.ground); this.crowded.clear(); this.crowd(); this.traffic.fill(this.bike)
     for (let i = 0; i < 90; i++) this.traffic.step(1 / 30, { ...this.bike, v: 0 })
     this.follow(route); this.pilot = auto && route ? this.pilotFor(route) : null
@@ -197,7 +203,7 @@ export class Game {
     return new Pilot(graph, route.pts, (e, p, s) => ground.level(e, p, z[Math.min(n, Math.round((s / line.length) * n))]))
   }
   follow(route: Route | null) {
-    this.route = route; this.guide = route ? { line: new Line(route.pts), s: 0, lost: 0 } : null
+    this.crossing = this.holding = null; this.route = route; this.guide = route ? { line: new Line(route.pts), s: 0, lost: 0 } : null
     if (this.pilot && route) this.pilot = this.pilotFor(route)
     this.view.setRoute(this.auto ? null : route); this.marks()
   }
@@ -243,10 +249,12 @@ export class Game {
     }
   }
   onMenu: (what: 'map' | 'info' | 'back') => void = () => {}
+  /** When the last note on what to watch for is gone from the screen. */
+  private gone = -Infinity
   say(text: string, kind: Note['kind'], key: string, again = 60) {
     const now = this.traffic.time
     if (now - (this.told.get(key) ?? -1e9) < again && again > 0) return
-    this.told.set(key, now)
+    this.told.set(key, now); if (kind === 'watch') this.gone = now + upFor(text) / 1000
     this.notes = [...this.notes.filter((n) => n.kind !== kind), { id: ++this.noteId, text, kind }].slice(-2)
     if (this.ride && kind === 'teach' && !this.ride.notes.includes(text)) this.ride.notes.push(text)
   }
@@ -401,6 +409,7 @@ export class Game {
 
   // ---------- Where am I, and what should I know?
   private locate() {
+    let nobody: { id: number; to: number; text: string } | null = null as { id: number; to: number; text: string } | null
     const b = this.bike, g = this.city.graph, on = g.locate(b.p, b.heading, (e) => e.src.bikeOk && this.level(e))
     this.on = on && on.d < Math.max(on.edge.section.left, 3) + 7 ? on : null
     const h = this.hud
@@ -418,8 +427,7 @@ export class Game {
         if (ap.control === 'signal') { const l = light(j, ap.group, this.traffic.time); h.signal = { light: l.light, metres: Math.max(0, to) } }
         if (ap.control === 'stop' && to > -1) h.stopSign = Math.max(0, to)
         if (to < 40 && to > -1 && (ap.control === 'yield' || this.unsure(edge))) h.giveWay = ap.control === 'yield' && !ap.unsure ? 'yield' : 'unsure'
-        // In full at the first two of a ride: at most junctions here it is so, and a card that nags is not read.
-        if (h.giveWay === 'unsure' && gaps(g) && !this.auto && this.asked.size < 2 && !this.asked.has(j.id)) { this.asked.add(j.id); this.say(unsaid(g), 'watch', `who${j.id}`, 1e6) }
+        if (h.giveWay === 'unsure' && gaps(g)) nobody = { id: j.id, to, text: whoFirst(g, edge, this.dir) }
         // Crossing the line.
         const w = this.wasOn
         if (!w || w.edge !== edge.id || w.dir !== this.dir) this.slowest = Infinity
@@ -441,6 +449,9 @@ export class Game {
     }
     if (this.tick % 30 === 0) this.label()
     this.progress()
+    // In full at the first two of a ride: at most junctions here it is so, and a card that nags is not read. A note on how to cross here says it already.
+    const s = this.guide?.s ?? 0, now = this.traffic.time
+    if (nobody && !this.auto && this.whole < WHOLE && this.crossing === null && !this.asked.has(nobody.id) && (now - this.lastTold >= READ || this.lastRank === LESSER) && !this.route?.watch.some((w) => (w.short || (w.text === nobody!.text && w.text !== unsaid(g))) && Math.abs(w.at - s - nobody!.to) < 10)) { this.asked.add(nobody.id); this.whole++; this.lastTold = now; this.lastRank = 1; this.say(nobody.text, 'watch', `who${nobody.id}`, 1e6) }
   }
   /** Does nobody know who must stop at the end of this street, going this way? */
   private unsure(e: Edge): boolean { const g = this.city.graph; return gaps(g) ? nobodyKnows(g, e, this.dir) : !!g.approachOf(e.id, this.dir)?.unsure && e.src.cls !== 'service' }
@@ -479,7 +490,10 @@ export class Game {
     if (step) h.next = { street: step.turn === 'end' ? this.goal?.name ?? '' : step.street, text: step.turn === 'end' && this.goal ? `Arrive at ${this.goal.name}` : step.text, turn: step.turn, metres: step.at - g.s }
     h.left = { metres: g.line.length - g.s, seconds: (r.seconds * (g.line.length - g.s)) / g.line.length }
     if (gaps(this.city.graph)) this.tell(r, g.s)
-    else for (const w of r.watch) if (w.at > g.s - 5 && w.at < g.s + 45 && !this.auto) this.say(inUnits(this.ahead(w), this.units), 'watch', `w${w.at}${w.kind}`, 1e6)
+    else if (!this.auto) r.watch.forEach((w, i) => {
+      const key = `w${w.at}${w.kind}`, second = r.watch.findIndex((o) => o.at === w.at && o.kind === w.kind) < i
+      if (!second ? w.at > g.s - 5 && w.at < g.s + 45 : this.told.has(key) && w.at > g.s - 150 && this.traffic.time > this.gone) this.say(inUnits(this.ahead(w), this.units), 'watch', second ? key + w.text : key, 1e6) // two of one kind at one place: the second when the first has been read
+    })
     if (this.state === 'riding' && this.ride && (g.line.length - g.s < 9 || (g.line.length - g.s < 40 && dist(this.bike.p, r.pts[r.pts.length - 1]) < 9))) this.finish(true)
   }
   private target: Place | null = null
@@ -506,16 +520,34 @@ export class Game {
     if (this.ride) this.ride.route = this.wish(route, goal)
     return true
   }
-  /** What to watch for in a city read from the map, where there is much of it: one note at a time, each long enough to be read. How to cross a road comes first, and nothing takes its place before the rider is over. */
+  /**
+   * What to watch for in a city read from the map, where there is much of it: one note at a time, each long enough to be read, and none once its place is behind.
+   * What matters more goes first, and takes the place of a lesser note when it could not wait for it. How to cross a road stays until the rider is over.
+   */
   private tell(r: Route, s: number) {
     if (this.auto) return
-    const now = this.traffic.time, key = (w: Watch) => `w${w.at}${w.kind}`, near = r.watch.filter((w) => w.at > s - 40 && w.at < s + 45 && w.text !== unsaid(this.city.graph)) // that one is said where it is so, at the junction
-    const cross = near.find((w) => w.kind === 'crossing' && w.at > s - 5), next = cross ?? near.find((w) => !this.told.has(key(w)))
-    if (!cross) this.holding = null
-    if (!next || this.told.has(key(next)) || (!cross && now - this.lastTold < READ)) return
-    this.lastTold = now; this.say(inUnits(this.ahead(next), this.units), 'watch', key(next), 1e6); if (cross) this.holding = this.noteId
+    const now = this.traffic.time, v = Math.max(this.bike.v, 3), key = (w: Watch) => `w${w.at}${w.kind}${w.text}`, near = Math.max(45, v * 9), far = Math.max(near, v * 4 * READ)
+    if (this.crossing !== null && (s > this.crossing + 5 || s < this.crossing - far)) this.crossing = this.holding = null
+    let cross: Watch | null = null, other: Watch | null = null
+    for (const w of r.watch) {
+      if (w.at < s - 1 || w.at > s + far || this.told.has(key(w)) || w.text === unsaid(this.city.graph)) continue // that one is said where it is so, at the junction
+      if (w.kind === 'crossing') cross ??= w
+      else if ((rank(w) < LESSER || w.at < 5 || (w.at - s > v * 1.5 && w.at - s < v * 3 * READ)) && (!other || rank(w) < rank(other))) other = w // the lesser ones not when it is too late to be of use
+    }
+    if (this.crossing !== null) return
+    // The crossing comes last, to stay: until it has to come, there is time for what else is to be known there.
+    const time = cross ? (cross.at - s) / v : Infinity, next = cross && (!other || time < (rank(other) < LESSER ? READ + 2 : 2 * READ)) ? (cross.at < s + near ? cross : null) : other
+    if (!next || (now - this.lastTold < READ && !(rank(next) < this.lastRank && next.at - s < v * READ))) return
+    this.lastTold = now; this.lastRank = rank(next)
+    this.say(inUnits(this.ahead({ ...next, text: next.short && this.whole >= WHOLE ? next.short : next.text }), this.units), 'watch', key(next), 1e6); if (next.short) this.whole++
+    if (next.kind === 'crossing') { this.crossing = next.at; this.holding = this.noteId }
   }
   private lastTold = -Infinity
+  private lastRank = LESSER
+  /** Where the road is that the note on screen tells how to cross. */
+  private crossing: number | null = null
+  /** How often this ride has been told that in full. */
+  private whole = 0
   /** The note that stays on screen for as long as it takes, at a red light too. */
   holding: number | null = null
   private ahead(w: Watch) { return `${w.kind === 'hill' ? '' : 'Ahead: '}${w.text}` }

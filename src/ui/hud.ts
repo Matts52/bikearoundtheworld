@@ -1,4 +1,4 @@
-import type { Game } from '../app/game.ts'
+import { type Game, upFor } from '../app/game.ts'
 import { ACTIONS } from '../app/save.ts'
 import { h, icon, metres, minutes, pace, spoken, TURNS } from './dom.ts'
 import { badge, levelName } from './facts.ts'
@@ -29,6 +29,8 @@ export class HudView {
       const seen = new ResizeObserver((all) => { for (const { target: t } of all) if (t instanceof HTMLElement && t.offsetHeight) this.el.style.setProperty(t === blade ? '--blade' : '--turn', `${t.offsetTop + t.offsetHeight + 8}px`) }); seen.observe(blade); seen.observe(this.turn)
     }
   }
+  /** Where names come in two languages the line of credits is long too: what stands at the bottom goes above it. Not while the licence notice is open: that one was asked for. */
+  above(credit: HTMLElement) { if (this.game.names.two) new ResizeObserver(() => { if (credit.offsetHeight && !credit.querySelector('details')?.open) this.el.style.setProperty('--credit', `${credit.offsetHeight}px`) }).observe(credit) }
   /** The first ride shows the keys; they go once the rider is moving. */
   hint(on: boolean) {
     const c = this.game.controls, key = (a: keyof typeof ACTIONS) => (c.keysFor(a)[0] ?? 'none').replace(/^Key|^Digit/, '').replace('ShiftLeft', 'Shift').replace('Escape', 'Esc').replace('Arrow', '')
@@ -59,7 +61,7 @@ export class HudView {
     const back = d.behind === null ? '' : `Car behind, ${metres(Math.round(d.behind / 3) * 3, u)}`
     this.once('behind', back, () => { this.behind.hidden = !back; this.behind.textContent = back })
     this.once('waiting', String(d.waiting), () => { this.waiting.hidden = !d.waiting; this.waiting.textContent = 'Ready when you are. Pedal to go on.' })
-    for (const n of this.game.notes) if (!this.shown.has(n.id)) this.shown.set(n.id, now + 3200 + n.text.length * 55)
+    for (const n of this.game.notes) if (!this.shown.has(n.id)) this.shown.set(n.id, now + upFor(n.text))
     const live = this.game.notes.filter((n) => (this.shown.get(n.id) ?? 0) > now || (d.waiting && n.kind === 'teach') || n.id === this.game.holding)
     this.once('notes', live.map((n) => n.id).join() + how, () => this.notes.replaceChildren(...live.map((n) => h(`div.note.card.${n.kind}` as 'div', {}, ...spoken(names.pieces(n.text, true))))))
     if (!this.keys.hidden && this.game.ride && this.game.ride.metres > 90) this.hint(false)

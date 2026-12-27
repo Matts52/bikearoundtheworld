@@ -170,6 +170,22 @@ export function parkingBeside(e: Edge, dir: Dir): boolean | null {
 export const isStone = (e: Edge) => !!e.src.stone
 /** Said where the map shows no sign: the map is what does not say, someone who lives there may know. With what the law asks where there is none, in a city that has the rule. Cars from the left are never said to wait. */
 export const unsaid = (g: LaneGraph) => `The map does not say who must stop here. ${g.rules.law?.rules.rightFirst ? 'If there is no sign, traffic from the right goes first. ' : ''}Slow down, look both ways, be ready to stop.`
+/** The short way to say it, once a rider has read the long one. */
+export const NOT_KNOWN = 'Not known who must stop'
+/** Where a path meets one road alone, away from a junction, and the city's law makes a rider give way there. No rule about the right helps: nobody comes from a side street. */
+function oneRoad(g: LaneGraph, e: Edge, dir: Dir): Edge | null {
+  const own = g.approachOf(e.id, dir)
+  if (!g.rules.law?.rules.bikewayYields || !own || e.src.kind !== 'path') return null
+  const arms = g.junctions[own.junction].approaches.map((a) => g.edges[a.edge]).filter((o) => o.src.kind === 'street')
+  return arms.length && (arms.length === 2 || arms[0].src.name) && arms.every((o) => o.src.name === arms[0].src.name) ? arms[0] : null
+}
+/** Who goes first at the end of this street or path, where the map does not say: a whole sentence or more. */
+export function whoFirst(g: LaneGraph, e: Edge, dir: Dir): string {
+  const road = oneRoad(g, e, dir), on = road?.src.name || 'the road'
+  if (!road) return unsaid(g)
+  const over = e.src.cls === 'cycleway' && g.junctions[g.approachOf(e.id, dir)!.junction].approaches.some((a) => a.edge !== e.id && g.edges[a.edge].src.cls === 'cycleway')
+  return over ? `The bikeway crosses ${on} here, away from a junction. Without lights, the law says that you give way to everyone on the road. Stop, look both ways, go when it is clear.` : `The path ends at ${on} here, away from a junction. Give way to everyone on the road. Stop, look both ways, go when it is clear.`
+}
 /** May cars or buses arrive this way? */
 const comes = (g: LaneGraph, o: Edge, dir: Dir) => g.carMay(o, dir) || (dir === 1 ? o.src.busF : o.src.busB) > 0
 /** The map does not say who must stop at the end of this street: not you, and not all of the cars that come from the side. A junction of paths alone is none of these, nor one where every car from the side has a sign on the map, nor one no car comes to from the side. Only in a city whose signs come from a map; where a city keeps records, `unsure` says what they leave open. */
@@ -187,27 +203,31 @@ export function lanesAcross(g: LaneGraph, o: Edge): { lanes: number; from: 'map'
 
 const crossingAt = (lanes: number, mph: number) => (mph >= 40 ? [3, 4, 4] : mph >= 35 ? [2, 3, 4] : [1, 2, 4])[lanes <= 3 ? 0 : lanes <= 5 ? 1 : 2] as Level
 /** Crossing a street that does not have to stop for you, where there is no signal. Null when there is nothing to cross. */
-export function crossingStress(g: LaneGraph, e: Edge, dir: Dir): (Stress & { street: string }) | null {
+export function crossingStress(g: LaneGraph, e: Edge, dir: Dir): (Stress & { street: string; /** `reason` for those who have read who must stop before. */ short?: string }) | null {
   const own = g.approachOf(e.id, dir)
   if (!own || own.control === 'signal') return null
   const RANK: Record<string, number> = { trunk: 5, primary: 5, secondary: 4, tertiary: 3 }, rank = (x: Edge) => RANK[x.src.cls] ?? 1
   const j = g.junctions[own.junction], map = gaps(g), silent = g.rules.facts?.signs.silence === 'unknown', same = (o: Edge) => o.src.name === e.src.name && !(map && !o.src.name) // two streets without a name are not one street
-  let hit: (Stress & { street: string }) | null = null
+  let hit: ReturnType<typeof crossingStress> = null
   for (const a of j.approaches) {
     const o = g.edges[a.edge]
     if (o === e || o.src.kind !== 'street' || !comes(g, o, a.dir) || a.control !== 'none' || same(o) || o.src.cls === 'service' || Math.abs(Math.sin(a.heading - own.heading)) < 0.4) continue
     // No sign on record for either street: at a bigger street, say so rather than nothing.
     const open = own.control === 'none' && e.src.kind === 'street'
     const told = g.complete && !own.unsure && !a.unsure, nobody = silent && own.control === 'none' && (own.unsure || a.unsure)
-    if (open && (own.unsure ? rank(o) < rank(e) : rank(o) <= rank(e))) continue
+    const lesser = open && (own.unsure ? rank(o) < rank(e) : rank(o) <= rank(e))
+    // Where the law gives the right to whoever comes from the right, a smaller street does not wait by itself.
+    if (lesser && !g.rules.law?.rules.rightFirst) continue
     // Cities with records keep the plain count, which can be too low for a street nobody counted.
     const limit = hasLimit(g, o), usual = map && !limit ? usualLimits(g, o) : null, over = map ? lanesAcross(g, o) : { lanes: o.whole, from: 'class' }, { lanes } = over, mph = usual ? usual.high : g.speedOf(o)
     const level = crossingAt(lanes, mph)
+    if (lesser && level <= streetStress(g, e, dir).level) continue // nothing the street's own score does not say
     if (!hit || level > hit.level) {
       const unknown = [...(limit ? [] : ['speed limit']), ...(o.src.lanesKnown ? [] : ['number of lanes']), ...((open && !told) || nobody ? ['who must stop'] : [])]
       const counted = o.src.lanesKnown ? '' : over.from === 'next piece' ? ' (as on its next piece)' : ' (assumed)', signal = a.button ? 'where a signal works by button. The game does not run it' : silent ? 'with no signal on the map' : 'with no signal'
-      const who = silent ? (nobody ? unsaid(g).slice(0, -1) : 'The map does not say that its traffic must stop: expect it to keep going') : open && told ? 'Neither street has a sign: expect its traffic to keep going' : open ? own.unsure || a.unsure ? 'The records do not settle who must stop: expect its traffic to keep going' : 'The records do not say who must stop: expect its traffic to keep going' : 'Its traffic does not stop'
-      hit = { level, atLeast: unknown.length > 0, unknown, street: o.src.name, reason: `Crossing ${o.src.name || 'a street'}, ${lanes} lanes${counted} at ${posted(mph, g.rules.units)}${limit ? '' : ' (assumed)'}, ${signal}. ${who}`, ...(usual ? { low: crossingAt(lanes, usual.low) } : {}) }
+      const who = silent ? (nobody ? whoFirst(g, e, dir).slice(0, -1) : 'The map does not say that its traffic must stop: expect it to keep going') : open && told ? 'Neither street has a sign: expect its traffic to keep going' : open ? own.unsure || a.unsure ? 'The records do not settle who must stop: expect its traffic to keep going' : 'The records do not say who must stop: expect its traffic to keep going' : 'Its traffic does not stop'
+      const what = `Crossing ${o.src.name || 'a street'}, ${lanes} lane${lanes === 1 ? '' : 's'}`
+      hit = { level, atLeast: unknown.length > 0, unknown, street: o.src.name, reason: `${what}${counted} at ${posted(mph, g.rules.units)}${limit ? '' : ' (assumed)'}, ${signal}. ${who}`, ...(nobody ? { short: `${what}. ${oneRoad(g, e, dir) ? 'You give way' : NOT_KNOWN}` } : {}), ...(usual ? { low: crossingAt(lanes, usual.low) } : {}) }
     }
   }
   return hit

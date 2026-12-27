@@ -16,8 +16,9 @@ export interface FactSource {
 }
 /** A rule of the traffic law that changes a route or its words. A city without the rule leaves it out, and the game does what it did before there were any.
  * `pushLeft`: no left turn and no U-turn from the saddle on a street with two or more lanes your way. `useBikeway`: where a bikeway runs beside a street, bikes may not use the street.
- * `againstByBikeway`: bikes go against a one-way street only on a bikeway that runs that way. `rightFirst`: where no sign stands, traffic from the right goes first. `busLanesClosed`: no bikes in bus lanes. */
-export type LawRule = 'pushLeft' | 'useBikeway' | 'againstByBikeway' | 'rightFirst' | 'busLanesClosed'
+ * `againstByBikeway`: bikes go against a one-way street only on a bikeway that runs that way. `rightFirst`: where no sign stands, traffic from the right goes first. `busLanesClosed`: no bikes in bus lanes.
+ * `bikewayYields`: where a bikeway crosses a road away from a junction and nothing directs the traffic, the rider gives way to everyone on it. */
+export type LawRule = 'pushLeft' | 'useBikeway' | 'againstByBikeway' | 'rightFirst' | 'busLanesClosed' | 'bikewayYields'
 export interface CityLaw {
   /** As the player reads it. */
   name: string
@@ -118,6 +119,8 @@ export const CITIES: CitySettings[] = [
         againstByBikeway: { article: 'Article 64, part V, point 1', since: '1998' },
         rightFirst: { article: 'Article 77, part III', since: '1998' },
         busLanesClosed: { article: 'Article 48, part IV', since: '1998' },
+        // Law 307-VIIQD of 2025-12-09 took mopeds out of it. Nothing marks a later change for bicycles, so 1998 is our reading, as for `pushLeft`.
+        bikewayYields: { article: 'Article 46, part III', since: '1998' },
       },
     },
     tagline: 'Ride the real streets of Baku, as far as the map knows them. Find your own lower-stress way to the Caspian.',

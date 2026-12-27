@@ -3,6 +3,7 @@ import type { Vec } from '../geo/coords.ts'
 import { angleDiff, Line } from '../geo/polyline.ts'
 import type { City } from '../world/city.ts'
 import type { Dir, Edge, LaneGraph } from '../world/graph.ts'
+import { farSide, TURN } from './law.ts'
 import { gaps } from './stress.ts'
 
 export interface Ridden { edge: Edge; dir: Dir; from: number; to: number }
@@ -18,10 +19,12 @@ function lights(g: LaneGraph, runs: Ridden[]): Said[] {
   const roads: { name: string; at: number; to: number; lanes: number; bus: number; known: boolean; lit: boolean }[] = []
   runs.forEach((r, i) => {
     const next = runs[i + 1], node = g.end(r.edge, r.dir)
-    if (!next || next.edge === r.edge || g.start(next.edge, next.dir) !== node || r.edge.src.kind !== 'path' || next.edge.src.kind !== 'path' || !(r.edge.src.crosses || next.edge.src.crosses)) return
+    if (!next || next.edge === r.edge || g.start(next.edge, next.dir) !== node || !(r.edge.src.crosses || next.edge.src.crosses)) return
+    // Onto the road from a path, or off it: its own half is crossed too, but only on a left turn, and not with a bikeway on its left.
+    if ((r.edge.src.kind !== 'path' || next.edge.src.kind !== 'path') && (farSide(g, r.edge, r.dir) || farSide(g, next.edge, next.dir) || angleDiff(g.leaving(next.edge, node), g.leaving(r.edge, node) + Math.PI) <= TURN)) return
     const arms = g.at[node].map((id) => g.edges[id]).filter((e) => e.src.kind === 'street')
     if (!arms.length) return
-    let j = i; while (j >= 0 && runs[j].edge.src.crosses) j--
+    let j = i; while (j >= 0 && runs[j].edge.src.kind === 'path' && runs[j].edge.src.crosses) j--
     const wide = arms.reduce((a, b) => (own(b) > own(a) ? b : a)), name = wide.src.name, was = roads.findLast((x) => x.name === name && r.to - x.to < ROAD), lit = g.junctions[g.junctionOf[node]]?.signal ?? false, bus = wide.src.busF + wide.src.busB, known = arms.every((e) => e.src.lanesKnown)
     if (was) { was.to = r.to; was.lanes += own(wide); was.bus += bus; was.known &&= known; was.lit ||= lit } else roads.push({ name, at: runs[j + 1].from, to: r.to, lanes: own(wide), bus, known, lit })
   })

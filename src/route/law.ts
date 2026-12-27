@@ -11,6 +11,8 @@ export const PUSH = 25
 /** The same for the shortest way, which counts metres: what one rides in that time at 18 km/h. */
 export const PUSH_METRES = PUSH * 5
 
+/** From here on, radians, a bend is a turn. */
+export const TURN = 0.6
 /** Pushing a bike, metres a second. ASSUMED: a usual walking speed. */
 export const WALK = 1.4
 /** The law's bikeway may make a way this many times as long, and no longer. docs/design/baku-safety-ruling.md, amendment 2. */
@@ -29,6 +31,9 @@ export function pushLeft(g: LaneGraph, e: Edge, dir: Dir): 'yes' | 'maybe' | nul
   const { lanes, counted } = lanesYourWay(e, dir)
   return lanes < 2 ? null : counted ? 'yes' : 'maybe'
 }
+
+/** Does your own bikeway on this street lie past the cars, seen as you ride: on the left of a one-way street? Whoever comes from the right crosses their lanes to reach it, and again to leave it. */
+export const farSide = (g: LaneGraph, e: Edge, dir: Dir) => e.src.kind === 'street' && ownBikeway(g.bike(e, dir)) && g.rideSide(e, dir) * dir > 0
 
 const NEAR = 20, SHARE = 0.8, STEP = 5 // metres, share of a street piece, metres
 /** Streets a rider may not use, by street and direction as `key` numbers them: a cycleway drawn apart runs beside them, their way. One that runs only the other way binds nobody (our reading), and a street with a bikeway of its own is already obeyed. */

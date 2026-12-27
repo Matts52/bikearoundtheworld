@@ -7,7 +7,7 @@ import type { Approach, Dir, Edge, LaneGraph } from '../world/graph.ts'
 import { apart, type Ground } from '../world/ground.ts'
 import { walksOf } from '../world/walks.ts'
 import { type Coming, FADE, gapTo, People } from './people.ts'
-import { light } from './signals.ts'
+import { light, TIMING } from './signals.ts'
 
 export type Kind = 'car' | 'van' | 'bus' | 'bike'
 interface Run { edge: Edge; dir: Dir }
@@ -37,6 +37,8 @@ export interface Rider { p: Vec; heading: number; v: number; z?: number }
 export const SIZE: Record<Kind, [number, number]> = { car: [4.6, 1.8], van: [5.5, 2], bus: [12, 2.55], bike: [1.8, 0.6] }
 /** How busy each class of street is, for each metre of lane. ASSUMED in every city: no count by class of street was found for San Francisco, Saskatoon or Baku. */
 const BUSY: Record<string, number> = { trunk: 7, primary: 6, secondary: 5, tertiary: 3, residential: 1, unclassified: 1, living_street: 0.2, service: 0.05 }
+/** Inside a walled old town, whatever the class. That most vehicles may not drive into Baku's is from the ministry of culture's page (docs/research/07-baku-data.md, answer 7); how few are left is ASSUMED. */
+const WALLED = 0.01
 const KEEP = 290
 /** No vehicle appears nearer to the rider than this, metres, and none nearer than this goes without fading. */
 export const NEAR = 130
@@ -53,6 +55,8 @@ export const TOGETHER = 1
 const GAP = 5, SHORT_GAP = 3
 /** How many of those in a roundabout take the next way out. ASSUMED. */
 const LEAVE = 0.4
+/** Seconds at the line, about a whole turn of the lights, after which others let someone go first. ASSUMED. */
+const PATIENCE = 50
 
 const ahead = (rider: Rider, p: Vec) => Math.abs(angleDiff(Math.atan2(p[1] - rider.p[1], p[0] - rider.p[0]), rider.heading)) < 0.8
 export class Traffic {
@@ -78,6 +82,8 @@ export class Traffic {
   private readonly rightFirst: boolean
   /** Junctions where nobody knows who must stop, and the ways into them that call for slowing down. */
   private readonly open = new Set<number>()
+  /** Junctions with lights, in such a city. */
+  private lit = new Set<number>()
   private readonly ease = new Set<Approach>()
   private readonly circle: Set<number>
   /** Who is at the front of each lane into such a junction, in the order they go. */
@@ -91,6 +97,7 @@ export class Traffic {
   private closest = new Map<string, number>()
   /** Where the rider is: inside such junctions, or on the way into them. `at` is when they got there, or will. */
   private me: { inside: Set<number>; arms: { ap: Approach; at: number; eta: number }[] } = { inside: new Set(), arms: [] }
+  /** Since when: at the line of an arm, by its street and direction, and standing at all. */
   private stood = new Map<string, number>()
   private player: Rider = { p: [Infinity, Infinity], heading: 0, v: 0 }
   /** How many there should be. These may change during a ride; the streets then fill or empty out of sight. */
@@ -101,6 +108,7 @@ export class Traffic {
   private ground: Ground | null
   constructor(graph: LaneGraph, seed: number, cars: number, bikes: number, people = 0, ground?: Ground) { this.ground = ground?.decks.size ? ground : null; this.graph = graph; this.chance = rng(seed); this.cars = cars; this.bikes = bikes; this.people = new People(graph, seed, people, this.ground)
     this.silent = graph.rules.facts?.signs.silence === 'unknown'; this.rightFirst = !!graph.rules.law?.rules.rightFirst; this.circle = this.silent ? circlesOf(graph) : new Set()
+    if (this.silent) for (const j of graph.junctions) if (j.signal && j.approaches.length > 2) this.lit.add(j.id)
     if (this.silent) for (const j of graph.junctions) if (j.approaches.length > 2 && j.approaches.some((a) => a.unsure)) {
       this.open.add(j.id)
       const comes = (a: Approach) => this.level(a) > 0 && (graph.carMay(graph.edges[a.edge], a.dir) || graph.bikeMay(graph.edges[a.edge], a.dir))
@@ -127,7 +135,7 @@ export class Traffic {
     if (from.key[0] === 'u') return run.dir === 1 ? n - 1 : 0 // out of a bus lane: the lane nearest to it
     if (this.silent) { // side by side through the junction, so that no two paths out of one street cross
       const m = this.graph.lanes(from.run!.edge, from.run!.dir).length, was = Number(from.key.split(':')[2]), k = from.run!.dir === 1 ? m - 1 - was : was
-      const to = bend < -0.6 ? 0 : bend > 0.6 ? n - 1 : k < m - 1 ? Math.min(k, n - 1) : Math.min(n - 1, k + Math.floor(this.chance() * Math.max(1, n - k)))
+      const to = bend < -0.6 ? Math.min(k, n - 1) : bend > 0.6 ? Math.max(0, n - m + k) : k < m - 1 ? Math.min(k, n - 1) : Math.min(n - 1, k + Math.floor(this.chance() * Math.max(1, n - k)))
       return run.dir === 1 ? n - 1 - to : to
     }
     if (Math.abs(bend) < 0.5 && this.graph.lanes(from.run!.edge, from.run!.dir).length === n && from.run!.dir === run.dir) return Number(from.key.split(':')[2]) // going straight keeps the lane
@@ -143,11 +151,19 @@ export class Traffic {
       if (dir === -1) pts.reverse()
       const line = new Line(pts), approach = this.graph.approachOf(edge.id, dir), j = approach && this.graph.junctions[approach.junction]
       const back = j && j.approaches.length > 2 ? (j.marked ? 4.6 : 1.6) : 0
-      leg = { key, line, run, stopAt: Math.max(0.2, line.length - back), limit: ((edge.speed?.mph ?? this.graph.rules.speed) * 0.447) * (edge.src.cls === 'service' ? 0.5 : 1), approach, to: null }
+      leg = { key, line, run, stopAt: Math.max(0.2, line.length - (bike ? back : this.clearLine(line, back, approach))), limit: ((edge.speed?.mph ?? this.graph.rules.speed) * 0.447) * (edge.src.cls === 'service' ? 0.5 : 1), approach, to: null }
       if (this.circle.has(edge.id)) leg.limit = Math.min(leg.limit, clamp(Math.sqrt(2.2 * (line.length / Math.max(0.05, Math.abs(angleDiff(line.place(line.length).heading, line.place(0).heading))))), 4, 14)) // as in any bend
       this.legs.set(key, leg)
     }
     return leg
+  }
+  /** Metres before the end of a lane at which to wait. Where streets meet at a sharp angle, that is before the lanes of the other one begin to overlap this one. */
+  private clearLine(line: Line, back: number, ap: Approach | undefined): number {
+    if (!ap || !this.open.has(ap.junction) || this.circle.has(ap.edge)) return back
+    const others: Line[] = []
+    for (const o of this.graph.junctions[ap.junction].approaches) if (o.edge !== ap.edge) { const e = this.graph.edges[o.edge]; for (const l of this.graph.lanes(e, 1).concat(e.src.oneway ? [] : this.graph.lanes(e, -1))) others.push(new Line(e.line.offset((l.from + l.to) / 2, e.trimA, Math.max(e.trimA + 0.5, e.line.length - e.trimB)))) }
+    for (let d = back; d < Math.min(20, line.length * 0.5); d += 0.5) { const p = line.place(line.length - d).p; if (!others.some((l) => l.nearest(p).d < 2.3)) return d }
+    return back
   }
   private link(from: Leg, to: Leg, turn: Turn): Leg {
     const key = `${from.key}>${to.key}`
@@ -196,6 +212,9 @@ export class Traffic {
       const fromRight = run.dir === 1 ? n - 1 - lane : lane, fits = all.filter((t) => Math.abs(t.turn) < 0.5 || (t.turn < 0 ? fromRight === 0 : fromRight === n - 1))
       if (fits.length) all = fits
     }
+    // Where the street splits, each lane has its own way on, or the paths of two lanes would cross. Shared out evenly, ASSUMED.
+    const on = !bike && lane !== undefined && this.silent ? all.filter((t) => Math.abs(t.turn) < 0.5).sort((a, b) => a.turn - b.turn) : []
+    if (on.length > 1 && n > 1) { const own = on[Math.min(on.length - 1, Math.floor(((run.dir === 1 ? n - 1 - lane! : lane!) * on.length) / n))]; all = all.filter((t) => t === own || !on.includes(t)) }
     // Nobody drives into a dead end or off the map if there is another way.
     const open = all.filter((t) => this.exitsOf(t, bike).length)
     if (open.length) all = open
@@ -203,11 +222,13 @@ export class Traffic {
       const off = all.filter((t) => !this.circle.has(t.edge.id))
       if (off.length && off.length < all.length) all = this.chance() < LEAVE ? off : all.filter((t) => this.circle.has(t.edge.id))
     }
-    const weigh = (t: Turn) => (Math.abs(t.turn) < 0.5 ? 6 : 1.3) * (0.15 + (bike ? (this.graph.bike(t.edge, t.dir) ? 4 : 0.6) : this.busy(t.edge)))
+    const weigh = (t: Turn) => (Math.abs(t.turn) < 0.5 ? 6 : 1.3) * (!bike && this.gate(t) ? WALLED : 0.15 + (bike ? (this.graph.bike(t.edge, t.dir) ? 4 : 0.6) : this.busy(t.edge)))
     let r = this.chance() * all.reduce((s, t) => s + weigh(t), 0)
     for (const t of all) { r -= weigh(t); if (r <= 0) return t }
     return all[all.length - 1]
   }
+  /** Inside a walled old town, or on a street that leads nowhere else. */
+  private gate(run: Run) { if (!this.silent || run.edge.src.walled) return !!run.edge.src.walled; const on = this.exitsOf(run, false); return on.length > 0 && on.every((t) => t.edge.src.walled) }
   private busy(e: Edge) { return BUSY[this.silent ? e.src.cls.replace('_link', '') : e.src.cls] ?? 1 }
   /** Plans the way out of the current lane: which street, and which of its lanes suits the turn after that. */
   private plan(v: Vehicle) {
@@ -224,7 +245,7 @@ export class Traffic {
     this.startsAt = [at[0], at[1]]; this.starts = []
     for (const e of this.graph.near(at[0] - KEEP, at[1] - KEEP, at[0] + KEEP, at[1] + KEEP)) for (const dir of [1, -1] as Dir[]) {
       const L = e.line.length - e.trimA - e.trimB
-      if (!e.inner && L > 25 && this.graph.carMay(e, dir)) this.starts.push({ run: { edge: e, dir }, weight: L * this.busy(e) * this.graph.lanes(e, dir).length })
+      if (!e.inner && L > 25 && this.graph.carMay(e, dir)) this.starts.push({ run: { edge: e, dir }, weight: L * (this.gate({ edge: e, dir }) ? WALLED : this.busy(e)) * this.graph.lanes(e, dir).length })
     }
   }
   private spawn(rider: Rider, bike: boolean, minimum: number, seen: (p: Vec) => boolean) {
@@ -416,15 +437,16 @@ export class Traffic {
     const target = link.key.split('>')[1], rest = (v.leg.run ? v.leg.line.length + link.line.length : link.line.length) - v.s
     if (rest > 60) return best
     for (const o of this.byLeg.get(target) ?? []) see(o, rest + o.s - (o.len + v.len) / 2)
+    if (this.silent) { const reach = rest + this.legs.get(target)!.line.length; if (reach < 60) for (const o of this.leaving.get(target) ?? []) if (o.s < 5 + o.len) see(o, reach + o.s - (o.len + v.len) / 2) } // a short street: also whoever is just leaving it
     // Zip with everyone heading into the same lane: whoever is nearer to it goes first.
     for (const o of this.into.get(target) ?? []) {
       if (o === v) continue
       const theirs = (o.leg.run ? o.leg.line.length + o.next!.line.length : o.leg.line.length) - o.s
-      if (o.leg.run && (o.leg === v.leg || !this.plain(o))) continue // waiting at a junction: not yet in the way
+      if (o.leg.run && (o.leg === v.leg || !(this.plain(o) || (this.silent && o.cleared && o.leg.approach === v.leg.approach && this.lit.has(v.leg.approach!.junction))))) continue // waiting at a junction: not yet in the way
       if (theirs < rest || (theirs === rest && o.id < v.id)) see(o, Math.max(0.3, rest - theirs - (o.len + v.len) / 2))
     }
     if (v.leg.run && v.next && v.leg.line.length - v.s < 30) for (const o of this.leaving.get(v.leg.key) ?? []) // still leaving the same lane
-      if (o.leg !== v.next && o.s < 7) see(o, v.leg.line.length - v.s + o.s - (o.len + v.len) / 2)
+      if (o.leg !== v.next && o.s < (this.silent ? 5 + o.len : 7)) see(o, v.leg.line.length - v.s + o.s - (o.len + v.len) / 2)
     return best
   }
   /** At a join of two streets with nothing to control, not a junction. */
@@ -463,10 +485,11 @@ export class Traffic {
       if (v.waited < 0.7) return false
     }
     if (this.open.has(j.id)) return this.myTurn(v, ap, to)
+    if (this.silent && ap.control === 'signal' && to < 12 && this.givesWay(v, ap)) return false
     // Do not enter unless there is room to leave.
     const outKey = next.key.split('>')[1]
     for (const o of this.byLeg.get(outKey) ?? []) if (o.s - o.len / 2 < v.len + 1.5 && o.v < 1.5) return false
-    for (const o of this.inside.get(j.id) ?? []) if (o !== v && this.clash(next, o.leg)) return false
+    for (const o of this.inside.get(j.id) ?? []) if (o !== v && this.clash(next, o.leg) && !(this.silent && this.zips(v, o))) return false
     // Wait here, not half way round the corner, while people cross the street this one turns into.
     if (to < 12) for (const m of this.meets.get(v.id) ?? []) if (!m.entry && m.to > to && this.walked(v, m)) return false
     if (to > Math.max(12, brake + 4)) return true
@@ -485,6 +508,31 @@ export class Traffic {
       }
     }
     return true
+  }
+
+  /** With the same green light: does someone go before this one? Those going straight on, then those turning right, then left (Article 75, part I, and 77, part IV);
+   * of two alike, whoever rides a bike, then of two lanes of one street the one nearer to the line, then the one from the right, where that is the rule. Cycleways of their own are streets of their own here, so this is also how a turning driver waits for whoever rides on beside the street. */
+  private givesWay(v: Vehicle, ap: Approach): boolean {
+    const next = v.next!, rank = (x: Vehicle) => { const t = x.next!.to!.turn; return (x.arrived && this.time - x.arrived > PATIENCE ? -9 : 0) + (Math.abs(t) < 0.6 ? 0 : t < 0 ? 2 : 4) + (x.kind === 'bike' ? 0 : 1) }
+    if ((this.inside.get(ap.junction) ?? []).some((o) => o !== v && this.touch(v, next, o, o.leg) && !this.zips(v, o))) return true
+    for (const o of this.vehicles) {
+      const b = o.leg.approach
+      if (o === v || !o.leg.run || !o.next || b?.junction !== ap.junction || b.group !== ap.group || o.leg === v.leg) continue
+      const far = o.leg.stopAt - o.s - o.len / 2
+      if (far > 40 || !this.touch(v, next, o, o.next)) continue
+      if (o.cleared) { if (this.zips(v, o)) continue; return true }
+      const level = b === ap ? far - (v.leg.stopAt - v.s - v.len / 2) : 0
+      const mine = rank(v), theirs = rank(o), side = angleDiff(ap.heading, b.heading)
+      if (theirs > mine || (theirs === mine && (Math.abs(level) > 0.05 ? level > 0 : this.rightFirst && Math.abs(side) > 0.35 && Math.abs(side) < OPPOSITE ? side < 0 : o.id > v.id))) continue
+      if (o.v > 1 ? far / o.v < 4 : far < 3 && light(this.graph.junctions[ap.junction], ap.group, this.time).left > TIMING.green - 2.5) return true // coming, or about to set off as the light turns green
+    }
+    return false
+  }
+
+  /** Two lanes of one street that become one: is the other far enough ahead to drive in behind it? */
+  private zips(v: Vehicle, o: Vehicle) {
+    const way = (x: Vehicle) => (x.leg.run ? x.next! : x.leg), left = (x: Vehicle) => x.leg.line.length - x.s + (x.leg.run ? x.next!.line.length : 0)
+    return o.leg.approach === v.leg.approach && way(o).key.split('>')[1] === way(v).key.split('>')[1] && left(v) - left(o) > (v.len + o.len) / 2 + 0.5
   }
 
   // ---------- Junctions where nobody knows who must stop
@@ -536,9 +584,12 @@ export class Traffic {
   /** Half way over such a junction: never into another body, whoever should have gone first. */
   private clearWay(v: Vehicle, top: number): number {
     const link = v.leg.run ? v.next : v.leg, j = v.leg.approach?.junction
-    if (!link || j === undefined || !this.open.has(j)) return 9
+    if (!link) return 9
+    // Inside a wide junction the pieces of a roundabout have no line and no light of their own: there it is only those who left the same lane another way.
+    const plain = j === undefined
+    if (!plain && !(this.open.has(j) || this.lit.has(j))) return 9
     let a = 9
-    if (v.leg.run && !v.cleared) { // still in the lane: leave room for a bus to turn
+    if (!plain && v.leg.run && !v.cleared) { // still in the lane: leave room for a bus to turn
       const front = v.s + v.len / 2, left = v.leg.line.length - front
       // Of two buses that would each sweep the other's lane, the one further back stays back, or neither could ever turn.
       const over = (o: Vehicle) => this.level(o.leg.approach!) - this.level(v.leg.approach!)
@@ -551,7 +602,7 @@ export class Traffic {
       return a
     }
     const from = v.leg.run ? 0 : v.s + v.len / 2, before = v.leg.run ? v.leg.line.length - v.s - v.len / 2 : 0
-    for (const list of [this.inside.get(j), this.tails.get(j)]) for (const o of list ?? []) {
+    for (const list of plain ? [this.leaving.get(link.key.split('>')[0])] : [this.inside.get(j), this.tails.get(j)]) for (const o of list ?? []) {
       if (o === v || o.leg === v.leg || o.kind === 'bike' || dist(o.p, v.p) > (v.len + o.len) / 2 + 14) continue
       const d = this.body(link.line, from, 12, v, o)
       if (d !== null && d + before > 0.1) a = Math.min(a, idm(v.v, top, Math.max(0.1, d + before + 0.8), Math.max(0, o.v * Math.cos(angleDiff(o.heading, v.heading))), false))
@@ -592,7 +643,7 @@ export class Traffic {
         if (on.approach && this.open.has(on.approach.junction) && to < 45) { const x = { v, ap: on.approach, eta: to / Math.max(1, v.v) }, l = this.next.get(x.ap.junction); if (l) l.push(x); else this.next.set(x.ap.junction, [x]) }
       }
       if (!run) continue
-      if (v.s < v.len / 2 + 0.3) { const j = this.graph.junctionOf[this.graph.start(run.edge, run.dir)]; if (this.open.has(j)) put(this.tails, j, v) }
+      if (v.s < v.len / 2 + 0.3) { const j = this.graph.junctionOf[this.graph.start(run.edge, run.dir)]; if (this.open.has(j) || this.lit.has(j)) put(this.tails, j, v) }
       if (!ap || !v.next || !this.open.has(ap.junction)) continue
       const to = v.leg.stopAt - v.s - v.len / 2, key = `${v.leg.key}${v.kind === 'bike'}`, first = front.get(key)
       if (to > 45) continue
@@ -602,7 +653,8 @@ export class Traffic {
     }
     for (const v of front.values()) put(at, v.leg.approach!.junction, v)
     for (const [j, list] of at) {
-      const stage = (v: Vehicle) => (v.cleared ? 3 : v.v < 0.5 && this.time - (v.balked ?? -9) < 0.1 ? -1 : this.level(v.leg.approach!)), when = (v: Vehicle) => v.arrived || this.time + this.eta(v)
+      // Whoever has no room, or has stood a while behind someone on a bike, lets the others go.
+      const stage = (v: Vehicle) => (v.byRider && v.stuck > 8 && v.leg.stopAt > v.s + v.len / 2 ? -1 : v.cleared ? 3 : v.v < 0.5 && this.time - (v.balked ?? -9) < 0.1 ? -1 : this.level(v.leg.approach!)), when = (v: Vehicle) => v.arrived || this.time + this.eta(v)
       const all = list.map((v) => ({ v, stage: stage(v), when: when(v) })).sort((a, b) => b.stage - a.stage || a.when - b.when || a.v.id - b.v.id), out: Vehicle[] = []
       while (all.length) {
         const f = all[0], tied = all.filter((o) => o.stage === f.stage && o.when - f.when <= TOGETHER)
@@ -638,16 +690,18 @@ export class Traffic {
         arms.push({ ap, at: here.has(key) ? this.stood.get(key)! : this.time + eta, eta })
       }
     }
+    if (rider.v < 0.5) { here.add('still'); if (!this.stood.has('still')) this.stood.set('still', this.time) }
     for (const k of this.stood.keys()) if (!here.has(k)) this.stood.delete(k)
     this.me = { inside, arms }; this.player = rider
   }
   /** Has the rider the right to go before this driver? Always when they are in the junction, whichever side they came from. */
   private riderFirst(v: Vehicle, ap: Approach, rider: Rider): boolean {
-    const still = rider.v < 0.5, next = v.next!
+    const still = rider.v < 0.5, next = v.next!, both = still && v.arrived ? this.time - Math.max(v.arrived, this.stood.get('still') ?? this.time) : 0 // seconds the two have stood there, also while this one inches forward
     // Two who are both standing: after a moment the driver goes. How long differs from one to the next, ASSUMED.
-    if (this.me.inside.has(ap.junction) && !(still && v.stuck > 6 + (v.id % 4))) {
-      if (still) return true
-      if (!(Math.abs(angleDiff(rider.heading, v.heading)) < 0.5 && Math.abs(next.to!.turn) < 0.5)) // the same way as this driver: follow, as on the street
+    if (this.me.inside.has(ap.junction)) {
+      if (still && next.line.nearest(rider.p).d < v.width / 2 + 0.9) { if (both > 6) v.balked = this.time; return true } // in the way: stay behind the line, and let the others go
+      if (still && both <= 6 + (v.id % 4)) return true
+      if (!still && !(Math.abs(angleDiff(rider.heading, v.heading)) < 0.5 && Math.abs(next.to!.turn) < 0.5)) // the same way as this driver: follow, as on the street
         for (const bend of [0, -0.6, 0.6]) for (let d = 0; d <= 14; d += 2) if (next.line.nearest([rider.p[0] + Math.cos(rider.heading + bend) * d, rider.p[1] + Math.sin(rider.heading + bend) * d]).d < v.width / 2 + 1.4) return true
     }
     const mine = v.arrived || this.time + this.eta(v), own = this.level(ap)
@@ -655,7 +709,7 @@ export class Traffic {
       if (r.ap.junction !== ap.junction || r.ap === ap) continue
       const lv = this.level(r.ap), first = mine - r.at
       if (lv !== own) { if (lv > own && r.eta < GAP && !still) return true; continue }
-      if (still && (v.stuck > 3 + (v.id % 4) * 0.7 || this.time - r.at > 15)) continue // not going, or waving the driver on
+      if (still && (both > 3 + (v.id % 4) * 0.7 || this.time - r.at > 15)) continue // not going, or waving the driver on
       const side = angleDiff(ap.heading, r.ap.heading), fromRight = this.rightFirst && side > 0.35 && side < OPPOSITE
       if (first > TOGETHER || (first >= -TOGETHER && !fromRight)) return true
     }
@@ -844,7 +898,7 @@ export function idm(v: number, top: number, gap: number, lead: number, bike: boo
 }
 const OPPOSITE = 2.6
 const rounds = new WeakMap<LaneGraph, Set<number>>()
-/** The streets that make up roundabouts, found by their shape: one-way pieces that bend left all the way round, with no corner. The pack does not keep the map's own word for it. */
+/** The streets that make up roundabouts, found by their shape: one-way pieces that bend left all the way round, with no corner. A piece that the map itself calls one always counts; not every city's pack keeps that word. */
 export function circlesOf(g: LaneGraph): Set<number> {
   const known = rounds.get(g)
   if (known) return known
@@ -865,6 +919,7 @@ export function circlesOf(g: LaneGraph): Set<number> {
     const mid: Vec = [loop.reduce((sum, p) => sum + p[0], 0) / n, loop.reduce((sum, p) => sum + p[1], 0) / n], out2 = loop.map((p) => dist(p, mid))
     if (Math.abs(turns.reduce((a, b) => a + b, 0) - 2 * Math.PI) < 0.1 && Math.max(...turns.map(Math.abs)) < 1.1 && Math.max(...out2) < 1.6 * Math.min(...out2)) for (const e of ring) out.add(e.id)
   }
+  for (const e of g.edges) if (e.src.roundabout) out.add(e.id)
   rounds.set(g, out)
   return out
 }

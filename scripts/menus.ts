@@ -99,6 +99,8 @@ async function fits(p: Page, where: string) {
     } else if (game.state === 'riding') {
       const all = [...document.querySelectorAll<HTMLElement>('.blade > *, .turn, .signal, .dials, .mini, .keys, .behind, .note')].filter((e) => e.offsetParent).map((e) => ({ c: e.className, r: e.getBoundingClientRect() }))
       all.forEach((a, i) => all.slice(i + 1).forEach((b) => { if (a.r.left < b.r.right - 1 && b.r.left < a.r.right - 1 && a.r.top < b.r.bottom - 1 && b.r.top < a.r.bottom - 1) bad.push(`${a.c} and ${b.c} overlap`) }))
+      // The line of credits too, and none of it outside the window. San Francisco and Saskatoon still have it over their dials, up to 35 px in a narrow window, and are not held to this yet.
+      if (game.names.two) { const c = document.querySelector('#ui > .credit')!.getBoundingClientRect(); if (c.left < 0 || c.right > W || c.bottom > H || c.height < 5) bad.push('the credits are cut off'); for (const { c: name, r } of all) if (r.left < c.right && c.left < r.right && r.top < c.bottom && c.top < r.bottom) bad.push(`the credits cover ${name}`) }
     }
     return bad
   })
@@ -119,6 +121,7 @@ async function look(w: number, hgt: number, big = false, city = '') {
     // The most words the street and turn cards get: both names, the longest there are, on a street nobody can score.
     await p.evaluate(() => { const g = (window as any).game, long = Object.keys(g.city.streets.names).filter((n) => g.names.under(n) && g.city.graph.edges.some((e: any) => e.src.name === n)).sort((a, b) => b.length - a.length)[0]; g.notes = []; g.locate = () => {}; g.progress = () => {}; Object.assign(g.hud, { street: long, grade: 0.02, gradeKnown: { how: 'estimate', band: 0.04 }, next: { text: `Turn left on ${long}. If ${long} has two lanes your way, get off and push across: the law bans that left from the saddle`, turn: 'left', metres: 120, street: long }, stress: { level: 4, low: 2, atLeast: true, reason: 'No speed limit on the map. Easy at 30 km/h, Hard at 60. No bike lane on the map: you share with cars. 2 lanes' } }) })
     await shot('7b-longest')
+    await p.evaluate(() => { const { next } = (window as any).game.hud; (window as any).game.hud.next = { ...next, text: `Get off and push across, then right on ${next.street}. Its bikeway is on the far side`, turn: 'right' } }); await shot('7c-far-side')
   }
   await p.keyboard.press('Escape'); await shot('8-pause'); await press('Keep riding'); await p.evaluate(() => (window as any).game.finish(true)); await shot('9-arrived')
   await p.context().close(); console.log(`     looked at ${at}`)
@@ -199,7 +202,7 @@ async function baku(kind: string) {
   // The street in the middle, asked without a mouse.
   await p.evaluate(() => { const { scout, game } = window as any, l = game.city.streets.walks.find((x: any) => x.name === 'Nizami küçəsi' && x.shape === 'street').pts; if (!document.querySelector('.map')) return; const [x, y] = scout.middle(); scout.cam.k = 2; const q = [(l[0][0] + l[1][0]) / 2, (l[0][1] + l[1][1]) / 2]; scout.cam.x = q[0] - (x - scout.el.clientWidth / 2) / 2; scout.cam.y = q[1] + (y - scout.el.clientHeight / 2) / 2; scout.canvas.focus() })
   await step('ok'); assert.match(await words('.about'), /Nizami Street[\s\S]*A street for walking\. The map does not say whether bikes may ride here\. Routes go round it\.[\s\S]*OpenStreetMap, /)
-  assert.match((await focus(p)).text, /^Go here$/); await step('ok'); assert.match(await words('.side'), /known speed limit[\s\S]*Map of /); await p.waitForTimeout(150); await p.screenshot({ path: `${out}/baku-${kind}-planned.png` })
+  assert.match((await focus(p)).text, /^Go here$/); await step('ok'); assert.match(await words('.side'), /Not checked on the street[\s\S]*Map of /); await p.waitForTimeout(150); await p.screenshot({ path: `${out}/baku-${kind}-planned.png` })
   await p.context().close(); console.log(`ok   Baku by ${kind === 'keys' ? 'keys' : 'simulated gamepad'} alone: the grade, three ways to name, and a street for walking`)
 }
 const SIZES = [[1280, 720], [1280, 720, true], [1024, 640], [768, 900], [600, 800], [390, 780]] as [number, number, boolean?][]

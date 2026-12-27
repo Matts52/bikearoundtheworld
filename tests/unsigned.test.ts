@@ -11,7 +11,9 @@ import { type Dir, LaneGraph, type Rules } from '../src/world/graph.ts'
 import { Ground } from '../src/world/ground.ts'
 import type { PackBike, PackCity, PackEdge, PackStreets } from '../src/world/pack.ts'
 import { bakuOsm } from './baku-fixture.ts'
+import { pack } from './load.ts'
 
+const baku = pack('baku')
 const AWAY: Rider = { p: [100, 100], heading: 0, v: 0 }, KMH = 1 / 1.609344, STEP = 1 / 30
 const rules = (silence: 'unknown' | 'unlisted' = 'unknown'): Rules => ({ units: 'km/h', speed: 60 * KMH, facts: { ...CITIES[0].facts, signs: { name: 'OpenStreetMap', kind: 'map', silence } }, law: { name: 'the law', asOf: '2026-10-26', rules: { rightFirst: { article: 'Article 77, part III', since: '1998' } } } })
 const none: PackCity = { bike: {}, speed: {}, signals: [], stops: [], bans: [], crosswalks: [], treeShapes: {}, species: [], dates: { parkTrees: '', bikeways: '', speeds: '', stops: '', signals: '', buildings: '' } }
@@ -207,4 +209,16 @@ test('people on foot keep to the sidewalk where a cycleway of its own lies on th
     assert.ok(jump < 0.2, `moved ${jump.toFixed(2)} m in one step`); assert.ok(all > 1000); return on / all
   }
   assert.ok(looks(20) < 0.02, `${looks(20)}`); assert.ok(looks(10.96) < 0.02, 'in single file by the wall'); assert.ok(looks(20, 'unlisted') > 0.3, 'a city with records is as it was')
+})
+test('at the lights by the Bülbül cycleway nobody turns into anyone on a bike, and next to nobody drives inside the walls', { skip: baku.skip }, () => {
+  const { graph: g, info, ground } = baku.load(), at = projection(info.origin).toLocal, look = (lon: number, lat: number, minutes: number, each: (t: Traffic) => void) => {
+    const t = new Traffic(g, 2, 80, 14, 90, ground), me: Rider = { p: at(lon, lat), heading: 0, v: 0 }; t.fill(me)
+    for (let i = 0; i < minutes * 1800; i++) { t.step(STEP, me); if (i % 5 === 0) each(t) }
+  }
+  const hit = new Set<string>(); let turned = 0, inside = 0, all = 0
+  look(49.848, 40.372, 4.2, (t) => { for (const x of touching(t)) if (x.includes('bike')) hit.add(x); for (const v of t.vehicles) if (v.kind === 'bike' && !v.leg.run) turned++ })
+  assert.deepEqual([...hit], []); assert.ok(turned > 50, `${turned} looks at someone on a bike in a junction`)
+  look(49.8335, 40.3665, 1, (t) => { for (const v of t.vehicles) if (v.kind !== 'bike' && v.leg.run) { all++; if (v.leg.run.edge.src.walled) inside++ } })
+  assert.ok(g.edges.some((e) => e.src.walled) && inside / all < 0.02, `${inside} of ${all}`)
+  for (const e of g.edges) if (e.src.roundabout) assert.ok(circlesOf(g).has(e.id))
 })

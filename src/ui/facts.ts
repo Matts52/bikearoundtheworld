@@ -26,13 +26,13 @@ export const levels = (r: { byLevel: Record<Level, number>; length: number; open
   const part = (m: number) => (m / r.length) * 100
   return h('div.levels', { role: 'img', 'aria-label': [...ALL.map((l) => `${LEVELS[l].name} ${Math.round(part(r.byLevel[l]))}%`), r.open ? `not known ${Math.round(part(r.open))}%` : ''].filter(Boolean).join(', ') }, ...ALL.map((l) => h(`i.l${l}` as 'i', { style: `width:${part(r.byLevel[l])}%` })), r.open ? h('i.open', { style: `width:${part(r.open)}%` }) : null)
 }
-/** What a way does not know, in a city whose limits come from a map with gaps: said on every card there, also when nothing is missing. */
+/** What a way does not know, in a city whose limits come from a map with gaps. Only what is missing: that all is known would sound like a promise, and a ride on paths has no limits to know. */
 export function unknowns(game: Game, { missing: m, length }: Route): string {
   if (!gaps(game.city.graph)) return ''
   // "1.6 of 3.6 km" where both are in the same unit.
   const u = game.units, some = metres(m.noLimit, u), all = metres(length, u), [, unit] = all.split(' ')
-  const limit = m.noLimit < 5 ? 'Every street on this way has a known speed limit.' : `${some.endsWith(` ${unit}`) ? some.slice(0, -unit.length - 1) : some} of ${all} have no known speed limit.`
-  return `${limit}${!m.junctions ? '' : !m.nobodyKnows ? ' It is known who must stop at every junction.' : ` At ${m.nobodyKnows} of ${m.junctions} junction${m.junctions > 1 ? 's' : ''} the map does not say who must stop.`}`
+  const limit = m.noLimit < 5 ? '' : `${some.endsWith(` ${unit}`) ? some.slice(0, -unit.length - 1) : some} of ${all} have no known speed limit.`
+  return `${limit}${!m.nobodyKnows ? '' : ` At ${m.nobodyKnows} of ${m.junctions} junction${m.junctions > 1 ? 's' : ''} the map does not say who must stop.`}`.trim()
 }
 /** How far the dots reach, and the most they could be. */
 export function openPart(game: Game, { missing: m }: Pick<Route, 'missing'>): string {

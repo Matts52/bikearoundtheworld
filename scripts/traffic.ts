@@ -12,12 +12,16 @@ import { Traffic } from '../src/sim/traffic.ts'
 import { HOME } from '../src/world/cities.ts'
 import type { City } from '../src/world/city.ts'
 import { outOfBox } from '../src/world/solid.ts'
-import { load, saskatoon } from '../tests/load.ts'
+import { load, pack as packOf, saskatoon } from '../tests/load.ts'
 import { city, flag, placesOf } from './scenes.ts'
 
-/** The packs traffic can be tried in. A city also needs its hard junctions in scripts/scenes.ts. */
-const PACKS: Record<string, () => City> = { [HOME]: load, saskatoon: saskatoon.load }
-const { junctions } = placesOf(city), pack = PACKS[city]
+/** The packs traffic can be tried in. A city also needs its hard junctions, in scripts/scenes.ts or here. */
+const PACKS: Record<string, () => City> = { [HOME]: load, saskatoon: saskatoon.load, baku: packOf('baku').load }
+/** Baku's hard junctions, read off its built pack: a roundabout with lights, a cycleway beside turning traffic, two where nobody knows who must stop, and four lanes that become one. They belong in scripts/scenes.ts once Baku has its scenes there. */
+const HARD: Record<string, [string, number, number][]> = {
+  baku: [['Azneft, the roundabout', 49.83528, 40.36248], ['Bülbül and 28 May', 49.84332, 40.37507], ['Bülbül and Neftçilər', 49.84559, 40.37028], ['Behbudov and Hacıbəyli', 49.84738, 40.37321], ['Ələsgərov and Əliyeva, no signs known', 49.84418, 40.37669], ['İstiqlaliyyət by the Old City', 49.83469, 40.36915]],
+}
+const junctions = HARD[city] ?? placesOf(city).junctions, pack = PACKS[city]
 if (!pack) { console.log(`tests/load.ts opens no pack for "${city}" yet, so its traffic cannot be tried.`); process.exit(1) }
 const cars = Number(flag('cars', '80')), bikes = Number(flag('bikes', '14')), people = Number(flag('people', '90')), minutes = Number(flag('minutes', '8')), seeds = flag('seeds', '1,2').split(',').map(Number)
 

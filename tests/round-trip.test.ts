@@ -7,7 +7,7 @@ import { fromGpx, toGpx } from '../src/route/gpx.ts'
 import { MODES, type Route, Router } from '../src/route/router.ts'
 import { CITIES } from '../src/world/cities.ts'
 import { pack } from './load.ts'
-import { made } from './made-city.ts'
+import { made, type Street } from './made-city.ts'
 
 const near = (a: number, b: number) => Math.abs(a - b) <= b * 0.01
 for (const { id, name, ride } of CITIES) {
@@ -56,4 +56,16 @@ test('one point on a stub beside the way does not lose the rest', () => {
   const c = made([{ pts: [[-300, 0], [0, 0]], kmh: 30 }, { pts: [[0, 0], [900, 0]], kmh: 30 }, { pts: [[-300, -60], [-300, 0]], kmh: 30 }, { pts: [[-110, -30], [-110, -7], [-70, -7]], kmh: 30 }]); Object.assign(c.info, { origin: { lon: 49.844, lat: 40.369 }, bounds: [-1000, -800, 1000, 800] })
   const m = new Router(c).match(Array.from({ length: 117 }, (_, i): Vec => { const x = -290 + i * 10; return [x, x > -115 && x < -60 ? -8.5 : -1.5] }))!
   assert.ok(Math.abs(m.route.length - 1160) < 25, `${m.route.length}`); assert.ok(m.after < 10)
+})
+
+test('a file says first that nobody checked the city, says where to get off, and names a stretch by its level', () => {
+  const list: Street[] = [{ pts: [[-200, 0], [0, 0]], name: 'Main', fwd: 2, back: 2, kmh: 60 }, { pts: [[0, 0], [200, 0]], name: 'Main', fwd: 2, back: 2, kmh: 60 }, { pts: [[0, 0], [0, 200]], name: 'Side', kmh: 50 }], c = made(list, { law: { name: 'x', asOf: '2026-10-26', rules: { pushLeft: { article: '1', since: '1998' } } } })
+  c.settings.unchecked = 'Not checked on the street.'; c.info.origin = { lon: 49.8, lat: 40.4 }; c.info.sources = { streets: { name: '', licence: '', taken: '2026-12-27', url: '' } }
+  const r = new Router(c).find([[-150, 0], [0, 150]], 'calm')!, text = toGpx(c, r, 'x'), marks = [...text.matchAll(/<wpt [^>]*>(?:<ele>[^<]*<\/ele>)?<name>(.*?)<\/name><desc>(.*?)<\/desc>/g)].map((m) => [m[1], m[2]])
+  assert.match(text, /<metadata><name>x<\/name><desc>Not checked on the street\. Planned in a game\./)
+  assert.ok(marks.some(([name, what]) => name === 'Push across' && what === 'Get off and push across, then left on Side'), JSON.stringify(marks)); assert.ok(r.steps.filter((x) => x.push || x.walk).every((x) => marks.some(([, what]) => what === x.text)))
+  assert.deepEqual(marks.filter(([, what]) => /you share with cars/.test(what)).map(([name, what]) => [name, what.split(':')[0]]), [['Hard', 'Main'], ['Busy', 'Side']])
+  c.settings.unchecked = undefined; assert.match(toGpx(c, r, 'x'), /<desc>Planned in a game/)
+  const soft = made(list.map((s) => ({ ...s, kmh: undefined, lanesKnown: false, oneway: true, back: 0, fwd: 1 })), { law: { name: 'x', asOf: '2026-10-26', rules: { pushLeft: { article: '1', since: '1998' } } } }); soft.info.origin = c.info.origin; soft.info.sources = c.info.sources
+  assert.match(toGpx(soft, new Router(soft).find([[-150, 0], [0, 150]], 'calm')!, 'x'), /<name>Maybe push<\/name><desc>Turn left on Side\. If the street you are on has two lanes your way/)
 })
