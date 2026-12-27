@@ -46,3 +46,15 @@ T-4 and T-5 were allowed nothing.
 ## Not this cycle
 
 The Marina, Pacific Heights, the Richmond, the Presidio. Real kerb widths. Moving cable cars and streetcars. Heights from the laser survey for the rest of the city. Ground in tiles ([FRQ-9](../frq/frq-9-load-as-you-ride.md) part A).
+
+## Result so far (unfinished)
+
+Built: T-1 to T-8. Findings and fixes: [the critique](../critiques/cycle-3-downtown.md).
+
+**Checks at the last commit: 149 pass, 2 fail.**
+- `W-6` (the Wiggle in traffic), seed 1 only: the pilot creeps past a stopped car in the turn near -122.43342, 37.77079 and touches it for 2 s. Seeds 2 to 7 and 156 touch nothing. Not known whether main does this too.
+- Random rides 1 to 3: 7 cars passed the rider and the test wants more than 7. The rides changed when one-way streets were scored again.
+
+Speed, old and new builds in turns on a busy machine, before the critics' fixes: Valencia median 9.2 to 8.9 ms, Scott 7.6 to 8.2 (allowance 0.5). First pedal 5.0 to 6.0 s (allowance 0.5 s more), first download 6.5 to 9.5 MB (allowance 9.2). The ground file has since shrunk from 6.6 to 5.7 MB. The start, Market and the Wiggle have to be measured again.
+
+Left: the two failing tests; the playtest; `qa-engineer`, `performance-engineer` and `release-critic`; the speed measurements, `perf:tiles` and `traffic:report`; the fidelity matrix, backlog and statuses; merging main, which already uses FRQ-30 and 31, BUG-20 to 23 and CHORE-20 and 21, so ours need new numbers; the PR.
