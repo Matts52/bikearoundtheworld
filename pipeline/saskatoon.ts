@@ -219,7 +219,7 @@ export async function saskatoon({ raw, taken, pt, toLonLat, inArea, osm }: Frame
   }
 
   // ---------- Trees: the tops of the crowns in the survey. INFERRED: no open record of the city's trees exists.
-  const crowns = { 'found in the 2021 height survey': 0, 'moved to the kerb': 0 }
+  const crowns = { 'found in the 2021 height survey': 0 }
   const trees: Records['trees'] = (graph) => {
     const { nx, ny } = top, h = new Float32Array(nx * ny), found: { i: number; j: number; h: number }[] = []
     if (bare.nx !== nx || bare.ny !== ny) throw new Error('the two height layers do not line up')
@@ -234,15 +234,9 @@ export async function saskatoon({ raw, taken, pt, toLonLat, inArea, osm }: Frame
     }
     const out: [number, number, number, number][] = []
     for (const t of found) {
-      let p = pt(top.lonLat(t.i, t.j))
+      const p = pt(top.lonLat(t.i, t.j))
       if (!inArea(p, 0) || [...walls.around(p, 0)].some((b) => inside(p, b.ring) || new Line([...b.ring, b.ring[0]]).nearest(p).d < 1.2)) continue
-      let on = false
-      for (const e of graph.near(p[0], p[1], p[0], p[1])) {
-        const q = e.line.nearest(p), half = e.section.left + 0.8
-        if (q.d < half + 1 && (e.src.bridge || e.src.kind === 'freeway')) on = true
-        else if (q.d < half && q.s > 0.5 && q.s < e.line.length - 0.5) { const o = e.line.place(q.s, (Math.sign(q.side) || 1) * half).p; p = [cm(o[0]), cm(o[1])]; crowns['moved to the kerb']++ }
-      }
-      if (on) continue
+      if ([...graph.near(p[0], p[1], p[0], p[1])].some((e) => (e.src.bridge || e.src.kind === 'freeway') && e.line.nearest(p).d < e.section.left + 1.8)) continue
       let wide = 0
       for (let a = 0; a < 8; a++) if (h[(t.j + Math.round(3 * Math.sin((a * Math.PI) / 4))) * nx + t.i + Math.round(3 * Math.cos((a * Math.PI) / 4))] > t.h * 0.5) wide++
       out.push([p[0], p[1], Math.round(t.h * 10) / 10, wide >= 4 || t.h < 7 ? 0 : 1])

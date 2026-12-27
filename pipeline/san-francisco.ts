@@ -132,9 +132,9 @@ export async function sanFrancisco({ raw, taken, pt, toLonLat, inArea }: Frame):
     }
     data.crosswalks = features('crosswalks').filter((f) => f.properties.continental === 'YES').map((f) => pt(f.geometry.coordinates))
   }
-  let treesMoved = 0, unsized = 0
+  let unsized = 0
   const treesLeft = { 'a stump, an empty site or a shrub': 0, 'no name and no trunk size': 0 }, inchesOf = (f: Feature) => Math.max(0, Math.round(Number(f.properties.mapdbh)) || 0), nameOf = (f: Feature) => String(f.properties.species ?? '').trim()
-  const trees: Records['trees'] = (graph) => {
+  const trees: Records['trees'] = () => {
     const rows = features('trees').filter((f) => {
       const kind = treeKind(nameOf(f))
       if (kind === 'none') { treesLeft['a stump, an empty site or a shrub']++; return false }
@@ -142,12 +142,7 @@ export async function sanFrancisco({ raw, taken, pt, toLonLat, inArea }: Frame):
       return true
     }), species = [...new Set(rows.map(nameOf))].sort(), speciesAt = new Map(species.map((name, i) => [name, i]))
     const trees = rows.map((f) => {
-      let p = pt([Number(f.properties.longitude), Number(f.properties.latitude)])
-      for (const g of graph.near(p[0], p[1], p[0], p[1])) {
-        if (g.src.kind !== 'street') continue
-        const h = g.line.nearest(p), half = g.section.left + 0.8
-        if (h.d < half && h.d > 1.5 && h.s > 0.5 && h.s < g.line.length - 0.5) { const q = g.line.place(h.s, Math.sign(h.side) * half).p; p = [cm(q[0]), cm(q[1])]; treesMoved++ }
-      }
+      const p = pt([Number(f.properties.longitude), Number(f.properties.latitude)])
       return [p[0], p[1], inchesOf(f), speciesAt.get(nameOf(f))!] as [number, number, number, number]
     }).filter((t) => inArea([t[0], t[1]], 0)).sort((a, b) => a[0] - b[0] || a[1] - b[1])
     unsized = trees.filter((t) => !t[2]).length
@@ -161,7 +156,7 @@ export async function sanFrancisco({ raw, taken, pt, toLonLat, inArea }: Frame):
   const tally: Records['tally'] = {
     get bikeways() { return { 'bikeway records': { joined: usedBike.size, 'not joined': bikeRows.length - usedBike.size } } },
     get joins() { return { 'bikeway records dropped': dropped, 'bikeway disputes': disputes.length, 'stop signs': { records: stopRows.length, approaches: placed, 'not placed': stopsLost.length } } },
-    get trees() { return { 'moved to the kerb': treesMoved, 'left out': treesLeft, 'trunk size unknown': unsized } },
+    get trees() { return { 'left out': treesLeft, 'trunk size unknown': unsized } },
   }
   return {
     surface: await open('ground.tif'), far: await open('ground-far.tif'), buildings, fit, trees, parkTrees, tally,
