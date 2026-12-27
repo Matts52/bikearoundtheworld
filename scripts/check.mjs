@@ -1,6 +1,6 @@
 // Runs every fast check at once. Add new checks here so `npm run check` stays the one command to run.
 import { spawn } from 'node:child_process'
-const checks = ['layers', 'harness', 'test']
+const checks = ['types', 'layers', 'harness', 'test']
 const run = (name) => new Promise((done) => {
   const child = spawn('npm', ['run', '--silent', name], { shell: process.platform === 'win32' })
   let output = ''

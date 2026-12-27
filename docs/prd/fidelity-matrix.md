@@ -6,23 +6,23 @@ What the real street has and what the game shows. The counterpart of Quillody's 
 
 | Feature | Matters because | Best source | Status |
 |---|---|---|---|
-| Ground and grade | Effort, route choice | USGS 1 m | none |
-| Road and junction shape | Everything | OpenStreetMap | none |
-| Travel lanes and directions | Stress, traffic | OpenStreetMap | none |
-| Bikeway type and barrier | Stress | DataSF | none |
-| Speed limits | Stress | DataSF | none |
-| Kerbs, islands, sidewalks | Where you can ride | DataSF (2014, 2016) | none |
-| Traffic signals | Right of way | DataSF; timings assumed | none |
-| Stop signs | Right of way | DataSF | none |
-| Crosswalks | People crossing | DataSF, partly | none |
-| Streetcar tracks | Wheel hazard | OpenStreetMap | none |
-| Parked cars | Doors, sight lines | To be found | none |
-| Buildings | Finding your way | DataSF (2010) | none |
-| Roof shapes, facades | Recognition | Inferred | none |
-| Street trees | Look, shade | DataSF | none |
-| Shops and landmarks | Finding your way | OpenStreetMap | none |
-| Cars | Stress | Volumes assumed | none |
-| Buses and streetcars | Stress, hazards | To be found (Muni schedules) | none |
-| Cyclists and people | Life, hazards | Volumes assumed | none |
+| Ground and grade | Effort, route choice | USGS 1 m | partial: 9 of 10 sampled blocks within 1 point; Palm Lane is off by 5 where the survey sees a wall |
+| Road and junction shape | Everything | OpenStreetMap | partial: centre lines real, corners approximate, widths inferred (median 1.4 m narrower than the city's kerbs) |
+| Travel lanes and directions | Stress, traffic | OpenStreetMap | partial: from the map, transit lanes and turn bans included; not re-audited since the cycle 1 fixes |
+| Bikeway type and barrier | Stress | DataSF | partial: city record by class and direction; how it ends at a junction is unknown; Slow Streets not shown |
+| Speed limits | Stress | DataSF | partial: used for stress, with date; not drawn as signs |
+| Kerbs, islands, sidewalks | Where you can ride | DataSF (2014, 2016) | partial: sidewalks inferred; no islands or real kerb lines |
+| Traffic signals | Right of way | DataSF; timings assumed | partial: places recorded, timings assumed |
+| Stop signs | Right of way | DataSF | partial: placed per approach from the city list; 18 of 436 records not placed, mostly at the map edge |
+| Crosswalks | People crossing | DataSF, partly | partial: at marked junctions, one pattern |
+| Streetcar tracks | Wheel hazard | OpenStreetMap | partial: drawn, warned about; no wheel hazard in play |
+| Parked cars | Doors, sight lines | To be found | partial: where parking is mapped or assumed; cars invented |
+| Buildings | Finding your way | DataSF (2010) | partial: 2010 outlines and heights |
+| Roof shapes, facades | Recognition | Inferred | partial: invented |
+| Street trees | Look, shade | DataSF | partial: city list, sizes partly assumed |
+| Shops and landmarks | Finding your way | OpenStreetMap | partial: names on the map only |
+| Cars | Stress | Volumes assumed | partial: volumes assumed |
+| Buses and streetcars | Stress, hazards | To be found (Muni schedules) | partial: buses as large cars, no routes or stops; no streetcars |
+| Cyclists and people | Life, hazards | Volumes assumed | partial: cyclists; nobody on foot |
 | Road surface | Comfort, tracks | To be found | none |
 | Wind, fog, dusk | Feel, visibility | To be found | none |

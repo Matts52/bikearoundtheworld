@@ -1,0 +1,92 @@
+// What the game remembers, kept on this device only. Places are stored as longitude and latitude, so they survive a new city pack.
+import { EFFORT } from '../sim/bike.ts'
+
+export type Action = 'pedal' | 'brake' | 'left' | 'right' | 'push' | 'look' | 'camera' | 'map' | 'like' | 'dislike' | 'info' | 'rewind' | 'pause' | 'mute'
+export const ACTIONS: Record<Action, { name: string; keys: string[]; pad: string }> = {
+  pedal: { name: 'Pedal', keys: ['KeyW', 'ArrowUp'], pad: 'Right trigger' }, brake: { name: 'Brake, or walk back', keys: ['KeyS', 'ArrowDown'], pad: 'Left trigger' },
+  left: { name: 'Steer left', keys: ['KeyA', 'ArrowLeft'], pad: 'Left stick' }, right: { name: 'Steer right', keys: ['KeyD', 'ArrowRight'], pad: 'Left stick' },
+  push: { name: 'Push harder', keys: ['ShiftLeft', 'ShiftRight'], pad: 'A' }, look: { name: 'Look behind', keys: ['KeyQ'], pad: 'Left shoulder' },
+  camera: { name: 'Change camera', keys: ['KeyC'], pad: 'X' }, map: { name: 'Map', keys: ['KeyM'], pad: 'Back' },
+  like: { name: 'Pin: I like this', keys: ['Digit1'], pad: 'D-pad up' }, dislike: { name: 'Pin: I do not', keys: ['Digit2'], pad: 'D-pad down' },
+  info: { name: 'About this street', keys: ['KeyI'], pad: 'Y' }, rewind: { name: 'Go back 5 seconds', keys: ['KeyR'], pad: 'B' },
+  pause: { name: 'Pause', keys: ['Escape', 'KeyP'], pad: 'Start' }, mute: { name: 'Sound on or off', keys: ['KeyN'], pad: '' },
+}
+export interface Settings {
+  units: 'mph' | 'km/h'; bike: 'electric' | 'ordinary'; effort: keyof typeof EFFORT; traffic: 'none' | 'light' | 'normal' | 'heavy'; camera: 'behind' | 'near' | 'eyes'
+  fov: number; calm: boolean; assist: boolean; shadows: boolean; sharpness: number; volume: number; bigText: boolean; keys: Partial<Record<Action, string[]>>
+}
+export const DEFAULTS: Settings = { units: 'mph', bike: 'electric', effort: 'steady', traffic: 'normal', camera: 'behind', fov: 62, calm: false, assist: true, shadows: true, sharpness: 1, volume: 0.6, bigText: false, keys: {} }
+export interface SavedRoute { id: string; name: string; mode: 'calm' | 'shortest'; stops: [number, number][]; made: string }
+export interface Pin { at: [number, number]; kind: 'liked' | 'disliked'; street: string; made: string }
+export interface Ride { id: string; name: string; made: string; metres: number; climb: number; seconds: number; byLevel: [number, number, number, number]; /** Metres where some fact behind the level is missing. */ unknown?: number; path: [number, number][]; notes: string[]; done: boolean }
+export interface Saved { version: 1; settings: Settings; routes: SavedRoute[]; pins: Pin[]; rides: Ride[]; ridden: string[]; found: string[]; rodeBefore: boolean; /** Routes thrown away, so another tab does not bring them back. */ gone: string[] }
+
+const KEY = 'bike-game'
+/** Settings from a save, with anything the game would choke on put back to normal. */
+function checked(was: Partial<Settings> | undefined): Settings {
+  const s = { ...DEFAULTS, ...was, keys: {} as Settings['keys'] }, one = <K extends keyof Settings>(k: K, ok: Settings[K][]) => { if (!ok.includes(s[k])) s[k] = DEFAULTS[k] }, within = (k: 'fov' | 'volume' | 'sharpness', lo: number, hi: number) => { s[k] = Number.isFinite(s[k]) ? Math.min(hi, Math.max(lo, s[k])) : DEFAULTS[k] }
+  one('units', ['mph', 'km/h']); one('bike', ['electric', 'ordinary']); one('effort', Object.keys(EFFORT) as Settings['effort'][]); one('traffic', ['none', 'light', 'normal', 'heavy']); one('camera', ['behind', 'near', 'eyes'])
+  for (const k of ['calm', 'assist', 'shadows', 'bigText'] as const) one(k, [true, false])
+  within('fov', 50, 85); within('volume', 0, 1); within('sharpness', 0.5, 1)
+  for (const a of Object.keys(ACTIONS) as Action[]) { const k = was?.keys?.[a]; if (Array.isArray(k) && k.every((x) => typeof x === 'string')) s.keys[a] = k }
+  return s
+}
+const fresh = (): Saved => ({ version: 1, settings: { ...DEFAULTS, keys: {} }, routes: [], pins: [], rides: [], ridden: [], found: [], rodeBefore: false, gone: [] })
+/** Lists that are lists, holding only entries the game can use. */
+function tidy(d: Saved): Saved {
+  for (const k of ['routes', 'pins', 'rides', 'ridden', 'found', 'gone'] as const) if (!Array.isArray(d[k])) d[k] = []
+  const text = (...x: unknown[]) => x.every((v) => typeof v === 'string')
+  d.routes = d.routes.filter((r) => r && text(r.id, r.name, r.made) && Array.isArray(r.stops)); d.pins = d.pins.filter((p) => p && text(p.kind, p.made) && Array.isArray(p.at))
+  d.rides = d.rides.filter((r) => r && text(r.id, r.name, r.made) && Array.isArray(r.path) && Array.isArray(r.notes) && Array.isArray(r.byLevel))
+  return d
+}
+export class Store {
+  data: Saved
+  /** Set when saving stops working, so the game can say so instead of losing work quietly. */
+  problem = ''
+  /** Something about the save worth telling once. */
+  notice = ''
+  private box: Storage | null
+  private last: string | null = null
+  /** The settings as last read or written, to tell a change made here from one made in another tab. */
+  private set = ''
+  constructor(box: Storage | null) {
+    this.box = box; this.data = fresh()
+    if (!box) this.problem = 'This browser is not letting the game save, so rides and routes will be lost when you close it. A normal window, not a private one, usually fixes that.'
+    let text: string | null = null
+    try { text = box?.getItem(KEY) ?? null } catch { this.box = null; this.problem = 'This browser is not letting the game save.' }
+    this.last = text
+    if (text) try {
+      const was = JSON.parse(text)
+      if (was.version !== 1) throw new Error('version')
+      this.data = { ...fresh(), ...was, settings: checked(was.settings) }
+      tidy(this.data)
+    } catch { try { let k = `${KEY}-unreadable`; for (let n = 2; box!.getItem(k) !== null && n < 5; n++) k = `${KEY}-unreadable-${n}`; box!.setItem(k, text); this.notice = 'Saved rides could not be read. A copy was kept and a new save started.' } catch { this.notice = 'Saved rides could not be read, and there was no room to keep a copy. A new save was started.' } }
+    if (!this.data.settings.calm && typeof matchMedia !== 'undefined' && !text && matchMedia('(prefers-reduced-motion: reduce)').matches) this.data.settings.calm = true
+    this.set = JSON.stringify(this.data.settings)
+  }
+  write() {
+    if (!this.box) return
+    try {
+      const now = this.box.getItem(KEY)
+      if (now && now !== this.last) this.merge(now)
+      this.data.rides = this.data.rides.slice(-60)
+      const text = JSON.stringify(this.data)
+      this.box.setItem(KEY, text); this.last = text; this.set = JSON.stringify(this.data.settings); this.problem = ''
+    } catch { this.problem = 'This browser will not save any more. Export routes you want to keep.' }
+  }
+  forget(id: string) { this.data.gone = [...this.data.gone, id].slice(-200); this.data.routes = this.data.routes.filter((r) => r.id !== id); this.write() }
+  /** Another tab saved since we did: keep what both know. */
+  private merge(text: string) {
+    let theirs: Saved
+    try { theirs = JSON.parse(text); if (theirs.version !== 1) return; theirs = tidy({ ...fresh(), ...theirs }) } catch { return }
+    const join = <T>(a: T[], b: T[], key: (x: T) => string) => { const have = new Set(b.map(key)); return [...a.filter((x) => !have.has(key(x))), ...b] }
+    const d = this.data
+    d.gone = [...new Set([...theirs.gone, ...d.gone])].slice(-200)
+    if (JSON.stringify(d.settings) === this.set) Object.assign(d.settings, checked(theirs.settings))
+    d.routes = join(theirs.routes ?? [], d.routes, (r) => r.id).filter((r) => !d.gone.includes(r.id))
+    d.rides = join(theirs.rides ?? [], d.rides, (r) => r.id).sort((a, b) => a.made.localeCompare(b.made))
+    d.pins = join(theirs.pins ?? [], d.pins, (p) => `${p.made}${p.at}`)
+    d.ridden = [...new Set([...(theirs.ridden ?? []), ...d.ridden])]; d.found = [...new Set([...(theirs.found ?? []), ...d.found])]
+  }
+}

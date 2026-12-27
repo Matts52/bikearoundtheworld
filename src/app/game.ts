@@ -1,0 +1,405 @@
+// The ride: one fixed-step world, the player's place in it, and what the street has to say.
+import { Sound } from '../audio/sound.ts'
+import { projection, type Vec } from '../geo/coords.ts'
+import { angleDiff, clamp, dist, Line } from '../geo/polyline.ts'
+import type { Look, Marker } from '../render/view.ts'
+import { View } from '../render/view.ts'
+import { EDGE, type Mode, type Route, Router, type Watch } from '../route/router.ts'
+import type { Stress } from '../route/stress.ts'
+import { type Bike, EFFORT, type Input, newBike, REST, stepBike } from '../sim/bike.ts'
+import { Pilot } from '../sim/pilot.ts'
+import { type Light, light } from '../sim/signals.ts'
+import { Traffic } from '../sim/traffic.ts'
+import { type City, openCity } from '../world/city.ts'
+import type { Dir, Edge, OnStreet } from '../world/graph.ts'
+import { outOfBox, Solid } from '../world/solid.ts'
+import { Controls } from './input.ts'
+import { type Action, type Ride, Store } from './save.ts'
+
+const STEP = 1 / 60
+const CROWD = { none: [0, 0], light: [35, 8], normal: [80, 14], heavy: [140, 22] } as const
+export type State = 'loading' | 'title' | 'riding' | 'paused' | 'arrived'
+export interface Hud {
+  speed: number; grade: number; legs: number; watts: number; street: string; stress: Stress | null; next: { text: string; turn: string; metres: number } | null
+  left: { metres: number; seconds: number } | null; signal: { light: Light; metres: number } | null; stopSign: number | null; behind: number | null; offRoute: boolean; surface: 'road' | 'off'; waiting: boolean
+}
+export interface Note { id: number; text: string; kind: 'info' | 'teach' | 'found' | 'watch' }
+interface Moment { bike: Bike; traffic: ReturnType<Traffic['save']>; ride: Pick<Ride, 'metres' | 'climb' | 'seconds' | 'byLevel' | 'unknown'> | null; path: number; line: number; route: Route | null }
+const totals = (r: Ride) => ({ metres: r.metres, climb: r.climb, seconds: r.seconds, byLevel: [...r.byLevel] as Ride['byLevel'], unknown: r.unknown ?? 0 })
+
+export class Game {
+  readonly city: City
+  readonly router: Router
+  readonly store: Store
+  readonly controls: Controls
+  readonly sound = new Sound()
+  readonly solid: Solid
+  /** Places worth finding. Transit stops are on the map, but finding one is no discovery. */
+  readonly places: City['streets']['places']
+  view!: View
+  state: State = 'loading'
+  bike: Bike
+  traffic: Traffic
+  route: Route | null = null
+  /** The route as chosen, before any new line drawn on the way. */
+  planned: Route | null = null
+  hud: Hud = { speed: 0, grade: 0, legs: 1, watts: 0, street: '', stress: null, next: null, left: null, signal: null, stopSign: null, behind: null, offRoute: false, surface: 'road', waiting: false }
+  notes: Note[] = []
+  ride: Ride | null = null
+  on: OnStreet | null = null
+  dir: Dir = 1
+  /** Share of each street ridden, by edge. */
+  readonly ridden = new Map<number, number>()
+  frames: number[] = []
+  onChange: () => void = () => {}
+  private seed: number
+  private pilot: Pilot | null = null
+  auto = false
+  private bank = 0
+  private tick = 0
+  private last = 0
+  private past: Moment[] = []
+  private guide: { line: Line; s: number; lost: number } | null = null
+  private told = new Map<string, number>()
+  private cells: Set<string>
+  private edgeCells = new Map<number, string[]>()
+  private cellEdges = new Map<string, number[]>()
+  private wasOn: { edge: number; dir: Dir; to: number } | null = null
+  private broke = { red: -99, stop: -99 }
+  /** Slowest speed on the way up to the next line, to tell a stop from a roll. */
+  private slowest = Infinity
+  private noteId = 0
+  private lastHit = -99
+  private cool = 0
+  private readonly geo
+
+  constructor(city: City, store: Store, seed = 1) {
+    this.city = city; this.store = store; this.seed = seed; this.geo = projection(city.info.origin)
+    this.places = city.streets.places.filter((p) => p.kind !== 'stop'); this.router = new Router(city); this.router.pace = () => ({ watts: EFFORT[this.settings.effort], motor: this.settings.bike === 'electric' }); this.solid = new Solid(city.graph, city.data)
+    this.bike = newBike([0, 0], 0); this.traffic = new Traffic(city.graph, seed, 0, 0)
+    this.controls = new Controls(window, () => store.data.settings)
+    this.controls.onAction = (a) => this.act(a)
+    this.cells = new Set(store.data.ridden)
+    for (const e of city.graph.edges) if (e.src.kind === 'street' || e.src.kind === 'path') {
+      const n = Math.max(1, Math.round(e.line.length / 12)), list = Array.from({ length: n }, (_, i) => this.cell(e.line.place(((i + 0.5) * e.line.length) / n).p))
+      this.edgeCells.set(e.id, list)
+      for (const c of list) { const l = this.cellEdges.get(c); if (!l) this.cellEdges.set(c, [e.id]); else if (!l.includes(e.id)) l.push(e.id) }
+    }
+    for (const id of this.edgeCells.keys()) this.cover(id)
+  }
+  static async load(base: string, store: Store, tell: (part: number, what: string) => Promise<void>, seed?: number): Promise<Game> {
+    const get = async (n: string) => { const r = await fetch(`${base}${n}`); if (!r.ok || /html/.test(r.headers.get('content-type') ?? '')) throw new Error('missing-pack'); return r }
+    await tell(0.05, 'Fetching San Francisco')
+    const [info, streets, data, ground, far] = await Promise.all([get('pack.json').then((r) => r.json()), get('streets.json').then((r) => r.json()), get('city.json').then((r) => r.json()), get('ground.bin').then((r) => r.arrayBuffer()), get('far.bin').then((r) => r.arrayBuffer())])
+    await tell(0.35, 'Connecting the lanes')
+    return new Game(openCity(info, streets, data, ground, far), store, seed)
+  }
+  async show(canvas: HTMLCanvasElement, webgl: boolean, tell: (part: number, what: string) => Promise<void>) {
+    this.view = new View(this.city, canvas, webgl); await this.view.open(this.solid, tell)
+  }
+  get settings() { return this.store.data.settings }
+  local(at: [number, number]): Vec { return this.geo.toLocal(at[0], at[1]) }
+  world(p: Vec): [number, number] { const [lon, lat] = this.geo.toLonLat(p[0], p[1]); return [Number(lon.toFixed(6)), Number(lat.toFixed(6))] }
+
+  // ---------- Starting and stopping
+  /** Puts the rider at the start of a route, or on the nearest street to a point, facing nearest to `look` if given. */
+  async begin(where: Route | Vec, name: string, auto = false, look?: number) {
+    if (this.ride && !this.ride.done) this.keepRide()
+    const route = 'runs' in where ? where : null, graph = this.city.graph
+    let p: Vec, heading: number
+    if (route) { const l = new Line(route.pts), q = l.place(Math.min(2, l.length / 3)); p = q.p; heading = q.heading } else {
+      const s = this.router.snap(where as Vec)
+      if (!s) return
+      const along = look === undefined || Math.cos(s.edge.line.place(s.s).heading - look) > 0 ? 1 : -1, dir: Dir = graph.bikeMay(s.edge, along) ? along : along === 1 ? -1 : 1, q = s.edge.line.place(clamp(s.s, s.edge.trimA, Math.max(s.edge.trimA, s.edge.line.length - s.edge.trimB)), graph.rideSide(s.edge, dir))
+      p = q.p; heading = q.heading + (dir === 1 ? 0 : Math.PI)
+    }
+    this.auto = auto; this.bike = newBike(p, angleDiff(heading, 0)); this.past = []; this.notes = []; this.told.clear(); this.wasOn = null; this.cool = 0; this.bank = 0; this.tick = 0; this.broke = { red: -99, stop: -99 }; this.slowest = Infinity; this.lastHit = -99; this.wrongFor = 0; this.hud.waiting = false; this.planned = route
+    const [cars, bikes] = CROWD[this.settings.traffic]
+    this.traffic = new Traffic(graph, this.seed, cars, bikes); this.traffic.fill(this.bike)
+    for (let i = 0; i < 90; i++) this.traffic.step(1 / 30, { ...this.bike, v: 0 })
+    this.follow(route); this.pilot = auto && route ? new Pilot(graph, route.pts) : null
+    this.ride = auto ? null : { id: `${Date.now()}`, name, made: new Date().toISOString(), metres: 0, climb: 0, seconds: 0, byLevel: [0, 0, 0, 0], unknown: 0, path: [this.world(p)], notes: [], done: false }
+    this.locate(); await this.view.settle(p)
+    this.setState(auto ? 'title' : 'riding')
+    if (!auto) { this.store.data.rodeBefore = true; this.store.write() }
+  }
+  /** Lets the pilot ride the current route, with everything else as in a normal ride. */
+  ridePilot() { if (this.route) this.pilot = new Pilot(this.city.graph, this.route.pts) }
+  follow(route: Route | null) {
+    this.route = route; this.guide = route ? { line: new Line(route.pts), s: 0, lost: 0 } : null
+    if (this.pilot && route) this.pilot = new Pilot(this.city.graph, route.pts)
+    this.view.setRoute(this.auto ? null : route?.pts ?? null); this.marks()
+  }
+  marks() {
+    const list: Marker[] = this.store.data.pins.map((p) => ({ p: this.local(p.at), kind: p.kind }))
+    if (this.route && !this.auto) list.push({ p: this.route.pts[this.route.pts.length - 1], kind: 'end' })
+    this.view.setMarkers(list)
+  }
+  setState(s: State) { this.state = s; this.controls.riding = s === 'riding'; if (s !== 'riding') { this.controls.release(); this.sound.quiet() } this.onChange() }
+  /** Ends the ride and keeps it. */
+  finish(done: boolean) {
+    if (!this.ride) return
+    this.ride.done ||= done; this.keepRide()
+    if (done) { this.setState('arrived'); this.sound.arrive() }
+  }
+  private keepRide() {
+    const r = this.ride
+    if (!r || r.metres < 40) return
+    const list = this.store.data.rides, i = list.findIndex((x) => x.id === r.id)
+    if (i < 0) list.push(r); else list[i] = r
+    this.store.data.ridden = [...this.cells]; this.store.write()
+    if (this.store.problem && this.state === 'riding') this.say(this.store.problem, 'info', 'save', 1e6)
+  }
+
+  // ---------- What the player asks for
+  act(a: Action) {
+    this.sound.start()
+    if (a === 'pause') { if (this.state === 'riding') this.setState('paused'); else this.onMenu('back'); return }
+    if (a === 'map') { this.onMenu('map'); return }
+    if (a === 'info' && this.state === 'paused') { this.onMenu('info'); return }
+    if (this.state !== 'riding') return
+    const s = this.settings
+    if (a === 'camera') { s.camera = s.camera === 'behind' ? 'near' : s.camera === 'near' ? 'eyes' : 'behind'; this.view.cut(); this.store.write() }
+    if (a === 'mute') { this.sound.muted = !this.sound.muted; this.say(this.sound.muted ? 'Sound off' : 'Sound on', 'info', 'mute', 0) }
+    if (a === 'rewind') this.rewind(5)
+    if (a === 'info') this.onMenu('info')
+    if (a === 'like' || a === 'dislike') {
+      const kind = a === 'like' ? 'liked' : 'disliked', street = this.hud.street
+      this.store.data.pins.push({ at: this.world(this.bike.p), kind, street, made: new Date().toISOString() }); this.store.write(); this.marks(); this.sound.pin()
+      this.say(a === 'like' ? `Pinned: you like ${street || 'this spot'}` : `Pinned: you do not like ${street || 'this spot'}`, 'info', 'pin', 0)
+    }
+  }
+  onMenu: (what: 'map' | 'info' | 'back') => void = () => {}
+  say(text: string, kind: Note['kind'], key: string, again = 60) {
+    const now = this.traffic.time
+    if (now - (this.told.get(key) ?? -1e9) < again && again > 0) return
+    this.told.set(key, now)
+    this.notes = [...this.notes.filter((n) => n.kind !== kind), { id: ++this.noteId, text, kind }].slice(-2)
+    if (this.ride && kind === 'teach' && !this.ride.notes.includes(text)) this.ride.notes.push(text)
+  }
+  rewind(seconds: number) {
+    const m = this.past[Math.max(0, this.past.length - 1 - Math.round(seconds / 0.5))]
+    if (!m) return
+    this.bike = { ...m.bike, p: [...m.bike.p], v: 0, yaw: 0, lean: 0, watts: 0 }; this.traffic.restore(m.traffic)
+    if (this.ride && m.ride) { Object.assign(this.ride, m.ride, { byLevel: [...m.ride.byLevel] }); this.ride.path.length = Math.min(this.ride.path.length, m.path) }
+    // Times are measured by the traffic clock, which has just gone back: what is taught there can be taught again.
+    for (const [k, t] of this.told) if (t > this.traffic.time && t < 1e8 && !/^(hit|f)/.test(k)) this.told.delete(k)
+    for (const k of ['red', 'stop'] as const) if (this.broke[k] > this.traffic.time) this.broke[k] = -99
+    this.slowest = Infinity; this.wrongFor = 0
+    this.past.splice(this.past.indexOf(m) + 1); this.hud.waiting = true; this.cool = 1; this.wasOn = null
+    if (this.guide) { this.guide.s = m.route === this.route ? m.line : 0 /* the route changed since: the new line starts after this place */; this.guide.lost = 0 }
+    this.view.cut(); this.locate()
+  }
+
+  // ---------- Every frame
+  frame(now: number) {
+    const dt = Math.min(0.1, (now - this.last) / 1000 || STEP)
+    this.last = now
+    this.controls.poll()
+    const live = this.state === 'riding' || this.state === 'title'
+    let input: Input = REST
+    if (live) {
+      this.bank += dt
+      while (this.bank >= STEP) { this.bank -= STEP; input = this.pilot ? this.pilot.input(this.bike, this.traffic, STEP) : this.controls.read(STEP); this.step(input) }
+      if (this.auto && this.pilot?.done) void this.begin(this.route!, '', true)
+    }
+    const s = this.settings, look: Look = { camera: this.auto && this.state === 'title' ? 'behind' : s.camera, back: this.controls.look(), fov: s.fov, calm: s.calm, shadows: s.shadows, sharpness: s.sharpness }
+    const next = this.route && this.guide && !this.auto ? this.route.steps.find((x) => x.at > this.guide!.s + 3 && x.turn !== 'on' && x.turn !== 'start') : null
+    // The world moves in whole steps; the picture shows the moment in between, so motion is smooth at any screen rate.
+    const b = this.bike, ahead = live && !this.hud.waiting ? this.bank : 0, shown: Bike = { ...b, p: [b.p[0] + Math.cos(b.heading) * b.v * ahead, b.p[1] + Math.sin(b.heading) * b.v * ahead], heading: b.heading + b.yaw * ahead }
+    this.view.draw(shown, this.traffic, (this.tick % 2 ? 0.5 : 0) + ahead / STEP / 2, look, dt, next && next.turn !== 'end' ? next.p : null, now / 1000)
+    if (this.state === 'riding') { this.sound.volume = s.volume; this.sound.update(this.bike, input, this.traffic, dt) }
+  }
+  /** One sixtieth of a second. The same seed and inputs always give the same ride. */
+  step(input: Input) {
+    const b = this.bike
+    if (this.hud.waiting) { if (input.pedal > 0.1 || Math.abs(input.steer) > 0.2) this.hud.waiting = false; else return }
+    this.tick++
+    const surface = this.surface(b.p), o = this.on, straight = o && o.s > o.edge.trimA + 2 && o.s < o.edge.line.length - o.edge.trimB - 2 && o.d < o.edge.section.left + 1
+    const along = this.settings.assist && straight && !this.pilot ? (this.dir === 1 ? o.heading : o.heading + Math.PI) : null
+    const before: Vec = [b.p[0], b.p[1]], climb = b.climb
+    stepBike(b, input, STEP, this.city.ground, surface, EFFORT[this.settings.effort], along, this.settings.bike === 'electric')
+    this.stay(b); this.touch(b, before)
+    if (this.tick % 2 === 0) { this.traffic.step(STEP * 2, b); if (this.meet()) return }
+    this.cool = Math.max(0, this.cool - STEP)
+    if (this.ride) {
+      const d = dist(b.p, before), stress = this.hud.stress
+      this.ride.metres += d; this.ride.climb += b.climb - climb; this.ride.seconds += STEP; if (stress) this.ride.byLevel[stress.level - 1] += d; if (!stress || stress.atLeast) this.ride.unknown = (this.ride.unknown ?? 0) + d
+    }
+    if (this.tick % 6 === 0) { this.locate(); this.watch(surface) }
+    if (this.tick % 30 === 0) { this.past.push({ bike: { ...b, p: [...b.p] }, traffic: this.traffic.save(), ride: this.ride && totals(this.ride), path: this.ride?.path.length ?? 0, line: this.guide?.s ?? 0, route: this.route }); if (this.past.length > 24) this.past.shift() }
+    if (this.ride && this.tick % 120 === 0) { const at = this.world(b.p), l = this.ride.path[this.ride.path.length - 1]; if (dist(this.local(l), b.p) > 6) this.ride.path.push(at) }
+    if (this.ride && this.tick % 600 === 0) this.keepRide()
+  }
+  private wrongFor = 0
+  private surface(p: Vec): 'road' | 'off' {
+    for (const e of this.city.graph.around(p, 0)) if (e.src.kind !== 'freeway' && e.line.nearest(p).d < e.section.left + 0.15) return 'road'
+    // The middle of a junction is road too, between the streets that meet there.
+    if (this.city.graph.junctions.some((j) => j.approaches.length > 2 && dist(j.p, p) < j.radius)) return 'road'
+    return 'off'
+  }
+  private stay(b: Bike) {
+    const [w, s, e, n] = this.city.info.bounds, x = clamp(b.p[0], w + EDGE, e - EDGE), y = clamp(b.p[1], s + EDGE, n - EDGE)
+    if (x !== b.p[0] || y !== b.p[1]) { b.p[0] = x; b.p[1] = y; b.v = Math.min(b.v, 0.5); this.say('This is the edge of the map for now. Turn around, or press M to pick another place.', 'info', 'edge', 8) }
+  }
+  private touch(b: Bike, before: Vec) {
+    for (const r of [0.45, -0.45]) { // front and back of the bike
+      const at: Vec = [b.p[0] + Math.cos(b.heading) * r, b.p[1] + Math.sin(b.heading) * r], hit = this.solid.push(at, 0.32)
+      if (!hit) continue
+      b.p[0] += hit.p[0] - at[0]; b.p[1] += hit.p[1] - at[1]
+      const into = -(Math.cos(b.heading) * hit.nx + Math.sin(b.heading) * hit.ny) * b.v
+      if (into > 1.6 && this.cool <= 0) { this.sound.bump(); this.cool = 1; b.v *= 0.15; if (hit.what === 'parked car') this.say('You hit a parked car. Ride about a car door\'s width, four to five feet, away from them.', 'teach', 'parked', 20) } else b.v *= into > 0.3 ? 0.9 : 1
+      if (dist(b.p, before) > 1) { b.p[0] = before[0]; b.p[1] = before[1]; b.v = 0 }
+    }
+  }
+  /** True if they touched and the ride went back. */
+  private meet(): boolean {
+    const b = this.bike
+    if (this.cool > 0) return false
+    for (const v of this.traffic.vehicles) {
+      if (Math.abs(v.p[0] - b.p[0]) > 8 || Math.abs(v.p[1] - b.p[1]) > 8) continue
+      if (!outOfBox(b.p, 0.3, v.p, v.heading, v.len, v.width) || (b.v < 0.3 && v.v < 0.3)) continue
+      if (this.pilot) { this.cool = 2; return false }
+      this.sound.bump()
+      const t = this.traffic.time, one = v.kind === 'bike' ? 'another cyclist' : v.kind === 'bus' ? 'a bus' : 'a car', o = this.on
+      const against = o && !this.city.graph.bikeMay(o.edge, this.dir)
+      const dx = v.p[0] - b.p[0], dy = v.p[1] - b.p[1], fore = dx * Math.cos(b.heading) + dy * Math.sin(b.heading), along = Math.cos(angleDiff(v.heading, b.heading)) > 0.8
+      // Steady, on your own side, and they came past or across from behind: that is theirs, and the game says so.
+      const steady = Math.abs(b.yaw) < 0.35 && !against && t - this.broke.red >= 6 && t - this.broke.stop >= 6
+      // Who was in front three seconds ago tells an overtaking driver from one you rode up beside.
+      const was = this.past[Math.max(0, this.past.length - 6)], then = was?.traffic.vehicles.find((o) => o.id === v.id)
+      const overtook = then !== undefined && (then.p[0] - was.bike.p[0]) * Math.cos(was.bike.heading) + (then.p[1] - was.bike.p[1]) * Math.sin(was.bike.heading) < 0
+      const theirs = steady && ((along && v.v > b.v + 0.5 && fore < v.len / 2 + 1) || ((v.passing || v.lat > 0.4) && v.v > b.v && fore < v.len / 2 + 1) || (v.blink === -1 && (fore < 1 || overtook)))
+      const why = theirs ? (v.blink === -1 ? 'It turned right across you. That was the driver\'s mistake, not yours, but a common one: slow down when a car is level with you near a corner.' : 'It came too close from behind. That was the driver\'s mistake, not yours.')
+        : t - this.broke.red < 6 ? 'The light was red for you, so the cross traffic was not expecting you.' : t - this.broke.stop < 6 ? (v.leg.approach?.control === 'stop' ? 'You did not stop at the sign, so it was their turn.' : 'You had a stop sign and they did not.') : against ? 'You were riding against the traffic, where drivers do not look.'
+        : v.blink === -1 && Math.cos(angleDiff(v.heading, b.heading)) > 0 ? 'It was turning right across you. Do not pass a turning vehicle on its right: wait behind it.' : v.v < 1 && Math.abs(angleDiff(v.heading, b.heading)) >= 0.6 ? 'It had stopped across your way. Cars turn and queue across bike lanes even when your light is green: be ready to stop.' : Math.abs(angleDiff(v.heading, b.heading)) < 0.6 ? 'Leave more room ahead, and look behind (Q) before moving over.' : 'Slow down where streets cross, and look both ways.'
+      const again = t - this.lastHit < 20
+      this.say(`You and ${one} touched. ${why} ${again ? 'Back five seconds, without them this time.' : 'Back five seconds: try it again.'}`, theirs ? 'info' : 'teach', `hit${this.noteId}`, 0)
+      this.rewind(5); this.lastHit = this.traffic.time
+      // Never the same crash twice in a row.
+      if (again || theirs) this.traffic.remove(v.id)
+      return true
+    }
+    return false
+  }
+
+  // ---------- Where am I, and what should I know?
+  private locate() {
+    const b = this.bike, g = this.city.graph, on = g.locate(b.p, b.heading)
+    this.on = on && on.d < Math.max(on.edge.section.left, 3) + 7 ? on : null
+    const h = this.hud
+    h.speed = b.v; h.grade += (b.grade - h.grade) * 0.12; h.legs = b.legs; h.watts = b.watts
+    if (!this.on) { h.street = ''; h.stress = null; h.signal = null; h.stopSign = null } else {
+      const { edge, s, heading } = this.on
+      this.dir = Math.cos(angleDiff(heading, b.heading)) >= 0 ? 1 : -1
+      if (!edge.inner || !h.street) h.street = edge.src.name || (edge.src.kind === 'path' ? 'Bike path' : 'Unnamed street')
+      if (!edge.inner) h.stress = this.router.stressOf(edge, this.dir)
+      const ap = g.approachOf(edge.id, this.dir), left = this.dir === 1 ? edge.line.length - edge.trimB - s : s - edge.trimA, j = ap && g.junctions[ap.junction]
+      const to = left - (j?.marked ? 4.2 : 1.2)
+      h.signal = null; h.stopSign = null
+      if (ap && j && j.approaches.length > 2 && to < 70 && to > -6) {
+        if (ap.control === 'signal') { const l = light(j, ap.group, this.traffic.time); h.signal = { light: l.light, metres: Math.max(0, to) } }
+        if (ap.control === 'stop' && to > -1) h.stopSign = Math.max(0, to)
+        // Crossing the line.
+        const w = this.wasOn
+        if (!w || w.edge !== edge.id || w.dir !== this.dir) this.slowest = Infinity
+        if (to < 9) this.slowest = Math.min(this.slowest, b.v)
+        if (w && w.edge === edge.id && w.dir === this.dir && w.to > 0 && to <= 0 && !this.pilot) {
+          if (h.signal?.light === 'red' && b.v > 0.5) { this.broke.red = this.traffic.time; this.say('That light was red. Wait behind the line: drivers with a green are not expecting you.', 'teach', `red${j.id}`, 15) }
+          else if (ap.control === 'stop' && this.slowest > 1) { this.broke.stop = this.traffic.time; this.say('You had a stop sign. Stop, look both ways, then go when it is your turn.', 'teach', `stop${j.id}`, 40) }
+        }
+      }
+      this.wasOn = { edge: edge.id, dir: this.dir, to }
+    }
+    // Something coming up behind: shown, because not everyone can hear it.
+    h.behind = null
+    for (const v of this.traffic.vehicles) {
+      if (v.kind === 'bike') continue
+      const dx = v.p[0] - b.p[0], dy = v.p[1] - b.p[1], fore = dx * Math.cos(b.heading) + dy * Math.sin(b.heading), side = -dx * Math.sin(b.heading) + dy * Math.cos(b.heading)
+      if (fore < -1 && fore > -32 && Math.abs(side) < 5 && Math.cos(angleDiff(v.heading, b.heading)) > 0.7 && v.v > 1 && (h.behind === null || -fore < h.behind)) h.behind = -fore - v.len / 2
+    }
+    this.progress()
+  }
+  private progress() {
+    const h = this.hud, g = this.guide, r = this.route
+    h.next = null; h.left = null; h.offRoute = false
+    if (!g || !r) { if (!this.auto) this.wander(); return }
+    // Look only near where we were, so a route that crosses itself does not jump ahead.
+    let best = { d: Infinity, s: g.s }
+    for (let s = Math.max(0, g.s - 15); s <= Math.min(g.line.length, g.s + 60); s += 2) { const d = dist(g.line.place(s).p, this.bike.p); if (d < best.d) best = { d, s } }
+    if (best.d < 18) { g.s = Math.max(g.s, best.s); g.lost = 0 } else {
+      const anywhere = g.line.nearest(this.bike.p)
+      if (anywhere.d < 9 && anywhere.s > g.s && anywhere.s < g.s + 400 && Math.cos(angleDiff(anywhere.heading, this.bike.heading)) > 0.5) { g.s = anywhere.s; g.lost = 0 } else g.lost += 0.1
+    }
+    h.offRoute = g.lost > 1.5
+    if (g.lost > 5 && !this.auto && this.on) { // A new line from here, by the same rule. Not every wrong turn is wrong.
+      g.lost = 0
+      const fresh = this.router.find([this.bike.p, ...r.stops.filter((_, i) => i > 0 && (i === r.stops.length - 1 || r.stopsAt[i] > g.s + 5))], r.mode)
+      if (fresh) { this.follow(fresh); this.say('New line from here', 'info', 'reroute', 0) }
+      return
+    }
+    const step = r.steps.find((x) => x.at > g.s + 3 && x.turn !== 'start')
+    if (step) h.next = { text: step.text, turn: step.turn, metres: step.at - g.s }
+    h.left = { metres: g.line.length - g.s, seconds: (r.seconds * (g.line.length - g.s)) / g.line.length }
+    for (const w of r.watch) if (w.at > g.s - 5 && w.at < g.s + 45 && !this.auto) this.say(this.ahead(w), 'watch', `w${w.at}${w.kind}`, 1e6)
+    if (this.state === 'riding' && this.ride && (g.line.length - g.s < 9 || (g.line.length - g.s < 40 && dist(this.bike.p, r.pts[r.pts.length - 1]) < 9))) this.finish(true)
+  }
+  private target = ''
+  /** With no route, point to the nearest place not found yet, and keep to it until it is found or left far behind. */
+  private wander() {
+    const b = this.bike
+    let near: { name: string; p: Vec; d: number } | null = null
+    for (const p of this.places) { const d = dist(p.p, b.p); if (!this.store.data.found.includes(p.name) && d < 900 && (!near || d < near.d)) near = { name: p.name, p: p.p, d } }
+    if (!near) return
+    const kept = this.places.find((p) => p.name === this.target && !this.store.data.found.includes(p.name))
+    if (kept && dist(kept.p, b.p) < near.d + 250) near = { name: kept.name, p: kept.p, d: dist(kept.p, b.p) }
+    this.target = near.name
+    const a = angleDiff(Math.atan2(near.p[1] - b.p[1], near.p[0] - b.p[0]), b.heading), side = Math.abs(a) < 0.6 ? 'ahead' : Math.abs(a) > 2.4 ? 'behind you' : a > 0 ? 'to your left' : 'to your right'
+    this.hud.next = { text: `To find: ${near.name}, ${side}`, turn: Math.abs(a) < 0.6 ? 'on' : Math.abs(a) > 2.4 ? 'back' : a > 0 ? 'left' : 'right', metres: near.d }
+  }
+  /** Changes the route without starting again: from here, by the places still ahead. */
+  change(route: Route): boolean {
+    const along = new Line(route.pts).nearest(this.bike.p), ahead = along.d < 30 ? along.s : 0
+    const fresh = this.router.find([this.bike.p, ...route.stops.filter((_, i) => i === route.stops.length - 1 || (i > 0 && route.stopsAt[i] > ahead + 5) || (i === 0 && !ahead && along.d >= 30))], route.mode)
+    if (!fresh) return false
+    this.planned = route; this.follow(fresh); this.locate()
+    return true
+  }
+  private ahead(w: Watch) { return `${w.kind === 'hill' ? '' : 'Ahead: '}${w.text}` }
+  private watch(surface: 'road' | 'off') {
+    this.hud.surface = surface
+    if (this.auto || !this.on) return
+    const { edge } = this.on, b = this.bike
+    if (surface === 'off' && b.v > 0.5) this.say('Off the road you walk the bike. In San Francisco nobody over 12 may ride on the sidewalk.', 'info', 'walk', 90)
+    const wrong = b.v > 1 ? this.city.graph.against(b.p, b.heading) : null
+    this.wrongFor = wrong ? this.wrongFor + 0.1 : 0
+    if (wrong && this.wrongFor > 1.5) this.say(`${wrong.src.name || 'This street'} is one-way, and you are riding against it.`, 'teach', `way${wrong.id}`, 60)
+    if (b.legs < 0.05) this.say('Your legs are empty. Ease off and they come back.', 'info', 'legs', 60)
+    const list = this.edgeCells.get(edge.id), cell = list?.[Math.min(list.length - 1, Math.floor((this.on.s / edge.line.length) * list.length))]
+    if (cell && !this.cells.has(cell) && surface === 'road' && this.city.graph.bikeMay(edge, this.dir)) {
+      this.cells.add(cell)
+      let more = false
+      for (const id of this.cellEdges.get(cell) ?? []) { const was = this.ridden.get(id) ?? 0; if (this.cover(id) >= 0.6 && was < 0.6) more = true }
+      if (more) this.onChange()
+    }
+    for (const p of this.places) if (dist(p.p, b.p) < (p.kind === 'park' ? 60 : 32) && !this.store.data.found.includes(p.name)) {
+      this.store.data.found.push(p.name); this.store.write(); this.sound.found(); this.say(`Found: ${p.name}`, 'found', `f${p.name}`, 1e6); break
+    }
+  }
+  private cell(p: Vec) { const [lon, lat] = this.geo.toLonLat(p[0], p[1]); return `${Math.round(lon * 5000)},${Math.round(lat * 6500)}` }
+  private cover(id: number): number {
+    const list = this.edgeCells.get(id)
+    if (!list) return 0
+    const share = list.filter((c) => this.cells.has(c)).length / list.length
+    if (share > 0) this.ridden.set(id, share)
+    return share
+  }
+  /** Kilometres of street ridden, out of those there are. */
+  explored() {
+    let done = 0, all = 0
+    for (const id of this.edgeCells.keys()) { const e = this.city.graph.edges[id]; if (!e.src.bikeOk) continue; all += e.line.length; if ((this.ridden.get(id) ?? 0) >= 0.6) done += e.line.length }
+    return { done: done / 1000, all: all / 1000, places: this.store.data.found.length, ofPlaces: this.places.length }
+  }
+  wasRidden(e: Edge) { return (this.ridden.get(e.id) ?? 0) >= 0.6 }
+  plan(stops: Vec[], mode: Mode) { return this.router.find(stops, mode) }
+}

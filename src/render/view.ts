@@ -1,0 +1,141 @@
+// The picture: sky, light, camera, and what to draw each frame. Knows nothing of keys, menus or saving.
+import * as THREE from 'three/webgpu'
+import type { Vec } from '../geo/coords.ts'
+import { angleDiff, clamp } from '../geo/polyline.ts'
+import type { Bike } from '../sim/bike.ts'
+import type { Traffic } from '../sim/traffic.ts'
+import type { City } from '../world/city.ts'
+import type { Solid } from '../world/solid.ts'
+import { buildings } from './buildings.ts'
+import { Land } from './land.ts'
+import { Rider } from './rider.ts'
+import { Movers, Signals, stillThings } from './things.ts'
+
+export interface Look { camera: 'behind' | 'near' | 'eyes'; back: boolean; fov: number; calm: boolean; shadows: boolean; sharpness: number }
+export interface Marker { p: Vec; kind: 'liked' | 'disliked' | 'end' }
+const SKY = '#8fbbdd', HAZE = '#dfe6e6'
+
+export class View {
+  readonly renderer: THREE.WebGPURenderer
+  private scene = new THREE.Scene()
+  private camera = new THREE.PerspectiveCamera(62, 1, 0.15, 7000)
+  private sun = new THREE.DirectionalLight('#fff0d2', 2.6)
+  private city: City
+  private land!: Land
+  private rider = new Rider()
+  private movers!: Movers
+  private signals!: Signals
+  private cull!: (p: Vec) => void
+  private sky: THREE.Mesh
+  private line: THREE.Mesh | null = null
+  private arrow: THREE.Mesh
+  private markers = new THREE.Group()
+  private aim = 0
+  private height = 0
+  private at = new THREE.Vector3()
+  private fresh = true
+  constructor(city: City, canvas: HTMLCanvasElement, webgl: boolean) {
+    this.city = city
+    this.renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: webgl, powerPreference: 'high-performance' })
+    const lost = this.renderer.onDeviceLost.bind(this.renderer)
+    this.renderer.onDeviceLost = (why) => { lost(why); this.onLost() }
+    this.scene.fog = new THREE.Fog(HAZE, 260, 3800)
+    this.scene.add(new THREE.HemisphereLight('#dbe7f2', '#c9bfa6', 2.35), this.sun, this.sun.target, this.rider.group, this.markers)
+    this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.05
+    const c = this.sun.shadow.camera; c.left = c.bottom = -75; c.right = c.top = 75; c.near = 10; c.far = 420
+    this.sky = sky(); this.scene.add(this.sky)
+    this.arrow = new THREE.Mesh(new THREE.ConeGeometry(0.75, 1.5, 4).rotateX(Math.PI), new THREE.MeshBasicNodeMaterial({ color: '#1f6fe5' })); this.arrow.visible = false; this.scene.add(this.arrow)
+  }
+  /** Builds the city. `tell` is called between steps so a loading bar can move. */
+  async open(solid: Solid, tell: (part: number, what: string) => Promise<void>) {
+    await this.renderer.init()
+    this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap
+    const a = Math.min(16, this.renderer.getMaxAnisotropy())
+    await tell(0.45, 'Laying out the streets'); this.land = new Land(this.city, a); this.scene.add(this.land.group)
+    await tell(0.55, 'Raising 8,000 buildings'); this.scene.add(buildings(this.city, a))
+    await tell(0.75, 'Planting trees'); const still = stillThings(this.city, solid, a); this.scene.add(still.group); this.cull = still.cull
+    await tell(0.88, 'Timing the lights'); this.signals = new Signals(this.city); this.movers = new Movers(this.city); this.scene.add(this.signals.group, this.movers.group)
+  }
+  get backend() { return (this.renderer.backend as unknown as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL 2' }
+  /** Draw calls and triangles of the last frame. */
+  info = { calls: 0, triangles: 0, painted: 0 }
+  resize(w: number, h: number, sharpness: number) { this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * sharpness); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix() }
+  /** Paints every tile needed around a place at once, for the start of a ride. */
+  async settle(p: Vec) { while (this.land.update(p[0], p[1], 6)) await new Promise((ok) => setTimeout(ok)); this.fresh = true }
+  /** The graphics device went away: nothing more can be drawn until the page is loaded again. */
+  onLost: () => void = () => {}
+  setRoute(pts: Vec[] | null) {
+    if (this.line) { this.scene.remove(this.line); this.line.geometry.dispose(); const old = this.line.material as THREE.MeshBasicMaterial; old.map?.dispose(); old.dispose(); this.line = null }
+    if (!pts || pts.length < 2) return
+    const pos: number[] = [], uv: number[] = [], ids: number[] = [], w = 0.17
+    let s = 0
+    const path: Vec[] = []
+    pts.forEach((p, i) => { if (i) { const q = pts[i - 1], L = Math.hypot(p[0] - q[0], p[1] - q[1]), n = Math.max(1, Math.ceil(L / 2.5)); for (let k = 1; k <= n; k++) path.push([q[0] + ((p[0] - q[0]) * k) / n, q[1] + ((p[1] - q[1]) * k) / n]) } else path.push(p) })
+    path.forEach((p, i) => {
+      const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L
+      if (i) s += Math.hypot(p[0] - path[i - 1][0], p[1] - path[i - 1][1])
+      for (const o of [w, -w]) { const x = p[0] + nx * o, y = p[1] + ny * o; pos.push(x, this.city.ground.height(x, y) + 0.05, -y); uv.push(o > 0 ? 0 : 1, s / 2.4) }
+      if (i) { const k = i * 2; ids.push(k - 2, k - 1, k + 1, k - 2, k + 1, k) }
+    })
+    const c = document.createElement('canvas'); c.width = 32; c.height = 128
+    const g = c.getContext('2d')!; g.fillStyle = '#1f6fe5'; g.fillRect(0, 0, 32, 128); g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(4, 60); g.lineTo(16, 34); g.lineTo(28, 60); g.lineTo(16, 50); g.fill()
+    const map = new THREE.CanvasTexture(c); map.wrapT = THREE.RepeatWrapping; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(ids)
+    this.line = new THREE.Mesh(geo, new THREE.MeshBasicNodeMaterial({ map, transparent: true, opacity: 0.7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, side: THREE.DoubleSide }))
+    this.line.frustumCulled = false; this.line.renderOrder = 2; this.scene.add(this.line)
+  }
+  setMarkers(list: Marker[]) {
+    for (const m of this.markers.children as THREE.Mesh[]) { m.geometry.dispose(); (m.material as THREE.Material).dispose() }
+    this.markers.clear()
+    for (const m of list) {
+      const z = this.city.ground.height(m.p[0], m.p[1]), tint = { liked: '#2f9e5b', disliked: '#d1493b', end: '#1f6fe5' }[m.kind]
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, m.kind === 'end' ? 7 : 3.4), new THREE.MeshLambertNodeMaterial({ color: '#f5f3ec' })); pole.position.set(m.p[0], z + (m.kind === 'end' ? 3.5 : 1.7), -m.p[1])
+      // Shape as well as colour: a ball for liked, a cube for disliked, a flag for the finish.
+      const head = new THREE.Mesh(m.kind === 'liked' ? new THREE.SphereGeometry(0.4, 12, 8) : m.kind === 'disliked' ? new THREE.BoxGeometry(0.62, 0.62, 0.62) : new THREE.BoxGeometry(2, 1.2, 0.06).translate(1, 0, 0), new THREE.MeshLambertNodeMaterial({ color: tint })); head.position.set(m.p[0], z + (m.kind === 'end' ? 6.3 : 3.7), -m.p[1])
+      this.markers.add(pole, head)
+    }
+  }
+  /** The camera jumps to its place on the next frame instead of gliding there. */
+  cut() { this.fresh = true }
+
+  draw(b: Bike, traffic: Traffic, alpha: number, look: Look, dt: number, turn: Vec | null, clock: number) {
+    const g = this.city.ground, eyes = look.camera === 'eyes', calm = look.calm
+    this.rider.update(b, g, dt, calm, eyes)
+    this.movers.update(traffic, alpha); this.signals.update(traffic.time); this.cull(b.p)
+    // Chase camera: heading follows gently, height is smoothed so kerbs and bumps do not shake it.
+    const ground = g.height(b.p[0], b.p[1]), rate = this.fresh ? 1 : 1 - Math.exp(-dt * (calm ? 2.6 : 3.6)), lift = this.fresh ? 1 : 1 - Math.exp(-dt * 7)
+    this.aim = this.fresh ? b.heading : this.aim + angleDiff(b.heading, this.aim) * rate; this.height += (ground - this.height) * lift
+    const h = (eyes ? b.heading : this.aim) + (look.back ? Math.PI : 0), cos = Math.cos(h), sin = Math.sin(h)
+    const slope = clamp(g.grade(b.p[0], b.p[1], h, 14), -0.3, 0.3)
+    if (eyes) {
+      this.camera.position.set(b.p[0] - Math.cos(b.heading) * 0.12, this.height + 1.68, -(b.p[1] - Math.sin(b.heading) * 0.12))
+      this.at.set(b.p[0] + cos * 12, this.height + 1.25 + slope * 12, -(b.p[1] + sin * 12))
+    } else {
+      const far = look.camera === 'near' ? 3.6 : 5.6, up = look.camera === 'near' ? 1.95 : 2.55, x = b.p[0] - cos * far, y = b.p[1] - sin * far
+      this.camera.position.set(x, Math.max(this.height + up - slope * far * 0.8, g.height(x, y) + 1.2), -y)
+      this.at.set(b.p[0] + cos * 7, this.height + 1.15 + slope * 6, -(b.p[1] + sin * 7))
+    }
+    this.camera.lookAt(this.at)
+    // The view widens a little with speed, so speed can be felt.
+    const wide = look.calm ? 0 : Math.min(9, Math.max(0, b.v - 4) * 1.3), fov = Math.round((look.fov + wide) * 10) / 10
+    if (this.camera.fov !== fov) { this.camera.fov = fov; this.camera.updateProjectionMatrix() }
+    this.fresh = false
+    this.land.update(b.p[0], b.p[1], 1)
+    // The sun moves in whole shadow texels, so shadow edges do not crawl.
+    this.sun.castShadow = look.shadows
+    const cell = 150 / 2048 * 8, sx = Math.round((b.p[0] + cos * 35) / cell) * cell, sy = Math.round((b.p[1] + sin * 35) / cell) * cell
+    this.sun.target.position.set(sx, ground, -sy); this.sun.position.set(sx - 95, ground + 170, -sy + 110)
+    this.sky.position.copy(this.camera.position)
+    this.arrow.visible = turn !== null
+    if (turn) this.arrow.position.set(turn[0], g.height(turn[0], turn[1]) + 4.4 + (calm ? 0 : Math.sin(clock * 3) * 0.18), -turn[1])
+    this.renderer.render(this.scene, this.camera)
+    const r = this.renderer.info.render; this.info.calls = r.drawCalls; this.info.triangles = r.triangles; this.info.painted = this.land.painted
+  }
+}
+function sky() {
+  const g = new THREE.SphereGeometry(6000, 24, 16), p = g.attributes.position, c = new Float32Array(p.count * 3), low = new THREE.Color(HAZE), high = new THREE.Color(SKY), top = new THREE.Color('#5d97cd'), m = new THREE.Color()
+  for (let i = 0; i < p.count; i++) { const t = clamp(p.getY(i) / 6000, 0, 1); m.copy(low).lerp(high, clamp(t * 4, 0, 1)).lerp(top, clamp((t - 0.25) * 1.3, 0, 1)); c.set([m.r, m.g, m.b], i * 3) }
+  g.setAttribute('color', new THREE.BufferAttribute(c, 3))
+  const mesh = new THREE.Mesh(g, new THREE.MeshBasicNodeMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false })); mesh.renderOrder = -1; mesh.frustumCulled = false
+  return mesh
+}

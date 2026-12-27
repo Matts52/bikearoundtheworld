@@ -1,0 +1,60 @@
+import type { Game } from '../app/game.ts'
+import { ACTIONS } from '../app/save.ts'
+import { LEVELS, type Stress } from '../route/stress.ts'
+import { h, icon, metres, minutes, pace, TURNS } from './dom.ts'
+import { drawMap } from './map.ts'
+
+export const badge = (s: Stress) => h(`span.badge.l${s.level}` as 'span', { 'aria-hidden': true }, `${s.level}${s.atLeast ? '+' : ''}`)
+export const levelName = (s: Stress) => `${LEVELS[s.level].name}${s.atLeast ? ', at least' : ''}`
+
+/** Everything on screen while riding. Built once; text changes only when it differs. */
+export class HudView {
+  readonly el = h('div.hud')
+  private game: Game
+  private name = h('div.name'); private stress = h('div.stress.card'); private turn = h('div.turn.card'); private signal = h('div.signal.card')
+  private speed = h('span'); private unit = h('small'); private grade = h('span'); private slope = icon('M2 14 22 14', 2.6, '0 0 24 16'); private legs = h('i'); private legsRow = h('div.legs', {}, 'Legs', h('div.bar', {}, this.legs))
+  private mini = h('canvas'); private behind = h('div.behind'); private notes = h('div.notes', { 'aria-live': 'polite' }); private waiting = h('div.waiting.card'); private keys = h('div.keys.card', { hidden: true })
+  private was: Record<string, string> = {}
+  private shown = new Map<number, number>()
+  private tick = 0
+  constructor(game: Game) {
+    this.game = game
+    this.mini.width = this.mini.height = 416
+    this.el.append(h('div.blade', {}, this.name, this.stress), this.turn, this.signal,
+      h('div.dials.card', {}, h('div.big', {}, this.speed, this.unit), h('div.grade', {}, this.slope as unknown as Node, this.grade), this.legsRow),
+      h('div.mini.card', {}, this.mini), this.behind, this.notes, this.waiting, this.keys)
+  }
+  /** The first ride shows the keys; they go once the rider is moving. */
+  hint(on: boolean) {
+    const c = this.game.controls, key = (a: keyof typeof ACTIONS) => (c.keysFor(a)[0] ?? 'none').replace(/^Key|^Digit/, '').replace('ShiftLeft', 'Shift').replace('Escape', 'Esc').replace('Arrow', '')
+    this.keys.replaceChildren(...(on ? (['pedal', 'brake', 'left', 'right', 'push', 'look', 'camera', 'info', 'like', 'rewind', 'map', 'pause'] as const).flatMap((a) => [h('kbd', {}, key(a)), h('span', {}, ACTIONS[a].name)]) : [])); this.keys.hidden = !on
+  }
+  private once(slot: string, value: string, set: () => void) { if (this.was[slot] !== value) { this.was[slot] = value; set() } }
+  update(now: number) {
+    const { hud: d, settings: s } = this.game, u = s.units
+    this.once('speed', `${pace(Math.abs(d.speed), u)}${u}`, () => { this.speed.textContent = String(pace(Math.abs(d.speed), u)); this.unit.textContent = u })
+    const g = Math.round(d.grade * 100)
+    this.once('grade', String(g), () => { this.grade.textContent = g === 0 ? 'flat' : `${Math.abs(g)}% ${g > 0 ? 'up' : 'down'}`; const r = Math.max(-7, Math.min(7, g * 0.45)); this.slope.firstElementChild!.setAttribute('d', `M2 ${8 + r} 22 ${8 - r}`) })
+    this.legs.style.width = `${d.legs * 100}%`; this.legsRow.classList.toggle('low', d.legs < 0.25)
+    this.once('street', d.street, () => { this.name.textContent = d.street; this.name.hidden = !d.street })
+    this.once('stress', d.stress ? d.stress.level + d.stress.reason : '', () => { this.stress.hidden = !d.stress; if (d.stress) this.stress.replaceChildren(badge(d.stress), h('div', {}, h('b', {}, levelName(d.stress)), h('span.small', {}, d.stress.reason))) })
+    const next = d.offRoute ? { text: 'Off your line. A new one is coming', turn: 'on', metres: -1 } : d.next
+    this.once('turn', next ? `${next.text}${next.metres < 0 ? '' : metres(next.metres, u)}` : '', () => {
+      this.turn.hidden = !next
+      if (next) this.turn.replaceChildren(icon(TURNS[next.turn] ?? TURNS.on) as unknown as Node, h('div', {}, next.metres < 0 ? null : h('div.far', {}, metres(next.metres, u)), h('div', {}, next.text), d.left && !d.offRoute ? h('div.small', {}, `${metres(d.left.metres, u)}, about ${minutes(d.left.seconds)} to go`) : null))
+    })
+    const sign = d.signal ? d.signal.light : d.stopSign !== null ? 'stop' : ''
+    this.once('signal', sign, () => { this.signal.hidden = !sign; this.signal.className = `signal card ${sign === 'stop' ? 'red' : sign}`; if (sign) this.signal.replaceChildren(h('i'), { red: 'Red light', yellow: 'Yellow light', green: 'Green light', stop: 'Stop sign' }[sign] ?? '') })
+    const back = d.behind === null ? '' : `Car behind, ${metres(Math.round(d.behind / 3) * 3, u)}`
+    this.once('behind', back, () => { this.behind.hidden = !back; this.behind.textContent = back })
+    this.once('waiting', String(d.waiting), () => { this.waiting.hidden = !d.waiting; this.waiting.textContent = 'Ready when you are. Pedal to go on.' })
+    for (const n of this.game.notes) if (!this.shown.has(n.id)) this.shown.set(n.id, now + 3200 + n.text.length * 55)
+    const live = this.game.notes.filter((n) => (this.shown.get(n.id) ?? 0) > now || (d.waiting && n.kind === 'teach'))
+    this.once('notes', live.map((n) => n.id).join(), () => this.notes.replaceChildren(...live.map((n) => h(`div.note.card.${n.kind}` as 'div', {}, n.text))))
+    if (!this.keys.hidden && this.game.ride && this.game.ride.metres > 90) this.hint(false)
+    if (this.tick++ % 4 === 0) {
+      const b = this.game.bike
+      drawMap(this.mini.getContext('2d')!, this.game, 208, 208, { x: b.p[0] + Math.cos(b.heading) * 45, y: b.p[1] + Math.sin(b.heading) * 45, k: 0.62, turn: s.calm ? 0 : b.heading - Math.PI / 2 }, { routes: this.game.route ? [{ route: this.game.route, on: true }] : [] })
+    }
+  }
+}

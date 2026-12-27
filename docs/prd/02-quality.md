@@ -1,6 +1,6 @@
 # PRD 2: Quality
 
-These are targets. Nothing here has been measured yet.
+These are targets. What was measured, and on which machine, is in `docs/cycles`.
 
 ## Performance
 
