@@ -20,7 +20,11 @@ One mark for each idea, the same on the map, the HUD, the bars and the panels:
 - **"The map does not say who must stop here. Slow down, look both ways, be ready to stop."** replaces the ruling's "Nobody knows who must stop here". Someone who lives there knows; it is our map that does not. In the route summary: "At 14 of 22 junctions the map does not say who must stop." The other two cities keep their words.
 - **"Shared with people on foot" only where the map says so.** On the rest of the seafront cycleway: "Bike path on the map. People walk in this park: ride slowly."
 
-The `cycling-safety-expert` agent judges both on the built game. Pictures kept for Matt: [the pick, dots](../cycles/pictures/baku-design-unknown.jpg), [today's hollow line](../cycles/pictures/baku-design-unknown-hollow.jpg), [two levels side by side](../cycles/pictures/baku-design-unknown-two-levels.jpg), [estimated hills](../cycles/pictures/baku-design-estimated.jpg).
+The `cycling-safety-expert` agent accepted both on 2026-12-27.
+- **The first ride below is not to be built as drawn.** The same agent rejected its first 880 m: up to 209 m of Hard on Azadlıq Avenue, and a left turn from 28 May Street that the law bans from the saddle. It starts instead at 28 May Street and Bülbül Avenue, `[49.84337, 40.37502]`, and is 1.8 km, all on mapped cycleways. The bikeway on Bülbül is scored Busy, not Calm, until a photo shows whether it is one bikeway mapped twice. A ride from the station itself can still be planned.
+- **Words for sidewalks and doors**, from the law: "In Baku the law gives no permission to ride on the sidewalk. Pushing the bike, you count as a person on foot." and "about a metre and a half", marked assumed.
+
+Pictures kept for Matt: [the pick, dots](../cycles/pictures/baku-design-unknown.jpg), [today's hollow line](../cycles/pictures/baku-design-unknown-hollow.jpg), [two levels side by side](../cycles/pictures/baku-design-unknown-two-levels.jpg), [estimated hills](../cycles/pictures/baku-design-estimated.jpg).
 
 ## The question
 

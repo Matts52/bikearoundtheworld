@@ -1,6 +1,6 @@
 # CHORE-2: Read the road traffic law itself
 
-Status: open, 2026-12-27. Stage 0 of [the Baku lifecycle](../cycles/baku-lifecycle.md). Owner: the researcher of [CHORE-11](chore-11-city-researcher-agent.md), or a session with a browser. The `cycling-safety-expert` agent reads the result.
+Status: open. **The law is read and all eleven questions are answered, 2026-12-27**, in [research 7](../research/07-baku-data.md#the-law-read-at-the-source), from [e-qanun.az/framework/3423](https://e-qanun.az/framework/3423): the address below (3615) is another document. Still to do: the `cycling-safety-expert` agent reads it, and the words and numbers in `src/world/cities.ts` point to articles. A new law is in parliament. Stage 0 of [the Baku lifecycle](../cycles/baku-lifecycle.md). Owner: the researcher of [CHORE-11](chore-11-city-researcher-agent.md), or a session with a browser. The `cycling-safety-expert` agent reads the result.
 
 ## Why
 
@@ -8,7 +8,7 @@ Status: open, 2026-12-27. Stage 0 of [the Baku lifecycle](../cycles/baku-lifecyc
 
 ## Where
 
-The Law on Road Traffic, No. 517-IQ of 3 July 1998, with its changes. The official text is at [e-qanun.az](https://e-qanun.az/framework/3615). **The page is drawn by a script: a plain download gets an empty shell. It needs a browser.** Tried on 2026-12-27; the traffic police's copy gave no text either.
+The Law on Road Traffic, No. 517-IQ of 3 July 1998, with its changes. The official text is at [e-qanun.az](https://e-qanun.az/framework/3423). **The page is drawn by a script: a plain download gets an empty shell. It needs a browser.** Tried on 2026-12-27; the traffic police's copy gave no text either.
 
 Known changes: [1196-VIQD](https://meclis.gov.az/documents/1196-VIQD.pdf), which defines bikeways and small electric vehicles, and [a law signed on 15 December 2026](https://president.az/az/articles/view/75510), in force on 1 January 2027, which touches Article 35.
 

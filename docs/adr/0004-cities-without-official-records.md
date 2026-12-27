@@ -22,6 +22,7 @@ The game knew one owner of records for each city and took ground from a laser su
 | 8 | **Ways on foot may say why no bike goes there**: the map says no, or does not say | The two are different answers to a rider | Adding them to the lane graph as closed streets: routing, traffic and scores would each have to leave them out |
 | 9 | **A city can be hidden** by one mark. `?city=` and its id opens it. Its pack is still published | The address already chose a city, so this is a filter and not a feature | A second switch. Keeping hidden packs out of the published build: nothing in them is secret |
 | 10 | **A street in a tunnel is left out where a city asks for it**, in the pipeline's `Records` | Saskatoon's pack holds one, a parking ramp (way 23495583). A rule for all would change that pack | A setting in `src/world`: the game never needs to know |
+| 11 | **OpenStreetMap's shoreline is used, though its mappers traced it from Bing's pictures** (`source=Bing` on all six pieces) | Microsoft's terms [allow tracing into OpenStreetMap](https://wiki.openstreetmap.org/wiki/Bing_Maps), and what we take is OpenStreetMap's record, under its licence. ADR 0002 point 1 bars us from tracing Bing ourselves, and still does. Both present packs already rest on such records: 24 in San Francisco's download, 32 in Saskatoon's, counted 2026-12-27 | Drawing a shore from heights: the Caspian is falling, and low land would flood |
 
 ## The pack format
 

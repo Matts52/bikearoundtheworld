@@ -166,7 +166,9 @@ export class Game {
     this.locate(); this.nearby.update(p, performance.now() / 1000)
     if (!this.nearby.ready(p)) this.say(FETCHING, 'info', 'fetch', 0)
     // On a very slow line, start anyway: the ride waits where walls are missing, and says so.
-    await Promise.race([this.nearby.settle(p, START), new Promise((ok) => setTimeout(ok, SLOW))])
+    let late: ReturnType<typeof setTimeout> | undefined
+    await Promise.race([this.nearby.settle(p, START), new Promise((ok) => { late = setTimeout(ok, SLOW) })])
+    clearTimeout(late)
     if (call === this.begun) await this.view.settle(p)
     if (call !== this.begun) return
     this.starting = false; if (this.nearby.ready(p)) this.notes = this.notes.filter((n) => n.text !== FETCHING)
