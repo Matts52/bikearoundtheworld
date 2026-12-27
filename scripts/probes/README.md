@@ -20,6 +20,7 @@ npx vite build --minify false --outDir artifacts/dist-profile
 | `node scripts/probes/memory.ts [--minutes 6] [--tell-slabs]` | Does memory grow on a long ride? | `dist/` | 7 min |
 | `node scripts/probes/sim.ts` | What does a step of traffic cost, and what makes the slow ones? | the pack | 30 s |
 | `node scripts/probes/pack.mjs [city]` | What does the pack weigh, and what would other encodings weigh? | the pack | 1 min |
+| `node scripts/probes/reference.ts [url] [--shots dir]` | What does another web game ask of the browser: downloads, draw calls, passes, memory? Used for [research 12](../../docs/research/12-how-the-reference-does-it.md) | a network | 45 s |
 
 Read them with care:
 
