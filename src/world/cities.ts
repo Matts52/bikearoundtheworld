@@ -1,5 +1,6 @@
 // What differs from one city to the next and is not in its pack: the words, the law, the units, where to start.
 // The id is the pack's folder. Everything saved before there was a second city belongs to HOME.
+export interface Suggested { name: string; button: string; detail: (length: string) => string; stops: [number, number][] }
 export interface CitySettings {
   id: string; name: string
   /** What the signs show, and what the player sees until they choose otherwise. */
@@ -17,7 +18,9 @@ export interface CitySettings {
   sidewalk: string
   doors: string
   /** Suggested rides: name, what it is, and the places it goes through, as longitude and latitude. */
-  ride: { name: string; button: string; detail: (length: string) => string; stops: [number, number][] }
+  ride: Suggested
+  /** More of them. The key is what the address calls it. */
+  more?: Record<string, Suggested>
   /** The ride behind the title, where another one looks better than the suggested one. */
   scene?: [number, number][]
   /** A bank of fog waits to the west on a clear day. */
@@ -34,9 +37,10 @@ export const CITIES: CitySettings[] = [
     sidewalk: 'In San Francisco nobody over 12 may ride on the sidewalk.', doors: 'four to five feet',
     // Duboce path by Market; the signed Wiggle uses Haight between Pierce and Scott; the Panhandle path near Lyon.
     ride: { name: 'The Wiggle', button: 'Ride the Wiggle', detail: (l) => `Market Street to the Panhandle, ${l}`, stops: [[-122.42723, 37.76935], [-122.4344, 37.772], [-122.4425, 37.773]] },
+    more: { embarcadero: { name: 'The Embarcadero', button: 'Ride the Embarcadero', detail: (l) => `The bay shore from the ballpark to Fisherman's Wharf, ${l}`, stops: [[-122.38775, 37.7788], [-122.4147, 37.8083]] } },
     scene: [[-122.43215, 37.77085], [-122.4344, 37.772], [-122.4425, 37.773]], fogBank: true, // the middle of the Wiggle
     wander: { at: [-122.4331, 37.76935], look: 0, detail: 'Start by Duboce Park, go anywhere, find places' },
-    start: 'where the Wiggle does, by Market Street', covers: 'the Mission to Ocean Beach, and leaves out downtown', crossing: 'haight scott',
+    start: 'where the Wiggle does, by Market Street', covers: 'downtown, and the Mission to Ocean Beach', crossing: 'haight scott',
   },
   {
     // 50 km/h where nothing else is posted: City of Saskatoon, residential speed limit review, June 2021. No record needs it today, except where the map and the city differ.

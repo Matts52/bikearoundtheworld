@@ -17,7 +17,7 @@ export interface Extras { routes: { route: Route; on: boolean }[]; marks: Mark[]
 export interface Seen { p: Place; x: number; y: number }
 
 const GROUND: Partial<Record<City['streets']['areas'][number]['kind'], string>> = {
-  park: '#cfe0bb', garden: '#cfe0bb', dog: '#cfe0bb', grass: '#cfe0bb', cemetery: '#cfe0bb', scrub: '#cfe0bb', shrubs: '#cfe0bb', wood: '#bfd6a8', rock: '#dcc6ae', water: '#b5cfdc', beach: '#efe3bf',
+  park: '#cfe0bb', garden: '#cfe0bb', dog: '#cfe0bb', grass: '#cfe0bb', cemetery: '#cfe0bb', scrub: '#cfe0bb', shrubs: '#cfe0bb', wood: '#bfd6a8', rock: '#dcc6ae', water: '#b5cfdc', beach: '#efe3bf', pier: '#d3cfc4',
 }
 const ROW = 25, seas = new WeakMap<City, [number, number, number][]>()
 /** The sea as strips: where each starts, and how wide it is. */
@@ -40,11 +40,13 @@ const gradeOf = (game: Game, e: Edge) => { let g = steep.get(e); if (g === undef
 
 export function drawMap(ctx: CanvasRenderingContext2D, game: Game, w: number, hgt: number, cam: Camera, extra: Partial<Extras> = {}) {
   const { city, router } = game, g = city.graph, dpr = ctx.canvas.width / w, k = cam.k
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#eceae2'; ctx.fillRect(0, 0, w, hgt)
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#d9d6cb'; ctx.fillRect(0, 0, w, hgt)
   ctx.translate(w / 2, hgt / 2); ctx.rotate(cam.turn); ctx.scale(k, -k); ctx.translate(-cam.x, -cam.y)
   const reach = Math.hypot(w, hgt) / 2 / k + 20
   const path = (pts: Vec[]) => { ctx.beginPath(); for (const p of pts) ctx.lineTo(p[0], p[1]) }
   const [x0, y0, x1, y1] = [cam.x - reach, cam.y - reach, cam.x + reach, cam.y + reach], seen = (pts: Vec[]) => { const b = boxOf(pts); return b[0] < x1 && b[2] > x0 && b[1] < y1 && b[3] > y0 }
+  // Darker where the map ends.
+  ctx.fillStyle = '#eceae2'; for (const [bw, bs, be, bn] of city.info.boxes) ctx.fillRect(bw, bs, be - bw, bn - bs)
   for (const a of city.streets.areas) if (GROUND[a.kind] && seen(a.ring)) { path(a.ring); ctx.fillStyle = GROUND[a.kind]!; ctx.fill() }
   ctx.fillStyle = GROUND.water!
   for (const [x, y, wide] of seaOf(city)) if (y < y1 && y + ROW > y0) ctx.fillRect(x, y, wide, ROW + 1)

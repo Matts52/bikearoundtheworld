@@ -36,7 +36,7 @@ export function sectionOf(e: PackEdge, f: PackBike | null, b: PackBike | null): 
     return { strips: [{ kind: 'bus', from: -h, to: h, dir: e.oneway ? 1 : 0 }], left: h, right: h, sidewalkL: 0, sidewalkR: 0, squeezed: false }
   }
   const alley = e.cls === 'service'
-  const parkL = alley ? false : e.parkL ?? !e.bridge, parkR = alley ? false : e.parkR ?? !e.bridge // nobody is assumed to park on a bridge
+  const quiet = !e.bridge && !e.noCars, parkL = alley ? false : e.parkL ?? quiet, parkR = alley ? false : e.parkR ?? quiet // nobody is assumed to park on a bridge, or where cars may not go
   const attempt = (keepL: boolean, keepR: boolean, drive: number): Part[] => {
     const lanes = (n: number, dir: 1 | -1): Part[] => Array.from({ length: n }, () => ['drive', drive, dir])
     const bus = (n: number, dir: 1 | -1): Part[] => Array.from({ length: n }, () => ['bus', drive, dir])

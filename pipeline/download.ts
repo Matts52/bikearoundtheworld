@@ -5,8 +5,8 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { gzipSync } from 'node:zlib'
 import { fromUrl, type GeoTIFFImage } from 'geotiff'
 import { toLambert } from './lambert.ts'
-import { type Area, AREAS, chosen, ORIGIN, PILOT, SASKATOON, SURVEY } from './pilot-area.ts'
-import { parkBoxes, surveyCanopy, SURVEY as LASER } from './canopy.ts'
+import { type Area, AREAS, type Box, chosen, DOWNTOWN, ORIGIN, PART, PILOT, SASKATOON, SURVEY, WEST } from './pilot-area.ts'
+import { parkBoxes, ROOFS as DEEP_ENOUGH, surveyCanopy, SURVEY as LASER, TREES } from './canopy.ts'
 import { parksQuery } from './parks.ts'
 import { placesQuery } from './places.ts'
 
@@ -42,8 +42,8 @@ function folder(P: Area): { save: Save; tidy: () => void } {
   }
 }
 
-/** Streets, parks and places. `also` asks for more in cities whose own records have less. */
-async function openStreetMap(P: Area, save: Save, also: string[] = [], natural = 'wood|scrub|grassland') {
+/** Streets, parks and places. `also` asks for more in cities whose own records have less, `more` for files of their own. `part` marks the files of a second box. */
+async function openStreetMap(P: Box, save: Save, also: string[] = [], natural = 'wood|scrub|grassland', part = '', more: Record<string, string[]> = {}) {
   const area = `(${P.south},${P.west},${P.north},${P.east})`
   const query = `[out:json][timeout:120];(
 way[highway]${area};
@@ -69,15 +69,15 @@ ${also.map((q) => `${q}${area};\n`).join('')});out body geom;>;out skel qt;`
       throw last
     })
   }
-  await overpass('osm.json', query)
-  await overpass('places.json', placesQuery(area))
-  await overpass('parks.json', parksQuery(area))
+  await overpass(`osm${part}.json`, query)
+  await overpass(`places${part}.json`, placesQuery(area))
+  await overpass(`parks${part}.json`, parksQuery(area))
+  for (const [name, wanted] of Object.entries(more)) await overpass(`${name}${part}.json`, `[out:json][timeout:120];(${wanted.map((q) => `${q}${area};`).join('')});out body geom;`)
 }
 
 /** Runs downloads a few at a time: faster than one by one, and still polite. */
 const together = async (jobs: (() => Promise<void>)[], n = 3) => { const next = jobs.values(); await Promise.all(Array.from({ length: n }, async () => { for (const job of next) await job() })) }
 async function sanFrancisco(P: Area, save: Save) {
-  const box = `${P.north},${P.west},${P.south},${P.east}`
   /** One query, in pages: the service gives at most 50,000 rows at a time. */
   const PAGE = 50_000
   const soda = (name: string, id: string, params: Record<string, string>) => {
@@ -94,43 +94,55 @@ async function sanFrancisco(P: Area, save: Save) {
       return Buffer.from(JSON.stringify({ type: 'FeatureCollection', features: all }))
     })
   }
-  const inBox = (column = 'shape') => ({ $where: `within_box(${column},${box})` })
-
-  // Lines that cross the edge of the area count too: within_box would drop them, and a dropped bikeway looks like none.
-  const touching = { $where: `intersects(shape,'POLYGON((${[[P.west, P.south], [P.east, P.south], [P.east, P.north], [P.west, P.north], [P.west, P.south]].map((c) => c.join(' ')).join(',')}))')` }
-  const cityRecords = [
-    () => soda('buildings.geojson', 'ynuv-fyni', { ...inBox(), $select: 'sf16_bldgid,gnd_min_m,hgt_median_m,hgt_maxcm,shape' }),
-    () => soda('bikeways.geojson', 'ygmz-vaxd', touching),
-    () => soda('speeds.geojson', '3t7b-gebn', touching),
-    () => soda('signals.geojson', 'ybh5-27n2', inBox()),
-    () => soda('stops.geojson', '4542-gpa3', inBox()),
-    () => soda('crosswalks.geojson', 'g9zy-srvv', inBox()),
-    () => soda('trees.geojson', 'tkzw-k3nq', {
-      $select: 'treeid,species,mapdbh,planttype,point,latitude,longitude',
-      $where: `latitude::number between ${P.south} and ${P.north} and longitude::number between ${P.west} and ${P.east}`,
-    }),
-  ]
+  const records = (P: Box, part: string) => {
+    const inBox = { $where: `within_box(shape,${P.north},${P.west},${P.south},${P.east})` }
+    // Lines that cross the edge of the area count too: within_box would drop them, and a dropped bikeway looks like none.
+    const touching = { $where: `intersects(shape,'POLYGON((${[[P.west, P.south], [P.east, P.south], [P.east, P.north], [P.west, P.north], [P.west, P.south]].map((c) => c.join(' ')).join(',')}))')` }
+    return [
+      // Downtown the city's building records, which are of 2010, are not used (docs/adr/0002-data-and-licences.md).
+      ...(part ? [] : [() => soda('buildings.geojson', 'ynuv-fyni', { ...inBox, $select: 'sf16_bldgid,gnd_min_m,hgt_median_m,hgt_maxcm,shape' })]),
+      () => soda(`bikeways${part}.geojson`, 'ygmz-vaxd', touching),
+      () => soda(`speeds${part}.geojson`, '3t7b-gebn', touching),
+      () => soda(`signals${part}.geojson`, 'ybh5-27n2', inBox),
+      () => soda(`stops${part}.geojson`, '4542-gpa3', inBox),
+      () => soda(`crosswalks${part}.geojson`, 'g9zy-srvv', inBox),
+      () => soda(`trees${part}.geojson`, 'tkzw-k3nq', {
+        $select: 'treeid,species,mapdbh,planttype,point,latitude,longitude',
+        $where: `latitude::number between ${P.south} and ${P.north} and longitude::number between ${P.west} and ${P.east}`,
+      }),
+    ]
+  }
 
   /** The laser survey of the parks. Asks the street map where they are, so it comes after it. */
-  const canopy = () => {
-    const { id: _, raw: __, ...where } = P, boxes = parkBoxes(JSON.parse(readFileSync(new URL(`../data/raw/${P.raw}/osm.json`, import.meta.url), 'utf8')).elements), asked = createHash('sha256').update(JSON.stringify([where, ORIGIN, boxes])).digest('hex').slice(0, 8)
-    return save('canopy.bin.gz', `${LASER}/ept.json#${asked}`, () => surveyCanopy(P, boxes, get))
+  const canopy = (where: Box, part: string) => {
+    const boxes = parkBoxes(JSON.parse(readFileSync(new URL(`../data/raw/${P.raw}/osm${part}.json`, import.meta.url), 'utf8')).elements), asked = createHash('sha256').update(JSON.stringify([where, ORIGIN, boxes])).digest('hex').slice(0, 8)
+    return save(`canopy${part}.bin.gz`, `${LASER}/ept.json#${asked}`, () => surveyCanopy(where, boxes, get, TREES))
+  }
+  /** The same survey over the whole of downtown, less finely: roofs, piers, bridges and freeways. */
+  const roofs = () => {
+    const pad = 0.0015, asked = createHash('sha256').update(JSON.stringify([DOWNTOWN, ORIGIN, pad, DEEP_ENOUGH])).digest('hex').slice(0, 8)
+    return save(`roofs${PART}.bin.gz`, `${LASER}/ept.json#${asked}`, () => surveyCanopy(DOWNTOWN, [[DOWNTOWN.west - pad, DOWNTOWN.south - pad, DOWNTOWN.east + pad, DOWNTOWN.north + pad]], get, DEEP_ENOUGH))
   }
 
   // USGS 3DEP, resampled by its image service. Degrees, so the game's local metres convert exactly the same way as every other source.
   const dem = (name: string, w: number, s: number, e: number, n: number, size: string) => {
     const url = `https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?${new URLSearchParams({
       bbox: `${w},${s},${e},${n}`, bboxSR: '4326', imageSR: '4326', size, format: 'tiff', pixelType: 'F32', interpolation: 'RSP_BilinearInterpolation', f: 'image' })}`
-    return save(name, url, () => get(url))
+    return save(name, url, async () => { const b = await get(url); if (b.readUInt16LE(0) !== 0x4949 && b.readUInt16BE(0) !== 0x4d4d) throw new Error(`${name}: not a picture`); return b })
   }
   /** Pixels for about 2 m on the ground. */
   const size = (lon: number, lat: number) => `${Math.round((lon * 88_000) / 2)},${Math.round((lat * 111_000) / 2)}`
   const heights = [
     ...SURVEY.map((t) => () => dem(t.name, t.west, t.south, t.east, t.north, size(t.east - t.west, t.north - t.south))),
-    () => dem('ground-far.tif', P.west - 0.06, P.south - 0.045, P.east + 0.06, P.north + 0.045, '460,260'),
+    () => dem('ground-far.tif', P.west - 0.06, P.south - 0.045, P.east + 0.06, P.north + 0.045, '500,340'),
   ]
-  await Promise.all([together(cityRecords), openStreetMap(P, save, ['relation[natural~"^(water|beach)$"]'], 'wood|scrub|grassland|water|beach|sand'), together(heights, 2)])
-  await canopy()
+  const wet = ['relation[natural~"^(water|beach)$"]'], shown = 'wood|scrub|grassland|water|beach|sand'
+  await Promise.all([
+    together([...records(WEST, ''), ...records(DOWNTOWN, PART)]), together(heights, 2),
+    // One after the other: the map's servers let one address ask one thing at a time.
+    openStreetMap(WEST, save, wet, shown).then(() => openStreetMap(DOWNTOWN, save, wet, shown, PART, { buildings: ['way[building]', 'relation[building]'], shore: ['way[natural=coastline]', 'way[man_made=pier]', 'relation[man_made=pier]'] })),
+  ])
+  await canopy(WEST, ''); await Promise.all([canopy(DOWNTOWN, PART), roofs()])
 }
 
 /** A window of one of Canada's height models, as whole centimetres: one line of JSON saying where it lies, then the rows from north to south, zipped. 0 is no data. */

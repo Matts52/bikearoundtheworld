@@ -15,7 +15,7 @@ const boxOf = (pts: Vec[]): Box => [Math.min(...pts.map((p) => p[0])), Math.min(
 /** Dots to the metre from which the feet of buildings and the pits of trees are painted. */
 const SHADE = 1.2
 export const COLOUR = {
-  yard: '#8f9a70', water: '#7f9fb0', sidewalk: '#a29e93', kerb: '#b5b0a4', pathside: '#a5a196',
+  yard: '#8f9a70', paved: '#96938b', water: '#7f9fb0', sidewalk: '#a29e93', kerb: '#b5b0a4', pathside: '#a5a196',
   asphalt: '#5b5d62', alley: '#66686b', parking: 'rgba(150,152,158,.13)', path: '#6d6f70', bike: '#4a7c62', separated: '#3a8a5f', white: '#eceae2', yellow: '#e0b03a', bus: 'rgba(30,32,42,.16)', rail: '#8d9196', railbed: '#51535a',
 }
 export class Painter {
@@ -67,6 +67,9 @@ export class Painter {
     const hits = (b: [number, number, number, number], pad = 4) => b[0] < x1 + pad && b[2] > x0 - pad && b[1] < y1 + pad && b[3] > y0 - pad
     // Patterns are fixed to the ground, not to the tile, so neighbouring tiles agree.
     ctx.fillStyle = wear.grass; ctx.fillRect(x0, y0, size, size)
+    // Between the buildings downtown nobody mapped the ground: paving is a better guess there than a yard with grass. ASSUMED.
+    const { core } = this.city.info
+    if (core && hits(core, 0)) for (const c of [COLOUR.paved, wear.asphalt]) { ctx.fillStyle = c; ctx.fillRect(Math.max(x0, core[0]), Math.max(y0, core[1]), Math.min(x1, core[2]) - Math.max(x0, core[0]), Math.min(y1, core[3]) - Math.max(y0, core[1])) }
     // The sea, by height: no other source here draws the shore. Water runs a little under the beach, so there is no gap.
     const cell = size / 32, low = this.city.ground
     ctx.fillStyle = COLOUR.water

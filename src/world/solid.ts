@@ -33,8 +33,8 @@ export class Solid {
     this.close(key)
     const parked = this.park(key), walls: Wall[] = []
     for (const c of parked) this.cars.add(c, ...carBox(c))
-    for (const b of tile.buildings) for (let i = 0; i < b.ring.length; i++) {
-      const a = b.ring[i], c = b.ring[(i + 1) % b.ring.length], L = Math.hypot(c[0] - a[0], c[1] - a[1])
+    for (const b of tile.buildings) for (const [a, c] of b.lift ? b.legs ?? [] : b.ring.map((p, i): [Vec, Vec] => [p, b.ring[(i + 1) % b.ring.length]])) {
+      const L = Math.hypot(c[0] - a[0], c[1] - a[1])
       if (L > 0.1) { const w = { a, b: c, nx: -(c[1] - a[1]) / L, ny: (c[0] - a[0]) / L }; walls.push(w); this.walls.add(w, ...wallBox(w)) }
     }
     this.tiles.set(key, { parked, walls })

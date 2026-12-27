@@ -40,6 +40,7 @@ export function streetStress(g: LaneGraph, e: Edge, dir: Dir): Stress {
   unknown.push('traffic volume')
   const lanes = Math.max(e.whole, 2 * fewest(e))
   const level: Level = mph >= 35 ? 4 : mph >= 30 ? (lanes <= 3 ? 3 : 4) : lanes <= 3 ? 2 : lanes <= 5 ? 3 : 4
+  if (e.src.noCars) return { level, atLeast: disputed || !e.speed || !e.src.lanesKnown, unknown, reason: `${bike?.type === 'shared' ? 'Marked bike route' : 'No bike lane'}, closed to private cars: you share with buses and taxis. ${lanes} lane${lanes > 1 ? 's' : ''}, ${speed}` }
   const shared = bike?.type === 'shared' ? 'Marked bike route, but no lane of your own' : g.rules.bikeways === 'map' ? 'No bike lane on the map: you share with cars' : 'No bike lane: you share with cars'
   return { level, atLeast: disputed || !e.speed || !e.src.lanesKnown, unknown, reason: `${shared}. ${lanes} lane${lanes > 1 ? 's' : ''}${e.divided ? ' in all, divided' : ''}, ${speed}` }
 }

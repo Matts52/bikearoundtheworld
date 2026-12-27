@@ -1,5 +1,6 @@
 // Parks: trees from the laser survey, and what the map says stands beside them.
 import assert from 'node:assert/strict'
+import { onMap } from '../src/world/area.ts'
 import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import type { Canopy } from '../pipeline/canopy.ts'
@@ -15,7 +16,7 @@ const { toLocal } = projection({ lon: -122.433, lat: 37.769 }), pt = (c: number[
 const anywhere: Standing = { clear: () => true, aside: () => true, open: () => true, nudge: (p) => p }
 const records: ParkRecord[] = JSON.parse(readFileSync(new URL('fixtures/parks.json', import.meta.url), 'utf8')).elements
 const around = (at: Vec, r: number, kind: Area['kind'] = 'park', name = ''): Area => ({ kind, name, ring: [[at[0] - r, at[1] - r], [at[0] + r, at[1] - r], [at[0] + r, at[1] + r], [at[0] - r, at[1] + r]] })
-const OSM = new URL('../data/raw/sf/osm.json', import.meta.url), RAW = new URL('../data/raw/sf/parks.json', import.meta.url)
+const OSM = new URL('../data/raw/sf/osm.json', import.meta.url), OSM_DOWNTOWN = new URL('../data/raw/sf/osm-downtown.json', import.meta.url), RAW = new URL('../data/raw/sf/parks.json', import.meta.url)
 
 /** A made-up survey, 80 m square: height above flat ground at each square metre. */
 const survey = (height: (x: number, y: number) => number): Canopy => { const z = new Int16Array(6400); for (let j = 0; j < 80; j++) for (let i = 0; i < 80; i++) z[j * 80 + i] = Math.round(height(i + 0.5, j + 0.5) * 100); return { x: 0, y: 0, nx: 80, ny: 80, z, observed: ['', ''] } }
@@ -80,14 +81,14 @@ test('K-2: nothing in a park stands where a bike may ride, nor on a walk', { ski
 })
 test('K-2 again, against the raw map and not our own idea of what is clear', { skip: skip || (!existsSync(OSM) && 'no map download') }, () => {
   const c = load(), stood = everything(), local = projection(c.info.origin).toLocal, ways = new Grid<Line>(25)
-  for (const e of JSON.parse(readFileSync(OSM, 'utf8')).elements as ParkRecord[]) {
+  for (const e of [OSM, OSM_DOWNTOWN].filter((f) => existsSync(f)).flatMap((f) => JSON.parse(readFileSync(f, 'utf8')).elements as ParkRecord[])) {
     const t = e.tags ?? {}
     if (e.type !== 'way' || !e.geometry || !t.highway || /^(motorway|motorway_link|corridor|proposed|construction|elevator)$/.test(t.highway) || t.area === 'yes' || Number(t.layer) < 0 || t.tunnel || t.indoor === 'yes') continue
     const pts = e.geometry.filter((q) => q !== null).map((q) => local(q.lon, q.lat)); if (pts.length < 2) continue
     const l = new Line(pts); for (let i = 1; i < pts.length; i++) ways.add(l, Math.min(pts[i - 1][0], pts[i][0]), Math.min(pts[i - 1][1], pts[i][1]), Math.max(pts[i - 1][0], pts[i][0]), Math.max(pts[i - 1][1], pts[i][1]))
   }
-  const gap = (p: Vec) => Math.min(...[...ways.around(p, 3)].map((l) => l.nearest(p).d)), bad: string[] = [], b = c.info.bounds
-  const look = (what: string, p: Vec, least: number) => { if (p[0] > b[0] && p[1] > b[1] && p[0] < b[2] && p[1] < b[3] && gap(p) < least) bad.push(`${what} ${gap(p).toFixed(2)} m from a way at ${p.map(Math.round)}`) }
+  const gap = (p: Vec) => Math.min(...[...ways.around(p, 3)].map((l) => l.nearest(p).d)), bad: string[] = []
+  const look = (what: string, p: Vec, least: number) => { if (onMap(c.info, p) && gap(p) < least) bad.push(`${what} ${gap(p).toFixed(2)} m from a way at ${p.map(Math.round)}`) }
   for (const t of stood.parkTrees) look(t[4], [t[0], t[1]], 1.2)
   for (const t of stood.things) look(t.kind, t.p, 1)
   for (const w of stood.barriers) { const l = new Line(w.pts); for (let s = 0; s <= l.length; s += 0.5) look(w.kind, l.place(s).p, 0.9) }

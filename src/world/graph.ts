@@ -183,6 +183,8 @@ export class LaneGraph {
   around(p: Vec, r: number) { return this.grid.around(p, r) }
 
   carMay(e: Edge, dir: Dir) { return e.src.kind === 'street' && (dir === 1 ? e.src.fwd > 0 : e.src.back > 0) }
+  /** Private cars, that is: `carMay` answers for anything with an engine, buses and taxis too. */
+  privateMay(e: Edge, dir: Dir) { return !e.src.noCars && this.carMay(e, dir) }
   /** Not the wrong way, and not where the only lane that way is for buses, unless the city records a bikeway there. */
   bikeMay(e: Edge, dir: Dir) { return e.src.bikeOk && (dir === 1 ? e.src.fwd > 0 || e.bikeF !== null || e.src.kind !== 'street' : !e.src.oneway ? e.src.back > 0 || e.bikeB !== null || e.src.kind !== 'street' : e.src.bikeBack && (!e.src.busB || e.bikeB !== null)) }
   /** The posted limit, mph, or a guess that never makes a main road look calm: most streets have the city's usual limit, but unposted main roads run faster. */

@@ -1,6 +1,7 @@
 import type { Vec } from '../geo/coords.ts'
 import { projection } from '../geo/coords.ts'
 import { dist } from '../geo/polyline.ts'
+import { onMap } from '../world/area.ts'
 import type { City } from '../world/city.ts'
 import type { Route, Router } from './router.ts'
 
@@ -43,7 +44,7 @@ export function fromGpx(city: City, router: Router, text: string): { route: Rout
     if (Math.abs(lat) <= 90 && Math.abs(lon) <= 180) pts.push(toLocal(lon, lat))
   }
   if (pts.length < 2) throw new Error('This file has no track or route points.')
-  const [w, s, e, n] = city.info.bounds, here = pts.filter((p) => p[0] > w && p[0] < e && p[1] > s && p[1] < n)
+  const here = pts.filter((p) => onMap(city.info, p))
   if (here.length < 2) throw new Error('This ride is outside the area the game covers.')
   const found = router.match(here.filter((p, i) => i === 0 || dist(p, here[i - 1]) > 0.5))
   if (!found) throw new Error('No rideable line was found near this track.')

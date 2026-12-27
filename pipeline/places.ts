@@ -1,6 +1,7 @@
 // OpenStreetMap records of shops, sights and useful things, made into places a rider can search for, reach and find.
 import type { Vec } from '../src/geo/coords.ts'
 import { clamp, dist, inside, Line } from '../src/geo/polyline.ts'
+import { type Bounds, onMap } from '../src/world/area.ts'
 import type { Dir, Edge, LaneGraph } from '../src/world/graph.ts'
 import type { Kind, Place } from '../src/world/places.ts'
 import { NOT_WORTH_FINDING, STORIES, STORIES_BY_NAME } from './stories.ts'
@@ -61,17 +62,17 @@ export function readPlaces(records: PlaceRecord[], pt: (c: number[]) => Vec, inA
     const id = `${o.type[0]}${o.id}`
     // A shop mapped as a point and again as its building, or a park as an outline and again as a point.
     const twin = t.name ? out.find((x) => x.name === name && x.kind === sort.kind && (dist(x.p, p) < (worthIt(t, id) ? 80 : 25) || (x.ring.length > 2 && inside(p, x.ring)) || (ring.length > 2 && inside(x.p, ring)))) : undefined
-    if (twin && sort.kind !== 'stop') { left['the same place twice']++; if (worthIt(t, id)) twin.find = true; continue }
+    if (twin && sort.kind !== 'stop') { left['the same place twice']++; if (worthIt(t, id) && !['food', 'shop', 'service'].includes(sort.kind)) twin.find = true; continue }
     const checked = (t.check_date ?? '').match(/^\d{4}-\d{2}-\d{2}$/)?.[0] ?? '', date = [checked, (o.timestamp ?? '').slice(0, 10)].sort().at(-1)!, why = STORIES[id] ?? STORIES_BY_NAME[t.name]
     const alt = [t.alt_name, t.old_name, t.short_name, t['name:en']].filter((x) => x && x !== name).join(', ')
-    out.push({ id, name, ...(alt ? { alt } : {}), ...sort, p: [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100], door: null, street: '', ...(t['addr:housenumber'] && t['addr:street'] ? { address: `${t['addr:housenumber']} ${t['addr:street']}` } : {}), date, ...(worthIt(t, id) && t.name ? { find: true as const } : {}), ...(why ? { why } : {}), ring })
+    out.push({ id, name, ...(alt ? { alt } : {}), ...sort, p: [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100], door: null, street: '', ...(t['addr:housenumber'] && t['addr:street'] ? { address: `${t['addr:housenumber']} ${t['addr:street']}` } : {}), date, ...(worthIt(t, id) && t.name && (why || !['food', 'shop', 'service'].includes(sort.kind)) ? { find: true as const } : {}), ...(why ? { why } : {}), ring })
   }
   return { places: out, left }
 }
 
 /** Streets that can be both reached and left by bike without leaving the map: the largest group joined both ways. */
-export function openStreets(g: LaneGraph, bounds: [number, number, number, number], inset = 6): Set<number> {
-  const within = (p: Vec) => p[0] > bounds[0] + inset && p[0] < bounds[2] - inset && p[1] > bounds[1] + inset && p[1] < bounds[3] - inset
+export function openStreets(g: LaneGraph, boxes: Bounds[], inset = 6): Set<number> {
+  const within = (p: Vec) => onMap({ boxes }, p, inset)
   const use = g.edges.filter((e) => { if (!e.src.bikeOk) return false; for (let s = 0; s < e.line.length + 4; s += 4) for (const d of [1, -1] as Dir[]) if (!within(e.line.place(Math.min(s, e.line.length), g.rideSide(e, d)).p)) return false; return true })
   // Riding along a street one way is one state, so forbidden turns count. Turning round in the street does not.
   const ok = new Set(use.map((e) => e.id)), key = (id: number, d: Dir) => id * 2 + (d === 1 ? 0 : 1), next = new Map<number, number[]>(), back = new Map<number, number[]>(), put = (m: Map<number, number[]>, a: number, b: number) => { const l = m.get(a); if (l) l.push(b); else m.set(a, [b]) }

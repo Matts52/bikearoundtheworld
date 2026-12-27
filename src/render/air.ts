@@ -10,10 +10,10 @@ export const PART = { matt: 0, lamp: 1, leaf: 3 } as const
 /** Values every material reads. The view sets them; materials never need rebuilding when the light changes. */
 export const air = {
   night: uniform(0), sway: uniform(1), rider: uniform(new THREE.Vector3()), top: uniform(new THREE.Color()), middle: uniform(new THREE.Color()), haze: uniform(new THREE.Color()),
-  cloud: uniform(new THREE.Color()), cover: uniform(0.4), sun: uniform(new THREE.Vector3(0, 1, 0)), sunColour: uniform(new THREE.Color()), drift: uniform(1), bank: uniform(1),
+  cloud: uniform(new THREE.Color()), cover: uniform(0.4), sun: uniform(new THREE.Vector3(0, 1, 0)), sunColour: uniform(new THREE.Color()), drift: uniform(1), bank: uniform(1), clear: uniform(260), hidden: uniform(3800),
 }
 export function setAir(s: Sky) {
-  air.night.value = s.night; air.top.value.set(s.top); air.middle.value.set(s.middle); air.haze.value.set(s.haze); air.cloud.value.set(s.cloud); air.cover.value = s.cover
+  air.night.value = s.night; air.top.value.set(s.top); air.middle.value.set(s.middle); air.haze.value.set(s.haze); air.cloud.value.set(s.cloud); air.cover.value = s.cover; air.clear.value = s.clear; air.hidden.value = s.hidden
   air.sun.value.set(...s.sun).normalize(); air.sunColour.value.set(s.sunColour)
 }
 

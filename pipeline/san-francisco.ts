@@ -7,9 +7,10 @@ import type { Bikeway, PackBike, PackEdge } from '../src/world/pack.ts'
 import { treeKind } from '../src/world/street-trees.ts'
 import { readCanopy } from './canopy.ts'
 import { findTrees, plant } from './parks.ts'
-import { pieceAt, SURVEY } from './pilot-area.ts'
+import { heightsFrom, onPier, passages, readBuildings, readDecks, readPiers, readRoads, roofHeights } from './downtown.ts'
+import { DOWNTOWN, PART, pieceAt, SURVEY, WEST } from './pilot-area.ts'
 import { PLANTING } from './planting.ts'
-import { cm, count, type Feature, type Frame, type Height, linesOf, type Records } from './frame.ts'
+import { type Building, cm, count, type Feature, type Frame, type Height, linesOf, type Osm, type Records } from './frame.ts'
 
 /** Names the city and the map write differently for the same road. */
 const ALIAS: [RegExp, string][] = [[/\bmartin l(uther)? king( jr| junior)?\b/, 'martin luther king'], [/\b(upper|lower) great (highway|hwy)\b/, 'great highway'], [/\b(stow|blue heron) lake\b.*/, 'blue heron lake'], [/.*\btea garden\b.*/, 'tea garden'], [/\bnancy pelosi\b.*|\bmiddle ?(dr(ive)? )?(east|west)\b.*/, 'middle'], [/\b(chain of lakes)\b.*/, '$1']]
@@ -22,8 +23,10 @@ const toBike = (p: Record<string, string | null>): PackBike => ({
   parkingBarrier: /PARKING/.test(p.barrier ?? ''), barrier: (p.barrier ?? '').toLowerCase(), year: Math.max(Number(p.update_yr) || 0, Number(p.install_yr) || 0), disputed: false, date: day(p),
 })
 
-export async function sanFrancisco({ raw, taken, pt, toLonLat, inArea }: Frame): Promise<Records> {
-  const features = (name: string): Feature[] => JSON.parse(raw(`${name}.geojson`).toString()).features.filter((f: Feature) => f.geometry || f.properties.latitude)
+export async function sanFrancisco({ raw, taken, pt, toLonLat, inArea, osm }: Frame): Promise<Records> {
+  const read = (file: string): Feature[] => JSON.parse(raw(`${file}.geojson`).toString()).features.filter((f: Feature) => f.geometry || f.properties.latitude)
+  /** A record that touches both boxes was fetched twice: once is enough. */
+  const features = (name: string): Feature[] => { const seen = new Set<string>(); return [...read(name), ...read(name + PART)].filter((f) => { const key = `${f.properties.treeid ?? ''}|${f.properties.objectid ?? ''}|${JSON.stringify(f.geometry)}`; return !seen.has(key) && seen.add(key) }) }
   const lines = (f: Feature) => linesOf(f, pt)
   /** Height by longitude and latitude. */
   const open = async (name: string): Promise<Height> => {
@@ -39,11 +42,26 @@ export async function sanFrancisco({ raw, taken, pt, toLonLat, inArea }: Frame):
     return read
   }
 
-  // ---------- Buildings (city, 2010)
-  const buildings = features('buildings').flatMap((f) => f.geometry.coordinates.map((poly: number[][][]) => {
+  // ---------- Ground. The sea is level: below it the survey holds the bed of the bay, which nobody sees.
+  const pieces = await Promise.all(SURVEY.map((t) => open(t.name))), farLand = await open('ground-far.tif')
+  const roof = roofHeights(readCanopy(raw(`roofs${PART}.bin.gz`))), shore: Osm[] = JSON.parse(raw(`shore${PART}.json`).toString()).elements, piers = readPiers(shore, pt, roof.at), pier = onPier(piers)
+  const far: Height = (x, y) => Math.max(0, farLand(...toLonLat(x, y))), surface: Height = (x, y) => { const [lon, lat] = toLonLat(x, y), k = pieceAt(lon, lat); return k < 0 ? far(x, y) : Math.max(0, pieces[k](lon, lat), pier(x, y)) }
+
+  // ---------- Buildings: the city's of 2010, and downtown, where most towers are newer, the map's outlines with the laser survey's heights
+  const box = (b: typeof DOWNTOWN) => [...pt([b.west, b.south]), ...pt([b.east, b.north])], [w0, s0, e0, n0] = box(DOWNTOWN), [w1, s1, e1, n1] = box(WEST)
+  const old = (p: Vec) => p[0] > w1 && p[0] < e1 && p[1] > s1 && p[1] < n1, core = (p: Vec, pad = 0) => p[0] > w0 - pad && p[0] < e0 + pad && p[1] > s0 - pad && p[1] < n0 + pad, newer = (p: Vec) => core(p) || (core(p, 150) && !old(p))
+  const towers = readBuildings(JSON.parse(raw(`buildings${PART}.json`).toString()).elements, pt, newer, surface, roof.at), over = new Grid<Building>(40)
+  for (const b of towers) { const xs = b.ring.map((p) => p[0]), ys = b.ring.map((p) => p[1]); over.add(b, Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)) }
+  const older = read('buildings').flatMap((f) => f.geometry.coordinates.map((poly: number[][][]) => {
     const rings = poly.map((r) => simplify(r.slice(0, -1).map(pt), 0.2)).filter((r) => r.length >= 3)
     return { ring: rings[0], holes: rings.slice(1).filter((r) => Math.abs(area(r)) > 4), h: cm(Number(f.properties.hgt_median_m)) }
-  })).filter((b) => b.ring && Math.abs(area(b.ring)) > 6 && b.h >= 2)
+  })).filter((b) => {
+    if (!b.ring || Math.abs(area(b.ring)) <= 6 || b.h < 2 || newer(b.ring[0])) return false
+    // Where the two sources meet, a building is not drawn twice.
+    const mid: Vec = [b.ring.reduce((t: number, p: Vec) => t + p[0], 0) / b.ring.length, b.ring.reduce((t: number, p: Vec) => t + p[1], 0) / b.ring.length]
+    return ![...over.near(...mid, ...mid)].some((o) => inside(mid, o.ring))
+  }) as Building[]
+  const buildings = [...older, ...towers]
 
   /** For one edge: the records whose line runs along it, by the share of the edge they cover. */
   function joiner(rows: { f: Feature; name: string }[]) {
@@ -65,7 +83,7 @@ export async function sanFrancisco({ raw, taken, pt, toLonLat, inArea }: Frame):
   /** The date most rows carry. The newest would make old records look fresh. */
   const asOf = (fs: Feature[]) => { const c = count(fs, (f) => day(f.properties)); return Object.keys(c).sort((a, b) => c[b] - c[a] || a.localeCompare(b))[0] ?? '' }
   const bikeRows = features('bikeways'), speedRows = features('speeds')
-  const bikeFor = joiner(bikeRows.map((f) => ({ f, name: f.properties.streetname ?? '' }))), speedFor = joiner(speedRows.map((f) => ({ f, name: `${f.properties.street} ${f.properties.st_type}` })))
+  const bikeFor = joiner(bikeRows.map((f) => ({ f, name: f.properties.streetname ?? '' }))), speedFor = joiner(speedRows.map((f) => ({ f, name: `${f.properties.street} ${f.properties.st_type ?? ''}` })))
   const dropped = { 'against a one-way street': 0 }, usedBike = new Set<Feature>(), offRoad = new Set<Feature>(), besideOnly = new Set<number>(), disputes: string[] = [], droppedAt: Record<string, number> = {}
   const signalRows = features('signals').filter((f) => f.properties.type === 'SIGNAL'), stopRows = features('stops'), stopsLost: string[] = []
 
@@ -192,27 +210,33 @@ export async function sanFrancisco({ raw, taken, pt, toLonLat, inArea }: Frame):
   }
   const parkTrees: Records['parkTrees'] = (areas, { trees: street, buildings }, stand, mapped, ground) => {
     const at = (ok: (t: Record<string, string>) => boolean) => mapped.filter((o) => o.type === 'node' && ok(o.tags ?? {})).map((o) => pt([o.lon!, o.lat!])), canopy = readCanopy(raw('canopy.bin.gz')), read = areas.filter((a) => a.name in PLANTING)
-    const { trees, left } = plant(findTrees(canopy, (x, y) => ground.height(x, y), areas, buildings), areas, street, stand, at((t) => t.man_made === 'mast' || t.man_made === 'flagpole' || t.highway === 'street_lamp'), at((t) => t.natural === 'tree' && t.leaf_type === 'broadleaved'))
+    // Two surveys of parks, one for each box. Where they overlap, the first one counts.
+    const land: Height = (x, y) => ground.height(x, y), found = findTrees(canopy, land, areas, buildings), known = new Grid<Vec>(8)
+    for (const t of found) known.add(t.p, ...t.p, ...t.p)
+    const more = findTrees(readCanopy(raw(`canopy${PART}.bin.gz`)), land, areas, buildings).filter((t) => !old(t.p) && ![...known.around(t.p, 3)].some((o) => dist(o, t.p) < 3))
+    const { trees, left } = plant([...found, ...more], areas, street, stand, at((t) => t.man_made === 'mast' || t.man_made === 'flagpole' || t.highway === 'street_lamp'), at((t) => t.natural === 'tree' && t.leaf_type === 'broadleaved'))
     return { trees, left, observed: canopy.observed[1], unread: trees.filter((t) => !read.some((a) => inside([t[0], t[1]], a.ring))).length }
   }
   const tally: Records['tally'] = {
     get bikeways() { return { 'bikeway records': { joined: usedBike.size, 'not joined': bikeRows.length - usedBike.size }, 'city path records beside a road, left to the map': offRoad.size, 'streets beside a bikeway record that was not matched, shown as unknown': unmatched } },
-    get joins() { return { 'bikeway records dropped': dropped, 'bikeway disputes': disputes.length, 'stop signs': { records: stopRows.length, approaches: placed, 'not placed': stopsLost.length, 'shared with a roadway beside': stopsShared, 'moved to before the first of two roadways': stopsMoved } } },
+    get joins() { return { 'building heights downtown from': heightsFrom, 'bikeway records dropped': dropped, 'bikeway disputes': disputes.length, 'stop signs': { records: stopRows.length, approaches: placed, 'not placed': stopsLost.length, 'shared with a roadway beside': stopsShared, 'moved to before the first of two roadways': stopsMoved } } },
     get trees() { return { 'left out': treesLeft, 'trunk size unknown': unsized } },
   }
-  const pieces = await Promise.all(SURVEY.map((t) => open(t.name))), farLand = await open('ground-far.tif')
+  const layers = new Map(osm.filter((o) => o.type === 'way' && o.tags?.bridge).map((o) => [o.id, Number(o.tags!.layer) || 1]))
   return {
-    surface: (x, y) => { const [lon, lat] = toLonLat(x, y); return pieces[pieceAt(lon, lat)](lon, lat) }, far: (x, y) => farLand(...toLonLat(x, y)), buildings, plain, fit, trees, parkTrees, tally,
-    dates: { parkTrees: '', bikeways: asOf(bikeRows), speeds: asOf(speedRows), stops: asOf(stopRows), signals: asOf(signalRows), buildings: '2010' },
+    surface, far, buildings, piers, passages: passages(osm, pt), road: readRoads(surface, roof.at, roof.covers, osm.filter((o) => o.type === 'way' && o.tags?.tunnel === 'yes' && o.geometry && ['primary', 'secondary', 'tertiary', 'residential'].includes(o.tags.highway)).flatMap((o) => [o.geometry![0], o.geometry![o.geometry!.length - 1]]).map((g) => pt([g.lon, g.lat]))), decks: (graph, land) => readDecks(graph, land, roof.at, roof.covers, layers), plain, fit, trees, parkTrees, tally,
+    dates: { parkTrees: '', bikeways: asOf(bikeRows), speeds: asOf(speedRows), stops: asOf(stopRows), signals: asOf(signalRows), buildings: '2010; downtown 2023' },
     kerbside: features('bikeways').filter((f) => f.properties.facility_t === 'CLASS IV').flatMap((f) => lines(f).map((line) => ({ line, name: plain(f.properties.streetname ?? '') }))),
     sources: {
       streets: { name: '© OpenStreetMap contributors', licence: 'ODbL 1.0', taken: taken('osm.json'), url: 'https://www.openstreetmap.org/copyright' },
       city: { name: 'DataSF, City and County of San Francisco', licence: 'PDDL', taken: taken('bikeways.geojson'), url: 'https://data.sf.gov' },
       ground: { name: 'USGS 3D Elevation Program', licence: 'Public domain', taken: taken(SURVEY[0].name), url: 'https://www.usgs.gov/3d-elevation-program' },
+      buildings: { name: 'DataSF building footprints of 2010; downtown, outlines © OpenStreetMap contributors', licence: 'PDDL; ODbL 1.0', taken: taken(`buildings${PART}.json`), url: 'https://data.sf.gov' },
+      roofs: { name: 'USGS 3D Elevation Program, laser survey CA_SanFrancisco_1_B23: heights of buildings, piers and bridges downtown', licence: 'Public domain', taken: taken(`roofs${PART}.bin.gz`), url: 'https://www.usgs.gov/3d-elevation-program' },
       parks: { name: '© OpenStreetMap contributors, things in parks', licence: 'ODbL 1.0', taken: taken('parks.json'), url: 'https://www.openstreetmap.org/copyright' },
       parkTrees: { name: 'USGS 3D Elevation Program, laser survey CA_SanFrancisco_1_B23', licence: 'Public domain', taken: taken('canopy.bin.gz'), url: 'https://www.usgs.gov/3d-elevation-program' },
     },
-    licence: 'streets.json, city.json, ground.bin and tiles contain information from OpenStreetMap, © OpenStreetMap contributors, and are available under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).\ncity.json is DataSF records (Public Domain Dedication and License) joined and fitted to OpenStreetMap streets. tiles holds DataSF buildings and trees, moved or left out to fit those streets, park trees found in a USGS 3D Elevation Program laser survey (public domain), and shop names and things in parks from OpenStreetMap. ground.bin is USGS 3D Elevation Program heights (public domain) shaped along OpenStreetMap streets.\nfar.bin: USGS 3D Elevation Program, public domain.\nMade by pipeline/build.ts in the project this pack comes with.\n',
+    licence: 'streets.json, city.json, ground.bin, skyline.json and tiles contain information from OpenStreetMap, © OpenStreetMap contributors, and are available under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).\ncity.json is DataSF records (Public Domain Dedication and License) joined and fitted to OpenStreetMap streets. tiles holds DataSF buildings and trees, moved or left out to fit those streets, downtown buildings with OpenStreetMap outlines and heights from a USGS 3D Elevation Program laser survey (public domain), park trees found in a USGS 3D Elevation Program laser survey (public domain), and shop names and things in parks from OpenStreetMap. ground.bin is USGS 3D Elevation Program heights (public domain) shaped along OpenStreetMap streets and piers. skyline.json repeats the tallest buildings of tiles.\nfar.bin: USGS 3D Elevation Program, public domain.\nMade by pipeline/build.ts in the project this pack comes with.\n',
     joins: () => {
       console.log('not joined:', bikeRows.filter((f) => !usedBike.has(f)).map((f) => `${f.properties.streetname} ${f.properties.from_st}-${f.properties.to_st} ${f.properties.dir}`))
       console.log('stops not placed:', stopsLost); console.log('disputes:', disputes); console.log('dropped:', droppedAt)

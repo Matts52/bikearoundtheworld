@@ -29,7 +29,7 @@ test('W-3: no steps along any street a bike may use', { skip }, () => {
   const c = load(), bad: string[] = []
   for (const e of c.graph.edges) {
     if (e.src.kind === 'freeway' || e.src.bridge || !e.src.bikeOk) continue
-    for (let s = 2; s < e.line.length - 2; s += 2) { const p = e.line.place(s), g = Math.abs(c.ground.grade(p.p[0], p.p[1], p.heading)); if (g > 0.36) { bad.push(`${e.src.name || e.src.kind} ${Math.round(g * 100)}%`); break } }
+    for (let s = 2; s < e.line.length - 2; s += 2) { const p = e.line.place(s), g = Math.abs(c.ground.grade(p.p[0], p.p[1], p.heading)); const h = (d: number) => c.ground.height(...e.line.place(Math.max(0, Math.min(e.line.length, s + d))).p); /* a hill is as steep over 12 m as over 2; a step is not */ if (g > 0.36 && Math.abs(h(6) - h(-6)) / (Math.min(e.line.length, s + 6) - Math.max(0, s - 6)) < 0.3) { bad.push(`${e.src.name || e.src.kind} ${Math.round(g * 100)}%`); break } }
   }
   assert.ok(bad.length <= 3, bad.join(', '))
 })

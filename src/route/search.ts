@@ -1,6 +1,7 @@
 // Finds a street, a crossing or a named place from what someone types, using only the city pack.
 import type { Vec } from '../geo/coords.ts'
 import { dist } from '../geo/polyline.ts'
+import { onMap } from '../world/area.ts'
 import type { City } from '../world/city.ts'
 import { findPlaces, type Place, plain } from '../world/places.ts'
 import type { Router } from './router.ts'
@@ -22,9 +23,9 @@ export class Search {
   constructor(city: City, router: Router) {
     this.router = router; this.places = city.streets.places
     const g = city.graph
-    const named = new Set(this.places.map((p) => p.name)), [w, s, e, n] = city.info.bounds
+    const named = new Set(this.places.map((p) => p.name))
     for (const a of city.streets.areas) if (a.name && a.kind === 'park' && !named.has(a.name)) {
-      const on = a.ring.filter((p) => p[0] > w && p[0] < e && p[1] > s && p[1] < n), mid: Vec = [on.reduce((t, p) => t + p[0], 0) / on.length, on.reduce((t, p) => t + p[1], 0) / on.length]
+      const on = a.ring.filter((p) => onMap(city.info, p)), mid: Vec = [on.reduce((t, p) => t + p[0], 0) / on.length, on.reduce((t, p) => t + p[1], 0) / on.length]
       const at = on.map((p) => router.snap(p)?.p).filter((p) => p !== undefined).sort((x, y) => dist(x, mid) - dist(y, mid))[0]
       if (at) { named.add(a.name); this.parks.push({ name: a.name, detail: 'Park, partly off this map', p: at, words: words(a.name) }) }
     }

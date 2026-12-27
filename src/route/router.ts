@@ -1,6 +1,7 @@
 // Finds routes on the lane graph and describes them. Deterministic: same city, same points, same answer.
 import type { Vec } from '../geo/coords.ts'
 import { angleDiff, clamp, Grid, Line } from '../geo/polyline.ts'
+import { onMap } from '../world/area.ts'
 import type { City } from '../world/city.ts'
 import { hillPush, RIDER, steadySpeed } from '../world/effort.ts'
 import type { Dir, Edge } from '../world/graph.ts'
@@ -56,7 +57,7 @@ export class Router {
     for (const t of city.streets.tracks) for (let i = 1; i < t.length; i++) this.rails.add([t[i - 1], t[i]], Math.min(t[i - 1][0], t[i][0]), Math.min(t[i - 1][1], t[i][1]), Math.max(t[i - 1][0], t[i][0]), Math.max(t[i - 1][1], t[i][1]))
   }
 
-  private within(p: Vec, inset = EDGE) { const [w, s, e, n] = this.city.info.bounds; return p[0] >= w + inset && p[0] <= e - inset && p[1] >= s + inset && p[1] <= n - inset }
+  private within(p: Vec, inset = EDGE) { return onMap(this.city.info, p, inset) }
   stressOf(e: Edge, dir: Dir): Stress { return (this.stress[keyOf(e.id, dir)] ??= streetStress(this.city.graph, e, dir)) }
   crossingOf(e: Edge, dir: Dir) { const k = keyOf(e.id, dir); let v = this.cross[k]; if (v === undefined) this.cross[k] = v = crossingStress(this.city.graph, e, dir); return v }
   hasTracks(e: Edge) { return this.tracked.has(e.id) }

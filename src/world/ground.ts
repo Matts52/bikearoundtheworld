@@ -1,6 +1,6 @@
 import type { Vec } from '../geo/coords.ts'
 import { clamp, Grid, type Line } from '../geo/polyline.ts'
-import type { PackInfo } from './pack.ts'
+import type { GroundGrid, PackInfo } from './pack.ts'
 
 /** Ground lower than this, metres, is the sea. In San Francisco's pack only the ocean is that low; no source here draws the shore. */
 export const SEA = 0.7
@@ -13,16 +13,20 @@ export const LEVEL = 2.5
 /** Are they on different levels? Unknown heights never are. */
 export const apart = (a?: number, b?: number) => a !== undefined && b !== undefined && Math.abs(a - b) > LEVEL
 
-/** Ground height from a regular grid, smooth enough to ride on, with bridges above it. */
+type Grids = { z: Int16Array; g: GroundGrid }[]
+/** The coarse heights around the map, for what lies beyond the fine ones. */
+type Far = { z: Int16Array; g: PackInfo['far'] }
+
+/** Ground height from regular grids, smooth enough to ride on, with bridges above it. */
 export class Ground {
-  private z: Int16Array
-  private g: PackInfo['ground']
+  private grids: Grids
+  private far: Far | undefined
   private base: number
   /** Bridges by the number of their street. */
   readonly decks = new Map<number, Deck>()
   private over = new Grid<Deck>(40)
-  constructor(z: Int16Array, g: PackInfo['ground'], base = 0, decks: Deck[] = []) {
-    this.z = z; this.g = g; this.base = base
+  constructor(grids: Grids, base = 0, decks: Deck[] = [], far?: Far) {
+    this.grids = grids; this.base = base; this.far = far
     for (const d of decks) { const xs = d.line.pts.map((p) => p[0]), ys = d.line.pts.map((p) => p[1]), r = Math.max(d.left, d.right) + 1; this.decks.set(d.edge, d); this.over.add(d, Math.min(...xs) - r, Math.min(...ys) - r, Math.max(...xs) + r, Math.max(...ys) + r) }
   }
   /** Height of the ground, or, for someone at height `from`, of the bridge they are on. Someone below a bridge stays below it. */
@@ -52,11 +56,26 @@ export class Ground {
       return z
     })
   }
+  /** Where someone at height `z` would stand in the sea: the nearest dry place within a few metres, or null when there is none so near. False on dry land. In a city whose heights are kept above a base, no sea is known. */
+  sea(x: number, y: number, z?: number): Vec | null | false {
+    if (this.base || this.height(x, y, z) >= SEA) return false
+    let p: Vec = [x, y]
+    for (let i = 0; i < 12; i++) {
+      const gx = this.land(p[0] + 1, p[1]) - this.land(p[0] - 1, p[1]), gy = this.land(p[0], p[1] + 1) - this.land(p[0], p[1] - 1), n = Math.hypot(gx, gy)
+      if (n < 1e-6) return null
+      p = [p[0] + (gx / n) * 0.3, p[1] + (gy / n) * 0.3]
+      if (this.land(...p) >= SEA) return p
+    }
+    return null
+  }
   private land(x: number, y: number): number {
-    const { nx, ny, step } = this.g
-    const u = Math.min(nx - 1.001, Math.max(0, (x - this.g.x) / step)), v = Math.min(ny - 1.001, Math.max(0, (y - this.g.y) / step))
-    const i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j, k = j * nx + i, z = this.z
-    return ((z[k] * (1 - fu) + z[k + 1] * fu) * (1 - fv) + (z[k + nx] * (1 - fu) + z[k + nx + 1] * fu) * fv) / 100 + this.base
+    for (const { z, g } of this.grids) {
+      const u = (x - g.x) / g.step, v = (y - g.y) / g.step
+      if (u >= 0 && v >= 0 && u < g.nx - 1 && v < g.ny - 1) return bilinear(z, g.nx, u, v) + this.base
+    }
+    if (this.far) { const { z, g } = this.far; return bilinear(z, g.nx, clamp((x - g.x) / g.stepX, 0, g.nx - 1.001), clamp((y - g.y) / g.stepY, 0, g.ny - 1.001)) + this.base }
+    const { z, g } = this.grids[0]
+    return bilinear(z, g.nx, clamp((x - g.x) / g.step, 0, g.nx - 1.001), clamp((y - g.y) / g.step, 0, g.ny - 1.001)) + this.base
   }
   /** Rise over run along a heading, measured over a wheelbase-and-a-bit so single grid cells are not felt as bumps. */
   grade(x: number, y: number, heading: number, span = 6, from?: number): number {
@@ -96,4 +115,5 @@ export class Ground {
     return { climb: climb + Math.max(0, high - low), steepest, steepestAt, descent, descentAt, z, at, length: s }
   }
 }
+const bilinear = (z: Int16Array, nx: number, u: number, v: number) => { const i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j, k = j * nx + i; return ((z[k] * (1 - fu) + z[k + 1] * fu) * (1 - fv) + (z[k + nx] * (1 - fu) + z[k + nx + 1] * fu) * fv) / 100 }
 const deckAt = (d: Deck, s: number) => { const u = (clamp(s / d.line.length, 0, 1) || 0) * (d.z.length - 1), i = Math.min(d.z.length - 2, Math.floor(u)); return d.z[i] + (d.z[i + 1] - d.z[i]) * (u - i) }
