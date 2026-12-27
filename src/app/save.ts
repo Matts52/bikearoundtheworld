@@ -22,7 +22,7 @@ export const LIGHTS = AIRS.map((a): [Air, string] => [a, SKIES[a].name])
 export const DEFAULTS: Settings = { units: 'mph', bike: 'electric', effort: 'steady', traffic: 'normal', camera: 'behind', fov: 62, calm: false, assist: true, quality: 'auto', light: 'day', volume: 0.6, bigText: false, labels: true, kinds: ['sight', 'park', 'food', 'bike', 'water'], keys: {} }
 export interface SavedRoute { id: string; name: string; mode: 'calm' | 'shortest'; stops: [number, number][]; made: string; /** The place it goes to, by record. */ to?: string }
 export interface Pin { at: [number, number]; kind: 'liked' | 'disliked'; street: string; made: string }
-export interface Ride { id: string; name: string; made: string; metres: number; climb: number; seconds: number; byLevel: [number, number, number, number]; /** Metres where some fact behind the level is missing. */ unknown?: number; path: [number, number][]; notes: string[]; done: boolean }
+export interface Ride { id: string; name: string; made: string; metres: number; climb: number; seconds: number; byLevel: [number, number, number, number]; /** Metres where some fact behind the level is missing. */ unknown?: number; path: [number, number][]; notes: string[]; done: boolean; /** The route it followed. Missing when wandering, and in rides saved before 2026-12-27. */ route?: Pick<SavedRoute, 'mode' | 'stops' | 'to'> }
 export interface Saved { version: 1; settings: Settings; routes: SavedRoute[]; pins: Pin[]; rides: Ride[]; ridden: string[]; /** Places found, by map record; by name in saves from before. */ found: string[]; rodeBefore: boolean; /** Routes thrown away, so another tab does not bring them back. */ gone: string[] }
 
 const KEY = 'bike-game'
@@ -44,8 +44,10 @@ const fresh = (): Saved => ({ version: 1, settings: { ...DEFAULTS, kinds: [...DE
 function tidy(d: Saved): Saved {
   for (const k of ['routes', 'pins', 'rides', 'ridden', 'found', 'gone'] as const) if (!Array.isArray(d[k])) d[k] = []
   const text = (...x: unknown[]) => x.every((v) => typeof v === 'string')
-  d.routes = d.routes.filter((r) => r && text(r.id, r.name, r.made) && Array.isArray(r.stops)); d.pins = d.pins.filter((p) => p && text(p.kind, p.made) && Array.isArray(p.at))
-  d.rides = d.rides.filter((r) => r && text(r.id, r.name, r.made) && Array.isArray(r.path) && Array.isArray(r.notes) && Array.isArray(r.byLevel))
+  const spot = (p: unknown) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite), way = (r: Partial<SavedRoute> | undefined) => !!r && (r.mode === 'calm' || r.mode === 'shortest') && Array.isArray(r.stops) && r.stops.every(spot)
+  d.routes = d.routes.filter((r) => r && text(r.id, r.name, r.made) && way(r)); d.pins = d.pins.filter((p) => p && text(p.kind, p.made) && Array.isArray(p.at))
+  d.rides = d.rides.filter((r) => r && text(r.id, r.name, r.made) && Array.isArray(r.path) && Array.isArray(r.notes) && Array.isArray(r.byLevel) && r.path.every(spot))
+  for (const r of d.rides) if (r.route && !way(r.route)) delete r.route
   return d
 }
 export class Store {

@@ -1,6 +1,6 @@
 # Bike game
 
-Explore a real city by bike and find your own lower-stress routes. First city: San Francisco, starting with the Wiggle. First player: Matt, the user. Free and open source (MIT). **Status: a first playable prototype**, built in `docs/cycles/cycle-1.md`.
+Explore a real city by bike and find your own lower-stress routes. First city: San Francisco, starting with the Wiggle. First player: Matt, the user. Free and open source (MIT). **Status: a first playable prototype**, built in `docs/cycles/cycle-1.md`; menus rebuilt in `docs/cycles/cycle-2-menus.md`.
 
 ## Commands
 - `npm run check`: types, layers, harness and tests, about half a minute. Run after every change.
@@ -8,6 +8,7 @@ Explore a real city by bike and find your own lower-stress routes. First city: S
 - `npm run dev`: play at http://localhost:5173. `npm run build` makes the version to publish.
 - `npm run play:shots -- --tour`: pictures of every screen and hard place. The `run-game` skill has the rest.
 - `npm run perf`: time per frame without the screen's limit, on four fixed scenes of the built game. See the `perf-check` skill.
+- `npm run play:menus`: uses every menu by keys and by a simulated gamepad, and checks six window sizes, in under a minute. Run after a menu or HUD change.
 - `npm run check:places`: 20 random places beside the city's own records, live, for you to judge.
 - `npm run data:audit`: counts what public data holds for the pilot area, live. Add `-- --write` to save it.
 
