@@ -47,3 +47,20 @@ Checked by the builder, not by an independent critic: [critique 2](../critiques/
 | Buildings | OpenStreetMap, NRCan lidar | partial: 63% within 2 m of mapped heights; Nutrien Tower missing |
 | Shops and landmarks | OpenStreetMap | partial: searchable, with date; names on shop fronts; no sample checked, no landmark modelled |
 | Trees | NRCan lidar, 2021 | partial: inferred from the height of crowns |
+
+## Baku
+
+**Not built.** Planned in [the Baku lifecycle](../cycles/baku-lifecycle.md); sources from [research 7](../research/07-baku-data.md), counted for one central box on 2026-12-27. No licence has been read and no street has been looked at in a photo. There is no official record for any row, so a check here rests on dated photos and on a second height source.
+
+| Feature | Planned source | Status |
+|---|---|---|
+| Ground and grade | Copernicus 30 m radar, fitted to the streets; SRTM and AW3D30 only to set an error band | none: a block's grade would be an estimate with a band. As published, two sources agree within 1 point at one place in ten along the streets |
+| Travel lanes and directions | OpenStreetMap | none: a lane count on 31% of street length; 82% one-way |
+| Bikeways | OpenStreetMap | none: 10.0 km on streets and 14.3 km apart; no width or barrier; 3.0 km are two-way on a one-way street |
+| Speed limits | OpenStreetMap; the law's default where nothing is posted | none: unknown on 54% of street length |
+| Traffic signals, stop and give-way signs | OpenStreetMap | none: nothing mapped at 77% of junctions |
+| Buildings | OpenStreetMap | none: 52% have neither a height nor a number of floors |
+| Trees | OpenStreetMap, or an open canopy height map | none: 353 trees mapped one by one; the canopy map sees a tree at 49% of them |
+| Sea and shore | OpenStreetMap coastline; the level from one dated source | none: the Caspian lies near -28 m |
+| Streets for walking, steps, underpasses | OpenStreetMap | none: 7.7 km of pedestrian streets say nothing about bicycles |
+| Shops and landmarks | OpenStreetMap; landmarks by eye from dated photos | none |

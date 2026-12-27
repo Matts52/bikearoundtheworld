@@ -41,6 +41,7 @@ Ordered. The `game-director` agent moves items into a cycle.
 37. Downtown, the next step of the larger map ([FRQ-2](frq/frq-2-richer-san-francisco.md)). Matt's verdict on the routes comes first
 38. Larger map leftovers, from its [critique](critiques/cycle-2-larger-map.md): the auditor's look at Harrison and Harriet; bridges that dip during the ride; frames of 25 to 45 ms while tiles open just after a start; script memory of 390 to 590 MB on a fast ride; critics on the merged build; lanes unknown on Judah and 9th Street; starts and doors beside one-way bikeways; 166 bikeway and 83 stop sign records not placed; the list of places the records do not settle; frame times on a quiet machine; a few lamps swallowed by walls at tile edges
 39. Touching at walking pace when squeezing past a queue, by the test pilot
+40. Baku ([FRQ-10](frq/frq-10-baku.md)): planned as five stages in [the Baku lifecycle](cycles/baku-lifecycle.md), nothing built. Put last by its author, not ordered by the director. First: stage 0 (ten streets on fitted ground for Matt to ride, the licences, the law, whether it can be checked) beside stage A (six latent bugs, [BUG-2 to BUG-7](bugs/README.md), and a source for each fact). The [chores](chores/README.md) carry the rest
 
 ## Answered by the user, 2026-12-26
 
