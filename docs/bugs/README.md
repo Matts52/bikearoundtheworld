@@ -11,8 +11,19 @@ Something the game does wrong today. A bug says what happens, what should happen
 | [BUG-5](bug-5-street-signs-wrong-capitals.md) | Street signs write Azerbaijani names with the wrong capital I | Reading the code, then run | Medium | open, latent |
 | [BUG-6](bug-6-tunnel-streets-on-the-surface.md) | A street in a tunnel is drawn on the surface | Reading the code | Low | open, latent |
 | [BUG-7](bug-7-two-way-bikeway-one-direction.md) | A two-way bikeway on a one-way street serves one direction only | Reading the code | Blocks Baku | open, latent |
+| [BUG-8](bug-8-found-note-style.md) | The "Found" note wears the search list's style | Playtest | Low | open |
+| [BUG-9](bug-9-turn-around-told-as-left.md) | After a missed turn, the new line needs a turn-around and says "Turn left" | Playtest | High | open |
+| [BUG-10](bug-10-start-shows-nothing.md) | The start shows empty cards, then nothing | Playtest | Medium | open |
+| [BUG-11](bug-11-held-against-parked-car.md) | Held against a parked car, the bike crawls and nothing says why | Playtest | Low to medium | open |
+| [BUG-12](bug-12-one-way-lanes.md) | Wide one-way streets are scored as if half as wide | Playtest, then reading the code | High: route advice. Waits for the safety expert's ruling | open |
+| [BUG-13](bug-13-search-misses-known-names.md) | The place search misses names the game itself uses | Playtest | Low to medium | open |
+| [BUG-14](bug-14-panels-over-the-ride.md) | The ride's cards show behind and beside open panels | Playtest | Low | open |
+| [BUG-15](bug-15-small-truths.md) | Small things that say or show the wrong thing | Playtest; two parts seen once | Low each | open |
+| [BUG-16](bug-16-touch-screens.md) | On a touch screen the ride starts and cannot be ridden | Reading the code; not seen on a device | Low for now | open |
 
 **Latent** means the fault is in the code and cannot be met in San Francisco or Saskatoon as they are built today. Each of these would show in Baku. BUG-2 to BUG-7 belong to [the Baku lifecycle](../cycles/baku-lifecycle.md), stage A.
+
+BUG-8 to BUG-16 come from the [design and feel critique](../critiques/cycle-3-design-and-feel.md) of 2026-12-27, commit `de14df6`. They can be met in San Francisco today. A program played, not a person.
 
 ## Life of a bug
 
