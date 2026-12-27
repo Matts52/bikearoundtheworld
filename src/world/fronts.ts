@@ -74,3 +74,18 @@ export function shopSigns(city: City): { signs: Sign[]; walls: Set<string>; left
   }
   return { signs, walls: new Set(on.keys()), left }
 }
+export interface Wall { a: Vec; b: Vec; top: number }
+/** The Wiggle Bike Mural on the map. */
+const MURAL = 'n4013664175'
+/** The longest wall that faces the mural's point from close by. Which wall it is on is INFERRED. */
+export function muralWall(city: City): Wall | null {
+  const place = city.streets.places.find((p) => p.id === MURAL)
+  if (!place) return null
+  let best: Wall | null = null, long = 15
+  for (const b of city.data.buildings) {
+    if (Math.hypot(b.ring[0][0] - place.p[0], b.ring[0][1] - place.p[1]) > 160) continue
+    const ring = outline(b.ring), { top } = roofOf(city.ground, ring, b.h)
+    ring.forEach((a, i) => { const c = ring[(i + 1) % ring.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]), t = clamp(((place.p[0] - a[0]) * (c[0] - a[0]) + (place.p[1] - a[1]) * (c[1] - a[1])) / (L * L), 0, 1), dx = place.p[0] - a[0] - (c[0] - a[0]) * t, dy = place.p[1] - a[1] - (c[1] - a[1]) * t; if (L > long && Math.hypot(dx, dy) < 25 && dx * (c[1] - a[1]) - dy * (c[0] - a[0]) > 0) { long = L; best = { a, b: c, top } } })
+  }
+  return best
+}

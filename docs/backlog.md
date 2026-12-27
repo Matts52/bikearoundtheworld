@@ -16,7 +16,7 @@ Ordered. The `game-director` agent moves items into a cycle.
 12. Ground where the survey sees walls (Palm Lane), and 2 m steps over 30% on 17th Street
 13. Oak Street's protected lane, planned for 2026-27: watch for new records
 14. GPX files that wander: up to 2 in 100 round trips take a longer way, and not all of them say so
-15. Playtest leftovers: trees and poles that hide the rider, larger small print, painted murals on blank walls, a livelier first two minutes, dead ends that say so
+15. Playtest leftovers: larger small print, a livelier first two minutes, dead ends that say so
 16. A few reversals on divided streets are still told as a plain left, without the warning
 17. Traffic leftovers: a blocking car that fades after 45 seconds instead of driving round; a car and the rider ending a standoff at the same moment and touching; tests for standoffs and for passing the electric bike; vehicles overlapping (Castro worst), cars stopping across bike lanes when they turn, queues over a minute at Market and Church, Duboce and Church, and Castro. `npm run traffic:report` counts these
 18. Fidelity leftovers: Saturn at Temple, an all-way stop by its signs but not in the stop records; Church's transit lane from 16th to Market; the Market path held twice; two halves of Market overlapping near -122.4335, 37.7638
@@ -24,7 +24,8 @@ Ordered. The `game-director` agent moves items into a cycle.
 20. Electron app and smart trainers (HW-1)
 21. A second city (CITY-3)
 22. Places leftovers: 42 at the map edge with no street a rider can reach and leave, some of them on Castro at 18th; about 100 shops with no street wall near enough for a sign; shops the map still lists after they closed; an independent look at the landmarks
-23. Movers leftovers: Matt's verdict on the new rider and cars in motion; choosing your own rider; dark vans that are hard to make out; a plain face; posing cyclists without making objects every frame; frame times at heavy traffic and in a visible window
+23. Graphics leftovers: the player's view of the new pictures; frame times on a base laptop; an independent look at fog and dusk
+24. Movers leftovers: Matt's verdict on the new rider and cars in motion; choosing your own rider; dark vans that are hard to make out; a plain face; posing cyclists without making objects every frame; frame times at heavy traffic and in a visible window
 
 ## Answered by the user, 2026-12-26
 

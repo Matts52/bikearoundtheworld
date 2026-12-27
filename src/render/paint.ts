@@ -1,17 +1,20 @@
 // Paints the ground from the lane graph: asphalt, sidewalks, bikeways, markings, tracks, parks.
 // Drawn in metres onto a canvas, so nothing here can disagree with the lanes that traffic and scoring use.
 import type { Vec } from '../geo/coords.ts'
+import { hash, rng } from '../geo/random.ts'
 import type { City } from '../world/city.ts'
 import type { Dir, Edge } from '../world/graph.ts'
 
 type Ctx = CanvasRenderingContext2D
 export const COLOUR = {
-  yard: '#98a07c', park: '#7ea65a', wood: '#6f9150', pitch: '#8cb562', playground: '#c9b48a', walk: '#cfc7b6', sidewalk: '#bdb8ad', joint: '#aaa59a',
-  asphalt: '#5b5d62', alley: '#66686b', parking: '#64666a', path: '#6d6f70', bike: '#4a7c62', separated: '#3a8a5f', white: '#eceae2', yellow: '#e0b03a', bus: '#54565c', rail: '#8d9196', railbed: '#51535a',
+  yard: '#8f9a70', park: '#779f55', wood: '#66874b', pitch: '#86b05c', playground: '#c9b48a', walk: '#cfc7b6', sidewalk: '#bdb8ad', joint: '#aaa59a',
+  asphalt: '#5b5d62', alley: '#66686b', parking: 'rgba(150,152,158,.13)', path: '#6d6f70', bike: '#4a7c62', separated: '#3a8a5f', white: '#eceae2', yellow: '#e0b03a', bus: 'rgba(30,32,42,.16)', rail: '#8d9196', railbed: '#51535a',
 }
 export class Painter {
   private city: City
-  private grain: CanvasPattern | null = null
+  private textures: Record<'grass' | 'asphalt' | 'concrete', CanvasPattern> | null = null
+  private buildings: { ring: Vec[]; box: [number, number, number, number] }[]
+  private trees: Vec[]
   private parks: { ring: Vec[]; kind: string; box: [number, number, number, number] }[]
   private walks: { pts: Vec[]; box: [number, number, number, number] }[]
   private tracks: { pts: Vec[]; box: [number, number, number, number] }[]
@@ -20,26 +23,36 @@ export class Painter {
     const box = (pts: Vec[]): [number, number, number, number] => [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))]
     this.parks = city.streets.areas.map((a) => ({ ring: a.ring, kind: a.kind, box: box(a.ring) }))
     this.walks = city.streets.walks.map((pts) => ({ pts, box: box(pts) }))
+    this.buildings = city.data.buildings.map((b) => ({ ring: b.ring, box: box(b.ring) })); this.trees = city.data.trees.map((t): Vec => [t[0], t[1]])
     this.tracks = city.streets.tracks.map((pts) => ({ pts, box: box(pts) }))
   }
   /** Paints a square of ground with its south-west corner at x0, y0. */
   paint(ctx: Ctx, x0: number, y0: number, size: number, px: number) {
     const k = px / size, x1 = x0 + size, y1 = y0 + size, fine = k > 6
+    const wear = (this.textures ??= textures(ctx))
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.fillStyle = COLOUR.yard; ctx.fillRect(0, 0, px, px)
     ctx.setTransform(k, 0, 0, -k, -x0 * k, y1 * k)
     ctx.lineJoin = 'round'
     const hits = (b: [number, number, number, number], pad = 4) => b[0] < x1 + pad && b[2] > x0 - pad && b[1] < y1 + pad && b[3] > y0 - pad
     for (const a of this.parks) if (hits(a.box)) { ctx.fillStyle = COLOUR[a.kind as 'park']; this.fill(ctx, a.ring) }
+    // Patterns are fixed to the ground, not to the tile, so neighbouring tiles agree.
+    ctx.fillStyle = wear.grass; ctx.fillRect(x0, y0, size, size)
     ctx.lineCap = 'round'
     for (const w of this.walks) if (hits(w.box)) this.stroke(ctx, w.pts, 2.2, COLOUR.walk)
     const edges = [...this.city.graph.near(x0 - 12, y0 - 12, x1 + 12, y1 + 12)].filter((e) => e.src.kind !== 'freeway').sort((a, b) => a.id - b.id)
     const streets = edges.filter((e) => e.src.kind !== 'path'), paths = edges.filter((e) => e.src.kind === 'path')
     for (const e of streets) if (e.section.sidewalkL > 0) this.stroke(ctx, e.src.pts, 2 * (e.section.left + Math.max(e.section.sidewalkL, e.section.sidewalkR)), COLOUR.sidewalk)
     for (const e of paths) this.stroke(ctx, e.src.pts, 2 * e.section.left + 0.5, COLOUR.walk)
+    for (const e of streets) if (e.section.sidewalkL > 0) this.stroke(ctx, e.src.pts, 2 * (e.section.left + Math.max(e.section.sidewalkL, e.section.sidewalkR)), wear.concrete)
+    if (fine) for (const e of streets) this.slabs(ctx, e)
+    if (k > 1.2) this.shade(ctx, hits)
+    if (fine) for (const t of this.trees) if (t[0] > x0 - 1 && t[0] < x1 + 1 && t[1] > y0 - 1 && t[1] < y1 + 1) { ctx.fillStyle = '#6f6250'; ctx.fillRect(t[0] - 0.55, t[1] - 0.55, 1.1, 1.1); ctx.strokeStyle = '#8d877b'; ctx.lineWidth = 0.08; ctx.strokeRect(t[0] - 0.55, t[1] - 0.55, 1.1, 1.1) }
     for (const e of paths) this.stroke(ctx, e.src.pts, 2 * e.section.left, COLOUR.path)
     for (const e of streets) if (e.src.cls === 'service') this.stroke(ctx, e.src.pts, 2 * e.section.left, COLOUR.alley)
     for (const e of streets) if (e.src.cls !== 'service') this.stroke(ctx, e.src.pts, 2 * e.section.left, COLOUR.asphalt)
+    for (const e of edges) this.stroke(ctx, e.src.pts, 2 * e.section.left, wear.asphalt)
+    if (fine) for (const e of streets) this.worn(ctx, e)
     ctx.lineCap = 'butt'
     for (const t of this.tracks) if (hits(t.box)) {
       this.stroke(ctx, t.pts, 2.3, COLOUR.railbed)
@@ -47,10 +60,30 @@ export class Painter {
     }
     if (k > 1.2) for (const e of streets) this.lanes(ctx, e, fine, k)
     if (fine) for (const e of paths) if (!e.src.oneway && !e.inner && e.line.length > 30) this.dash(ctx, e, 0, 0.1, 1, 2.5, COLOUR.yellow)
-    if (fine) { // A little grain so close asphalt is not a flat sheet.
-      this.grain ??= grain(ctx)
-      if (this.grain) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 0.5; ctx.fillStyle = this.grain; ctx.fillRect(0, 0, px, px); ctx.globalAlpha = 1 }
+  }
+  /** Darker ground where walls meet it, so buildings stand on the street and do not float. */
+  private shade(ctx: Ctx, hits: (b: [number, number, number, number]) => boolean) {
+    ctx.lineJoin = 'round'
+    for (const b of this.buildings) if (hits(b.box)) for (const w of [3.4, 2, 0.9]) { ctx.strokeStyle = 'rgba(38,34,40,.09)'; ctx.lineWidth = w; ctx.beginPath(); for (const p of b.ring) ctx.lineTo(p[0], p[1]); ctx.closePath(); ctx.stroke() }
+  }
+  /** Joints between the slabs of the sidewalk. */
+  private slabs(ctx: Ctx, e: Edge) {
+    if (e.inner || e.src.cls === 'service') return
+    ctx.strokeStyle = 'rgba(70,64,56,.24)'; ctx.lineWidth = 0.035; ctx.beginPath()
+    for (const [from, to] of [[e.section.left, e.section.left + e.section.sidewalkL], [-e.section.right, -e.section.right - e.section.sidewalkR]]) for (let d = e.trimA; d < e.line.length - e.trimB; d += 1.5) { const a = e.line.place(d, from).p, b = e.line.place(d, to).p; ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]) }
+    ctx.stroke()
+  }
+  /** Patches, cracks, covers and oil: INVENTED, faint, and never the colour of a marking. */
+  private worn(ctx: Ctx, e: Edge) {
+    const s0 = e.trimA + 2, s1 = e.line.length - e.trimB - 2, chance = rng(hash(`worn${e.src.way}:${e.id}`)), half = e.section.left
+    if (e.inner || s1 - s0 < 8) return
+    for (let s = s0 + chance() * 12; s < s1 - 5; s += 9 + chance() * 22) {
+      const at = (chance() * 1.7 - 0.85) * half, what = chance()
+      if (what < 0.36) { const long = 1.5 + chance() * 5, w = 0.4 + chance() * 0.7; this.band(ctx, e, Math.max(-half, at - w), Math.min(half, at + w), s, Math.min(s1, s + long), chance() < 0.6 ? 'rgba(25,26,32,.17)' : 'rgba(200,200,205,.07)') }
+      else if (what < 0.56) { const p = e.line.place(s, at * 0.6).p; ctx.fillStyle = '#47474a'; ctx.beginPath(); ctx.arc(p[0], p[1], 0.36, 0, 7); ctx.fill(); ctx.strokeStyle = '#77777a'; ctx.lineWidth = 0.05; ctx.stroke(); ctx.lineWidth = 0.025; ctx.beginPath(); for (const o of [-0.18, 0, 0.18]) { ctx.moveTo(p[0] - 0.24, p[1] + o); ctx.lineTo(p[0] + 0.24, p[1] + o) } ctx.stroke() }
+      else { ctx.strokeStyle = 'rgba(28,28,32,.34)'; ctx.lineWidth = 0.045; ctx.beginPath(); let off = at; for (let d = s; d < Math.min(s1, s + 3 + chance() * 9); d += 0.7) { off = Math.max(-half, Math.min(half, off + (chance() - 0.5) * 0.35)); const p = e.line.place(d, off).p; ctx.lineTo(p[0], p[1]) } ctx.stroke() }
     }
+    for (const strip of e.section.strips) if (strip.kind === 'park') for (let s = s0 + chance() * 6; s < s1; s += 5.5 + chance() * 5) { const p = e.line.place(s, (strip.from + strip.to) / 2).p, r = 0.3 + chance() * 0.45; for (const q of [1, 0.6]) { ctx.fillStyle = 'rgba(22,20,22,.13)'; ctx.beginPath(); ctx.arc(p[0], p[1], r * q, 0, 7); ctx.fill() } }
   }
   private lanes(ctx: Ctx, e: Edge, fine: boolean, k: number) {
     const { section: sec, trimA, trimB, line } = e, a = trimA + 0.3, b = line.length - trimB - 0.3
@@ -111,7 +144,7 @@ export class Painter {
     }
   }
   private fill(ctx: Ctx, ring: Vec[]) { ctx.beginPath(); for (const p of ring) ctx.lineTo(p[0], p[1]); ctx.closePath(); ctx.fill() }
-  private stroke(ctx: Ctx, pts: Vec[], width: number, colour: string) { ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.beginPath(); for (const p of pts) ctx.lineTo(p[0], p[1]); ctx.stroke() }
+  private stroke(ctx: Ctx, pts: Vec[], width: number, colour: string | CanvasPattern) { ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.beginPath(); for (const p of pts) ctx.lineTo(p[0], p[1]); ctx.stroke() }
   /** Fills between two offsets from the centre line. */
   private band(ctx: Ctx, e: Edge, from: number, to: number, s0: number, s1: number, colour: string) {
     if (s0 > s1) [s0, s1] = [s1, s0]
@@ -145,10 +178,24 @@ export class Painter {
 function shift(pts: Vec[], side: number): Vec[] {
   return pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [p[0] - ((b[1] - a[1]) / L) * side, p[1] + ((b[0] - a[0]) / L) * side] })
 }
-function grain(ctx: Ctx): CanvasPattern | null {
-  const c = document.createElement('canvas'); c.width = c.height = 256
-  const g = c.getContext('2d')!, image = g.createImageData(256, 256)
-  for (let i = 0; i < image.data.length; i += 4) { const v = Math.random() < 0.5 ? 0 : 255; image.data[i] = image.data[i + 1] = image.data[i + 2] = v; image.data[i + 3] = Math.random() * 26 }
-  g.putImageData(image, 0, 0)
-  return ctx.createPattern(c, 'repeat')
+/** Three repeating pictures of clear and dark specks, laid over flat colour. */
+function textures(ctx: Ctx): Record<'grass' | 'asphalt' | 'concrete', CanvasPattern> {
+  const chance = rng(9), make = (metres: number, draw: (g: Ctx, n: number) => void) => {
+    const c = document.createElement('canvas'), n = 512; c.width = c.height = n
+    draw(c.getContext('2d')!, n)
+    const p = ctx.createPattern(c, 'repeat')!; p.setTransform(new DOMMatrix().scale(metres / n)); return p
+  }
+  /** A mark drawn again on the other side wherever it crosses the edge, so the picture repeats without a seam. */
+  const wrap = (n: number, x: number, y: number, r: number, f: (x: number, y: number) => void) => { for (const i of [-n, 0, n]) for (const j of [-n, 0, n]) if (x + i > -r && x + i < n + r && y + j > -r && y + j < n + r) f(x + i, y + j) }
+  const blots = (g: Ctx, n: number, count: number, r: number, colours: string[]) => { for (let k = 0; k < count; k++) { const s = r * (0.5 + chance()), c = colours[Math.floor(chance() * colours.length)]; wrap(n, chance() * n, chance() * n, s, (x, y) => { const f = g.createRadialGradient(x, y, 0, x, y, s); f.addColorStop(0, c); f.addColorStop(1, c.replace(/[\d.]+\)$/, '0)')); g.fillStyle = f; g.fillRect(x - s, y - s, s * 2, s * 2) }) } }
+  const specks = (g: Ctx, n: number, count: number, size: number, colours: string[]) => { for (let k = 0; k < count; k++) { g.fillStyle = colours[Math.floor(chance() * colours.length)]; g.fillRect(chance() * n, chance() * n, size * (0.5 + chance()), size * (0.5 + chance())) } }
+  return {
+    grass: make(12, (g, n) => {
+      blots(g, n, 60, 60, ['rgba(48,72,28,.16)', 'rgba(214,206,120,.13)', 'rgba(110,140,60,.16)'])
+      for (let k = 0; k < 5200; k++) { const x = chance() * n, y = chance() * n; g.strokeStyle = ['rgba(44,70,26,.3)', 'rgba(196,208,120,.24)', 'rgba(84,118,46,.3)'][k % 3]; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (chance() - 0.5) * 5, y - 3 - chance() * 5); g.stroke() }
+      specks(g, n, 60, 2.4, ['rgba(255,250,225,.75)', 'rgba(250,214,90,.7)'])
+    }),
+    asphalt: make(9, (g, n) => { blots(g, n, 46, 80, ['rgba(20,20,26,.1)', 'rgba(225,222,215,.055)']); specks(g, n, 15000, 1.6, ['rgba(255,255,255,.075)', 'rgba(0,0,0,.13)', 'rgba(210,200,180,.08)']) }),
+    concrete: make(7, (g, n) => { blots(g, n, 40, 70, ['rgba(80,72,60,.09)', 'rgba(255,252,240,.12)']); specks(g, n, 9000, 1.5, ['rgba(255,255,255,.1)', 'rgba(60,52,44,.1)']); specks(g, n, 40, 4, ['rgba(50,46,44,.22)']) }),
+  }
 }
