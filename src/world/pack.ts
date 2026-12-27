@@ -19,6 +19,8 @@ export interface PackInfo {
   hash: string
   /** Ground heights are above this many metres instead of sea level. */
   base?: number
+  /** How high the sea stands, metres above the zero of the ground, with where that was read and when it was measured. Left out where nobody can say. */
+  sea?: { level: number; source: string; date: string }
   sources: Record<string, { name: string; licence: string; taken: string; url: string }>
   report: Record<string, number | string | Record<string, number | Record<string, number>>>
 }
@@ -39,6 +41,8 @@ export interface PackEdge {
   bikeOk: boolean
   /** Which side of a one-way street carries the bikeway: from the map tag. */
   bikeLeft: boolean
+  /** A one-way street whose bikeways for both directions lie side by side, on the side `bikeLeft` says. Absent: one on each side. */
+  bikeTogether?: true
   parkL: boolean | null; parkR: boolean | null
   /** Free space each side from the centre line to the nearest building, metres, at most 30. */
   roomL: number; roomR: number
@@ -58,11 +62,24 @@ export type ParkTree = [x: number, y: number, height: number, radius: number, ki
 export interface ParkThing { kind: Thing; p: Vec; h?: number }
 /** Fences, walls, hedges and cliffs in and around parks. Heights are the map's or, more often, assumed. */
 export interface Barrier { kind: 'fence' | 'wall' | 'hedge' | 'cliff'; pts: Vec[]; high: number }
+/** A way on foot, drawn and never ridden. */
+export interface Walk {
+  pts: Vec[]; kind: 'paved' | 'dirt' | 'steps' | 'asphalt' | 'road' | 'unknown'
+  name?: string
+  /** Why no bike goes here: the map says no, or the map does not say. Absent in packs that do not keep the reason. */
+  bikes?: 'no' | 'unsaid'
+}
+/** Other names of a street, only as the map has them: the English one, and old or Russian ones to search by, parted by semicolons. */
+export interface StreetName { en?: string; alt?: string }
 export interface PackStreets {
   nodes: Vec[]; edges: PackEdge[]
+  /** By the `name` of the street. A street without an entry has one name. */
+  names?: Record<string, StreetName>
+  /** The sea, from the map's coastline: closed rings that reach past the far land. A ring inside a ring is an island. Absent where no source draws the shore. */
+  sea?: Vec[][]
   tracks: Vec[][]
   areas: Area[]
-  walks: { pts: Vec[]; kind: 'paved' | 'dirt' | 'steps' | 'asphalt' | 'road' | 'unknown' }[]
+  walks: Walk[]
   places: Place[]
 }
 export interface PackBike { type: Bikeway; parkingBarrier: boolean; barrier: string; year: number; disputed: boolean; date: string }
@@ -82,6 +99,8 @@ export interface PackCity {
   buttons?: { node: number; edge: number }[]
   /** Height of the roadway on bridges, metres above sea level: evenly spaced along the edge, from its first point to its last. The ground stays what lies under them. */
   decks?: Record<number, number[]>
+  /** Where hills are estimated: how far the true grade of a street piece may lie from the ground's, either way, as rise over run. A piece that is not listed has no grade anybody knows. Absent where the ground was surveyed. */
+  grades?: Record<number, number>
   /** Turns that signs forbid, at some hour at least. */
   bans: { node: number; from: number; to: number; bikes: boolean }[]
   crosswalks: Vec[]
@@ -95,10 +114,12 @@ export interface PackCity {
   trunks?: Record<string, number>
   dates: { parkTrees: string; bikeways: string; speeds: string; stops: string; signals: string; buildings: string }
 }
+/** How a building's height is known: a height on the map, its floors times an assumed storey, taken from its neighbours or the like, or not at all. */
+export type HeightHow = 'mapped' | 'floors' | 'inferred' | 'unknown'
 /** One square of the city: what stands on it. A building belongs to the square its first corner is in. */
 export interface PackTile {
-  /** Outline, courtyards, and roof height above ground (m). `id` is the same whatever else is loaded. */
-  buildings: { id: number; ring: Vec[]; holes?: Vec[][]; h: number }[]
+  /** Outline, courtyards, and roof height above ground (m). `id` is the same whatever else is loaded. Without `how`, all heights come from the source the city's settings name. */
+  buildings: { id: number; ring: Vec[]; holes?: Vec[][]; h: number; how?: HeightHow }[]
   /** Trees, those in parks too in a city without `parkTrees`: x, y, trunk diameter as recorded (inches, 0 unknown), or with `treeHeights` the measured height in metres; then the species by its number in `species`, and metres to the nearest wall when it is close */
   trees: [x: number, y: number, size: number, species: number, wall?: number][]
   /** What stands in the parks. A barrier belongs to the square its middle is in. */

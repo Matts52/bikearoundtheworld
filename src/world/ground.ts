@@ -2,8 +2,12 @@ import type { Vec } from '../geo/coords.ts'
 import { clamp, Grid, type Line } from '../geo/polyline.ts'
 import type { PackInfo } from './pack.ts'
 
-/** Ground lower than this, metres, is the sea. In San Francisco's pack only the ocean is that low; no source here draws the shore. */
+/** San Francisco's rule for the sea, metres: only the ocean is that low there, and no source draws its shore. Everyone else asks `isSea`. */
 export const SEA = 0.7
+/** Where the sea is: inside the rings of a mapped shore (a ring inside a ring is an island), or, where no source draws one, all ground lower than `below`, metres. */
+export type Sea = { rings: Vec[][]; level?: number } | { below: number }
+/** Height of the strips that a mapped shore is sorted into, metres, so that asking about a point looks at a few pieces of it. */
+const STRIP = 50
 /** A bridge: the line of its street, how far it reaches to each side of that line, and its height along it. */
 export interface Deck { edge: number; line: Line; left: number; right: number; z: number[]; /** Nobody in the game goes there: a freeway. */ closed: boolean }
 /** How far above your wheels a surface can be and still be the one you are on, metres. More, and someone passing beside the low end of a bridge hops onto it. */
@@ -21,8 +25,15 @@ export class Ground {
   /** Bridges by the number of their street. */
   readonly decks = new Map<number, Deck>()
   private over = new Grid<Deck>(40)
-  constructor(z: Int16Array, g: PackInfo['ground'], base = 0, decks: Deck[] = []) {
-    this.z = z; this.g = g; this.base = base
+  /** Undefined in a city with no sea in sight. */
+  readonly sea?: Sea
+  private shore = new Map<number, [Vec, Vec][]>()
+  constructor(z: Int16Array, g: PackInfo['ground'], base = 0, decks: Deck[] = [], sea?: Sea) {
+    this.z = z; this.g = g; this.base = base; this.sea = sea
+    if (sea && 'rings' in sea) for (const ring of sea.rings) ring.forEach((a, i) => {
+      const b = ring[(i + 1) % ring.length]
+      for (let k = Math.floor(Math.min(a[1], b[1]) / STRIP); k <= Math.floor(Math.max(a[1], b[1]) / STRIP); k++) { const l = this.shore.get(k); if (l) l.push([a, b]); else this.shore.set(k, [[a, b]]) }
+    })
     for (const d of decks) { const xs = d.line.pts.map((p) => p[0]), ys = d.line.pts.map((p) => p[1]), r = Math.max(d.left, d.right) + 1; this.decks.set(d.edge, d); this.over.add(d, Math.min(...xs) - r, Math.min(...ys) - r, Math.max(...xs) + r, Math.max(...ys) + r) }
   }
   /** Height of the ground, or, for someone at height `from`, of the bridge they are on. Someone below a bridge stays below it. */
@@ -38,6 +49,14 @@ export class Ground {
       if (z <= from + STEP && z > best) best = z
     }
     return best
+  }
+  /** Is this the sea? The one answer for the map, the ground and the far land. `z` is the height there, for land beyond the grid. */
+  isSea(x: number, y: number, z = this.land(x, y)): boolean {
+    if (!this.sea) return false
+    if ('below' in this.sea) return z < this.sea.below
+    let wet = false
+    for (const [a, b] of this.shore.get(Math.floor(y / STRIP)) ?? []) if (a[1] > y !== b[1] > y && x < a[0] + ((y - a[1]) * (b[0] - a[0])) / (b[1] - a[1])) wet = !wet
+    return wet
   }
   /** Height of a street or path at a place on it: its bridge, or the ground. */
   on(edge: number, p: Vec): number { const d = this.decks.get(edge); return d ? deckAt(d, d.line.nearest(p).s) : this.land(p[0], p[1]) }

@@ -9,7 +9,8 @@ export interface City { settings: CitySettings; info: PackInfo; streets: PackStr
 export function openCity(info: PackInfo, streets: PackStreets, data: PackCity, ground: ArrayBuffer, far: ArrayBuffer): City {
   if (info.version !== PACK_VERSION) throw new Error(`This city pack is version ${info.version}; the game needs ${PACK_VERSION}. Rebuild it.`)
   const settings = cityOf(info.id), graph = new LaneGraph(streets, data, settings)
-  return { settings, info, streets, data, ground: new Ground(unpackHeights(new Int16Array(ground), info.ground.nx), info.ground, info.base, decksOf(graph, data.decks ?? {})), far: new Int16Array(far), graph }
+  const sea = streets.sea ? { rings: streets.sea, level: info.sea?.level } : settings.sea
+  return { settings, info, streets, data, ground: new Ground(unpackHeights(new Int16Array(ground), info.ground.nx), info.ground, info.base, decksOf(graph, data.decks ?? {}), sea), far: new Int16Array(far), graph }
 }
 /** How wide each bridge is. Widths are INFERRED like those of streets; bridges side by side share the space between them, so no gap opens over the water. */
 function decksOf(graph: LaneGraph, heights: Record<number, number[]>): Deck[] {

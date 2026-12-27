@@ -19,9 +19,9 @@ export interface Edge {
 }
 export type Control = 'signal' | 'stop' | 'yield' | 'none'
 /** `button`: a signal stands there that only turns red when someone presses a button. The game does not run it. */
-/** `unsure`: no record says whether there is a sign. It is driven like 'none' and never shown as one. */
+/** `unsure`: nobody knows whether there is a sign, because the pack lists this end or because the city's settings say so of every end without one. It is driven like 'none' and never shown as one. */
 export interface Approach { edge: number; dir: Dir; heading: number; control: Control; unsure: boolean; button: boolean; group: number; junction: number }
-export type Rules = Pick<CitySettings, 'units' | 'speed'> & Partial<Pick<CitySettings, 'bikeways'>>
+export type Rules = Pick<CitySettings, 'units' | 'speed'> & Partial<Pick<CitySettings, 'bikeways' | 'facts'>>
 export interface Junction { id: number; nodes: number[]; p: Vec; radius: number; signal: boolean; groups: number; approaches: Approach[]; marked: boolean }
 export interface OnStreet { edge: Edge; s: number; side: number; d: number; heading: number }
 
@@ -154,7 +154,7 @@ export class LaneGraph {
       if (ends.length < 2) continue
       const id = this.junctions.length
       const p: Vec = [nodes.reduce((s, n) => s + this.nodes[n][0], 0) / nodes.length, nodes.reduce((s, n) => s + this.nodes[n][1], 0) / nodes.length]
-      const signal = roots.has(r) && ends.length >= 3
+      const signal = roots.has(r) && ends.length >= 3, silent = this.rules.facts?.signs.silence === 'unknown' && ends.length >= 3
       const axes: number[] = []
       const approaches = ends.map(({ e, n }): Approach => {
         const heading = this.leaving(e, n) + Math.PI, dir: Dir = e.b === n ? 1 : -1
@@ -165,7 +165,7 @@ export class LaneGraph {
           if (group < 0) { group = axes.length < 3 ? axes.push(heading) - 1 : axes.map(off).indexOf(Math.min(...axes.map(off))) }
         }
         const key = `${e.id}:${n}`, control: Control = stops.has(key) ? 'stop' : yields.has(key) ? 'yield' : signal ? 'signal' : 'none' // a side road beside a signal can have its own sign
-        return { edge: e.id, dir, heading, control, unsure: unsure.has(key), button: buttons.has(key), group, junction: id }
+        return { edge: e.id, dir, heading, control, unsure: unsure.has(key) || (silent && control === 'none' && e.src.kind === 'street'), button: buttons.has(key), group, junction: id }
       })
       const radius = Math.max(...ends.map(({ e, n }) => dist(this.nodes[n], p) + (e.a === n ? e.trimA : e.trimB)))
       const marked = signal || city.crosswalks.some((c) => dist(c, p) < Math.max(14, radius))

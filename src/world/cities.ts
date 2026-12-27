@@ -1,14 +1,34 @@
 // What differs from one city to the next and is not in its pack: the words, the law, the units, where to start.
 // The id is the pack's folder. Everything saved before there was a second city belongs to HOME.
+import { SEA } from './ground.ts'
+
+/** What a fact can be about. `usual`: the limit where none is posted. `signs`: who must stop or yield. */
+export type FactKind = 'ground' | 'bikeways' | 'speeds' | 'usual' | 'signals' | 'signs' | 'buildings' | 'trees'
+/** What it means that a source says nothing about a place. `none`: it lists every place, so there is none. `unlisted`: none is listed, which is said and proves nothing. `unknown`: nobody knows, and the game says so. */
+export type Silence = 'none' | 'unlisted' | 'unknown'
+export interface FactSource {
+  /** As the player reads it. */
+  name: string
+  kind: 'city record' | 'map' | 'survey' | 'law' | 'model'
+  /** Left out where the pack knows it: ask `sourceOf` in evidence.ts. */
+  date?: string
+  silence: Silence
+}
 export interface CitySettings {
   id: string; name: string
+  /** Not ready to show: absent from the title screen, open from the address bar with ?city= and its id. */
+  hidden?: true
+  /** Who says what, one source for each kind of fact. */
+  facts: Record<FactKind, FactSource>
+  /** Where no source draws the shore: ground lower than this, metres, is the sea. A mapped shore is in the pack and goes first. */
+  sea?: { below: number }
   /** What the signs show, and what the player sees until they choose otherwise. */
   units: 'mph' | 'km/h'
   /** ASSUMED where the city has no record: what the law says where nothing is posted, mph. */
   speed: number
-  /** Whose records these are, as named beside each fact. */
+  /** Older than `facts`, and still read by src/route and src/ui: whose records these are. Goes when they read `facts`. */
   records: string; ground: string
-  /** Who maps the bikeways: the city's own record, or the map. */
+  /** The same: who maps the bikeways, the city's own record or the map. */
   bikeways: 'city' | 'map'
   /** The trees in the pack include those in parks, so none are invented there. */
   allTrees: boolean
@@ -27,9 +47,12 @@ export interface CitySettings {
   start: string; covers: string; crossing: string
 }
 export const HOME = 'sf-wiggle'
+const datasf: FactSource = { name: 'DataSF', kind: 'city record', silence: 'unlisted' }, yxe: FactSource = { name: 'City of Saskatoon', kind: 'city record', silence: 'none' }, canada: FactSource = { name: 'Natural Resources Canada', kind: 'survey', date: '2021', silence: 'unknown' }
 export const CITIES: CitySettings[] = [
   {
-    id: HOME, name: 'San Francisco', units: 'mph', speed: 25, records: 'DataSF', ground: 'USGS', bikeways: 'city', allTrees: false,
+    id: HOME, name: 'San Francisco', units: 'mph', speed: 25, records: 'DataSF', ground: 'USGS', bikeways: 'city', allTrees: false, sea: { below: SEA },
+    // The city's speed record writes 0 for its usual 25 mph (docs/research/03-san-francisco-data.md).
+    facts: { ground: { name: 'USGS', kind: 'survey', silence: 'unknown' }, bikeways: datasf, speeds: { ...datasf, silence: 'unknown' }, usual: { ...datasf, silence: 'unknown' }, signals: datasf, signs: datasf, buildings: datasf, trees: datasf },
     tagline: 'Ride the real streets of San Francisco. Find your own calmer way across town.',
     sidewalk: 'In San Francisco nobody over 12 may ride on the sidewalk.', doors: 'four to five feet',
     // Duboce path by Market; the signed Wiggle uses Haight between Pierce and Scott; the Panhandle path near Lyon.
@@ -41,6 +64,8 @@ export const CITIES: CitySettings[] = [
   {
     // 50 km/h where nothing else is posted: City of Saskatoon, residential speed limit review, June 2021. No record needs it today, except where the map and the city differ.
     id: 'saskatoon', name: 'Saskatoon', units: 'km/h', speed: 50 / 1.609344, records: 'City of Saskatoon', ground: 'Natural Resources Canada', bikeways: 'map', allTrees: true,
+    // A building neither survey has a height for is drawn one storey high: the pack does not say which ones.
+    facts: { ground: canada, bikeways: { name: 'OpenStreetMap', kind: 'map', silence: 'unlisted' }, speeds: { ...yxe, silence: 'unknown' }, usual: { name: 'City of Saskatoon, residential speed limit review', kind: 'city record', date: '2021-06', silence: 'unknown' }, signals: yxe, signs: yxe, buildings: { ...canada, date: '2021, towers 2019' }, trees: { ...canada, silence: 'unlisted' } },
     tagline: 'Ride the real streets of Saskatoon. Find your own calmer way across the river.',
     // Bicycle Bylaw 9705 (2020), sections on sidewalks and bridges.
     sidewalk: 'In Saskatoon nobody over 13 may ride on the sidewalk, unless it is signed as a shared path or crosses a bridge.', doors: 'about a metre and a half',
@@ -51,6 +76,8 @@ export const CITIES: CitySettings[] = [
     start: 'by the river, below the Bessborough', covers: 'downtown, the river and the streets around Broadway', crossing: 'broadway main',
   },
 ]
+/** The cities to offer: all but the hidden ones, and the one that is open. */
+export const listed = (open?: string) => CITIES.filter((c) => !c.hidden || c.id === open)
 export const cityOf = (id: string) => CITIES.find((c) => c.id === id) ?? CITIES[0]
 const KM = 1.609344
 /** A speed limit as its sign shows it. */
