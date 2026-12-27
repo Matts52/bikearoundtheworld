@@ -33,6 +33,7 @@ Streets, hills, bikeways, signals and stop signs come from public records. Traff
 npm run check        # types, layers, harness, tests
 npm run play:shots   # rides the game and takes pictures (needs Google Chrome)
 npm run perf         # time per frame (needs npm run build first)
+npm run perf:load    # time to start, and download size (needs npm run build first)
 npm run play:menus   # uses every menu and checks window sizes
 npm run data:audit   # what public data holds for each pilot area
 ```
