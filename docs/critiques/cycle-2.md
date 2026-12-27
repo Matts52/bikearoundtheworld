@@ -29,3 +29,27 @@ No blockers. "Fixed" means changed by the builder and covered by a test or a new
 
 None. Two critics found the small indicators separately.
 
+## Gate
+
+The `release-critic` agent judged `92aea5e`. No blockers. It asked for these before the pull request, and they are done:
+
+| Severity | Finding | Outcome |
+|---|---|---|
+| Major | The frame budget was called met without a WebGL 2 run of the old build | Run twice, both backends |
+| Minor | Close-up pictures were not repeatable: far models or unlit indicators by chance | Fixed |
+| Minor | Distant cyclists keep only the shirt colour; hands miss the bars | Hands fixed, colours said in the record |
+| Minor | Claims for M-3, M-5 and M-7 were too strong | Reworded |
+
+## Scores
+
+| Criterion | 0-5 | Evidence |
+|---|--:|---|
+| Ride | 2 | Unchanged: nobody has judged ten minutes of riding |
+| Truth | 3 | Unchanged: no street data changed |
+| Route honesty | 3 | Unchanged: no route code changed |
+| Street life | 2 | Unchanged: vehicles and cyclists more believable in stills, but nobody on foot, and motion is unjudged |
+| Comfort and clarity | 2 | Unchanged: lamp size is now guarded by a test; earlier gaps remain |
+| Performance and reliability | 3 | Unchanged: within budget here; no base laptop, no long session |
+| Engineering | 3 | Unchanged: checks pass, useful geometry tests |
+
+**Decision:** ship this pull request. FRQ-7 is done only when Matt prefers the new models. Three changes that would raise the score most: Matt riding ten minutes in a visible window and giving a verdict; people on foot (FRQ-3); timings from a base laptop and heavy traffic.

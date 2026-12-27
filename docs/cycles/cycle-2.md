@@ -31,28 +31,30 @@ People on foot, drivers inside cars, opening doors, choosing your own rider, tre
 
 ![Before and after: rider, saloon, estate, van and bus](cycle-2-before-after.jpg)
 
+The rider pictures are from the same place. The vehicles stand on the same path but not at exactly the same spots.
+
 Critique and score: [`docs/critiques/cycle-2.md`](../critiques/cycle-2.md).
 
 | Item | Result and evidence |
 |---|---|
 | M-1, M-2 | Met. `tests/models.test.ts`; close-ups |
-| M-3 | Met. Beyond 55 m other cyclists are a simple figure that does not pedal |
+| M-3 | Met within 55 m. Beyond that they are a simple figure that does not pedal and keeps only the colour of the shirt |
 | M-4 | Met. Bodies are within 3 cm of the box; mirrors reach up to 5 cm past it |
-| M-5 | Met in tests. How it looks in motion has not been judged by a person |
+| M-5 | Partly shown. Tests cover wheels rolling and standing still; steering, leaning and dipping of vehicles have no test, and nobody has judged them in motion |
 | M-6 | Met after a fix: the first version's indicators were about half the old size |
-| M-7 | Met here. See below |
+| M-7 | Met on this machine. See below |
 
-Frame time with the 60 Hz limit lifted (`--free`), median / 99th percentile in ms, 18 s each, one run each:
+Frame time with the 60 Hz limit lifted (`--free`), median / 99th percentile in ms, 18 s each:
 
-| Place | Before | After |
-|---|--:|--:|
-| Valencia at 16th, WebGPU | 4.0 / 5.1 | 6.0 / 7.3 |
-| Riding the Wiggle, WebGPU | 6.1 / 8.4 | 8.2 / 10.6 |
-| Riding the Wiggle, WebGL 2 | not run | 8.0 / 10.6 |
+| Place | Runs | Before | After |
+|---|--:|--:|--:|
+| Riding the Wiggle, WebGPU | 2, taken in turn | 5.3 / 7.7 and 7.5 / 11.0 | 6.4 / 9.2 and 8.8 / 11.8 |
+| Riding the Wiggle, WebGL 2 | 2, taken in turn | 6.7 / 10.6 and 6.4 / 8.6 | 7.6 / 9.9 and 8.7 / 13.4 |
+| Valencia at 16th, WebGPU | 1 | 4.0 / 5.1 | 6.0 / 7.3 |
 
-The budget is 16.7 / 33. Triangles on Valencia went from 1.2 to 2.4 million, draw calls from 341 to 517.
+The same build differs by up to 40% between runs, for reasons not found, so read this as "one or two milliseconds more, and well inside the budget", not as an exact cost. The budget is 16.7 / 33. Triangles on Valencia went from 1.2 to 2.4 million, draw calls from 341 to 517.
 
-Measured on: the machine of cycle 1 (Apple M1 Pro, macOS 27), headless Chrome, 1920 by 1080, pack `3813cb75085b`, seed 1, before = `1b8ecfc`. Headless times compare two builds; they do not describe a player's screen. An earlier pair of runs, with other work on the machine, gave 7.7 and 8.5 ms on the Wiggle.
+Measured on: the machine of cycle 1 (Apple M1 Pro, macOS 27), headless Chrome, 1920 by 1080, pack `3813cb75085b`, seed 1, before = `1b8ecfc`. Headless times compare two builds; they do not describe a player's screen.
 
 Not tested: a base laptop, a visible window, heavy traffic, Safari, Firefox, long sessions, the first-person view, and the look of anything in motion by a human.
 
