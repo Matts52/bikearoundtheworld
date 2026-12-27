@@ -4,7 +4,7 @@
 import type { Vec } from '../src/geo/coords.ts'
 import { angleDiff, area, clamp, dist, Grid, inside, Line, simplify } from '../src/geo/polyline.ts'
 import { type Edge, LaneGraph } from '../src/world/graph.ts'
-import type { PackBike, PackEdge } from '../src/world/pack.ts'
+import { mapBikeways } from './bikeways.ts'
 import { openHeights } from './canada.ts'
 import { type Building, cm, count, type Feature, type Frame, linesOf, type Records } from './frame.ts'
 
@@ -41,18 +41,7 @@ export async function saskatoon({ raw, taken, pt, toLonLat, inArea, osm }: Frame
   for (const b of buildings) walls.add(b, Math.min(...b.ring.map((p) => p[0])) - 2, Math.min(...b.ring.map((p) => p[1])) - 2, Math.max(...b.ring.map((p) => p[0])) + 2, Math.max(...b.ring.map((p) => p[1])) + 2)
 
   // ---------- Bikeways, from the map
-  const ways = new Map(osm.filter((o) => o.type === 'way' && o.tags?.highway).map((o) => [o.id, o]))
-  /** What the map draws on the right and on the left of a way. */
-  const lanesOf = (t: Record<string, string>) => {
-    const on = (side: 'left' | 'right'): PackBike | null => {
-      const v = t[`cycleway:${side}`] ?? t['cycleway:both'] ?? t.cycleway, buffer = t[`cycleway:${side}:buffer`] ?? t['cycleway:both:buffer'] ?? t['cycleway:buffer']
-      const type = v === 'track' ? 'separated' : v === 'lane' ? (buffer && buffer !== 'no' ? 'buffered' : 'lane') : v === 'shared_lane' || t.bicycle_road === 'yes' || t.cyclestreet === 'yes' ? 'shared' : null
-      return type && { type, parkingBarrier: false, barrier: '', year: 0, disputed: false, date: mapped }
-    }
-    const right = on('right'), left = on('left')
-    return ['yes', '1', 'true', '-1'].includes(t.oneway) ? { along: right ?? left, against: null } : { along: right, against: left }
-  }
-  const tell = (e: PackEdge) => JSON.stringify(lanesOf(ways.get(e.way)?.tags ?? {}))
+  const bikeways = mapBikeways(osm, pt, mapped)
 
   // ---------- The city's road network
   interface Row { name: string; line: Line; way: 0 | 1 | 2; from: number; to: number; kmh: number; school: boolean }
@@ -67,10 +56,8 @@ export async function saskatoon({ raw, taken, pt, toLonLat, inArea, osm }: Frame
     edges.forEach((edge, id) => {
       if (edge.kind !== 'street') return
       const line = new Line(edge.pts), want = plain(edge.name), cover = new Map<Row, number>(), N = 7
-      const way = ways.get(edge.way)!, map = new Line(way.geometry!.map((g) => pt([g.lon, g.lat]))), q = line.place(line.length / 2), { along, against } = lanesOf(way.tags!)
-      const straight = Math.cos(map.nearest(q.p).heading - q.heading) > 0
-      const f = straight || edge.oneway ? along : against, b = straight ? against : along
-      if (f || (b && !edge.oneway)) data.bike[id] = { f, b: edge.oneway ? null : b }
+      const bike = bikeways.of(edge)
+      if (bike) data.bike[id] = bike
       for (let k = 0; k < N; k++) {
         const q = line.place((line.length * (k + 0.5)) / N)
         for (const r of near.near(q.p[0], q.p[1], q.p[0], q.p[1])) {
@@ -223,7 +210,7 @@ export async function saskatoon({ raw, taken, pt, toLonLat, inArea, osm }: Frame
   const trees: Records['trees'] = (graph) => {
     const { nx, ny } = top, h = new Float32Array(nx * ny), found: { i: number; j: number; h: number }[] = []
     if (bare.nx !== nx || bare.ny !== ny) throw new Error('the two height layers do not line up')
-    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = top.cell(i, j), b = bare.cell(i, j); h[j * nx + i] = a && b ? a - b : 0 }
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const rise = top.cell(i, j) - bare.cell(i, j); h[j * nx + i] = Number.isFinite(rise) ? rise : 0 }
     for (let j = 6; j < ny - 6; j++) for (let i = 6; i < nx - 6; i++) {
       const k = j * nx + i, z = h[k]
       if (z < 4 || z > 32) continue
@@ -246,7 +233,7 @@ export async function saskatoon({ raw, taken, pt, toLonLat, inArea, osm }: Frame
   }
 
   return {
-    surface, far, base: 450, buildings, kerbside: [], plain, tell, fit, road, decks, trees,
+    surface, far, base: 450, buildings, kerbside: [], plain, bikeways: bikeways.read, tell: bikeways.tell, fit, road, decks, trees,
     dates: { parkTrees: '', bikeways: mapped, speeds: listed, stops: listed, signals: listed, buildings: '2021, towers 2019' },
     tally: { bikeways: {}, get joins() { return { 'street ends by who must stop': tallied, 'streets matched by place, names differ': renamed.size } }, get trees() { return crowns } },
     sources: {

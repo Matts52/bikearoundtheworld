@@ -24,6 +24,10 @@ function edgeOf(bike: PackBike | null, dir: 1 | -1, parked: boolean): Part[] {
     default: return park
   }
 }
+/** The same where the bikeways of both directions lie together on this side: every rider keeps to the right of those who come the other way. */
+function pairOf(bike: PackBike, left: boolean, parked: boolean): Part[] {
+  return edgeOf(bike, 1, parked).flatMap((p): Part[] => (p[0] !== 'bike' ? [p] : left ? [['bike', p[1], 1], ['bike', p[1], -1]] : [['bike', p[1], -1], ['bike', p[1], 1]]))
+}
 
 export function sectionOf(e: PackEdge, f: PackBike | null, b: PackBike | null): Section {
   const roomL = e.roomL, roomR = e.roomR
@@ -41,8 +45,9 @@ export function sectionOf(e: PackEdge, f: PackBike | null, b: PackBike | null): 
     const lanes = (n: number, dir: 1 | -1): Part[] => Array.from({ length: n }, () => ['drive', drive, dir])
     const bus = (n: number, dir: 1 | -1): Part[] => Array.from({ length: n }, () => ['bus', drive, dir])
     if (e.oneway) {
-      const own = edgeOf(f, 1, e.bikeLeft ? keepL && parkL : keepR && parkR)
-      const other = edgeOf(e.bikeBack ? b : null, -1, e.bikeLeft ? keepR && parkR : keepL && parkL)
+      const parked = e.bikeLeft ? keepL && parkL : keepR && parkR, pair = e.bikeTogether && f && b
+      const own = pair ? pairOf(f, e.bikeLeft, parked) : edgeOf(f, 1, parked)
+      const other = edgeOf(e.bikeBack && !pair ? b : null, -1, e.bikeLeft ? keepR && parkR : keepL && parkL)
       const [left, right] = e.bikeLeft ? [own, other] : [other, own]
       return [...left.slice().reverse(), ...bus(e.busB, -1), ...lanes(e.fwd, 1), ...bus(e.busF, 1), ...right]
     }

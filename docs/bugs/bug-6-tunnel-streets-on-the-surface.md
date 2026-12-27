@@ -1,6 +1,6 @@
 # BUG-6: A street in a tunnel is drawn on the surface
 
-Status: open, latent. Found by reading the code for [the Baku lifecycle](../cycles/baku-lifecycle.md), 2026-12-27. **Nobody has seen it happen**, and whether San Francisco or Saskatoon holds such a street was not checked. Severity: low. Owner: the `geospatial-engineer` agent.
+Status: fixed in cycle 5 for a city that asks (`noTunnels` in `pipeline/frame.ts`), 2026-12-27, not yet reviewed. **Open and live in Saskatoon, not latent:** its pack holds one, the parking ramp "Access to underground parking" (way 23495583), kept so that the pack does not change. San Francisco has none on streets. Tests: "BUG-6" in `tests/baku-pipeline.test.ts`, seen to fail without the fix. Found by reading the code for [the Baku lifecycle](../cycles/baku-lifecycle.md), 2026-12-27; nobody has looked at the ramp in the game. Severity: low. Owner: the `geospatial-engineer` agent.
 
 ## What happens
 

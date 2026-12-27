@@ -2,9 +2,8 @@
 // Usage: npm run data:get [-- --city saskatoon] [-- --force]. A pack is built only from these pinned files, never from the live services.
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { gzipSync } from 'node:zlib'
-import { fromUrl, type GeoTIFFImage } from 'geotiff'
-import { toLambert } from './lambert.ts'
+import { fromUrl } from 'geotiff'
+import { cutWindow } from './canada.ts'
 import { type Area, AREAS, chosen, ORIGIN, PILOT, SASKATOON, SURVEY } from './pilot-area.ts'
 import { parkBoxes, surveyCanopy, SURVEY as LASER } from './canopy.ts'
 import { parksQuery } from './parks.ts'
@@ -133,26 +132,10 @@ async function sanFrancisco(P: Area, save: Save) {
   await canopy()
 }
 
-/** A window of one of Canada's height models, as whole centimetres: one line of JSON saying where it lies, then the rows from north to south, zipped. 0 is no data. */
-async function heights(url: string, w: number, s: number, e: number, n: number, metresPerPixel: number, most = 0.02): Promise<Buffer> {
-  const tiff = await fromUrl(url), full = await tiff.getImage(0), [W, , E, N] = full.getBoundingBox()
-  let image: GeoTIFFImage = full
-  for (let i = 1; i < await tiff.getImageCount(); i++) { const smaller = await tiff.getImage(i); if ((E - W) / smaller.getWidth() < metresPerPixel * 1.01) image = smaller }
-  const step = (E - W) / image.getWidth(), corners = [[w, s], [w, n], [e, s], [e, n]].map(([lon, lat]) => toLambert(lon, lat)), xs = corners.map((c) => c[0]), ys = corners.map((c) => c[1])
-  // The edges of a box of longitude and latitude bulge a little in this projection, hence the margin.
-  const x0 = Math.floor((Math.min(...xs) - 40 - W) / step), x1 = Math.ceil((Math.max(...xs) + 40 - W) / step), y0 = Math.floor((N - Math.max(...ys) - 40) / step), y1 = Math.ceil((N - Math.min(...ys) + 40) / step)
-  if (x0 < 0 || y0 < 0 || x1 > image.getWidth() || y1 > image.getHeight()) throw new Error(`this area reaches past ${url}`)
-  // A strip at a time: the whole window at once opens more connections than the server accepts.
-  const nx = x1 - x0, ny = y1 - y0, cm = new Uint16Array(nx * ny)
-  for (let y = 0; y < ny; y += 512) {
-    const rows = (await again(() => image.readRasters({ interleave: true, window: [x0, y0 + y, x1, Math.min(y1, y0 + y + 512)] }))) as unknown as Float32Array
-    rows.forEach((v, i) => { cm[y * nx + i] = v > 0 && v < 655 ? Math.round(v * 100) : 0 })
-  }
-  const gaps = cm.filter((v) => !v).length / cm.length
-  if (gaps > most) throw new Error(`${(gaps * 100).toFixed(1)}% of the window of ${url} has no height`)
-  const head = JSON.stringify({ x: W + x0 * step, y: N - y0 * step, step, nx, ny })
-  return gzipSync(Buffer.concat([Buffer.from(`${head}\n`), Buffer.from(cm.buffer)]))
-}
+/** A window of a height model that a server gives out in parts (pipeline/canada.ts). */
+const heights = async (url: string, box: [number, number, number, number], size: number, source: Parameters<typeof cutWindow>[4]) => cutWindow(await fromUrl(url), url, box, size, source, again)
+/** Canada's height models all mark a gap with this, read from the files on 2026-12-27. */
+const CANADA = { mark: -32767, plane: 'lambert' } as const
 /** Flown in 2021. The 2019 survey of the city itself stops short of Broadway's south-east side. */
 const LIDAR = 'https://canelevation-dem.s3.ca-central-1.amazonaws.com/hrdem-lidar/SK-SouthSaskatchewanRiverValley_UTM13_part1_2021-1m'
 /** Flown in 2019, for roofs only: the 2021 surface leaves out whatever stands more than 38 m above the ground, which is every tower downtown. Stops short of the south-east. */
@@ -182,9 +165,10 @@ async function saskatoon(P: Area, save: Save) {
   const item = 'https://www.arcgis.com/sharing/rest/content/items/57aa82f49fff4755b90c8305b5aecfae?f=json'
   await save('roads-item.json', item, () => get(item))
   await openStreetMap(P, save, ['way[building]', 'relation[building]', 'way[natural=water]', 'relation[natural=water]', 'node[highway=crossing]', 'node[highway=stop]', 'node[highway=give_way]'])
-  await Promise.all((['dtm', 'dsm'] as const).map((kind) => save(`${kind}.gz`, `${LIDAR}-${kind}.tif`, () => heights(`${LIDAR}-${kind}.tif`, P.west - 0.004, P.south - 0.0025, P.east + 0.004, P.north + 0.0025, 1))))
-  await save('dsm-2019.gz', ROOFS, () => heights(ROOFS, P.west - 0.004, P.south - 0.0025, P.east + 0.004, P.north + 0.0025, 1, 0.6))
-  await save('dtm-far.gz', FAR, () => heights(FAR, P.west - 0.067, P.south - 0.041, P.east + 0.067, P.north + 0.041, 30))
+  const near: [number, number, number, number] = [P.west - 0.004, P.south - 0.0025, P.east + 0.004, P.north + 0.0025]
+  await Promise.all((['dtm', 'dsm'] as const).map((kind) => save(`${kind}.gz`, `${LIDAR}-${kind}.tif`, () => heights(`${LIDAR}-${kind}.tif`, near, 1, CANADA))))
+  await save('dsm-2019.gz', ROOFS, () => heights(ROOFS, near, 1, { ...CANADA, most: 0.6 }))
+  await save('dtm-far.gz', FAR, () => heights(FAR, [P.west - 0.067, P.south - 0.041, P.east + 0.067, P.north + 0.041], 30, CANADA))
 }
 
 const CITIES: Record<string, (P: Area, save: Save) => Promise<void>> = { [PILOT.id]: sanFrancisco, [SASKATOON.id]: saskatoon }

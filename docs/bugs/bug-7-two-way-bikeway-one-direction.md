@@ -1,6 +1,6 @@
 # BUG-7: A two-way bikeway on a one-way street serves one direction only
 
-Status: open, latent. Found by reading the code for [the Baku lifecycle](../cycles/baku-lifecycle.md), 2026-12-27. **Nobody has seen it happen**, and whether Saskatoon has such a street was not checked. Severity: blocks Baku. A wrong bikeway type on a street you can ride is a blocker by the `critique-cycle` skill. Owner: the `geospatial-engineer` agent; the `cycling-safety-expert` agent reviews.
+Status: fixed in cycle 5 in the pipeline and the street's cross-section, 2026-12-27, not yet reviewed by the `cycling-safety-expert` agent. Tests: "BUG-7" in `tests/baku-pipeline.test.ts`, seen to fail without the fix. The route advice that names the bikeway is in `src/route`, not tested here. Found by reading the code for [the Baku lifecycle](../cycles/baku-lifecycle.md), 2026-12-27. **Nobody has seen it happen:** Saskatoon has no such street, and its pack is byte for byte the same. Severity: blocks Baku. A wrong bikeway type on a street you can ride is a blocker by the `critique-cycle` skill. Owner: the `geospatial-engineer` agent; the `cycling-safety-expert` agent reviews.
 
 ## What happens
 

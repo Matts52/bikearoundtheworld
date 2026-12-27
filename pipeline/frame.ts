@@ -3,8 +3,9 @@ import type { Vec } from '../src/geo/coords.ts'
 import { Line } from '../src/geo/polyline.ts'
 import type { Edge, LaneGraph } from '../src/world/graph.ts'
 import type { Ground } from '../src/world/ground.ts'
-import type { Area, PackCity, PackEdge, PackInfo, PackStreets, PackTile, ParkTree } from '../src/world/pack.ts'
+import type { Area, HeightHow, PackCity, PackEdge, PackInfo, PackStreets, PackTile, ParkTree, StreetName, Walk } from '../src/world/pack.ts'
 import type { Standing } from '../src/world/standing.ts'
+import type { MapBikeways } from './bikeways.ts'
 import type { ParkRecord } from './parks.ts'
 
 export type Height = (x: number, y: number) => number
@@ -20,7 +21,7 @@ export interface Frame {
   inArea: (p: Vec, pad?: number) => boolean
   osm: Osm[]
 }
-export interface Building { ring: Vec[]; holes: Vec[][]; h: number }
+export interface Building { ring: Vec[]; holes: Vec[][]; h: number; how?: HeightHow }
 /** One city's own records, ready to be fitted to the streets. */
 export interface Records {
   surface: Height; far: Height
@@ -31,6 +32,18 @@ export interface Records {
   kerbside: { line: Line; name: string }[]
   /** A street's name without its 'Street' or 'Ave', so that two spellings match. */
   plain: (name: string) => string
+  /** Where bikeways come from the map: how to read them from a street's tags. */
+  bikeways?: (tags: Record<string, string>) => MapBikeways
+  /** Leave out streets in a tunnel and name them in the report. A city without this keeps them, on the ground above. Tunnels on paths are real underpasses and stay. */
+  noTunnels?: true
+  /** The sea inside a mapped shore, in rings, and how high it stands where a source says. */
+  sea?: { rings: Vec[][]; level?: PackInfo['sea'] }
+  /** Other names, by the map's own name. Those of no street or way on foot here are left out. */
+  names?: Record<string, StreetName>
+  /** What to say of a way on foot, from its tags: its name, and why no bike goes there, unless one may. */
+  walk?: (tags: Record<string, string>) => Pick<Walk, 'name' | 'bikes'>
+  /** Where hills are estimated: how sure the grade of each street piece is. */
+  grades?: (graph: LaneGraph, land: Height) => PackCity['grades']
   /** Something about a piece of street that must not be lost by joining it to the next. */
   tell?: (edge: PackEdge) => string
   fit: (streets: PackStreets, data: PackCity) => void
@@ -50,4 +63,6 @@ export interface Records {
 }
 export const cm = (v: number) => Math.round(v * 100) / 100
 export const count = <T>(items: T[], key: (t: T) => string) => { const c: Record<string, number> = {}; for (const i of items) c[key(i)] = (c[key(i)] ?? 0) + 1; return c }
+/** A street under the ground. One that only goes through a building stands on the ground like any other. */
+export const inTunnel = (t: Record<string, string>) => !['', 'no'].includes(t.tunnel ?? '') && (t.tunnel !== 'building_passage' || Number(t.layer) < 0)
 export const linesOf = (f: Feature, pt: Frame['pt']): Line[] => (f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates).filter((c: any) => c.length > 1).map((c: number[][]) => new Line(c.map(pt)))

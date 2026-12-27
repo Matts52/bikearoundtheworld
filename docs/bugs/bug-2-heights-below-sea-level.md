@@ -1,6 +1,6 @@
 # BUG-2: Ground at or below sea level is read as "no data"
 
-Status: open, latent. Found by reading the code for [FRQ-10](../frq/frq-10-baku.md), 2026-12-26; confirmed 2026-12-27. **Nobody has seen it happen:** neither city has land this low. Severity: blocks Baku, where 69% of the street length lies below 0 m ([research 7](../research/07-baku-data.md)). Owner: the `geospatial-engineer` agent.
+Status: fixed in cycle 5, 2026-12-27, not yet reviewed. Tests: "BUG-2" in `tests/baku-pipeline.test.ts`, seen to fail without the fix. Both packs are byte for byte the same. San Francisco's own reader was left as it is: it serves that city only. Found by reading the code for [FRQ-10](../frq/frq-10-baku.md), 2026-12-26; confirmed 2026-12-27. **Nobody has seen it happen:** neither city has land this low. Severity: blocks Baku, where 69% of the street length lies below 0 m ([research 7](../research/07-baku-data.md)). Owner: the `geospatial-engineer` agent.
 
 ## What happens
 
