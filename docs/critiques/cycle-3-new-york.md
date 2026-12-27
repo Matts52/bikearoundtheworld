@@ -10,7 +10,7 @@ Build: commit `5e1c33c`, New York pack `cb0c76b9db33`. Three critics who had not
 | Blocker | Delancey Street: two-way bikeway missing westbound, riders put on a level 4 roadway | Fixed: the path stays where its street goes one way. The trip is 407 m, all on it. Test |
 | Blocker | A nameless link at Centre Street, and 28 streets: "No bike lane" where nobody had looked it up | Fixed: "not known". Test |
 | Blocker | Kent, Chrystie, Clinton and others, 7 km: both directions are on one kerb; shown split over two | Fixed. The first repair put 139 m of Chrystie Street on the wrong kerb, which all three critics found, and drew East 20th Street's bikeway twice. Both fixed. Test |
-| Blocker | 1st Avenue and others, 7.7 km: the side of the bikeway was not on the map and drawn as fact; it jumped sides | Fixed: the side comes from the nearest piece of the street that has one, and the game says it is assumed. Hiding each known side and guessing it was wrong 8 times in 691. Test |
+| Blocker | 1st Avenue and others (the critic first said 7.7 km, then found its script had misread the map; 2.4 km in the pack now): the side of the bikeway was not on the map and drawn as fact; it jumped sides | Fixed: the side comes from the nearest piece of the street that has one, and the game says it is assumed. Test |
 | Blocker | Flushing Avenue: the eastbound lane denied | Fixed: the city's second column is read. Test |
 | Major | All three bridges: riders steering into a railing fell into the river, 209 of 2,172 tries | Fixed for these: 0. It happened in Saskatoon too, 11 of 86 on one path. Of 12,024 harder tries over every deck, 19 still fell, 14 of them off ends that now have a railing. Backlog 46. Test |
 | Major | Broadway climbs onto the elevated railway, 51% on a route | Fixed: under 10%. The first repair left 14%, and a bump on Borinquen Place. Test |
@@ -33,5 +33,7 @@ Seed 20261227, 12 junctions and 12 blocks, listed before looking. Evidence: Open
 | Speed limit | 0 of 9; 29 of 1,974 differ over the area | 3 |
 | Who stops | 0 of 2; of 441 signs on the map 275 agree, 31 do not | 10 |
 | Car directions, lanes, grade, building height | none could be checked | all |
+
+A fresh sample after the fixes, seed 8128: 1 of 17 blocks disagrees (East Houston by 40.7196,-73.9780: shared by the city, a lane on the map), 3 unverified. Over the area five pieces, 164 m, still have a strip on a kerb where the map has none: two on Jay Street, one each on Montgomery, Spruce and Chrystie. **Verdict of the fidelity critic: cleared.** The safety and code critics did not look a third time; the fault that blocked both is the one cleared here.
 
 **No recent photo of any street was found**, so this is two records compared, not a look at the city.
