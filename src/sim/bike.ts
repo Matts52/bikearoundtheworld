@@ -12,6 +12,10 @@ export type Surface = 'road' | 'off'
 
 /** Power levels in watts, from relaxed to fit. `push` multiplies them while the legs last. */
 export const EFFORT = { easy: 110, steady: 175, strong: 230 }
+/** The tightest bend at full steer. Slow, the bars set it: `radius` in metres, a sharp U-turn on a city bike. Faster, grip and nerve do: `grip` in m/s² sideways, a lean of 27 degrees, firm on dry road. Assumed values. */
+export const TURN = { radius: 1.2, grip: 5 }
+/** The fastest turn at speed v, radians a second. */
+export const turnRate = (v: number, t = TURN) => Math.min(Math.max(v, 0.5) / t.radius, t.grip / Math.max(v, 1.2))
 const PUSH = 2.1, LEGS = 14000 // joules above the steady level before the legs are empty
 
 export const newBike = (p: Vec, heading: number, z = NaN): Bike => ({ p: [p[0], p[1]], heading, v: 0, yaw: 0, lean: 0, legs: 1, watts: 0, crank: 0, grade: 0, odometer: 0, climb: 0, z })
@@ -40,7 +44,7 @@ export function stepBike(b: Bike, input: Input, dt: number, ground: Ground, surf
   if (input.brake > 0.5 && before <= 0.02) b.v = -0.7 // walk it backwards
   if (input.brake < 0.2 && b.v < 0) b.v = 0
 
-  const v = Math.max(0, b.v), tightest = Math.min(Math.max(v, 0.5) / 2.2, 3.1 / Math.max(v, 1.2))
+  const v = Math.max(0, b.v), tightest = turnRate(v)
   let yaw = clamp(input.steer, -1, 1) * tightest * (b.v === 0 ? 0 : 1)
   if (Math.abs(input.steer) < 0.05 && along !== null && v > 0.5) { // steering help: settle parallel to the street
     const off = angleDiff(along, b.heading)

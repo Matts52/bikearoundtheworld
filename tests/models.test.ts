@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as THREE from 'three/webgpu'
 import { BONES, PART_COUNTS, pose } from '../src/render/cyclists.ts'
+import { BARS } from '../src/render/rider.ts'
 import { angleDiff } from '../src/geo/polyline.ts'
 import { Movers, outfitOf } from '../src/render/movers.ts'
 import { STUFF } from '../src/render/finish.ts'
@@ -56,7 +57,7 @@ test('FRQ-7: indicators are on the side they point to', () => {
 })
 test('FRQ-7: bones keep their length and hands and feet stay put through a whole pedal turn', () => {
   const near = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) < 0.002, `${what}: ${a}, not ${b}`)
-  for (const steer of [-0.6, 0, 0.6]) for (let i = 0; i < 48; i++) {
+  for (const steer of [-BARS, 0, BARS]) for (let i = 0; i < 48; i++) {
     const crank = (i / 48) * Math.PI * 2, b = pose({ crank, roll: 0, steer, down: 0, look: 0 })
     for (const k of [0, 1]) {
       near(b.hips[k].distanceTo(b.knees[k]), BONES.thigh, 'thigh'); near(b.knees[k].distanceTo(b.ankles[k]), BONES.shin, 'shin'); near(b.shoulders[k].distanceTo(b.elbows[k]), BONES.arm, 'arm'); near(b.elbows[k].distanceTo(b.wrists[k]), BONES.forearm, 'forearm')
