@@ -10,7 +10,7 @@ export function evidence(city: City, e: Edge, dir: Dir): Fact[] {
   const { sources } = city.info, { records, bikeways } = city.settings, { units } = city.graph.rules, d = city.data.dates, osm = 'OpenStreetMap', bike = city.graph.bike(e, dir), out: Fact[] = []
   const mapped = { source: osm, date: sources.streets.taken }
   if (e.src.kind === 'path') { out.push({ what: 'Bikeway', value: 'Path or cycle track', how: 'mapped', ...mapped }); return out }
-  const onMap = bikeways === 'map'
+  const onMap = bikeways === 'map', litByMap = city.settings.signals === 'map'
   const n = e.src.busF + e.src.busB, bus = n ? `, ${n} for buses (taxis may use some)` : ''
   const against = e.src.oneway && dir === -1
   out.push(bike ? { what: 'Bikeway, your way', value: BIKEWAY[bike.type] + (bike.barrier ? ` (${bike.barrier.replaceAll(';', ',')})` : '') + (bike.disputed ? '. Records disagree; the newest is shown' : ''), ...(onMap ? { how: 'mapped' as const, ...mapped } : { how: 'recorded' as const, source: records, date: bike.year ? `${bike.year}, record of ${bike.date}` : `record of ${bike.date}` }) }
@@ -26,7 +26,7 @@ export function evidence(city: City, e: Edge, dir: Dir): Fact[] {
     : { what: 'Speed limit', value: `${posted(e.speed.mph, units)}${e.speed.assumedDefault ? ', the city default' : ''}`, how: e.speed.assumedDefault ? 'assumed' : 'recorded', source: records, date: `record of ${e.speed.date}` })
   const end = city.graph.approachOf(e.id, dir), junction = end && city.graph.junctions[end.junction]
   if (end && junction && junction.approaches.length > 2) out.push(end.unsure ? { what: 'Next junction', value: 'Not known who must stop: be ready to', how: 'unknown', source: '', date: '' }
-    : { what: 'Next junction', value: { signal: 'Traffic light', stop: 'You have a stop sign', yield: 'You have a yield sign', none: 'No sign or light for you in the records' }[end.control], how: 'recorded', source: records, date: `records of ${end.control === 'signal' ? d.signals : d.stops}` })
+    : { what: 'Next junction', value: { signal: 'Traffic light', stop: 'You have a stop sign', yield: 'You have a yield sign', none: 'No sign or light for you in the records' }[end.control], ...(end.control === 'signal' && litByMap ? { how: 'mapped' as const, ...mapped } : { how: 'recorded' as const, source: records, date: `records of ${end.control === 'signal' ? d.signals : d.stops}` }) })
   out.push({ what: 'Lanes', value: e.src.oneway ? `${e.src.fwd + e.src.busF}, one-way${against ? ' against you' : ''}${e.divided ? `; ${e.whole} with the other side` : ''}${bus}` : `${e.whole}, two-way${bus}`, how: e.src.lanesKnown ? 'mapped' : 'assumed', ...(e.src.lanesKnown ? mapped : { source: '', date: '' }) })
   const known = e.src.parkL !== null && e.src.parkR !== null, some = e.src.parkL !== false || e.src.parkR !== false, drawn = e.section.strips.some((s) => s.kind === 'park')
   out.push({ what: 'Parked cars', value: !some ? 'No' : drawn ? 'Yes' : 'Yes, though our width estimate leaves no room to show them', how: known ? 'mapped' : 'assumed', ...(known ? mapped : { source: '', date: '' }) })

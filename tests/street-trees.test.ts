@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import * as THREE from 'three/webgpu'
 import { crownModels, placed, trunkModels } from '../src/render/street-trees.ts'
 import { isPalm, kerbsBy, reachOver, sampleTree, streetTrees, type Tree, STREET_KINDS, treeKind } from '../src/world/street-trees.ts'
-import { everything, load, paved, saskatoon, skip } from './load.ts'
+import { everything, load, newYork, paved, saskatoon, skip } from './load.ts'
 
 test('the city\'s names sort into kinds, whatever their spelling, and stumps are no trees', () => {
   const cases: [string, string][] = [
@@ -69,7 +69,7 @@ test('in Saskatoon: heights are the survey\'s, no species is made up, and no tre
   })
   assert.equal(wide, 0); assert.ok(lowered / trees.length < 0.1, `${lowered} of ${trees.length} trees drawn lower than measured`)
 })
-for (const [name, pack] of [['San Francisco', { load, skip, paved, everything }], ['Saskatoon', saskatoon]] as const) test(`in ${name}: no tree stands on a street, a path or a track, nor in the middle of a junction`, { skip: pack.skip }, () => {
+for (const [name, pack] of [['San Francisco', { load, skip, paved, everything }], ['Saskatoon', saskatoon], ['New York', newYork]] as const) test(`in ${name}: no tree stands on a street, a path or a track, nor in the middle of a junction`, { skip: pack.skip }, () => {
   const city = pack.load(), pavement = pack.paved(), bad: string[] = []
   for (const t of streetTrees(city, pack.everything().trees)) {
     // Asked of the lane graph too, so that a slip in the pavement would show.

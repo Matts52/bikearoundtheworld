@@ -9,12 +9,13 @@ import { type PackStreets, type PackTile, tileOf } from './pack.ts'
 export interface Parked { p: Vec; heading: number; len: number; width: number; tint: number; shape: 0 | 1 | 2 }
 /** Length and width of a parked car by shape, metres. */
 export const PARKED_SIZE: [number, number][] = [[4.5, 1.78], [4.7, 1.85], [5.4, 1.95]]
-/** z: a railing or a river bank, only for those at that height. Without it, a wall for everyone. */
-interface Wall { a: Vec; b: Vec; nx: number; ny: number; z?: number }
+/** z: a railing or a river bank, only for those at that height. top: a building's roof, no matter to someone on a bridge above it. Without either, a wall for everyone. */
+interface Wall { a: Vec; b: Vec; nx: number; ny: number; z?: number; top?: number }
 
 /** Holds what stands in the tiles that are open. What a tile holds never depends on which others are open. */
 export class Solid {
   private graph: LaneGraph
+  private ground?: Ground
   private size: number
   private share: number
   private tiles = new Map<string, { parked: Parked[]; walls: Wall[] }>()
@@ -24,6 +25,7 @@ export class Solid {
   readonly rails: { a: Vec; b: Vec; za: number; zb: number }[] = []
   constructor(graph: LaneGraph, size: number, share = 0.82, ground?: Ground, areas: PackStreets['areas'] = []) {
     this.graph = graph; this.size = size; this.share = share
+    this.ground = ground
     if (ground) this.edges(graph, ground, areas)
   }
   /** Every parked car in the open tiles. */
@@ -33,10 +35,10 @@ export class Solid {
     this.close(key)
     const parked = this.park(key), walls: Wall[] = []
     for (const c of parked) this.cars.add(c, ...carBox(c))
-    for (const b of tile.buildings) for (let i = 0; i < b.ring.length; i++) {
+    for (const b of tile.buildings) { const top = this.ground?.decks.size ? Math.max(...b.ring.map((p) => this.ground!.height(...p))) + b.h : undefined; for (let i = 0; i < b.ring.length; i++) {
       const a = b.ring[i], c = b.ring[(i + 1) % b.ring.length], L = Math.hypot(c[0] - a[0], c[1] - a[1])
-      if (L > 0.1) { const w = { a, b: c, nx: -(c[1] - a[1]) / L, ny: (c[0] - a[0]) / L }; walls.push(w); this.walls.add(w, ...wallBox(w)) }
-    }
+      if (L > 0.1) { const w = { a, b: c, nx: -(c[1] - a[1]) / L, ny: (c[0] - a[0]) / L, top }; walls.push(w); this.walls.add(w, ...wallBox(w)) }
+    } }
     this.tiles.set(key, { parked, walls })
     return parked
   }
@@ -78,6 +80,8 @@ export class Solid {
         const at = (s: number, out = 0) => d.line.place(s, side * ((side > 0 ? d.left : d.right) + out)).p, a = at(i * step), b = at((i + 1) * step), beyond = at((i + 0.5) * step, 0.8), za = ground.on(d.edge, a), zb = ground.on(d.edge, b), z = (za + zb) / 2
         // Open where another bridge lies alongside, and where the ground does.
         if (Math.abs(ground.height(beyond[0], beyond[1], z) - z) < 0.7) continue
+        // Bridges drawn closer together than they are wide: a railing never stands in the way of the next one.
+        const m = at((i + 0.5) * step); if ([...graph.around(m, 1)].some((o) => { const k = o.id !== d.edge && ground.decks.get(o.id); if (!k || k.closed) return false; const h = o.line.nearest(m); return h.side < k.left - 0.3 && h.side > 0.3 - k.right && h.d < Math.max(k.left, k.right) && !apart(ground.on(o.id, m), z) })) continue
         this.wall(a, b, z); this.rails.push({ a, b, za, zb })
       }
     }
@@ -98,7 +102,7 @@ export class Solid {
     }
     if (best) return best
     for (const w of this.walls.around(p, r)) {
-      if (apart(w.z, z)) continue
+      if (apart(w.z, z) || (w.top !== undefined && z !== undefined && z > w.top)) continue
       const ex = w.b[0] - w.a[0], ey = w.b[1] - w.a[1], t = Math.max(0, Math.min(1, ((p[0] - w.a[0]) * ex + (p[1] - w.a[1]) * ey) / (ex * ex + ey * ey)))
       const dx = p[0] - w.a[0] - ex * t, dy = p[1] - w.a[1] - ey * t, d = Math.hypot(dx, dy)
       if (d < r && d > 1e-6) take('wall', { p: [p[0] + (dx / d) * (r - d), p[1] + (dy / d) * (r - d)], nx: dx / d, ny: dy / d })

@@ -3,8 +3,9 @@
 // Ground, bridge decks, building heights and trees: the survey.
 import type { Vec } from '../src/geo/coords.ts'
 import { angleDiff, area, clamp, dist, Grid, inside, Line, simplify } from '../src/geo/polyline.ts'
-import { type Edge, LaneGraph } from '../src/world/graph.ts'
+import { LaneGraph } from '../src/world/graph.ts'
 import type { PackBike, PackEdge } from '../src/world/pack.ts'
+import { bridges } from './bridges.ts'
 import { openHeights } from './canada.ts'
 import { type Building, cm, count, type Feature, type Frame, linesOf, type Records } from './frame.ts'
 
@@ -128,95 +129,7 @@ export async function saskatoon({ raw, taken, pt, toLonLat, inArea, osm }: Frame
     data.crosswalks = osm.filter((o) => o.type === 'node' && o.tags?.highway === 'crossing' && (o.tags['crossing:markings'] ? o.tags['crossing:markings'] !== 'no' : ['marked', 'zebra'].includes(o.tags.crossing))).map((o) => pt([o.lon!, o.lat!]))
   }
 
-  // ---------- Beside a bridge the bare-earth model also cuts away the solid end that the street stands on, so take the road's own height there.
-  /** A footbridge over a ditch: a straight line between its ends will do, and trees hide it from above. */
-  const small = (graph: LaneGraph, e: Edge) => { const q = e.line.place(e.line.length / 2).p; return e.src.kind === 'path' && e.line.length < 25 && ![...graph.near(q[0], q[1], q[0], q[1])].some((o) => o.src.kind === 'street' && o.src.bridge && o.line.nearest(q).d < 16) }
-  const road: Records['road'] = (graph) => {
-    const long = (id: number) => graph.edges[id].src.bridge && !small(graph, graph.edges[id])
-    const from = graph.at.map((ids) => (ids.some(long) && ids.some((id) => !graph.edges[id].src.bridge) ? 0 : Infinity)), NEAR = 45
-    for (let round = 0; round < 8; round++) for (const e of graph.edges) if (!e.src.bridge) { from[e.b] = Math.min(from[e.b], from[e.a] + e.line.length); from[e.a] = Math.min(from[e.a], from[e.b] + e.line.length) }
-    // The survey also keeps some bridges as ground, so a street below one climbs over it. There, no higher than a straight line from one side to the other.
-    const under = new Map<number, [number, number][]>()
-    for (const e of graph.edges) if (!e.src.bridge && e.src.kind !== 'freeway') {
-      const spans: [number, number][] = [], L = e.line.length
-      for (let s = 0; s <= L; s += 2) {
-        const q = e.line.place(s)
-        if (![...graph.near(q.p[0] - 8, q.p[1] - 8, q.p[0] + 8, q.p[1] + 8)].some((o) => { const h = o.src.bridge && ![o.a, o.b].some((n) => n === e.a || n === e.b) && o.line.nearest(q.p); return h && h.d < o.section.left + 8 && Math.abs(Math.sin(h.heading - q.heading)) > 0.4 })) continue
-        const last = spans[spans.length - 1]
-        if (last && s - last[1] < 14) last[1] = Math.min(L, s + 2); else spans.push([Math.max(0, s - 2), Math.min(L, s + 2)])
-      }
-      if (spans.length) under.set(e.id, spans)
-    }
-    return (e, s) => {
-      const h = height(e, s), span = under.get(e.id)?.find(([a, b]) => s > a && s < b)
-      if (!span) return h
-      const [a, b] = span, za = height(e, a), zb = height(e, b)
-      return Math.min(h, za + ((zb - za) * (s - a)) / (b - a))
-    }
-    function height(e: Edge, s: number) {
-      const p = e.line.place(s).p, low = surface(...p)
-      if (e.src.bridge || Math.min(from[e.a] + s, from[e.b] + e.line.length - s) > NEAR) return low
-      // Trees hang over the walkways, so beside a street they take the street's height.
-      const street = e.src.kind === 'path' ? [...graph.near(p[0], p[1], p[0], p[1])].filter((o) => o.src.kind === 'street' && !o.src.bridge && o.line.nearest(p).d < 12)[0] : undefined
-      if (street) return lift(street, street.line.nearest(p).s)
-      return lift(e, s)
-    }
-    function lift(e: Edge, s: number) {
-      const low = surface(...e.line.place(s).p), reach = Math.min(1.8, e.section.left - 0.3), z = [-1, -0.5, 0, 0.5, 1].map((o) => roof(...e.line.place(s, o * reach).p)).filter(Number.isFinite), high = Math.min(...z)
-      return z.length && high > low && high - low < 7 ? high : low
-    }
-  }
-
-  // ---------- Bridge decks. The ground is what lies under a bridge, so the roadway comes from the survey's top surface.
-  const decks: Records['decks'] = (graph, land) => {
-    const over = graph.edges.filter((e) => e.src.bridge && e.line.length > 6), out: Record<number, number[]> = {}, made = new Map<Edge, number[]>()
-    const stations = (e: Edge) => Math.max(2, Math.round(e.line.length / 4) + 1)
-    const read = (e: Edge): number[] => {
-      const n = stations(e)
-      if (small(graph, e)) return Array.from({ length: n }, (_, i) => between([land(...graph.nodes[e.a]), land(...graph.nodes[e.b])], i / (n - 1)))
-      const reach = Math.min(2.5, e.section.left - 0.4), seen = Array.from({ length: n }, (_, i) => {
-        // The lowest reading across the roadway: a truss, a lamp or a lorry can only add to it. Readings of the ground beside a narrow deck do not count.
-        const s = (e.line.length * i) / (n - 1), z: number[] = [], up: number[] = []
-        for (let o = -reach; o <= reach + 1e-6; o += reach / 3) { const p = e.line.place(s, o).p, h = roof(...p); if (Number.isFinite(h)) { z.push(h); if (h > surface(...p) + 1.5) up.push(h) } }
-        const read = (up.length ? up : z).sort((a, b) => a - b)
-        return read[e.src.kind === 'freeway' ? Math.floor(read.length * 0.4) : 0] ?? NaN // ramps are drawn close to their edge, where a reading is half river
-      })
-      // Fit a smooth curve and drop what stands far from it, until nothing does.
-      let keep = seen.map((z, i) => ({ t: i / (n - 1), z })).filter((q) => Number.isFinite(q.z)), curve = (_: number) => keep[0]?.z ?? NaN
-      for (let round = 0; round < 12 && keep.length >= 4; round++) {
-        const fit = parabola(keep), off = keep.map((q) => q.z - fit(q.t)), spread = off.map(Math.abs).sort((a, b) => a - b)[off.length >> 1]
-        curve = fit
-        const next = keep.filter((_, i) => Math.abs(off[i]) <= Math.max(0.25, spread * 2.5))
-        if (next.length === keep.length || next.length < n * 0.3) break
-        keep = next
-      }
-      return Array.from({ length: n }, (_, i) => curve(i / (n - 1)))
-    }
-    const wide = (e: Edge) => (e.src.kind === 'path' ? 0 : 1)
-    for (const e of over.filter(wide)) made.set(e, read(e))
-    // Narrow walkways are hard to read beside their railings: one that runs along a road bridge has its height.
-    for (const e of over.filter((x) => !wide(x))) {
-      const n = stations(e), beside = Array.from({ length: n }, (_, i) => {
-        const p = e.line.place((e.line.length * i) / (n - 1))
-        let best = 18, z = NaN
-        for (const [o, h] of made) { if (!wide(o)) continue; const q = o.line.nearest(p.p); if (q.d < best && Math.abs(Math.cos(q.heading - p.heading)) > 0.9 && q.s > 0 && q.s < o.line.length) { best = q.d; z = between(h, q.s / o.line.length) } }
-        return z
-      }), known = beside.filter(Number.isFinite).length
-      made.set(e, known > n * 0.6 ? beside.map((z, i) => { if (Number.isFinite(z)) return z; for (let k = 1; k < n; k++) for (const o of [beside[i - k], beside[i + k]]) if (Number.isFinite(o)) return o; return z }) : read(e))
-    }
-    // Ends meet the street they lead to; bridges that meet share one height.
-    const meet = new Map<number, number>()
-    for (const e of over) for (const n of [e.a, e.b]) {
-      const all = graph.at[n].map((id) => graph.edges[id]), lifted = all.filter((o) => made.has(o)).map((o) => made.get(o)![o.a === n ? 0 : made.get(o)!.length - 1]), ground = land(...graph.nodes[n]), mean = lifted.reduce((s, z) => s + z, 0) / lifted.length
-      meet.set(n, all.some((o) => !made.has(o) && o.src.kind !== 'freeway') && Math.abs(mean - ground) < 4 ? ground : mean)
-    }
-    for (const [e, z] of made) {
-      if (!z.every(Number.isFinite)) throw new Error(`no height for the bridge ${e.src.name} (way ${e.src.way})`)
-      const L = e.line.length, n = z.length, da = meet.get(e.a)! - z[0], db = meet.get(e.b)! - z[n - 1], ease = Math.min(30, L / 2)
-      out[e.id] = z.map((h, i) => { const s = (L * i) / (n - 1); return cm(h + da * Math.max(0, 1 - s / ease) + db * Math.max(0, 1 - (L - s) / ease)) })
-    }
-    return out
-  }
+  const { road, decks } = bridges(surface, roof)
 
   // ---------- Trees: the tops of the crowns in the survey. INFERRED: no open record of the city's trees exists.
   const crowns = { 'found in the 2021 height survey': 0 }
@@ -257,14 +170,4 @@ export async function saskatoon({ raw, taken, pt, toLonLat, inArea, osm }: Frame
     licence: 'streets.json, city.json, ground.bin and tiles contain information from OpenStreetMap, © OpenStreetMap contributors, and are available under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).\ncity.json also holds speed limits, signals, stop and yield signs from "Road Network - Divided", City of Saskatoon Open Data (https://opendata.saskatoon.ca), fitted to OpenStreetMap streets. All rights, title and interest in that information remain vested in the City of Saskatoon, which gives no warranty of its accuracy.\nground.bin, far.bin, the bridge decks in city.json, and the building heights and trees in tiles contain information licensed under the Open Government Licence - Canada (Natural Resources Canada: HRDEM lidar surveys of 2019 and 2021, MRDEM-30).\nMade by pipeline/build.ts in the project this pack comes with.\n',
     joins: () => { console.log('street ends with no record:', lost); console.log('matched by place:', [...renamed], count(buildings, (b) => (b.h === 3.2 ? 'assumed' : 'surveyed')), heights) },
   }
-}
-const between = (z: number[], t: number) => { const u = clamp(t, 0, 1) * (z.length - 1), i = Math.min(z.length - 2, Math.floor(u)); return z[i] + (z[i + 1] - z[i]) * (u - i) }
-/** Least squares: z = a + b t + c t². */
-function parabola(pts: { t: number; z: number }[]): (t: number) => number {
-  const m = [0, 0, 0, 0, 0], r = [0, 0, 0]
-  for (const { t, z } of pts) for (let k = 0, p = 1; k < 5; k++, p *= t) { m[k] += p; if (k < 3) r[k] += p * z }
-  const A = [[m[0], m[1], m[2], r[0]], [m[1], m[2], m[3], r[1]], [m[2], m[3], m[4], r[2]]]
-  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) if (j !== i) { const f = A[j][i] / A[i][i]; for (let k = i; k < 4; k++) A[j][k] -= f * A[i][k] }
-  const [a, b, c] = [0, 1, 2].map((i) => A[i][3] / A[i][i])
-  return (t) => a + b * t + c * t * t
 }

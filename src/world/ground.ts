@@ -29,13 +29,16 @@ export class Ground {
   height(x: number, y: number, from?: number): number {
     const land = this.land(x, y)
     if (from === undefined || !this.decks.size || Number.isNaN(from)) return land
-    let best = land
+    let best = land, near = Infinity
     for (const d of this.over.near(x, y, x, y)) {
       if (d.closed && from !== Infinity) continue
       const h = d.line.nearest([x, y])
       if (h.side > d.left || h.side < -d.right || h.d > Math.max(d.left, d.right) + 0.3) continue
       const z = deckAt(d, h.s)
-      if (z <= from + STEP && z > best) best = z
+      if (z > from + STEP || z <= land) continue
+      // Two levels of one bridge can start side by side and cross in height: stay on the one whose middle is closer, not on the higher.
+      const off = from === Infinity ? -z : Math.abs(z - from) + h.d * 0.1
+      if (off < near) { near = off; best = z }
     }
     return best
   }

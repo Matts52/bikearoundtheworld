@@ -5,8 +5,9 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { cm, count, type Frame, type Osm, type Records, type Report } from './frame.ts'
-import { AREAS, chosen, ORIGIN, PILOT, SASKATOON } from './pilot-area.ts'
+import { AREAS, chosen, NEW_YORK, ORIGIN, PILOT, SASKATOON } from './pilot-area.ts'
 import { roadside } from './kerb.ts'
+import { newYork } from './new-york.ts'
 import { areaKind, type ParkRecord, readParks, treeShapes } from './parks.ts'
 import { giveDoors, openStreets, readPlaces } from './places.ts'
 import { sanFrancisco } from './san-francisco.ts'
@@ -21,7 +22,7 @@ import { middleTrunks, treeKind, wallsBeside } from '../src/world/street-trees.t
 import { Ground } from '../src/world/ground.ts'
 import { standing as room } from '../src/world/standing.ts'
 
-const CITIES: Record<string, (frame: Frame) => Promise<Records>> = { [PILOT.id]: sanFrancisco, [SASKATOON.id]: saskatoon }
+const CITIES: Record<string, (frame: Frame) => Promise<Records>> = { [PILOT.id]: sanFrancisco, [SASKATOON.id]: saskatoon, [NEW_YORK.id]: newYork }
 const wanted = chosen(AREAS), AREA = wanted[0]
 if (wanted.length > 1) {
   const codes = await Promise.all(wanted.map((a) => new Promise<number>((done) => spawn(process.execPath, [...process.execArgv, ...process.argv.slice(1), '--city', a.id], { stdio: 'inherit' }).on('exit', (code) => done(code ?? 1)))))

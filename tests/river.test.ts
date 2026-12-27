@@ -14,7 +14,7 @@ import { crossing } from './crossing.ts'
 import { saskatoon } from './load.ts'
 
 const { load, skip } = saskatoon
-test('CITY-3: a route over the river can be planned and ridden end to end', { skip }, () => crossing(load().settings.ride.stops, 'calm', false))
+test('CITY-3: a route over the river can be planned and ridden end to end', { skip }, () => crossing(saskatoon, load().settings.ride.stops, 'calm', false, 473.6))
 test('someone on a path below a bridge stays below, and someone on it stays on it', { skip }, () => {
   const { ground, graph } = load(), open = [...ground.decks.values()].filter((d) => !d.closed)
   let seen = 0
