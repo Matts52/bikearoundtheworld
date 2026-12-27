@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { projection, type Vec } from '../src/geo/coords.ts'
 import { angleDiff } from '../src/geo/polyline.ts'
-import { type Input, newBike, REST, stepBike } from '../src/sim/bike.ts'
+import { type Input, newBike, REST, stepBike, TURN } from '../src/sim/bike.ts'
 import { light, TIMING } from '../src/sim/signals.ts'
 import { Traffic } from '../src/sim/traffic.ts'
 import { steadySpeed } from '../src/world/effort.ts'
@@ -34,6 +34,19 @@ test('brakes stop within a believable distance and the bike never rolls back', (
   const b = ride(40, { pedal: 1 }), x = b.p[0], v = b.v; for (let i = 0; i < 300 && b.v > 0; i++) stepBike(b, { ...REST, brake: 0.4 }, 1 / 60, slope(0), 'road', 175, null)
   const d = b.p[0] - x; assert.ok(d > (v * v) / 12 && d < (v * v) / 2, `${d.toFixed(1)} m from ${v.toFixed(1)} m/s`)
   const still = ride(10, {}, 0.12); assert.ok(Math.abs(still.p[0]) < 0.01)
+})
+test('the bike turns round in a narrow street when slow, and widens its bend with speed', () => {
+  const held = (v: number) => { const b = newBike([0, 0], 0); for (let i = 0; i < 120; i++) { b.v = v; stepBike(b, { ...REST, steer: 1 }, 1 / 60, slope(0), 'road', 175, null) } return b }
+  let last = 0
+  for (const v of [0.8, 1.5, 2.4, 4, 6.8, 11]) {
+    const b = held(v), r = v / b.yaw; assert.ok(r > last - 0.01, `${r} m at ${v} m/s`); last = r
+    assert.ok(b.lean < Math.atan(TURN.grip / 9.81) + 0.01, `leans ${b.lean} at ${v} m/s`)
+  }
+  assert.ok(Math.abs(1.5 / held(1.5).yaw - 1.2) < 0.05)
+  // Pedalling all the way round from a slow roll, starting from straight.
+  const b = newBike([0, 0], 0); b.v = 1.5; let wide = 0
+  for (let i = 0; i < 600 && b.heading >= 0; i++) { stepBike(b, { ...REST, pedal: 1, steer: 1 }, 1 / 60, slope(0), 'road', 175, null); wide = Math.max(wide, b.p[1]) }
+  assert.ok(b.heading < 0 && wide < 3.5, `${wide} m wide`)
 })
 test('signals never give green to two groups at once, and always clear between', () => {
   for (const groups of [2, 3]) for (let t = 0; t < 200; t += 0.25) {
