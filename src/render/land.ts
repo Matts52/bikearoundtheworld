@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu'
 import { texture as sample } from 'three/tsl'
 import { inCore } from '../world/area.ts'
 import type { City } from '../world/city.ts'
-import { inside } from '../geo/polyline.ts'
+import { boxOf, inside } from '../geo/polyline.ts'
 import { SEA } from '../world/ground.ts'
 import type { PackTile } from '../world/pack.ts'
 import { air } from './air.ts'
@@ -80,8 +80,8 @@ export class Land {
     // Its squares are made as they are needed, the nearest first: all of them at once held up the start for most of a second.
     if (this.unmade) {
       const far = (r: { x: number; y: number }) => Math.hypot(r.x + TOP / 2 - px, r.y + TOP / 2 - py), todo = this.roots.filter((r) => !r.plain).sort((a, b) => far(a) - far(b))
-      for (const r of todo.slice(0, 2)) { r.plain = this.plain(r.x, r.y); this.group.add(r.plain) }
-      this.unmade = todo.length > 2; if (todo.length > 2 && far(todo[2]) < REACH + TOP * 2) missing++
+      for (const r of todo.slice(0, 1)) { r.plain = this.plain(r.x, r.y); this.group.add(r.plain) }
+      this.unmade = todo.length > 1; if (todo.length > 1 && far(todo[1]) < REACH + TOP * 2) missing++
     }
     for (const r of this.roots) { if (!r.plain) continue; const gap = bare.has(`${(r.x - this.x0) / TOP},${(r.y - this.y0) / TOP}`); r.plain.visible = !close.has(r) || gap; r.plain.position.y = close.has(r) ? -0.6 : 0 }
     for (const t of this.tiles.values()) { t.mesh.visible = show.has(t); if (t.mesh.visible) t.used = this.frame; t.mesh.position.y = 0 }
@@ -108,10 +108,11 @@ export class Land {
     this.painter.paint((t.texture.image as HTMLCanvasElement).getContext('2d')!, t.x, t.y, t.size, dots(t.size)); t.texture.needsUpdate = true; t.stale = false; this.painted++
   }
   /** A square of ground without a picture: parks, water and town in one colour each. */
+  private boxed: { a: City['streets']['areas'][number]; box: [number, number, number, number] }[] | null = null
   private plain(x0: number, y0: number): THREE.Mesh {
-    const geo = this.geometry(x0, y0, TOP), p = geo.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color(), near = this.city.streets.areas.filter((a) => a.kind !== 'pitch' && a.kind !== 'playground').filter((a) => { let [w, s, e, n] = [Infinity, Infinity, -Infinity, -Infinity]; for (const [x, y] of a.ring) { w = Math.min(w, x); s = Math.min(s, y); e = Math.max(e, x); n = Math.max(n, y) } return w < x0 + TOP && e > x0 && s < y0 + TOP && n > y0 })
+    const geo = this.geometry(x0, y0, TOP), p = geo.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color(), near = (this.boxed ??= this.city.streets.areas.filter((a) => a.kind !== 'pitch' && a.kind !== 'playground').map((a) => ({ a, box: boxOf(a.ring) }))).filter(({ box: [w, s, e, n] }) => w < x0 + TOP && e > x0 && s < y0 + TOP && n > y0)
     for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), y = -p.getZ(i), over = near.findLast((a) => inside([x, y], a.ring))
+      const x = p.getX(i), y = -p.getZ(i), over = near.findLast(({ a, box: [w, s, e, n] }) => x >= w && x <= e && y >= s && y <= n && inside([x, y], a.ring))?.a
       c.set(over ? lookOf(over).base : this.city.ground.height(x, y) < SEA ? COLOUR.water : inCore(this.city.info, [x, y]) ? COLOUR.paved : '#a8a595'); col.set([c.r, c.g, c.b], i * 3)
     }
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3))

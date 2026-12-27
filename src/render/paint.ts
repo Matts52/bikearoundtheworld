@@ -15,7 +15,7 @@ const boxOf = (pts: Vec[]): Box => [Math.min(...pts.map((p) => p[0])), Math.min(
 /** Dots to the metre from which the feet of buildings and the pits of trees are painted. */
 const SHADE = 1.2
 export const COLOUR = {
-  yard: '#8f9a70', paved: '#96938b', water: '#7f9fb0', sidewalk: '#a29e93', kerb: '#b5b0a4', pathside: '#a5a196',
+  yard: '#8f9a70', paved: '#96938b', water: '#7f9fb0', seawall: '#a39c8f', sidewalk: '#a29e93', kerb: '#b5b0a4', pathside: '#a5a196',
   asphalt: '#5b5d62', alley: '#66686b', parking: 'rgba(150,152,158,.13)', path: '#6d6f70', bike: '#4a7c62', separated: '#3a8a5f', white: '#eceae2', yellow: '#e0b03a', bus: 'rgba(30,32,42,.16)', rail: '#8d9196', railbed: '#51535a',
 }
 export class Painter {
@@ -71,10 +71,16 @@ export class Painter {
     const { core } = this.city.info
     if (core && hits(core, 0)) for (const c of [COLOUR.paved, wear.asphalt]) { ctx.fillStyle = c; ctx.fillRect(Math.max(x0, core[0]), Math.max(y0, core[1]), Math.min(x1, core[2]) - Math.max(x0, core[0]), Math.min(y1, core[3]) - Math.max(y0, core[1])) }
     // The sea, by height: no other source here draws the shore. Water runs a little under the beach, so there is no gap.
-    const cell = size / 32, low = this.city.ground
+    const cell = size / 32, low = this.city.ground, edge: [number, number][] = []
     ctx.fillStyle = COLOUR.water
-    if (!this.city.info.base) for (let j = 0; j < 32; j++) for (let i = 0; i < 32; i++) if (low.height(x0 + (i + 0.5) * cell, y0 + (j + 0.5) * cell) < SEA) ctx.fillRect(x0 + i * cell, y0 + j * cell, cell * 1.02, cell * 1.02)
+    if (!this.city.info.base) for (let j = 0; j < 32; j++) for (let i = 0; i < 32; i++) {
+      const x = x0 + (i + 0.5) * cell, y = y0 + (j + 0.5) * cell, z = low.height(x, y)
+      if (z < SEA) ctx.fillRect(x0 + i * cell, y0 + j * cell, cell * 1.02, cell * 1.02)
+      if (core && size <= 64 && z > 0.35 && z < 3 && [[3, 0], [-3, 0], [0, 3], [0, -3]].some(([u, v]) => low.height(x + u, y + v) < SEA)) edge.push([x, y])
+    }
     this.parks.paint(ctx, x0, y0, size, k)
+    // Downtown the shore is a seawall, not a lawn that runs into the bay. ASSUMED: what it looks like.
+    ctx.fillStyle = COLOUR.seawall; for (const [x, y] of edge) ctx.fillRect(x - cell * 0.51, y - cell * 0.51, cell * 1.02, cell * 1.02)
     ctx.lineCap = 'round'
     // A bridge is painted on its own deck; the ground below keeps what lies there. Where bridges stand at their height, so do freeways, and their parts on the ground are painted too.
     const { decks } = this.city.ground, edges = [...this.city.graph.near(x0 - 12, y0 - 12, x1 + 12, y1 + 12)].filter((e) => !decks.has(e.id) && (e.src.kind !== 'freeway' || (decks.size > 0 && !e.src.bridge))).sort((a, b) => a.id - b.id)

@@ -46,6 +46,8 @@ export interface PackEdge {
   /** Which side of a one-way street carries the bikeway: from the map tag. */
   bikeLeft: boolean
   parkL: boolean | null; parkR: boolean | null
+  /** Nobody mapped the parking, but a bike path runs where the cars would stand, so none are drawn. Scores go on taking parking as unknown. */
+  tightL?: true; tightR?: true
   /** Free space each side from the centre line to the nearest building, metres, at most 30. */
   roomL: number; roomR: number
   bridge: boolean

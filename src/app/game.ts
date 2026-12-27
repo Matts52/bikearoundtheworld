@@ -130,7 +130,7 @@ export class Game {
   }
   /** Fetches the skyline. It is wanted only once something is on the screen, and a ride without it is still a ride. */
   private tall: (() => Promise<Tall[]>) | null = null
-  private async raiseSkyline() { const get = this.tall; this.tall = null; if (get) try { this.view.rise(await get()) } catch { this.tall = get } }
+  private async raiseSkyline() { const get = this.tall; this.tall = null; if (get) try { const tall = await get(); await new Promise((done) => setTimeout(done, 1500)) /* after the first moments of the ride, which have enough to do */; this.view.rise(tall) } catch { this.tall = get } }
   async show(canvas: HTMLCanvasElement, webgl: boolean, tell: (part: number, what: string) => Promise<void>) {
     this.view = new View(this.city, canvas, webgl); await this.view.open(tell, this.solid.rails)
     this.tuner = new Tuner(firstPick({ webgpu: this.view.backend === 'WebGPU', cores: navigator.hardwareConcurrency || 4, software: this.view.software }))

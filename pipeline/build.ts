@@ -13,7 +13,8 @@ import { sanFrancisco } from './san-francisco.ts'
 import { saskatoon } from './saskatoon.ts'
 import { type Bounds, onMap } from '../src/world/area.ts'
 import { projection, type Vec } from '../src/geo/coords.ts'
-import { angleDiff, area, Grid, inside, Line, simplify } from '../src/geo/polyline.ts'
+import { sectionOf } from '../src/world/section.ts'
+import { angleDiff, area, boxOf, Grid, inside, Line, simplify } from '../src/geo/polyline.ts'
 import { packGrids, packHeights, PACK_VERSION, type PackCity, type PackEdge, type PackInfo, type PackStreets, type PackTile, type Tall, tileOf } from '../src/world/pack.ts'
 import { roofOf, shopSigns } from '../src/world/fronts.ts'
 import { openCity } from '../src/world/city.ts'
@@ -324,6 +325,25 @@ const streets: PackStreets = { nodes, edges, tracks, areas, walks, places: [] }
 // ---------- The city's records, fitted to the streets
 const data: PackCity = { bike: {}, speed: {}, signals: [], stops: [], crosswalks: [], bans: [], treeShapes: {}, species: [], dates: records.dates }
 records.fit(streets, data)
+// Where a mapped bike path runs through the strip where parked cars are assumed, none are drawn. INFERRED from where the two lie.
+{
+  const near = new Grid<Line>(30); let count = 0
+  for (const e of edges) if (e.kind === 'path' && e.bikeOk) { const [w, s, x, n] = boxOf(e.pts); near.add(new Line(e.pts), w, s, x, n) }
+  edges.forEach((e, id) => {
+    if (e.kind !== 'street' || e.cls === 'service' || (e.parkL !== null && e.parkR !== null)) return
+    const bike = data.bike[id], strips = sectionOf(e, bike?.f ?? null, bike?.b ?? null).strips.filter((s) => s.kind === 'park'), line = new Line(e.pts), seen = { l: 0, r: 0, n: 0 }
+    if (!strips.length) return
+    const edgeL = Math.max(0, ...strips.map((s) => s.to)), edgeR = Math.max(0, ...strips.map((s) => -s.from))
+    for (let d = Math.min(8, line.length / 2); d < line.length; d += 8) {
+      const q = line.place(d); let l = false, r = false; seen.n++
+      for (const o of near.around(q.p, 16)) { const h = o.nearest(q.p); if (Math.abs(Math.cos(h.heading - q.heading)) < 0.9 || h.d < 2) continue; if (Math.cos(q.heading) * (h.p[1] - q.p[1]) - Math.sin(q.heading) * (h.p[0] - q.p[0]) > 0) l ||= h.d - 1.6 < edgeL - 0.5; else r ||= h.d - 1.6 < edgeR - 0.5 }
+      if (l) seen.l++; if (r) seen.r++
+    }
+    if (e.parkL === null && seen.l > seen.n / 2) { e.tightL = true; count++ }
+    if (e.parkR === null && seen.r > seen.n / 2) { e.tightR = true; count++ }
+  })
+  report['street sides with no parked cars drawn, because a bike path runs there'] = count
+}
 {
   const g = new LaneGraph(streets, data)
   // Turn signs, back from headings to street pieces.
@@ -337,8 +357,9 @@ records.fit(streets, data)
 
 // ---------- Give every street a smooth bed. The survey blurs walls and cuts into the road beside them, so take heights along the
 // centre line only, smooth them lengthwise, and lay them flat across the street, fading into the land at its edges.
+const cover = new Float32Array(land.length)
 {
-  const bed = new LaneGraph(streets, data), road = records.road?.(bed), sum = new Float64Array(land.length), weight = new Float64Array(land.length), cover = new Float64Array(land.length), FADE = 5
+  const bed = new LaneGraph(streets, data), road = records.road?.(bed), sum = new Float64Array(land.length), weight = new Float64Array(land.length), FADE = 5
   for (const g of bed.edges) {
     if (g.src.kind === 'freeway' || g.src.bridge) continue // a bridge does not shape the ground under it
     const L = g.line.length, n = Math.max(2, Math.round(L / 2)), step = L / n, read = Array.from({ length: n + 1 }, (_, i) => { const h = road ? road(g, i * step) : surface(...g.line.place(i * step).p); return typeof h === 'number' ? { z: h, mended: false } : h }), raw = read.map((r) => r.z)
@@ -358,7 +379,8 @@ records.fit(streets, data)
   }
   for (let k = 0; k < land.length; k++) if (weight[k] > 0) land[k] += (sum[k] / weight[k] - land[k]) * cover[k]
 }
-const z = centimetres(land)
+// To the centimetre on and beside every street and path. Elsewhere to 4 cm, far finer than the survey is right: that takes an eighth off the download.
+const z = centimetres(land).map((h, k) => (cover[k] > 0 ? h : Math.round(h / 4) * 4))
 // Kept for each box and 200 m around it, not for the box around them all, most of which nobody rides.
 const grids = boxes.map(([bw, bs, be, bn]) => {
   const i0 = Math.floor((bw - 200 - ground.x) / step), j0 = Math.floor((bs - 200 - ground.y) / step), nx = Math.min(ground.nx - i0, Math.ceil((be - bw + 400) / step) + 1), ny = Math.min(ground.ny - j0, Math.ceil((bn - bs + 400) / step) + 1), out = new Int16Array(nx * ny)

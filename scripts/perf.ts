@@ -1,5 +1,5 @@
 // Measures the real time per frame, with the 60 Hz limit of the screen lifted, on fixed places and one fixed ride. About 35 seconds.
-// Usage: npm run perf -- [--url http://...] [--quality low|medium|high] [--light day|golden|fog|dusk] [--webgl] [--window] [--label name]
+// Usage: npm run perf -- [--only valencia,market] [--url http://...] [--quality low|medium|high] [--light day|golden|fog|dusk] [--webgl] [--window] [--label name]
 // Measures the production build in dist/ (run npm run build first) unless --url names another one, for comparing two builds.
 // Numbers from one run move with whatever else the machine is doing: alternate the two builds and repeat before comparing.
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -12,6 +12,7 @@ const has = (name: string) => process.argv.includes(`--${name}`)
 /** Dense streets first, then the Wiggle ridden by the pilot, which also loads new ground. */
 const SCENES: [string, string, number][] = [
   ['valencia', 'ride=-122.42178,37.7646&look=265', 4], ['market', 'ride=-122.4238,37.7715&look=40', 4], ['scott', 'ride=-122.4354,37.7731&look=85', 4], ['wiggle', 'ride=wiggle&auto', 10],
+  ['montgomery', 'ride=-122.4022,37.7887&look=40', 4], ['embarcadero', 'ride=-122.38791,37.78459&look=95', 4], ['chinatown', 'ride=-122.4061,37.7942&look=90', 4], ['bayside', 'ride=embarcadero&auto', 10],
 ]
 const server = flag('url') ? null : await preview({ preview: { port: 5299, strictPort: false }, logLevel: 'error' }), base = flag('url') || server!.resolvedUrls!.local[0]
 const browser = await chromium.launch({ channel: 'chrome', headless: !has('window'), args: ['--enable-unsafe-webgpu', '--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu', '--disable-gpu-vsync', '--disable-frame-rate-limit', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'] })
@@ -21,7 +22,8 @@ const quality = flag('quality', 'high'), light = flag('light', 'day')
 await page.addInitScript((s) => localStorage.setItem('bike-game', JSON.stringify({ version: 1, settings: s })), { quality, light })
 const rows: Record<string, unknown>[] = []
 let backend = ''
-for (const [name, query, seconds] of SCENES) {
+const only = flag('only').split(',').filter(Boolean)
+for (const [name, query, seconds] of SCENES.filter(([n]) => !only.length || only.includes(n))) {
   await page.goto(`${base}?seed=1&${query}${has('webgl') ? '&webgl' : ''}`)
   await page.waitForFunction(() => document.documentElement.dataset.ready === 'yes', undefined, { timeout: 90_000 })
   await page.waitForTimeout(1500)
