@@ -26,10 +26,6 @@ export interface CitySettings {
   units: 'mph' | 'km/h'
   /** ASSUMED where the city has no record: what the law says where nothing is posted, mph. */
   speed: number
-  /** Older than `facts`, and still read by src/route and src/ui: whose records these are. Goes when they read `facts`. */
-  records: string; ground: string
-  /** The same: who maps the bikeways, the city's own record or the map. */
-  bikeways: 'city' | 'map'
   /** The trees in the pack include those in parks, so none are invented there. */
   allTrees: boolean
   tagline: string
@@ -50,7 +46,7 @@ export const HOME = 'sf-wiggle'
 const datasf: FactSource = { name: 'DataSF', kind: 'city record', silence: 'unlisted' }, yxe: FactSource = { name: 'City of Saskatoon', kind: 'city record', silence: 'none' }, canada: FactSource = { name: 'Natural Resources Canada', kind: 'survey', date: '2021', silence: 'unknown' }
 export const CITIES: CitySettings[] = [
   {
-    id: HOME, name: 'San Francisco', units: 'mph', speed: 25, records: 'DataSF', ground: 'USGS', bikeways: 'city', allTrees: false, sea: { below: SEA },
+    id: HOME, name: 'San Francisco', units: 'mph', speed: 25, allTrees: false, sea: { below: SEA },
     // The city's speed record writes 0 for its usual 25 mph (docs/research/03-san-francisco-data.md).
     facts: { ground: { name: 'USGS', kind: 'survey', silence: 'unknown' }, bikeways: datasf, speeds: { ...datasf, silence: 'unknown' }, usual: { ...datasf, silence: 'unknown' }, signals: datasf, signs: datasf, buildings: datasf, trees: datasf },
     tagline: 'Ride the real streets of San Francisco. Find your own calmer way across town.',
@@ -63,7 +59,7 @@ export const CITIES: CitySettings[] = [
   },
   {
     // 50 km/h where nothing else is posted: City of Saskatoon, residential speed limit review, June 2021. No record needs it today, except where the map and the city differ.
-    id: 'saskatoon', name: 'Saskatoon', units: 'km/h', speed: 50 / 1.609344, records: 'City of Saskatoon', ground: 'Natural Resources Canada', bikeways: 'map', allTrees: true,
+    id: 'saskatoon', name: 'Saskatoon', units: 'km/h', speed: 50 / 1.609344, allTrees: true,
     // A building neither survey has a height for is drawn one storey high: the pack does not say which ones.
     facts: { ground: canada, bikeways: { name: 'OpenStreetMap', kind: 'map', silence: 'unlisted' }, speeds: { ...yxe, silence: 'unknown' }, usual: { name: 'City of Saskatoon, residential speed limit review', kind: 'city record', date: '2021-06', silence: 'unknown' }, signals: yxe, signs: yxe, buildings: { ...canada, date: '2021, towers 2019' }, trees: { ...canada, silence: 'unlisted' } },
     tagline: 'Ride the real streets of Saskatoon. Find your own calmer way across the river.',

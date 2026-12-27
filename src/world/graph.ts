@@ -21,7 +21,7 @@ export type Control = 'signal' | 'stop' | 'yield' | 'none'
 /** `button`: a signal stands there that only turns red when someone presses a button. The game does not run it. */
 /** `unsure`: nobody knows whether there is a sign, because the pack lists this end or because the city's settings say so of every end without one. It is driven like 'none' and never shown as one. */
 export interface Approach { edge: number; dir: Dir; heading: number; control: Control; unsure: boolean; button: boolean; group: number; junction: number }
-export type Rules = Pick<CitySettings, 'units' | 'speed'> & Partial<Pick<CitySettings, 'bikeways' | 'facts'>>
+export type Rules = Pick<CitySettings, 'units' | 'speed'> & Partial<Pick<CitySettings, 'facts'>>
 export interface Junction { id: number; nodes: number[]; p: Vec; radius: number; signal: boolean; groups: number; approaches: Approach[]; marked: boolean }
 export interface OnStreet { edge: Edge; s: number; side: number; d: number; heading: number }
 

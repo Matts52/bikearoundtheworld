@@ -1,6 +1,6 @@
 # BUG-4: Search cannot find names with ə or ı
 
-Status: open, latent. Found by reading the code for [FRQ-10](../frq/frq-10-baku.md), 2026-12-26; **run and confirmed 2026-12-27.** Not met in play: no name in San Francisco or Saskatoon is known to hold these letters. Severity: blocks Baku, where 102 of 107 street names hold ə, ı or İ ([research 7](../research/07-baku-data.md)). Owner: the `geospatial-engineer` agent, who owns `src/world`.
+Status: **fixed 2026-12-27**, in `src/world/places.ts` and `src/route/search.ts`, with tests in `tests/baku-words.test.ts` that fail without it. No Baku pack exists yet, so it was tested on names from the fixture; İçərişəhər itself is typed in by hand, because the downloaded map has nothing of that name. Found by reading the code for [FRQ-10](../frq/frq-10-baku.md), 2026-12-26; **run and confirmed 2026-12-27.** Not met in play: no name in San Francisco or Saskatoon is known to hold these letters. Severity: blocks Baku, where 102 of 107 street names hold ə, ı or İ ([research 7](../research/07-baku-data.md)). Owner: the `geospatial-engineer` agent, who owns `src/world`.
 
 ## What happens
 

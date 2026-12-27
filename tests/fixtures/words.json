@@ -1,0 +1,1278 @@
+{
+ "sf-wiggle": {
+  "streets": {
+   "7": [
+    [
+     "Bikeway, your way | Not looked up: this street has no name to matchUnknown",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | Unknown; 35 mph is assumedUnknown",
+     "Lanes | 2, one-wayMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | Yes, though our width estimate leaves no room to show themAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ],
+    [
+     "Bikeway, your way | Not looked up: this street has no name to matchUnknown",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | Unknown; 35 mph is assumedUnknown",
+     "Next junction | Traffic lightCity record DataSF, records of 2024-05-28",
+     "Lanes | 2, one-way against youMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | Yes, though our width estimate leaves no room to show themAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ]
+   ],
+   "167": [
+    [
+     "Bikeway, your way | Painted bike laneCity record DataSF, 1986, record of 2023-05-19",
+     "Turn lane | Cars turning at the next junction cross or share your sideMapped OpenStreetMap, 2026-12-27",
+     "Double parking | Not known here; they make a street harder to rideUnknown",
+     "Bikeway at junctions | The records do not say how it ends or meets turning carsUnknown",
+     "Speed limit | 25 mphCity record DataSF, record of 2016-05-10",
+     "Next junction | Traffic lightCity record DataSF, records of 2024-05-28",
+     "Lanes | 3, one-way; 7 with the other side, 1 for buses (taxis may use some)Mapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ],
+    [
+     "Bikeway, your way | None in the city's recordsCity record DataSF, most records of 2023-05-19",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 25 mphCity record DataSF, record of 2016-05-10",
+     "Next junction | Traffic lightCity record DataSF, records of 2024-05-28",
+     "Lanes | 3, one-way against you; 7 with the other side, 1 for buses (taxis may use some)Mapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ]
+   ],
+   "240": [
+    [
+     "Bikeway | Path or cycle trackMapped OpenStreetMap, 2026-12-27"
+    ],
+    [
+     "Bikeway | Path or cycle trackMapped OpenStreetMap, 2026-12-27"
+    ]
+   ],
+   "241": [
+    [
+     "Bikeway, your way | Separated bikeway (parking, concrete island)City record DataSF, 2022, record of 2023-05-19",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Bikeway at junctions | The records do not say how it ends or meets turning carsUnknown",
+     "Speed limit | 25 mph, the city defaultAssumed",
+     "Next junction | No sign or light for you in the recordsCity record DataSF, records of 2024-04-30",
+     "Lanes | 3, one-way, 1 for buses (taxis may use some)Mapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesMapped OpenStreetMap, 2026-12-27",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ],
+    [
+     "Bikeway, your way | None in the city's recordsCity record DataSF, most records of 2023-05-19",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 25 mph, the city defaultAssumed",
+     "Next junction | Traffic lightCity record DataSF, records of 2024-05-28",
+     "Lanes | 3, one-way against you, 1 for buses (taxis may use some)Mapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesMapped OpenStreetMap, 2026-12-27",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ]
+   ],
+   "398": [
+    [
+     "Bikeway, your way | Not known: a city record runs along here, but its street name does not matchUnknown",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | Unknown; 35 mph is assumedUnknown",
+     "Next junction | Traffic lightCity record DataSF, records of 2024-05-28",
+     "Lanes | 1, one-way; 2 with the other sideAssumed",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ],
+    [
+     "Bikeway, your way | Not known: a city record runs along here, but its street name does not matchUnknown",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | Unknown; 35 mph is assumedUnknown",
+     "Next junction | No sign or light for you in the recordsCity record DataSF, records of 2024-04-30",
+     "Lanes | 1, one-way against you; 2 with the other sideAssumed",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ]
+   ],
+   "620": [
+    [
+     "Bikeway, your way | None on the road. The city lists a path beside itCity record DataSF, most records of 2023-05-19",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 25 mphCity record DataSF, record of 2024-04-24",
+     "Lanes | 2, two-wayAssumed",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ],
+    [
+     "Bikeway, your way | None on the road. The city lists a path beside itCity record DataSF, most records of 2023-05-19",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 25 mphCity record DataSF, record of 2024-04-24",
+     "Lanes | 2, two-wayAssumed",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ]
+   ],
+   "911": [
+    [
+     "Bikeway, your way | Buffered bike laneCity record DataSF, 2019, record of 2023-05-19",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Bikeway at junctions | The records do not say how it ends or meets turning carsUnknown",
+     "Speed limit | 25 mphCity record DataSF, record of 2016-05-10",
+     "Next junction | Traffic lightCity record DataSF, records of 2024-05-28",
+     "Lanes | 2, two-wayMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ],
+    [
+     "Bikeway, your way | Painted bike lane (safe-hit posts)City record DataSF, 2019, record of 2023-05-19",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Bikeway at junctions | The records do not say how it ends or meets turning carsUnknown",
+     "Speed limit | 25 mphCity record DataSF, record of 2016-05-10",
+     "Lanes | 2, two-wayMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ]
+   ],
+   "1006": [
+    [
+     "Bikeway, your way | Marked route, shared with carsCity record DataSF, 2010, record of 2023-05-19",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 25 mph, the city defaultAssumed",
+     "Lanes | 1, one-way, 1 for buses (taxis may use some)Assumed",
+     "Parked cars | NoMapped OpenStreetMap, 2026-12-27",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ],
+    [
+     "Bikeway, your way | None in the city's recordsCity record DataSF, most records of 2023-05-19",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 25 mph, the city defaultAssumed",
+     "Lanes | 1, one-way against you, 1 for buses (taxis may use some)Assumed",
+     "Parked cars | NoMapped OpenStreetMap, 2026-12-27",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ]
+   ],
+   "1016": [
+    [
+     "Bikeway, your way | Separated bikeway (concrete, parking, safe-hit posts)City record DataSF, 2018, record of 2023-05-19",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Bikeway at junctions | The records do not say how it ends or meets turning carsUnknown",
+     "Speed limit | 25 mphCity record DataSF, record of 2016-05-10",
+     "Lanes | 3, two-wayMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ],
+    [
+     "Bikeway, your way | Marked route, shared with carsCity record DataSF, 2018, record of 2023-05-19",
+     "Turn lane | Cars turning at the next junction cross or share your sideMapped OpenStreetMap, 2026-12-27",
+     "Double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 25 mphCity record DataSF, record of 2016-05-10",
+     "Next junction | Traffic lightCity record DataSF, records of 2024-05-28",
+     "Lanes | 3, two-wayMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ]
+   ],
+   "1033": [
+    [
+     "Bikeway, your way | Separated bikeway (parking)City record DataSF, 2015, record of 2023-05-19",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Bikeway at junctions | The records do not say how it ends or meets turning carsUnknown",
+     "Speed limit | 25 mph, the city defaultAssumed",
+     "Next junction | No sign or light for you in the recordsCity record DataSF, records of 2024-04-30",
+     "Lanes | 2, one-way; 6 with the other sideMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ],
+    [
+     "Bikeway, your way | None in the city's recordsCity record DataSF, most records of 2023-05-19",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 25 mph, the city defaultAssumed",
+     "Next junction | Traffic lightCity record DataSF, records of 2024-05-28",
+     "Lanes | 2, one-way against you; 6 with the other sideMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ]
+   ],
+   "1036": [
+    [
+     "Bikeway, your way | Marked route, shared with cars. Records disagree; the newest is shownCity record DataSF, 2004, record of 2023-05-19",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 25 mph, the city defaultAssumed",
+     "Lanes | 1, one-wayAssumed",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ],
+    [
+     "Bikeway, your way | None in the city's recordsCity record DataSF, most records of 2023-05-19",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 25 mph, the city defaultAssumed",
+     "Lanes | 1, one-way against youAssumed",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ]
+   ],
+   "1153": [
+    [
+     "Bikeway, your way | Painted bike laneCity record DataSF, record of 2023-05-19",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Bikeway at junctions | The records do not say how it ends or meets turning carsUnknown",
+     "Speed limit | 25 mph, the city defaultAssumed",
+     "Next junction | Traffic lightCity record DataSF, records of 2024-05-28",
+     "Lanes | 2, two-wayMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesMapped OpenStreetMap, 2026-12-27",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ],
+    [
+     "Bikeway, your way | Painted bike laneCity record DataSF, record of 2023-05-19",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Bikeway at junctions | The records do not say how it ends or meets turning carsUnknown",
+     "Speed limit | 25 mph, the city defaultAssumed",
+     "Next junction | Traffic lightCity record DataSF, records of 2024-05-28",
+     "Lanes | 2, two-wayMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesMapped OpenStreetMap, 2026-12-27",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ]
+   ],
+   "1457": [
+    [
+     "Bikeway, your way | Painted bike lane. Records disagree; the newest is shownCity record DataSF, 2018, record of 2023-05-19",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Bikeway at junctions | The records do not say how it ends or meets turning carsUnknown",
+     "Speed limit | 25 mphCity record DataSF, record of 2016-05-10",
+     "Lanes | 5, two-wayMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | NoMapped OpenStreetMap, 2026-12-27",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ],
+    [
+     "Bikeway, your way | Painted bike lane. Records disagree; the newest is shownCity record DataSF, 2018, record of 2023-05-19",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Bikeway at junctions | The records do not say how it ends or meets turning carsUnknown",
+     "Speed limit | 25 mphCity record DataSF, record of 2016-05-10",
+     "Lanes | 5, two-wayMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | NoMapped OpenStreetMap, 2026-12-27",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ]
+   ],
+   "1697": [
+    [
+     "Bikeway, your way | Marked route, shared with carsCity record DataSF, 2006, record of 2023-05-19",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 25 mphCity record DataSF, record of 2018-01-02",
+     "Next junction | You have a stop signCity record DataSF, records of 2024-04-30",
+     "Lanes | 1, one-way; 2 with the other sideAssumed",
+     "Parked cars | YesMapped OpenStreetMap, 2026-12-27",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ],
+    [
+     "Bikeway, your way | None in the city's recordsCity record DataSF, most records of 2023-05-19",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 25 mphCity record DataSF, record of 2018-01-02",
+     "Next junction | No sign or light for you in the recordsCity record DataSF, records of 2024-04-30",
+     "Lanes | 1, one-way against you; 2 with the other sideAssumed",
+     "Parked cars | YesMapped OpenStreetMap, 2026-12-27",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ]
+   ],
+   "1699": [
+    [
+     "Bikeway, your way | Separated bikeway (parking, safe-hit posts)City record DataSF, 2019, record of 2023-05-19",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Bikeway at junctions | The records do not say how it ends or meets turning carsUnknown",
+     "Speed limit | 20 mphCity record DataSF, record of 2022-05-17",
+     "Lanes | 1, one-wayAssumed",
+     "Parked cars | NoMapped OpenStreetMap, 2026-12-27",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ],
+    [
+     "Bikeway, your way | None in the city's recordsCity record DataSF, most records of 2023-05-19",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 20 mphCity record DataSF, record of 2022-05-17",
+     "Lanes | 1, one-way against youAssumed",
+     "Parked cars | NoMapped OpenStreetMap, 2026-12-27",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ]
+   ],
+   "1758": [
+    [
+     "Bikeway, your way | Marked route, shared with carsCity record DataSF, record of 2023-05-19",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 25 mphCity record DataSF, record of 2016-05-10",
+     "Next junction | Traffic lightCity record DataSF, records of 2024-05-28",
+     "Lanes | 5, two-way, 1 for buses (taxis may use some)Mapped OpenStreetMap, 2026-12-27",
+     "Parked cars | NoMapped OpenStreetMap, 2026-12-27",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ],
+    [
+     "Bikeway, your way | Marked route, shared with carsCity record DataSF, record of 2023-05-19",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 25 mphCity record DataSF, record of 2016-05-10",
+     "Next junction | Traffic lightCity record DataSF, records of 2024-05-28",
+     "Lanes | 5, two-way, 1 for buses (taxis may use some)Mapped OpenStreetMap, 2026-12-27",
+     "Parked cars | NoMapped OpenStreetMap, 2026-12-27",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ]
+   ],
+   "2003": [
+    [
+     "Bikeway, your way | Separated bikeway (safe-hit posts)City record DataSF, 2017, record of 2023-05-19",
+     "Turn lane | Cars turning at the next junction cross or share your sideMapped OpenStreetMap, 2026-12-27",
+     "Double parking | Not known here; they make a street harder to rideUnknown",
+     "Bikeway at junctions | The records do not say how it ends or meets turning carsUnknown",
+     "Speed limit | 25 mph, the city defaultAssumed",
+     "Next junction | No sign or light for you in the recordsCity record DataSF, records of 2024-04-30",
+     "Lanes | 3, one-way; 6 with the other sideMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ],
+    [
+     "Bikeway, your way | None in the city's recordsCity record DataSF, most records of 2023-05-19",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 25 mph, the city defaultAssumed",
+     "Next junction | Traffic lightCity record DataSF, records of 2024-05-28",
+     "Lanes | 3, one-way against you; 6 with the other sideMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ]
+   ],
+   "2128": [
+    [
+     "Bikeway, your way | Buffered bike lane. Records disagree; the newest is shownCity record DataSF, 2017, record of 2023-05-19",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Bikeway at junctions | The records do not say how it ends or meets turning carsUnknown",
+     "Speed limit | 20 mphCity record DataSF, record of 2022-05-17",
+     "Lanes | 2, two-wayAssumed",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ],
+    [
+     "Bikeway, your way | Separated bikeway (parking). Records disagree; the newest is shownCity record DataSF, 2017, record of 2023-05-19",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Bikeway at junctions | The records do not say how it ends or meets turning carsUnknown",
+     "Speed limit | 20 mphCity record DataSF, record of 2022-05-17",
+     "Lanes | 2, two-wayAssumed",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ]
+   ],
+   "2870": [
+    [
+     "Bikeway, your way | Separated bikeway (concrete, safe-hit posts)City record DataSF, 2017, record of 2023-05-19",
+     "Turn lane | Cars turning at the next junction cross or share your sideMapped OpenStreetMap, 2026-12-27",
+     "Double parking | Not known here; they make a street harder to rideUnknown",
+     "Bikeway at junctions | The records do not say how it ends or meets turning carsUnknown",
+     "Speed limit | 25 mphCity record DataSF, record of 2017-12-05",
+     "Next junction | Traffic lightCity record DataSF, records of 2024-05-28",
+     "Lanes | 4, one-wayMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | Yes, though our width estimate leaves no room to show themMapped OpenStreetMap, 2026-12-27",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ],
+    [
+     "Bikeway, your way | None in the city's recordsCity record DataSF, most records of 2023-05-19",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 25 mphCity record DataSF, record of 2017-12-05",
+     "Lanes | 4, one-way against youMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | Yes, though our width estimate leaves no room to show themMapped OpenStreetMap, 2026-12-27",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ]
+   ],
+   "3734": [
+    [
+     "Bikeway, your way | None in the city's recordsCity record DataSF, most records of 2023-05-19",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 25 mph, the city defaultAssumed",
+     "Next junction | No sign or light for you in the recordsCity record DataSF, records of 2024-04-30",
+     "Lanes | 1, one-way; 3 with the other side, 1 for buses (taxis may use some)Assumed",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ],
+    [
+     "Bikeway, your way | None in the city's recordsCity record DataSF, most records of 2023-05-19",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 25 mph, the city defaultAssumed",
+     "Next junction | Traffic lightCity record DataSF, records of 2024-05-28",
+     "Lanes | 1, one-way against you; 3 with the other side, 1 for buses (taxis may use some)Assumed",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ]
+   ]
+  },
+  "every": "e14f850759b1e2240c640d80528eeba0faf423066d7cc2963af9921c4e3dc225",
+  "notes": [
+   "Planned in a game. Streets from OpenStreetMap, downloaded 2026-12-27; bikeways, speeds, signals and stop signs from DataSF, most bikeway records dated 2023-05-19. Streets change: check signs and conditions as you ride. Stress levels are estimates, not a promise. Turn bans come from the map and may be incomplete.",
+   "Planned in a game. Streets from OpenStreetMap, downloaded 2026-12-27; bikeways, speeds, signals and stop signs from DataSF, most bikeway records dated 2023-05-19. Streets change: check signs and conditions as you ride. Stress levels are estimates, not a promise. Some facts were missing, so parts may be more stressful than shown. Turn bans come from the map and may be incomplete."
+  ],
+  "credits": "© OpenStreetMap contributors <https://www.openstreetmap.org/copyright>. City data: DataSF. Ground and park trees: USGS.",
+  "searches": {
+   "": {
+    "first": [
+     "California Volunteers Memorial | Historic monument, Dolores Street | 550.7,-13.9 | n358803219",
+     "San Francisco Mint | Historic place, 155 Hermann Street | 454.0,170.2 | w115944818",
+     "Wiggle Bike Mural | Artwork, Duboce Avenue | 410.1,49.2 | n4013664175",
+     "Domestic Seating | Artwork, Duboce Avenue | 304.6,56.6 | r14507094",
+     "The Silly Pink Bunny | Artwork, Haight Street | 590.0,404.1 | n14023142820",
+     "Golden angel with lamp in right hand | Artwork, Haight Street | 214.2,343.9 | n2670415979"
+    ],
+    "all": "277 41bb33ee4770b156c3f86c6f34bc4a65e908f6b10ad041494f2db835122137e8"
+   },
+   "haight scott": {
+    "first": [
+     "Haight Street and Scott Street | Crossing | -211.1,276.1 | "
+    ],
+    "all": "1 4285eefb9f65e01a8625d8b4f61bb691985960af07c0de6d2d69ece02e602740"
+   },
+   "scott st & haight st": {
+    "first": [
+     "Scott Street and Haight Street | Crossing | -211.1,276.1 | "
+    ],
+    "all": "1 1eaae1291848780f0e1364f609997fd3f539dadf94d74a78078fe13f4d9692bc"
+   },
+   "market": {
+    "first": [
+     "Market Street & Dolores Street | Tram stop, Market Street | 517.1,-10.4 | n6315233956",
+     "Market Street & Buchanan Street | Tram stop, Market Street | 606.0,89.0 | n6315233957",
+     "Market Street & Church Street | Tram stop, Market Street | 387.1,-129.0 | n6315233959",
+     "Market Street & Guerrero Street | Tram stop, Market Street | 701.6,174.3 | n6315233960",
+     "Market Street & Church Street | Tram stop, Market Street | 334.2,-193.3 | n6315233958",
+     "Market Street & Laguna Street | Tram stop, Market Street | 734.7,215.7 | n6315233961"
+    ],
+    "all": "42 71011956c3b6a0156925823ee87018e905955276749751cdc634ed9e381ae802"
+   },
+   "duboce park": {
+    "first": [
+     "Duboce Park | Park, Potomac Street | 39.0,103.1 | w24562854",
+     "Duboce Park Cafe | Cafe, 2 Sanchez Street | 143.6,22.8 | n4030622426",
+     "Duboce Park Playground | Playground, Duboce Avenue | -116.1,16.4 | r17584404",
+     "Duboce Avenue and Elgin Park | Crossing | 867.0,92.3 | ",
+     "Duboce Avenue & Noe Street | Station, Duboce Avenue | -59.4,18.6 | n5352469623",
+     "Bike parking | Bicycle parking, Duboce Avenue | 354.9,45.5 | n12790715281"
+    ],
+    "all": "10 2d57c1b81fd536dfc431c7b91fbb2ebf4dfb12d2d95db2b05bdcf2efda8580ae"
+   },
+   "cafe": {
+    "first": [
+     "Cafe du Nord | Music venue, 2174 Market Street | 240.0,-270.8 | n14480091217",
+     "Cafe International | Cafe, Haight Street | 201.4,342.0 | n647656785",
+     "Cafe Réveille | Cafe, 201 Steiner Street | 93.3,230.2 | n647656706",
+     "Cafe La Noisette | Cafe, Mission Street | 1161.0,-281.3 | n5087510721",
+     "Cafe de Casa | Cafe, 3985 17th Street | -134.5,-718.8 | n5250557322",
+     "Cafe Mystique | Cafe, 464 Castro Street | -183.0,-833.2 | n2318141840"
+    ],
+    "all": "18 56acfa66b2ceeab2cfd5254c7018d3b999b2ae8d6abedc915862f380d8a931fb"
+   },
+   "church": {
+    "first": [
+     "Church | Station, Market Street | 332.2,-195.3 | n5321969157",
+     "Churchill | Pub, 198 Church Street | 345.6,-127.3 | n5352315989",
+     "Church Street & Market Street | Station, Church Street | 366.0,-208.9 | n7207147411",
+     "Church Street & Market Street | Tram stop, Church Street | 354.4,-251.2 | n12893776147",
+     "Church Street Cafe | Cafe, 260 Church Street | 358.7,-285.0 | n2187987262",
+     "Church Street Groceteria | Corner shop, 300 Church Street | 362.1,-328.9 | n1960941273"
+    ],
+    "all": "42 d6130a57931f35695f15e7734a357c66a8ae81ed57c274f8e305f639ee095f57"
+   },
+   "church church": {
+    "first": [
+     "Duboce Avenue & Church Street | Station, Church Street | 338.1,52.9 | n5352469621",
+     "Market Street & Church Street | Tram stop, Market Street | 387.1,-129.0 | n6315233959",
+     "Saint Francis Lutheran Church | Place of worship, 152 Church Street | 341.8,-44.3 | w261268781",
+     "Churchill | Pub, 198 Church Street | 345.6,-127.3 | n5352315989",
+     "Market Street & Church Street | Tram stop, Market Street | 334.2,-193.3 | n6315233958",
+     "Church Street & Market Street | Station, Church Street | 366.0,-208.9 | n7207147411"
+    ],
+    "all": "12 4df37f33a29dcbb4c9e893a406ad4434713ce310879d0c9d45d4432ef6ae4b2e"
+   },
+   "19th ave": {
+    "first": [
+     "19th Avenue Baptist Church | Place of worship, 1370 19th Avenue | -3880.7,-743.7 | w267734029",
+     "19th Avenue Chinese Baptist Church | Place of worship, 1398 19th Avenue | -3876.6,-789.8 | w267734027",
+     "19th Avenue Japanese Baptist Church | Place of worship, 1386 19th Avenue | -3877.7,-776.9 | n4093613590",
+     "19th Avenue Liquors | Liquor store, Noriega Street | -3804.8,-1636.3 | n6720332255",
+     "19th Avenue and Balboa Street | Crossing | -3969.3,843.3 | ",
+     "19th Avenue and Cabrillo Street | Crossing | -3957.5,636.3 | "
+    ],
+    "all": "35 b17322137af7899116bb2eb373d246a4bb73126acedce70a3d7f6f7f5e882c4a"
+   },
+   "golden gate park": {
+    "first": [
+     "Golden Gate Park | Park | -6798.4,-537.6 | w158602261",
+     "Golden Gate Park Community Gardens | Garden, Arguello Boulevard | -2188.3,-319.3 | w257183576",
+     "Golden Gate Park Police Station | Police | -1969.5,-110.6 | r16603686",
+     "Golden Gate Park Senior Center | Community centre, 6101 Fulton Street | -5636.8,332.0 | w120483957",
+     "Golden Gate Park Dog Training Area | Dog park, Fulton Street | -5825.4,321.2 | w389128196",
+     "Golden Gate Avenue and Parker Avenue | Crossing | -1781.6,873.2 | "
+    ],
+    "all": "9 6242e0417ecd02660b0a7c4bff7eeadaf81f5395c89ecf52440e5694968c06cf"
+   },
+   "bike shop": {
+    "first": [
+     "Freewheel Bike Shop | Bike shop, 1920 Hayes Street | -1333.6,520.4 | n414270268",
+     "Bay Wheels | Bicycle rental, Market Street | 536.7,24.3 | w1061923746",
+     "Bike parking | Bicycle parking, Market Street | 521.4,-14.2 | n8815131940",
+     "Bike parking | Bicycle parking, Market Street | 515.9,-19.4 | n8815074711",
+     "Bike parking | Bicycle parking, Dolores Street | 539.1,-22.1 | n8815131925",
+     "Bike parking | Bicycle parking, Market Street | 573.1,40.5 | n8815131926"
+    ],
+    "all": "12 18afe5387e9d82bfc515233bf508a482a6300c6eda8914c29479c057ee331947"
+   },
+   "lycee francais": {
+    "first": [
+     "Lycée Français de San Francisco | School, 755 Ashbury Street | -1195.6,-97.6 | w672441194",
+     "Lycée Francais de San Francisco | School, 1201 Ortega Street | -3899.8,-1849.3 | r3764023",
+     "Lycée Français de San Francisco | School, 1201 Ortega Street | -3844.2,-1846.1 | w311120377"
+    ],
+    "all": "3 85e92dcf2c8074f22d8aecc4d186db7afc0d993d304e97e32870114aa791d6cb"
+   },
+   "taqueria": {
+    "first": [
+     "Taquería Estrella | Restaurant, 533 Haight Street | 172.6,337.5 | n4894498744",
+     "Taqueria La Cumbre | Restaurant, 515 Valencia Street | 980.5,-492.4 | n4818955821",
+     "Taqueria Los Cayotes | Fast food, Wiese Street | 1101.0,-428.5 | n4322166629",
+     "Taqueria Cazadores | Restaurant, 1600 Mission Street | 1256.8,409.3 | w460114150",
+     "Taqueria El Buen Sabor | Restaurant, 699 Valencia Street | 1003.9,-798.4 | n4163759705",
+     "Taqueria Cancun | Restaurant, 2288 Mission Street | 1211.5,-946.6 | n2485515167"
+    ],
+    "all": "18 47d15fa7afddfd2616d8b60e929d077035ea137cc8522b82770af1b671882de0"
+   },
+   "suppenkuche": {
+    "first": [
+     "Suppenküche | Restaurant, 525 Laguna Street | 593.4,817.6 | n529772421"
+    ],
+    "all": "1 aced758f4838c8fcea242bbe1016540f0d24a5014ef0d8fc46ffe0ff1decb80b"
+   },
+   "patricia's green": {
+    "first": [
+     "Patricia's Green | Park | 748.3,848.6 | w28015862",
+     "Patricia's Green Playground | Playground, Octavia Street | 772.7,774.3 | w60832033"
+    ],
+    "all": "2 61584c0ed6823802302c50a97cf05fd1560ee6babfd4df02e145095e1db8dba8"
+   },
+   "the mill": {
+    "first": [
+     "The Mill | Cafe, 736 Divisadero Street | -445.8,825.6 | n2786939583"
+    ],
+    "all": "1 849e142fe3b925b9d91485332a889f3c395910b1687dc645df643b465040bb22"
+   },
+   "toilets": {
+    "first": [
+     "Toilets | Toilets, Market Street | 455.2,-56.6 | n1309649654",
+     "Toilets | Toilets, Chula Lane | 519.8,-573.8 | w1560115061",
+     "Toilets | Toilets, 50 Scott Street | -111.6,89.3 | n8395167118",
+     "Toilets | Toilets, Linden Street | 485.4,759.4 | n3931486668",
+     "Toilets | Toilets, Hayes Street | -111.8,716.9 | w389112749",
+     "Toilets | Toilets, Market Street | -157.9,-681.6 | n1309649655"
+    ],
+    "all": "18 1530c92df6acd1cca137dc6d3bd3ae52f6dcc74e65eebe2ef251f44f9543b9ec"
+   },
+   "三藩市": {
+    "first": [
+     "三藩市以琳教會 | Place of worship, 1200 5th Avenue | -2570.2,-335.3 | w265959139"
+    ],
+    "all": "1 b988fdef7ab50bea84edd12c989bc1061021586f37fc50776ac3c4d0e013ef29"
+   },
+   "pho phu quoc": {
+    "first": [
+     "PPQ (Phở Phú Quốc) Beef Noodle House | Restaurant, 1816 Irving Street | -3926.8,-604.5 | n4017234497"
+    ],
+    "all": "1 0b8e6f9ed674c8395ea4401513bb1530cd5e6f93ad2b32f79d49920690554d58"
+   },
+   "xq": {
+    "first": [],
+    "all": "0 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   }
+  }
+ },
+ "saskatoon": {
+  "streets": {
+   "0": [
+    [
+     "Bikeway, your way | None on the mapMapped OpenStreetMap, 2026-12-27",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 50 km/hCity record City of Saskatoon, record of 2024-09-09",
+     "Lanes | 2, one-way; 4 with the other sideMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ],
+    [
+     "Bikeway, your way | None on the mapMapped OpenStreetMap, 2026-12-27",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 50 km/hCity record City of Saskatoon, record of 2024-09-09",
+     "Lanes | 2, one-way against you; 4 with the other sideMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ]
+   ],
+   "1": [
+    [
+     "Bikeway, your way | None on the mapMapped OpenStreetMap, 2026-12-27",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 50 km/hCity record City of Saskatoon, record of 2024-09-09",
+     "Lanes | 2, one-way; 4 with the other sideMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | NoMapped OpenStreetMap, 2026-12-27",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ],
+    [
+     "Bikeway, your way | None on the mapMapped OpenStreetMap, 2026-12-27",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 50 km/hCity record City of Saskatoon, record of 2024-09-09",
+     "Lanes | 2, one-way against you; 4 with the other sideMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | NoMapped OpenStreetMap, 2026-12-27",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ]
+   ],
+   "2": [
+    [
+     "Bikeway, your way | None on the mapMapped OpenStreetMap, 2026-12-27",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 50 km/hCity record City of Saskatoon, record of 2024-09-09",
+     "Next junction | No sign or light for you in the recordsCity record City of Saskatoon, records of 2024-09-09",
+     "Lanes | 2, one-way; 4 with the other sideMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ],
+    [
+     "Bikeway, your way | None on the mapMapped OpenStreetMap, 2026-12-27",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 50 km/hCity record City of Saskatoon, record of 2024-09-09",
+     "Next junction | Traffic lightCity record City of Saskatoon, records of 2024-09-09",
+     "Lanes | 2, one-way against you; 4 with the other sideMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ]
+   ],
+   "3": [
+    [
+     "Bikeway, your way | None on the mapMapped OpenStreetMap, 2026-12-27",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 50 km/hCity record City of Saskatoon, record of 2024-09-09",
+     "Next junction | Traffic lightCity record City of Saskatoon, records of 2024-09-09",
+     "Lanes | 2, one-way; 4 with the other sideMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ],
+    [
+     "Bikeway, your way | None on the mapMapped OpenStreetMap, 2026-12-27",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 50 km/hCity record City of Saskatoon, record of 2024-09-09",
+     "Next junction | No sign or light for you in the recordsCity record City of Saskatoon, records of 2024-09-09",
+     "Lanes | 2, one-way against you; 4 with the other sideMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ]
+   ],
+   "4": [
+    [
+     "Bikeway, your way | None on the mapMapped OpenStreetMap, 2026-12-27",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 50 km/hCity record City of Saskatoon, record of 2024-09-09",
+     "Lanes | 2, one-way; 4 with the other sideMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ],
+    [
+     "Bikeway, your way | None on the mapMapped OpenStreetMap, 2026-12-27",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 50 km/hCity record City of Saskatoon, record of 2024-09-09",
+     "Lanes | 2, one-way against you; 4 with the other sideMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ]
+   ],
+   "5": [
+    [
+     "Bikeway, your way | None on the mapMapped OpenStreetMap, 2026-12-27",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 50 km/hCity record City of Saskatoon, record of 2024-09-09",
+     "Next junction | No sign or light for you in the recordsCity record City of Saskatoon, records of 2024-09-09",
+     "Lanes | 2, one-way; 4 with the other sideMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ],
+    [
+     "Bikeway, your way | None on the mapMapped OpenStreetMap, 2026-12-27",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 50 km/hCity record City of Saskatoon, record of 2024-09-09",
+     "Next junction | Traffic lightCity record City of Saskatoon, records of 2024-09-09",
+     "Lanes | 2, one-way against you; 4 with the other sideMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ]
+   ],
+   "6": [
+    [
+     "Bikeway, your way | None on the mapMapped OpenStreetMap, 2026-12-27",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 50 km/hCity record City of Saskatoon, record of 2024-09-09",
+     "Next junction | Traffic lightCity record City of Saskatoon, records of 2024-09-09",
+     "Lanes | 2, one-way; 4 with the other sideMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ],
+    [
+     "Bikeway, your way | None on the mapMapped OpenStreetMap, 2026-12-27",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 50 km/hCity record City of Saskatoon, record of 2024-09-09",
+     "Next junction | No sign or light for you in the recordsCity record City of Saskatoon, records of 2024-09-09",
+     "Lanes | 2, one-way against you; 4 with the other sideMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ]
+   ],
+   "7": [
+    [
+     "Bikeway, your way | None on the mapMapped OpenStreetMap, 2026-12-27",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 50 km/hCity record City of Saskatoon, record of 2024-09-09",
+     "Lanes | 4, two-wayMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ],
+    [
+     "Bikeway, your way | None on the mapMapped OpenStreetMap, 2026-12-27",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 50 km/hCity record City of Saskatoon, record of 2024-09-09",
+     "Lanes | 4, two-wayMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ]
+   ],
+   "8": [
+    [
+     "Bikeway, your way | None on the mapMapped OpenStreetMap, 2026-12-27",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 50 km/hCity record City of Saskatoon, record of 2024-09-09",
+     "Next junction | Traffic lightCity record City of Saskatoon, records of 2024-09-09",
+     "Lanes | 4, two-wayMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ],
+    [
+     "Bikeway, your way | None on the mapMapped OpenStreetMap, 2026-12-27",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 50 km/hCity record City of Saskatoon, record of 2024-09-09",
+     "Next junction | Traffic lightCity record City of Saskatoon, records of 2024-09-09",
+     "Lanes | 4, two-wayMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ]
+   ],
+   "9": [
+    [
+     "Bikeway, your way | None on the mapMapped OpenStreetMap, 2026-12-27",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 50 km/hCity record City of Saskatoon, record of 2024-09-09",
+     "Next junction | No sign or light for you in the recordsCity record City of Saskatoon, records of 2024-09-09",
+     "Lanes | 4, two-wayMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ],
+    [
+     "Bikeway, your way | None on the mapMapped OpenStreetMap, 2026-12-27",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 50 km/hCity record City of Saskatoon, record of 2024-09-09",
+     "Next junction | Traffic lightCity record City of Saskatoon, records of 2024-09-09",
+     "Lanes | 4, two-wayMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ]
+   ],
+   "16": [
+    [
+     "Bikeway, your way | None on the mapMapped OpenStreetMap, 2026-12-27",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 50 km/hCity record City of Saskatoon, record of 2024-09-09",
+     "Lanes | 2, one-way; 4 with the other sideMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | Yes, though our width estimate leaves no room to show themAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ],
+    [
+     "Bikeway, your way | None on the mapMapped OpenStreetMap, 2026-12-27",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 50 km/hCity record City of Saskatoon, record of 2024-09-09",
+     "Lanes | 2, one-way against you; 4 with the other sideMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | Yes, though our width estimate leaves no room to show themAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ]
+   ],
+   "35": [
+    [
+     "Bikeway, your way | None on the mapMapped OpenStreetMap, 2026-12-27",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 50 km/hCity record City of Saskatoon, record of 2024-09-09",
+     "Next junction | You have a stop signCity record City of Saskatoon, records of 2024-09-09",
+     "Lanes | 2, two-wayMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ],
+    [
+     "Bikeway, your way | None on the mapMapped OpenStreetMap, 2026-12-27",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 50 km/hCity record City of Saskatoon, record of 2024-09-09",
+     "Next junction | You have a yield signCity record City of Saskatoon, records of 2024-09-09",
+     "Lanes | 2, two-wayMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ]
+   ],
+   "62": [
+    [
+     "Bikeway, your way | None on the mapMapped OpenStreetMap, 2026-12-27",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 50 km/hCity record City of Saskatoon, record of 2024-09-09",
+     "Next junction | Traffic lightCity record City of Saskatoon, records of 2024-09-09",
+     "Lanes | 1, one-way; 2 with the other sideAssumed",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ],
+    [
+     "Bikeway, your way | None on the mapMapped OpenStreetMap, 2026-12-27",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 50 km/hCity record City of Saskatoon, record of 2024-09-09",
+     "Next junction | No sign or light for you in the recordsCity record City of Saskatoon, records of 2024-09-09",
+     "Lanes | 1, one-way against you; 2 with the other sideAssumed",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ]
+   ],
+   "128": [
+    [
+     "Bikeway, your way | Marked route, shared with carsMapped OpenStreetMap, 2026-12-27",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 30 km/hCity record City of Saskatoon, record of 2024-09-09",
+     "Next junction | No sign or light for you in the recordsCity record City of Saskatoon, records of 2024-09-09",
+     "Lanes | 2, two-wayAssumed",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ],
+    [
+     "Bikeway, your way | Marked route, shared with carsMapped OpenStreetMap, 2026-12-27",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 30 km/hCity record City of Saskatoon, record of 2024-09-09",
+     "Next junction | No sign or light for you in the recordsCity record City of Saskatoon, records of 2024-09-09",
+     "Lanes | 2, two-wayAssumed",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ]
+   ],
+   "227": [
+    [
+     "Bikeway, your way | None on the mapMapped OpenStreetMap, 2026-12-27",
+     "Turn lane | Cars turning at the next junction cross or share your sideMapped OpenStreetMap, 2026-12-27",
+     "Double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 50 km/hCity record City of Saskatoon, record of 2024-09-09",
+     "Next junction | Traffic lightCity record City of Saskatoon, records of 2024-09-09",
+     "Lanes | 3, one-way; 4 with the other sideMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ],
+    [
+     "Bikeway, your way | None on the mapMapped OpenStreetMap, 2026-12-27",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 50 km/hCity record City of Saskatoon, record of 2024-09-09",
+     "Lanes | 3, one-way against you; 4 with the other sideMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ]
+   ],
+   "267": [
+    [
+     "Bikeway, your way | None on the mapMapped OpenStreetMap, 2026-12-27",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 50 km/hCity record City of Saskatoon, record of 2024-09-09",
+     "Lanes | 2, two-wayMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesMapped OpenStreetMap, 2026-12-27",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ],
+    [
+     "Bikeway, your way | None on the mapMapped OpenStreetMap, 2026-12-27",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 50 km/hCity record City of Saskatoon, record of 2024-09-09",
+     "Next junction | Traffic lightCity record City of Saskatoon, records of 2024-09-09",
+     "Lanes | 2, two-wayMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesMapped OpenStreetMap, 2026-12-27",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ]
+   ],
+   "269": [
+    [
+     "Bikeway, your way | Painted bike laneMapped OpenStreetMap, 2026-12-27",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Bikeway at junctions | The records do not say how it ends or meets turning carsUnknown",
+     "Speed limit | 50 km/hCity record City of Saskatoon, record of 2024-09-09",
+     "Next junction | No sign or light for you in the recordsCity record City of Saskatoon, records of 2024-09-09",
+     "Lanes | 1, one-way; 2 with the other sideMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ],
+    [
+     "Bikeway, your way | None on the mapMapped OpenStreetMap, 2026-12-27",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 50 km/hCity record City of Saskatoon, record of 2024-09-09",
+     "Next junction | Traffic lightCity record City of Saskatoon, records of 2024-09-09",
+     "Lanes | 1, one-way against you; 2 with the other sideMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ]
+   ],
+   "285": [
+    [
+     "Bikeway, your way | None on the mapMapped OpenStreetMap, 2026-12-27",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 50 km/hCity record City of Saskatoon, record of 2024-09-09",
+     "Next junction | Not known who must stop: be ready toUnknown",
+     "Lanes | 1, one-wayMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | NoMapped OpenStreetMap, 2026-12-27",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ],
+    [
+     "Bikeway, your way | None on the mapMapped OpenStreetMap, 2026-12-27",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | 50 km/hCity record City of Saskatoon, record of 2024-09-09",
+     "Next junction | No sign or light for you in the recordsCity record City of Saskatoon, records of 2024-09-09",
+     "Lanes | 1, one-way against youMapped OpenStreetMap, 2026-12-27",
+     "Parked cars | NoMapped OpenStreetMap, 2026-12-27",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ]
+   ],
+   "459": [
+    [
+     "Bikeway, your way | None on the mapMapped OpenStreetMap, 2026-12-27",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | Unknown; 50 km/h is assumedUnknown",
+     "Lanes | 1, one-wayAssumed",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ],
+    [
+     "Bikeway, your way | None on the mapMapped OpenStreetMap, 2026-12-27",
+     "Turn lanes, double parking | Not known here; they make a street harder to rideUnknown",
+     "Speed limit | Unknown; 50 km/h is assumedUnknown",
+     "Lanes | 1, one-way against youAssumed",
+     "Parked cars | YesAssumed",
+     "Lane widths | EstimatedAssumed",
+     "Sidewalks | Widths, paving, ramps and tree wells are drawn by rule, not surveyedAssumed",
+     "Traffic volume | Unknown; the cars you see are inventedUnknown"
+    ]
+   ],
+   "554": [
+    [
+     "Bikeway | Path or cycle trackMapped OpenStreetMap, 2026-12-27"
+    ],
+    [
+     "Bikeway | Path or cycle trackMapped OpenStreetMap, 2026-12-27"
+    ]
+   ]
+  },
+  "every": "f4542985f1631acb433432a834cc1fe3da61d7cb5be08a8f2c4bfbf88464d7a7",
+  "notes": [
+   "Planned in a game. Streets from OpenStreetMap, downloaded 2026-12-27; speeds, signals, stop and yield signs from City of Saskatoon, records of 2024-09-09. Streets change: check signs and conditions as you ride. Stress levels are estimates, not a promise. Turn bans come from the map and may be incomplete.",
+   "Planned in a game. Streets from OpenStreetMap, downloaded 2026-12-27; speeds, signals, stop and yield signs from City of Saskatoon, records of 2024-09-09. Streets change: check signs and conditions as you ride. Stress levels are estimates, not a promise. Some facts were missing, so parts may be more stressful than shown. Turn bans come from the map and may be incomplete."
+  ],
+  "credits": "© OpenStreetMap contributors <https://www.openstreetmap.org/copyright>. City data: City of Saskatoon. Ground: Natural Resources Canada. Contains information licensed under the Open Government Licence – Canada. <https://open.canada.ca/en/open-government-licence-canada>",
+  "searches": {
+   "": {
+    "first": [
+     "Bessborough Gardens | Park, Meewasin Trail | 277.8,193.0 | w556058186",
+     "Memorial Fountain | Historic memorial | 293.4,332.9 | w287770262",
+     "Kiwanis Memorial Park | Park, 500 Spadina Crescent East | 138.1,206.2 | r19328360",
+     "Cosmopolitan Park | Park, Meewasin Trail | 585.1,140.1 | w23342549",
+     "The Spirit of Youth | Artwork, Spadina Crescent East | 373.1,539.4 | w1410703041",
+     "Friendship Park | Park | 4.6,-58.6 | w23448939"
+    ],
+    "all": "46 dbd3c5dce1bb06ad9ba7d9b833d87ff2e2a95a56077e7eba9466d21f602a5776"
+   },
+   "broadway main": {
+    "first": [
+     "Broadway Avenue and Main Street | Crossing | 324.7,-798.9 | "
+    ],
+    "all": "1 e0c57f63df7d19a9d5de20d92128a6d4c9f7f75db570f633f2c764caf8e4cd9d"
+   },
+   "main & broadway": {
+    "first": [
+     "Main Street and Broadway Avenue | Crossing | 324.7,-798.9 | "
+    ],
+    "all": "1 5c9f53ac25dce538e70ce319b99dd6198199a92f4a5a8631045eef06baad035b"
+   },
+   "broadway": {
+    "first": [
+     "Broadway Shoe Repair | Shoe shop, 638 Broadway Avenue | 318.2,-513.4 | w552425978",
+     "Broadway Dental Group | Dentist, 11th Street East | 358.0,-575.9 | n13936961300",
+     "Broadway Theatre | Cinema, 715 Broadway Avenue | 330.7,-626.8 | n1416839163",
+     "Broadway Cafe | Cafe, 814 Broadway Avenue | 318.5,-731.1 | w552424619",
+     "Broadway Pharmacy | Pharmacy, 824 Broadway Avenue | 318.3,-756.1 | w552424616",
+     "Broadway Avenue and Main Street | Crossing | 324.7,-798.9 | "
+    ],
+    "all": "27 4d524590a153a3f3cda08931caa079019c103171586eaffc8112c3f0cdacb9d9"
+   },
+   "bessborough": {
+    "first": [
+     "Bessborough Gardens | Park, Meewasin Trail | 277.8,193.0 | w556058186",
+     "Delta Bessborough | Hotel, 601 Spadina Crescent East | 167.6,284.0 | r6361640",
+     "Delta Hotels by Marriott Bessborough | Hotel, 601 Spadina Crescent East | 159.4,280.1 | w533217382"
+    ],
+    "all": "3 743c8d32d3113379ab4d1f1655a6b87b5728ed840b4bd8c2e7997d524b2ff34c"
+   },
+   "victoria park": {
+    "first": [
+     "Victoria Park | Park | -1350.3,-826.1 | r17746542",
+     "Ecole Victoria School playground | Playground | 435.0,-508.2 | n5307579536"
+    ],
+    "all": "2 5971913bb5a1f518581a51866058c289f2ddbf844efb2d4b0860f96e6daa5f70"
+   },
+   "cafe": {
+    "first": [
+     "Cafe Del Rey | Cafe, 345 3rd Avenue South | -174.7,62.1 | n14185480901",
+     "Cafe Japa Bowl | Restaurant, 821 Broadway Avenue | 331.1,-754.3 | w552424613",
+     "Living Sky Café | Cafe, 245 3rd Avenue South | -115.9,257.6 | n14181134702",
+     "D'Lish by Tish Cafe | Cafe, 702 14th Street East | 680.9,-245.5 | n4550086489",
+     "Five Corners Cafe | Cafe, 614 Broadway Avenue | 304.2,-439.7 | w552422643",
+     "Little Bird - Pâtisserie & Café | Pastry shop | -284.4,-124.2 | n9696223656"
+    ],
+    "all": "14 ebb96e12d14c679ff08b26ee06b6d2f9db079871c5406d1eae85010774494238"
+   },
+   "20th": {
+    "first": [
+     "20th Street East and 20th Street West | Crossing | -594.6,231.5 | ",
+     "20th Street East and 2nd Avenue South | Crossing | -258.9,175.9 | ",
+     "20th Street East and 3rd Avenue South | Crossing | -146.6,150.8 | ",
+     "20th Street East and 4th Avenue South | Crossing | -21.9,109.4 | ",
+     "20th Street East and Idylwyld Drive South | Crossing | -594.6,231.5 | ",
+     "20th Street East and Idylwyld Freeway | Crossing | -594.6,231.5 | "
+    ],
+    "all": "29 f34205c6b33fe6c9c719dacdc0e107af5bbfcb10877a9336ddcc2bfb86ca6c1c"
+   },
+   "2nd ave s": {
+    "first": [
+     "2nd Avenue North and 2nd Avenue South | Crossing | -154.4,533.8 | ",
+     "2nd Avenue South and Saunders Place | Crossing | -331.3,-55.6 | ",
+     "2nd Avenue South and Spadina Crescent | Crossing | -347.1,-99.8 | ",
+     "2nd Avenue North and 22nd Street East | Crossing | -154.4,533.8 | ",
+     "2nd Avenue North and 23rd Street East | Crossing | -102.9,704.8 | ",
+     "2nd Avenue North and 24th Street East | Crossing | -60.6,881.7 | "
+    ],
+    "all": "23 3f96d99f6f87d49259e783f6b204949bfe700a09a02cf7cbd8c2f6a46c717f8c"
+   },
+   "five corners": {
+    "first": [
+     "Five Corners | Historic monument | 349.2,-456.5 | n12739867420",
+     "Five Corners Cafe | Cafe, 614 Broadway Avenue | 304.2,-439.7 | w552422643"
+    ],
+    "all": "2 9932cd9b46d1e0733db2bbdd43ebbcebec96fd9063e22386366856c5198124a2"
+   },
+   "oskayak": {
+    "first": [
+     "Oskāyak High School | School, 919 Broadway Avenue | 331.3,-820.1 | w23342374"
+    ],
+    "all": "1 c3c5337db432679a754df4adca167acb0fdc5505f25fe9a462898505b4ceae89"
+   },
+   "pawatetan": {
+    "first": [],
+    "all": "0 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "thai express": {
+    "first": [
+     "Thaï Express | Fast food, 201 1st Avenue South | -454.8,233.6 | n4272123806"
+    ],
+    "all": "1 fe21b1a182412793b05fe4cce03204abc1a713399d65a531d60f6d6b3357c3e1"
+   },
+   "mac": {
+    "first": [
+     "MAC Cosmetics | Cosmetics shop, 1st Avenue South | -321.0,402.2 | n13894812881",
+     "Broadway Pharmacy | Pharmacy, 824 Broadway Avenue | 318.3,-756.1 | w552424616"
+    ],
+    "all": "2 d8d996c9fcee1007f45a00ef4b4ee141ee6189acd1feac88a28c78d28853356b"
+   },
+   "library": {
+    "first": [
+     "Frances Morrison Central Library | Library, 311 23rd Street East | 64.8,655.5 | w481920864",
+     "Memorial Library and Art Gallery | Gallery, 11th Street East | 14.8,-577.1 | n9697173325"
+    ],
+    "all": "2 77bd9ddf8307d479b7491f0553d0f9a970c63f509df6662409ac34095bb1a957"
+   },
+   "bus": {
+    "first": [
+     "Business College | College, 221 3rd Avenue North | 36.3,757.2 | n2718245807"
+    ],
+    "all": "1 2c0008e413ad46441d08a49a2ffe2a6d3e4d69b10bab7c5abef8dafe3d907562"
+   },
+   "college dr": {
+    "first": [
+     "College Drive and Hospital Drive | Crossing | 1231.9,545.8 | ",
+     "College Drive and Munroe Avenue | Crossing | 1373.4,532.2 | ",
+     "College Drive and University Bridge | Crossing | 994.2,573.1 | ",
+     "College Drive and University Drive | Crossing | 1231.9,545.8 | ",
+     "College Drive and Clarence Avenue North | Crossing | 1029.3,539.9 | ",
+     "The Inn on College | Hotel, 1020 College Drive | 1116.3,534.7 | n4464693119"
+    ],
+    "all": "6 85ca6c752016e94ddb6bdbf54a1918d3a05f4fd0295b4238a8e8b71c8eee8d9f"
+   },
+   "shop": {
+    "first": [
+     "Shoppers Drug Mart | Pharmacy, 201 1st Avenue South | -440.0,231.4 | n4272085795",
+     "The Shop Hair And Esthetics Studio | Beauty shop, 234 1st Avenue South | -358.5,264.4 | n5831588432",
+     "The Shoppe | Confectionery shop | -284.6,-124.5 | n9696205942",
+     "Wanuskewin Gift Shop | Gift shop, 810 Broadway | 318.6,-720.0 | n9982414889",
+     "Clay Studio Three Pottery Shop | Pottery shop | 263.1,-772.1 | n9697128438",
+     "The Medicine Shoppe | Pharmacy, 103 Hospital Drive | 1387.9,712.8 | n9697055398"
+    ],
+    "all": "13 259a05225fe35baf797b9abd7e136eb1b79abf1f652caaa77b3c21a23691fb4e"
+   },
+   "kiwanis": {
+    "first": [
+     "Kiwanis Memorial Park | Park, 500 Spadina Crescent East | 138.1,206.2 | r19328360"
+    ],
+    "all": "1 5f7aa4acba09952fe29fd7d50532c4be21beac0d98716cc95335ecd89d80dca7"
+   },
+   "xq": {
+    "first": [],
+    "all": "0 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   }
+  }
+ }
+}

@@ -3,8 +3,9 @@ import type { Vec } from '../geo/coords.ts'
 import { angleDiff, clamp, Grid, Line } from '../geo/polyline.ts'
 import type { City } from '../world/city.ts'
 import { hillPush, RIDER, steadySpeed } from '../world/effort.ts'
+import { type GradeKnown, gradeKnown } from '../world/evidence.ts'
 import type { Dir, Edge } from '../world/graph.ts'
-import { crossingStress, type Level, type Stress, streetStress } from './stress.ts'
+import { crossingStress, gaps, hasLimit, isOpen, isStone, type Level, levelAt, NOBODY_KNOWS, nobodyKnows, parkingBeside, type Stress, streetStress, stressName, usualLimits } from './stress.ts'
 
 export const MODES = ['calm', 'direct', 'shortest'] as const
 export type Mode = (typeof MODES)[number]
@@ -14,9 +15,27 @@ export interface Watch { at: number; p: Vec; text: string; kind: 'stress' | 'cro
 export interface Route {
   /** All distances are along `pts`, the line the rider follows. `stopsAt` is where each stop falls on it. */
   mode: Mode; stops: Vec[]; stopsAt: number[]; runs: Run[]; pts: Vec[]; length: number; seconds: number; climb: number; steepest: number; descent: number
-  byLevel: Record<Level, number>; atLeast: boolean; worst: (Stress & { where: string }) | null; steps: Step[]; watch: Watch[]
+  /** `byLevel` and `worst` hold only what is known. Metres of open level are in `missing.open`, and in no level: add them to make up `length`. */
+  byLevel: Record<Level, number>; atLeast: boolean; worst: (Stress & { where: string }) | null; steps: Step[]; watch: Watch[]; missing: Missing
   /** Height of the street it starts on: it may be a bridge. */
   z0: number
+}
+/** What nobody knows along a route, for its summary. Metres are along `pts`. */
+export interface Missing {
+  /** Metres of street with no speed limit on record. */
+  noLimit: number
+  /** Junctions of three arms or more that the route goes through, and those where nobody knows who must stop. The second is always 0 in a city that keeps records of signs. */
+  junctions: number; nobodyKnows: number
+  /** Metres whose level is not known, and the same by the highest level each could have: `couldBe[4]` could be Hard. */
+  open: number; couldBe: Record<Level, number>
+  /** The hardest level of a crossing over a street without a limit, and which street, where the usual limits give more than one. Null where there is none. */
+  crossing: (Stress & { where: string }) | null
+  /** Metres of stone paving. */
+  stone: number
+  /** How far `climb` can be off, metres either way, if every hill is wrong by its whole band in the same direction. The most it can be, not the likely error. 0 where hills are measured. */
+  climbBand: number
+  /** Metres where nobody knows the grade. They are in `climb` and not in `climbBand`. */
+  noGrade: number
 }
 interface Snap { edge: Edge; s: number; p: Vec; dir?: Dir }
 /** Why no route joins some stops: which one is the trouble, what is wrong there, and the nearest place that works. */
@@ -76,7 +95,7 @@ export class Router {
     }
     return t
   }
-  private wait(e: Edge, dir: Dir) { const c = this.city.graph.approachOf(e.id, dir)?.control; return c === 'signal' ? 10 : c === 'stop' ? 4 : c === 'yield' ? 2 : 0 }
+  private wait(e: Edge, dir: Dir) { const c = this.city.graph.approachOf(e.id, dir)?.control; return c === 'signal' ? 10 : c === 'stop' ? 4 : c === 'yield' || nobodyKnows(this.city.graph, e, dir) ? 2 : 0 } // where nobody knows, slow down as for a yield sign: an opinion, not measured
   /** The nearest place to ride, on the same level as height `z` if given: not the path under the bridge one is on. */
   snap(p: Vec, z = NaN): Snap | null {
     let best: Snap | null = null, score = 80
@@ -155,7 +174,11 @@ export class Router {
     const s = this.stressOf(e, dir), marked = this.city.graph.bike(e, dir)?.type === 'shared' ? 0.08 : 0
     // A little extra for climbs over 5%: they cost more than time.
     const a = e.line.place(0).p, b = e.line.place(e.line.length).p, up = (dir * (this.city.ground.on(e.id, b) - this.city.ground.on(e.id, a))) / Math.max(20, e.line.length)
-    const factor = (e.src.loose ? 0.3 : 0) + CALM[s.level] + (s.atLeast ? 0.08 : 0) - marked + Math.max(0, up - 0.05) * 6
+    // Only as much of a hill as is certain, and none where nobody knows the grade.
+    const known = gradeKnown(this.city, e.id), steep = known.how === 'unknown' ? 0 : up - (known.how === 'estimate' ? known.band : 0)
+    // A street without a limit costs what streets of its class cost on average, so that routes neither seek it nor shun it.
+    const stress = s.low === undefined ? CALM[s.level] : usualLimits(this.city.graph, e).mix.reduce((sum, [mph, share]) => sum + share * CALM[levelAt(this.city.graph, e, dir, mph)], 0)
+    const factor = (e.src.loose || isStone(e) ? 0.3 : 0) + stress + (s.atLeast && s.low === undefined ? 0.08 : 0) - marked + Math.max(0, steep - 0.05) * 6
     return this.ride(e, dir) * factor + (this.tracked.has(e.id) ? 0.15 * e.line.length * 0.15 : 0)
   }
   /** The best way between two points, leaving out streets and crossings above `max` stress, except those it starts and ends on. */
@@ -289,6 +312,7 @@ export class Router {
     const { graph: g, ground } = this.city, runs = legs.flat(), ends = new Set(legs.map((_, i) => legs.slice(0, i + 1).reduce((n, l) => n + l.length, 0) - 1))
     const pts: Vec[] = [], byLevel: Record<Level, number> = { 1: 0, 2: 0, 3: 0, 4: 0 }, watch: Watch[] = [], stopsAt = [0], heard = new Set<string>()
     const turns: { at: number; text: string; turn: Step['turn']; street: string }[] = []
+    const missing: Missing = { noLimit: 0, junctions: 0, nobodyKnows: 0, open: 0, couldBe: { 1: 0, 2: 0, 3: 0, 4: 0 }, crossing: null, stone: 0, climbBand: 0, noGrade: 0 }, hills: { from: number; to: number; known: GradeKnown }[] = [], map = gaps(g)
     let length = 0, atLeast = false, worst: Route['worst'] = null, last: { edge: Edge; run: Run; name: string; end: number; half: number } | null = null
     let fixed = 0 // points before this one stay: a rider may turn back at a stop, and nowhere else
     const add = (more: Vec[]) => {
@@ -306,7 +330,8 @@ export class Router {
     const plain = runs.filter((r) => { const e = g.edges[r.edge]; return !e.inner && Math.abs(r.s1 - r.s0) - e.trimA - e.trimB > 4 }), jog = new Set(plain.filter((r, i) => i > 0 && i < plain.length - 1 && Math.abs(r.s1 - r.s0) < 40 && nameOf(g.edges[plain[i - 1].edge]) === nameOf(g.edges[plain[i + 1].edge]) && nameOf(g.edges[r.edge]) !== nameOf(g.edges[plain[i + 1].edge])))
     const longest: Partial<Record<Level, { metres: number; stress: Stress; name: string }>> = {} // short pieces count too, when nothing longer is as hard
     const spans: [number, number][] = [], loose: { at: number; metres: number } = { at: 0, metres: 0 }
-    let before: Level | 0 = 0 // taking out a doubled-back corner can shorten the piece before
+    let before: { by: Record<Level, number>; level: Level } | null = null // taking out a doubled-back corner can shorten the piece before
+    let warned = -Infinity // where the rider was last told that drivers may not look their way
     let sidestep: { at: number; run: Run; edge: Edge } | null = null
     runs.forEach((r, i) => {
       const e = g.edges[r.edge], stress = this.stressOf(e, r.dir), name = nameOf(e), was = length
@@ -320,12 +345,16 @@ export class Router {
         add([...corner, ...piece])
       }
       const ridden = length - was
-      byLevel[ridden < 0 && before ? before : stress.level] += ridden; before = stress.level; atLeast ||= stress.atLeast
+      const open = isOpen(stress), tally = { by: open ? missing.couldBe : byLevel, level: stress.level }, into = ridden < 0 && before ? before : tally
+      into.by[into.level] += ridden; before = tally; atLeast ||= stress.atLeast
+      if (e.src.kind === 'street' && !hasLimit(g, e)) missing.noLimit += ridden
+      hills.push({ from: was, to: length, known: gradeKnown(this.city, e.id) })
+      if (isStone(e)) { missing.stone += ridden; if (ridden > 15) note('surface', `stone${name}`, was, `Stone paving on ${name}: rough, slippery when wet. Brake before it, not on it`) }
       if (e.src.bridge && ridden > 1 && !ground.decks.has(e.id)) spans.push([was, length]) // where the pack has no height for the bridge itself
       if (e.src.loose && ridden > 0) { loose.at ||= was || 1; loose.metres += ridden }
       if (ends.has(i)) { stopsAt.push(length); fixed = pts.length - 1 }
-      if (ridden > 5 && ridden > (longest[stress.level]?.metres ?? 0)) longest[stress.level] = { metres: ridden, stress, name }
-      if (ridden > 15 && (!worst || stress.level > worst.level || (stress.level === worst.level && stress.atLeast && !worst.atLeast))) worst = { ...stress, where: name }
+      if (!open && ridden > 5 && ridden > (longest[stress.level]?.metres ?? 0)) longest[stress.level] = { metres: ridden, stress, name }
+      if (!open && ridden > 15 && (!worst || stress.level > worst.level || (stress.level === worst.level && stress.atLeast && !worst.atLeast))) worst = { ...stress, where: name }
       // Words for turns compare the street you were on with the street you go to, not the short pieces inside a junction.
       if (jog.has(r)) sidestep = { at: was, run: r, edge: e }
       if (!e.inner && b - a > 4 && !jog.has(r)) {
@@ -347,17 +376,29 @@ export class Router {
         }
         last = { edge: e, run: r, name, end: length, half: Math.min(14, (b - a) / 2) }; sidestep = null
       }
+      // A bikeway of your own, and one that lets you ride against the cars of a one-way street.
+      const bike = g.bike(e, r.dir), own = !!bike && bike.type !== 'shared' && bike.type !== 'none', painted = bike?.type === 'lane' || bike?.type === 'buffered', against = own && !!e.src.bikeTogether && e.src.oneway && r.dir === -1
       if (ridden > 15) {
-        if (stress.level >= 3) note('stress', `s${name}${stress.level}`, was, `${name}: ${stress.reason}`)
+        if (stress.level >= 3) note('stress', `s${name}${stress.level}${open ? 'open' : ''}`, was, stress.low === undefined ? `${name}: ${stress.reason}` : `${name}. ${stressName(stress)}. ${stress.reason}`)
         if (this.tracked.has(e.id)) note('tracks', `t${name}`, was, `Streetcar tracks along ${name}. Keep your wheels out of the grooves`)
-        if (e.src.oneway && e.src.bikeBack && r.dir === -1) note('oneway', `o${name}`, was, `${name} is one-way against you; bikes may go both ways`)
-        if (ridden > 30 && g.lanes(e, r.dir, 'bike').length && e.section.strips.some((s) => s.kind === 'park' && g.lanes(e, r.dir, 'bike').some((l) => Math.abs(l.to - s.from) < 0.05 || Math.abs(l.from - s.to) < 0.05))) note('doors', `d${name}`, was, `The bike lane on ${name} runs beside parked cars. Keep to its outer edge, clear of opening doors`)
+        if (e.src.oneway && e.src.bikeBack && r.dir === -1) note('oneway', `o${name}`, was, against ? `${name} is one-way against you; its bikeway, on your ${e.src.bikeLeft ? 'right' : 'left'}, runs both ways` : `${name} is one-way against you; bikes may go both ways`)
+        const parked = map ? parkingBeside(e, r.dir) : true
+        if (map && own && e.src.oneway && e.src.bikeLeft && r.dir === 1) note('turn', `b${name}`, was, `The bikeway on ${name} is on the left. Watch for cars turning left across it${parked === false || !painted ? '' : `, and for doors on that side${parked ? '' : ': the map does not say whether cars park there'}`}`)
+        else if (parked === null && ridden > 30 && painted) note('doors', `d${name}`, was, `The bike lane on ${name} may run beside parked cars: the map does not say. Keep clear of opening doors`)
+        else if (ridden > 30 && g.lanes(e, r.dir, 'bike').length && e.section.strips.some((s) => s.kind === 'park' && g.lanes(e, r.dir, 'bike').some((l) => Math.abs(l.to - s.from) < 0.05 || Math.abs(l.from - s.to) < 0.05))) note('doors', `d${name}`, was, `The bike lane on ${name} runs beside parked cars. Keep to its outer edge, clear of opening doors`)
       }
       const cross = i < runs.length - 1 ? this.crossingOf(e, r.dir) : null
       if (cross) {
-        if (!worst || cross.level > worst.level) worst = { ...cross, where: cross.street }
+        if (isOpen(cross)) { if (!missing.crossing || cross.level > missing.crossing.level) missing.crossing = { ...cross, where: cross.street } }
+        else if (!worst || cross.level > worst.level) worst = { ...cross, where: cross.street }
         atLeast ||= cross.atLeast
         if (cross.level >= 2 || cross.unknown.includes('who must stop')) note('crossing', `c${cross.street}${Math.round(length)}`, length, cross.reason)
+      }
+      const end = ends.has(i) ? undefined : g.approachOf(e.id, r.dir), arms = end ? g.junctions[end.junction].approaches : []
+      if (arms.length > 2 && arms.some((a) => a.edge !== e.id && g.edges[a.edge].src.kind === 'street')) {
+        missing.junctions++
+        if (nobodyKnows(g, e, r.dir)) { missing.nobodyKnows++; if (!cross?.unknown.includes('who must stop')) note('crossing', 'nobody', length, NOBODY_KNOWS) } // once: the count tells the rest
+        if (against && !(length - warned < AGAIN)) { warned = length; note('turn', `a${Math.round(length)}`, length, `You ride against the cars on ${name}. Drivers turning here may not look your way`) }
       }
     })
     if (pts.length < 2 || length < 2) return null
@@ -365,12 +406,20 @@ export class Router {
     this.railCrossings(pts, (at, square, street) => note('tracks', `x${Math.round(at)}`, Math.max(0, at - 15), square ? `Streetcar tracks to cross${street}. Take them square on` : `Streetcar tracks cut across your line${street}. Slow down and turn to meet them square on`))
     if (loose.metres > 30) note('surface', 'loose', loose.at, 'Unpaved path: earth or gravel, soft or slippery after rain')
     const z0 = ground.on(runs[0].edge, pts[0]), profile = ground.profile(pts, z0, 5, spans), line = new Line(pts)
-    if (profile.steepest > 0.08) note('hill', 'up', profile.steepestAt, `Steepest climb: ${Math.round(profile.steepest * 100)}%`)
-    if (profile.descent > 0.08) note('hill', 'down', profile.descentAt, `Steep way down: ${Math.round(profile.descent * 100)}%. Brake before it, not on it`)
+    if (hills.every((h) => h.known.how === 'measured')) {
+      if (profile.steepest > 0.08) note('hill', 'up', profile.steepestAt, `Steepest climb: ${Math.round(profile.steepest * 100)}%`)
+      if (profile.descent > 0.08) note('hill', 'down', profile.descentAt, `Steep way down: ${Math.round(profile.descent * 100)}%. Brake before it, not on it`)
+    } else {
+      const about = (h: Hill) => (h.band === null ? 'nobody knows how steep' : `about ${Math.round(h.grade * 100)}%, give or take ${Math.ceil(h.band * 100 - 1e-9)}, an estimate`), { up, down } = steepParts(profile, hills)
+      if (up) note('hill', 'up', up.at, `Steepest climb: ${about(up)}`)
+      if (down) note('hill', 'down', down.at, `The way down here may be steep: ${about(down)}. Brake before it, not on it`)
+      for (const h of hills) { const m = Math.max(0, h.to - h.from); if (h.known.how === 'estimate') missing.climbBand += h.known.band * m; if (h.known.how === 'unknown') missing.noGrade += m }
+    }
+    missing.open = missing.couldBe[1] + missing.couldBe[2] + missing.couldBe[3] + missing.couldBe[4]
     for (const w of watch) w.p = line.place(w.at).p
     watch.sort((a, b) => a.at - b.at)
     const steps: Step[] = [...turns.map((t) => ({ ...t, p: line.place(t.at).p })), { at: length, p: pts[pts.length - 1], text: 'You have arrived', turn: 'end', street: '' }]
-    return { mode, stops, stopsAt, runs, pts, length, seconds: this.seconds(runs, this.pace()), climb: profile.climb, steepest: profile.steepest, descent: profile.descent, byLevel, atLeast, worst, steps, watch, z0 }
+    return { mode, stops, stopsAt, runs, pts, length, seconds: this.seconds(runs, this.pace()), climb: profile.climb, steepest: profile.steepest, descent: profile.descent, byLevel, atLeast, worst, steps, watch, missing, z0 }
   }
   /** Where the line crosses rails, and whether it does so near a right angle. */
   private railCrossings(pts: Vec[], tell: (at: number, square: boolean, street: string) => void) {
@@ -394,6 +443,22 @@ export class Router {
       tell(hits[i].at, sharp > 0.85, on ? ` on ${on.src.name}` : ''); i = j
     }
   }
+}
+interface Hill { at: number; grade: number; /** Null: nobody knows the grade there. */ band: number | null }
+const STEEP = 0.08
+/** Metres before the same warning at the next junctions is worth saying again: a choice, not measured. */
+const AGAIN = 150
+/** Where hills are estimates: the steepest climb, by the estimate alone, and the steepest way down there may be, its band added. Both held over 25 m, as in `Ground.profile`. Null where neither passes 8%. */
+function steepParts({ z, at }: { z: number[]; at: number[] }, hills: { from: number; to: number; known: GradeKnown }[]): { up: Hill | null; down: Hill | null } {
+  let up: Hill | null = null, down: Hill | null = null, most = STEEP
+  for (let i = 0, j = 0; i < z.length; i++) {
+    while (at[i] - at[j] > 25) j++
+    if (at[i] - at[j] <= 15 || z[i] === z[j]) continue
+    const grade = (z[i] - z[j]) / (at[i] - at[j]), under = hills.filter((h) => h.to > at[j] && h.from < at[i]).map((h) => (h.known.how === 'unknown' ? null : h.known.how === 'estimate' ? h.known.band : 0)), band = under.includes(null) ? null : Math.max(0, ...(under as number[]))
+    if (grade > Math.max(STEEP, up?.grade ?? 0)) up = { at: at[j], grade, band }
+    if (grade < 0 && -grade + (band ?? 0) > most) { most = -grade + (band ?? 0); down = { at: at[j], grade: -grade, band } }
+  }
+  return { up, down }
 }
 /** Between metres (0) and seconds of calm riding (1), a second counting as 8 metres. */
 const blend = (metres: number, seconds: number, calm: number) => (calm === 0 ? metres : calm === 1 ? seconds : (1 - calm) * metres + calm * 8 * seconds)

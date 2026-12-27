@@ -54,8 +54,8 @@ test('a sign or a limit from the map is called mapped, never a city record', () 
 test('both cities name a source and a date for every kind of fact, and say what they said before', { skip: home.skip || saskatoon.skip }, () => {
   for (const c of [home.load(), saskatoon.load()]) {
     for (const k of Object.keys(c.settings.facts) as FactKind[]) { const s = sourceOf(c, k); assert.ok(s.name && /^\d{4}/.test(s.date), `${c.info.id} ${k}: ${s.name}, ${s.date}`) }
-    const { facts, records, ground, bikeways } = c.settings
-    assert.equal(facts.signs.name, records); assert.equal(facts.ground.name, ground); assert.equal(facts.bikeways.kind === 'map', bikeways === 'map')
+    const { facts } = c.settings
+    assert.deepEqual([facts.signs.name, facts.ground.name, facts.bikeways.kind], c.info.id === HOME ? ['DataSF', 'USGS', 'city record'] : ['City of Saskatoon', 'Natural Resources Canada', 'map'])
     assert.equal(c.graph.complete, facts.signs.silence === 'none', 'one meaning of a missing sign'); assert.deepEqual(gradeKnown(c, 0), { how: 'measured' })
   }
 })
