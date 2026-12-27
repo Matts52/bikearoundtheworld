@@ -18,6 +18,7 @@ Goal: in the pilot area, change how much motor traffic, how many cyclists and ho
 
 - **Distances:** no vehicle appears within 130 m of the rider, and none within 130 m goes without fading over 1.5 s. People appear beyond 60 m and fade in; within 110 m they fade out. The farthest go first. A car that is stuck leaves the same way.
 - **Levels are input.** The same seed with the same changes at the same moments gives the same streets. Going back after a crash puts back the level of that moment, the saved setting too, and says so.
+- **Menus:** the choices sit on the pause screen and in Settings, in the menus of [cycle 2, menus](cycle-2-menus.md), which was built at the same time. A change made while paused shows at once.
 - **Keys:** T for motor traffic, Y for cyclists, U for people; D-pad left and right, and the right shoulder button. Each press is one step down, and from off it starts again at heavy.
 - **Old saves:** "none" turns all three off. Any other old choice carries over to motor traffic and cyclists.
 - **Walking network:** sidewalks, corners and crossings come from the lane graph. A crossing is put on every arm of a junction with more than two, painted or not.

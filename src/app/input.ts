@@ -6,10 +6,13 @@ const PAD: Partial<Record<Action, number>> = { push: 0, rewind: 1, camera: 2, in
 export class Controls {
   private held = new Set<string>()
   private padWas: boolean[] = []
+  private stickWas: boolean[] = []
   private settings: () => Settings
   private steer = 0
   onAction: (a: Action) => void = () => {}
   onMenuPad: (b: 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'next') => void = () => {}
+  /** The right stick in menus, -1 up to 1 down, every frame it is held. */
+  onMenuScroll: (amount: number) => void = () => {}
   /** True while the ride is live. In menus, keys belong to the page. */
   riding = false
   constructor(target: Window, settings: () => Settings) {
@@ -17,7 +20,12 @@ export class Controls {
     target.addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return
       const a = this.actionFor(e.code)
-      if (!this.riding) { if (a === 'pause' || a === 'map' || a === 'info') { if (!e.repeat && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLSelectElement)) { e.preventDefault(); this.onAction(a) } } return }
+      if (!this.riding) {
+        // Escape always goes back. The other keys do too, unless someone is typing or the page needs the key itself.
+        const typing = e.target instanceof HTMLInputElement && e.target.type === 'text', back = e.code === 'Escape'
+        if (!e.repeat && (back || (!typing && !/^(Tab|Enter|Space|Arrow)/.test(e.code) && (a === 'pause' || a === 'map' || a === 'info')))) { e.preventDefault(); this.onAction(back ? 'pause' : a!) }
+        return
+      }
       if (a) e.preventDefault()
       if (!e.repeat && a) this.onAction(a)
       this.held.add(e.code)
@@ -33,14 +41,17 @@ export class Controls {
   /** Call once a frame: gamepad buttons only exist by asking. */
   poll() {
     const p = this.pad()
-    if (!p) { this.padWas = []; return }
+    if (!p) { this.padWas = this.stickWas = []; return }
     const now = p.buttons.map((b) => b.pressed), hit = (i: number) => now[i] && !this.padWas[i]
+    // The left stick works like the d-pad in menus. It is followed while riding too, so that pausing in a bend moves nothing.
+    const [x = 0, y = 0, , scroll = 0] = p.axes, stick = [y < -0.6, y > 0.6, x < -0.6, x > 0.6], push = (i: number) => stick[i] && !this.stickWas[i]
     if (this.riding) { for (const [a, i] of Object.entries(PAD)) if (hit(i)) this.onAction(a as Action) }
     else {
-      if (hit(12)) this.onMenuPad('up'); if (hit(13)) this.onMenuPad('down'); if (hit(14)) this.onMenuPad('left'); if (hit(15)) this.onMenuPad('right')
+      if (hit(12) || push(0)) this.onMenuPad('up'); if (hit(13) || push(1)) this.onMenuPad('down'); if (hit(14) || push(2)) this.onMenuPad('left'); if (hit(15) || push(3)) this.onMenuPad('right')
+      if (Math.abs(scroll) > 0.2) this.onMenuScroll(scroll)
       if (hit(0)) this.onMenuPad('ok'); if (hit(1)) this.onMenuPad('back'); if (hit(5)) this.onMenuPad('next'); if (hit(9)) this.onAction('pause'); if (hit(8)) this.onAction('map')
     }
-    this.padWas = now
+    this.padWas = now; this.stickWas = stick
   }
   look() { return this.riding && (this.down('look') || !!this.pad()?.buttons[4]?.pressed) }
   read(dt: number): Input {

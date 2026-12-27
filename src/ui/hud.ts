@@ -1,11 +1,8 @@
 import type { Game } from '../app/game.ts'
 import { ACTIONS } from '../app/save.ts'
-import { LEVELS, type Stress } from '../route/stress.ts'
 import { h, icon, metres, minutes, pace, TURNS } from './dom.ts'
+import { badge, levelName } from './facts.ts'
 import { drawMap } from './map.ts'
-
-export const badge = (s: Stress) => h(`span.badge.l${s.level}` as 'span', { 'aria-hidden': true }, `${s.level}${s.atLeast ? '+' : ''}`)
-export const levelName = (s: Stress) => `${LEVELS[s.level].name}${s.atLeast ? ', at least' : ''}`
 
 /** Everything on screen while riding. Built once; text changes only when it differs. */
 export class HudView {

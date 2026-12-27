@@ -22,6 +22,8 @@ Look at it without playing. This needs Google Chrome; pictures and `log.json` go
 - `--keys` rides with real key presses instead. `--ride shortest` takes the direct hill; `--ride -122.4218,37.7646` starts at a place.
 - `--window` shows the browser. Only then are `frameMs` a player's frame times. `--webgl` forces the fallback.
 
+`npm run play:menus` goes through every menu, by keys alone and by a simulated gamepad alone, then photographs each screen in six window sizes and fails if something is cut off or covers the route. `-- --only keys` runs one part; the parts are listed at the top of `scripts/menus.ts`.
+
 In the address bar: `?ride=wiggle`, `?ride=lon,lat&look=degrees` (0 east, 90 north), `&auto`, `?webgl`, `?seed=2`. In the console, `game` and `scout` are the running game and map.
 
 A picture taken is not a picture checked: open it.

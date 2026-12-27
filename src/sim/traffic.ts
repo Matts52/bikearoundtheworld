@@ -39,6 +39,7 @@ const GIVE_UP = 90
 /** Clear space a passing driver leaves beside a cyclist. California requires at least three feet (0.9 m). */
 export const PASS_GAP = 1.2
 
+const ahead = (rider: Rider, p: Vec) => Math.abs(angleDiff(Math.atan2(p[1] - rider.p[1], p[0] - rider.p[0]), rider.heading)) < 0.8
 export class Traffic {
   readonly vehicles: Vehicle[] = []
   time = 0
@@ -193,6 +194,27 @@ export class Traffic {
     this.people.fill(rider)
   }
 
+  /** Changes how full the streets are, at once, also while the ride is paused. The farthest go first; new ones come in where the rider is not looking. */
+  setLevel(cars: number, bikes: number, people: number, rider: Rider) {
+    this.cars = cars; this.bikes = bikes
+    this.thin(rider, false, cars); this.thin(rider, true, bikes)
+    this.byLeg.clear()
+    for (const v of this.vehicles) this.byLeg.set(v.leg.key, [...(this.byLeg.get(v.leg.key) ?? []), v])
+    this.refreshStarts(rider.p)
+    for (let i = 0; i < cars * 4 && this.count(false) < cars; i++) this.spawn(rider, false, NEAR, (p) => ahead(rider, p))
+    for (let i = 0; i < bikes * 6 && this.count(true) < bikes; i++) this.spawn(rider, true, NEAR, (p) => ahead(rider, p))
+    this.people.setLevel(people, rider)
+  }
+  /** Lets whoever is leaving fade, and takes away whoever has. Part of every step, and all that happens while paused. */
+  fade(dt: number, rider: Rider) {
+    for (let i = this.vehicles.length - 1; i >= 0; i--) {
+      const v = this.vehicles[i], d = dist(v.p, rider.p)
+      if (v.going) v.fade = Math.max(0, v.fade - dt / FADE)
+      if (d > KEEP + 30 || (v.going && (d > NEAR || v.fade === 0))) this.vehicles.splice(i, 1)
+    }
+    this.people.fade(dt, rider)
+  }
+
   /** A copy of the traffic for rewinding after a crash. */
   save() { return { time: this.time, vehicles: this.vehicles.map((v) => ({ ...v })), people: this.people.save() } }
   restore(was: ReturnType<Traffic['save']>) { this.time = was.time; this.vehicles.splice(0, this.vehicles.length, ...was.vehicles.map((v) => ({ ...v }))); this.people.restore(was.people) }
@@ -203,13 +225,9 @@ export class Traffic {
   step(dt: number, rider: Rider) {
     this.time += dt
     this.refreshStarts(rider.p)
-    for (let i = this.vehicles.length - 1; i >= 0; i--) {
-      const v = this.vehicles[i], d = dist(v.p, rider.p)
-      if (v.going) v.fade = Math.max(0, v.fade - dt / FADE)
-      // Two people waiting for each other: the driver finds another way. And nobody stands for ever, or at the edge of the map.
-      else if (v.held > 45 || (v.stuck > GIVE_UP && (d > 60 || (!v.next && v.leg.run) || v.stuck > GIVE_UP + 30))) v.going = true
-      if (d > KEEP + 30 || (v.going && (d > NEAR || v.fade === 0))) this.vehicles.splice(i, 1)
-    }
+    // Two people waiting for each other: the driver finds another way. And nobody stands for ever, or at the edge of the map.
+    for (const v of this.vehicles) if (v.held > 45 || (v.stuck > GIVE_UP && (dist(v.p, rider.p) > 60 || (!v.next && v.leg.run) || v.stuck > GIVE_UP + 30))) v.going = true
+    this.fade(dt, rider)
     this.thin(rider, false, this.cars); this.thin(rider, true, this.bikes)
     this.byLeg.clear(); this.inside.clear(); this.into.clear(); this.leaving.clear()
     const put = <K>(map: Map<K, Vehicle[]>, key: K, v: Vehicle) => { const l = map.get(key); if (l) l.push(v); else map.set(key, [v]) }
@@ -219,12 +237,12 @@ export class Traffic {
       if (link) put(this.into, link.key.split('>')[1], v)
       if (!v.leg.run) { put(this.leaving, v.leg.key.split('>')[0], v); if (v.leg.approach) put(this.inside, v.leg.approach.junction, v) }
     }
-    const ahead = (p: Vec) => Math.abs(angleDiff(Math.atan2(p[1] - rider.p[1], p[0] - rider.p[0]), rider.heading)) < 0.8
+    const seen = (p: Vec) => ahead(rider, p)
     this.meet()
     this.people.step(dt, this.time, rider, this.coming(), this.vehicles)
     const wheels = this.count(true)
-    if (this.count(false) < this.cars) this.spawn(rider, false, NEAR, ahead)
-    if (wheels < this.bikes) this.spawn(rider, true, NEAR, ahead)
+    if (this.count(false) < this.cars) this.spawn(rider, false, NEAR, seen)
+    if (wheels < this.bikes) this.spawn(rider, true, NEAR, seen)
 
     const riders: (Rider & { self?: Vehicle })[] = [rider, ...this.vehicles.filter((v) => v.kind === 'bike').map((v) => ({ p: v.p, heading: v.heading, v: v.v, self: v }))]
     for (const v of this.vehicles) v.was = v.p, v.wasHeading = v.heading

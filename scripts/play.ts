@@ -54,8 +54,7 @@ const base = `${server.resolvedUrls!.local[0]}?seed=1${has('webgl') ? '&webgl' :
 /** Types a name as a player would, rides there, and looks at the landmarks from a standstill. */
 async function places() {
   await page.goto(base); await ready(); await page.getByRole('button', { name: /Plan a route/ }).click()
-  await page.getByLabel('Find a place').fill('grind'); await page.waitForTimeout(200); await shot('find-1-typed'); await page.keyboard.press('Enter'); await page.waitForTimeout(300); await shot('find-2-place')
-  await page.getByRole('button', { name: 'Go here', exact: true }).click({ timeout: 5000 }); await page.waitForTimeout(300); await shot('find-3-route')
+  await page.locator('#to').fill('grind'); await page.waitForTimeout(200); await shot('find-1-typed'); await page.keyboard.press('Enter'); await page.waitForTimeout(300); await shot('find-2-route')
   await page.getByRole('button', { name: 'Ride this' }).click(); await page.waitForTimeout(1500)
   await page.evaluate(() => { const { game } = window as any, l = game.guide.line, q = l.place(l.length - 26); game.bike.p = [...q.p]; game.bike.heading = q.heading; game.guide.s = l.length - 26; game.traffic.vehicles.length = 0; game.view.cut() })
   await page.waitForTimeout(1500); await shot('find-4-nearly'); await page.evaluate(() => { const { game } = window as any, l = game.guide.line; game.bike.p = [...l.place(l.length - 3).p] }); await page.waitForTimeout(800); await shot('find-5-arrived')

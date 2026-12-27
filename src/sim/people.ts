@@ -86,20 +86,33 @@ export class People {
   }
 
   private spot(w: Person) { return w.way.line.place(w.s, -w.side * w.way.room + w.off) }
-  // ---------- One step
-  step(dt: number, time: number, rider: Rider, coming: Map<string, Coming[]>, bodies: Body[]) {
-    if (this.want) this.refresh(rider.p)
+  /** Changes how many there are, at once. New ones fade in, out of the way. */
+  setLevel(want: number, rider: Rider) {
+    this.want = want; this.thin(rider)
+    if (want) this.refresh(rider.p)
+    for (let i = 0; i < want * 5 && this.list.reduce((n, w) => n + (w.going ? 0 : 1), 0) < want; i++) this.spawn(rider, false)
+    this.index()
+  }
+  fade(dt: number, rider: Rider) {
     for (let i = this.list.length - 1; i >= 0; i--) {
       const w = this.list[i]
       w.fade = clamp(w.fade + (w.going ? -dt : dt) / FADE, 0, 1)
       if (dist(w.p, rider.p) > KEEP + 20 || (w.going && w.fade === 0)) this.list.splice(i, 1)
     }
+  }
+  /** Turned down: the farthest go first, and anyone close enough to be seen fades. */
+  private thin(rider: Rider) {
     const here = this.list.filter((w) => !w.going)
-    if (here.length > this.want) { // Turned down: the farthest go first, and anyone close enough to be seen fades.
-      const far = here.map((w) => ({ w, d: dist(w.p, rider.p) })).sort((a, b) => b.d - a.d || a.w.id - b.w.id).slice(0, here.length - this.want), gone = new Set(far.filter((x) => x.d > AHEAD).map((x) => x.w))
-      for (const { w } of far) w.going = true
-      if (gone.size) this.list.splice(0, this.list.length, ...this.list.filter((w) => !gone.has(w)))
-    } else if (here.length < this.want) this.spawn(rider, false)
+    if (here.length <= this.want) return
+    const far = here.map((w) => ({ w, d: dist(w.p, rider.p) })).sort((a, b) => b.d - a.d || a.w.id - b.w.id).slice(0, here.length - this.want), gone = new Set(far.filter((x) => x.d > AHEAD).map((x) => x.w))
+    for (const { w } of far) w.going = true
+    if (gone.size) this.list.splice(0, this.list.length, ...this.list.filter((w) => !gone.has(w)))
+  }
+  // ---------- One step
+  step(dt: number, time: number, rider: Rider, coming: Map<string, Coming[]>, bodies: Body[]) {
+    if (this.want) this.refresh(rider.p)
+    this.thin(rider)
+    if (this.list.reduce((n, w) => n + (w.going ? 0 : 1), 0) < this.want) this.spawn(rider, false)
     const byWay = new Map<string, Person[]>()
     for (const w of this.list) { const l = byWay.get(w.way.key); if (l) l.push(w); else byWay.set(w.way.key, [w]) }
     for (const w of this.list) this.move(w, dt, time, rider, coming, byWay.get(w.way.key)!, bodies)
