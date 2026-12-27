@@ -1,24 +1,24 @@
-# Research 7: Where the time and the memory go
+# Research 8: Where the time and the memory go
 
 2026-12-27. Commit `de14df6`, packs `sf-wiggle 5cb614006250` and `saskatoon 2f1638ffa0db`, three.js 0.188, Chrome 159.
 
-The player asked for a game that is world class in speed. This record measures the game as it is and names what stands in the way. It changes no game code. The work it leads to is in [FRQ-11](../frq/frq-11-world-class-speed.md); the questions it could not settle are in [research 8](08-performance-open-questions.md).
+The player asked for a game that is world class in speed. This record measures the game as it is and names what stands in the way. It changes no game code. The work it leads to is in [FRQ-17](../frq/frq-17-world-class-speed.md); the questions it could not settle are in [research 9](09-performance-open-questions.md).
 
 ## In short
 
 | | Finding | Number | Task |
 |--:|---|---|---|
-| 1 | Nearly all of a frame's script time is the renderer walking a scene of 3,200 objects | 94% of 8.7 to 9.8 ms | [FRQ-13](../frq/frq-13-a-lighter-scene.md) |
-| 2 | A frame draws far more than the eye can use | 690 to 830 draw calls, 2.5 to 4.0 million triangles | [FRQ-13](../frq/frq-13-a-lighter-scene.md), [FRQ-14](../frq/frq-14-detail-by-distance.md) |
-| 3 | The frames that stall are ground pictures being painted | Single paints of 10 to 21 ms, 9.5 a second | [BUG-3](../bugs/bug-3-ground-painting-stalls-frames.md), [FRQ-17](../frq/frq-17-ground-without-big-pictures.md) |
-| 4 | Riding makes garbage very fast | 102 MB a second | [BUG-4](../bugs/bug-4-garbage-while-riding.md) |
-| 5 | **Memory grows as you ride, and no command saw it** | 189 MB to 1,016 MB in six minutes | [BUG-2](../bugs/bug-2-memory-grows-as-you-ride.md) |
-| 6 | The graphics card holds a lot, most of it ground pictures | 650 to 880 MB | [BUG-6](../bugs/bug-6-graphics-memory.md) |
-| 7 | The start is work on the page, and a second visit is hardly quicker | Title screen after 4.0 to 4.4 s, then 3.1 to 3.4 s | [BUG-1](../bugs/bug-1-slow-first-load.md), [FRQ-12](../frq/frq-12-instant-start.md) |
-| 8 | The pack could be about half the size | 6.4 MB before the title screen | [FRQ-16](../frq/frq-16-a-binary-city-pack.md) |
-| 9 | No command sees the graphics card, a sharp screen, or a single slow frame's cause | Four times the dots, same reading | [CHORE-1](../chores/README.md#chore-1-time-the-graphics-card) |
-| 10 | The simulation is cheap but makes garbage, and its worst step sits at the budget | Worst 4.0 ms against 4 | [BUG-8](../bugs/bug-8-uneven-simulation-steps.md) |
-| 11 | Small things are done again every frame | People on foot: 5% of script time | [BUG-5](../bugs/bug-5-people-on-foot-cost.md), [BUG-7](../bugs/bug-7-tile-slices-overrun.md) |
+| 1 | Nearly all of a frame's script time is the renderer walking a scene of 3,200 objects | 94% of 8.7 to 9.8 ms | [FRQ-19](../frq/frq-19-a-lighter-scene.md) |
+| 2 | A frame draws far more than the eye can use | 690 to 830 draw calls, 2.5 to 4.0 million triangles | [FRQ-19](../frq/frq-19-a-lighter-scene.md), [FRQ-20](../frq/frq-20-detail-by-distance.md) |
+| 3 | The frames that stall are ground pictures being painted | Single paints of 10 to 21 ms, 9.5 a second | [BUG-9](../bugs/bug-9-ground-painting-stalls-frames.md), [FRQ-23](../frq/frq-23-ground-without-big-pictures.md) |
+| 4 | Riding makes garbage very fast | 102 MB a second | [BUG-10](../bugs/bug-10-garbage-while-riding.md) |
+| 5 | **Memory grows as you ride, and no command saw it** | 189 MB to 1,016 MB in six minutes | [BUG-8](../bugs/bug-8-memory-grows-as-you-ride.md) |
+| 6 | The graphics card holds a lot, most of it ground pictures | 650 to 880 MB | [BUG-12](../bugs/bug-12-graphics-memory.md) |
+| 7 | The start is work on the page, and a second visit is hardly quicker | Title screen after 4.0 to 4.4 s, then 3.1 to 3.4 s | [BUG-1](../bugs/bug-1-slow-first-load.md), [FRQ-18](../frq/frq-18-instant-start.md) |
+| 8 | The pack could be about half the size | 6.4 MB before the title screen | [FRQ-22](../frq/frq-22-a-binary-city-pack.md) |
+| 9 | No command sees the graphics card, a sharp screen, or a single slow frame's cause | Four times the dots, same reading | [CHORE-13](../chores/chore-13-time-the-graphics-card.md) |
+| 10 | The simulation is cheap but makes garbage, and its worst step sits at the budget | Worst 4.0 ms against 4 | [BUG-14](../bugs/bug-14-uneven-simulation-steps.md) |
+| 11 | Small things are done again every frame | People on foot: 5% of script time | [BUG-11](../bugs/bug-11-people-on-foot-cost.md), [BUG-13](../bugs/bug-13-tile-slices-overrun.md) |
 
 **The game holds its present budget on this machine.** Frames came every 16.7 ms on a 60 Hz ride, with one long frame in 75 seconds. What follows is the distance from there to "world class", and three real defects: findings 3, 4 and 5.
 
@@ -58,7 +58,7 @@ Inside the renderer, from a sampled profile of 30 seconds on the Wiggle (17.1 s 
 | Placing every object (`updateMatrixWorld`) | 8% | 3,200 objects visited each frame; almost none have moved |
 | Testing every object against the view (`project`) | 8% | The same 3,200, twice: once for the camera, once for the sun |
 
-**What this means.** The cost follows the number of objects and draws, not the number of triangles or dots. The scene had 3,167 to 3,352 objects for about 770 draws. Cutting objects and draws is the largest single gain there is, and three.js has ways to say "this never changes" that the game does not use: [RQ-1](08-performance-open-questions.md#rq-1-which-of-the-renderers-fast-paths-pay).
+**What this means.** The cost follows the number of objects and draws, not the number of triangles or dots. The scene had 3,167 to 3,352 objects for about 770 draws. Cutting objects and draws is the largest single gain there is, and three.js has ways to say "this never changes" that the game does not use: [RQ-1](09-performance-open-questions.md#rq-1-which-of-the-renderers-fast-paths-pay).
 
 ## 2. What a frame draws
 
@@ -101,10 +101,10 @@ On the 75 second ride the slowest frames were all the same thing:
 
 31 to 62 frames in 4,487 had script time over 16.7 ms. On a quieter ride of 30 seconds on the Wiggle it was 14 to 21 in 1,800.
 
-- **Ground.** The near ground is a tree of square pictures painted with the browser's 2D canvas on the page's thread: 1,024 dots across for the finest squares of 32 m, 512 for the rest. 714 were painted in 75 seconds at 11.4 m/s, and 1,899 in a 60 second crossing at 45 m/s. One paint takes 10 to 21 ms and cannot be split. [BUG-3](../bugs/bug-3-ground-painting-stalls-frames.md).
-- **Tile meshes.** `View.toil` gives itself 3 ms a frame and took up to 9.8: one step of its work is larger than the slice. [BUG-7](../bugs/bug-7-tile-slices-overrun.md).
+- **Ground.** The near ground is a tree of square pictures painted with the browser's 2D canvas on the page's thread: 1,024 dots across for the finest squares of 32 m, 512 for the rest. 714 were painted in 75 seconds at 11.4 m/s, and 1,899 in a 60 second crossing at 45 m/s. One paint takes 10 to 21 ms and cannot be split. [BUG-9](../bugs/bug-9-ground-painting-stalls-frames.md).
+- **Tile meshes.** `View.toil` gives itself 3 ms a frame and took up to 9.8: one step of its work is larger than the slice. [BUG-13](../bugs/bug-13-tile-slices-overrun.md).
 - **Starting a ride** blocks for 135 to 316 ms (finding 7).
-- **Unexplained.** `npm run perf` showed one frame of 249 ms and one of 300 ms in two of its four scenes on one run, and none on the run before. `npm run perf:tiles` showed 340 ms of script once; that one is probably the start of its ride. The commands keep no record of what a single frame was made of, so the cause is not known. [CHORE-1](../chores/README.md#chore-1-time-the-graphics-card) and [CHORE-7](../chores/README.md#chore-7-frame-parts-without-wrapping) fix that.
+- **Unexplained.** `npm run perf` showed one frame of 249 ms and one of 300 ms in two of its four scenes on one run, and none on the run before. `npm run perf:tiles` showed 340 ms of script once; that one is probably the start of its ride. The commands keep no record of what a single frame was made of, so the cause is not known. [CHORE-13](../chores/chore-13-time-the-graphics-card.md) and [CHORE-19](../chores/chore-19-frame-parts-without-wrapping.md) fix that.
 
 Tiles themselves were never late: 0 frames waited for one, on every ride.
 
@@ -125,7 +125,7 @@ In 30 seconds of riding the game made **3,065 MB of short-lived memory: 102 MB a
 | Text matching (`exec`, `split`) | 104 | Keys built from text and taken apart again, colour names read as text |
 | `Land.update`, `src/render/land.ts` | 168 | The tree of ground squares is listed afresh every frame |
 
-[BUG-4](../bugs/bug-4-garbage-while-riding.md) has the rest and the order to take them in.
+[BUG-10](../bugs/bug-10-garbage-while-riding.md) has the rest and the order to take them in.
 
 ## 5. Memory grows as you ride
 
@@ -146,7 +146,7 @@ Script memory is level. That is the number `npm run perf:tiles` reads, so it rep
 |---|--:|--:|--:|--:|--:|--:|
 | Memory behind number arrays, MB | 180 | 247 | 151 | 205 | 187 | 168 |
 
-[BUG-2](../bugs/bug-2-memory-grows-as-you-ride.md). Also seen: the traffic's store of paths (`Traffic.legs`) grew from 245 to 3,317 entries and never shrank. It is small, and it stops at the number of paths in the city, but nothing bounds it.
+[BUG-8](../bugs/bug-8-memory-grows-as-you-ride.md). Also seen: the traffic's store of paths (`Traffic.legs`) grew from 245 to 3,317 entries and never shrank. It is small, and it stops at the number of paths in the city, but nothing bounds it.
 
 Six minutes is not thirty. The budget's own test has still never been run.
 
@@ -160,7 +160,7 @@ After the 30 second ride, by the renderer's own count: **651 MB**, and **884 MB*
 | Shapes | 130 to 207 | Mostly buildings, at 48 bytes a corner with no shared corners |
 | The same shapes, kept a second time by the script | 232 | The arrays stay in script memory after they are sent to the card |
 
-788 to 1,225 shapes, 177 to 246 textures, 86 shader programs, 1,343 small blocks of numbers for the card. The count leaves out the picture itself: at 3840 by 2160 with four samples a dot that is about 265 MB more for colour and depth. Not measured. [BUG-6](../bugs/bug-6-graphics-memory.md).
+788 to 1,225 shapes, 177 to 246 textures, 86 shader programs, 1,343 small blocks of numbers for the card. The count leaves out the picture itself: at 3840 by 2160 with four samples a dot that is about 265 MB more for colour and depth. Not measured. [BUG-12](../bugs/bug-12-graphics-memory.md).
 
 ## 7. The start
 
@@ -196,7 +196,7 @@ Two functions are a quarter of all the work before the title screen: `Pavement.a
 - **Saskatoon's start is the same shape**: 1.6 s of "Painting the road" on a quarter of the download.
 - **Nothing here needs the page's thread** except putting the result on screen. No worker is used anywhere in `src`.
 
-[BUG-1](../bugs/bug-1-slow-first-load.md) has the player's verdict; [FRQ-12](../frq/frq-12-instant-start.md) is the lasting answer.
+[BUG-1](../bugs/bug-1-slow-first-load.md) has the player's verdict; [FRQ-18](../frq/frq-18-instant-start.md) is the lasting answer.
 
 ## 8. The pack
 
@@ -223,7 +223,7 @@ Other ways of writing the same things, tried on the real pack by `scripts/probes
 
 Buildings are 13.7 of the 16.4 MB of tiles: 53,202 of them with 656,447 corners, written as text. In `streets.json` the streets are 2.37 MB as written, places 0.93, sidewalks' centre lines 0.44.
 
-**Whether coarser ground changes the ride or a route's climb was not tested.** That is a truth question, not a size one: [RQ-6](08-performance-open-questions.md#rq-6-how-coarse-can-the-pack-be-before-the-ride-changes). [FRQ-16](../frq/frq-16-a-binary-city-pack.md).
+**Whether coarser ground changes the ride or a route's climb was not tested.** That is a truth question, not a size one: [RQ-6](09-performance-open-questions.md#rq-6-how-coarse-can-the-pack-be-before-the-ride-changes). [FRQ-22](../frq/frq-22-a-binary-city-pack.md).
 
 ## 9. What the commands cannot see
 
@@ -255,7 +255,7 @@ By the wall clock the middle step is 0.47 ms at normal traffic; reading the proc
 
 Where it goes: deciding what each vehicle does 32 to 35%, people on foot 13 to 18%, moving vehicles 13 to 15%, meetings at junctions 5 to 8%.
 
-**An earlier run on the same code, with the machine far busier, showed steps of 7 to 27 ms of processor time.** The calmer run did not. They may be the machine and not the game; this record cannot say. Either way the worst step at normal traffic has no room under its 4 ms budget, and a step makes enough garbage to be collected every two seconds. [BUG-8](../bugs/bug-8-uneven-simulation-steps.md).
+**An earlier run on the same code, with the machine far busier, showed steps of 7 to 27 ms of processor time.** The calmer run did not. They may be the machine and not the game; this record cannot say. Either way the worst step at normal traffic has no room under its 4 ms budget, and a step makes enough garbage to be collected every two seconds. [BUG-14](../bugs/bug-14-uneven-simulation-steps.md).
 
 Outside the step: a route of 2 km takes 5 to 28 ms to find and 8 km takes 13 to 61 ms, on the page's thread. Fine today; it grows with the map.
 
@@ -272,7 +272,7 @@ From the 30 second profile:
 | The small map, `drawMap` | 1.1% | Redrawn in full every fourth frame |
 | Hiding far small things, `View.cull` | 1.1% | 2,700 objects in tiles measured against the rider every frame |
 
-[BUG-5](../bugs/bug-5-people-on-foot-cost.md) is the largest. The rest are in [BUG-4](../bugs/bug-4-garbage-while-riding.md) and [FRQ-13](../frq/frq-13-a-lighter-scene.md).
+[BUG-11](../bugs/bug-11-people-on-foot-cost.md) is the largest. The rest are in [BUG-10](../bugs/bug-10-garbage-while-riding.md) and [FRQ-19](../frq/frq-19-a-lighter-scene.md).
 
 ## What was not measured
 

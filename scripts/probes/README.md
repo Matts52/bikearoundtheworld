@@ -1,6 +1,6 @@
 # Probes
 
-Throwaway measurements from the [performance investigation](../../docs/research/07-performance-investigation.md), kept so that its numbers can be taken again before and after a fix. They are not commands, not type-checked and not tested. The [chores](../../docs/chores/README.md) replace them with real commands; delete a probe when its chore is done.
+Throwaway measurements from the [performance investigation](../../docs/research/08-performance-investigation.md), kept so that its numbers can be taken again before and after a fix. They are not commands, not type-checked and not tested. The [chores](../../docs/chores/README.md) replace them with real commands; delete a probe when its chore is done.
 
 Build first: `npm run data:build`, then `npm run build`. Three probes read function names, so they need a second build that keeps them:
 

@@ -1,6 +1,6 @@
-# BUG-5: People on foot cost a twentieth of every frame
+# BUG-11: People on foot cost a twentieth of every frame
 
-Status: open, found by measurement 2026-12-27 ([research 7, finding 11](../research/07-performance-investigation.md#11-smaller-things-done-every-frame)). Severity: low. Owner: `rendering-engineer` agent. Size: small. Part of [FRQ-11](../frq/frq-11-world-class-speed.md).
+Status: open, found by measurement 2026-12-27 ([research 8, finding 11](../research/08-performance-investigation.md#11-smaller-things-done-every-frame)). Severity: low. Owner: `rendering-engineer` agent. Size: small. Part of [FRQ-17](../frq/frq-17-world-class-speed.md).
 
 ## What happens
 
@@ -25,7 +25,7 @@ Suggestions, not tried:
 
 1. **Colours once.** Write a person's colours when they appear or change slot; or keep the palettes as colour objects, not text.
 2. **Height less often.** Keep each person's lift and look again when they have moved half a metre. Or have the simulation carry it: it already knows which sidewalk a person is on. The layers allow `render` to read `sim`, not the other way round.
-3. **`Pavement.at` itself** is slice 1 of [BUG-4](bug-4-garbage-while-riding.md) and a quarter of start-up work. A faster `at` helps here, at the start and in the simulation.
+3. **`Pavement.at` itself** is slice 1 of [BUG-10](bug-10-garbage-while-riding.md) and a quarter of start-up work. A faster `at` helps here, at the start and in the simulation.
 
 ## Done when
 

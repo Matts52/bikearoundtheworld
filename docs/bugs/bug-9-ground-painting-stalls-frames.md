@@ -1,6 +1,6 @@
-# BUG-3: Painting the ground stalls frames
+# BUG-9: Painting the ground stalls frames
 
-Status: open, found by measurement 2026-12-27 ([research 7, finding 3](../research/07-performance-investigation.md#3-the-frames-that-stall)). Severity: medium: the frame budget still holds, the stalls can be felt. Owner: `rendering-engineer` agent. Size: medium. Part of [FRQ-11](../frq/frq-11-world-class-speed.md).
+Status: open, found by measurement 2026-12-27 ([research 8, finding 3](../research/08-performance-investigation.md#3-the-frames-that-stall)). Severity: medium: the frame budget still holds, the stalls can be felt. Owner: `rendering-engineer` agent. Size: medium. Part of [FRQ-17](../frq/frq-17-world-class-speed.md).
 
 ## What happens
 
@@ -28,7 +28,7 @@ Not known: how much of a paint is drawing and how much is sending the finished p
 
 ## Where to start
 
-Suggestions, not tried. The first three are this bug; the lasting answer is [FRQ-17](../frq/frq-17-ground-without-big-pictures.md), after [RQ-3](../research/08-performance-open-questions.md#rq-3-what-should-the-ground-be-made-of).
+Suggestions, not tried. The first three are this bug; the lasting answer is [FRQ-23](../frq/frq-23-ground-without-big-pictures.md), after [RQ-3](../research/09-performance-open-questions.md#rq-3-what-should-the-ground-be-made-of).
 
 1. **Find the split first.** Time drawing and upload apart. If upload is the larger, painting in a worker will not help.
 2. **Paint less.** Keep a picture when its square is replaced by finer or coarser ones for a moment; paint ahead in the direction of travel while the frame has time to spare; do not repaint what a new tile did not change.

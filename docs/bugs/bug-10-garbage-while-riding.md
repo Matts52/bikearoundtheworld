@@ -1,6 +1,6 @@
-# BUG-4: Riding makes 102 MB of garbage a second
+# BUG-10: Riding makes 102 MB of garbage a second
 
-Status: open, found by measurement 2026-12-27 ([research 7, finding 4](../research/07-performance-investigation.md#4-garbage)). Severity: medium. Owner: one slice per owner, below. Size: medium, in slices. Part of [FRQ-11](../frq/frq-11-world-class-speed.md).
+Status: open, found by measurement 2026-12-27 ([research 8, finding 4](../research/08-performance-investigation.md#4-garbage)). Severity: medium. Owner: one slice per owner, below. Size: medium, in slices. Part of [FRQ-17](../frq/frq-17-world-class-speed.md).
 
 ## What happens
 
@@ -21,15 +21,15 @@ MB in 30 seconds. Line numbers are the unminified build's, so functions are name
 | **1. Geometry questions** | `geospatial-engineer` agent | `Pavement.at`, `Pavement.back` in `src/world/pavement.ts` | 372 | Answer into an object the caller owns; keep no lists per call |
 | | | `Line.nearest`, `Line.place` in `src/geo` | 265 | The same: a second form that fills a given point |
 | | | `Math.hypot` across the code | 120 | `Math.sqrt(x * x + y * y)`; `hypot` is slow and allocates in this browser |
-| **2. Simulation** | `traffic-engineer` agent | `People.move` and `People.blocked` in `src/sim/people.ts` | 242 | With [BUG-8](bug-8-uneven-simulation-steps.md) and [RQ-7](../research/08-performance-open-questions.md#rq-7-can-the-simulation-run-without-making-garbage-and-off-the-pages-thread) |
+| **2. Simulation** | `traffic-engineer` agent | `People.move` and `People.blocked` in `src/sim/people.ts` | 242 | With [BUG-14](bug-14-uneven-simulation-steps.md) and [RQ-7](../research/09-performance-open-questions.md#rq-7-can-the-simulation-run-without-making-garbage-and-off-the-pages-thread) |
 | | | `Traffic` in `src/sim/traffic.ts`: 28 MB in one named entry, the rest in small ones | 28 and more | Numbers for keys, lists kept between steps |
 | **3. Drawing** | `rendering-engineer` agent | `Slabs.make` in `src/render/pavement.ts` | 168 | Arrays of the right size, not lists that grow |
 | | | `Land.update` in `src/render/land.ts` | 168 | Walk the tree only when the rider has crossed into another smallest square |
 | | | `Signals.update` in `src/render/things.ts` | 105 | Write a lamp only when its light changes |
-| | | `Walkers.update` and the colours it reads | 106 | [BUG-5](bug-5-people-on-foot-cost.md) |
+| | | `Walkers.update` and the colours it reads | 106 | [BUG-11](bug-11-people-on-foot-cost.md) |
 | | | Building walls (`quad`), `View.cull`, `Movers.update` | 84 | Typed arrays; test tiles, not every object |
 | **4. Screen** | `gameplay-engineer` agent | The small map (`drawMap` in `src/ui/hud.ts`): 26 MB. Labels and saved moments in `src/app/game.ts` were seen in the code, not in the table | 26 and more | Redraw the map when the rider has moved a dot, not every fourth frame |
-| **5. The renderer itself** | `rendering-engineer` agent | three.js: `needsRenderUpdate`, its sort, its per-object update, `project` | 396 | Falls with the number of objects: [FRQ-13](../frq/frq-13-a-lighter-scene.md) |
+| **5. The renderer itself** | `rendering-engineer` agent | three.js: `needsRenderUpdate`, its sort, its per-object update, `project` | 396 | Falls with the number of objects: [FRQ-19](../frq/frq-19-a-lighter-scene.md) |
 | Lists growing (`push`), text matching (`exec`, `split`) | all | Spread through the above | 229 | Found by `callers.mjs` |
 
 The test pilot was riding, and its own steering made 39 MB; a player's hands make none. The rest, about 700 MB, is in entries under 40 MB each that the table does not name.
@@ -37,7 +37,7 @@ The test pilot was riding, and its own steering made 39 MB; a player's hands mak
 ## Done when
 
 - Slices 1 to 4 done: under 30 MB a second on the same ride.
-- With FRQ-13: under 5 MB a second, the budget [FRQ-11](../frq/frq-11-world-class-speed.md) proposes.
+- With FRQ-19: under 5 MB a second, the budget [FRQ-17](../frq/frq-17-world-class-speed.md) proposes.
 - The same seed gives the same ride: `npm run check` passes with no test changed. `npm run traffic:report` prints the same counts before and after slice 2.
 - Script time per frame is no worse, three runs each, in turns.
 

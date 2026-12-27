@@ -24,6 +24,7 @@ Streets, hills, bikeways, signals and stop signs come from public records. Traff
 - What it is: [product](docs/prd/01-product.md), [prior art](docs/research/01-product-and-prior-art.md)
 - What it is built with, and why: [platform](docs/research/02-platform.md), [architecture](docs/adr/0001-platform-and-architecture.md)
 - The real city: [San Francisco data](docs/research/03-san-francisco-data.md), [Saskatoon data](docs/research/05-saskatoon-data.md), [licences](docs/adr/0002-data-and-licences.md)
+- A third city, planned and not built: [Baku data](docs/research/07-baku-data.md), [the Baku lifecycle](docs/cycles/baku-lifecycle.md)
 - Traffic and stress: [research](docs/research/04-traffic-and-safety.md)
 - Finding ideas: [creative design research](docs/research/06-creative-design.md), [first trial](docs/design/exploration-rewards.md)
 - Progress: [cycle 1](docs/cycles/cycle-1.md), [cycle 2, places](docs/cycles/cycle-2-places.md), [cycle 2, graphics](docs/cycles/cycle-2-graphics.md), [cycle 2, menus](docs/cycles/cycle-2-menus.md), [cycle 2, riders and cars](docs/cycles/cycle-2-movers.md), [cycle 2, parks](docs/cycles/cycle-2-parks.md), [cycle 2, sidewalks](docs/cycles/cycle-2-sidewalks.md), [cycle 2, Saskatoon](docs/cycles/cycle-2-saskatoon.md), [cycle 2, larger map](docs/cycles/cycle-2-larger-map.md), [cycle 3, trees](docs/cycles/cycle-3-trees.md), [backlog](docs/backlog.md)

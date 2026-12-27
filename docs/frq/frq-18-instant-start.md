@@ -1,6 +1,6 @@
-# FRQ-12: An instant start
+# FRQ-18: An instant start
 
-Status: requested, 2026-12-27, as part of [FRQ-11](frq-11-world-class-speed.md). Requirement: RIDE-1. Evidence: [research 7, finding 7](../research/07-performance-investigation.md#7-the-start). Closes [BUG-1](../bugs/bug-1-slow-first-load.md) and is part C of [FRQ-9](frq-9-load-as-you-ride.md). Lead: `gameplay-engineer` agent.
+Status: requested, 2026-12-27, as part of [FRQ-17](frq-17-world-class-speed.md). Requirement: RIDE-1. Evidence: [research 8, finding 7](../research/08-performance-investigation.md#7-the-start). Closes [BUG-1](../bugs/bug-1-slow-first-load.md) and is part C of [FRQ-9](frq-9-load-as-you-ride.md). Lead: `gameplay-engineer` agent.
 
 ## Request
 
@@ -27,13 +27,13 @@ Parts ship alone, in this order. A and B are small and close most of BUG-1's own
 | **A. Title first** | The title screen is plain page content and appears as soon as the page does, before any city work. The city builds behind it; the main button waits, or takes the press and starts when ready | `index.html`, `src/ui/main.ts`, `src/ui/home.ts` | `gameplay-engineer` agent; the `game-designer` agent says what stands behind the title for the first second | Small |
 | **B. Get ready while the title is up** | The suggested ride's start is fetched, built and painted before the press, so the press only starts the clock. `begin` does not `settle` what is already settled | `src/app/game.ts`, `src/ui/home.ts` | `gameplay-engineer` agent | Small |
 | **C. Do less before the first picture** | Only what the first picture needs is built first: coarse ground pictures then fine ones; the nearest sidewalk pieces, then the rest in slices. Far ground's colours come from the pipeline, not from 0.56 s of outline tests. Shaders are built ahead with the renderer's own call for that | `src/render/land.ts`, `src/render/view.ts`, `src/render/pavement.ts`, `pipeline` | `rendering-engineer` agent; pack changes by the `geospatial-engineer` agent | Medium |
-| **D. A second visit starts from the device** | Every pack file's address carries the pack's hash, so the browser may keep it for a year and ask nothing. A service worker keeps the code and the files near the last ride | `src/app/game.ts`, `vite.config.ts`, a new worker file | `architect` agent, after [CHORE-8](../chores/README.md#chore-8-choose-a-host) | Medium |
+| **D. A second visit starts from the device** | Every pack file's address carries the pack's hash, so the browser may keep it for a year and ask nothing. A service worker keeps the code and the files near the last ride | `src/app/game.ts`, `vite.config.ts`, a new worker file | `architect` agent, after [CHORE-20](../chores/chore-20-choose-a-host.md) | Medium |
 | **E. Less code before the title** | The title screen's code is split from the game's. three.js, 83% of the script, loads while the title is read | `vite.config.ts`, `src/ui` | `gameplay-engineer` agent | Small |
 | **F. Fetch sooner** | The page asks for the pack's first files at the same moment as the script, not after the script has run | `index.html` | `gameplay-engineer` agent | Small |
 
-Parts C and D lean on other tasks: the pack's shape on [FRQ-16](frq-16-a-binary-city-pack.md), work off the thread on [FRQ-15](frq-15-work-off-the-pages-thread.md). Neither needs to wait for them: C can bake one array into today's pack, D can cache today's files.
+Parts C and D lean on other tasks: the pack's shape on [FRQ-22](frq-22-a-binary-city-pack.md), work off the thread on [FRQ-21](frq-21-work-off-the-pages-thread.md). Neither needs to wait for them: C can bake one array into today's pack, D can cache today's files.
 
-**Not asked for here:** a smaller pack (FRQ-16), a city that is built in a worker (FRQ-15), riding with no connection at all.
+**Not asked for here:** a smaller pack (FRQ-22), a city that is built in a worker (FRQ-21), riding with no connection at all.
 
 ## Watch out
 
@@ -46,7 +46,7 @@ Parts C and D lean on other tasks: the pack's shape on [FRQ-16](frq-16-a-binary-
 
 ## Done when
 
-On the reference machine, quiet, 50 Mbit/s with 40 ms each way, both cities, measured by the command from [CHORE-2](../chores/README.md#chore-2-measure-the-start-the-player-gets):
+On the reference machine, quiet, 50 Mbit/s with 40 ms each way, both cities, measured by the command from [CHORE-14](../chores/chore-14-measure-the-start-the-player-gets.md):
 
 - Title screen within 1.0 s on a first visit and 0.5 s on a second. (BUG-1's own target of 2 s is the first step.)
 - Riding within 0.5 s of the press, when the press comes two seconds or more after the title.
@@ -62,4 +62,4 @@ On the reference machine, quiet, 50 Mbit/s with 40 ms each way, both cities, mea
 
 ## Not tested
 
-None of it is built. The split of the 1.8 to 2.1 s is from one profile on a busy machine. How long shaders take on a cold graphics driver, a slow disk, a phone or a slow line was not measured. Whether a service worker suits the host is [CHORE-8](../chores/README.md#chore-8-choose-a-host)'s question.
+None of it is built. The split of the 1.8 to 2.1 s is from one profile on a busy machine. How long shaders take on a cold graphics driver, a slow disk, a phone or a slow line was not measured. Whether a service worker suits the host is [CHORE-20](../chores/chore-20-choose-a-host.md)'s question.

@@ -1,6 +1,6 @@
-# FRQ-14: Detail by distance, and the far city
+# FRQ-20: Detail by distance, and the far city
 
-Status: requested, 2026-12-27, as part of [FRQ-11](frq-11-world-class-speed.md). Requirement: CITY-1. Evidence: [research 7, finding 2](../research/07-performance-investigation.md#2-what-a-frame-draws). Takes over part B of [FRQ-9](frq-9-load-as-you-ride.md). Owner: `rendering-engineer` agent; pack changes by the `geospatial-engineer` agent.
+Status: requested, 2026-12-27, as part of [FRQ-17](frq-17-world-class-speed.md). Requirement: CITY-1. Evidence: [research 8, finding 2](../research/08-performance-investigation.md#2-what-a-frame-draws). Takes over part B of [FRQ-9](frq-9-load-as-you-ride.md). Owner: `rendering-engineer` agent; pack changes by the `geospatial-engineer` agent.
 
 ## Request
 
@@ -22,16 +22,16 @@ A frame at `high` is 2.5 to 4.0 million triangles. At `low` it is still 1.7 mill
 
 ## Scope
 
-After [FRQ-13](frq-13-a-lighter-scene.md) part A, which puts far cars in pools where levels of detail are easy.
+After [FRQ-19](frq-19-a-lighter-scene.md) part A, which puts far cars in pools where levels of detail are easy.
 
 | Part | What changes | Size |
 |---|---|---|
 | **A. Parked cars in three steps** | The full model beside the rider, today's simple one in the middle distance, a box of a few dozen triangles beyond | Medium |
 | **B. Trees and furniture by distance** | Find what the pools already do; add a far level that is a few triangles, or a flat picture that turns to the rider | Medium |
 | **C. Traffic and people by distance** | Simpler models far off. **Never so simple that a moving car, a cyclist or a person cannot be told apart** | Medium |
-| **D. The far city** | Plain blocks for buildings beyond the near tiles, made by the pipeline, in one or two draws. A city to the horizon | Medium; with [FRQ-16](frq-16-a-binary-city-pack.md) |
-| **E. A `low` that is light** | At most a third of `high` in triangles and draws, so a weak machine has somewhere to go ([FRQ-18](frq-18-steady-frames-on-any-machine.md)) | Small, once A to C exist |
-| **F. Shadows from near things only** | With [RQ-4](../research/08-performance-open-questions.md#rq-4-what-do-shadows-cost-and-what-is-cheaper) | Small |
+| **D. The far city** | Plain blocks for buildings beyond the near tiles, made by the pipeline, in one or two draws. A city to the horizon | Medium; with [FRQ-22](frq-22-a-binary-city-pack.md) |
+| **E. A `low` that is light** | At most a third of `high` in triangles and draws, so a weak machine has somewhere to go ([FRQ-24](frq-24-steady-frames-on-any-machine.md)) | Small, once A to C exist |
+| **F. Shadows from near things only** | With [RQ-4](../research/09-performance-open-questions.md#rq-4-what-do-shadows-cost-and-what-is-cheaper) | Small |
 
 ## Watch out
 
@@ -44,7 +44,7 @@ After [FRQ-13](frq-13-a-lighter-scene.md) part A, which puts far cars in pools w
 ## Done when
 
 - At most 1.5 million triangles a frame at `high` and 0.6 million at `low`, at Valencia, Market and the Panhandle.
-- The graphics card's time, once [CHORE-1](../chores/README.md#chore-1-time-the-graphics-card) can read it, is lower than before at two dots per pixel.
+- The graphics card's time, once [CHORE-13](../chores/chore-13-time-the-graphics-card.md) can read it, is lower than before at two dots per pixel.
 - From three hilltops, pictures show a city to the horizon (FRQ-9's own test).
 - A recorded ride, watched by someone who did not build it, shows nothing popping into place near the street. The `fidelity-auditor` agent finds no thing whose size changed.
 - The first download grows by no more than the far city's own file, with its size stated.

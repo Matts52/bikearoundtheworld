@@ -1,20 +1,20 @@
-# Research 8: Questions to settle before the large speed work
+# Research 9: Questions to settle before the large speed work
 
-2026-12-27. Each is a task for one agent: a question, why it matters, what is known, how to answer it in a fixed time, and what to hand back. They come from [research 7](07-performance-investigation.md) and serve [FRQ-11](../frq/frq-11-world-class-speed.md).
+2026-12-27. Each is a task for one agent: a question, why it matters, what is known, how to answer it in a fixed time, and what to hand back. They come from [research 8](08-performance-investigation.md) and serve [FRQ-17](../frq/frq-17-world-class-speed.md).
 
 **An answer is a measurement on this game, not an opinion or a blog post.** Build the smallest thing that can be timed, on a branch that is thrown away, and write the result as `docs/research/NN-title.md` with the numbers, the machine and what was not tested. Do not merge the experiment. Read the documentation of the installed three.js version, not memory: it changes every month, and the names below were checked only against the source of 0.188 in `node_modules`.
 
 | ID | Question | Owner | Time | Decides | Needs first |
 |---|---|---|---|---|---|
-| [RQ-1](#rq-1-which-of-the-renderers-fast-paths-pay) | Which of the renderer's fast paths pay? | `rendering-engineer` agent | 2 days | How FRQ-13 is built | CHORE-7 helps |
-| [RQ-2](#rq-2-bake-it-build-it-in-a-worker-or-leave-it) | Bake it, build it in a worker, or leave it? | `architect` agent | 2 days | FRQ-12, FRQ-15, FRQ-16 | Nothing |
-| [RQ-3](#rq-3-what-should-the-ground-be-made-of) | What should the ground be made of? | `rendering-engineer` agent | 3 days | FRQ-17 | CHORE-1 |
-| [RQ-4](#rq-4-what-do-shadows-cost-and-what-is-cheaper) | What do shadows cost, and what is cheaper? | `rendering-engineer` agent | 1 day | Part of FRQ-13 | CHORE-1 |
-| [RQ-5](#rq-5-how-many-dots-and-how-are-edges-smoothed) | How many dots, and how are edges smoothed? | `rendering-engineer` agent | 1 day | FRQ-18 | CHORE-1 |
-| [RQ-6](#rq-6-how-coarse-can-the-pack-be-before-the-ride-changes) | How coarse can the pack be before the ride changes? | `geospatial-engineer` agent | 1 day | FRQ-16 | Nothing |
-| [RQ-7](#rq-7-can-the-simulation-run-without-making-garbage-and-off-the-pages-thread) | Can the simulation run without garbage, and off the page's thread? | `traffic-engineer` agent, with the `architect` agent | 2 days | BUG-8, FRQ-15 | CHORE-4 |
-| [RQ-8](#rq-8-how-long-from-key-to-screen) | How long from key to screen? | `performance-engineer` agent | 1 day | A budget in FRQ-11 | Nothing |
-| [RQ-9](#rq-9-what-does-world-class-mean-in-numbers) | What does "world class" mean in numbers? | `performance-engineer` agent | 1 day | The budgets in FRQ-11 | CHORE-6 helps |
+| [RQ-1](#rq-1-which-of-the-renderers-fast-paths-pay) | Which of the renderer's fast paths pay? | `rendering-engineer` agent | 2 days | How FRQ-19 is built | CHORE-19 helps |
+| [RQ-2](#rq-2-bake-it-build-it-in-a-worker-or-leave-it) | Bake it, build it in a worker, or leave it? | `architect` agent | 2 days | FRQ-18, FRQ-21, FRQ-22 | Nothing |
+| [RQ-3](#rq-3-what-should-the-ground-be-made-of) | What should the ground be made of? | `rendering-engineer` agent | 3 days | FRQ-23 | CHORE-13 |
+| [RQ-4](#rq-4-what-do-shadows-cost-and-what-is-cheaper) | What do shadows cost, and what is cheaper? | `rendering-engineer` agent | 1 day | Part of FRQ-19 | CHORE-13 |
+| [RQ-5](#rq-5-how-many-dots-and-how-are-edges-smoothed) | How many dots, and how are edges smoothed? | `rendering-engineer` agent | 1 day | FRQ-24 | CHORE-13 |
+| [RQ-6](#rq-6-how-coarse-can-the-pack-be-before-the-ride-changes) | How coarse can the pack be before the ride changes? | `geospatial-engineer` agent | 1 day | FRQ-22 | Nothing |
+| [RQ-7](#rq-7-can-the-simulation-run-without-making-garbage-and-off-the-pages-thread) | Can the simulation run without garbage, and off the page's thread? | `traffic-engineer` agent, with the `architect` agent | 2 days | BUG-14, FRQ-21 | CHORE-16 |
+| [RQ-8](#rq-8-how-long-from-key-to-screen) | How long from key to screen? | `performance-engineer` agent | 1 day | A budget in FRQ-17 | Nothing |
+| [RQ-9](#rq-9-what-does-world-class-mean-in-numbers) | What does "world class" mean in numbers? | `performance-engineer` agent | 1 day | The budgets in FRQ-17 | CHORE-18 helps |
 
 Times are guesses. RQ-2 and RQ-6 can start today.
 
@@ -22,7 +22,7 @@ Times are guesses. RQ-2 and RQ-6 can start today.
 
 ## RQ-1: Which of the renderer's fast paths pay?
 
-**Why.** `renderer.render` is 94% of a frame's script time, and most of that is bookkeeping per object ([finding 1](07-performance-investigation.md#1-a-frame-is-nearly-all-renderer)). three.js has several ways to do less of it. Which help here, by how much, and what they cost, is not known.
+**Why.** `renderer.render` is 94% of a frame's script time, and most of that is bookkeeping per object ([finding 1](08-performance-investigation.md#1-a-frame-is-nearly-all-renderer)). three.js has several ways to do less of it. Which help here, by how much, and what they cost, is not known.
 
 **Known.** 3,200 objects, 770 draws, two passes. Present in the installed source, none used by the game: `Object3D.static` ("certain state checks can be bypassed"), `BundleGroup` (WebGPU render bundles; `static` by default), `BatchedMesh` (many shapes, one material, one object), `matrixWorldAutoUpdate`, `LightShadow.autoUpdate`. The game does set `matrixAutoUpdate = false` on most static meshes.
 
@@ -40,7 +40,7 @@ Times are guesses. RQ-2 and RQ-6 can start today.
 
 ## RQ-2: Bake it, build it in a worker, or leave it?
 
-**Why.** Everything is built on the page's thread: 3.7 s of work before the title screen, and ground pictures, sidewalk pieces and tile meshes during the ride. Each could move to the pipeline (done once, downloaded), to a worker (done on the player's machine, off the thread), or stay. The choice sets the pack format and the module boundaries, so it comes before FRQ-12, FRQ-15 and FRQ-16.
+**Why.** Everything is built on the page's thread: 3.7 s of work before the title screen, and ground pictures, sidewalk pieces and tile meshes during the ride. Each could move to the pipeline (done once, downloaded), to a worker (done on the player's machine, off the thread), or stay. The choice sets the pack format and the module boundaries, so it comes before FRQ-18, FRQ-21 and FRQ-22.
 
 **Known.** No worker anywhere in `src`. `geo`, `world`, `sim` and `route` have no clock, chance or page access, so they can run in a worker as they are. [ADR 0003](../adr/0003-load-the-city-in-tiles.md) keeps collision truth in the full-resolution data; [ADR 0001](../adr/0001-platform-and-architecture.md) keeps the game off live services.
 
@@ -59,7 +59,7 @@ Times are guesses. RQ-2 and RQ-6 can start today.
 
 ## RQ-3: What should the ground be made of?
 
-**Why.** Ground pictures are the cause of the stalls ([BUG-3](../bugs/bug-3-ground-painting-stalls-frames.md)), most of the card's memory ([BUG-6](../bugs/bug-6-graphics-memory.md)), 0.65 s of the start, and up to 152 draws. Painting the same thing faster may not be enough.
+**Why.** Ground pictures are the cause of the stalls ([BUG-9](../bugs/bug-9-ground-painting-stalls-frames.md)), most of the card's memory ([BUG-12](../bugs/bug-12-graphics-memory.md)), 0.65 s of the start, and up to 152 draws. Painting the same thing faster may not be enough.
 
 **Known.** 182 pictures held; 714 painted in 75 seconds; one paint 10 to 21 ms on the 2D canvas; 3 cm a dot nearest the rider.
 
@@ -79,7 +79,7 @@ Times are guesses. RQ-2 and RQ-6 can start today.
 
 ## RQ-4: What do shadows cost, and what is cheaper?
 
-**Why.** The shadow pass is 15% of busy time on the script side alone: the scene is walked and drawn again from the sun every frame, about 195 draws ([finding 1](07-performance-investigation.md#1-a-frame-is-nearly-all-renderer)). Its cost on the card is unknown. The sun does not move during a ride and buildings never do.
+**Why.** The shadow pass is 15% of busy time on the script side alone: the scene is walked and drawn again from the sun every frame, about 195 draws ([finding 1](08-performance-investigation.md#1-a-frame-is-nearly-all-renderer)). Its cost on the card is unknown. The sun does not move during a ride and buildings never do.
 
 **Try.**
 1. `sun.shadow.autoUpdate = false`, updating when the rider has moved some metres or every Nth frame. Does the shadow of a moving car lag visibly?
@@ -91,17 +91,17 @@ Times are guesses. RQ-2 and RQ-6 can start today.
 
 ## RQ-5: How many dots, and how are edges smoothed?
 
-**Why.** On a MacBook the high picture is 3840 by 2160 with four samples a dot: 33 million samples a frame. Nobody knows what that costs, since no command can see it ([finding 9](07-performance-investigation.md#9-what-the-commands-cannot-see)). A weaker card will pay for it first.
+**Why.** On a MacBook the high picture is 3840 by 2160 with four samples a dot: 33 million samples a frame. Nobody knows what that costs, since no command can see it ([finding 9](08-performance-investigation.md#9-what-the-commands-cannot-see)). A weaker card will pay for it first.
 
 **Try, at two dots per pixel, in a visible window:** four samples; two; none with a smoothing pass after (FXAA, SMAA and TRAA nodes are in the three.js examples); drawing at 70% and scaling up. Read the card's time for each.
 
-**Hand back.** Card time, memory and pictures for each, with thin things in view: wires, lane lines far off, railings. Which the `high`, `medium` and `low` levels should use, and whether resolution can change during a ride without the player noticing (for [FRQ-18](../frq/frq-18-steady-frames-on-any-machine.md)).
+**Hand back.** Card time, memory and pictures for each, with thin things in view: wires, lane lines far off, railings. Which the `high`, `medium` and `low` levels should use, and whether resolution can change during a ride without the player noticing (for [FRQ-24](../frq/frq-24-steady-frames-on-any-machine.md)).
 
 **Watch out.** Smoothing over time smears things that move across the view: a game seen from a moving bike is the hard case. Judge it in motion, not in a still.
 
 ## RQ-6: How coarse can the pack be before the ride changes?
 
-**Why.** Ground heights are 4.45 MB of the 6.4 MB start. Coarser steps halve it or better ([finding 8](07-performance-investigation.md#8-the-pack)). But climb, slope and stress come from these heights, and the project's rule is that speed is never bought with truth.
+**Why.** Ground heights are 4.45 MB of the 6.4 MB start. Coarser steps halve it or better ([finding 8](08-performance-investigation.md#8-the-pack)). But climb, slope and stress come from these heights, and the project's rule is that speed is never bought with truth.
 
 **Measure, for each candidate (2 cm, 5 cm, 10 cm steps; 2 m and 4 m spacing):**
 1. The largest and the 99th percentile change in height along every street.
@@ -117,7 +117,7 @@ The same for buildings in centimetres, trees in decimetres, and street lines: ho
 
 ## RQ-7: Can the simulation run without making garbage, and off the page's thread?
 
-**Why.** The simulation is 4% of a frame, but it makes a large share of the garbage (people on foot alone 171 MB in 30 seconds), its worst step has no room under budget ([finding 10](07-performance-investigation.md#10-the-simulation)), and it shares a thread with drawing. World-class games run the world apart from the picture.
+**Why.** The simulation is 4% of a frame, but it makes a large share of the garbage (people on foot alone 171 MB in 30 seconds), its worst step has no room under budget ([finding 10](08-performance-investigation.md#10-the-simulation)), and it shares a thread with drawing. World-class games run the world apart from the picture.
 
 **Find out.**
 1. Where a step allocates. `Traffic.step` builds maps, lists and text keys each step; `People.move` makes points. A list by function from `scripts/probes/profile.ts` and from `node --heap-prof`.
@@ -136,14 +136,14 @@ The same for buildings in centimetres, trees in decimetres, and street lines: ho
 
 **Known.** The bike steps at 60 Hz and the picture blends between the last two steps, so the picture is always up to one step behind by design.
 
-**Hand back.** Milliseconds at each stage, and whether the blending can be skipped for the rider's own bike without it looking rough. A proposed budget for FRQ-11.
+**Hand back.** Milliseconds at each stage, and whether the blending can be skipped for the rider's own bike without it looking rough. A proposed budget for FRQ-17.
 
 ## RQ-9: What does "world class" mean in numbers?
 
-**Why.** The player's words are "world class" and "blazing fast". [FRQ-11](../frq/frq-11-world-class-speed.md) proposes numbers from judgement. They should rest on something.
+**Why.** The player's words are "world class" and "blazing fast". [FRQ-17](../frq/frq-17-world-class-speed.md) proposes numbers from judgement. They should rest on something.
 
 **Find.** Published targets and measurements for things a player would compare this with: browser games and map views that draw a city in 3D, and the public guidance for web pages on loading and responsiveness. For each: time to first picture, time to first input, frame time, download, memory, and on what machine. Dated sources only; say when a number is a vendor's own claim.
 
-**Hand back.** A table of five to ten references beside our numbers, and a revised proposal for each budget in FRQ-11, with the reason. One page.
+**Hand back.** A table of five to ten references beside our numbers, and a revised proposal for each budget in FRQ-17, with the reason. One page.
 
 **Watch out.** No content from Google, Apple or Bing maps may be used as input to the game ([ADR 0002](../adr/0002-data-and-licences.md)). Reading their public performance figures is not input; copying how their city looks would be.

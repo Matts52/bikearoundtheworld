@@ -1,6 +1,6 @@
-# FRQ-13: A lighter scene
+# FRQ-19: A lighter scene
 
-Status: requested, 2026-12-27, as part of [FRQ-11](frq-11-world-class-speed.md). Requirement: CITY-1. Evidence: [research 7, findings 1 and 2](../research/07-performance-investigation.md#1-a-frame-is-nearly-all-renderer). Owner: `rendering-engineer` agent.
+Status: requested, 2026-12-27, as part of [FRQ-17](frq-17-world-class-speed.md). Requirement: CITY-1. Evidence: [research 8, findings 1 and 2](../research/08-performance-investigation.md#1-a-frame-is-nearly-all-renderer). Owner: `rendering-engineer` agent.
 
 ## Request
 
@@ -25,7 +25,7 @@ On top of that the game itself visits every object each frame: `View.cull` measu
 
 ## Scope
 
-Parts A, B, F, G and H need no research and can start now. C, D and E wait for [RQ-1](../research/08-performance-open-questions.md#rq-1-which-of-the-renderers-fast-paths-pay) and [RQ-4](../research/08-performance-open-questions.md#rq-4-what-do-shadows-cost-and-what-is-cheaper).
+Parts A, B, F, G and H need no research and can start now. C, D and E wait for [RQ-1](../research/09-performance-open-questions.md#rq-1-which-of-the-renderers-fast-paths-pay) and [RQ-4](../research/09-performance-open-questions.md#rq-4-what-do-shadows-cost-and-what-is-cheaper).
 
 | Part | What changes | Where | Size |
 |---|---|---|---|
@@ -38,12 +38,12 @@ Parts A, B, F, G and H need no research and can start now. C, D and E wait for [
 | **G. Plain ground as one mesh** | The 160 squares under the pictures become one | `src/render/land.ts` | Small |
 | **H. Cull by tile, not by object** | Test a tile's distance once; touch its objects only when the answer changes | `src/render/view.ts` | Small |
 
-**Not asked for here:** fewer triangles ([FRQ-14](frq-14-detail-by-distance.md)), a different ground ([FRQ-17](frq-17-ground-without-big-pictures.md)), smaller corners in memory ([BUG-6](../bugs/bug-6-graphics-memory.md), though part C should do both at once).
+**Not asked for here:** fewer triangles ([FRQ-20](frq-20-detail-by-distance.md)), a different ground ([FRQ-23](frq-23-ground-without-big-pictures.md)), smaller corners in memory ([BUG-12](../bugs/bug-12-graphics-memory.md), though part C should do both at once).
 
 ## Watch out
 
 - **A big object cannot be skipped by halves.** One mesh for a whole tile is drawn even when most of it is behind the rider. Count triangles sent to the card before and after, not only draws.
-- **Tiles come and go.** A pool or batch must take a tile in and out without rebuilding the rest. Measure the cost of a tile arriving ([BUG-7](../bugs/bug-7-tile-slices-overrun.md)) as well as the steady frame.
+- **Tiles come and go.** A pool or batch must take a tile in and out without rebuilding the rest. Measure the cost of a tile arriving ([BUG-13](../bugs/bug-13-tile-slices-overrun.md)) as well as the steady frame.
 - **Parked cars that pull out** are swapped for moving ones (`Leaving` in `movers.ts`). The swap must not flicker or double.
 - **A stale bundle shows the wrong thing.** Signal lamps change, cars leave, light changes at dusk. Whatever is marked unchanging must really be so.
 - **WebGL 2** gets no gain from bundles. It must still be right, and no slower.
@@ -51,10 +51,10 @@ Parts A, B, F, G and H need no research and can start now. C, D and E wait for [
 
 ## Done when
 
-At Valencia, Market and the Panhandle, at `high`, counted by `scripts/probes/calls.ts` or the gate from [CHORE-5](../chores/README.md#chore-5-a-gate-on-counts):
+At Valencia, Market and the Panhandle, at `high`, counted by `scripts/probes/calls.ts` or the gate from [CHORE-17](../chores/chore-17-a-gate-on-counts.md):
 
 - At most 500 objects in the scene and 250 draws a frame.
-- Script time in a middle frame at most 4 ms on the 75 second ride, and 8 ms at the 99th percentile, with FRQ-14. Each part states its own gain.
+- Script time in a middle frame at most 4 ms on the 75 second ride, and 8 ms at the 99th percentile, with FRQ-20. Each part states its own gain.
 - The renderer's garbage, 396 MB in 30 seconds today, falls with the objects.
 - A tile's arrival costs no more than before.
 - Pictures from `npm run play:shots -- --tour` show no change that someone who did not build it can find, at day and dusk.
@@ -62,4 +62,4 @@ At Valencia, Market and the Panhandle, at `high`, counted by `scripts/probes/cal
 
 ## Not tested
 
-No part is built. The claim that cost follows objects comes from a profile of one build on one machine; nobody has removed objects and seen script time fall, except by hiding whole kinds at `low` (478 draws, 4.5 to 5.8 ms against 7.5 to 8.5). The graphics card's side is unknown until [CHORE-1](../chores/README.md#chore-1-time-the-graphics-card).
+No part is built. The claim that cost follows objects comes from a profile of one build on one machine; nobody has removed objects and seen script time fall, except by hiding whole kinds at `low` (478 draws, 4.5 to 5.8 ms against 7.5 to 8.5). The graphics card's side is unknown until [CHORE-13](../chores/chore-13-time-the-graphics-card.md).

@@ -1,6 +1,6 @@
-# FRQ-18: Steady frames on any machine
+# FRQ-24: Steady frames on any machine
 
-Status: requested, 2026-12-27, as part of [FRQ-11](frq-11-world-class-speed.md). Requirement: RIDE-2. Evidence: [research 7, findings 2 and 9](../research/07-performance-investigation.md#9-what-the-commands-cannot-see). Owners: `rendering-engineer` agent for the picture, `gameplay-engineer` agent for the loop. **Parts A and B wait for [CHORE-1](../chores/README.md#chore-1-time-the-graphics-card) and [RQ-5](../research/08-performance-open-questions.md#rq-5-how-many-dots-and-how-are-edges-smoothed).**
+Status: requested, 2026-12-27, as part of [FRQ-17](frq-17-world-class-speed.md). Requirement: RIDE-2. Evidence: [research 8, findings 2 and 9](../research/08-performance-investigation.md#9-what-the-commands-cannot-see). Owners: `rendering-engineer` agent for the picture, `gameplay-engineer` agent for the loop. **Parts A and B wait for [CHORE-13](../chores/chore-13-time-the-graphics-card.md) and [RQ-5](../research/09-performance-open-questions.md#rq-5-how-many-dots-and-how-are-edges-smoothed).**
 
 ## Request
 
@@ -17,7 +17,7 @@ In `src/render/presets.ts`:
 
 And the levels are close together where it matters. `low` draws 478 times and 1.7 million triangles against 781 and 3.5 million: script time is 4.5 to 5.8 ms against 7.5 to 8.5. A machine that cannot hold `high` gains about a third from `low`.
 
-Nobody has run the game on a 120 Hz screen, on a machine with a weak card, or in Safari or Firefox ([CHORE-6](../chores/README.md#chore-6-name-the-machines)).
+Nobody has run the game on a 120 Hz screen, on a machine with a weak card, or in Safari or Firefox ([CHORE-18](../chores/chore-18-name-the-machines.md)).
 
 ## Scope
 
@@ -25,7 +25,7 @@ Nobody has run the game on a 120 Hz screen, on a machine with a weak card, or in
 |---|---|---|
 | **A. Dots that follow the card** | The picture's size moves in small steps with the card's measured time, between limits. The screen's own controls and text stay sharp | Medium |
 | **B. A tuner that reads the right things** | Script time and card time apart. Steps up as well as down, slowly, so it cannot swing. Remembers what it found on this machine | Medium |
-| **C. Levels that differ** | `low` costs at most a third of `high` on both sides. Needs [FRQ-14](frq-14-detail-by-distance.md) part E | Small, after FRQ-14 |
+| **C. Levels that differ** | `low` costs at most a third of `high` on both sides. Needs [FRQ-20](frq-20-detail-by-distance.md) part E | Small, after FRQ-20 |
 | **D. 120 Hz** | Nothing assumes 60 frames a second: the small map's redraw, slices of background work, the camera. The bike already steps at a fixed rate and the picture blends between steps | Small |
 | **E. One purse for background work** | Tile meshes, ground, sidewalks and pools share one allowance per frame, sized by what the frame has left. When a frame is late they wait | Medium |
 
@@ -46,7 +46,7 @@ On the reference machine, a weaker one and WebGL 2, in a visible window:
 - On a 120 Hz screen the game runs at 120 when script time is under 4 ms and card time allows, and says what it is running at.
 - Changes of level in a recorded ride are not found by someone who was not told where they are.
 - `tests` prove the same ride at three frame rates.
-- The level and picture size in use are shown in the overlay from [CHORE-7](../chores/README.md#chore-7-frame-parts-without-wrapping).
+- The level and picture size in use are shown in the overlay from [CHORE-19](../chores/chore-19-frame-parts-without-wrapping.md).
 
 ## Questions for the player
 

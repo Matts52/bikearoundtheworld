@@ -1,6 +1,6 @@
-# BUG-8: Simulation steps are uneven, and the worst sits at the budget
+# BUG-14: Simulation steps are uneven, and the worst sits at the budget
 
-Status: open, found by measurement 2026-12-27 ([research 7, finding 10](../research/07-performance-investigation.md#10-the-simulation)). Severity: low. **The evidence is mixed; read "Measured" before acting.** Owner: `traffic-engineer` agent. Size: medium. Part of [FRQ-11](../frq/frq-11-world-class-speed.md).
+Status: open, found by measurement 2026-12-27 ([research 8, finding 10](../research/08-performance-investigation.md#10-the-simulation)). Severity: low. **The evidence is mixed; read "Measured" before acting.** Owner: `traffic-engineer` agent. Size: medium. Part of [FRQ-17](../frq/frq-17-world-class-speed.md).
 
 ## What happens
 
@@ -32,10 +32,10 @@ What holds in both sittings:
 
 ## Where to start
 
-1. **Settle the evidence.** [CHORE-4](../chores/README.md#chore-4-a-simulation-benchmark) on a quiet machine, three runs. If the worst step stays near 4 ms, this is about room and garbage, not stalls.
+1. **Settle the evidence.** [CHORE-16](../chores/chore-16-a-simulation-benchmark.md) on a quiet machine, three runs. If the worst step stays near 4 ms, this is about room and garbage, not stalls.
 2. **Find what a slow step does that a fast one does not.** The same step numbers are slow on every run (690, 4232, 5938): it follows the ride, not chance. Likely many people starting to cross at once, or a queue forming.
-3. **Stop making garbage in a step**: slice 2 of [BUG-4](bug-4-garbage-while-riding.md). `Traffic.step` builds maps, lists and text keys afresh each time.
-4. The larger change, vehicles and people as plain arrays of numbers, is [RQ-7](../research/08-performance-open-questions.md#rq-7-can-the-simulation-run-without-making-garbage-and-off-the-pages-thread).
+3. **Stop making garbage in a step**: slice 2 of [BUG-10](bug-10-garbage-while-riding.md). `Traffic.step` builds maps, lists and text keys afresh each time.
+4. The larger change, vehicles and people as plain arrays of numbers, is [RQ-7](../research/09-performance-open-questions.md#rq-7-can-the-simulation-run-without-making-garbage-and-off-the-pages-thread).
 
 ## Done when
 

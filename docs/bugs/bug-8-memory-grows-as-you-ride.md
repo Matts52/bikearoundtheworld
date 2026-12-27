@@ -1,6 +1,6 @@
-# BUG-2: Memory grows as you ride
+# BUG-8: Memory grows as you ride
 
-Status: open, found by measurement 2026-12-27 ([research 7, finding 5](../research/07-performance-investigation.md#5-memory-grows-as-you-ride)). Severity: high. Owner: `rendering-engineer` agent. Size: small. Part of [FRQ-11](../frq/frq-11-world-class-speed.md).
+Status: open, found by measurement 2026-12-27 ([research 8, finding 5](../research/08-performance-investigation.md#5-memory-grows-as-you-ride)). Severity: high. Owner: `rendering-engineer` agent. Size: small. Part of [FRQ-17](../frq/frq-17-world-class-speed.md).
 
 ## What happens
 
@@ -33,7 +33,7 @@ About 50 MB for each kilometre. If it follows distance and not time, which was n
 
 ## Done when
 
-- `node scripts/probes/memory.ts`, or the command from [CHORE-3](../chores/README.md#chore-3-a-memory-command), shows no trend in any of its three memory numbers over six minutes at 45 m/s, and over 30 minutes once.
+- `node scripts/probes/memory.ts`, or the command from [CHORE-15](../chores/chore-15-a-memory-command.md), shows no trend in any of its three memory numbers over six minutes at 45 m/s, and over 30 minutes once.
 - Every place that takes a mesh out of the scene has been read, and disposes the mesh or says why it need not. Checked so far by reading: tiles, ground pictures, pools, labels, the route line and markers do; sidewalks do not. Not read: bridges, park things, parked cars, landmarks.
 - The traffic's store of paths (`Traffic.legs` in `src/sim/traffic.ts`) has a bound, or a note that says why the number of paths in a city is bound enough. It grew from 245 to 3,317 entries on the same ride.
 - `npm run perf` is no worse, and sidewalks look the same.

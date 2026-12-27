@@ -1,6 +1,6 @@
-# FRQ-15: Work off the page's thread
+# FRQ-21: Work off the page's thread
 
-Status: requested, 2026-12-27, as part of [FRQ-11](frq-11-world-class-speed.md). Requirements: RIDE-1, CITY-1. Evidence: [research 7, findings 3 and 7](../research/07-performance-investigation.md#3-the-frames-that-stall). Lead: `architect` agent. **Waits for the decision record from [RQ-2](../research/08-performance-open-questions.md#rq-2-bake-it-build-it-in-a-worker-or-leave-it).**
+Status: requested, 2026-12-27, as part of [FRQ-17](frq-17-world-class-speed.md). Requirements: RIDE-1, CITY-1. Evidence: [research 8, findings 3 and 7](../research/08-performance-investigation.md#3-the-frames-that-stall). Lead: `architect` agent. **Waits for the decision record from [RQ-2](../research/09-performance-open-questions.md#rq-2-bake-it-build-it-in-a-worker-or-leave-it).**
 
 ## Request
 
@@ -29,10 +29,10 @@ In the shape RQ-2 chooses. Some of this may be baked by the pipeline and never r
 | Part | What moves | Size |
 |---|---|---|
 | **A. Tiles** | A worker fetches a tile, reads it and builds the arrays for its buildings, sidewalks and parked cars. The page receives arrays ready for the graphics card and only hands them over | Large |
-| **B. Opening the city** | Reading, unpacking and the lane graph happen off the thread while the title screen is up ([FRQ-12](frq-12-instant-start.md)) | Medium |
+| **B. Opening the city** | Reading, unpacking and the lane graph happen off the thread while the title screen is up ([FRQ-18](frq-18-instant-start.md)) | Medium |
 | **C. Routes** | The planner asks a worker. It never freezes, however large the map | Small |
-| **D. Ground pictures** | Only if [RQ-3](../research/08-performance-open-questions.md#rq-3-what-should-the-ground-be-made-of) keeps pictures | Medium |
-| **E. The simulation** | Only if [RQ-7](../research/08-performance-open-questions.md#rq-7-can-the-simulation-run-without-making-garbage-and-off-the-pages-thread) says yes | Large |
+| **D. Ground pictures** | Only if [RQ-3](../research/09-performance-open-questions.md#rq-3-what-should-the-ground-be-made-of) keeps pictures | Medium |
+| **E. The simulation** | Only if [RQ-7](../research/09-performance-open-questions.md#rq-7-can-the-simulation-run-without-making-garbage-and-off-the-pages-thread) says yes | Large |
 
 ## Watch out
 
@@ -42,7 +42,7 @@ In the shape RQ-2 chooses. Some of this may be baked by the pipeline and never r
 - **A worker that fails must be heard.** Its errors reach the page and the player, not a silent gap.
 - **It must still run with no worker**: the same code on the page's thread, for tests in Node, for `npm run dev`, and for a browser that refuses.
 - **Layers.** A worker is `app` code that calls `world`, `route` or `sim`; `render` receives arrays. `scripts/check-layers.mjs` must still pass, and must learn about worker files.
-- **Sharing memory between threads needs special headers from the host** ([CHORE-8](../chores/README.md#chore-8-choose-a-host)). Do not depend on it before the host is chosen.
+- **Sharing memory between threads needs special headers from the host** ([CHORE-20](../chores/chore-20-choose-a-host.md)). Do not depend on it before the host is chosen.
 
 ## Done when
 

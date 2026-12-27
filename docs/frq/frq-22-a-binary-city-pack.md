@@ -1,6 +1,6 @@
-# FRQ-16: A binary city pack
+# FRQ-22: A binary city pack
 
-Status: requested, 2026-12-27, as part of [FRQ-11](frq-11-world-class-speed.md). Requirements: CITY-1, CITY-3. Evidence: [research 7, finding 8](../research/07-performance-investigation.md#8-the-pack). Builds part A of [FRQ-9](frq-9-load-as-you-ride.md) and [ADR 0003](../adr/0003-load-the-city-in-tiles.md). Owner: `geospatial-engineer` agent; the format by the `architect` agent.
+Status: requested, 2026-12-27, as part of [FRQ-17](frq-17-world-class-speed.md). Requirements: CITY-1, CITY-3. Evidence: [research 8, finding 8](../research/08-performance-investigation.md#8-the-pack). Builds part A of [FRQ-9](frq-9-load-as-you-ride.md) and [ADR 0003](../adr/0003-load-the-city-in-tiles.md). Owner: `geospatial-engineer` agent; the format by the `architect` agent.
 
 ## Request
 
@@ -33,11 +33,11 @@ Tried on the real pack, sizes only (`scripts/probes/pack.mjs`):
 
 | Part | What changes | Needs first | Size |
 |---|---|---|---|
-| **A. Tiles as numbers** | A tile is one block of bytes: whole numbers, differences, short codes. The game reads it into arrays without reading text | The format, from [RQ-2](../research/08-performance-open-questions.md#rq-2-bake-it-build-it-in-a-worker-or-leave-it); rounding, from [RQ-6](../research/08-performance-open-questions.md#rq-6-how-coarse-can-the-pack-be-before-the-ride-changes) | Medium |
+| **A. Tiles as numbers** | A tile is one block of bytes: whole numbers, differences, short codes. The game reads it into arrays without reading text | The format, from [RQ-2](../research/09-performance-open-questions.md#rq-2-bake-it-build-it-in-a-worker-or-leave-it); rounding, from [RQ-6](../research/09-performance-open-questions.md#rq-6-how-coarse-can-the-pack-be-before-the-ride-changes) | Medium |
 | **B. Ground as you ride** | Coarse heights for the whole city at the start, about 0.1 MB. Fine heights in the same 256 m tiles as everything else. This is ADR 0003's part A, with its gate | RQ-6 | Large |
 | **C. Streets as columns** | `streets.json` as arrays of numbers by property. The list of places for search loads after the title screen | The format | Medium |
 | **D. What the pipeline should do once** | Whatever RQ-2 moves from the player's machine to the build: far ground's colours, perhaps sidewalk shapes and simple far buildings | RQ-2 | Medium |
-| **E. The best compression the host allows** | Each file compressed once at build time, in the form [CHORE-8](../chores/README.md#chore-8-choose-a-host) chooses | CHORE-8 | Small |
+| **E. The best compression the host allows** | Each file compressed once at build time, in the form [CHORE-20](../chores/chore-20-choose-a-host.md) chooses | CHORE-20 | Small |
 
 The streets, their stress levels and the search list still load whole: a route may cross the entire map.
 
@@ -45,9 +45,10 @@ The streets, their stress levels and the search list still load whole: a route m
 
 - **Every feature keeps its source and date.** A block of bytes has no room for a stray field: the format must carry them, per file or per feature, and `CITY-2` ("how do we know, how old is it") must still be answerable for any street.
 - **`unknown` needs a code of its own.** Never zero, never a default that looks calm. A test writes an unknown and reads it back for every property that can be one.
-- **Rounding moves things.** State the step for each property in the pack's own notes. A stress level, a slope class or a right of way must not change: [RQ-6](../research/08-performance-open-questions.md#rq-6-how-coarse-can-the-pack-be-before-the-ride-changes) sets the test.
+- **Rounding moves things.** State the step for each property in the pack's own notes. A stress level, a slope class or a right of way must not change: [RQ-6](../research/09-performance-open-questions.md#rq-6-how-coarse-can-the-pack-be-before-the-ride-changes) sets the test.
 - **Ground that has not loaded.** A route's climb and stress must be the same whether or not the fine heights there have arrived; the bike never rides on heights that are missing. ADR 0003 has the rules.
 - **Repeatable.** Two builds from the same inputs give the same hash, as now.
+- **The Baku plan is in the same files.** [FRQ-12](frq-12-a-source-for-each-fact.md) changes how a pack names the source of each fact, and [the Baku lifecycle](../cycles/baku-lifecycle.md) holds San Francisco's and Saskatoon's packs byte for byte through each of its stages. A new format changes every byte: land it between stages, as one difference that is named and wanted, and agree both changes to the format in one decision record.
 - **One reader.** The pipeline and the game read and write the pack with the same code in `src/world`, as now. `pipeline` uses only `world` and `geo`.
 - **People must still be able to read a tile.** A small script that prints one as text, for debugging and for the fidelity check.
 - **Old saves.** Rides and routes survive a new pack ([the quality PRD](../prd/02-quality.md)).

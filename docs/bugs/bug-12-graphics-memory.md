@@ -1,6 +1,6 @@
-# BUG-6: The graphics card holds 650 to 880 MB
+# BUG-12: The graphics card holds 650 to 880 MB
 
-Status: open, found by measurement 2026-12-27 ([research 7, finding 6](../research/07-performance-investigation.md#6-what-the-graphics-card-holds)). Severity: medium on this machine, unknown on a small one. Owner: `rendering-engineer` agent. Size: medium; closes with [FRQ-13](../frq/frq-13-a-lighter-scene.md) and [FRQ-17](../frq/frq-17-ground-without-big-pictures.md). Part of [FRQ-11](../frq/frq-11-world-class-speed.md).
+Status: open, found by measurement 2026-12-27 ([research 8, finding 6](../research/08-performance-investigation.md#6-what-the-graphics-card-holds)). Severity: medium on this machine, unknown on a small one. Owner: `rendering-engineer` agent. Size: medium; closes with [FRQ-19](../frq/frq-19-a-lighter-scene.md) and [FRQ-23](../frq/frq-23-ground-without-big-pictures.md). Part of [FRQ-17](../frq/frq-17-world-class-speed.md).
 
 ## What happens
 
@@ -14,7 +14,7 @@ By the renderer's own count the game holds 651 MB after 30 seconds on the Wiggle
 
 A laptop with 8 GB shares its memory between the system, the browser and the graphics card. Nobody has run the game on one.
 
-**Expected:** [FRQ-11](../frq/frq-11-world-class-speed.md) proposes 300 MB. Not agreed.
+**Expected:** [FRQ-17](../frq/frq-17-world-class-speed.md) proposes 300 MB. Not agreed.
 
 ## To reproduce
 
@@ -29,13 +29,13 @@ Suggestions, not tried, cheapest first:
 3. **Share corners.** An index for building walls and roofs: the same triangles from a third to a half of the corners.
 4. **Smaller corners.** Positions as whole centimetres from the tile's own corner in 16 bits, directions in 8, in place of 32-bit numbers throughout. Needs a look at how the materials read them.
 5. **Do not keep two copies.** Free the script's arrays once the card has them. In three.js 0.188 the hook for that runs only on the WebGL paths; find the WebGPU way, or keep the arrays only for shapes that are rebuilt.
-6. **No pictures at all:** FRQ-17.
+6. **No pictures at all:** FRQ-23.
 
 ## Done when
 
 - At most 300 MB by the renderer's count on the 75 second ride and on a crossing at 45 m/s, or the number the player agrees.
 - Script memory holds no second copy of shapes that are never rebuilt.
-- The command from [CHORE-3](../chores/README.md#chore-3-a-memory-command) reports it and fails above the limit.
+- The command from [CHORE-15](../chores/chore-15-a-memory-command.md) reports it and fails above the limit.
 - Pictures the same, close and far.
 
 ## Not tested
