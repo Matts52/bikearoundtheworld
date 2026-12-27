@@ -1,6 +1,6 @@
 # BUG-9: An exported ride can come back cut short
 
-Status: fixed in `src/route`, in [cycle 5](../cycles/cycle-5-baku-a.md), `tests/round-trip.test.ts`. **Left to do:** the screen does not yet say `before`, `after` and `outside`. Found by the `gameplay-engineer` agent with a test, 2026-12-27, while building [cycle 5](../cycles/cycle-5-baku-a.md). Severity: high: a lost route is a blocker by the `critique-cycle` skill. Owner: the `geospatial-engineer` agent.
+Status: fixed, in [cycle 5](../cycles/cycle-5-baku-a.md), `tests/round-trip.test.ts`. The screen says what could not be followed and what lies off the map. Found by the `gameplay-engineer` agent with a test, 2026-12-27, while building [cycle 5](../cycles/cycle-5-baku-a.md). Severity: high: a lost route is a blocker by the `critique-cycle` skill. Owner: the `geospatial-engineer` agent.
 
 ## What happens
 
