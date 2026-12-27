@@ -1,17 +1,14 @@
 import type { Game } from '../app/game.ts'
 import { ACTIONS } from '../app/save.ts'
-import { LEVELS, type Stress } from '../route/stress.ts'
 import { h, icon, metres, minutes, pace, TURNS } from './dom.ts'
+import { badge, levelName } from './facts.ts'
 import { drawMap } from './map.ts'
-
-export const badge = (s: Stress) => h(`span.badge.l${s.level}` as 'span', { 'aria-hidden': true }, `${s.level}${s.atLeast ? '+' : ''}`)
-export const levelName = (s: Stress) => `${LEVELS[s.level].name}${s.atLeast ? ', at least' : ''}`
 
 /** Everything on screen while riding. Built once; text changes only when it differs. */
 export class HudView {
   readonly el = h('div.hud')
   private game: Game
-  private name = h('div.name'); private stress = h('div.stress.card'); private turn = h('div.turn.card'); private signal = h('div.signal.card')
+  private name = h('div.name'); private stress = h('div.stress.card'); private empty = h('div.empty.card.small', {}, 'Traffic is off here, not in real life'); private turn = h('div.turn.card'); private signal = h('div.signal.card')
   private speed = h('span'); private unit = h('small'); private grade = h('span'); private slope = icon('M2 14 22 14', 2.6, '0 0 24 16'); private legs = h('i'); private legsRow = h('div.legs', {}, 'Legs', h('div.bar', {}, this.legs))
   private mini = h('canvas'); private behind = h('div.behind'); private notes = h('div.notes', { 'aria-live': 'polite' }); private waiting = h('div.waiting.card'); private keys = h('div.keys.card', { hidden: true })
   private was: Record<string, string> = {}
@@ -20,7 +17,7 @@ export class HudView {
   constructor(game: Game) {
     this.game = game
     this.mini.width = this.mini.height = 416
-    this.el.append(h('div.blade', {}, this.name, this.stress), this.turn, this.signal,
+    this.el.append(h('div.blade', {}, this.name, this.stress, this.empty), this.turn, this.signal,
       h('div.dials.card', {}, h('div.big', {}, this.speed, this.unit), h('div.grade', {}, this.slope as unknown as Node, this.grade), this.legsRow),
       h('div.mini.card', {}, this.mini), this.behind, this.notes, this.waiting, this.keys)
   }
@@ -38,6 +35,7 @@ export class HudView {
     this.legs.style.width = `${d.legs * 100}%`; this.legsRow.classList.toggle('low', d.legs < 0.25)
     this.once('street', d.street, () => { this.name.textContent = d.street; this.name.hidden = !d.street })
     this.once('stress', d.stress ? d.stress.level + d.stress.reason : '', () => { this.stress.hidden = !d.stress; if (d.stress) this.stress.replaceChildren(badge(d.stress), h('div', {}, h('b', {}, levelName(d.stress)), h('span.small', {}, d.stress.reason))) })
+    this.once('empty', s.traffic, () => { this.empty.hidden = s.traffic !== 'none' })
     const next = d.offRoute ? { text: 'Off your line. A new one is coming', turn: 'on', metres: -1 } : d.next
     this.once('turn', next ? `${next.text}${next.metres < 0 ? '' : metres(next.metres, u)}` : '', () => {
       this.turn.hidden = !next

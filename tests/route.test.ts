@@ -156,8 +156,8 @@ test('GPX out and in gives the same ride', { skip }, () => {
 test('stress follows the published tables, and missing facts are never calm', () => {
   const bike = (type: PackBike['type']): PackBike => ({ type, parkingBarrier: false, barrier: '', year: 2020, disputed: false, date: '' })
   const score = (mph: number | null, fwd: number, back: number, b: PackBike | null, parked = false, known = true) => {
-        const e = { src: { kind: 'street', fwd, back, mid: 0, busF: 0, busB: 0, lanesKnown: known, name: 'x', cls: 'tertiary', parkL: parked, parkR: parked }, whole: fwd + back, divided: false, speed: mph === null ? null : { mph, assumedDefault: false }, section: { strips: [] } } as unknown as Edge
-    return streetStress({ bike: () => b, lanes: () => [] } as unknown as LaneGraph, e, 1)
+        const e = { a: 0, b: 0, src: { kind: 'street', fwd, back, mid: 0, busF: 0, busB: 0, lanesKnown: known, name: 'x', cls: 'tertiary', parkL: parked, parkR: parked }, whole: fwd + back, divided: false, speed: mph === null ? null : { mph, assumedDefault: false }, section: { strips: [] } } as unknown as Edge
+    return streetStress({ bike: () => b, lanes: () => [], at: [[]], edges: [] } as unknown as LaneGraph, e, 1)
   }
   // Mixed traffic, lanes both ways. Volumes are unknown, so the starred lower values are never given.
   for (const [mph, f, b, want] of [[25, 1, 1, 2], [25, 2, 2, 3], [25, 3, 3, 4], [30, 1, 1, 3], [30, 2, 2, 4], [35, 1, 1, 4]] as const) assert.equal(score(mph, f, b, null).level, want, `${mph} mph, ${f + b} lanes`)

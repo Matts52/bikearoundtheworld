@@ -385,12 +385,14 @@ const stopKeys = new Set<string>(), stopsLost: string[] = []
     if (!place(p, want, cross, h)) loose.push({ f, p, want, cross })
   }
   // Some records face a compass letter the street does not run. When as many are left over as that street has approaches without a sign there, they are the same ones.
+  const filed = stopRows.map((f) => ({ p: pt(f.geometry.coordinates), want: plain(f.properties.street ?? ''), cross: plain(f.properties.x_street ?? ''), ew: /^[EW]B$/.test(f.properties.st_facing ?? '') }))
+  const turned = (want: string, cross: string, p: Vec) => { const same = filed.filter((o) => o.want === want && o.cross === cross && dist(o.p, p) < 20); return same.some((o) => o.ew) && same.some((o) => !o.ew) }
   for (const { f, p, want, cross } of loose) {
     const free = g.junctions.filter((j) => names[j.id].has(cross)).flatMap((j) => j.approaches).map((a) => ({ edge: a.edge, node: g.end(g.edges[a.edge], a.dir), a })).filter(({ edge, node, a }) => plain(edges[edge].name) === want && edges[edge].kind === 'street' && dist(nodes[node], p) < 55 && g.carMay(g.edges[edge], a.dir) && !stopKeys.has(`${edge}:${node}`))
     const same = loose.filter((o) => o.want === want && o.cross === cross && dist(o.p, p) < 20).length
     if (free.length && free.length <= same) for (const { edge, node } of free) stopKeys.add(`${edge}:${node}`)
-    // Some junctions list every sign under one of the two names; the way it faces then tells which street it is on.
-    else if (!place(p, cross, want, FACING[f.properties.st_facing ?? ''])) stopsLost.push(`${f.properties.street} at ${f.properties.x_street}, ${f.properties.st_facing}`)
+    // Some junctions list every sign under one of the two names; the way it faces then tells which street it is on. Only then: signs that all face along one line belong to the street they name.
+    else if (!turned(want, cross, p) || !place(p, cross, want, FACING[f.properties.st_facing ?? ''])) stopsLost.push(`${f.properties.street} at ${f.properties.x_street}, ${f.properties.st_facing}`)
   }
   // Where a street runs as two roadways side by side, past a platform or an island, one record speaks for both.
   const signed = g.junctions.flatMap((j) => j.approaches.map((a) => ({ a, j, node: g.end(g.edges[a.edge], a.dir), name: plain(edges[a.edge].name) }))).filter((x) => x.name && edges[x.a.edge].kind === 'street' && (g.carMay(g.edges[x.a.edge], x.a.dir) || g.bikeMay(g.edges[x.a.edge], x.a.dir)))

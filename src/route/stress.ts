@@ -13,11 +13,17 @@ const worst = (...l: Level[]) => Math.max(...l) as Level
 
 const MAIN = /^(trunk|primary)/
 /** The posted limit, or a guess that never makes a main road look calm: most of the city is 25, but unposted main roads run faster. */
-export const speedOf = (e: Edge) => e.speed?.mph ?? (MAIN.test(e.src.cls) ? 35 : e.src.cls.startsWith('secondary') ? 30 : 25)
+export function speedOf(g: LaneGraph, e: Edge): number {
+  if (e.speed) return e.speed.mph
+  // Not posted here: the next pieces of the same street are a better guess than its class. The higher of them, and still called assumed.
+  const next = e.src.name ? [e.a, e.b].flatMap((n) => g.at[n]).map((id) => g.edges[id]).filter((o) => o !== e && o.speed && o.src.name === e.src.name).map((o) => o.speed!.mph) : []
+  return next.length ? Math.max(...next) : byClass(e)
+}
+const byClass = (e: Edge) => (MAIN.test(e.src.cls) ? 35 : e.src.cls.startsWith('secondary') ? 30 : 25)
 /** Lanes your way at least: a main road whose lanes nobody counted is not taken for a small one. */
 const fewest = (e: Edge) => (!e.src.lanesKnown && /^(trunk|primary|secondary)/.test(e.src.cls) ? 2 : 1)
 export function streetStress(g: LaneGraph, e: Edge, dir: Dir): Stress {
-  const bike = g.bike(e, dir), unknown: string[] = [], mph = speedOf(e)
+  const bike = g.bike(e, dir), unknown: string[] = [], mph = speedOf(g, e)
   if (e.src.kind === 'path') return { level: 1, atLeast: false, reason: 'Path away from traffic', unknown }
   const disputed = bike?.disputed ?? false
   if (disputed) unknown.push('bikeway type')
@@ -65,7 +71,7 @@ export function crossingStress(g: LaneGraph, e: Edge, dir: Dir): (Stress & { str
     // No sign on record for either street: at a bigger street, say so rather than nothing.
     const open = own.control === 'none' && e.src.kind === 'street'
     if (open && rank(o) <= rank(e)) continue
-    const lanes = o.whole, mph = speedOf(o), row = lanes <= 3 ? 0 : lanes <= 5 ? 1 : 2
+    const lanes = o.whole, mph = speedOf(g, o), row = lanes <= 3 ? 0 : lanes <= 5 ? 1 : 2
     const level = (mph >= 40 ? [3, 4, 4] : mph >= 35 ? [2, 3, 4] : mph >= 30 ? [1, 2, 4] : [1, 2, 4])[row] as Level
     if (!hit || level > hit.level) {
       const unknown = [...(o.speed ? [] : ['speed limit']), ...(o.src.lanesKnown ? [] : ['number of lanes']), ...(open ? ['who must stop'] : [])]

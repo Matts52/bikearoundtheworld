@@ -3,18 +3,15 @@ import * as THREE from 'three/webgpu'
 import type { Vec } from '../geo/coords.ts'
 import { hash, rng } from '../geo/random.ts'
 import { light } from '../sim/signals.ts'
-import type { Traffic, Vehicle } from '../sim/traffic.ts'
 import type { City } from '../world/city.ts'
 import type { Dir, Edge, Junction } from '../world/graph.ts'
 import { type PackTile, tileOf } from '../world/pack.ts'
 import type { Parked } from '../world/solid.ts'
 import { area, inside } from '../geo/polyline.ts'
-import { box, busShape, carShapes, cyclist, merge, rod, treeShapes } from './shapes.ts'
+import { ParkedCars } from './movers.ts'
+import { pose } from './place.ts'
+import { box, merge, rod, treeShapes } from './shapes.ts'
 
-const CARS = ['#f2f2f0', '#e3e4e4', '#34373c', '#43474d', '#8c9196', '#b8bcbf', '#5d6166', '#7a2323', '#27405f', '#3b5a7a', '#38503f', '#c8b88a', '#93351f', '#46494f', '#d9d6cd']
-const colour = (t: number) => new THREE.Color(CARS[Math.floor(t * CARS.length) % CARS.length])
-const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YZX'), P = new THREE.Vector3(), S = new THREE.Vector3(1, 1, 1)
-export const pose = (x: number, z: number, y: number, heading: number, pitch = 0, roll = 0, scale = 1) => M.compose(P.set(x, z, -y), Q.setFromEuler(E.set(roll, heading, pitch, 'YZX')), S.setScalar(scale))
 const lambert = () => new THREE.MeshLambertNodeMaterial({ vertexColors: true })
 const kerbSide = (n: number, w: number) => (n >= 0 ? n + w : n - w)
 
@@ -43,7 +40,7 @@ export interface Block { near: THREE.Mesh[]; mid: THREE.Mesh[] }
 export class Still {
   private city: City
   private paint = lambert()
-  private cars = carShapes()
+  readonly parked: ParkedCars
   private trees = treeShapes()
   private post = merge([rod([0, 0, 0], [0, 0.95, 0], 0.045, '#f3f1ea'), rod([0, 0.62, 0], [0, 0.72, 0], 0.048, '#c9ccd0')])
   private pole = rod([0, 0, 0], [0, 2.75, 0], 0.035, '#9a9da0')
@@ -66,15 +63,12 @@ export class Still {
     const face = document.createElement('canvas'); face.width = face.height = 128
     const f = face.getContext('2d')!; f.fillStyle = '#ffffff'; f.fillRect(0, 0, 128, 128); f.fillStyle = '#c0271d'; f.beginPath(); for (let i = 0; i < 8; i++) { const a = Math.PI / 8 + (i * Math.PI) / 4; f.lineTo(64 + 63 * Math.cos(a), 64 + 63 * Math.sin(a)) } f.fill(); f.fillStyle = '#fff'; f.font = '700 40px sans-serif'; f.textAlign = 'center'; f.fillText('STOP', 64, 78)
     const map = new THREE.CanvasTexture(face); map.colorSpace = THREE.SRGBColorSpace; this.stop = new THREE.MeshLambertNodeMaterial({ map })
-    this.sheet = nameSheet(city, anisotropy)
-    for (const g of [...this.cars.flatMap((c) => [c.body, c.rest]), ...this.trees, this.post, this.pole, this.plate, this.back]) g.userData.shared = true
+    this.sheet = nameSheet(city, anisotropy); this.parked = new ParkedCars(city.ground)
+    for (const g of [...this.trees, this.post, this.pole, this.plate, this.back]) g.userData.shared = true
   }
   *build(key: string, tile: PackTile, parked: Parked[]): Generator<void, Block> {
     const { city } = this, { graph, ground } = city, near: THREE.Mesh[] = [], mid: THREE.Mesh[] = [], edges = this.edges.get(key) ?? []
-    for (const [k, shape] of this.cars.entries()) {
-      const list = parked.filter((c) => c.shape === k).map((c) => ({ p: c.p, m: pose(c.p[0], ground.height(...c.p), c.p[1], c.heading, Math.atan(ground.grade(c.p[0], c.p[1], c.heading, 3))).clone(), c: colour(c.tint) }))
-      near.push(...scatter(shape.body, this.paint, list, 128), ...scatter(shape.rest, this.paint, list.map(({ p, m }) => ({ p, m })), 128)); yield
-    }
+    const cars = yield* this.parked.build(parked); near.push(...cars.flatMap((c) => c.meshes))
     const trees = [...tile.trees, ...(yield* this.woods(key))]
     for (const [k, shape] of this.trees.entries()) {
       mid.push(...scatter(shape, this.paint, trees.filter((t) => t[3] === k).map((t) => {
@@ -95,6 +89,7 @@ export class Still {
     near.push(...scatter(this.post, this.paint, posts, 128, false), ...scatter(this.pole, this.paint, signs, 256, false), ...scatter(this.plate, this.stop, signs, 256, false), ...scatter(this.back, this.grey, signs, 256, false)); yield
     mid.push(...this.names(this.junctions.get(key) ?? [])); yield
     mid.push(...this.kerbs(edges))
+    this.parked.add(key, cars) // last, so they come with the rest of their tile
     return { near, mid }
   }
   /** Street trees are the city's records. Park trees are SCATTERED: no source here maps them one by one. */
@@ -214,51 +209,3 @@ export class Signals {
   }
 }
 const C = new THREE.Color()
-
-/** Moving vehicles, their brake lights and indicators. */
-export class Movers {
-  readonly group = new THREE.Group()
-  private sets: { mesh: THREE.InstancedMesh; rest?: THREE.InstancedMesh; of: (v: Vehicle) => boolean }[]
-  private lights: THREE.InstancedMesh
-  private city: City
-  private max: number
-  constructor(city: City, max = 220) {
-    this.city = city; this.max = max
-    const paint = lambert(), cars = carShapes(), one = (g: THREE.BufferGeometry) => { const mesh = new THREE.InstancedMesh(g, paint, max); mesh.castShadow = true; mesh.frustumCulled = false; mesh.count = 0; this.group.add(mesh); return mesh }
-    const make = (g: THREE.BufferGeometry | (typeof cars)[number], of: (v: Vehicle) => boolean) => {
-      const mesh = one('body' in g ? g.body : g); mesh.setColorAt(0, C.set('#fff'))
-      return { mesh, rest: 'body' in g ? one(g.rest) : undefined, of }
-    }
-    this.sets = [make(cars[0], (v) => v.kind === 'car' && v.tint * 10 % 1 < 0.5), make(cars[1], (v) => v.kind === 'car' && v.tint * 10 % 1 >= 0.5), make(cars[2], (v) => v.kind === 'van'), make(busShape(), (v) => v.kind === 'bus'),
-      make(cyclist('#c8553d', '#2f6f8f'), (v) => v.kind === 'bike' && v.tint < 0.5), make(cyclist('#e0b84c', '#7a2f3a'), (v) => v.kind === 'bike' && v.tint >= 0.5)]
-    this.lights = new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 0.15, 0.3), new THREE.MeshBasicNodeMaterial(), max * 4)
-    this.lights.setColorAt(0, C.set('#f00')); this.lights.frustumCulled = false; this.group.add(this.lights)
-  }
-  update(traffic: Traffic, alpha: number) {
-    const g = this.city.ground, blinkOn = traffic.time % 0.8 < 0.45
-    let l = 0
-    for (const s of this.sets) s.mesh.count = 0
-    for (const v of traffic.vehicles) {
-      const set = this.sets.find((s) => s.of(v))!, i = set.mesh.count
-      if (i >= this.max) continue
-      set.mesh.count++
-      const x = v.was[0] + (v.p[0] - v.was[0]) * alpha, y = v.was[1] + (v.p[1] - v.was[1]) * alpha
-      let dh = v.heading - v.wasHeading; if (dh > Math.PI) dh -= 2 * Math.PI; if (dh < -Math.PI) dh += 2 * Math.PI
-      const h = v.wasHeading + dh * alpha, z = g.height(x, y), pitch = Math.atan(g.grade(x, y, h, Math.max(2, v.len * 0.6)))
-      set.mesh.setMatrixAt(i, pose(x, z, y, h, pitch)); set.rest?.setMatrixAt(i, M)
-      set.mesh.setColorAt(i, v.kind === 'bike' || v.kind === 'bus' ? C.set('#ffffff') : colour(v.tint * 7.3 % 1))
-      if (v.kind === 'bike') continue
-      const lamp = (fore: number, side: number, up: number, c: string) => {
-        if (l >= this.max * 4) return
-        const cp = Math.cos(pitch), sp = Math.sin(pitch)
-        this.lights.setMatrixAt(l, pose(x + Math.cos(h) * fore * cp - Math.sin(h) * side, z + up + fore * sp, y + Math.sin(h) * fore * cp + Math.cos(h) * side, h, pitch)); this.lights.setColorAt(l++, C.set(c))
-      }
-      const up = v.kind === 'car' ? 0.82 : 1, w = v.width / 2 - 0.2, e = v.len / 2 + 0.06
-      if (v.braking) { lamp(-e, w, up, '#ff2a1a'); lamp(-e, -w, up, '#ff2a1a') }
-      if (v.blink && blinkOn) { lamp(-e, v.blink * (w + 0.02), up - 0.17, '#ffa21a'); lamp(e, v.blink * (w + 0.02), up - 0.1, '#ffa21a') }
-    }
-    this.lights.count = l
-    for (const { mesh, rest } of this.sets) { mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor!.needsUpdate = true; if (rest) { rest.count = mesh.count; rest.instanceMatrix.needsUpdate = true } }
-    this.lights.instanceMatrix.needsUpdate = true; this.lights.instanceColor!.needsUpdate = true
-  }
-}

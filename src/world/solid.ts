@@ -6,6 +6,8 @@ import type { LaneGraph } from './graph.ts'
 import { type PackTile, tileOf } from './pack.ts'
 
 export interface Parked { p: Vec; heading: number; len: number; width: number; tint: number; shape: 0 | 1 | 2 }
+/** Length and width of a parked car by shape, metres. */
+export const PARKED_SIZE: [number, number][] = [[4.5, 1.78], [4.7, 1.85], [5.4, 1.95]]
 interface Wall { a: Vec; b: Vec; nx: number; ny: number }
 
 /** Holds what stands in the tiles that are open. What a tile holds never depends on which others are open. */
@@ -44,7 +46,7 @@ export class Solid {
       if (strip.kind !== 'park' || e.src.kind !== 'street') continue
       const chance = rng(hash(`park${e.src.way}:${e.id}:${strip.from.toFixed(1)}`)), dir = strip.dir || 1
       for (let s = e.trimA + 7; s < e.line.length - e.trimB - 7;) {
-        const roll = chance(), shape = roll < 0.55 ? 0 : roll < 0.92 ? 1 : 2, len = [4.5, 4.7, 5.4][shape], width = [1.78, 1.85, 1.95][shape]
+        const roll = chance(), shape = roll < 0.55 ? 0 : roll < 0.92 ? 1 : 2, [len, width] = PARKED_SIZE[shape]
         if (chance() < this.share && s + len < e.line.length - e.trimB - 6) {
           const kerb = Math.abs(strip.from) > Math.abs(strip.to) ? strip.from : strip.to
           const q = e.line.place(s + len / 2, kerb - Math.sign(kerb) * (width / 2 + 0.2 + chance() * 0.12))

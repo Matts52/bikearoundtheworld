@@ -84,6 +84,10 @@ test('the new area holds what the first review found missing', { skip }, () => {
   assert.equal(doubled.length, 0, 'no sign faces the wrong way of a one-way street')
   for (const [street, lon, lat] of [['Blue Heron Lake Drive East', -122.47264, 37.76754], ['Hagiwara Tea Garden Drive', -122.46976, 37.76921], ['Nancy Pelosi Drive', -122.467, 37.76801], ['17th Avenue', -122.47485, 37.7618]] as const) assert.ok(stops(street, lon, lat).some((a) => a.control === 'stop'), street)
   assert.ok(named('Conservatory Drive East').every((e) => !g.carMay(e, 1) && !g.carMay(e, -1)), 'closed to cars')
+  // Signs filed under one name, all facing along one line, stay with that street.
+  assert.ok(stops('Harrison Street', -122.40463, 37.77684).every((a) => a.control !== 'stop'), 'Harrison does not stop at Harriet')
+  // A piece without a posted limit takes it from the next piece of the same street before one is guessed from its class.
+  const crossing = g.edges.find((e) => e.src.way === 1055791378)!, kezar = router.crossingOf(crossing, 1)!; assert.match(kezar.reason, /at 30 mph/); assert.ok(kezar.atLeast)
   // A bridge is level, whatever the survey saw under it.
   const over = router.find([place(-122.4932, 37.7648), place(-122.4985, 37.7646)], 'shortest')!; assert.ok(over.steepest < 0.1 && over.descent < 0.1, `${over.steepest} ${over.descent}`)
 })

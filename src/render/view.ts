@@ -12,9 +12,10 @@ import { Land } from './land.ts'
 import { landmarks } from './landmarks.ts'
 import { type Label, Labels, shopBoards } from './names.ts'
 import { Rider } from './rider.ts'
-import { type Block, Movers, Signals, Still } from './things.ts'
+import { Movers } from './movers.ts'
+import { type Block, Signals, Still } from './things.ts'
 
-export interface Look { camera: 'behind' | 'near' | 'eyes'; back: boolean; fov: number; calm: boolean; shadows: boolean; sharpness: number }
+export interface Look { camera: 'behind' | 'near' | 'eyes'; back: boolean; fov: number; calm: boolean; motor: boolean; shadows: boolean; sharpness: number }
 export interface Marker { p: Vec; kind: 'liked' | 'disliked' | 'end' }
 /** Script time for building new tiles in one frame, milliseconds. */
 const BUILD = 3
@@ -49,6 +50,7 @@ export class View {
   private height = 0
   private at = new THREE.Vector3()
   private fresh = true
+  private world = 0
   constructor(city: City, canvas: HTMLCanvasElement, webgl: boolean) {
     this.city = city
     this.renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: webgl, powerPreference: 'high-performance' })
@@ -68,7 +70,7 @@ export class View {
     const a = Math.min(16, this.renderer.getMaxAnisotropy())
     await tell(0.45, 'Laying out the streets'); this.land = new Land(this.city, a); this.scene.add(this.land.group)
     await tell(0.55, 'Mixing the paint'); this.looks = materials(a); this.sharp = a; this.still = new Still(this.city, a)
-    await tell(0.6, 'Timing the lights'); this.signals = new Signals(this.city); this.movers = new Movers(this.city); this.scene.add(this.movers.group)
+    await tell(0.6, 'Timing the lights'); this.signals = new Signals(this.city); this.movers = new Movers(this.city); this.scene.add(this.movers.group, this.still.parked.group)
   }
   /** Starts building what stands on a tile. It appears when it is done, a few frames later. */
   raise(key: string, tile: PackTile, parked: Parked[]) { this.raze(key); this.work.set(key, this.build(key, tile, parked)) }
@@ -83,7 +85,7 @@ export class View {
     this.work.delete(key)
     const t = this.tiles.get(key)
     if (!t) return
-    this.scene.remove(t.group); this.signals.drop(key); this.tiles.delete(key)
+    this.scene.remove(t.group); this.signals.drop(key); this.still.parked.drop(key); this.tiles.delete(key)
     for (const m of t.group.children as THREE.Mesh[]) { if (!m.geometry.userData.shared) m.geometry.dispose(); m.dispose() /* the renderer remembers each mesh until told */; const own = m.userData.own as THREE.MeshBasicNodeMaterial | undefined; own?.map?.dispose(); own?.dispose() }
   }
   /** Goes on building for some milliseconds. True when nothing is left to do. */
@@ -150,8 +152,10 @@ export class View {
 
   draw(b: Bike, traffic: Traffic, alpha: number, look: Look, dt: number, turn: Vec | null, clock: number) {
     const g = this.city.ground, eyes = look.camera === 'eyes', calm = look.calm
-    this.rider.update(b, g, dt, calm, eyes)
-    this.toil(BUILD); this.movers.update(traffic, alpha); this.signals.update(traffic.time); this.cull(b.p)
+    // Bodies and wheels go by the world's own time, so nothing stirs while the game is paused.
+    const world = traffic.time + alpha / 30, passed = clamp(world - this.world, 0, 0.1); this.world = world
+    this.rider.update(b, g, passed, calm, eyes, look.motor)
+    this.toil(BUILD); this.still.parked.update(b.p); this.movers.update(traffic, alpha, b.p, passed); this.signals.update(traffic.time); this.cull(b.p)
     // Chase camera: heading follows gently, height is smoothed so kerbs and bumps do not shake it.
     const ground = g.height(b.p[0], b.p[1]), rate = this.fresh ? 1 : 1 - Math.exp(-dt * (calm ? 2.6 : 3.6)), lift = this.fresh ? 1 : 1 - Math.exp(-dt * 7)
     this.aim = this.fresh ? b.heading : this.aim + angleDiff(b.heading, this.aim) * rate; this.height += (ground - this.height) * lift
