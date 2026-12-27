@@ -32,7 +32,9 @@ export interface Records {
   piers?: { ring: Vec[]; z: number }[]
   buildings: Building[]; dates: PackCity['dates']
   /** Bikeways the city's own record already draws beside the kerb. */
-  kerbside: { line: Line; name: string }[]
+  kerbside: { line: Line; name: string; /** Both directions are on this one line. */ both?: boolean }[]
+  /** Work out from the next pieces of a one-way street which side its bikeway is on, where the map does not say. */
+  sides?: true
   /** A street's name without its 'Street' or 'Ave', so that two spellings match. */
   plain: (name: string) => string
   /** Something about a piece of street that must not be lost by joining it to the next. */

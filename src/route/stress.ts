@@ -38,18 +38,20 @@ export function streetStress(g: LaneGraph, e: Edge, dir: Dir): Stress {
   }
   // Mixed traffic. The lower value needs a count of at most 3,000 vehicles a day, and there are no counts here, so it is never given.
   unknown.push('traffic volume')
+  const untold = !bike && g.bikeUntold(e)
+  if (untold) unknown.push('bikeway')
   // "Number of lanes should be doubled, and the street treated as though it has a median" for a one-way street: https://peterfurth.sites.northeastern.edu/level-of-traffic-stress/ (docs/bugs/bug-12-one-way-lanes.md)
   const alone = e.src.oneway && !e.divided, count = Math.max(e.whole, (alone ? 1 : 2) * fewest(e)), lanes = alone ? Math.max(e.whole, 2 * Math.max(fewest(e), e.src.fwd + e.src.busF)) : count
   const wide = `${count} lane${count > 1 ? 's' : ''}${e.divided ? ' in all, divided' : alone && count > 1 ? ', all one way' : ''}, ${speed}`
   const level: Level = mph >= 35 ? 4 : mph >= 30 ? (lanes <= 3 ? 3 : 4) : lanes <= 3 ? 2 : lanes <= 5 ? 3 : 4
-  if (e.src.noCars) return { level, atLeast: disputed || !e.speed || !e.src.lanesKnown, unknown, reason: `${bike?.type === 'shared' ? 'Marked bike route' : 'No bike lane'}, closed to private cars: you share with buses, taxis and some ride-hail cars. ${wide}` }
-  const shared = bike?.type === 'shared' ? 'Marked bike route, but no lane of your own' : g.rules.bikeways === 'map' ? 'No bike lane on the map: you share with cars' : 'No bike lane: you share with cars'
+  if (e.src.noCars) return { level, atLeast: disputed || !e.speed || !e.src.lanesKnown, unknown, reason: `${bike?.type === 'shared' ? 'Marked bike route' : untold ? 'Whether there is a bike lane is not known' : 'No bike lane'}, closed to private cars: you share with buses, taxis and some ride-hail cars. ${wide}` }
+  const shared = bike?.type === 'shared' ? 'Marked bike route, but no lane of your own' : untold ? 'Whether there is a bike lane here is not known: expect to share with cars' : !bike && g.beside.has(e.id) ? 'No bike lane on the road, but the city lists a path beside it. Here you share with cars' : g.rules.bikeways === 'map' ? 'No bike lane on the map: you share with cars' : 'No bike lane: you share with cars'
   return { level, atLeast: disputed || !e.speed || !e.src.lanesKnown, unknown, reason: `${shared}. ${wide}` }
 }
 /** Parking on the bikeway's side, as the map has it: null where nobody mapped it. Never read from the drawn section, which drops parking to fit. */
 function parkingBeside(e: Edge, dir: Dir): boolean | null {
   if (e.src.cls === 'service') return false
-  const right = e.src.together ? !e.src.bikeLeft : e.src.oneway && e.src.bikeLeft ? dir === -1 : dir === 1, said = right ? e.src.parkR : e.src.parkL
+  const right = e.src.bikeBoth && e.bikeF && e.bikeB ? e.src.bikeBoth === 'right' : e.src.oneway && e.src.bikeLeft ? dir === -1 : dir === 1, said = right ? e.src.parkR : e.src.parkL
   return said === null && e.src.noCars ? false : said // nobody is assumed to park where cars may not go
 }
 

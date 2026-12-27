@@ -45,8 +45,8 @@ export interface PackEdge {
   bikeOk: boolean
   /** Which side of a one-way street carries the bikeway: from the map tag. */
   bikeLeft: boolean
-  /** A one-way street whose bikeway carries both directions, side by side at the same kerb. */
-  together?: true
+  /** Both directions of the bikeway run beside this kerb, seen from a to b: from the map tag. Absent means it does not say so. */
+  bikeBoth?: 'left' | 'right'
   parkL: boolean | null; parkR: boolean | null
   /** Nobody mapped the parking, but a bike path runs where the cars would stand, so none are drawn. Scores go on taking parking as unknown. */
   tightL?: true; tightR?: true
@@ -85,6 +85,8 @@ export interface PackCity {
   bike: Record<number, { f: PackBike | null; b: PackBike | null }>
   /** Streets with a bikeway record beside them that could not be matched, and streets where the record is a path beside the road. */
   bikeUnsure?: number[]; beside?: number[]
+  /** One-way streets with a bikeway where the map does not say which side it is on. It is drawn as on the nearest piece of the same street that has one, or else on the right. */
+  sideUnsure?: number[]
   speed: Record<number, { mph: number; assumedDefault: boolean; date: string }>
   signals: Vec[]
   stops: { node: number; edge: number }[]

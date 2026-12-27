@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu'
 import { texture as sample } from 'three/tsl'
 import { inCore } from '../world/area.ts'
 import type { City } from '../world/city.ts'
-import { boxOf, inside } from '../geo/polyline.ts'
+import { boxOf, within } from '../geo/polyline.ts'
 import { SEA } from '../world/ground.ts'
 import type { PackTile } from '../world/pack.ts'
 import { air } from './air.ts'
@@ -112,7 +112,7 @@ export class Land {
   private plain(x0: number, y0: number): THREE.Mesh {
     const geo = this.geometry(x0, y0, TOP), p = geo.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color(), near = (this.boxed ??= this.city.streets.areas.filter((a) => a.kind !== 'pitch' && a.kind !== 'playground').map((a) => ({ a, box: boxOf(a.ring) }))).filter(({ box: [w, s, e, n] }) => w < x0 + TOP && e > x0 && s < y0 + TOP && n > y0)
     for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), y = -p.getZ(i), over = near.findLast(({ a, box: [w, s, e, n] }) => x >= w && x <= e && y >= s && y <= n && inside([x, y], a.ring))?.a
+      const x = p.getX(i), y = -p.getZ(i), over = near.findLast(({ a, box: [w, s, e, n] }) => x >= w && x <= e && y >= s && y <= n && within([x, y], a.ring))?.a
       c.set(over ? lookOf(over).base : this.city.ground.height(x, y) < SEA ? COLOUR.water : inCore(this.city.info, [x, y]) ? COLOUR.paved : '#a8a595'); col.set([c.r, c.g, c.b], i * 3)
     }
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3))
@@ -148,7 +148,7 @@ function farLand(city: City, fine: (x: number, y: number) => boolean) {
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const k = j * nx + i, px = x + i * stepX, py = y + j * stepY, h = z[k] / 100 + base, up = (z[Math.min(k + 1, j * nx + nx - 1)] - z[k]) / 100 / stepX, side = j + 1 < ny ? (z[k + nx] - z[k]) / 100 / stepY : 0
     pos.set([px, covered(px, py, 0) ? h - 25 : h - 1.5, -py], k * 3)
-    if ((h < SEA && !base) || water.some((a) => inside([px, py], a.ring))) c.set('#86a9bd'); else if (Math.hypot(up, side) > 0.17) c.set('#8b9a68'); else c.set('#b7b3a6')
+    if ((h < SEA && !base) || water.some((a) => within([px, py], a.ring))) c.set('#86a9bd'); else if (Math.hypot(up, side) > 0.17) c.set('#8b9a68'); else c.set('#b7b3a6')
     col.set([c.r, c.g, c.b], k * 3)
   }
   const ids: number[] = []

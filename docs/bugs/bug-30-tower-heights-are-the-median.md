@@ -1,4 +1,4 @@
-# BUG-22: A tower on a wide base gets the height of its base
+# BUG-30: A tower on a wide base gets the height of its base
 
 Status: in [cycle 3, downtown](../cycles/cycle-3-downtown.md), for the downtown part of the map only. Found 2026-12-27 in the city's records. Severity: major downtown, minor elsewhere. Owner: the `geospatial-engineer` agent.
 
@@ -19,5 +19,5 @@ The highest point is no better: a mast would become a tower. The records are of 
 
 ## Done when
 
-- Downtown, the tall part of a building stands where the 2023 survey sees it, at the height it sees ([FRQ-31](../frq/frq-31-towers.md)).
+- Downtown, the tall part of a building stands where the 2023 survey sees it, at the height it sees ([FRQ-51](../frq/frq-51-towers.md)).
 - Outside downtown nothing changes in this cycle. How many buildings there are off by more than 10 m is counted and written down.

@@ -7,7 +7,7 @@ description: Measure load time, download size, frame time, stutter and memory ag
 
 Budgets are in `docs/prd/02-quality.md`. The `performance-engineer` agent runs this and acts on it.
 
-Run `npm run build` first. Results go to `artifacts/perf/`.
+Run `npm run build` first. All three commands take `--city new-york`; compare a city with itself. Results go to `artifacts/perf/`.
 
 | Question | Command | Read |
 |---|---|---|
@@ -19,6 +19,15 @@ Run `npm run build` first. Results go to `artifacts/perf/`.
 `npm run perf` rides eight fixed scenes, four of them downtown (`--only valencia,market` for some of them), with the 60 Hz limit off, so it shows the time left over. `npm run perf:load` starts the game three times with an empty cache on a 50 Mbit/s line, straight into a ride, without the title screen. Its script memory is one reading just after loading. In both, `--webgl`, `--quality low` and `--window` change one thing, and `--url` measures another build, for old against new in turns. `npm run perf` also takes `--light dusk`. Neither covers the camera sweep, graphics memory or the delay from key to screen.
 
 `npm run perf:tiles` covers loading and memory: it crosses the map at 45 m/s so tiles arrive faster than in play, then pans the whole map. `--for 30`, `--webgl` and `--window` change one thing. `framesHeldForTiles` should be 0.
+
+**What these commands cannot see** (`docs/research/09-performance-investigation.md`, finding 9; `docs/chores/README.md` has the fixes):
+
+- **The graphics card.** With the limit off, the time between frames stayed within 0.4 ms of `script` when the picture had four times the dots. Read `median` as script time; say "graphics card not measured".
+- **A sharp screen.** Every command draws one dot per pixel; a MacBook's screen has two.
+- **Memory behind number arrays and on the card.** `perf:tiles` reads script memory only, and a leak of 830 MB in six minutes passed it. Until there is a command, use `node scripts/probes/memory.ts`.
+- **What a single slow frame was made of.** `node scripts/probes/frames.ts` splits frames into parts.
+
+`scripts/probes/README.md` lists ten throwaway probes for the rest: the title screen and the press, a second visit, what makes garbage, draw calls by kind, a step of the simulation, pack sizes.
 
 1. Production build, window at the budget's resolution, plugged in, nothing else heavy running. Record machine, browser, backend (WebGPU or WebGL 2) and pack version.
 2. Use one fixed, recorded ride through the densest streets at normal traffic, plus a fast camera sweep that forces loading. About a minute each.

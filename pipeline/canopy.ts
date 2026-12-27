@@ -1,7 +1,8 @@
 // How high the trees reach: the top of whatever the laser survey met in each square metre of a park. USGS 3D Elevation Program, San Francisco 2023, public domain.
+// Another city can name its own survey: New York reads its bridges this way.
 // The survey is a tree of files, coarse to fine. We read down to about 1 m between points and keep only heights, so the pinned file is small.
 import { gunzipSync, gzipSync } from 'node:zlib'
-import { projection } from '../src/geo/coords.ts'
+import { type Origin, projection } from '../src/geo/coords.ts'
 import { ORIGIN } from './pilot-area.ts'
 
 export const SURVEY = 'https://usgs-lidar-public.s3.amazonaws.com/CA_SanFrancisco_1_B23'
@@ -14,17 +15,17 @@ export interface Area { south: number; west: number; north: number; east: number
 export interface Canopy { x: number; y: number; nx: number; ny: number; z: Int16Array; observed: [string, string] }
 
 /** Boxes are longitude and latitude: west, south, east, north. */
-export async function surveyCanopy(area: Area, boxes: Box[], get: (url: string) => Promise<Buffer>, DEPTH = TREES): Promise<Buffer> {
+export async function surveyCanopy(area: Area, boxes: Box[], get: (url: string) => Promise<Buffer>, { survey, origin, depth }: { survey: string; origin: Origin; depth: number } = { survey: SURVEY, origin: ORIGIN, depth: TREES }): Promise<Buffer> {
   const { createLazPerf } = await import('laz-perf'), laz = await createLazPerf()
-  const { toLocal } = projection(ORIGIN)
+  const { toLocal } = projection(origin)
   const east = (lon: number) => (lon * EARTH) / 180, north = (lat: number) => (Math.log(Math.tan(((90 + lat) * Math.PI) / 360)) / Math.PI) * EARTH
   const flat = boxes.map(([w, s, e, n]) => [east(w), north(s), east(e), north(n)]), local = boxes.map(([w, s, e, n]) => [...toLocal(w, s), ...toLocal(e, n)])
-  const info = JSON.parse((await get(`${SURVEY}/ept.json`)).toString()), [X, Y] = info.bounds, size = info.bounds[3] - X
-  const touches = (key: string) => { const [d, i, j] = key.split('-').map(Number), s = size / 2 ** d, x = X + i * s, y = Y + j * s; return d <= DEPTH && flat.some((b) => x < b[2] && x + s > b[0] && y < b[3] && y + s > b[1]) }
+  const info = JSON.parse((await get(`${survey}/ept.json`)).toString()), [X, Y] = info.bounds, size = info.bounds[3] - X
+  const touches = (key: string) => { const [d, i, j] = key.split('-').map(Number), s = size / 2 ** d, x = X + i * s, y = Y + j * s; return d <= depth && flat.some((b) => x < b[2] && x + s > b[0] && y < b[3] && y + s > b[1]) }
   const files: string[] = []
   const walk = async (key: string): Promise<void> => {
     const more: string[] = []
-    for (const [k, n] of Object.entries<number>(JSON.parse((await get(`${SURVEY}/ept-hierarchy/${key}.json`)).toString()))) if (touches(k)) { if (n === -1) more.push(k); else if (n > 0) files.push(k) }
+    for (const [k, n] of Object.entries<number>(JSON.parse((await get(`${survey}/ept-hierarchy/${key}.json`)).toString()))) if (touches(k)) { if (n === -1) more.push(k); else if (n > 0) files.push(k) }
     await Promise.all(more.map(walk))
   }
   await walk('0-0-0-0'); files.sort()
@@ -56,7 +57,7 @@ export async function surveyCanopy(area: Area, boxes: Box[], get: (url: string) 
   for (let from = 0; from < files.length; from += BATCH) {
     const batch = files.slice(from, from + BATCH), bodies: Buffer[] = []
     let next = 0
-    await Promise.all(Array.from({ length: 12 }, async () => { while (next < batch.length) { const i = next++; bodies[i] = await get(`${SURVEY}/ept-data/${batch[i]}.laz`) } }))
+    await Promise.all(Array.from({ length: 12 }, async () => { while (next < batch.length) { const i = next++; bodies[i] = await get(`${survey}/ept-data/${batch[i]}.laz`) } }))
     for (const body of bodies) read(body)
     console.log(`     ${Math.min(files.length, from + BATCH)} of ${files.length}`)
   }

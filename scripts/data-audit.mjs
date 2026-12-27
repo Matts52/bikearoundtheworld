@@ -3,7 +3,8 @@
 // Runs with --use-bundled-ca: some Node builds read a system certificate file that lacks the root data.sf.gov uses.
 // Any source that cannot be reached is reported as unavailable and the command exits 1; it is never counted as zero.
 import { writeFile } from 'node:fs/promises'
-import { chosen, AREAS, PART, PILOT, SASKATOON } from '../pipeline/pilot-area.ts'
+import { chosen, AREAS, NEW_YORK, PART, PILOT, SASKATOON } from '../pipeline/pilot-area.ts'
+import { toNewYorkFeet } from '../pipeline/lambert.ts'
 
 const TIMEOUT = 20_000
 /** The box being counted. A city of several boxes is counted box by box: the box round them all would count streets that are not in the game. */
@@ -106,9 +107,26 @@ const SF_SOURCES = {
   'OpenStreetMap (Overpass)': osm(),
   'USGS elevation, 3x3 grid (EPQS)': elevation,
 }
+const N = NEW_YORK, nyc = (id, params) => fetchOk(`https://data.cityofnewyork.us/resource/${id}.json?${new URLSearchParams(params)}`)
+const inBox = (column) => `within_box(${column},${N.north},${N.west},${N.south},${N.east})`
+const nyCount = (id, column, extra = '') => async () => Number((await nyc(id, { $select: 'count(*) as n', $where: inBox(column) + extra }))[0].n)
+const nyGroups = (id, field, column = 'the_geom', extra = '') => async () => Object.fromEntries((await nyc(id, { $select: `${field} as k,count(*) as n`, $where: inBox(column) + extra, $group: field, $order: 'n desc' })).map((r) => [r.k ?? 'blank', Number(r.n)]))
+/** The box in the survey's own feet, a little too large: its corners are not square to ours. */
+const feet = () => { const c = [[N.west, N.south], [N.east, N.south], [N.west, N.north], [N.east, N.north]].map((p) => toNewYorkFeet(...p)), at = (k, f) => Math.round(f(...c.map((p) => p[k]))); return `sign_x_coord::number between ${at(0, Math.min)} and ${at(0, Math.max)} and sign_y_coord::number between ${at(1, Math.min)} and ${at(1, Math.max)}` }
+const NEW_YORK_SOURCES = {
+  'NYC buildings (5zhs-2jue)': nyCount('5zhs-2jue', 'the_geom'),
+  'NYC buildings with a height': nyCount('5zhs-2jue', 'the_geom', ' and height_roof > 0'),
+  'NYC bikeways in use, by class (mzxg-pwib)': nyGroups('mzxg-pwib', 'facilitycl', 'the_geom', " and status='Current'"),
+  'NYC speed limits (5mad-ntua)': nyGroups('5mad-ntua', 'postvz_sl'),
+  'NYC speed limits, signed or not': nyGroups('5mad-ntua', 'postvz_sg'),
+  'NYC stop signs standing (qt6m-xctn)': async () => Number((await nyc('qt6m-xctn', { $select: 'count(*) as n', $where: `sign_code in ('R1-1','R1-1A','R1-1X') and record_type='Current' and ${feet()}` }))[0].n),
+  'NYC trees standing (hn5i-inap)': nyCount('hn5i-inap', 'location', " and tpstructure='Full'"),
+  'OpenStreetMap (Overpass)': osm(N, { ...OSM, ...MORE }),
+}
+const SOURCES = { [PILOT.id]: SF_SOURCES, [SASKATOON.id]: SASKATOON_SOURCES, [N.id]: NEW_YORK_SOURCES }
 for (const P of chosen(AREAS)) for (const [i, one] of P.boxes.entries()) {
   B = one
-  const entries = await Promise.all(Object.entries(P === PILOT ? SF_SOURCES : SASKATOON_SOURCES).map(async ([name, run]) => {
+  const entries = await Promise.all(Object.entries(SOURCES[P.id]).map(async ([name, run]) => {
     try { return [name, await run()] } catch (error) { return [name, { unavailable: error.message }] }
   }))
   const report = { area: { id: P.id, raw: P.raw, name: P.name, ...one }, taken: new Date().toISOString().slice(0, 10), results: Object.fromEntries(entries) }

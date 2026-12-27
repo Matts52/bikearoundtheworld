@@ -1,0 +1,57 @@
+{
+  "area": {
+    "id": "new-york",
+    "raw": "new-york",
+    "name": "New York: three bridges over the East River",
+    "south": 40.6945,
+    "west": -74.0085,
+    "north": 40.7345,
+    "east": -73.955
+  },
+  "taken": "2026-12-27",
+  "results": {
+    "NYC buildings (5zhs-2jue)": 16286,
+    "NYC buildings with a height": 16267,
+    "NYC bikeways in use, by class (mzxg-pwib)": {
+      "I": 940,
+      "II": 770,
+      "III": 486,
+      "L": 16
+    },
+    "NYC speed limits (5mad-ntua)": {
+      "0": 271,
+      "10": 40,
+      "20": 1490,
+      "25": 2982,
+      "30": 147,
+      "35": 307,
+      "40": 172,
+      "45": 243
+    },
+    "NYC speed limits, signed or not": {
+      "NO": 3855,
+      "YES": 1795,
+      "No": 2
+    },
+    "NYC stop signs standing (qt6m-xctn)": 948,
+    "NYC trees standing (hn5i-inap)": 25408,
+    "OpenStreetMap (Overpass)": {
+      "buildings": 16837,
+      "buildings with height": 16174,
+      "roads": 2794,
+      "roads with lanes": 2067,
+      "roads with maxspeed": 2384,
+      "roads with any cycleway tag": 1593,
+      "roads with width": 14,
+      "separate cycleways": 294,
+      "traffic signal nodes": 1188,
+      "trees": 7286,
+      "buildings with floors": 1752,
+      "stop sign nodes": 441,
+      "yield sign nodes": 49,
+      "marked or signalled crossings": 4637,
+      "roads and paths on bridges": 284,
+      "roads with parking tags": 484
+    }
+  }
+}

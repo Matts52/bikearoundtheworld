@@ -1,5 +1,4 @@
 // San Francisco: DataSF's records and USGS heights, as the build needs them.
-import { fromArrayBuffer } from 'geotiff'
 import type { Vec } from '../src/geo/coords.ts'
 import { angleDiff, area, dist, Grid, inside, Line, simplify } from '../src/geo/polyline.ts'
 import { LaneGraph } from '../src/world/graph.ts'
@@ -10,6 +9,7 @@ import { findTrees, plant } from './parks.ts'
 import { cranes, heightsFrom, onPier, passages, readBuildings, readDecks, readPiers, readRoads, roofHeights } from './downtown.ts'
 import { DOWNTOWN, PART, pieceAt, SURVEY, WEST } from './pilot-area.ts'
 import { PLANTING } from './planting.ts'
+import { openPicture } from './usgs.ts'
 import { type Building, cm, count, type Feature, type Frame, type Height, linesOf, type Osm, type Records } from './frame.ts'
 
 /** Names the city and the map write differently for the same road. */
@@ -29,18 +29,7 @@ export async function sanFrancisco({ raw, taken, pt, toLonLat, inArea, osm }: Fr
   const features = (name: string): Feature[] => { const seen = new Set<string>(); return [...read(name), ...read(name + PART)].filter((f) => { const key = `${f.properties.treeid ?? ''}|${f.properties.objectid ?? ''}|${JSON.stringify(f.geometry)}`; return !seen.has(key) && seen.add(key) }) }
   const lines = (f: Feature) => linesOf(f, pt)
   /** Height by longitude and latitude. */
-  const open = async (name: string): Promise<Height> => {
-    const b = raw(name), image = await (await fromArrayBuffer(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer)).getImage()
-    const [W, S, E, N] = image.getBoundingBox(), pw = image.getWidth(), ph = image.getHeight()
-    const px = (await image.readRasters({ interleave: true })) as unknown as Float32Array
-    const read = (lon: number, lat: number) => {
-      const u = Math.min(pw - 1.001, Math.max(0, ((lon - W) / (E - W)) * pw - 0.5)), v = Math.min(ph - 1.001, Math.max(0, ((N - lat) / (N - S)) * ph - 0.5))
-      const i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j, k = j * pw + i
-      const at = (q: number) => (px[q] > -100 && px[q] < 5000 ? px[q] : 0) // No-data over the bay is sea level.
-      return (at(k) * (1 - fu) + at(k + 1) * fu) * (1 - fv) + (at(k + pw) * (1 - fu) + at(k + pw + 1) * fu) * fv
-    }
-    return read
-  }
+  const open = (name: string): Promise<Height> => openPicture(raw(name))
 
   // ---------- Ground. The sea is level: below it the survey holds the bed of the bay, which nobody sees.
   const pieces = await Promise.all(SURVEY.map((t) => open(t.name))), farLand = await open('ground-far.tif')
@@ -123,7 +112,7 @@ export async function sanFrancisco({ raw, taken, pt, toLonLat, inArea, osm }: Fr
       }
       const f = pick(sides.f), b = pick(sides.b)
       // Where the map does not say at which kerb, two of the same kind and year, one of them against the traffic, are one bikeway on the right.
-      if (edge.oneway && !edge.together && f?.type === 'separated' && b?.type === 'separated' && f.year === b.year && sides.b.some((x) => contra.has(x))) edge.together = true
+      if (edge.oneway && !edge.bikeBoth && f?.type === 'separated' && b?.type === 'separated' && f.year === b.year && sides.b.some((x) => contra.has(x))) edge.bikeBoth = edge.bikeLeft ? 'left' : 'right'
       if (f || b) data.bike[id] = { f, b }
       const v = speedFor(edge).map((r) => ({ mph: Number(r.properties.speedlimit), date: day(r.properties) })).filter((x) => x.mph !== 99).sort((a, b) => b.mph - a.mph)
       if (v.length) data.speed[id] = v[0].mph > 0 ? { mph: v[0].mph, assumedDefault: false, date: v[0].date } : { mph: 25, assumedDefault: true, date: v[0].date }

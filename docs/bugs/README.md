@@ -20,14 +20,29 @@ Something the game does wrong today. A bug says what happens, what should happen
 | [BUG-14](bug-14-panels-over-the-ride.md) | The ride's cards show behind and beside open panels | Playtest | Low | open |
 | [BUG-15](bug-15-small-truths.md) | Small things that say or show the wrong thing | Playtest; two parts seen once | Low each | open |
 | [BUG-16](bug-16-touch-screens.md) | On a touch screen the ride starts and cannot be ridden | Reading the code; not seen on a device | Low for now | open |
-| [BUG-20](bug-20-the-bay-has-no-surface.md) | The bay has no surface, and nothing stops a rider at the shore | Reading the survey | Blocks downtown | in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
-| [BUG-21](bug-21-private-cars-on-market.md) | Private cars drive on Market Street, where they are not allowed | Reading map tags | Blocks downtown | in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
-| [BUG-22](bug-22-tower-heights-are-the-median.md) | A tower on a wide base gets the height of its base | Reading the records | Major downtown | in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
-| [BUG-23](bug-23-bridges-and-freeways-lie-on-the-ground.md) | In San Francisco, bridges dip and freeways are missing | An earlier critique | Major | in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
+| [BUG-17](bug-17-memory-grows-as-you-ride.md) | Memory grows as you ride: about 50 MB a kilometre | Measurement | High | open; cause found, a fix tried from outside the game |
+| [BUG-18](bug-18-ground-painting-stalls-frames.md) | Painting the ground stalls frames | Measurement | Medium | open |
+| [BUG-19](bug-19-garbage-while-riding.md) | Riding makes 102 MB of garbage a second | Measurement | Medium | open |
+| [BUG-20](bug-20-people-on-foot-cost.md) | People on foot cost a twentieth of every frame | Measurement | Low | open |
+| [BUG-21](bug-21-graphics-memory.md) | The graphics card holds 650 to 880 MB | Measurement | Medium | open |
+| [BUG-22](bug-22-tile-slices-overrun.md) | Tile work overruns its slice | Measurement | Low | open |
+| [BUG-23](bug-23-uneven-simulation-steps.md) | Simulation steps are uneven, and the worst sits at the budget | Measurement | Low; evidence mixed | open |
+| [BUG-24](bug-24-san-francisco-houses-in-saskatoon.md) | San Francisco's houses in Saskatoon | Matt; cause from the code | High | open |
+| [BUG-25](bug-25-a-garage-every-three-metres.md) | A garage and a front door every three metres | Pictures, then counted | Medium | open |
+| [BUG-26](bug-26-bare-ground-beside-saskatoon-streets.md) | Lawns drawn as concrete, up to 6.5 m wide | Pictures, then counted | Medium | open |
+| [BUG-27](bug-27-yellow-lines-on-service-lanes.md) | A double yellow line down service lanes | Pictures, then counted | Medium | open |
+| [BUG-28](bug-28-the-bay-has-no-surface.md) | The bay has no surface, and nothing stops a rider at the shore | Reading the survey | Blocks downtown | in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
+| [BUG-29](bug-29-private-cars-on-market.md) | Private cars drive on Market Street, where they are not allowed | Reading map tags | Blocks downtown | in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
+| [BUG-30](bug-30-tower-heights-are-the-median.md) | A tower on a wide base gets the height of its base | Reading the records | Major downtown | in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
+| [BUG-31](bug-31-bridges-and-freeways-lie-on-the-ground.md) | In San Francisco, bridges dip and freeways are missing | An earlier critique | Major | in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
 
 **Latent** means the fault is in the code and cannot be met in San Francisco or Saskatoon as they are built today. Each of these would show in Baku. BUG-2 to BUG-7 belong to [the Baku lifecycle](../cycles/baku-lifecycle.md), stage A. BUG-6 left that list on 2026-12-27: the Broadway and Stockton tunnels are downtown.
 
 BUG-8 to BUG-16 come from the [design and feel critique](../critiques/cycle-3-design-and-feel.md) of 2026-12-27, commit `de14df6`. They can be met in San Francisco today. A program played, not a person.
+
+BUG-17 to BUG-23 were found by measuring the game as built, commit `de14df6` ([research 9](../research/09-performance-investigation.md)). They happen today in San Francisco. They belong to [FRQ-24](../frq/frq-24-world-class-speed.md), world-class speed, which has the order to take them in.
+
+BUG-24 to BUG-27 are why "every city looks the exact same", in the player's words of 2026-12-27, commit `8ec54dc`. They can be met today, mostly in Saskatoon, and can be mended without any photograph. They belong to [FRQ-34](../frq/frq-34-photoreal-city.md), wave 1.
 
 ## Life of a bug
 

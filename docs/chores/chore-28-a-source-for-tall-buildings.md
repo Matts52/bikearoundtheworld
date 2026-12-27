@@ -1,6 +1,6 @@
-# CHORE-21: Choose and check a source for tall buildings
+# CHORE-28: Choose and check a source for tall buildings
 
-Status: in [cycle 3, downtown](../cycles/cycle-3-downtown.md), 2026-12-27. For [FRQ-31](../frq/frq-31-towers.md). Owner: the `geospatial-engineer` agent.
+Status: in [cycle 3, downtown](../cycles/cycle-3-downtown.md), 2026-12-27. For [FRQ-51](../frq/frq-51-towers.md). Owner: the `geospatial-engineer` agent.
 
 ## Why
 

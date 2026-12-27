@@ -29,15 +29,44 @@ Written 2026-12-26, then revised against the first playable version (pull reques
 | [FRQ-21](frq-21-route-on-the-map.md) | A route that shows its stress and its climb on the map | ROUTE-1 to ROUTE-4 | Medium | No | requested, from the design audit |
 | [FRQ-22](frq-22-sound.md) | Sound that carries the ride | RIDE-1, LIFE-1 | Medium, in slices | 9, sound unheard | requested, from the design audit; Matt listens first |
 | [FRQ-23](frq-23-text-and-contrast.md) | Text you can read: sizes and contrast | RIDE-2 | Small to medium | 15, "larger small print" | requested, from the design audit |
-| [FRQ-30](frq-30-downtown-and-the-embarcadero.md) | Downtown San Francisco and the Embarcadero | CITY-1, RIDE-1, ROUTE-1, EXPL-1 | Large | 37, as one line | in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
-| [FRQ-31](frq-31-towers.md) | Buildings as tall, and as shaped, as the real ones | CITY-1, CITY-2 | Large | No | in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
-| [FRQ-32](frq-32-the-bay-shore.md) | The bay shore: water, piers, bridges and freeways | CITY-1, RIDE-1 | Medium | No | in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
+| [FRQ-24](frq-24-world-class-speed.md) | World-class speed: the map of the work | RIDE-1, RIDE-2, CITY-1 | Very large; 32 tasks | 45, as one line; takes in parts of 22, 23, 25 and 38 | requested; budgets proposed, not agreed |
+| [FRQ-25](frq-25-instant-start.md) | An instant start | RIDE-1 | Large, in parts | Partly: [BUG-1](../bugs/bug-1-slow-first-load.md) | requested; parts A and B can start |
+| [FRQ-26](frq-26-a-lighter-scene.md) | A lighter scene: fewer objects and draws | CITY-1 | Large, in parts | No | requested; five parts can start, three wait for research |
+| [FRQ-27](frq-27-detail-by-distance.md) | Detail by distance, and the far city | CITY-1 | Large | No; takes over FRQ-9 part B | requested; after FRQ-26 part A |
+| [FRQ-28](frq-28-work-off-the-pages-thread.md) | Work off the page's thread | RIDE-1, CITY-1 | Large | No | requested; waits for a decision record |
+| [FRQ-29](frq-29-a-binary-city-pack.md) | A binary city pack | CITY-1, CITY-3 | Large, in parts | No; builds FRQ-9 part A | requested; waits for two research answers |
+| [FRQ-30](frq-30-ground-without-big-pictures.md) | Ground without big pictures | CITY-1 | Large | No | requested; waits for research |
+| [FRQ-31](frq-31-steady-frames-on-any-machine.md) | Steady frames on any machine | RIDE-2 | Medium | Partly: frame times on a base laptop | requested; two parts wait for a way to time the graphics card |
+| [FRQ-32](frq-32-new-york.md) | A map of New York | CITY-3 | Large | No | built in [cycle 3, New York](../cycles/cycle-3-new-york.md), waiting for the player to ride it |
+| [FRQ-34](frq-34-photoreal-city.md) | A photoreal city: the map of the work | CITY-1, CITY-3, RIDE-2 | Very large; 30 tasks | 49 | requested; direction and budgets proposed, not agreed |
+| [FRQ-35](frq-35-light-and-sky.md) | Light and sky like a photograph | CITY-1 | Medium, in parts | No | requested; tone mapping can start |
+| [FRQ-36](frq-36-photographed-surfaces.md) | Photographed surfaces: road, walls, roofs, ground | CITY-1 | Large | No | requested; waits for the asset step and two research answers |
+| [FRQ-37](frq-37-each-citys-own-buildings.md) | Each city's own buildings | CITY-1, CITY-2, CITY-3 | Large | No | requested; part A can start after BUG-24 |
+| [FRQ-38](frq-38-rooms-and-shop-fronts.md) | Rooms behind windows, and real shop fronts | CITY-1, EXPL-1 | Medium | No | requested; after FRQ-37 |
+| [FRQ-39](frq-39-trees-with-branches-and-leaves.md) | Trees with branches and leaves | CITY-1 | Large | No | requested |
+| [FRQ-40](frq-40-vehicles-from-real-models.md) | Vehicles from real models | CITY-1, LIFE-1 | Medium | No; follows FRQ-7 | requested |
+| [FRQ-41](frq-41-people-and-rider.md) | People, and a rider, who look like people | CITY-1, LIFE-1 | Large | Partly: 23, a choice of rider | requested |
+| [FRQ-42](frq-42-between-kerb-and-wall.md) | What stands between the kerb and the wall | CITY-1, EXPL-1 | Medium | Partly: 30, street-name signs | requested |
+| [FRQ-43](frq-43-the-city-from-far-and-above.md) | The city from far and above | CITY-1, CITY-3 | Large | No; builds on FRQ-27 part D | requested |
+| [FRQ-44](frq-44-handlebars-view.md) | A view over the handlebars | RIDE-1, RIDE-2 | Medium | No | requested |
+| [FRQ-45](frq-45-time-of-day.md) | Time of day | CITY-1 | Medium | No | requested; after FRQ-35 |
+| [FRQ-46](frq-46-photo-mode.md) | Photo mode, and a clean screen | EXPL-1, RIDE-2 | Small | No | requested |
+| [FRQ-47](frq-47-picture-levels.md) | Picture levels a player can trust | RIDE-2 | Small | No; beside FRQ-31 | requested |
+| [FRQ-48](frq-48-more-to-do-on-the-bike.md) | More to do on the bike | RIDE-1, RIDE-2 | Medium | No | requested; Matt chooses, the safety expert rules on tricks |
+| [FRQ-49](frq-49-the-card-chooses-what-to-draw.md) | The graphics card chooses what to draw | CITY-1 | Large | No; after FRQ-26 | requested; waits for research |
+| [FRQ-50](frq-50-downtown-and-the-embarcadero.md) | Downtown San Francisco and the Embarcadero | CITY-1, RIDE-1, ROUTE-1, EXPL-1 | Large | 37, as one line | in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
+| [FRQ-51](frq-51-towers.md) | Buildings as tall, and as shaped, as the real ones | CITY-1, CITY-2 | Large | No | in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
+| [FRQ-52](frq-52-the-bay-shore.md) | The bay shore: water, piers, bridges and freeways | CITY-1, RIDE-1 | Medium | No | in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
 
 Sizes are guesses. Requirements are in [the product PRD](../prd/01-product.md).
 
 **FRQ-11 to FRQ-16 were not asked for by the player one by one.** The player asked for Baku. These are the parts of FRQ-10 that a player would notice, split out on 2026-12-27 so each can be scoped, built and judged alone. What the game does wrong is in [bugs](../bugs/README.md); work nobody plays is in [chores](../chores/README.md).
 
 **FRQ-17 to FRQ-23 were not asked for one by one either.** On 2026-12-27 the player asked for "a better designed experience". These are that request split into parts, by a playtest of commit `de14df6` in which a program played and no person did ([critique](../critiques/cycle-3-design-and-feel.md)). Each ends with questions for the player, and [the experience direction](../design/experience-direction.md) says how they fit together. Under "Today" their measurements are from that build.
+
+**FRQ-24 to FRQ-31 are one request from the player, on 2026-12-27: a game that is world class in speed.** FRQ-24 is the map: budgets, order and what needs what. FRQ-25 to FRQ-31 are its large parts. Its defects are BUG-17 to BUG-23, its measuring is CHORE-14 to CHORE-21, and its open questions are in [research 10](../research/10-performance-open-questions.md).
+
+**FRQ-34 to FRQ-49 are one request from the player, on 2026-12-27: the photorealism and speed of [a game they pointed to](https://bikenyc.netlify.app/).** FRQ-34 is the map: what collides with the speed budgets, the order, who owns which file. Its defects are BUG-24 to BUG-27, its preparation is CHORE-22 to CHORE-26, its questions and its library of materials are in [research 13](../research/13-realism-resource-library.md), and what that game was measured to do is in [research 12](../research/12-how-the-reference-does-it.md). FRQ-44 to FRQ-48 come from that game's menus, which the player sent as pictures. Number 33 is left free.
 
 ## Suggested order
 
@@ -54,6 +83,8 @@ A suggestion for the `game-director` agent; the [backlog](../backlog.md) has not
 | Any time | FRQ-10 stage 0, beside stage A | Stage 0 keeps no code and decides whether Baku is worth building. Stage A fixes six latent bugs and is worth doing either way. The rest comes after a yes, in the order of [the lifecycle](../cycles/baku-lifecycle.md); its small area does not need FRQ-9 |
 | Before the next release to anyone | The safety expert's ruling on [BUG-12](../bugs/bug-12-one-way-lanes.md), and Matt's five minutes with the script in the [critique](../critiques/cycle-3-design-and-feel.md) | One is route advice. The other is the only way to learn whether FRQ-17 to FRQ-23 are right |
 | Then, as three cycles | FRQ-17 with FRQ-18, then FRQ-23; FRQ-19 with FRQ-22; FRQ-20 with FRQ-21 | Reads well, then feels like riding, then shows the reason for the ride. [The experience direction](../design/experience-direction.md) lists the files they share with each other and with Baku |
+| Speed, added 2026-12-27 | FRQ-24 to FRQ-31, with the bugs, chores and research questions they name | FRQ-24 has the order: see, mend, ask, rebuild, reach. [BUG-17](../bugs/bug-17-memory-grows-as-you-ride.md), a leak, is small and comes first |
+| Realism, added 2026-12-27 | [BUG-24 to BUG-27](../bugs/README.md) at once; then FRQ-34's order, stopping at gate G1 for Matt's verdict on one street in each city | The four bugs make the cities differ without a single photograph. The rest needs [an agreed direction](../chores/chore-26-agree-direction-and-budgets.md) first |
 
 The gate also said what comes before any release to others: a person judging ten minutes of riding, and the safety, code and fidelity critics looking at the final build. No request here replaces that.
 

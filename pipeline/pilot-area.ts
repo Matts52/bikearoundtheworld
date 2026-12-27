@@ -7,12 +7,14 @@ const around = (boxes: Box[]): Box & { boxes: Box[] } => ({ south: Math.min(...b
  * Step 1: the Wiggle. Step 2: the whole Mission, the Castro, Noe Valley, the Haight, the inner and outer Sunset down to Rivera Street, and Golden Gate Park to the ocean.
  * Its name and numbers are part of what was asked of the sources, so its downloads stay as they are for as long as these do. */
 export const WEST = { name: 'San Francisco: the Mission to Ocean Beach', south: 37.747, west: -122.5145, north: 37.777, east: -122.4045 }
-/** Step 3: from Van Ness Avenue to the bay, and from 17th Street in Mission Bay to Fisherman's Wharf (docs/frq/frq-30-downtown-and-the-embarcadero.md). Buildings here come from other sources than in the rest of the city. */
+/** Step 3: from Van Ness Avenue to the bay, and from 17th Street in Mission Bay to Fisherman's Wharf (docs/frq/frq-50-downtown-and-the-embarcadero.md). Buildings here come from other sources than in the rest of the city. */
 export const DOWNTOWN: Box = { south: 37.764, west: -122.4265, north: 37.8115, east: -122.384 }
 export const PILOT: Area = { id: 'sf-wiggle', raw: 'sf', name: 'San Francisco: downtown and the Mission to Ocean Beach', ...around([WEST, DOWNTOWN].map(({ south, west, north, east }) => ({ south, west, north, east }))) }
 /** Downtown, the riverbank paths, the three rideable bridges, Nutana and Broadway down to 8th Street. */
 export const SASKATOON: Area = { id: 'saskatoon', raw: 'saskatoon', name: 'Saskatoon: the river and Broadway', ...around([{ south: 52.1135, west: -106.683, north: 52.1345, east: -106.64 }]) }
-export const AREAS = [PILOT, SASKATOON]
+/** Three bridges and what lies at both ends of them: the Lower East Side, Chinatown and the East Village; Dumbo, the Navy Yard and Williamsburg (docs/cycles/cycle-3-new-york.md). */
+export const NEW_YORK: Area = { id: 'new-york', raw: 'new-york', name: 'New York: three bridges over the East River', ...around([{ south: 40.6945, west: -74.0085, north: 40.7345, east: -73.955 }]) }
+export const AREAS = [PILOT, SASKATOON, NEW_YORK]
 /** What a second box's files are called: `osm.json` and `osm-downtown.json`. */
 export const PART = '-downtown'
 /** The cities a command is asked to work on: all of them, or the one named after --city. */
@@ -39,3 +41,9 @@ const west = cut(WEST, 4, 2, 'ground'), downtown = cut(DOWNTOWN, 2, 3, `ground${
 export const SURVEY = [...west.pieces, ...downtown.pieces]
 /** Which piece covers a place, or -1 where only the coarse survey does. */
 export const pieceAt = (lon: number, lat: number) => { const w = west.which(lon, lat); if (w >= 0) return w; const d = downtown.which(lon, lat); return d < 0 ? -1 : west.pieces.length + d }
+/** New York's survey, in four pieces that overlap a little. */
+export const NEW_YORK_SURVEY = [0, 1, 2, 3].map((k) => {
+  const { west, south, east, north } = NEW_YORK, lon = (west + east) / 2, lat = (south + north) / 2, i = k % 2, j = k >> 1
+  return { name: `ground-${i}-${j}.tif`, west: i ? lon - OVER : west - PAD, south: j ? lat - OVER : south - PAD, east: i ? east + PAD : lon + OVER, north: j ? north + PAD : lat + OVER }
+})
+export const newYorkPieceAt = (lon: number, lat: number) => (lat > (NEW_YORK.south + NEW_YORK.north) / 2 ? 2 : 0) + (lon > (NEW_YORK.west + NEW_YORK.east) / 2 ? 1 : 0)

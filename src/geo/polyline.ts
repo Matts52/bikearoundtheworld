@@ -97,6 +97,21 @@ export function inside(p: Vec, ring: Vec[]): boolean {
   }
   return hit
 }
+const BANDS = new WeakMap<Vec[], { y0: number; y1: number; tall: number; edges: [Vec, Vec][][] }>()
+/** The same answer as `inside`, much sooner for many places and a ring of many corners, such as a river: only the sides at the height of the place are looked at. The ring must not change afterwards. */
+export function within(p: Vec, ring: Vec[]): boolean {
+  if (ring.length < 40) return inside(p, ring)
+  let b = BANDS.get(ring)
+  if (!b) {
+    const ys = ring.map((q) => q[1]), y0 = Math.min(...ys), y1 = Math.max(...ys), n = ring.length >> 1, tall = (y1 - y0) / n || 1, edges: [Vec, Vec][][] = Array.from({ length: n + 1 }, () => [])
+    ring.forEach((a, i) => { const c = ring[i ? i - 1 : ring.length - 1]; for (let k = Math.floor((Math.min(a[1], c[1]) - y0) / tall); k <= Math.floor((Math.max(a[1], c[1]) - y0) / tall); k++) edges[Math.min(n, k)].push([a, c]) })
+    BANDS.set(ring, b = { y0, y1, tall, edges })
+  }
+  if (!(p[1] >= b.y0 && p[1] <= b.y1)) return false
+  let hit = false
+  for (const [[ax, ay], [bx, by]] of b.edges[Math.min(b.edges.length - 1, Math.floor((p[1] - b.y0) / b.tall))]) if (ay > p[1] !== by > p[1] && p[0] < ((bx - ax) * (p[1] - ay)) / (by - ay) + ax) hit = !hit
+  return hit
+}
 /** Signed area: positive when counter-clockwise. */
 export const area = (ring: Vec[]) => ring.reduce((sum, p, i) => { const q = ring[(i + 1) % ring.length]; return sum + p[0] * q[1] - q[0] * p[1] }, 0) / 2
 

@@ -95,9 +95,9 @@ test('one-way streets count twice their lanes, as the method says, and the card 
 })
 test('a bikeway for both directions lies at one kerb', { skip }, () => {
   const { graph: g } = load(), sides: Record<string, number> = {}
-  for (const e of g.edges) if (e.src.together) { const l = e.section.strips.filter((s) => s.kind === 'bike'); if (l.length < 2) continue
+  for (const e of g.edges) if (e.src.bikeBoth) { const l = e.section.strips.filter((s) => s.kind === 'bike'); if (l.length < 2) continue
     assert.ok(l.some((s) => s.dir === 1) && l.some((s) => s.dir === -1), e.src.name)
-    assert.ok(l.every((s) => (e.src.bikeLeft ? s.from >= 0 : s.to <= 0)), `${e.src.name} ${e.id} has it on both sides`)
+    assert.ok(l.every((s) => (e.src.bikeBoth === 'left' ? s.from >= 0 : s.to <= 0)), `${e.src.name} ${e.id} has it on both sides`)
     const at = (d: 1 | -1) => { const s = l.find((x) => x.dir === d)!; return (s.from + s.to) / 2 }; assert.ok(at(1) < at(-1), `${e.src.name}: people keep right`)
     sides[e.src.name] = (sides[e.src.name] ?? 0) + e.line.length }
   for (const name of ['Folsom Street', 'Battery Street', 'The Embarcadero']) assert.ok(sides[name] > 700, `${name}: ${sides[name]} m`)

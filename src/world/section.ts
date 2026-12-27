@@ -7,7 +7,7 @@ export type StripKind = 'drive' | 'turn' | 'bike' | 'buffer' | 'park' | 'path' |
 export interface Strip { kind: StripKind; from: number; to: number; dir: 1 | -1 | 0; guard?: 'posts' | 'parking' }
 export interface Section { strips: Strip[]; left: number; right: number; sidewalkL: number; sidewalkR: number; squeezed: boolean }
 
-export const WIDTH = { drive: 3.1, turn: 3, park: 2.1, bike: 1.6, separated: 1.8, buffer: 0.7, sidewalk: 3 }
+export const WIDTH = { drive: 3.1, turn: 3, park: 2.1, bike: 1.6, separated: 1.8, both: 1.5, buffer: 0.7, sidewalk: 3 }
 const MIN_SIDEWALK = 1.8
 
 type Part = [StripKind, number, 1 | -1 | 0, Strip['guard']?]
@@ -25,9 +25,13 @@ function edgeOf(bike: PackBike | null, dir: 1 | -1, parked: boolean): Part[] {
   }
 }
 
-const LANES = new Set(['lane', 'buffered', 'separated', 'path'])
-/** Both directions of a bikeway in one piece, from the lanes outward. People keep right in it, so on the right-hand kerb those who ride against the traffic are next to it. */
-const both = (parts: Part[], left: boolean): Part[] => parts.flatMap((p) => (p[0] === 'bike' ? ((left ? [1, -1] : [-1, 1]) as (1 | -1)[]).map((dir): Part => ['bike', p[1], dir]) : [p]))
+const LANE = new Set(['path', 'separated', 'buffered', 'lane'])
+/** Both directions beside one kerb, from the lanes outward. Everyone keeps right, so on the left side the riders nearest the cars go the way of the street, and on the right side against it. */
+function pairOf(f: PackBike, b: PackBike, side: 'left' | 'right', cars: 1 | -1, parked: boolean): Part[] {
+  const near = side === 'left' ? 1 : -1, lanes: Part[] = [['bike', WIDTH.both, near], ['bike', WIDTH.both, -near as 1 | -1]], park: Part[] = parked ? [['park', WIDTH.park, cars]] : []
+  if (![f, b].some((x) => x.type === 'separated' || x.type === 'path')) return [...lanes, ...park]
+  return [f, b].some((x) => x.parkingBarrier) && parked ? [...park, ['buffer', WIDTH.buffer, 0, 'parking'], ...lanes] : [['buffer', WIDTH.buffer, 0, 'posts'], ...lanes]
+}
 
 export function sectionOf(e: PackEdge, f: PackBike | null, b: PackBike | null): Section {
   const roomL = e.roomL, roomR = e.roomR
@@ -44,9 +48,12 @@ export function sectionOf(e: PackEdge, f: PackBike | null, b: PackBike | null): 
   const attempt = (keepL: boolean, keepR: boolean, drive: number): Part[] => {
     const lanes = (n: number, dir: 1 | -1): Part[] => Array.from({ length: n }, () => ['drive', drive, dir])
     const bus = (n: number, dir: 1 | -1): Part[] => Array.from({ length: n }, () => ['bus', drive, dir])
+    if (e.bikeBoth && f && b && LANE.has(f.type) && LANE.has(b.type) && (!e.oneway || e.bikeBack)) {
+      const L = keepL && parkL, R = keepR && parkR, onLeft = e.bikeBoth === 'left'
+      return [...(onLeft ? pairOf(f, b, 'left', e.oneway ? 1 : -1, L) : edgeOf(null, -1, L)).reverse(), ...bus(e.busB, -1), ...lanes(e.back, -1), ...(e.mid ? [['turn', WIDTH.turn, 0] as Part] : []), ...lanes(e.fwd, 1), ...bus(e.busF, 1), ...(onLeft ? edgeOf(null, 1, R) : pairOf(f, b, 'right', 1, R))]
+    }
     if (e.oneway) {
-      const one = e.together && f && b && LANES.has(f.type) && LANES.has(b.type), lanesOf = edgeOf(f, 1, e.bikeLeft ? keepL && parkL : keepR && parkR), own = one ? both(lanesOf, e.bikeLeft) : lanesOf
-      const other = edgeOf(e.bikeBack && !one ? b : null, -1, e.bikeLeft ? keepR && parkR : keepL && parkL)
+      const own = edgeOf(f, 1, e.bikeLeft ? keepL && parkL : keepR && parkR), other = edgeOf(e.bikeBack ? b : null, -1, e.bikeLeft ? keepR && parkR : keepL && parkL)
       const [left, right] = e.bikeLeft ? [own, other] : [other, own]
       return [...left.slice().reverse(), ...bus(e.busB, -1), ...lanes(e.fwd, 1), ...bus(e.busF, 1), ...right]
     }

@@ -1,4 +1,4 @@
-# FRQ-30: Downtown San Francisco and the Embarcadero
+# FRQ-50: Downtown San Francisco and the Embarcadero
 
 Status: in [cycle 3, downtown](../cycles/cycle-3-downtown.md). Requested by Matt, the player, 2026-12-27. Requirements: CITY-1, RIDE-1, ROUTE-1, EXPL-1. Continues [FRQ-2](frq-2-richer-san-francisco.md) part B.
 
@@ -20,14 +20,14 @@ Downtown San Francisco and the Embarcadero in the game. They are noticeably abse
 - A suggested ride along the Embarcadero, offered on the title screen beside the Wiggle.
 - A line on why it matters for the best-known places downtown.
 
-Its two companions: [FRQ-31](frq-31-towers.md), buildings with the right height and shape, and [FRQ-32](frq-32-the-bay-shore.md), the water, piers, bridges and freeways.
+Its two companions: [FRQ-51](frq-51-towers.md), buildings with the right height and shape, and [FRQ-52](frq-52-the-bay-shore.md), the water, piers, bridges and freeways.
 
 **Not asked for here:** the Marina, Pacific Heights, the Richmond and the Presidio; the Bay Bridge beyond the shore; cable cars that move; the ferry.
 
 ## Watch out
 
-- **The new area is not a longer rectangle.** With the old map it makes an L. Where nothing is built, nothing may look rideable: [CHORE-20](../chores/chore-20-areas-of-several-boxes.md).
-- Market Street east of 10th is closed to private cars. Drawn as an ordinary street it would be wrong in the way that matters most: [BUG-21](../bugs/bug-21-private-cars-on-market.md).
+- **The new area is not a longer rectangle.** With the old map it makes an L. Where nothing is built, nothing may look rideable: [CHORE-27](../chores/chore-27-areas-of-several-boxes.md).
+- Market Street east of 10th is closed to private cars. Drawn as an ordinary street it would be wrong in the way that matters most: [BUG-29](../bugs/bug-29-private-cars-on-market.md).
 - Two streets go through tunnels here, so [BUG-6](../bugs/bug-6-tunnel-streets-on-the-surface.md) is no longer latent.
 - Streets, records and ground load whole at the start. The map grows by half, and [BUG-1](../bugs/bug-1-slow-first-load.md) is open.
 

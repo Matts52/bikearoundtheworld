@@ -5,8 +5,9 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { cm, count, type Frame, type Osm, type Records, type Report } from './frame.ts'
-import { AREAS, chosen, DOWNTOWN, ORIGIN, PART, PILOT, SASKATOON } from './pilot-area.ts'
+import { AREAS, chosen, DOWNTOWN, NEW_YORK, ORIGIN, PART, PILOT, SASKATOON } from './pilot-area.ts'
 import { roadside } from './kerb.ts'
+import { newYork } from './new-york.ts'
 import { areaKind, type ParkRecord, readParks, treeShapes } from './parks.ts'
 import { giveDoors, openStreets, readPlaces } from './places.ts'
 import { sanFrancisco } from './san-francisco.ts'
@@ -23,7 +24,7 @@ import { middleTrunks, treeKind, wallsBeside } from '../src/world/street-trees.t
 import { Ground } from '../src/world/ground.ts'
 import { standing as room } from '../src/world/standing.ts'
 
-const CITIES: Record<string, (frame: Frame) => Promise<Records>> = { [PILOT.id]: sanFrancisco, [SASKATOON.id]: saskatoon }
+const CITIES: Record<string, (frame: Frame) => Promise<Records>> = { [PILOT.id]: sanFrancisco, [SASKATOON.id]: saskatoon, [NEW_YORK.id]: newYork }
 const wanted = chosen(AREAS), AREA = wanted[0]
 if (wanted.length > 1) {
   const codes = await Promise.all(wanted.map((a) => new Promise<number>((done) => spawn(process.execPath, [...process.execArgv, ...process.argv.slice(1), '--city', a.id], { stdio: 'inherit' }).on('exit', (code) => done(code ?? 1)))))
@@ -116,7 +117,7 @@ const LOOSE = new Set(['dirt', 'earth', 'ground', 'gravel', 'fine_gravel', 'pebb
 let busSideless = 0
 const edges: PackEdge[] = []
 for (const way of ways) {
-  const t = way.tags, pts = way.geometry!.map((g) => pt([g.lon, g.lat])), oneway = ['yes', '1', 'true', '-1'].includes(t.oneway) || t.junction === 'roundabout'
+  const t = way.tags, pts = way.geometry!.map((g) => pt([g.lon, g.lat])), oneway = ['yes', '1', 'true', '-1'].includes(t.oneway) || t.junction === 'roundabout' || (way.kind === 'path' && t['oneway:bicycle'] === 'yes')
   let turned = false
   if (t.oneway === '-1') { pts.reverse(); way.nodes!.reverse() }
   // `lanes=4` with no markings on a small street counts the parked cars. Such a count says nothing about travel lanes.
@@ -134,15 +135,19 @@ for (const way of ways) {
     if (!fwd && !back) { fwd = busF; back = busB; busF = busB = 0 }
     if (!fwd) { pts.reverse(); way.nodes!.reverse(); [fwd, back, busF, busB] = [back, fwd, busB, busF]; turned = true }
   }
-  // Both ways of a bikeway at one kerb: the only side of a one-way street that has one, where bikes may go both ways, and not marked as being for one way.
+  // A city whose records do not say which side: both ways of a bikeway are at one kerb if that is the only side of a one-way street that has one, where bikes may go both ways, and not marked as being for one way.
   const kerb = (side: 'left' | 'right') => ['track', 'lane', 'separate'].includes(t[`cycleway:${side}`]), bare = (side: 'left' | 'right') => [undefined, 'no'].includes(t[`cycleway:${side}`]) && [undefined, 'no'].includes(t['cycleway:both'])
-  const sameSide = oneway && t.oneway !== '-1' && (t['oneway:bicycle'] === 'no' || t['cycleway:left:oneway'] === 'no' || t['cycleway:right:oneway'] === 'no') ? (['left', 'right'] as const).find((s) => kerb(s) && bare(s === 'left' ? 'right' : 'left') && t[`cycleway:${s}:oneway`] !== '-1' && t[`cycleway:${s}:oneway`] !== 'yes') : undefined
+  const sameSide = !records.sides && oneway && t.oneway !== '-1' && (t['oneway:bicycle'] === 'no' || t['cycleway:left:oneway'] === 'no' || t['cycleway:right:oneway'] === 'no') ? (['left', 'right'] as const).find((s) => kerb(s) && bare(s === 'left' ? 'right' : 'left') && t[`cycleway:${s}:oneway`] !== '-1' && t[`cycleway:${s}:oneway`] !== 'yes') : undefined
+  // Both directions beside one kerb. Left and right are the map's, so they change over when the line is turned.
+  const TOLD = ['track', 'lane', 'separate'], sideTag = (s: string) => t[`cycleway:${s}`] ?? t['cycleway:both'], one = (['left', 'right'] as const).find((s) => TOLD.includes(sideTag(s)) && t[`cycleway:${s}:oneway`] === 'no' && !TOLD.includes(sideTag(s === 'left' ? 'right' : 'left')))
+  const both = one && (turned || t.oneway === '-1' ? (one === 'left' ? 'right' : 'left') : one)
   const base = {
     way: way.id, name: t.name ?? '', kind: way.kind!, cls: t.highway, fwd, back, mid, busF, busB, lanesKnown: (lanes !== null && !(!oneway && t.busway === 'lane' && !busF && !busB) && (oneway || lanes > 1)) || link, oneway: oneway || back === 0, // one way for everyone but the bus is one way
     bikeBack: oneway && (t['oneway:bicycle'] === 'no' || /^opposite/.test(t.cycleway ?? t['cycleway:left'] ?? '')),
     bikeOk: way.kind !== 'freeway' && t.bicycle !== 'no' && ((way.kind !== 'busway' && t.vehicle !== 'no') || ['yes', 'designated'].includes(t.bicycle)),
-    ...(way.kind === 'path' && t.segregated !== 'yes' && t.foot !== 'no' && (t.highway !== 'cycleway' || ['yes', 'designated'].includes(t.foot)) ? { shared: true as const } : {}), ...(sameSide ? { together: true as const } : {}),
-    bikeLeft: sameSide ? sameSide === 'left' : oneway && ['track', 'lane', 'separate'].includes(t['cycleway:left']) && !['track', 'lane', 'separate'].includes(t['cycleway:right']) && t['oneway:bicycle'] !== 'no',
+    ...(way.kind === 'path' && t.segregated !== 'yes' && t.foot !== 'no' && (t.highway !== 'cycleway' || ['yes', 'designated'].includes(t.foot)) ? { shared: true as const } : {}),
+    bikeLeft: sameSide ? sameSide === 'left' : oneway && ['track', 'lane', 'separate'].includes(t['cycleway:left']) && !['track', 'lane', 'separate'].includes(t['cycleway:right']) && (t['oneway:bicycle'] !== 'no' || one === 'left'),
+    ...(sameSide ?? both ? { bikeBoth: sameSide ?? both } : {}), ...(records.sides && ['left', 'right'].some((s) => TOLD.includes(sideTag(s))) ? { told: true } : {}),
     parkL: parking(t, turned ? 'right' : 'left'), parkR: parking(t, turned ? 'left' : 'right'), bridge: t.bridge !== undefined && t.bridge !== 'no', ...(way.kind === 'street' && noCars(t) ? { noCars: true as const } : {}), ...(LOOSE.has(t.surface) ? { loose: true as const } : {}),
   }
   // Is the lane beside the bikeway a turn lane? Bus and bike lanes at that edge are skipped.
@@ -200,9 +205,13 @@ let copies = 0, copiesKept = 0
     const line = new Line(edges[i].pts), N = 9
     let near = 0
     const recorded = new Set<string>()
-    for (let k = 0; k < N; k++) { const q = line.place((line.length * (k + 0.5)) / N); if ([...g.near(q.p[0], q.p[1], q.p[0], q.p[1])].filter(({ line: l, name }) => { const h = l.nearest(q.p), hit = h.d < 14 && h.s > 0.5 && h.s < l.length - 0.5 && Math.abs(Math.cos(h.heading - q.heading)) > 0.92; if (hit) recorded.add(name); return hit }).length) near++ }
+    let both = false
+    for (let k = 0; k < N; k++) { const q = line.place((line.length * (k + 0.5)) / N); if ([...g.near(q.p[0], q.p[1], q.p[0], q.p[1])].filter(({ line: l, name, both: two }) => { const h = l.nearest(q.p), hit = h.d < 14 && h.s > 0.5 && h.s < l.length - 0.5 && Math.abs(Math.cos(h.heading - q.heading)) > 0.92; if (hit) { recorded.add(name); both ||= !!two } return hit }).length) near++ }
     // Only a true copy: the street beside it must be the one the record names, and carry riders the same way. A path against a one-way street is a bikeway of its own.
     const mid = line.place(line.length / 2), carries = (way: number) => [...streetGrid.near(mid.p[0], mid.p[1], mid.p[0], mid.p[1])].some(({ o, l }) => { if (!recorded.has(plain(o.name))) return false; const h = l.nearest(mid.p), cos = Math.cos(h.heading - mid.heading) * way; return h.d < 16 && Math.abs(cos) > 0.9 && (cos > 0 || !o.oneway) })
+    // A record with both directions on one line is one street's: half a divided street does not carry riders back.
+    const single = () => [...streetGrid.near(mid.p[0], mid.p[1], mid.p[0], mid.p[1])].some(({ o, l }) => { const h = l.nearest(mid.p); return recorded.has(plain(o.name)) && h.d < 16 && Math.abs(Math.cos(h.heading - mid.heading)) > 0.9 && (!o.oneway || o.bikeBack) })
+    if (both && !edges[i].oneway && !single()) continue
     if (near / N > 0.7 && carries(1) && (edges[i].oneway || carries(-1))) twice.add(edges[i])
   }
   // Half a path is worse than two: a path goes only if every piece of it is a copy.
@@ -221,7 +230,7 @@ let joined = 0
 {
   const at = nodes.map(() => new Set<PackEdge>())
   for (const edge of edges) { at[edge.a].add(edge); at[edge.b].add(edge) }
-  const turned = (o: PackEdge): PackEdge => ({ ...o, a: o.b, b: o.a, pts: o.pts.slice().reverse(), fwd: o.back, back: o.fwd, busF: o.busB, busB: o.busF, crossF: o.crossB, crossB: o.crossF, parkL: o.parkR, parkR: o.parkL })
+  const turned = (o: PackEdge): PackEdge => ({ ...o, a: o.b, b: o.a, pts: o.pts.slice().reverse(), fwd: o.back, back: o.fwd, busF: o.busB, busB: o.busF, crossF: o.crossB, crossB: o.crossF, parkL: o.parkR, parkR: o.parkL, ...(o.bikeBoth ? { bikeBoth: o.bikeBoth === 'left' ? 'right' : 'left' } : {}) })
   const size = (o: PackEdge) => new Line(o.pts).length
   const gone = new Set<PackEdge>()
   for (let again = true; again;) {
@@ -233,7 +242,7 @@ let joined = 0
       const [p0, q0] = [p, q]
       if (p.oneway) { if (p.b !== n) [p, q] = [q, p]; if (p.b !== n || q.a !== n) continue } else { if (p.b !== n) p = turned(p); if (q.a !== n) q = turned(q) }
       if (p.a === q.b) continue // would close a loop
-      const same = (['fwd', 'back', 'mid', 'busF', 'busB', 'bikeBack', 'bikeLeft', 'together', 'shared', 'parkL', 'parkR', 'cls', 'crossF', 'crossB'] as const).every((k) => p[k] === q[k]), lp = size(p), lq = size(q)
+      const same = (['fwd', 'back', 'mid', 'busF', 'busB', 'bikeBack', 'bikeLeft', 'bikeBoth', 'shared', 'parkL', 'parkR', 'cls', 'crossF', 'crossB'] as const).every((k) => p[k] === q[k]), lp = size(p), lq = size(q)
       if (!same && Math.min(lp, lq) > 22) continue
       const m: PackEdge = { ...(lp >= lq ? p : q), a: p.a, b: q.b, pts: [...p.pts, ...q.pts.slice(1)], lanesKnown: p.lanesKnown && q.lanesKnown, crossF: q.crossF, crossB: p.crossB }
       for (const o of [p0, q0]) { gone.add(o); at[o.a].delete(o); at[o.b].delete(o) }
@@ -332,8 +341,22 @@ const tracks = osm.filter((o) => o.type === 'way' && o.geometry && o.tags?.railw
 const streets: PackStreets = { nodes, edges, tracks, areas, walks, places: [] }
 
 // ---------- The city's records, fitted to the streets
+const unsided = new Set<PackEdge>()
 const data: PackCity = { bike: {}, speed: {}, signals: [], stops: [], crosswalks: [], bans: [], treeShapes: {}, species: [], dates: records.dates }
+if (records.sides) {
+  // Which side of a one-way street the bikeway is on: where the map does not say, that of the nearest piece of the same street that does.
+  const at = nodes.map(() => [] as number[]), told = (e: PackEdge) => (e as { told?: true }).told, guess = new Map<PackEdge, PackEdge>()
+  edges.forEach((e, i) => { at[e.a].push(i); at[e.b].push(i) })
+  for (const e of edges) if (e.kind === 'street' && e.oneway && e.name && !told(e)) {
+    const seen = new Set([e]), queue = [{ e, far: 0 }]; 
+    while (queue.length) { queue.sort((p, q) => p.far - q.far); const { e: x, far } = queue.shift()!; if (far > 400) break; if (told(x)) { guess.set(e, x); break } for (const i of [...at[x.a], ...at[x.b]]) { const o = edges[i]; if (!seen.has(o) && o.oneway && o.kind === 'street' && o.name === e.name) { seen.add(o); queue.push({ e: o, far: far + new Line(o.pts).length }) } } }
+    unsided.add(e)
+  }
+  for (const [e, x] of guess) { e.bikeLeft = x.bikeLeft; if (x.bikeBoth && e.bikeBack) e.bikeBoth = x.bikeBoth }
+  for (const e of edges) delete (e as { told?: true }).told
+}
 records.fit(streets, data)
+if (records.sides) data.sideUnsure = edges.flatMap((e, i) => { const b = data.bike[i]?.f; return unsided.has(e) && b && b.type !== 'shared' ? [i] : [] })
 // Where a mapped bike path runs through the strip where parked cars are assumed, none are drawn. INFERRED from where the two lie.
 {
   const near = new Grid<Line>(30); let count = 0

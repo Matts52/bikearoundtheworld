@@ -55,3 +55,7 @@ In the order a player would notice:
 - With sound on, what did you notice first, and what did you miss?
 - Should the city be quiet enough to hear the bike, or loud like the real street?
 - Music: none, as now, or something quiet on the title screen?
+
+## Resources, added 2026-12-27
+
+If Matt's ears say that sounds made in the game are not enough: recordings, their makers and licences are listed in [research 13](../research/13-realism-resource-library.md#sound). The game that [FRQ-34](frq-34-photoreal-city.md) points to ships 3.7 MB of them. Any recording needs a row in [the ledger](../chores/chore-23-asset-ledger-and-credits.md) first.

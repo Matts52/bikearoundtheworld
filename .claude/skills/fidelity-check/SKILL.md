@@ -13,6 +13,8 @@ description: Compare the game world with the real city at sampled places and rep
    - Valencia St, 15th to 19th: rebuilt in May 2025. Old data shows a centre lane.
 
    In Saskatoon: both ends of University, Broadway and Traffic Bridge; Five Corners; 19th Street under the freeway; the roundabout at 3rd Avenue and Spadina; 14th Street, a bike street; the towers downtown, which the 2021 survey leaves out.
+
+   In New York: both ends of the Manhattan, Brooklyn and Williamsburg Bridge paths; Chrystie at Canal; Delancey at Allen; Jay at Sands; 1st and 2nd Avenues; Kent Avenue; Park Row, closed to cars; Broadway over the BQE; East Houston at the FDR.
 2. **Evidence** at each: an official record not used for that property, or dated, openly viewable photos. Write the date.
 3. **Compare**, in this order:
 

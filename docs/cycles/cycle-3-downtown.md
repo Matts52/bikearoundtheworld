@@ -2,18 +2,18 @@
 
 Goal: ride from the old map into downtown San Francisco and along the whole Embarcadero, among buildings as tall as they are. Asked for by Matt on 2026-12-27.
 
-Requests: [FRQ-30](../frq/frq-30-downtown-and-the-embarcadero.md), [FRQ-31](../frq/frq-31-towers.md), [FRQ-32](../frq/frq-32-the-bay-shore.md). Bugs: [BUG-6](../bugs/bug-6-tunnel-streets-on-the-surface.md), [BUG-20](../bugs/bug-20-the-bay-has-no-surface.md), [BUG-21](../bugs/bug-21-private-cars-on-market.md), [BUG-22](../bugs/bug-22-tower-heights-are-the-median.md), [BUG-23](../bugs/bug-23-bridges-and-freeways-lie-on-the-ground.md). Chores: [CHORE-20](../chores/chore-20-areas-of-several-boxes.md), [CHORE-21](../chores/chore-21-a-source-for-tall-buildings.md).
+Requests: [FRQ-50](../frq/frq-50-downtown-and-the-embarcadero.md), [FRQ-51](../frq/frq-51-towers.md), [FRQ-52](../frq/frq-52-the-bay-shore.md). Bugs: [BUG-6](../bugs/bug-6-tunnel-streets-on-the-surface.md), [BUG-28](../bugs/bug-28-the-bay-has-no-surface.md), [BUG-29](../bugs/bug-29-private-cars-on-market.md), [BUG-30](../bugs/bug-30-tower-heights-are-the-median.md), [BUG-31](../bugs/bug-31-bridges-and-freeways-lie-on-the-ground.md). Chores: [CHORE-27](../chores/chore-27-areas-of-several-boxes.md), [CHORE-28](../chores/chore-28-a-source-for-tall-buildings.md).
 
 ## Items
 
 | ID | P | Item | Accepted when |
 |---|---|---|---|
-| T-1 | 0 | The map grows to an L: Van Ness to the bay, Mission Bay to Fisherman's Wharf (CHORE-20) | One rideable map; a route from Ocean Beach to the Ferry Building; nothing rideable outside the boxes, by test |
-| T-2 | 0 | Building outlines of today and surveyed heights and shapes (CHORE-21, BUG-22) | Ten tallest within 5% or 5 m of OpenStreetMap's figure, or explained; by test |
-| T-3 | 0 | A level bay with a shore, and piers (BUG-20) | No height below the sea; a rider pushed at the water from ten places stays out, by test |
-| T-4 | 0 | Market Street without private cars (BUG-21) | No private car starts, turns or parks there, by test |
+| T-1 | 0 | The map grows to an L: Van Ness to the bay, Mission Bay to Fisherman's Wharf (CHORE-27) | One rideable map; a route from Ocean Beach to the Ferry Building; nothing rideable outside the boxes, by test |
+| T-2 | 0 | Building outlines of today and surveyed heights and shapes (CHORE-28, BUG-30) | Ten tallest within 5% or 5 m of OpenStreetMap's figure, or explained; by test |
+| T-3 | 0 | A level bay with a shore, and piers (BUG-28) | No height below the sea; a rider pushed at the water from ten places stays out, by test |
+| T-4 | 0 | Market Street without private cars (BUG-29) | No private car starts, turns or parks there, by test |
 | T-5 | 0 | Tunnels off the surface (BUG-6) | Named in the build report; no street drawn over the hill |
-| T-6 | 1 | Bridges and freeways at their height (BUG-23) | Decks from the survey; no step over 0.4 m where a bike rides on; no way on to a freeway |
+| T-6 | 1 | Bridges and freeways at their height (BUG-31) | Decks from the survey; no step over 0.4 m where a bike rides on; no way on to a freeway |
 | T-7 | 1 | Fronts for large buildings, and a skyline seen from across the city | Pictures from Market, the Embarcadero, Dolores Park and Twin Peaks |
 | T-8 | 1 | The Embarcadero as a suggested ride, landmarks and places downtown | The test pilot rides it end to end; the menu run passes |
 
@@ -57,4 +57,4 @@ Built: T-1 to T-8. Findings and fixes: [the critique](../critiques/cycle-3-downt
 
 Speed, old and new builds in turns on a busy machine, before the critics' fixes: Valencia median 9.2 to 8.9 ms, Scott 7.6 to 8.2 (allowance 0.5). First pedal 5.0 to 6.0 s (allowance 0.5 s more), first download 6.5 to 9.5 MB (allowance 9.2). The ground file has since shrunk from 6.6 to 5.7 MB. The start, Market and the Wiggle have to be measured again.
 
-Left: the two failing tests; the playtest; `qa-engineer`, `performance-engineer` and `release-critic`; the speed measurements, `perf:tiles` and `traffic:report`; the fidelity matrix, backlog and statuses; merging main, which already uses FRQ-30 and 31, BUG-20 to 23 and CHORE-20 and 21, so ours need new numbers; the PR.
+Left: the two failing tests; the playtest; `qa-engineer`, `performance-engineer` and `release-critic`; the speed measurements, `perf:tiles` and `traffic:report`; the fidelity matrix, backlog and statuses; merging main, which already uses FRQ-50 and 31, BUG-28 to 23 and CHORE-27 and 21, so ours need new numbers; the PR.
