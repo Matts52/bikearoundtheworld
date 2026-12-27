@@ -37,6 +37,7 @@ h1, h2, h3, p { margin: 0 } h2 { font-size: 1.3rem; line-height: 1.2 } h3 { font
 .turn svg { width: 2.6rem; height: 2.6rem; flex: none } .turn .far { font-size: 1.5rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums }
 .signal { top: 6.6rem; left: 50%; transform: translateX(-50%); padding: .35rem 1rem; font-weight: 700; display: flex; gap: .55rem; align-items: center }
 .signal i { width: 1rem; height: 1rem; border-radius: 50%; border: 2px solid #111 } .signal.red i { background: #e33124; border-radius: 0 } .signal.yellow i { background: #f2b51c; transform: rotate(45deg); border-radius: 0 } .signal.green i { background: #1faa66 }
+.missing { margin-top: .5rem; width: fit-content; padding: .4rem .8rem; font-size: .9rem; max-width: 22rem }
 .dials { left: 1.2rem; bottom: 1.2rem; padding: .8rem 1.1rem; display: grid; grid-template-columns: auto auto; gap: .1rem 1.4rem; align-items: end; min-width: 15rem }
 .dials .big { font-size: 2.9rem; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.03em } .dials .big small { font-size: 1rem; font-weight: 600; letter-spacing: 0; margin-left: .25rem }
 .dials .grade { display: flex; align-items: center; gap: .4rem; font-size: 1.4rem; font-weight: 700; font-variant-numeric: tabular-nums } .dials .grade svg { width: 2.4rem; height: 1.6rem }
@@ -53,6 +54,7 @@ kbd { font: inherit; font-size: .82rem; font-weight: 700; border: 1.5px solid #a
 /* Menus */
 .panel { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(33rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); overflow: auto; padding: 1.6rem; display: grid; gap: 1rem }
 .shade { inset: 0; background: rgba(20, 32, 43, .38); pointer-events: auto }
+.set .wide { grid-column: 1 / -1; margin: 0 }
 .set { display: grid; grid-template-columns: 1fr auto; gap: .7rem 1rem; align-items: center } .set select, .set input[type=range] { width: 11rem; padding: .35rem } .set select { border: 1.5px solid var(--line); border-radius: .4rem; background: #fff } .set input[type=checkbox] { width: 1.3rem; height: 1.3rem; justify-self: end }
 table { border-collapse: collapse; width: 100%; font-size: .92rem } td, th { text-align: left; padding: .4rem .5rem .4rem 0; border-top: 1px solid var(--line); vertical-align: top; font-weight: 500 } th { font-weight: 700 }
 .how { font-size: .78rem; font-weight: 700; white-space: nowrap } .how.unknown, .how.assumed { color: #8a4c00 } .how.recorded, .how.mapped { color: var(--good) }

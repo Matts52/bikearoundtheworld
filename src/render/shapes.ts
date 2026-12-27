@@ -61,6 +61,16 @@ export const shoe = () => box(0.24, 0.07, 0.09, 0.05, 0, 0, '#ecebe6')
 export const cyclist = (shirt: string, frame: string) => merge([tyre(-0.5), tyre(0.55), bikeFrame(frame), torso(shirt, null),
   rod([-0.2, 1.05, -0.09], [0.12, 0.72, -0.1], 0.06, '#3b4250'), rod([0.12, 0.72, -0.1], [-0.06, 0.18, -0.1], 0.045, '#3b4250'), rod([-0.2, 1.05, 0.09], [0.14, 0.85, 0.1], 0.06, '#3b4250'), rod([0.14, 0.85, 0.1], [-0.08, 0.45, 0.1], 0.045, '#3b4250')])
 
+/** Someone on foot, 1.75 m tall, in parts that take their own colours. Legs and arms hang from their joint, to swing. */
+export const HIP = 0.88, SHOULDER = 1.42
+export const walker = () => ({
+  top: merge([rod([0, 0.86, 0], [0.01, 1.4, 0], 0.15, BODY, 8), ball(0.17, 0, 1.4, 0, BODY, 0.85, 0.6, 1.25), ball(0.155, 0, 0.9, 0, BODY, 0.95, 0.8, 1.1)]),
+  head: merge([rod([0, 1.44, 0], [0.01, 1.56, 0], 0.05, BODY), ball(0.105, 0.02, 1.64, 0, BODY, 1, 1.18, 0.9)]),
+  hair: ball(0.112, -0.015, 1.68, 0, BODY, 1.02, 0.98, 0.98),
+  leg: merge([rod([0, 0, 0], [0, -0.82, 0], 0.07, BODY, 7), box(0.25, 0.08, 0.1, 0.05, -0.84, 0, '#3a3a3c')]),
+  arm: rod([0, 0, 0], [0.03, -0.56, 0], 0.045, BODY),
+})
+
 export const treeShapes = (): THREE.BufferGeometry[] => [
   merge([rod([0, 0, 0], [0, 2.6, 0], 0.13, '#6b5846'), ball(1.75, 0, 4, 0, '#6d8f4b', 1.1, 0.95, 1.1), ball(1.2, 0.9, 3.5, 0.5, '#5f8042'), ball(1.15, -0.8, 4.5, -0.6, '#7b9c56')]),
   merge([rod([0, 0, 0], [0, 2.4, 0], 0.13, '#6b5846'), ball(1.3, 0, 3.7, 0, '#5a7a45', 1, 1.25, 1), ball(1.05, 0.1, 5.2, 0.1, '#668850', 1, 1.3, 1)]),

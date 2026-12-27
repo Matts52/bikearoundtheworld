@@ -2,7 +2,7 @@
 import type { Input } from '../sim/bike.ts'
 import { ACTIONS, type Action, type Settings } from './save.ts'
 
-const PAD: Partial<Record<Action, number>> = { push: 0, rewind: 1, camera: 2, info: 3, look: 4, map: 8, pause: 9, like: 12, dislike: 13 }
+const PAD: Partial<Record<Action, number>> = { push: 0, rewind: 1, camera: 2, info: 3, look: 4, map: 8, pause: 9, like: 12, dislike: 13, cars: 14, bikes: 15, people: 5 }
 export class Controls {
   private held = new Set<string>()
   private padWas: boolean[] = []

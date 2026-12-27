@@ -9,7 +9,7 @@ import type { Solid } from '../world/solid.ts'
 import { buildings } from './buildings.ts'
 import { Land } from './land.ts'
 import { Rider } from './rider.ts'
-import { Movers, Signals, stillThings } from './things.ts'
+import { Movers, Signals, stillThings, Walkers } from './things.ts'
 
 export interface Look { camera: 'behind' | 'near' | 'eyes'; back: boolean; fov: number; calm: boolean; shadows: boolean; sharpness: number }
 export interface Marker { p: Vec; kind: 'liked' | 'disliked' | 'end' }
@@ -24,6 +24,7 @@ export class View {
   private land!: Land
   private rider = new Rider()
   private movers!: Movers
+  private walkers!: Walkers
   private signals!: Signals
   private cull!: (p: Vec) => void
   private sky: THREE.Mesh
@@ -54,7 +55,7 @@ export class View {
     await tell(0.45, 'Laying out the streets'); this.land = new Land(this.city, a); this.scene.add(this.land.group)
     await tell(0.55, 'Raising 8,000 buildings'); this.scene.add(buildings(this.city, a))
     await tell(0.75, 'Planting trees'); const still = stillThings(this.city, solid, a); this.scene.add(still.group); this.cull = still.cull
-    await tell(0.88, 'Timing the lights'); this.signals = new Signals(this.city); this.movers = new Movers(this.city); this.scene.add(this.signals.group, this.movers.group)
+    await tell(0.88, 'Timing the lights'); this.signals = new Signals(this.city); this.movers = new Movers(this.city); this.walkers = new Walkers(this.city); this.scene.add(this.signals.group, this.movers.group, this.walkers.group)
   }
   get backend() { return (this.renderer.backend as unknown as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL 2' }
   /** Draw calls and triangles of the last frame. */
@@ -101,7 +102,7 @@ export class View {
   draw(b: Bike, traffic: Traffic, alpha: number, look: Look, dt: number, turn: Vec | null, clock: number) {
     const g = this.city.ground, eyes = look.camera === 'eyes', calm = look.calm
     this.rider.update(b, g, dt, calm, eyes)
-    this.movers.update(traffic, alpha); this.signals.update(traffic.time); this.cull(b.p)
+    this.movers.update(traffic, alpha); this.walkers.update(traffic.people.list, alpha); this.signals.update(traffic.time); this.cull(b.p)
     // Chase camera: heading follows gently, height is smoothed so kerbs and bumps do not shake it.
     const ground = g.height(b.p[0], b.p[1]), rate = this.fresh ? 1 : 1 - Math.exp(-dt * (calm ? 2.6 : 3.6)), lift = this.fresh ? 1 : 1 - Math.exp(-dt * 7)
     this.aim = this.fresh ? b.heading : this.aim + angleDiff(b.heading, this.aim) * rate; this.height += (ground - this.height) * lift

@@ -23,6 +23,6 @@ What the real street has and what the game shows. The counterpart of Quillody's 
 | Shops and landmarks | Finding your way | OpenStreetMap | partial: names on the map only |
 | Cars | Stress | Volumes assumed | partial: volumes assumed |
 | Buses and streetcars | Stress, hazards | To be found (Muni schedules) | partial: buses as large cars, no routes or stops; no streetcars |
-| Cyclists and people | Life, hazards | Volumes assumed | partial: cyclists; nobody on foot |
+| Cyclists and people | Life, hazards | Volumes assumed | partial: cyclists, and people on sidewalks and crosswalks. How many is assumed; sidewalks are where the street data says or assumes them |
 | Road surface | Comfort, tracks | To be found | none |
 | Wind, fog, dusk | Feel, visibility | To be found | none |

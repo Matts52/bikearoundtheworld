@@ -1,6 +1,6 @@
 import './style.css'
 import { Game } from '../app/game.ts'
-import { ACTIONS, type Action, DEFAULTS, type Settings, Store } from '../app/save.ts'
+import { ACTIONS, type Action, type Amount, AMOUNTS, DEFAULTS, LIFE, type Life, type Settings, Store } from '../app/save.ts'
 import { projection, type Vec } from '../geo/coords.ts'
 import type { Route } from '../route/router.ts'
 import type { Level } from '../route/stress.ts'
@@ -57,11 +57,11 @@ async function start() {
       h('div.row', {}, button('Settings', () => settings()), button('Controls', () => controls())),
       last ? h('p.small', {}, `Last ride: ${last.name}, ${metres(last.metres, game.settings.units)}.`) : null,
       store.problem || store.notice ? h('p.small', { role: 'alert' }, [store.problem, store.notice].filter(Boolean).join(' ')) : null,
-      h('p.small', {}, 'Streets, hills and bikeways come from public records; some are old or incomplete. Traffic, light timings and house fronts are invented, and drivers here are more careful than real ones.')))
+      h('p.small', {}, 'Streets, hills and bikeways come from public records; some are old or incomplete. Traffic, people, light timings and house fronts are invented, and drivers here are more careful than real ones.')))
     menu = 'none'
     ;(layer.querySelector('button.main') as HTMLElement).focus({ preventScroll: true })
   }
-  function pause() { panel(h('h2', {}, 'Paused'), h('div.row', {}, button('Keep riding', resume, true), button('Map', () => openMap()), button('Settings', () => settings()), button('Controls', () => controls()), button('End ride', () => void title())), rideFacts()) }
+  function pause() { panel(h('h2', {}, 'Paused'), h('div.row', {}, button('Keep riding', resume, true), button('Map', () => openMap()), button('Settings', () => settings()), button('Controls', () => controls()), button('End ride', () => void title())), h('div.set', {}, ...life()), rideFacts()) }
   function rideFacts() {
     const r = game.ride, u = game.settings.units
     if (!r) return null
@@ -77,6 +77,7 @@ async function start() {
         ...([['Distance', (q: Route) => metres(q.length, game.settings.units)], ['Climb', (q: Route) => rise(q.climb, game.settings.units)], ['Steepest', (q: Route) => `${Math.round(q.steepest * 100)}%`], [game.settings.bike === 'electric' ? 'Time by e-bike' : 'Riding time', (q: Route) => minutes(q.seconds)], ['On busy streets', (q: Route) => metres(q.byLevel[3] + q.byLevel[4], game.settings.units)]] as [string, (q: Route) => string][]).map(([k, f]) => h('tr', {}, h('th', {}, k), h('td', {}, f(r)), h('td', {}, f(other))))) : null,
       ride.notes.length ? h('div', {}, h('h3', {}, 'What the street taught'), h('ul', { style: 'margin:.3rem 0 0;padding-left:1.1rem' }, ...ride.notes.slice(0, 4).map((n) => h('li.small', {}, n)))) : null,
       h('p.small', {}, `${pins.length ? `You pinned ${pins.length} place${pins.length > 1 ? 's' : ''}. ` : ''}You have now ridden ${metres(x.done * 1000, game.settings.units)} of streets.${store.problem ? ` ${store.problem}` : ''}`),
+      game.missing() ? h('p.small', {}, `Switched off when you arrived: ${game.missing()}. The real streets have them.`) : null,
       h('p.small', {}, 'Before you ride this for real: drivers here give way more than real ones do, light timings are made up, and streets change. What you see outside wins.'),
       h('div.row', {}, button('Change this route', () => openMap(r ? [...r.stops] : undefined), true), button('Ride it again', () => r && void go(r, ride.name)), r && other ? button(`Try the ${r.mode === 'calm' ? 'shortest' : 'lower-stress'} way${other.worst ? ` (hardest part: ${levelName(other.worst).toLowerCase()})` : ''}`, () => void go(other, `${ride.name.replace(/, (shortest|lower-stress) way$/, '')}, ${r.mode === 'calm' ? 'shortest' : 'lower-stress'} way`)) : null, button('Done', () => void title())))
   }
@@ -88,13 +89,19 @@ async function start() {
     panel(h('h2.about-street', {}, game.hud.street), s ? h('div.row', { style: 'flex-wrap:nowrap' }, badge(s), h('div', {}, h('b', {}, levelName(s)), h('div.small', {}, s.reason))) : null, factTable(game, game.on.edge, game.dir),
       h('p.small', {}, 'Stress follows Peter Furth\'s published criteria (Level of Traffic Stress, 2012). It does not count hills, tracks or how a junction is built. Streets change: what you see outside wins.'), h('div.row', {}, button('Keep riding', resume, true)))
   }
+  /** One list each for motor traffic, cyclists and people on foot. They work at once, also during a ride. */
+  function life() {
+    const s = game.settings
+    return [...(Object.keys(LIFE) as Life[]).flatMap((k) => { const el = h('select', { id: k, onchange: () => { s[k] = AMOUNTS[el.selectedIndex]; store.write() } }, ...AMOUNTS.map((a: Amount) => h('option', { selected: a === s[k] }, a[0].toUpperCase() + a.slice(1)))); return [h('label', { for: k }, LIFE[k]), el] }),
+      h('p.small.wide', {}, 'How many there are is assumed, not counted. Stress levels describe the real street and do not change with this.')]
+  }
   function settings() {
     const s = game.settings, back = () => { store.write(); screens() }
     const pick = <K extends keyof Settings>(k: K, label: string, options: [Settings[K], string][]) => { const el = h('select', { id: k, onchange: () => { s[k] = options[el.selectedIndex][0]; changed(k) } }, ...options.map(([v, t]) => h('option', { selected: v === s[k] }, t))); return [h('label', { for: k }, label), el] }
     const tick = (k: 'calm' | 'assist' | 'shadows' | 'bigText', label: string) => [h('label', { for: k }, label), h('input', { id: k, type: 'checkbox', checked: s[k], onchange: (e: Event) => { s[k] = (e.target as HTMLInputElement).checked; changed(k) } })]
     const slide = (k: 'fov' | 'volume', label: string, min: number, max: number, step: number) => [h('label', { for: k }, label), h('input', { id: k, type: 'range', min, max, step, value: s[k], oninput: (e: Event) => { s[k] = Number((e.target as HTMLInputElement).value); changed(k) } })]
     const changed = (k: string) => { store.write(); looks(); if (k === 'sharpness') fit() }
-    panel(h('h2', {}, 'Settings'), h('div.set', {}, ...pick('traffic', 'Traffic, from the next ride', [['none', 'None'], ['light', 'Light'], ['normal', 'Normal'], ['heavy', 'Heavy']]), ...pick('bike', 'Your bike', [['electric', 'Electric'], ['ordinary', 'Ordinary']]), ...pick('effort', 'How strong are you?', [['easy', 'Relaxed'], ['steady', 'Steady'], ['strong', 'Strong']]), ...pick('units', 'Units', [['mph', 'Miles'], ['km/h', 'Kilometres']]), ...pick('camera', 'Camera', [['behind', 'Behind'], ['near', 'Close behind'], ['eyes', 'Rider\'s eyes']]),
+    panel(h('h2', {}, 'Settings'), h('div.set', {}, ...life(), ...pick('bike', 'Your bike', [['electric', 'Electric'], ['ordinary', 'Ordinary']]), ...pick('effort', 'How strong are you?', [['easy', 'Relaxed'], ['steady', 'Steady'], ['strong', 'Strong']]), ...pick('units', 'Units', [['mph', 'Miles'], ['km/h', 'Kilometres']]), ...pick('camera', 'Camera', [['behind', 'Behind'], ['near', 'Close behind'], ['eyes', 'Rider\'s eyes']]),
       ...tick('calm', 'Reduced motion'), ...tick('assist', 'Steering help'), ...tick('bigText', 'Larger text'), ...slide('fov', 'Field of view', 50, 85, 1), ...slide('volume', 'Sound', 0, 1, 0.05), ...tick('shadows', 'Shadows'), ...pick('sharpness', 'Picture', [[1, 'Sharp'], [0.75, 'Balanced'], [0.5, 'Fast']])),
       h('div.row', {}, button('Done', back, true), button('Reset', () => { Object.assign(s, { ...DEFAULTS, keys: {} }); store.write(); looks(); fit(); settings() })))
   }
