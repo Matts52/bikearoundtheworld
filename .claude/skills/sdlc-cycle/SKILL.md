@@ -9,7 +9,7 @@ Copy `docs/cycles/TEMPLATE.md` to `docs/cycles/cycle-N.md` and keep it current.
 
 1. **Scope** (`game-director` agent): take the top gaps from `docs/backlog.md`, the last critique and `docs/prd/fidelity-matrix.md`. Write 3-8 items with testable acceptance criteria. Name the slice: which streets, which part of the loop.
 2. **Design**, only where an item needs it, in parallel:
-   - `game-designer` agent: anything the player touches, sees or reads.
+   - `game-designer` agent: anything the player touches, sees or reads. If the item says what should be better but not how, run the `creative-design` skill first; its three rough tries count as the spike.
    - `architect` agent: pack format, modules, dependencies.
    - `performance-engineer` agent: anything that adds to the scene, the city pack, start-up or the frame loop. It sets an allowance, which goes into the item's acceptance criteria.
    - `cycling-safety-expert` agent: scoring, hazards, wording.

@@ -11,7 +11,7 @@ Ordered. The `game-director` agent moves items into a cycle.
 7. Buses with routes and stops
 8. Junction by junction review of the ten hard places against dated photos, and how bikeways really end there
 9. Gamepad and sound checked by someone with a pad and ears, menus too: FRQ-6 waits for it, and for Matt's verdict
-10. Exploration rewards beyond the filled-in map (EXPL-1)
+10. Exploration rewards beyond the filled-in map (EXPL-1). Three ideas to try, not yet chosen by anyone but their author: [design record](design/exploration-rewards.md)
 11. Part-time rules: turn bans, transit lanes and parking lanes by hour
 12. Ground where the survey sees walls (Palm Lane), and 2 m steps over 30% on 17th Street
 13. Oak Street's protected lane, planned for 2026-27: watch for new records
