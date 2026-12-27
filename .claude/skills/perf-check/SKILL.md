@@ -20,6 +20,15 @@ Run `npm run build` first. Results go to `artifacts/perf/`.
 
 `npm run perf:tiles` covers loading and memory: it crosses the map at 45 m/s so tiles arrive faster than in play, then pans the whole map. `--for 30`, `--webgl` and `--window` change one thing. `framesHeldForTiles` should be 0.
 
+**What these commands cannot see** (`docs/research/09-performance-investigation.md`, finding 9; `docs/chores/README.md` has the fixes):
+
+- **The graphics card.** With the limit off, the time between frames stayed within 0.4 ms of `script` when the picture had four times the dots. Read `median` as script time; say "graphics card not measured".
+- **A sharp screen.** Every command draws one dot per pixel; a MacBook's screen has two.
+- **Memory behind number arrays and on the card.** `perf:tiles` reads script memory only, and a leak of 830 MB in six minutes passed it. Until there is a command, use `node scripts/probes/memory.ts`.
+- **What a single slow frame was made of.** `node scripts/probes/frames.ts` splits frames into parts.
+
+`scripts/probes/README.md` lists ten throwaway probes for the rest: the title screen and the press, a second visit, what makes garbage, draw calls by kind, a step of the simulation, pack sizes.
+
 1. Production build, window at the budget's resolution, plugged in, nothing else heavy running. Record machine, browser, backend (WebGPU or WebGL 2) and pack version.
 2. Use one fixed, recorded ride through the densest streets at normal traffic, plus a fast camera sweep that forces loading. About a minute each.
 3. Record median, 95th and 99th percentile frame time, longest frame, draw calls, triangles, GPU and script memory, MB downloaded, time to first pedal and the longest block while loading. Write "not measured" for the rest.

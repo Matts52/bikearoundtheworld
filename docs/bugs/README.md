@@ -20,10 +20,19 @@ Something the game does wrong today. A bug says what happens, what should happen
 | [BUG-14](bug-14-panels-over-the-ride.md) | The ride's cards show behind and beside open panels | Playtest | Low | open |
 | [BUG-15](bug-15-small-truths.md) | Small things that say or show the wrong thing | Playtest; two parts seen once | Low each | open |
 | [BUG-16](bug-16-touch-screens.md) | On a touch screen the ride starts and cannot be ridden | Reading the code; not seen on a device | Low for now | open |
+| [BUG-17](bug-17-memory-grows-as-you-ride.md) | Memory grows as you ride: about 50 MB a kilometre | Measurement | High | open; cause found, a fix tried from outside the game |
+| [BUG-18](bug-18-ground-painting-stalls-frames.md) | Painting the ground stalls frames | Measurement | Medium | open |
+| [BUG-19](bug-19-garbage-while-riding.md) | Riding makes 102 MB of garbage a second | Measurement | Medium | open |
+| [BUG-20](bug-20-people-on-foot-cost.md) | People on foot cost a twentieth of every frame | Measurement | Low | open |
+| [BUG-21](bug-21-graphics-memory.md) | The graphics card holds 650 to 880 MB | Measurement | Medium | open |
+| [BUG-22](bug-22-tile-slices-overrun.md) | Tile work overruns its slice | Measurement | Low | open |
+| [BUG-23](bug-23-uneven-simulation-steps.md) | Simulation steps are uneven, and the worst sits at the budget | Measurement | Low; evidence mixed | open |
 
 **Latent** means the fault is in the code and cannot be met in San Francisco or Saskatoon as they are built today. Each of these would show in Baku. BUG-2 to BUG-7 belong to [the Baku lifecycle](../cycles/baku-lifecycle.md), stage A.
 
 BUG-8 to BUG-16 come from the [design and feel critique](../critiques/cycle-3-design-and-feel.md) of 2026-12-27, commit `de14df6`. They can be met in San Francisco today. A program played, not a person.
+
+BUG-17 to BUG-23 were found by measuring the game as built, commit `de14df6` ([research 9](../research/09-performance-investigation.md)). They happen today in San Francisco. They belong to [FRQ-24](../frq/frq-24-world-class-speed.md), world-class speed, which has the order to take them in.
 
 ## Life of a bug
 
