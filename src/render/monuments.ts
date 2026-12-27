@@ -1,6 +1,6 @@
 // Sights that can be seen from far away, so they stand from the start and not tile by tile. Where they stand, their outlines and heights are the pack's (streets.landmarks).
 // The shapes above the outline are our own simplified models, made after looking at dated photos on Wikimedia Commons: Flame Towers 2016, 2019 and 2025, Maiden Tower 2014, 2016 and 2025. No photo is stored or copied.
-// INVENTED: how fast each Flame Tower narrows (read off photos by eye), its panels and their shades, and the Maiden Tower's low side walls, which the map does not have.
+// INVENTED: how fast each Flame Tower narrows (read off photos by eye), its panels and their shades, and the Maiden Tower's low side wall and turret, which the map does not have.
 import * as THREE from 'three/webgpu'
 import type { Vec } from '../geo/coords.ts'
 import { dist } from '../geo/polyline.ts'
@@ -8,28 +8,9 @@ import { hash, rng } from '../geo/random.ts'
 import type { City } from '../world/city.ts'
 import { outline, roofOf } from '../world/fronts.ts'
 import type { Landmark } from '../world/pack.ts'
-import { finish, STUFF, type Stuff } from './finish.ts'
+import { Shell, type P3 } from './shell.ts'
+import { walls } from './walls.ts'
 
-type P3 = [number, number, number]
-/** Flat pieces with a colour and a finish each. Places are east, north and up. */
-class Shell {
-  private pos: number[] = []; private nor: number[] = []; private col: number[] = []; private how: number[] = []
-  private tri(a: P3, b: P3, c: P3, colour: THREE.Color, stuff: Stuff) {
-    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, L = Math.sqrt(nx * nx + ny * ny + nz * nz), [rough, metal] = STUFF[stuff]
-    if (L < 1e-6) return
-    for (let i = 0; i < 3; i++) { const p = i === 0 ? a : i === 1 ? b : c; this.pos.push(p[0], p[2], -p[1]); this.nor.push(nx / L, nz / L, -ny / L); this.col.push(colour.r, colour.g, colour.b); this.how.push(rough, metal) }
-  }
-  /** Corners anticlockwise as seen from outside. */
-  quad(a: P3, b: P3, c: P3, d: P3, colour: THREE.Color, stuff: Stuff = 'cloth') { this.tri(a, b, c, colour, stuff); this.tri(a, c, d, colour, stuff) }
-  /** A flat top. */
-  lid(ring: Vec[], z: number, colour: THREE.Color, stuff: Stuff = 'cloth') { for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(ring.map((p) => new THREE.Vector2(...p)), [])) this.tri([...ring[a], z], [...ring[b], z], [...ring[c], z], colour, stuff) }
-  mesh(name: string): THREE.Mesh {
-    const g = new THREE.BufferGeometry(), set = (k: string, list: number[], n: number) => g.setAttribute(k, new THREE.Float32BufferAttribute(list, n))
-    set('position', this.pos, 3); set('normal', this.nor, 3); set('color', this.col, 3); set('finish', this.how, 2); g.computeBoundingSphere()
-    const m = new THREE.Mesh(g, finish('parked')); m.name = name; m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false
-    return m
-  }
-}
 /** A closed outline with a point every `gap` metres. Sharp corners stay; the runs between them are made round. `sharp` marks the corners, which turn by more than `corner`. */
 function rounded(ring: Vec[], gap: number, corner = 0.7): { ring: Vec[]; sharp: boolean[] } {
   let out: Vec[] = []; const sharp: boolean[] = [], n = ring.length
@@ -89,6 +70,8 @@ function maiden(l: Landmark, city: City): THREE.Mesh {
   }
   post([far[0] - Math.cos(m) * 2.6, far[1] - Math.sin(m) * 2.6], m, 6, 2.1, low + tall * 0.58, 0.9)
   post([far[0] + Math.cos(NNE) * 5 - Math.cos(m) * 4.2, far[1] + Math.sin(NNE) * 5 - Math.sin(m) * 4.2], NNE, 13, 2.5, low + tall * 0.42, 0.86)
+  // A half-round turret against the north side, in photos of 2014 to 2025. Not on the map either.
+  const north = (66 * Math.PI) / 180, flank = Math.max(...ring.filter((p) => Math.abs(Math.atan2(p[1] - hub[1], p[0] - hub[0]) - north) < 0.12).map((p) => dist(p, hub))); post([hub[0] + Math.cos(north) * (flank + 0.6), hub[1] + Math.sin(north) * (flank + 0.6)], north, 6, 2.3, low + tall * 0.36, 0.95)
   return s.mesh(l.name)
 }
 /** Which way the low wall leaves the Maiden Tower: the line of the quarter's edge on the map. */
@@ -105,5 +88,6 @@ export function monuments(city: City): { meshes: THREE.Mesh[]; skip: Set<number>
     if (!mesh) continue
     meshes.push(mesh); if (l.building !== undefined) skip.add(l.building)
   }
+  meshes.push(...walls(city))
   return { meshes, skip }
 }

@@ -5,7 +5,7 @@ import { apart } from '../world/ground.ts'
 import type { Approach, Junction, LaneGraph } from '../world/graph.ts'
 import { type Bike, type Input, turnRate } from './bike.ts'
 import { light } from './signals.ts'
-import type { Traffic } from './traffic.ts'
+import { circlesOf, type Traffic } from './traffic.ts'
 
 /** It rides gentler bends than a player may: sharper steering makes it cut corners. */
 const GENTLE = { radius: 2.2, grip: 3.1 }
@@ -27,12 +27,14 @@ export class Pilot {
     this.graph = graph
     this.line = new Line(pts)
     const seen = new Map<Approach, number>()
+    // Where the map cannot tell "no sign" from "not mapped", an end without one is no promise that anybody waits. Those in a roundabout go first by law.
+    const silent = graph.rules.facts?.signs.silence === 'unknown', free = (ap: Approach) => ap.control === 'none' && (!silent || circlesOf(graph).has(ap.edge))
     for (let s = 0; s < this.line.length; s += 1.5) {
       const q = this.line.place(s), on = graph.locate(q.p, q.heading, (e) => !e.inner && level(e.id, q.p, s))
       if (!on || on.d > on.edge.section.left) continue
       const cos = Math.cos(angleDiff(on.heading, q.heading)), dir = cos > 0 ? 1 : -1, ap = graph.approachOf(on.edge.id, dir), j = ap && graph.junctions[ap.junction]
       const left = dir === 1 ? on.edge.line.length - on.edge.trimB - on.s : on.s - on.edge.trimA
-      if (!ap || !j || j.approaches.length <= 2 || ap.control === 'none' || Math.abs(cos) < 0.8 || left < -0.5 || left > 40) continue
+      if (!ap || !j || j.approaches.length <= 2 || free(ap) || Math.abs(cos) < 0.8 || left < -0.5 || left > 40) continue
       const at = Math.max(0, s + left - (j.marked ? 5 : 2)), known = seen.get(ap)
       if (known === undefined) { seen.set(ap, this.lines.length); this.lines.push({ at, ap, j, waited: 0 }) } else if (at - this.lines[known].at < 60) this.lines[known].at = at
     }
@@ -56,7 +58,7 @@ export class Pilot {
       if (x.ap.control === 'stop' && x.waited < 1) { stop = Math.min(stop, to + 0.3); if (b.v < 0.6 && to < 2.5) x.waited += dt }
     }
     // Ready to give way: slow enough to stop when someone comes.
-    for (const x of this.lines) { const to = x.at - this.s; if (x.ap.control === 'yield' && to > -1.5 && to < 40) top = Math.min(top, Math.sqrt(2.6 ** 2 + 2 * 1.5 * Math.max(0, to))) }
+    for (const x of this.lines) { const to = x.at - this.s; if ((x.ap.control === 'yield' || x.ap.control === 'none') && to > -1.5 && to < 40) top = Math.min(top, Math.sqrt(2.6 ** 2 + 2 * 1.5 * Math.max(0, to))) }
     // People on a crossing go first: stop short of where they will be.
     const way: Vec[] = []
     for (const w of traffic.people.list) {

@@ -4,11 +4,13 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import * as THREE from 'three/webgpu'
 import type { Vec } from '../src/geo/coords.ts'
-import { inside } from '../src/geo/polyline.ts'
+import { dist, inside, Line } from '../src/geo/polyline.ts'
 import { raise } from '../src/render/buildings.ts'
 import { furniture } from '../src/render/furniture.ts'
 import { Land } from '../src/render/land.ts'
+import { landmarks } from '../src/render/landmarks.ts'
 import { monuments } from '../src/render/monuments.ts'
+import { isWall, plans, STRETCHES } from '../src/render/walls.ts'
 import { COLOUR, Painter } from '../src/render/paint.ts'
 import { signFor, signText } from '../src/render/things.ts'
 import { cityOf } from '../src/world/cities.ts'
@@ -78,7 +80,7 @@ test('the signs of San Francisco and Saskatoon say what they said', { skip: skip
 
 const baku = pack('baku'), corner = (m: THREE.Mesh) => { const p = m.geometry.attributes.position; return Array.from({ length: p.count }, (_, i): [number, number, number] => [p.getX(i), -p.getZ(i), p.getY(i)]) }
 test('the Flame Towers and the Maiden Tower stand from the start, once each, on their outlines and as high as the pack says', { skip: baku.skip }, () => {
-  const city = baku.load(), { meshes, skip: gone } = monuments(city), marks = city.streets.landmarks!, of = (m: THREE.Mesh) => marks.find((l) => l.name === m.name)!
+  const city = baku.load(), { meshes: all, skip: gone } = monuments(city), meshes = all.filter((m) => !m.name.startsWith('Old City')), marks = city.streets.landmarks!, of = (m: THREE.Mesh) => marks.find((l) => l.name === m.name)!
   assert.deepEqual(meshes.map((m) => m.name).sort(), ['Qız Qalası', 'Tower 1', 'Tower 2', 'Tower 3'])
   assert.deepEqual([...gone].sort(), marks.filter((l) => l.kind === 'tower').map((l) => l.building).sort())
   for (const m of meshes) {
@@ -90,8 +92,9 @@ test('the Flame Towers and the Maiden Tower stand from the start, once each, on 
   const flames = meshes.filter((m) => m.name.startsWith('Tower')), mid = (pts: Vec[]): Vec => [pts.reduce((t, p) => t + p[0], 0) / pts.length, pts.reduce((t, p) => t + p[1], 0) / pts.length], hub = mid(flames.map((m) => mid(of(m).pts)))
   for (const m of flames) { const tip = corner(m).reduce((a, b) => (b[2] > a[2] ? b : a)), own = mid(of(m).pts); assert.ok(inside([tip[0], tip[1]], of(m).pts), m.name); assert.ok(Math.hypot(tip[0] - hub[0], tip[1] - hub[1]) > Math.hypot(own[0] - hub[0], own[1] - hub[1]) + 8, m.name) }
   // The allowance: 15,000 triangles for the three, 60,000 for all sights, one mesh each on one material that cars use already.
-  const triangles = (l: THREE.Mesh[]) => l.reduce((t, m) => t + m.geometry.attributes.position.count / 3, 0)
-  assert.ok(triangles(flames) <= 15_000, `${triangles(flames)}`); assert.ok(triangles(meshes) <= 60_000); assert.equal(new Set(meshes.map((m) => m.material)).size, 1)
+  const triangles = (l: THREE.Mesh[]) => l.reduce((t, m) => t + m.geometry.index!.count / 3, 0)
+  assert.ok(triangles(flames) <= 15_000, `${triangles(flames)}`); assert.ok(triangles(all) <= 60_000, `${triangles(all)}`); assert.ok(all.length <= 12); assert.equal(new Set(all.map((m) => m.material)).size, 1)
+  const bytes = all.reduce((t, m) => t + [...Object.values(m.geometry.attributes), m.geometry.index!].reduce((u, a) => u + a.array.byteLength, 0), 0); assert.ok(bytes <= 5e6, `${bytes}`)
 })
 test('a city without sights in its pack has none drawn', { skip: skip || saskatoon.skip }, () => { for (const c of [load(), saskatoon.load()]) assert.deepEqual(monuments(c), { meshes: [], skip: new Set() }) })
 test('Baku has no boards, garages, bays, wooden poles, wires or hydrants, and a shop front only where a shop is on record', { skip: baku.skip }, () => {
@@ -104,4 +107,22 @@ test('Baku has no boards, garages, bays, wooden poles, wires or hydrants, and a 
     if (shops > 3) break
   }
   assert.ok(shops > 0)
+})
+
+test('the Old City walls stand only where a photo or a strip on the map shows one, and no street, path or walk runs into them', { skip: baku.skip }, () => {
+  const city = baku.load(), all = plans(city)
+  assert.equal(all.length, STRETCHES.length); for (const s of STRETCHES) assert.ok(s.plain ? !s.photo : /20\d\d/.test(s.photo ?? ''), JSON.stringify(s.from))
+  // What stands: the wall, half its width to each side, and the round of each tower.
+  const solid: Vec[] = all.flatMap(({ path, towers }) => { const l = new Line(path); return [...Array.from({ length: Math.ceil(l.length / 0.5) + 1 }, (_, i) => l.place(Math.min(l.length, i * 0.5)).p), ...towers.flatMap((t) => Array.from({ length: 13 }, (_, i): Vec => { const a = (i / 12) * Math.PI, c = Math.cos(a) * (t.wide + 0.35), d = Math.sin(a) * (t.deep + 0.35); return [t.mid[0] + t.u[0] * c + t.n[0] * d, t.mid[1] + t.u[1] * c + t.n[1] * d] }))] })
+  assert.ok(solid.length > 1000)
+  for (const p of solid) {
+    for (const e of city.graph.around(p, 12)) assert.ok(e.line.nearest(p).d - e.section.left > 0.7, `${e.src.name || e.src.kind} at ${p.map(Math.round)}`)
+    for (const w of city.streets.walks) if (Math.abs(w.pts[0][0] - p[0]) < 400 && new Line(w.pts).nearest(p).d < 0.6) assert.fail(`walk ${w.kind} at ${p.map((v) => v.toFixed(1))}`)
+  }
+  // The east side has no wall in any photo found, so none stands there.
+  assert.ok(solid.every((p) => p[0] < -469)); assert.ok(solid.every((p) => dist(p, [-436, -200]) > 100))
+})
+test('the strip the map draws for the north wall is not drawn as a house as well', { skip: baku.skip }, () => {
+  const city = baku.load(), { buildings } = baku.everything(), strips = buildings.filter((b) => isWall(city, b.ring)), gone = landmarks(city, buildings).skip
+  assert.equal(strips.length, 2); for (const b of strips) assert.ok(gone.has(b.id))
 })

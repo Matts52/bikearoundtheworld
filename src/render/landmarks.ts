@@ -7,6 +7,7 @@ import type { City } from '../world/city.ts'
 import { outline } from '../world/fronts.ts'
 import type { PackTile } from '../world/pack.ts'
 import { ball, box, merge, paint, rod } from './shapes.ts'
+import { isWall } from './walls.ts'
 
 type Parts = THREE.BufferGeometry[]
 /** Local to a front: x to the right as seen from the street, y up from the pavement, z out towards the street. */
@@ -123,7 +124,7 @@ export const LANDMARKS: Record<string, Landmark> = {
 let paintwork: THREE.Material | null = null
 /** The landmarks that stand on these buildings. `skip` are the buildings they take the place of, and those in `gone`, which are drawn elsewhere. */
 export function landmarks(city: City, buildings: PackTile['buildings'], gone: Set<number> = new Set()): { meshes: THREE.Mesh[]; skip: Set<number> } {
-  const { toLocal } = projection(city.info.origin), meshes: THREE.Mesh[] = [], skip = new Set(gone); paintwork ??= new THREE.MeshLambertNodeMaterial({ vertexColors: true, side: THREE.DoubleSide })
+  const { toLocal } = projection(city.info.origin), meshes: THREE.Mesh[] = [], skip = new Set(gone); for (const b of buildings) if (isWall(city, b.ring)) skip.add(b.id); paintwork ??= new THREE.MeshLambertNodeMaterial({ vertexColors: true, side: THREE.DoubleSide })
   for (const [name, mark] of Object.entries(LANDMARKS)) {
     const at = toLocal(...mark.at), b = buildings.find((b) => inside(at, b.ring)); if (!b) continue
     const street = city.graph.edges.filter((e) => e.src.name === mark.street).map((e) => e.line.nearest(at)).sort((a, b) => a.d - b.d)[0]

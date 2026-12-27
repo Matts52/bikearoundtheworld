@@ -141,7 +141,7 @@ function farLand(city: City) {
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const k = j * nx + i, px = x + i * stepX, py = y + j * stepY, own = z[k] / 100 + base, sea = city.ground.isSea(px, py, own), h = sea ? level ?? own : own, up = (z[Math.min(k + 1, j * nx + nx - 1)] - z[k]) / 100 / stepX, side = j + 1 < ny ? (z[k + nx] - z[k]) / 100 / stepY : 0
     pos.set([px, covered(px, py, 0) ? h - 25 : h - 1.5, -py], k * 3)
-    if (sea || water.some((a) => inside([px, py], a.ring))) c.set(sea && level !== undefined ? COLOUR.water : '#86a9bd'); else if (Math.hypot(up, side) > 0.17) c.set('#8b9a68'); else c.set('#b7b3a6')
+    if (sea || water.some((a) => inside([px, py], a.ring))) c.set(sea && level !== undefined ? COLOUR.water : '#86a9bd'); else if (Math.hypot(up, side) > 0.17) c.set(city.settings.bare ? '#a59f90' : '#8b9a68'); else c.set('#b7b3a6')
     col.set([c.r, c.g, c.b], k * 3)
   }
   const ids: number[] = []

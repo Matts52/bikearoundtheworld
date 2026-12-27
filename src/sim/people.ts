@@ -36,6 +36,7 @@ export const FADE = 1.5
 /** Busier streets draw more people. ASSUMED. */
 const DRAW: Record<string, number> = { trunk: 2, primary: 2.5, secondary: 2.5, tertiary: 2.5, residential: 1, unclassified: 1, living_street: 1 }
 const BOLD = 0.05
+const USUAL: [number, number] = [0, 1]
 /** Nobody near: what someone on another level sees of the rider. */
 const AWAY: Rider = { p: [1e6, 1e6], heading: 0, v: 0 }
 
@@ -53,6 +54,8 @@ export class People {
   private starts: { way: Way; weight: number }[] = []
   private startsAt: Vec = [Infinity, Infinity]
   private ground: Ground | null
+  /** For each stretch of sidewalk, how far to its left people keep and how much they spread, every two metres, so as not to walk along a cycleway drawn beside the street. */
+  private beside = new Map<string, [number, number][]>()
   constructor(graph: LaneGraph, seed: number, want: number, ground: Ground | null = null) { this.ground = ground; this.graph = graph; this.chance = rng(seed ^ 0x5eed); this.want = want }
   private get walks(): Walks { return walksOf(this.graph) }
 
@@ -66,7 +69,7 @@ export class People {
     let r = this.chance() * this.starts.reduce((sum, x) => sum + x.weight, 0)
     const pick = this.starts.find((x) => (r -= x.weight) <= 0), s = this.chance(), side = this.chance() * 1.3 - 0.3, pace = 1.1 + this.chance() * 0.5, tint = this.chance(), tall = 0.9 + this.chance() * 0.17, bold = this.chance() < BOLD
     if (!pick) return
-    const way = pick.way, at = way.line.place(s * way.line.length, -side * way.room), d = dist(at.p, rider.p)
+    const way = pick.way, at = way.line.place(s * way.line.length, this.keep(way, s * way.line.length, side)), d = dist(at.p, rider.p)
     const front = Math.abs(angleDiff(Math.atan2(at.p[1] - rider.p[1], at.p[0] - rider.p[0]), rider.heading)) < 0.8
     if (d > KEEP - 5 || d < (filling ? 3 : front ? AHEAD : NEAR) || this.list.some((o) => dist(o.p, at.p) < 0.9)) return
     const w: Person = { id: ++this.ids, tint, tall, pace, way, next: null, s: s * way.line.length, v: pace, side, bold, go: false, off: 0, offUntil: 0, wait: 0, walked: tint * 9, fade: filling ? 1 : 0, going: false, p: at.p, heading: at.heading, was: at.p, wasHeading: at.heading }
@@ -92,7 +95,31 @@ export class People {
     return on.find((x) => (r -= weigh(x)) <= 0) ?? on[on.length - 1]
   }
 
-  private spot(w: Person) { return w.way.line.place(w.s, -w.side * w.way.room + w.off) }
+  private spot(w: Person) { return w.way.line.place(w.s, this.keep(w.way, w.s, w.side) + w.off) }
+  /** Metres left of a stretch's line at which someone walks. Each has a side of their own. */
+  private keep(way: Way, s: number, side: number) { const [aside, spread] = this.aside(way, s); return -side * way.room * spread + aside }
+  /** The sidewalk's line lies a fixed way from the kerb, and can fall on a cycleway that the map draws as a line of its own. There people walk beyond it, in single file where that is narrow, or between it and the kerb.
+   * Only in a city known from the map alone: San Francisco and Saskatoon have such places too (0.3% and 2.4% of their sidewalks), and are as they were. */
+  private aside(way: Way, s: number): [number, number] {
+    if (way.kind !== 'walk' || this.graph.rules.facts?.signs.silence !== 'unknown') return USUAL
+    let list = this.beside.get(way.key)
+    if (!list) {
+      const { edge: e, line, room } = way
+      this.beside.set(way.key, (list = Array.from({ length: Math.ceil(line.length / 2) + 1 }, (_, i): [number, number] => {
+        const at = line.place(Math.min(line.length, i * 2)), from = e.line.nearest(at.p), d = Math.max(0.1, from.d), ux = (at.p[0] - from.p[0]) / d, uy = (at.p[1] - from.p[1]) / d
+        const left = Math.sign(-ux * Math.sin(at.heading) + uy * Math.cos(at.heading)) || 1, most = (from.side > 0 ? e.src.roomL : e.src.roomR) - d - room - 0.3, least = (from.side > 0 ? e.section.left : e.section.right) + room + 0.2 - d
+        for (const o of this.graph.around(at.p, 4)) {
+          if (o.src.kind !== 'path') continue
+          const h = o.line.nearest(at.p), half = o.section.left + room + 0.3, k = (h.p[0] - at.p[0]) * ux + (h.p[1] - at.p[1]) * uy
+          if (h.d >= half || Math.abs(Math.cos(h.heading - at.heading)) < 0.8) continue // clear of it, or it only crosses
+          const thin = k + o.section.left + 0.25
+          return k + half <= most ? [left * (k + half), 1] : thin <= most + room + 0.1 ? [left * thin, 0.1] : k - half >= least ? [left * (k - half), 1] : [left * Math.max(0, most), 1]
+        }
+        return USUAL
+      })))
+    }
+    return list[Math.min(list.length - 1, Math.round(s / 2))]
+  }
   /** Changes how many there are, at once. New ones fade in, out of the way. */
   setLevel(want: number, rider: Rider) {
     this.want = want; this.thin(rider)
@@ -159,7 +186,7 @@ export class People {
     if (w.off && w.s > w.offUntil) w.off = 0
     if (w.wait > 1.5 && !w.off) for (const b of [{ ...rider, len: 1.8, width: 0.6 }, ...bodies]) { // someone has stopped in the way: walk round
       if (b.v > 0.3 || dist(b.p, w.p) > b.len / 2 + 2 || !this.blocked(w, b.p, b.heading, 0, b.len, b.width)) continue
-      const free = [1, -1, 1.6, -1.6, 2.2, -2.2, 3, -3].find((off) => [0.4, 1.2, 2, 2.8].every((d) => gapTo(w.way.line.place(w.s + d, off - w.side * w.way.room).p, b.p, b.heading, b.len, b.width) > 0.4))
+      const free = [1, -1, 1.6, -1.6, 2.2, -2.2, 3, -3].find((off) => [0.4, 1.2, 2, 2.8].every((d) => gapTo(w.way.line.place(w.s + d, off + this.keep(w.way, w.s + d, w.side)).p, b.p, b.heading, b.len, b.width) > 0.4))
       if (free !== undefined) { w.off = free; w.offUntil = w.s + b.len + 1.5 }
       break
     }

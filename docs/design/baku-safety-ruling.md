@@ -163,14 +163,14 @@ Only the panel is not enough, but a mark on all 200 would hide the network. The 
 
 # Amendment 3: bikeways of unknown kind, the suggested ride, joins
 
-2026-12-27, by the `cycling-safety-expert` agent. Checked on the built pack of that day. The scripts are throwaway work and are not in the repository.
+2026-12-27, by the `cycling-safety-expert` agent. Checked on the built pack of that day. **Corrected the same day:** the parts marked "corrected" below, and section E, which holds where they differ. The scripts are throwaway work and are not in the repository.
 
 ## A. Bikeways whose kind is contradictory or unexplained (6.0 km)
 
-**Busy is right as the hard end for 5.5 km, and wrong for 0.5 km.** Beside all of the 5.5 km but 17 m runs a street that carries cars and has a limit of 60 km/h, or none on the map and 60 as the high end of its range. A painted lane there is Busy by the 35 mph row of the [LTS tables](https://peterfurth.sites.northeastern.edu/level-of-traffic-stress/). None reaches Hard.
+**Busy is right as the hard end for 5.5 km, and wrong for 0.5 km** (corrected: Calm for 292 m of that, Easy+ for 173 m). Beside all of the 5.5 km but 17 m runs a street that carries cars and has a limit of 60 km/h, or none on the map and 60 as the high end of its range. A painted lane there is Busy by the 35 mph row of the [LTS tables](https://peterfurth.sites.northeastern.edu/level-of-traffic-stress/). None reaches Hard.
 
-**1. Əziz Əliyev Street, 475 m (ways 1447551306, 1447551307, 1447551308): Calm.** The map says `highway=pedestrian` and `motor_vehicle=no` for the street beside it. The bikeway is paint, but there are no cars to part it from. Two photos of 2025-03-14 ([lower end](https://commons.wikimedia.org/wiki/File:%C6%8Fziz_%C6%8Fliyev_k%C3%BC%C3%A7%C9%99si.jpg), [by the wall](https://commons.wikimedia.org/wiki/File:%C6%8Fziz_%C6%8Fliyev_k%C3%BC%C3%A7%C9%99sinin_%C4%B0%C3%A7%C9%99ri%C5%9F%C9%99h%C9%99r_qala_divarlar%C4%B1na_d%C3%B6nd%C3%BCy%C3%BC_hiss%C9%99.jpg)) show a two-way painted bikeway and no moving cars that I can see; in the second, people walk in it. Two moments, not a count.
-- **Change `pipeline/baku.ts`:** a street closed to cars (`highway=pedestrian`, or `motor_vehicle=no`) never goes into `painted`. Test: these three ways score 1.
+**1. Əziz Əliyev Street, the lower 292 m (way 1447551308 in the pack): Calm.** (Corrected: I wrote 475 m. The upper 173 m, way 1447551306, runs beside service ways open to cars; see E.) For the lower part the map says `highway=pedestrian` and `motor_vehicle=no` for the street beside it. The bikeway is paint, but there are no cars to part it from. Two photos of 2025-03-14 ([lower end](https://commons.wikimedia.org/wiki/File:%C6%8Fziz_%C6%8Fliyev_k%C3%BC%C3%A7%C9%99si.jpg), [by the wall](https://commons.wikimedia.org/wiki/File:%C6%8Fziz_%C6%8Fliyev_k%C3%BC%C3%A7%C9%99sinin_%C4%B0%C3%A7%C9%99ri%C5%9F%C9%99h%C9%99r_qala_divarlar%C4%B1na_d%C3%B6nd%C3%BCy%C3%BC_hiss%C9%99.jpg)) show a two-way painted bikeway and no moving cars that I can see; in the second, people walk in it. Two moments, not a count.
+- **Change `pipeline/baku.ts`:** a street closed to cars (`highway=pedestrian`, or `motor_vehicle=no`) never goes into `painted`. Test: the lower part scores 1 (corrected).
 
 **2. "At least Busy" is the wrong way round.** On these cycleways Busy is the most it can be: a kerb or posts would make it Calm.
 - **Change `src/route/stress.ts`,** for a `path` with `disputed`: `atLeast: false`, in both cases.
@@ -181,20 +181,21 @@ Only the panel is not enough, but a mark on all 200 would hide the network. The 
 
 **Replace it.** 566 m of its 1,805 m, all at the start, are Bülbül: Busy, on the left of three lanes of cars, kind unknown. That is a poor first promise of "lower stress". Severity: misleading.
 
-New stops: `[49.85062, 40.37161]`, `[49.84331, 40.36931]`, `[49.83491, 40.36915]`. The seafront from near Azadlıq Avenue to the Old City wall, 1,677 m, 22 m of climb. All three modes give the same way.
+New stops (end corrected, see E): `[49.85062, 40.37161]`, `[49.84331, 40.36931]`, `[49.83636, 40.36883]`. The seafront from near Azadlıq Avenue to the Old City, 1,506 m, about 15 m of climb. All three modes give the same way.
 
-| | Calm | Busy |
+Corrected, on the pack rebuilt after change A1:
+
+| | Calm | Other |
 |---|--:|--:|
-| Old ride, after change A1 | 1,239 m | 566 m |
-| New ride, today's code | 1,199 m | 478 m |
-| **New ride, after change A1** | **1,677 m** | **0 m** |
+| Ending at the top, `[49.83491, 40.36915]` | 1,507 m | 169 m (Busy in that pack, Easy+ by E) |
+| **Ending at the lower end** | **1,506 m** | **0 m** |
 
 Station to the Old City still plans (2.7 km, 1.2 km of it Busy after change A1). Do not suggest it.
 
 **Words**
 - Start: "Bike path along the sea. People may be walking on it: give them room."
 - Before Neftçilər: "Cross Neftçilər Avenue at the lights. Six lanes, one for buses. Wait for green, and watch for turning cars." Today the route says only "Right to stay on the path". Signals are mapped 17 and 19 m from the crossing; that they show bikes a light of their own is not known.
-- Əziz Əliyev: "A painted bikeway on a street closed to cars, says the map. People walk in it. It climbs, about 8% at the steepest."
+- Əziz Əliyev: "A painted bikeway on a street closed to cars, says the map. People walk in it. It climbs, about 7% at the steepest." (Corrected: the 8% is on the upper part.)
 - Bülbül, when a player plans it: "Bikeway on the left of three lanes of cars. The map does not settle whether paint or more parts you from them. Bikes come both ways: drivers turning may not look your way."
 
 ## C. Azadlıq: the doubt covers the whole lane
@@ -218,3 +219,82 @@ But the lane goes on past the 104 m piece for 145 m and 87 m with the same tag, 
 Direct and shortest: x1.20 at most as built. "Three or fewer" long stretches in Amendment 2 came from the rough pack and no longer holds.
 
 **Not checked:** signs or rules for bikes on the seafront, the crossing of Neftçilər by photo, whether Əziz Əliyev is open to deliveries, any bikeway of the other 5.5 km by photo.
+
+## E. Correction, 2026-12-27: the upper part of Əziz Əliyev, and streets with a low limit
+
+**What was wrong.** I took the whole 475 m for closed to cars, and checked only streets that are in the pack. Service ways are not in it. The upper 173 m run beside two of them, 1502989773 (40 km/h) and 639403533 (20 km/h): one-way downhill, open to cars, tagged `cycleway:right=lane`, lanes and parking not mapped. A [photo of 2019-04-15](https://commons.wikimedia.org/wiki/File:BakuFortress_ShamakhyGate_004_1121.jpg), taken 11 m from the bikeway's line and older than it, shows cars and taxis standing there and a 20 km/h sign.
+
+**1. The score by the [tables](https://transweb.sjsu.edu/sites/default/files/1005-low-stress-bicycling-network-connectivity.pdf).** One lane is assumed, as the game does for small one-way streets.
+
+| If it is | Table | Level |
+|---|---|---|
+| Paint, parking not known | 2: one lane, under 25 mph (40 km/h is 24.9), any width | **Easy** |
+| Paint, no parking, 6 ft or wider | 3 | Calm |
+| Paint, cars often stopped in it | 2 and 3, blockage | Busy |
+| A path of its own | 1 | Calm |
+
+The map contradicts itself, so paint governs: **Easy, "at least"**. The plus stays because nobody has recorded blockage or width, and the 2019 photo makes blockage plausible. It is not enough for Busy: it is older than the bikeway.
+
+**2. The rule for all disputed cycleways: score them as a painted lane on the street beside them.** Busy for all was a result of 60 km/h or of two or more lanes, not a rule.
+- Limit: the street's own. None on the map: both ends of rule 1's range for its class.
+- Lanes: those counted; else 2 on main roads, 1 on others. Parking not mapped: as if there.
+- Table 2 then gives: two or more lanes, Busy; else up to 34 mph Easy, 35 to 39 Busy; 40 or more, Hard.
+- Several streets beside it: the hardest governs.
+- `level` is the high end. `low` is the low end where the map contradicts itself, and 1 where nothing is said; left out where it equals `level`.
+- `atLeast: level < 3`. This replaces "false in both cases" in A2.
+
+| Disputed cycleways | Metres | Score |
+|---|--:|---|
+| Contradicts itself, by streets at 60 or with more lanes (Bülbül among them) | 2,151 | Busy, as before |
+| Contradicts itself, by small streets without a limit (ways 1445985048 and 1596639302, in part) | 547 | **Not known: Easy to Busy** |
+| Contradicts itself, upper Əziz Əliyev | 173 | **Easy+** |
+| Nothing is said | 2,784 | Not known: Calm to Busy, as before |
+
+**What the code must do**
+- **`pipeline/baku.ts`:** for each disputed cycleway, store what runs beside it (a third of its length or more), service ways included: class, limit or none, lanes or none. They come from the ways in `painted` where the map contradicts itself, and from `streetsBy` where nothing is said. A new field on `PackBike`, for example `beside`.
+- **`src/route/stress.ts`:** for a `path` with `disputed`, replace the fixed 3 by the rule above. `chances` keeps pricing a path at its high end.
+- **Reason, upper Əziz Əliyev:** "The map calls this both a painted lane and a cycleway of its own. Scored as paint: one lane of cars, 40 km/h at most."
+- **Tests:** 1447551306 is Easy, at least; 1447551308 Calm; Bülbül Busy; 1445985048 beside Zərifə Əliyeva Easy to Busy.
+
+**3. The ride ends at the lower end,** `[49.83636, 40.36883]`, 1,506 m. The reason is the place, not the score; I would end it there with the upper part at Easy too (my opinion):
+- It is where the Old City is. A lane comes out of it there through a covered passage (165508017 and 1070396089), and the gate photo was taken 24 m away.
+- From there on, cars turn in a loop, and may wait. A rider going up has them coming the other way.
+- The top is a junction with İstiqlaliyyət, limit 60, not a place to arrive.
+
+The scene may still run to the top. **Words on arrival:** "The Old City. The map says no bikes on the lane through the wall: get off and push." **Words on the upper part, for a player who rides on:** "Bikeway beside a lane where cars turn and may stop. Going up, they come towards you on your right."
+
+**Not checked:** how many cars use the loop, parking and blockage since the bikeway was made, its width, the rule built in code.
+
+## F. Pushing: what the law asks, and what is only our caution
+
+2026-12-27. Measured on the pack and `src/route` of that hour: 82 trips a mode, my own random draw, so the counts differ a little from the routing agent's.
+
+**The routes are acceptable. The words are not honest yet.** Lower-stress mode: 182 push steps on 221 km, 0.82 a km, at most 7 in one ride. All read like the law's order. By reason:
+
+| Push step, lower stress | Number | Who asks |
+|---|--:|---|
+| Left off a street with two or more counted lanes | 27 | The law: Article 46, part II, point 4 |
+| Left off a main road, lanes not counted | 14 | The law, very probably |
+| Left off a small street, lanes not counted | 73 | **Our guess** |
+| To or from a bikeway on the street's left | 33 | The law asks for the bikeway (point 3). Crossing on foot is our way there |
+| To or from a bikeway on the right | 35 | **Our caution**: no lane is crossed, the map only lacks the join |
+
+The guess in row 3 is mine, from Amendment 1. It rests on 4.3 km of counted small one-way streets, 78% of it with two lanes, against 30.2 km not counted. Those who count lanes may count the wide streets first. A rider can see the lanes; the map cannot. A warning that is often wrong teaches riders to skip the true ones (opinion). Severity: misleading.
+
+**What the code must do** (`src/route/router.ts`, `describe`; prices stay)
+1. **Row 3 becomes a turn with a condition.** Step: "Turn left on X. If this street has two lanes your way, get off and push across: the law bans that left from the saddle." No separate note 40 m before. Keep a mark that pushing is right here, because `game.ts` reads `push` to accept it, but do not count or draw it as a push.
+2. **Row 2 stays a push:** "Get off and push across, then left on X." Note: "The map does not count the lanes here. A main road probably has two your way, and then the law bans this left from the saddle."
+3. **Row 5 is no push:** "Move right onto the bikeway. The map shows no way onto it here: get off if there is a kerb." Leaving it: "Leave the bikeway for the street. Give way to traffic, and get off if there is a kerb." The same mark as in 1.
+4. **Rows 1 and 4 stay as they are.** One exception: from a bikeway of one's own on the *left* of a one-way street there is nothing to push across (9 of the 114 turns). Say "Get off, then left on X". Whether the ban holds there, the law does not say; walking is the careful reading.
+
+After this, 74 push steps are left: 0.33 a km, at most 3 in a ride, none at all in 27 of the 82. Direct 74, shortest 70.
+
+**Fewer pushes in lower-stress mode: no change.** They are priced at 25 s already. Tried with row 3 free, a price of 60 s instead of 25 takes rows 1, 2, 4 and 5 from 1.5 to 1.2 a ride and adds 2.2 km of Hard in 222 km. That trade is wrong for this mode. Row 3 keeps its price too: made free, routes take 99 such turns instead of 74, and add 8 joins to a bikeway on the right.
+
+**Merging: no.** Only 1 of the 182 push steps came within 60 m of the one before, and no two joins within 150 m.
+
+**The worst trip,** 2.8 km and 11 min, read "Get off and push" seven times, four of them guesses on small streets. By these rules it reads so at most twice.
+
+**Two wordings changed by the routing agent: accepted.** "People may be walking in it" is truer than mine: one photo is not a habit. "A drive of 2019 seems to have gone the other way" is right too, since positions may have slipped (research 7).
+
+**Not checked:** kerbs, real lane counts, what riders in Baku do, the changed words in the game.
