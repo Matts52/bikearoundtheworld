@@ -5,6 +5,7 @@ import { angleDiff, clamp, dist, Line } from '../geo/polyline.ts'
 import type { Look, Marker } from '../render/view.ts'
 import { View } from '../render/view.ts'
 import { EDGE, type Mode, type Route, Router, type Watch } from '../route/router.ts'
+import { Search } from '../route/search.ts'
 import type { Stress } from '../route/stress.ts'
 import { type Bike, EFFORT, type Input, newBike, REST, stepBike } from '../sim/bike.ts'
 import { Pilot } from '../sim/pilot.ts'
@@ -14,7 +15,7 @@ import { type City, openCity } from '../world/city.ts'
 import type { Dir, Edge, OnStreet } from '../world/graph.ts'
 import { outOfBox, Solid } from '../world/solid.ts'
 import { Controls } from './input.ts'
-import { type Action, type Ride, Store } from './save.ts'
+import { type Action, type Ride, type SavedRoute, type Settings, Store } from './save.ts'
 
 const STEP = 1 / 60
 const CROWD = { none: [0, 0], light: [35, 8], normal: [80, 14], heavy: [140, 22] } as const
@@ -30,6 +31,7 @@ const totals = (r: Ride) => ({ metres: r.metres, climb: r.climb, seconds: r.seco
 export class Game {
   readonly city: City
   readonly router: Router
+  readonly search: Search
   readonly store: Store
   readonly controls: Controls
   readonly sound = new Sound()
@@ -55,6 +57,8 @@ export class Game {
   private seed: number
   private pilot: Pilot | null = null
   auto = false
+  /** Settings are open: the title screen shows the camera being chosen instead of its own. */
+  choosing = false
   private bank = 0
   private tick = 0
   private last = 0
@@ -75,7 +79,7 @@ export class Game {
 
   constructor(city: City, store: Store, seed = 1) {
     this.city = city; this.store = store; this.seed = seed; this.geo = projection(city.info.origin)
-    this.places = city.streets.places.filter((p) => p.kind !== 'stop'); this.router = new Router(city); this.router.pace = () => ({ watts: EFFORT[this.settings.effort], motor: this.settings.bike === 'electric' }); this.solid = new Solid(city.graph, city.data)
+    this.places = city.streets.places.filter((p) => p.kind !== 'stop'); this.router = new Router(city); this.router.pace = () => ({ watts: EFFORT[this.settings.effort], motor: this.settings.bike === 'electric' }); this.solid = new Solid(city.graph, city.data); this.search = new Search(city, this.router)
     this.bike = newBike([0, 0], 0); this.traffic = new Traffic(city.graph, seed, 0, 0)
     this.controls = new Controls(window, () => store.data.settings)
     this.controls.onAction = (a) => this.act(a)
@@ -118,7 +122,7 @@ export class Game {
     this.traffic = new Traffic(graph, this.seed, cars, bikes); this.traffic.fill(this.bike)
     for (let i = 0; i < 90; i++) this.traffic.step(1 / 30, { ...this.bike, v: 0 })
     this.follow(route); this.pilot = auto && route ? new Pilot(graph, route.pts) : null
-    this.ride = auto ? null : { id: `${Date.now()}`, name, made: new Date().toISOString(), metres: 0, climb: 0, seconds: 0, byLevel: [0, 0, 0, 0], unknown: 0, path: [this.world(p)], notes: [], done: false }
+    this.ride = auto ? null : { id: `${Date.now()}`, name, made: new Date().toISOString(), metres: 0, climb: 0, seconds: 0, byLevel: [0, 0, 0, 0], unknown: 0, path: [this.world(p)], notes: [], done: false, route: route ? this.wish(route) : undefined }
     this.locate(); await this.view.settle(p)
     this.setState(auto ? 'title' : 'riding')
     if (!auto) { this.store.data.rodeBefore = true; this.store.write() }
@@ -180,7 +184,7 @@ export class Game {
   rewind(seconds: number) {
     const m = this.past[Math.max(0, this.past.length - 1 - Math.round(seconds / 0.5))]
     if (!m) return
-    this.bike = { ...m.bike, p: [...m.bike.p], v: 0, yaw: 0, lean: 0, watts: 0 }; this.traffic.restore(m.traffic)
+    this.bike = { ...m.bike, p: [...m.bike.p], v: 0, yaw: 0, lean: 0, watts: 0 }; this.traffic.restore(m.traffic); this.traffic.trim(this.bike)
     if (this.ride && m.ride) { Object.assign(this.ride, m.ride, { byLevel: [...m.ride.byLevel] }); this.ride.path.length = Math.min(this.ride.path.length, m.path) }
     // Times are measured by the traffic clock, which has just gone back: what is taught there can be taught again.
     for (const [k, t] of this.told) if (t > this.traffic.time && t < 1e8 && !/^(hit|f)/.test(k)) this.told.delete(k)
@@ -203,7 +207,7 @@ export class Game {
       while (this.bank >= STEP) { this.bank -= STEP; input = this.pilot ? this.pilot.input(this.bike, this.traffic, STEP) : this.controls.read(STEP); this.step(input) }
       if (this.auto && this.pilot?.done) void this.begin(this.route!, '', true)
     }
-    const s = this.settings, look: Look = { camera: this.auto && this.state === 'title' ? 'behind' : s.camera, back: this.controls.look(), fov: s.fov, calm: s.calm, shadows: s.shadows, sharpness: s.sharpness }
+    const s = this.settings, look: Look = { camera: this.auto && this.state === 'title' && !this.choosing ? 'behind' : s.camera, back: this.controls.look(), fov: s.fov, calm: s.calm, shadows: s.shadows, sharpness: s.sharpness }
     const next = this.route && this.guide && !this.auto ? this.route.steps.find((x) => x.at > this.guide!.s + 3 && x.turn !== 'on' && x.turn !== 'start') : null
     // The world moves in whole steps; the picture shows the moment in between, so motion is smooth at any screen rate.
     const b = this.bike, ahead = live && !this.hud.waiting ? this.bank : 0, shown: Bike = { ...b, p: [b.p[0] + Math.cos(b.heading) * b.v * ahead, b.p[1] + Math.sin(b.heading) * b.v * ahead], heading: b.heading + b.yaw * ahead }
@@ -363,6 +367,7 @@ export class Game {
     const fresh = this.router.find([this.bike.p, ...route.stops.filter((_, i) => i === route.stops.length - 1 || (i > 0 && route.stopsAt[i] > ahead + 5) || (i === 0 && !ahead && along.d >= 30))], route.mode)
     if (!fresh) return false
     this.planned = route; this.follow(fresh); this.locate()
+    if (this.ride) this.ride.route = this.wish(route)
     return true
   }
   private ahead(w: Watch) { return `${w.kind === 'hill' ? '' : 'Ahead: '}${w.text}` }
@@ -401,5 +406,19 @@ export class Game {
     return { done: done / 1000, all: all / 1000, places: this.store.data.found.length, ofPlaces: this.places.length }
   }
   wasRidden(e: Edge) { return (this.ridden.get(e.id) ?? 0) >= 0.6 }
+  /** The traffic setting, at once and during a ride too. */
+  setTraffic(level: Settings['traffic']) {
+    this.settings.traffic = level; this.store.write()
+    const [cars, bikes] = CROWD[level]
+    this.traffic.setLevel(cars, bikes, this.bike)
+  }
+  /** What to keep of a route, to find it again in a later city pack. */
+  wish(r: Route) { return { mode: r.mode, stops: r.stops.map((p) => this.world(p)) } }
+  /** The route of a past ride or a saved route. Rides without one, such as wandering, give the streets that were ridden. Null if the streets no longer allow it. */
+  again(was: Ride | SavedRoute): Route | null {
+    const kept = 'path' in was ? was.route : was
+    if (kept) return this.plan(kept.stops.map((p) => this.local(p)), kept.mode)
+    return 'path' in was && was.path.length > 1 ? this.router.match(was.path.map((p) => this.local(p)))?.route ?? null : null
+  }
   plan(stops: Vec[], mode: Mode) { return this.router.find(stops, mode) }
 }

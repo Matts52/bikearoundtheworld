@@ -7,7 +7,9 @@ import type { Edge } from '../world/graph.ts'
 
 export const LINE: Record<Level, { colour: string; width: number; dash: number[] }> = { 1: { colour: '#16805f', width: 4.2, dash: [] }, 2: { colour: '#6fa53a', width: 2.6, dash: [] }, 3: { colour: '#e08a1e', width: 3.4, dash: [9, 3] }, 4: { colour: '#b5303a', width: 4.6, dash: [2.5, 3] } }
 export interface Camera { x: number; y: number; k: number; turn: number }
-export interface Extras { routes: { route: Route; on: boolean }[]; stops: Vec[]; picked: Edge | null; names: boolean }
+/** An end of the route, or with no text a stop between. */
+export interface Mark { p: Vec; text: 'A' | 'B' | '' }
+export interface Extras { routes: { route: Route; on: boolean }[]; marks: Mark[]; picked: Edge | null; names: boolean }
 
 /** Steepness of each street, and which end is higher. */
 const steep = new WeakMap<Edge, number>()
@@ -68,9 +70,9 @@ export function drawMap(ctx: CanvasRenderingContext2D, game: Game, w: number, hg
     if (pin.kind === 'liked') ctx.arc(x, y, 6, 0, 7); else ctx.rect(x - 5.5, y - 5.5, 11, 11)
     ctx.fill(); ctx.stroke()
   }
-  extra.stops?.forEach((p, i, all) => {
-    const [x, y] = at(p), end = i === all.length - 1 && i > 0, via = i > 0 && !end; ctx.beginPath(); ctx.arc(x, y, via ? 8 : 12, 0, 7); ctx.fillStyle = via ? '#fff' : '#1f6fe5'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = via ? '#1f6fe5' : '#fff'; ctx.stroke()
-    if (!via) { ctx.fillStyle = '#fff'; ctx.font = '700 13px system-ui'; ctx.fillText(end ? 'B' : 'A', x, y + 1) }
-  })
+  for (const { p, text: letter } of extra.marks ?? []) {
+    const [x, y] = at(p); ctx.beginPath(); ctx.arc(x, y, letter ? 12 : 8, 0, 7); ctx.fillStyle = letter ? '#1f6fe5' : '#fff'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = letter ? '#fff' : '#1f6fe5'; ctx.stroke()
+    if (letter) { ctx.fillStyle = '#fff'; ctx.font = '700 13px system-ui'; ctx.fillText(letter, x, y + 1) }
+  }
   if (!game.auto && game.ride) { const b = game.bike, [x, y] = at(b.p); ctx.save(); ctx.translate(x, y); ctx.rotate(-b.heading + cam.turn); ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-8, 7.5); ctx.lineTo(-4, 0); ctx.lineTo(-8, -7.5); ctx.closePath(); ctx.fillStyle = '#16202b'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.stroke(); ctx.fill(); ctx.restore() }
 }
