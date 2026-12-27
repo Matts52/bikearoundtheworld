@@ -1,6 +1,6 @@
 # CHORE-6: Checking a city that has no official records
 
-Status: open, 2026-12-27. Stages 0 and A of [the Baku lifecycle](../cycles/baku-lifecycle.md). The `fidelity-auditor` agent gathers the evidence; the main session writes the skills, because the auditor cannot edit files.
+Status: **done in [cycle 4](../cycles/cycle-4-baku-0.md) and [cycle 5](../cycles/cycle-5-baku-a.md)**. The answer is no: 55 of 56 exact rows at the hard places stay `unverified` ([evidence](../research/07-baku-photos.md)). The skills know Baku. Stages 0 and A of [the Baku lifecycle](../cycles/baku-lifecycle.md). The `fidelity-auditor` agent gathers the evidence; the main session writes the skills, because the auditor cannot edit files.
 
 ## Why
 

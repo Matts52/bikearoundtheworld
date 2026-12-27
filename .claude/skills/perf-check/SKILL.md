@@ -18,6 +18,8 @@ Run `npm run build` first. Results go to `artifacts/perf/`.
 
 `npm run perf` rides four fixed scenes with the 60 Hz limit off, so it shows the time left over. `npm run perf:load` starts the game three times with an empty cache on a 50 Mbit/s line, straight into a ride, without the title screen. Its script memory is one reading just after loading. In both, `--webgl`, `--quality low` and `--window` change one thing, and `--url` measures another build, for old against new in turns. `npm run perf` also takes `--light dusk`. Neither covers the camera sweep, graphics memory or the delay from key to screen.
 
+Both take `--city`, and `--dist <folder>` measures another build in the same session. Scenes are in `scripts/scenes.ts`. `perf:tiles` and `check:places` cover San Francisco only: for another city they say so and exit 2.
+
 `npm run perf:tiles` covers loading and memory: it crosses the map at 45 m/s so tiles arrive faster than in play, then pans the whole map. `--for 30`, `--webgl` and `--window` change one thing. `framesHeldForTiles` should be 0.
 
 1. Production build, window at the budget's resolution, plugged in, nothing else heavy running. Record machine, browser, backend (WebGPU or WebGL 2) and pack version.
