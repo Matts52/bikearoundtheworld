@@ -2,18 +2,19 @@
 import type { Game } from '../app/game.ts'
 import type { Vec } from '../geo/coords.ts'
 import type { Route } from '../route/router.ts'
+import type { Place } from '../world/places.ts'
 import { h } from './dom.ts'
 
 /** What a screen can ask for. Each screen lives in a file of its own and knows only this. */
 export interface Screens {
   game: Game; shell: Shell; wiggle: Route
-  go(where: Route | Vec, name: string, look?: number): void
+  go(where: Route | Vec, name: string, goal?: Place | null, look?: number): void
   wander(): void
   resume(): void
   /** Ends the ride and shows the title screen. */
   leave(): void
   /** Opens the map, on a route or on places to join. `back` is where closing it leads. */
-  map(on?: Route | Vec[], back?: () => void): void
+  map(on?: Route | Vec[], back?: () => void, goal?: Place | null): void
   /** The screen that belongs to the state of the game. */
   main(): void
   settings(): void; controls(): void; library(): void

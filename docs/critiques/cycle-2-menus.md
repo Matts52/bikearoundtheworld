@@ -1,4 +1,4 @@
-# Critique, cycle 2
+# Critique, cycle 2, menus
 
 Build: commit `4869f21`, pack `3813cb75085b`, Chrome without a window. Critics: code review and playtest, neither of whom built it. Skipped: fidelity and performance (no change to the city or its drawing), safety and QA (**wording on the route cards did change, and only the code reviewer looked at it**). No release gate and no scores: this cycle changed menus only. No human played.
 

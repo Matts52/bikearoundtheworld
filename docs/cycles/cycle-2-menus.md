@@ -1,4 +1,4 @@
-# Cycle 2: better menus
+# Cycle 2, menus: get to a ride quickly
 
 Goal: build [FRQ-6](../frq/frq-6-better-menus.md): get to a ride, a kept route or a setting quickly, in any window, by keys or by gamepad.
 
@@ -18,13 +18,14 @@ Goal: build [FRQ-6](../frq/frq-6-better-menus.md): get to a ride, a kept route o
 - **Controls:** the browser's own radio buttons, checkboxes and sliders, drawn our way, so keys and screen readers keep their meaning.
 - **Search:** `src/route/search.ts`, from the city pack alone. With nothing typed it lists the places, so a gamepad can plan too.
 - **Ride again:** rides now keep their route. Older ones are matched from the places they passed.
+- **One search:** [cycle 2, places](cycle-2-places.md) was built at the same time, with a search box of its own. Joined here: From and To find its places as well as crossings, and its Find a place box is gone. Its kinds, stories, record dates and "Go here" on the map stay. Choosing only To starts at Market Street, and the game says so.
 - **Traffic during a ride:** less takes the farthest away first; more comes in out of sight. Going back five seconds does not bring back what was turned off. With traffic off, the ride says so.
 - **Settings** sit beside the street, not over it. Comfort comes before Picture, not last, so it is in view without scrolling.
 
 ## Not this cycle
 
 - A switch for people: there are none yet (FRQ-3 part B). Cars and cyclists still share one setting (FRQ-3 part A).
-- Cafes and shops in search (FRQ-4), a third route card (FRQ-2), a choice of city (FRQ-1).
+- A third route card (FRQ-2), a choice of city (FRQ-1).
 
 ## Result
 
@@ -37,9 +38,9 @@ Goal: build [FRQ-6](../frq/frq-6-better-menus.md): get to a ride, a kept route o
 | M-5 | Met | Six window sizes, checked by measurement and by looking |
 | M-6 | Met | `src/ui` |
 
-Critique: `docs/critiques/cycle-2.md`.
+Critique: `docs/critiques/cycle-2-menus.md`.
 
-Measured on: Apple silicon Mac, macOS 27, Chrome without a window, pack `3813cb75085b`, seed 1.
+Measured on: Apple silicon Mac, macOS 27, Chrome without a window, seed 1. The critics saw pack `3813cb75085b`, before places were joined in. All checks were run again after that, on pack `11bfc2807e94`; the critics have not seen the joined version.
 
 **Not tested:** a real gamepad, a screen reader, touch, Safari, Firefox, and any person. FRQ-6 asks for a real gamepad and for the player's own verdict, so it stays open until then.
 

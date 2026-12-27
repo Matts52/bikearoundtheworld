@@ -7,11 +7,14 @@ import type { Mode, Route } from '../route/router.ts'
 import type { Named } from '../route/search.ts'
 import { type Level, LEVELS } from '../route/stress.ts'
 import type { Dir, Edge } from '../world/graph.ts'
+import type { Place } from '../world/places.ts'
+import { dist } from '../geo/polyline.ts'
 import { h, metres, minutes, rise } from './dom.ts'
 import { badge, credit, factTable, levelName, levels } from './facts.ts'
 import { routeList } from './library.ts'
-import { type Camera, drawMap, LINE, type Mark } from './map.ts'
+import { type Camera, drawMap, LINE, type Mark, type Seen } from './map.ts'
 import { PlaceBox } from './placebox.ts'
+import { kindSwitches, placeFacts, record, story } from './places.ts'
 
 type Held = 'from' | 'to' | number
 export class Scout {
@@ -23,8 +26,13 @@ export class Scout {
   private from: Vec | null = null
   private to: Vec | null = null
   private via: Vec[] = []
-  /** Places chosen by name keep it. Others are named by the nearest crossing. */
-  private called = new WeakMap<Vec, string>()
+  /** Ends chosen by name keep it, and the place. Others are named by the nearest crossing. One that is dragged away is a new point, and no longer that place. */
+  private called = new WeakMap<Vec, { name: string; place: Place | null }>()
+  private place: Place | null = null
+  private seen: Seen[] = []
+  /** Where a route starts when only its end was chosen. */
+  home: Vec = [0, 0]
+  private kinds: HTMLElement
   private fromBox: PlaceBox
   private toBox: PlaceBox
   private found: Partial<Record<Mode, Route>> = {}
@@ -37,8 +45,8 @@ export class Scout {
   private placed = false
   private drag: { mark: Held; x: number; y: number; moved: boolean } | { x: number; y: number; cx: number; cy: number; moved: boolean } | null = null
   /** Set while a ride is under way: change it from here instead of starting over. */
-  onChange: ((r: Route, name: string) => boolean) | null = null
-  onRide: (r: Route, name: string) => void = () => {}
+  onChange: ((r: Route, name: string, goal: Place | null) => boolean) | null = null
+  onRide: (r: Route, name: string, goal: Place | null) => void = () => {}
   onDrop: (p: Vec) => void = () => {}
   onClose: () => void = () => {}
 
@@ -46,10 +54,16 @@ export class Scout {
     this.game = game
     const [w, s, e, n] = game.city.info.bounds
     this.cam = { x: (w + e) / 2, y: (s + n) / 2, k: 0.4, turn: 0 }
-    const find = (text: string) => game.search.find(text), set = (which: 'from' | 'to') => (hit: Named | null, stay = false) => {
-      this[which] = hit ? [...hit.p] : null
-      if (hit) this.called.set(this[which]!, hit.name)
+    this.kinds = kindSwitches(game)
+    // Distances tell two branches of one shop apart.
+    const near = () => this.from ?? (game.ride ? game.bike.p : this.world(...(this.middle() as [number, number]))), find = (text: string) => game.search.find(text, near()).map((n) => (text.trim() && n.place ? { ...n, detail: `${n.detail}, ${metres(dist(n.place.p, near()), game.settings.units)} away` } : n)), set = (which: 'from' | 'to') => (hit: Named | null, stay = false) => {
+      if (hit?.place && !hit.place.door) { this.render(); this.visit(hit.place); return }
+      const p: Vec | null = hit && [...hit.p]
+      if (hit) this.called.set(p!, { name: hit.name, place: hit.place ?? null })
+      const assumed = which === 'to' && p !== null && this.startFor()
+      this[which] = p
       const between = this.via.length; this.via = []; this.search()
+      if (assumed) this.sayStart()
       if (between && !this.message) this.message = 'The stops between were left out.'
       this.render(); this.keepSeen()
       if (hit && !stay) (this.chosen ? this.side.querySelector<HTMLElement>('button.main') : (which === 'from' ? this.toBox : this.fromBox).input)?.focus()
@@ -65,10 +79,10 @@ export class Scout {
     this.bind()
   }
   /** Shows a route, ready to be changed. */
-  show(r: Route) { if (r.stops.length > 6) { this.imported = r; this.from = this.to = null; this.via = []; this.found = {}; this.message = '' } else { this.mode = r.mode; this.stops = r.stops; this.search() } this.open(); this.fit(this.chosen ?? r) }
-  open(stops?: Vec[]) {
+  show(r: Route, goal: Place | null = null) { if (r.stops.length > 6) { this.imported = r; this.from = this.to = null; this.via = []; this.found = {}; this.message = '' } else { this.mode = r.mode; this.stops = r.stops; this.remember(goal); this.search() } this.open(); this.fit(this.chosen ?? r) }
+  open(stops?: Vec[], goal: Place | null = null) {
     this.hideAbout(); this.said = null; this.message = ''
-    if (stops) { this.stops = stops; this.imported = null; this.search() }
+    if (stops) { this.stops = stops; this.remember(goal); this.imported = null; this.search() }
     this.render()
     if (!this.placed) this.fit(null)
     if (stops && this.chosen) this.fit(this.chosen)
@@ -78,7 +92,12 @@ export class Scout {
   reset() { this.stops = []; this.search(); this.placed = false }
   /** Closes what lies on top of the map first. False if there was nothing. */
   back() { if (this.about.hidden) return false; this.hideAbout(); this.canvas.focus(); return true }
-  private hideAbout() { this.about.hidden = true; this.picked = null }
+  private hideAbout() { this.about.hidden = true; this.picked = null; this.place = null }
+  private remember(goal: Place | null) { if (goal && this.to) this.called.set(this.to, { name: goal.name, place: goal }) }
+  private get goal(): Place | null { return (!this.imported && this.to && this.called.get(this.to)?.place) || null }
+  /** Gives a route with only an end somewhere to start: where the rider is, or where the Wiggle does. True if that has to be said. */
+  private startFor() { if (this.from) return false; this.from = [...(this.onChange ? this.game.bike.p : this.home)]; return !this.onChange }
+  private sayStart() { if (this.found.calm) this.message = 'Starting where the Wiggle does, by Market Street. Change From, or drag A, to start somewhere else.' }
   private set stops(all: Vec[]) { const list = all.map((p): Vec => { const q: Vec = [p[0], p[1]], name = this.called.get(p); if (name) this.called.set(q, name); return q }); this.from = list[0] ?? null; this.to = list.length > 1 ? list[list.length - 1] : null; this.via = list.slice(1, -1) }
   private get stops(): Vec[] { return [this.from, ...this.via, this.to].filter((p) => p !== null) }
   private at(m: Held) { return m === 'from' ? this.from : m === 'to' ? this.to : this.via[m] }
@@ -97,7 +116,7 @@ export class Scout {
     const routes = this.imported ? [{ route: this.imported, on: true }] : (['calm', 'shortest'] as Mode[]).flatMap((m) => (this.found[m] ? [{ route: this.found[m], on: m === this.mode }] : []))
     const ends = this.imported ? [this.imported.stops[0], this.imported.stops[this.imported.stops.length - 1]] : [this.from, this.to]
     const marks: Mark[] = [...(this.imported ? [] : this.via.map((p) => ({ p, text: '' as const }))), ...(ends[0] ? [{ p: ends[0], text: 'A' as const }] : []), ...(ends[1] ? [{ p: ends[1], text: 'B' as const }] : [])]
-    drawMap(this.canvas.getContext('2d')!, this.game, w, hgt, this.cam, { routes, marks, picked: this.picked, names: true })
+    drawMap(this.canvas.getContext('2d')!, this.game, w, hgt, this.cam, { routes, marks, picked: this.picked, place: this.place, seen: this.seen, names: true })
     if (document.activeElement === this.canvas && this.canvas.matches(':focus-visible, .pad *')) { const x = this.canvas.getContext('2d')!, [mx, my] = this.middle(); x.strokeStyle = '#16202b'; x.lineWidth = 2; x.beginPath(); x.moveTo(mx - 12, my); x.lineTo(mx + 12, my); x.moveTo(mx, my - 12); x.lineTo(mx, my + 12); x.stroke() }
   }
   /** The part of the map that nothing lies over: left, top, right and bottom, in pixels. */
@@ -119,38 +138,63 @@ export class Scout {
       const d = this.drag; if (!d) return
       if (Math.hypot(e.offsetX - d.x, e.offsetY - d.y) > 5) d.moved = true
       if ('mark' in d) { if (d.moved) this.move(d.mark, this.world(e.offsetX, e.offsetY)); return }
-      if (d.moved) { this.cam.x = d.cx - (e.offsetX - d.x) / this.cam.k; this.cam.y = d.cy + (e.offsetY - d.y) / this.cam.k; this.keepIn(); this.about.hidden = true }
+      if (d.moved) { this.cam.x = d.cx - (e.offsetX - d.x) / this.cam.k; this.cam.y = d.cy + (e.offsetY - d.y) / this.cam.k; this.keepIn(); this.hideAbout() }
     }
-    c.onpointerup = (e) => { const d = this.drag; this.drag = null; if (!d) return; if ('mark' in d && d.moved) { const s = this.game.router.snap(this.at(d.mark)!); if (s) this.move(d.mark, s.p); this.search(); this.render() } else if (!d.moved) this.pick(this.world(e.offsetX, e.offsetY), e.offsetX, e.offsetY) }
+    c.onpointerup = (e) => { const d = this.drag; this.drag = null; if (!d) return; if ('mark' in d && d.moved) { const s = this.game.router.snap(this.at(d.mark)!); if (s) this.move(d.mark, s.p); this.search(); this.render() } else if (!d.moved) this.ask(e.offsetX, e.offsetY) }
     c.onwheel = (e) => { e.preventDefault(); this.zoom(Math.exp(-e.deltaY * 0.0016), e.offsetX, e.offsetY) }
     c.onkeydown = (e) => {
-      const m = 60 / this.cam.k, go: Record<string, () => void> = { ArrowLeft: () => (this.cam.x -= m), ArrowRight: () => (this.cam.x += m), ArrowUp: () => (this.cam.y += m), ArrowDown: () => (this.cam.y -= m), '+': () => this.zoom(1.25), '=': () => this.zoom(1.25), '-': () => this.zoom(0.8), Enter: () => { const [x, y] = this.middle(); this.pick(this.world(x, y), x, y); this.about.querySelector('button')?.focus() } }
+      const m = 60 / this.cam.k, go: Record<string, () => void> = { ArrowLeft: () => (this.cam.x -= m), ArrowRight: () => (this.cam.x += m), ArrowUp: () => (this.cam.y += m), ArrowDown: () => (this.cam.y -= m), '+': () => this.zoom(1.25), '=': () => this.zoom(1.25), '-': () => this.zoom(0.8), Enter: () => { const [x, y] = this.middle(); this.ask(x, y); this.about.querySelector('button')?.focus() } }
       if (go[e.key]) { e.preventDefault(); go[e.key](); this.keepIn() }
     }
   }
-  private zoom(f: number, x = this.middle()[0], y = this.middle()[1]) { const p = this.world(x, y); this.cam.k = Math.min(6, Math.max(0.1, this.cam.k * f)); const q = this.world(x, y); this.cam.x += p[0] - q[0]; this.cam.y += p[1] - q[1]; this.keepIn(); this.about.hidden = true }
+  private zoom(f: number, x = this.middle()[0], y = this.middle()[1]) { const p = this.world(x, y); this.cam.k = Math.min(6, Math.max(0.1, this.cam.k * f)); const q = this.world(x, y); this.cam.x += p[0] - q[0]; this.cam.y += p[1] - q[1]; this.keepIn(); this.hideAbout() }
   /** The middle of what can be seen stays on the map. */
   private keepIn() { const [w, s, e, n] = this.game.city.info.bounds, [x, y] = this.world(...(this.middle() as [number, number])); this.cam.x += Math.min(e, Math.max(w, x)) - x; this.cam.y += Math.min(n, Math.max(s, y)) - y }
-  /** A click asks about a street, and offers what can be done there. */
+  /** A click on a mark asks about that place, anywhere else about the street. */
+  private ask(x: number, y: number) {
+    const hit = this.seen.map((s) => ({ ...s, d: Math.hypot(s.x - x, s.y - y) })).filter((s) => s.d < 12).sort((a, b) => a.d - b.d)[0]
+    if (hit) this.tell(hit.p, x, y); else this.pick(this.world(x, y), x, y)
+  }
+  /** Goes to a place found by name, clear of the panel, and says what is known of it. */
+  private visit(p: Place) {
+    this.cam.k = Math.max(this.cam.k, 1.8)
+    const [x, y] = this.middle(); this.cam.x = p.p[0] - (x - this.el.clientWidth / 2) / this.cam.k; this.cam.y = p.p[1] + (y - this.el.clientHeight / 2) / this.cam.k; this.keepIn()
+    this.tell(p, ...(this.screen(p.p) as [number, number]))
+  }
+  private tell(p: Place, x: number, y: number) {
+    const door = p.door
+    this.picked = null; this.place = p
+    this.about.replaceChildren(...placeFacts(this.game, p), ...(door ? [this.choices(door, { name: p.name, place: p }), h('div.row', {}, h('button', { onclick: () => this.onDrop([...door]) }, 'Wander from here'))] : []))
+    this.about.hidden = false; this.put(x + Math.min(90, p.name.length * 3.2), y)
+  }
+  /** What a street or a place can be used for. */
+  private choices(at: Vec, named?: { name: string; place: Place }) {
+    const use = (label: string, f: (p: Vec) => void, main = false) => h(main ? 'button.main' : 'button', { onclick: () => {
+      const p: Vec = [...at], assumed = label.startsWith('Go here') && this.startFor()
+      if (named) this.called.set(p, named)
+      f(p); this.hideAbout(); this.search(); if (assumed) this.sayStart(); this.render(); this.keepSeen(); this.canvas.focus()
+    } }, label)
+    return h('div.row', {}, use(this.onChange && !this.from ? 'Go here from where I am' : 'Go here', (p) => { this.to = p }, true), use('Start here', (p) => { this.from = p }), this.from && this.to ? use('Go through here', (p) => { this.via.push(p) }) : null)
+  }
+  private put(x: number, y: number) {
+    this.about.style.maxHeight = `${this.el.clientHeight - 60}px`; this.about.style.overflow = 'auto'
+    const w = this.about.offsetWidth, hgt = this.about.offsetHeight
+    this.about.style.left = `${Math.min(this.el.clientWidth - w - 12, Math.max(12, x + 18))}px`; this.about.style.top = `${Math.max(12, Math.min(this.el.clientHeight - hgt - 40, y - 40))}px`
+  }
+  /** Asks about a street, and offers what can be done there. */
   private pick(p: Vec, x: number, y: number) {
     const snap = this.game.router.snap(p)
     if (!snap || Math.hypot(snap.p[0] - p[0], snap.p[1] - p[1]) * this.cam.k > 40) { this.hideAbout(); return }
-    this.picked = snap.edge
+    this.picked = snap.edge; this.place = null
     const g = this.game.city.graph, e = snap.edge, dirs = ([1, -1] as Dir[]).filter((d) => g.bikeMay(e, d)), one = dirs.map((d) => this.game.router.stressOf(e, d)), same = one.length === 2 && one[0].reason === one[1].reason
     const compass = (d: Dir) => ['east', 'north-east', 'north', 'north-west', 'west', 'south-west', 'south', 'south-east'][((Math.round((e.line.place(e.line.length / 2).heading + (d === 1 ? 0 : Math.PI)) / (Math.PI / 4)) % 8) + 8) % 8]
-    const use = (label: string, f: () => void) => h('button', { onclick: () => { f(); this.hideAbout(); this.search(); this.render(); this.keepSeen(); this.canvas.focus() } }, label)
     const detail = h('div'), a = this.game.city.ground.height(...e.line.place(0).p), b = this.game.city.ground.height(...e.line.place(e.line.length).p), grade = Math.round((Math.abs(b - a) / Math.max(1, e.line.length)) * 100)
     this.about.replaceChildren(h('h3', {}, e.src.name || (e.src.kind === 'path' ? 'Bike path' : 'Unnamed street')),
       ...one.slice(0, same ? 1 : 2).map((s, i) => h('div.row', { style: 'flex-wrap:nowrap' }, badge(s), h('div', {}, h('b', {}, `${levelName(s)}${same || dirs.length === 1 ? '' : `, going ${compass(dirs[i])}`}`), h('div.small', {}, s.reason)))),
       h('div.small', {}, `${grade < 1 ? 'Flat' : `${grade}% on average over this block`}${this.game.router.hasTracks(e) ? '. Streetcar tracks' : ''}`),
-      h('div.row', {}, use('Start here', () => { this.from = snap.p }), use('Go here', () => { this.to = snap.p }), this.from && this.to ? use('Go through here', () => { this.via.push(snap.p) }) : null),
-      h('div.row', {}, h('button', { onclick: () => this.onDrop(snap.p) }, 'Wander from here'), h('button.plain', { onclick: (ev: Event) => { (ev.target as HTMLElement).remove(); detail.append(factTable(this.game, e, dirs[0] ?? 1)); place() } }, 'How do we know?')), detail)
-    this.about.hidden = false
-    const place = () => {
-      const w = this.about.offsetWidth, hgt = this.about.offsetHeight
-      this.about.style.left = `${Math.min(this.el.clientWidth - w - 12, Math.max(12, x + 18))}px`; this.about.style.top = `${Math.max(12, Math.min(this.el.clientHeight - hgt - 40, y - 40))}px`
-    }
-    this.about.style.maxHeight = `${this.el.clientHeight - 60}px`; this.about.style.overflow = 'auto'; place()
+      this.choices(snap.p),
+      h('div.row', {}, h('button', { onclick: () => this.onDrop(snap.p) }, 'Wander from here'), h('button.plain', { onclick: (ev: Event) => { (ev.target as HTMLElement).remove(); detail.append(factTable(this.game, e, dirs[0] ?? 1)); this.put(x, y) } }, 'How do we know?')), detail)
+    this.about.hidden = false; this.put(x, y)
   }
   private option(mode: Mode, r: Route) {
     const w = r.worst
@@ -172,12 +216,12 @@ export class Scout {
       w ? h('p.small', {}, `${w.where} is the hardest part. ${w.reason}.`) : null, n ? h('ul', {}, ...r.watch.map((x) => h('li.small', {}, x.text))) : null)
   }
   private name(r: Route) {
-    const a = (this.from && !this.imported && this.called.get(this.from)) || r.steps[0].street, b = (this.to && !this.imported && this.called.get(this.to)) || r.steps.filter((s) => s.street).at(-1)!.street
+    const a = (this.from && !this.imported && this.called.get(this.from)?.name) || r.steps[0].street, b = (this.to && !this.imported && this.called.get(this.to)?.name) || r.steps.filter((s) => s.street).at(-1)!.street
     return a === b ? a : `${a} to ${b}`
   }
   private save(r: Route) {
-    const { store } = this.game, wish = this.game.wish(r), same = JSON.stringify(wish)
-    if (store.data.routes.some((s) => JSON.stringify({ mode: s.mode, stops: s.stops }) === same)) this.message = 'You have saved this route already.'
+    const { store } = this.game, wish = this.game.wish(r, this.goal), same = JSON.stringify(wish)
+    if (store.data.routes.some((s) => JSON.stringify({ mode: s.mode, stops: s.stops, to: s.to }) === same)) this.message = 'You have saved this route already.'
     else { store.data.routes.push({ id: `${Date.now()}`, name: this.name(r), ...wish, made: new Date().toISOString() }); store.write(); this.message = store.problem || 'Saved. It is on the title screen under Your routes and rides.' }
     this.render()
   }
@@ -190,29 +234,30 @@ export class Scout {
   render() {
     const g = this.game, r = this.chosen, x = g.explored(), u = g.settings.units, on = document.activeElement as HTMLElement | null, held = this.side.contains(on) ? on : null, top = this.side.scrollTop
     const button = (k: string, label: string, f: () => void, kind = '') => h(kind ? `button.${kind}` as 'button' : 'button', { 'data-k': k, onclick: f }, label)
-    const label = (p: Vec | null) => (p ? this.called.get(p) ?? g.search.label(p) : '')
+    const label = (p: Vec | null) => (p ? this.called.get(p)?.name ?? g.search.label(p) : '')
     this.fromBox.show(label(this.from)); this.toBox.show(label(this.to))
     const file = h('input', { type: 'file', accept: '.gpx', style: 'display:none', onchange: (e: Event) => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) void this.read(f) } })
     const live = this.onChange
     this.side.replaceChildren(...[h('div.head', {}, h('h2', {}, live ? 'Change your route' : 'Plan a route'), button('close', 'Close', () => this.onClose())),
       this.fromBox.el, this.toBox.el,
       this.from && this.to ? h('div.row', {}, button('swap', 'Swap ends', () => { this.stops = this.stops.reverse(); this.search(); this.render() }), this.via.length ? button('via', `Remove ${this.via.length} stop${this.via.length > 1 ? 's' : ''} between`, () => { this.via = []; this.search(); this.render() }) : null) : null,
-      !r && !this.message ? h('p.small', {}, 'Type above, or click the map: each street says how stressful it is and why, and lets you start or go there.') : null,
+      !r && !this.message ? h('p.small', {}, 'Type a cafe, a park, a crossing or a street, or click the map: each street says how stressful it is and why, and lets you start or go there.') : null,
       this.message ? h('p', { role: 'status' }, this.message) : null,
       this.imported ? h('div.option', {}, h('b', {}, 'This ride'), this.figures(this.imported), levels(this.imported)) : null,
       this.found.calm ? this.option('calm', this.found.calm) : null, this.found.shortest ? this.option('shortest', this.found.shortest) : null,
-      r ? h('div.row', {}, live ? button('main', 'Follow this from here', () => { if (!live(r, this.name(r))) { this.message = 'No rideable way joins it from where you are.'; this.render() } }, 'main') : null, button(live ? 'again' : 'main', live ? 'Start again at A' : 'Ride this', () => this.onRide(r, this.name(r)), live ? '' : 'main'), button('save', 'Save', () => this.save(r)), button('gpx', 'Export GPX', () => this.gpx(r))) : null,
+      r ? h('div.row', {}, live ? button('main', 'Follow this from here', () => { if (!live(r, this.name(r), this.goal)) { this.message = 'No rideable way joins it from where you are.'; this.render() } }, 'main') : null, button(live ? 'again' : 'main', live ? 'Start again at A' : 'Ride this', () => this.onRide(r, this.name(r), this.goal), live ? '' : 'main'), button('save', 'Save', () => this.save(r)), button('gpx', 'Export GPX', () => this.gpx(r))) : null,
       this.found.calm && this.found.shortest ? h('p.small', {}, this.trade(this.found.calm, this.found.shortest)) : null,
       r ? this.details(r) : null,
+      this.goal ? h('div.goal', {}, h('h3', {}, `About ${this.goal.name}`), story(this.goal), record(this.goal)) : null,
       r && !this.imported ? h('p.small', {}, 'To change it, click a street and choose Go through here, or drag A, B or a stop.') : null,
       !r && (g.store.data.routes.length || this.said) ? h('div.list', {}, h('h3', {}, 'Your routes'), this.said, ...routeList(g, [{ label: 'Open', f: (s) => this.load(s) }], (said) => { this.said = said; this.render(); this.side.querySelector<HTMLElement>('.said button, .list button')?.focus() })) : null,
-      h('div.row', {}, r || this.from || this.to ? button('clear', 'Start over', () => { this.stops = []; this.search(); this.render(); this.fromBox.input.focus() }) : null, button('import', 'Import GPX', () => file.click()), file),
+      this.kinds, h('div.row', {}, r || this.from || this.to ? button('clear', 'Start over', () => { this.stops = []; this.search(); this.render(); this.fromBox.input.focus() }) : null, button('import', 'Import GPX', () => file.click()), file),
       r ? null : h('p.small', {}, `You have ridden ${metres(x.done * 1000, u)} of ${metres(x.all * 1000, u)} of streets and found ${x.places} of ${x.ofPlaces} places. Streets you know have a purple line.`)].filter((c) => c !== null))
     // Everything was drawn anew: put the focus and the scroll back where they were.
     this.side.scrollTop = top
     if (held && document.activeElement !== held) (this.side.contains(held) ? held : this.side.querySelector<HTMLElement>(`[data-k="${held.dataset.k}"]`) ?? this.side.querySelector<HTMLElement>('button.main, input'))?.focus({ preventScroll: true })
   }
-  private load(s: SavedRoute) { const r = this.game.again(s); if (r) { this.show(r); this.side.querySelector<HTMLElement>('button.main')?.focus() } else { this.message = 'The streets on this map no longer allow that route.'; this.render() } }
+  private load(s: SavedRoute) { const r = this.game.again(s); if (r) { this.show(r, this.game.goalOf(s)); this.side.querySelector<HTMLElement>('button.main')?.focus() } else { this.message = 'The streets on this map no longer allow that route.'; this.render() } }
   /** Moves the map if part of the route, or an end, lies outside the view or under something. */
   private keepSeen() {
     const [l, t, r, b] = this.open4(), hidden = (p: Vec) => { const [x, y] = this.screen(p); return x < l + 14 || x > r - 14 || y < t + 14 || y > b - 14 }

@@ -11,7 +11,7 @@ const box = (was: Record<string, string> = {}) => ({ getItem: (k: string) => was
 const open = (store = new Store(box()), seed = 1) => {
   Object.assign(globalThis, { window: { addEventListener() {} } })
   const g = new Game(load(), store, seed)
-  g.view = { settle: async () => {}, setRoute() {}, setMarkers() {}, cut() {} } as unknown as Game['view']
+  g.view = { settle: async () => {}, setRoute() {}, setMarkers() {}, setLabels() {}, cut() {} } as unknown as Game['view']
   return g
 }
 const wiggle = (g: Game) => g.plan([g.local([-122.42723, 37.76935]), g.local([-122.4344, 37.772]), g.local([-122.4425, 37.773])], 'calm')!
@@ -21,12 +21,14 @@ test('typing finds crossings in either order, places, and names with accents, an
   assert.equal(first('haight and scott'), 'Haight Street and Scott Street'); assert.equal(first('scott st & haight st'), 'Scott Street and Haight Street'); assert.deepEqual(s.find('scott haight')[0].p, s.find('haight scott')[0].p)
   assert.equal(first('Alamo'), 'Alamo Square'); assert.match(first('jose sarria'), /^José Sarria/); assert.equal(first('duboce park'), 'Duboce Park')
   assert.deepEqual(s.find('nowhere at all'), []); assert.deepEqual(s.find('and'), [])
-  const all = s.find(''); for (const p of [...load().streets.places.filter((p) => p.kind !== 'stop'), { name: 'Panhandle' }, { name: 'Mission Dolores Park' }]) assert.ok(all.some((n) => n.name === p.name), `${p.name} can be picked without typing`)
-  for (const n of [...all, ...s.find('street', 1e4)]) assert.ok(router.snap(n.p), `${n.name} can be reached`)
+  const all = s.find(''); for (const p of load().streets.places.filter((p) => p.find && p.door)) assert.ok(all.some((n) => n.name === p.name), `${p.name} can be picked without typing`)
+  assert.equal(first('grind'), 'The Grind Cafe'); assert.equal(first('panhandle'), 'Panhandle')
+  for (const n of all) assert.ok(router.snap(n.p), `${n.name} can be reached`)
 })
 test('a found crossing lies on both of its streets, and a clicked one gets the same name', { skip }, () => {
   const g = open(), graph = g.city.graph
-  for (const n of g.search.find('street', 1e4).filter((x) => /^Crossing/.test(x.detail))) for (const street of n.name.split(' and ')) assert.ok([...graph.around(n.p, 30)].some((e) => e.src.name === street && e.line.nearest(n.p).d < 30), `${n.name} is by ${street}`)
+  const crossings = [...new Set(graph.edges.map((e) => e.src.name).filter(Boolean))].flatMap((n) => g.search.find(n)).filter((x) => /^Crossing/.test(x.detail)); assert.ok(crossings.length > 400)
+  for (const n of crossings) for (const street of n.name.split(' and ')) assert.ok([...graph.around(n.p, 30)].some((e) => e.src.name === street && e.line.nearest(n.p).d < 30), `${n.name} is by ${street}`)
   assert.match(g.search.label(g.search.find('haight scott')[0].p), /Haight Street|Scott Street/)
 })
 test('a ride can be ridden again: by its route, also after a reload, or by the streets it took', { skip }, async () => {
@@ -38,6 +40,11 @@ test('a ride can be ridden again: by its route, also after a reload, or by the s
   const old: Ride = { ...kept, route: undefined, path: Array.from({ length: Math.floor(r.length / 14) }, (_, i) => g.world(r.pts[Math.min(r.pts.length - 1, Math.floor((i * 14 * r.pts.length) / r.length))])) }
   const by = again.again(old)!; assert.ok(Math.abs(by.length - r.length) < r.length * 0.1, `${by.length} of ${r.length} m`)
   assert.equal(again.again({ ...old, path: [old.path[0]] }), null)
+})
+test('a ride to a place still goes to that place when it is ridden again', { skip }, async () => {
+  const was: Record<string, string> = {}, g = open(new Store(box(was))), cafe = g.search.find('grind')[0], r = g.plan([g.local([-122.42723, 37.76935]), cafe.p], 'calm')!
+  await g.begin(r, 'x', false, undefined, cafe.place); g.ride!.metres = 500; g.finish(true)
+  const again = open(new Store(box(was))); assert.equal(again.goalOf(again.store.data.rides[0])!.name, 'The Grind Cafe')
 })
 test('a damaged route in a save is left out, and its ride is kept', () => {
   const ride = { id: 'a', name: 'a', made: 'a', metres: 100, climb: 0, seconds: 9, byLevel: [0, 0, 0, 0], path: [], notes: [], done: true }

@@ -41,29 +41,30 @@ async function start() {
   const waited = () => { if (shell.name === 'wait') s.main() }
   const s: Screens = {
     game, shell, wiggle, refresh,
-    go: (where, name, look) => { shell.wait(); shownFor = null; hud.hint(!store.data.rodeBefore || (store.data.rides.at(-1)?.metres ?? 0) < 300); void game.begin(where, name, false, look).then(waited) },
-    wander: () => s.go(toLocal(-122.4331, 37.76935), 'Wander', 0),
+    go: (where, name, goal = null, look) => { shell.wait(); shownFor = null; hud.hint(!store.data.rodeBefore || (store.data.rides.at(-1)?.metres ?? 0) < 300); void game.begin(where, name, false, look, goal).then(waited) },
+    wander: () => s.go(toLocal(-122.4331, 37.76935), 'Wander', null, 0),
     resume: () => { shell.clear(); game.setState('riding') },
     leave: () => { game.finish(false); game.ride = null; shell.wait(); if (shownFor) { shownFor = null; scout.reset() } void game.begin(wiggle, '', true).then(waited) },
-    map: (on, back) => {
+    map: (on, back, goal = null) => {
       const riding = game.state === 'riding'
       if (riding) game.setState('paused')
       shell.put('map', scout.el)
       const live = game.state === 'paused' && game.ride !== null
-      scout.onChange = live ? (r, name) => {
-        const was = game.ride!.route, ok = game.change(r)
+      scout.onChange = live ? (r, name, to) => {
+        const was = game.ride!.route, ok = game.change(r, to)
         if (ok && JSON.stringify(was) !== JSON.stringify(game.ride!.route)) game.ride!.name = name // another route, so not "The Wiggle" any more
         if (ok) s.resume()
         return ok
       } : null
       scout.onClose = back ?? (riding ? s.resume : s.main)
-      if (on && 'runs' in on) scout.show(on)
-      else if (live && !on && game.planned && shownFor !== game.planned) { shownFor = game.planned; scout.show(game.planned) } else scout.open(on)
+      if (on && 'runs' in on) scout.show(on, goal)
+      else if (live && !on && game.planned && shownFor !== game.planned) { shownFor = game.planned; scout.show(game.planned, game.goal) } else scout.open(on, goal)
     },
     main: () => { if (game.state === 'title') home(s); else if (game.state === 'paused') pause(s); else if (game.state === 'arrived') arrived(s); else shell.clear() },
     settings: () => settings(s), controls: () => controls(s), library: () => library(s),
   }
-  scout.onRide = (r, name) => s.go(r, name)
+  scout.home = MARKET
+  scout.onRide = (r, name, goal) => s.go(r, name, goal)
   scout.onDrop = (p) => s.go(p, 'Wander')
   game.onChange = () => { if (shell.name === '' || shell.name === 'wait' || game.state === 'arrived') s.main() }
   game.onMenu = (w) => {

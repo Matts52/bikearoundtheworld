@@ -16,7 +16,7 @@ export function home(s: Screens) {
   const count = (n: number, what: string) => (n ? `${n} ${what}${n > 1 ? 's' : ''}` : ''), kept = [count(d.routes.length, 'saved route'), count(d.rides.length, 'past ride')].filter(Boolean).join(', ')
   shell.put('home', h('div.title.card', {}, h('h1', {}, 'Wiggle'), h('p', {}, 'Ride the real streets of San Francisco. Find your own calmer way across town.'),
     h('div.choices', {},
-      last && !again ? choose(`Ride again: ${last.ride.name}`, `${metres(last.route.length, u)}, last ridden ${day(last.ride.made)}`, () => s.go(last.route, last.ride.name), true) : null,
+      last && !again ? choose(`Ride again: ${last.ride.name}`, `${metres(last.route.length, u)}, last ridden ${day(last.ride.made)}`, () => s.go(last.route, last.ride.name, game.goalOf(last.ride)), true) : null,
       choose(again ? 'Ride the Wiggle again' : 'Ride the Wiggle', `Market Street to the Panhandle, ${metres(wiggle.length, u)}`, () => s.go(wiggle, 'The Wiggle'), !last || !!again),
       kept ? choose('Your routes and rides', kept, () => s.library()) : null,
       choose('Plan a route', 'Search or click, and compare two ways by stress', () => s.map()), choose('Wander', 'Start by Duboce Park, go anywhere, find places', () => s.wander())),

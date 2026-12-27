@@ -3,6 +3,7 @@ import type { Route } from '../route/router.ts'
 import type { Level } from '../route/stress.ts'
 import { h, metres, minutes, rise } from './dom.ts'
 import { badge, factTable, levelName, levels } from './facts.ts'
+import { record, story } from './places.ts'
 import { traffic } from './settings.ts'
 import type { Screens } from './shell.ts'
 
@@ -28,12 +29,12 @@ export function arrived(s: Screens) {
   const { game, shell } = s, r = game.planned, ride = game.ride!, u = game.settings.units, ends = r && [r.stops[0], r.stops[r.stops.length - 1]], other = r && ends ? game.plan(ends, r.mode === 'calm' ? 'shortest' : 'calm') : null
   const x = game.explored(), pins = game.store.data.pins.filter((p) => p.made >= ride.made), way = r?.mode === 'calm' ? 'shortest' : 'lower-stress'
   const rows: [string, (q: Route) => string][] = [['Distance', (q) => metres(q.length, u)], ['Climb', (q) => rise(q.climb, u)], ['Steepest', (q) => `${Math.round(q.steepest * 100)}%`], [game.settings.bike === 'electric' ? 'Time by e-bike' : 'Riding time', (q) => minutes(q.seconds)], ['On busy streets', (q) => metres(q.byLevel[3] + q.byLevel[4], u)]]
-  shell.panel('arrived', `You made it: ${ride.name}`, [rideFacts(s),
+  shell.panel('arrived', `You made it: ${ride.name}`, [game.goal ? h('div.goal', {}, story(game.goal), record(game.goal)) : null, rideFacts(s),
     r?.worst ? h('div.told', {}, badge(r.worst), h('div', {}, h('b', {}, `Hardest part: ${r.worst.where}`), h('div.small', {}, `${levelName(r.worst)}. ${r.worst.reason}`))) : null,
     r && other && Math.abs(other.length - r.length) + Math.abs(other.climb - r.climb) > 15 ? h('table', {}, h('tr', {}, h('th', {}, ''), h('th', {}, 'This way'), h('th', {}, `${r.mode === 'calm' ? 'Shortest' : 'Lower stress'}${r.stops.length > 2 ? ', start to end' : ''}`)), ...rows.map(([k, f]) => h('tr', {}, h('th', {}, k), h('td', {}, f(r)), h('td', {}, f(other))))) : null,
     ride.notes.length ? h('div', {}, h('h3', {}, 'What the street taught'), h('ul', {}, ...ride.notes.slice(0, 4).map((n) => h('li.small', {}, n)))) : null,
     h('p.small', {}, `${pins.length ? `You pinned ${pins.length} place${pins.length > 1 ? 's' : ''}. ` : ''}You have now ridden ${metres(x.done * 1000, u)} of streets.${game.store.problem ? ` ${game.store.problem}` : ''}`),
     h('p.small', {}, 'Before you ride this for real: drivers here give way more than real ones do, light timings are made up, and streets change. What you see outside wins.')],
-  [shell.button('Change this route', () => s.map(r ? [...r.stops] : undefined), 'main'), shell.button('Ride it again', () => r && s.go(r, ride.name)),
-    r && other ? shell.button(`Try the ${way} way${other.worst ? ` (hardest part: ${levelName(other.worst).toLowerCase()})` : ''}`, () => s.go(other, `${ride.name.replace(/, (shortest|lower-stress) way$/, '')}, ${way} way`)) : null, shell.button('Done', () => s.leave())])
+  [shell.button('Change this route', () => s.map(r ? [...r.stops] : undefined, undefined, game.goal), 'main'), shell.button('Ride it again', () => r && s.go(r, ride.name, game.goal)),
+    r && other ? shell.button(`Try the ${way} way${other.worst ? ` (hardest part: ${levelName(other.worst).toLowerCase()})` : ''}`, () => s.go(other, `${ride.name.replace(/, (shortest|lower-stress) way$/, '')}, ${way} way`, game.goal)) : null, shell.button('Done', () => s.leave())])
 }

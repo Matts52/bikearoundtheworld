@@ -122,6 +122,8 @@ async function found() {
   await p.locator('#to').click(); await p.keyboard.press('Enter'); assert.equal(await p.locator('#to').inputValue(), '', 'Enter alone chooses nothing'); await p.keyboard.press('Escape')
   await p.locator('#from').click(); await p.keyboard.type('scott haight'); await p.keyboard.press('Tab'); assert.equal(await p.locator('#from').inputValue(), 'Scott Street and Haight Street'); assert.equal((await focus(p)).id, 'to')
   await p.keyboard.type('panhandle'); await p.getByRole('heading', { name: 'Plan a route' }).click(); await p.waitForSelector('.option'); assert.equal(await p.locator('#to').inputValue(), 'Panhandle', 'typed and left by mouse')
+  await p.getByRole('button', { name: 'Start over' }).click(); await p.locator('#to').click(); await p.keyboard.type('grind'); await p.keyboard.press('Enter')
+  assert.match(await p.locator('.side').innerText(), /Starting where the Wiggle does/, 'an end alone gets a start, and says so'); assert.match(await p.locator('.goal').innerText(), /The Grind Cafe[\s\S]*record of/, 'the place says how old its record is'); await p.screenshot({ path: `${out}/place.png` })
   // This route has missing facts away from its hardest part. Its card must say so while everything is closed.
   await p.evaluate(() => { const { scout, game } = window as any; scout.open([game.local([-122.447999, 37.771523]), game.local([-122.424659, 37.765692])]) }); assert.match(await p.locator('.option').first().innerText(), /facts are missing/)
   await p.getByRole('button', { name: 'Close' }).click(); await p.getByRole('button', { name: /^Ride the Wiggle/ }).click(); await until(p, 'riding')

@@ -20,8 +20,8 @@ export function routeList(game: Game, open: { label: string; f: (r: SavedRoute) 
 export function library(s: Screens, said: Node | null = null, all = false) {
   const { game, shell } = s, d = game.store.data, u = game.settings.units, back = () => library(s, null, all)
   const lost = h('p.said', { role: 'status' }, 'The streets on this map no longer allow that ride. Try planning it again.')
-  const ride = (was: Ride | SavedRoute) => { const r = game.again(was); if (r) s.go(r, was.name); else library(s, lost, all) }
-  const look = (was: Ride | SavedRoute) => { const r = game.again(was); if (r) s.map(r, back); else library(s, lost, all) }
+  const ride = (was: Ride | SavedRoute) => { const r = game.again(was); if (r) s.go(r, was.name, game.goalOf(was)); else library(s, lost, all) }
+  const look = (was: Ride | SavedRoute) => { const r = game.again(was); if (r) s.map(r, back, game.goalOf(was)); else library(s, lost, all) }
   const rides = [...d.rides].reverse(), shown = all ? rides : rides.slice(0, FIRST)
   const calm = (r: Ride) => Math.round(((r.byLevel[0] + r.byLevel[1]) / Math.max(1, r.metres)) * 100)
   shell.panel('library', 'Your routes and rides', [said, h('p.small', {}, 'Press one to ride it again.'),
