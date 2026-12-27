@@ -6,6 +6,8 @@ import { hash, rng } from '../geo/random.ts'
 import type { City } from '../world/city.ts'
 import type { Edge } from '../world/graph.ts'
 import type { PackTile } from '../world/pack.ts'
+import { pavementOf } from '../world/pavement.ts'
+import { stand } from './place.ts'
 import type { Item } from './pool.ts'
 
 export interface Furniture { lamps: Item[]; poles: Item[]; bins: Item[]; hydrants: Item[]; /** Ends of each stretch of wire, in the drawing's axes. */ wires: number[] }
@@ -26,7 +28,7 @@ export function furniture(city: City, tile: PackTile, edges: Edge[], place: Plac
   // Where there are bridges, nothing stands under one, in the water or on a freeway.
   const water = city.streets.areas.filter((a) => a.kind === 'water')
   const clear = (p: Vec) => !ground.decks.size || (ground.height(p[0], p[1], Infinity) - ground.height(p[0], p[1]) < 0.5 && !water.some((a) => inside(p, a.ring)) && ![...city.graph.around(p, 9)].some((e) => e.src.kind === 'freeway' && e.line.nearest(p).d < e.section.left + 0.35))
-  const put = (list: Item[], p: Vec, heading: number, own: Edge | null) => { if (!clear(p) || !standable(city, trees, walls, p, own)) return false; list.push({ p, m: place(p, ground.height(p[0], p[1]), heading).clone() }); return true }
+  const put = (list: Item[], p: Vec, heading: number, own: Edge | null) => { if (!clear(p) || pavementOf(city).clear(p) !== p || !standable(city, trees, walls, p, own)) return false; list.push({ p, m: place(p, stand(city, p).z, heading).clone() }); return true }
   for (const e of edges) {
     if (e.src.kind !== 'street' || e.inner || e.src.cls === 'service' || e.src.bridge || ground.decks.has(e.id)) continue
     const s0 = e.trimA + 5, s1 = e.line.length - e.trimB - 5, chance = rng(hash(`furniture${e.src.way}:${e.id}`)), busy = ['primary', 'secondary', 'tertiary', 'trunk'].includes(e.src.cls)
@@ -39,7 +41,7 @@ export function furniture(city: City, tile: PackTile, edges: Edge[], place: Plac
       const side = hash(`side${e.src.name}`) % 2 ? 1 : -1, n = Math.max(1, Math.round((s1 - s0) / 33))
       let last: [Vec, number, number] | null = null
       for (let i = 0; i <= n; i++) {
-        const q = e.line.place(s0 + ((s1 - s0) * i) / n, kerb(side, 0.8)), z = ground.height(q.p[0], q.p[1])
+        const q = e.line.place(s0 + ((s1 - s0) * i) / n, kerb(side, 0.8)), { z } = stand(city, q.p)
         if (!put(out.poles, q.p, q.heading, e)) continue
         if (last && Math.hypot(q.p[0] - last[0][0], q.p[1] - last[0][1]) < 75) for (const w of [-0.95, 0, 0.95]) for (let k = 0; k < 6; k++) for (const t of [k / 6, (k + 1) / 6]) {
           const mix = (a: number, b: number) => a + (b - a) * t, x = mix(last[0][0] - Math.sin(last[2]) * -w, q.p[0] - Math.sin(q.heading) * -w), y = mix(last[0][1] + Math.cos(last[2]) * -w, q.p[1] + Math.cos(q.heading) * -w)

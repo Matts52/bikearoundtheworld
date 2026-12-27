@@ -3,9 +3,12 @@ import type { Vec } from '../geo/coords.ts'
 import { angleDiff, clamp, Line } from '../geo/polyline.ts'
 import { apart } from '../world/ground.ts'
 import type { Approach, Junction, LaneGraph } from '../world/graph.ts'
-import type { Bike, Input } from './bike.ts'
+import { type Bike, type Input, turnRate } from './bike.ts'
 import { light } from './signals.ts'
 import type { Traffic } from './traffic.ts'
+
+/** It rides gentler bends than a player may: sharper steering makes it cut corners. */
+const GENTLE = { radius: 2.2, grip: 3.1 }
 
 export class Pilot {
   readonly line: Line
@@ -108,6 +111,6 @@ export class Pilot {
       if (fore > 0.5 && gap < 26 && side < v.width / 2 + 0.6 && Math.cos(angleDiff(v.heading, here)) > 0.5) { const room = gap - 1.5 - v.v * 0.8; top = Math.min(top, Math.max(0, v.v + room * 0.7), Math.sqrt(v.v * v.v + 2 * 1.8 * Math.max(0, room))) }
     }
     top = Math.min(top, Math.sqrt(2 * 1.8 * Math.max(0, stop)))
-    return { steer: clamp(off * 2.2, -1, 1), pedal: b.v < top && stop > 0.4 ? 1 : 0, brake: stop < 0.4 && b.v > 0.05 ? clamp(0.45 + b.v * 0.35, 0, 1) : b.v > top + 0.5 ? clamp((b.v - top) * 0.6, 0.15, 1) : 0, push: false }
+    return { steer: (clamp(off * 2.2, -1, 1) * turnRate(b.v, GENTLE)) / turnRate(b.v), pedal: b.v < top && stop > 0.4 ? 1 : 0, brake: stop < 0.4 && b.v > 0.05 ? clamp(0.45 + b.v * 0.35, 0, 1) : b.v > top + 0.5 ? clamp((b.v - top) * 0.6, 0.15, 1) : 0, push: false }
   }
 }

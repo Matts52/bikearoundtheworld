@@ -26,7 +26,7 @@ Ordered. The `game-director` agent moves items into a cycle.
 22. Graphics leftovers: the player's view of the new pictures; frame times on a base laptop; an independent look at fog and dusk
 23. Movers leftovers: Matt's verdict on the new rider and cars in motion; choosing your own rider; dark vans that are hard to make out; a plain face; posing cyclists without making objects every frame; frame times at heavy traffic and in a visible window
 24. Parks leftovers: Matt's verdict; a second blind look at Corona Heights; houses that face Duboce Park, now blank walls; undergrowth and earth steps in Buena Vista; the dome and artwork on Patricia's Green; a larger McKinley on round steps; hill edges taken for bushes; one hoop where the map says one; hard bends in the Panhandle path; a second or two of extra loading
-25. Speed leftovers: two seconds of unbroken work under "Planting trees" while loading, and about 580 MB of script memory just after it; an automatic 30-minute memory run; the delay from key to screen; load time on a quiet machine. `npm run perf:load` shows the first two
+25. **The first loading screen is far too slow, and the player calls it unacceptable: [BUG-1](bugs/bug-1-slow-first-load.md).** Other speed leftovers: two seconds of unbroken work under "Planting trees" while loading, and about 580 MB of script memory just after it; an automatic 30-minute memory run; the delay from key to screen; load time on a quiet machine. `npm run perf:load` shows the first two
 26. Saskatoon: 19th at Avenue B, a signal or stop signs? And critics who did not build it, and someone who knows the streets. Dated photos of the stop signs, which only 26 places could check
 27. Saskatoon: signed on-road bike routes that the map lacks (64 blocks in the city's guide), by asking the city to list its guide or by mapping them
 28. Saskatoon: use the city's traffic counts, so quiet residential streets need not score "busy"
@@ -37,9 +37,10 @@ Ordered. The `game-director` agent moves items into a cycle.
 33. Winter
 34. Trees leftovers: Matt's verdict on how they look; a jacaranda with its June flowers (80 trees); naming the tree when the player asks about a street; near-to-far changes judged in motion; heights checked against dated photos
 35. Saskatoon's trees have measured heights but no species: no open record names them, so they are drawn as plain trees. Find a source for its elms, ashes and spruces
-36. Downtown, the next step of the larger map ([FRQ-2](frq/frq-2-richer-san-francisco.md)). Matt's verdict on the routes comes first
-37. Larger map leftovers, from its [critique](critiques/cycle-2-larger-map.md): the auditor's look at Harrison and Harriet; bridges that dip during the ride; dense tiles that take up to 48 ms to open; lanes unknown on Judah and 9th Street; starts and doors beside one-way bikeways; 166 bikeway and 83 stop sign records not placed; the list of places the records do not settle; frame times on a quiet machine; a few lamps swallowed by walls at tile edges
-38. Touching at walking pace when squeezing past a queue, by the test pilot
+36. Sidewalk leftovers: see the joints in motion at 25 mph; the kerb hook at McCoppin; wandering joints at Castro; people cutting rounded corners; over a second of extra loading; a second look by the designer in the new light; Matt's verdict
+37. Downtown, the next step of the larger map ([FRQ-2](frq/frq-2-richer-san-francisco.md)). Matt's verdict on the routes comes first
+38. Larger map leftovers, from its [critique](critiques/cycle-2-larger-map.md): the auditor's look at Harrison and Harriet; bridges that dip during the ride; dense tiles that take up to 48 ms to open; lanes unknown on Judah and 9th Street; starts and doors beside one-way bikeways; 166 bikeway and 83 stop sign records not placed; the list of places the records do not settle; frame times on a quiet machine; a few lamps swallowed by walls at tile edges
+39. Touching at walking pace when squeezing past a queue, by the test pilot
 
 ## Answered by the user, 2026-12-26
 

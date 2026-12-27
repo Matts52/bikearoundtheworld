@@ -31,6 +31,7 @@ export function evidence(city: City, e: Edge, dir: Dir): Fact[] {
   const known = e.src.parkL !== null && e.src.parkR !== null, some = e.src.parkL !== false || e.src.parkR !== false, drawn = e.section.strips.some((s) => s.kind === 'park')
   out.push({ what: 'Parked cars', value: !some ? 'No' : drawn ? 'Yes' : 'Yes, though our width estimate leaves no room to show them', how: known ? 'mapped' : 'assumed', ...(known ? mapped : { source: '', date: '' }) })
   out.push({ what: 'Lane widths', value: 'Estimated', how: 'assumed', source: '', date: '' })
+  out.push({ what: 'Sidewalks', value: 'Widths, paving, ramps and tree wells are drawn by rule, not surveyed', how: 'assumed', source: '', date: '' })
   out.push({ what: 'Traffic volume', value: 'Unknown; the cars you see are invented', how: 'unknown', source: '', date: '' })
   return out
 }

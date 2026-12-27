@@ -44,7 +44,7 @@ test('cars, cyclists and the rider are drawn on the bridge they are on, not at t
     const movers = new Movers(city, 4), v = { id: 1, kind, tint: 0.3, len: SIZE[kind][0], width: SIZE[kind][1], p, was: p, z, heading, wasHeading: heading, v: 6, braking: true, blink: 0 } as unknown as Vehicle
     movers.update({ time: 0, vehicles: [v] } as unknown as Traffic, 0, eye, 1 / 60); on(movers.group, kind)
   }
-  const rider = new Rider(); rider.update(newBike(p, heading, z), ground, 1 / 60, false, false, true); on(rider.group, 'the rider')
+  const rider = new Rider(); rider.update(newBike(p, heading, z), ground.height(p[0], p[1], z), 1 / 60, false, false, true); on(rider.group, 'the rider')
 })
 test('someone on foot below a bridge is no concern of a rider on it', { skip }, () => {
   const { ground, graph } = load(), t = new Traffic(graph, 5, 0, 0, 60, ground), deck = [...ground.decks.values()].filter((d) => !d.closed).sort((a, b) => b.line.length - a.line.length)[0], mid = deck.line.length / 2, { p, heading } = deck.line.place(mid), top = ground.on(deck.edge, p), land = ground.height(...p)

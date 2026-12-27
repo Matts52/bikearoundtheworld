@@ -3,6 +3,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { openCity } from '../src/world/city.ts'
 import type { PackTile } from '../src/world/pack.ts'
+import { pavementOf } from '../src/world/pavement.ts'
+const walks = new Set<string>()
 const open = (id: string) => {
   const DIR = new URL(`../data/packs/${id}/`, import.meta.url), built = existsSync(new URL('pack.json', DIR))
   const json = (n: string) => JSON.parse(readFileSync(new URL(n, DIR), 'utf8'))
@@ -16,7 +18,9 @@ const open = (id: string) => {
     const all = load().info.tiles.have.map(tile)
     return { buildings: all.flatMap((t) => t.buildings), trees: all.flatMap((t) => t.trees), parkTrees: all.flatMap((t) => t.parkTrees ?? []), things: all.flatMap((t) => t.things ?? []), barriers: all.flatMap((t) => t.barriers ?? []) }
   }
-  return { built, skip: built ? false as const : `no city pack for ${id}: run npm run data:get and npm run data:build`, load, tile, everything }
+  /** The sidewalks with every wall in the city known. */
+  const paved = () => { const c = load(), walk = pavementOf(c); if (!walks.has(id)) { walks.add(id); for (const k of c.info.tiles.have) walk.open(k, tile(k)) } return walk }
+  return { built, skip: built ? false as const : `no city pack for ${id}: run npm run data:get and npm run data:build`, load, tile, everything, paved }
 }
-export const { built, skip, load, tile, everything } = open('sf-wiggle')
+export const { built, skip, load, tile, everything, paved } = open('sf-wiggle')
 export const saskatoon = open('saskatoon')
