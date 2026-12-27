@@ -100,7 +100,7 @@ export class Walks {
     return Math.atan2(p[1] - j.p[1], p[0] - j.p[0])
   }
   /** Is this the side of a divided street that faces its other half? */
-  private median(e: Edge, side: 1 | -1) {
+  median(e: Edge, side: 1 | -1) {
     if (!e.divided) return false
     const m = e.line.place(e.line.length / 2)
     return [...this.graph.around(m.p, 35)].some((o) => { if (o === e || !o.divided || o.src.name !== e.src.name) return false; const h = o.line.nearest(m.p); if (h.d > 35 || Math.cos(h.heading - m.heading) > -0.9) return false; return Math.sign(-(h.p[0] - m.p[0]) * Math.sin(m.heading) + (h.p[1] - m.p[1]) * Math.cos(m.heading)) === side })

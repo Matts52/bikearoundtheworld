@@ -5,34 +5,34 @@ import type { Vec } from '../geo/coords.ts'
 import { light } from '../sim/signals.ts'
 import type { City } from '../world/city.ts'
 import type { Dir } from '../world/graph.ts'
+import { pavementOf } from '../world/pavement.ts'
 import type { Solid } from '../world/solid.ts'
 import { streetTrees } from '../world/street-trees.ts'
 import { air, modelMaterial } from './air.ts'
 import { furniture } from './furniture.ts'
 import { ParkedCars } from './movers.ts'
-import { pose } from './place.ts'
+import { pose, stand as footing } from './place.ts'
 import { type AddPool, type Item, Pool, Pools } from './pool.ts'
 import { parkThings } from './parks.ts'
 import { streetPools } from './street-trees.ts'
 import { parkTrees } from './trees.ts'
 import { bin, box, hydrant, lampPost, merge, rod, utilityPole } from './shapes.ts'
 
-const kerbSide = (n: number, w: number) => (n >= 0 ? n + w : n - w)
-
 export function stillThings(city: City, solid: Solid, anisotropy: number): { group: THREE.Group; pools: Pools; parked: ParkedCars } {
   const group = new THREE.Group(), pools = new Pools(), ground = city.ground, graph = city.graph, paint = modelMaterial(), parked = new ParkedCars(solid.parked, ground), thin = modelMaterial({ least: 0.12 }), leafy = modelMaterial({ leaves: true }), farLeafy = modelMaterial({ leaves: true, far: true })
   const pool: AddPool = (items, fine, o) => { if (items.length) pools.add(new Pool(group, items, fine, o)) }
   // Street trees are the city's records. Those in parks come from the laser survey: see trees.ts.
-  streetPools(streetTrees(city), ground, pool, { leafy, farLeafy, wood: thin, farWood: paint })
-  // Posts beside separated bikeways, stop signs, street names, kerbs.
+  const walk = pavementOf(city)
+  streetPools(streetTrees(city).map((t) => ({ ...t, p: walk.clear(t.p) ?? t.p })), { height: (x, y) => ground.height(x, y) + walk.lift(x, y) }, pool, { leafy, farLeafy, wood: thin, farWood: paint })
+  // Posts beside separated bikeways, stop signs, street names.
   const at = (e: { id: number }, p: Vec) => ground.on(e.id, p) // on a bridge, its height
   const post = merge([rod([0, 0, 0], [0, 0.95, 0], 0.045, '#f3f1ea'), rod([0, 0.62, 0], [0, 0.72, 0], 0.048, '#c9ccd0')]), posts: Item[] = [], poles: typeof posts = [], signs: typeof posts = [], yields: typeof posts = []
   for (const e of graph.edges) {
     if (e.inner) continue
     for (const s of e.section.strips) if (s.guard === 'posts') for (let way = (e.section.strips.find((b) => b.kind === 'bike' && (Math.abs(b.to - s.from) < 0.05 || Math.abs(b.from - s.to) < 0.05))?.dir || 1) as Dir, d = e.trimA + graph.mixing(e, -1, way); d < e.line.length - e.trimB - graph.mixing(e, 1, way); d += 4) { const q = e.line.place(d, (s.from + s.to) / 2); posts.push({ p: q.p, m: pose(q.p[0], at(e, q.p), q.p[1], 0).clone() }) }
     for (const dir of [1, -1] as Dir[]) if (['stop', 'yield'].includes(graph.approachOf(e.id, dir)?.control ?? '')) {
-      const q = e.line.place(dir === 1 ? e.line.length - e.trimB - 3 : e.trimA + 3, dir === 1 ? -e.section.right - 0.7 : e.section.left + 0.7), h = q.heading + (dir === 1 ? 0 : Math.PI), m = pose(q.p[0], at(e, q.p), q.p[1], h).clone()
-      poles.push({ p: q.p, m }); (graph.approachOf(e.id, dir)!.control === 'stop' ? signs : yields).push({ p: q.p, m })
+      const q = e.line.place(dir === 1 ? e.line.length - e.trimB - 3 : e.trimA + 3, dir === 1 ? -e.section.right - 0.7 : e.section.left + 0.7), h = q.heading + (dir === 1 ? 0 : Math.PI), { p, z } = footing(city, q.p, e.id), m = pose(p[0], z, p[1], h).clone()
+      poles.push({ p, m }); (graph.approachOf(e.id, dir)!.control === 'stop' ? signs : yields).push({ p, m })
     }
   }
   const face = document.createElement('canvas'); face.width = face.height = 128
@@ -53,11 +53,11 @@ export function stillThings(city: City, solid: Solid, anisotropy: number): { gro
   pool(extra.bins, [{ geometry: bin(), material: thin }], { reach: 160 }); pool(extra.hydrants, [{ geometry: hydrant(), material: thin }], { reach: 120 })
   const shine = new THREE.MeshBasicNodeMaterial({ color: '#ffcf8a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 })
   shine.opacityNode = smoothstep(0.5, 0, uv().sub(0.5).length()).mul(air.night).mul(0.34)
-  // Light on the street under each lamp, laid along the slope.
-  const glow = extra.lamps.map(({ p, m }): Item => { const h = new THREE.Euler().setFromRotationMatrix(m, 'YZX').y, q: Vec = [p[0] + Math.cos(h) * 1.9, p[1] + Math.sin(h) * 1.9]; return { p: q, m: pose(q[0], ground.height(q[0], q[1]) + 0.07, q[1], h, Math.atan(ground.grade(q[0], q[1], h, 6)), -Math.atan(ground.grade(q[0], q[1], h + Math.PI / 2, 6))).clone() } })
+  // Light on the street under each lamp, laid along the slope, above the sidewalk.
+  const glow = extra.lamps.map(({ p, m }): Item => { const h = new THREE.Euler().setFromRotationMatrix(m, 'YZX').y, q: Vec = [p[0] + Math.cos(h) * 1.9, p[1] + Math.sin(h) * 1.9]; return { p: q, m: pose(q[0], ground.height(q[0], q[1]) + 0.19, q[1], h, Math.atan(ground.grade(q[0], q[1], h, 6)), -Math.atan(ground.grade(q[0], q[1], h + Math.PI / 2, 6))).clone() } })
   pool(glow, [{ geometry: new THREE.PlaneGeometry(15, 15).rotateX(-Math.PI / 2), material: shine }], { reach: 200, shadow: false })
   const wires = new THREE.BufferGeometry(); wires.setAttribute('position', new THREE.Float32BufferAttribute(extra.wires, 3))
-  group.add(new THREE.LineSegments(wires, new THREE.LineBasicNodeMaterial({ color: '#3a3f44', transparent: true, opacity: 0.55 })), names(city, anisotropy), kerbs(city), parked.group)
+  group.add(new THREE.LineSegments(wires, new THREE.LineBasicNodeMaterial({ color: '#3a3f44', transparent: true, opacity: 0.55 })), names(city, anisotropy), parked.group)
   parkTrees(city, pool, leafy, farLeafy, paint); parkThings(city, group, pool)
   return { group, pools, parked }
 }
@@ -73,7 +73,10 @@ function names(city: City, anisotropy: number): THREE.Object3D {
   for (const j of g.junctions) {
     const street = j.approaches.filter((a) => g.edges[a.edge].src.kind === 'street' && g.edges[a.edge].src.name)
     if (new Set(street.map((a) => g.edges[a.edge].src.name)).size < 2) continue
-    const a0 = street[0], e = g.edges[a0.edge], q = e.line.place(a0.dir === 1 ? e.line.length - e.trimB : e.trimA, a0.dir === 1 ? -e.section.right - 0.9 : e.section.left + 0.9), z = city.ground.on(e.id, q.p), done = new Set<string>()
+    const a0 = street[0], e = g.edges[a0.edge], at = e.line.place(a0.dir === 1 ? e.line.length - e.trimB : e.trimA, a0.dir === 1 ? -e.section.right - 0.9 : e.section.left + 0.9).p
+    // A name with no sidewalk to stand on is left out. Signals and stop signs never are: riders act on them.
+    if (!city.ground.decks.has(e.id) && !pavementOf(city).clear(at)) continue
+    const q = footing(city, at, e.id), z = q.z, done = new Set<string>()
     poles.push(rod([q.p[0], z, -q.p[1]], [q.p[0], z + 3.7, -q.p[1]], 0.04, '#8f9396', 5))
     for (const a of street) {
       const name = g.edges[a.edge].src.name, i = all.indexOf(name)
@@ -91,27 +94,6 @@ function names(city: City, anisotropy: number): THREE.Object3D {
   const out = new THREE.Group(); out.add(new THREE.Mesh(geo, new THREE.MeshLambertNodeMaterial({ map, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: 0.12 })), new THREE.Mesh(merge(poles), modelMaterial({ least: 0.12 })))
   return out
 }
-/** Raised kerb stones along every block; they stop at the corners, where the ramps are. */
-function kerbs(city: City): THREE.Object3D {
-  const out = new THREE.Group(), chunks = new Map<string, { pos: number[]; nor: number[]; ids: number[] }>()
-  for (const e of city.graph.edges) {
-    if (e.src.kind !== 'street' || e.inner || e.src.cls === 'service' || e.line.length - e.trimA - e.trimB < 6) continue
-    const mid = e.line.place(e.line.length / 2).p, key = `${Math.floor(mid[0] / 250)},${Math.floor(mid[1] / 250)}`, c = chunks.get(key) ?? { pos: [], nor: [], ids: [] }
-    chunks.set(key, c)
-    for (const side of [e.section.left, -e.section.right]) {
-      const s0 = e.trimA + 1, s1 = e.line.length - e.trimB - 1, rows = [[0, -0.02], [0, 0.13], [0.16, 0.13], [0.7, 0.01]].map(([o, h]) => ({ pts: e.line.offset(kerbSide(side, o), s0, s1, 5), h })), start = c.pos.length / 3, n = rows[0].pts.length
-      rows.forEach(({ pts, h }, r) => pts.forEach((p) => { c.pos.push(p[0], city.ground.on(e.id, p) + h, -p[1]); c.nor.push(0, r === 0 ? 0.35 : 1, 0) }))
-      for (let r = 0; r < 3; r++) for (let i = 0; i < n - 1; i++) { const a = start + r * n + i, b = a + 1, d = a + n, f = d + 1; c.ids.push(...(side > 0 ? [a, b, f, a, f, d] : [a, f, b, a, d, f])) }
-    }
-  }
-  const material = new THREE.MeshLambertNodeMaterial({ color: '#c6c1b6', side: THREE.DoubleSide })
-  for (const c of chunks.values()) {
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(c.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(c.nor, 3)); g.setIndex(c.ids); g.computeBoundingSphere()
-    const m = new THREE.Mesh(g, material); m.receiveShadow = true; out.add(m)
-  }
-  return out
-}
-
 /** Traffic lights: a pole each side of the road at every signalled approach. Red is always at the top. */
 export class Signals {
   readonly group = new THREE.Group()
@@ -125,7 +107,7 @@ export class Signals {
       const e = g.edges[a.edge]
       if (!g.carMay(e, a.dir) && !g.bikeMay(e, a.dir)) continue
       for (const side of e.src.kind === 'path' ? [1] : [1, -1]) {
-        const q = e.line.place(a.dir === 1 ? e.line.length - e.trimB + 0.2 : e.trimA - 0.2, a.dir * -side * (e.section.left + 0.7)), z = city.ground.on(e.id, q.p)
+        const q = footing(city, e.line.place(a.dir === 1 ? e.line.length - e.trimB + 0.2 : e.trimA - 0.2, a.dir * -side * (e.section.left + 0.7)).p, e.id), z = q.z
         poles.push({ p: q.p, m: pose(q.p[0], z, q.p[1], a.heading).clone() })
         this.heads.push({ junction: j.id, group: a.group, first: bulbs.length, shown: '' })
         for (let k = 0; k < 3; k++) { const back = 0.17; bulbs.push(pose(q.p[0] - Math.cos(a.heading) * back, z + 3.75 - k * 0.3, q.p[1] - Math.sin(a.heading) * back, a.heading).clone()) }
