@@ -1,4 +1,4 @@
-# BUG-11: In San Francisco, bridges dip and freeways are missing
+# BUG-23: In San Francisco, bridges dip and freeways are missing
 
 Status: in [cycle 3, downtown](../cycles/cycle-3-downtown.md), for the downtown part of the map. Known since the [larger map critique](../critiques/cycle-2-larger-map.md) as "bridges that dip during the ride"; written up 2026-12-27. Severity: major. Owners: the `geospatial-engineer` agent, the `rendering-engineer` agent.
 

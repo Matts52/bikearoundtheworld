@@ -2,7 +2,7 @@
 
 Work nobody plays: reading a licence or a law, a tool, a test fixture, a document, a letter. A chore has an owner and an end, and leaves something behind that the next person can check. What the player would notice is a [feature request](../frq/README.md). What the game does wrong is a [bug](../bugs/README.md).
 
-Started 2026-12-27 for [the Baku lifecycle](../cycles/baku-lifecycle.md), which the first twelve below belong to. The next two are for [downtown San Francisco](../cycles/cycle-3-downtown.md).
+Started 2026-12-27 for [the Baku lifecycle](../cycles/baku-lifecycle.md), which CHORE-1 to CHORE-12 belong to. CHORE-13 comes from the [design and feel critique](../critiques/cycle-3-design-and-feel.md). CHORE-20 and CHORE-21 are for [downtown San Francisco](../cycles/cycle-3-downtown.md).
 
 | ID | Chore | Stage | Owner | Status |
 |---|---|---|---|---|
@@ -18,8 +18,9 @@ Started 2026-12-27 for [the Baku lifecycle](../cycles/baku-lifecycle.md), which 
 | [CHORE-10](chore-10-errors-back-to-the-map.md) | Send map errors back to OpenStreetMap | D | Listed by the `fidelity-auditor` agent, sent by Matt | open |
 | [CHORE-11](chore-11-city-researcher-agent.md) | A researcher for a city's own sources | 0 | The main session | open, a suggestion |
 | [CHORE-12](chore-12-release-checklist.md) | The release checklist for a new city | D | `release-critic` agent | open |
-| [CHORE-13](chore-13-areas-of-several-boxes.md) | A map area made of several boxes | Downtown | `geospatial-engineer` agent | in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
-| [CHORE-14](chore-14-a-source-for-tall-buildings.md) | Choose and check a source for tall buildings | Downtown | `geospatial-engineer` agent | in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
+| [CHORE-13](chore-13-checks-for-design.md) | Checks for what the design audit found by eye | Not Baku | `qa-engineer` agent | open |
+| [CHORE-20](chore-20-areas-of-several-boxes.md) | A map area made of several boxes | Downtown | `geospatial-engineer` agent | in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
+| [CHORE-21](chore-21-a-source-for-tall-buildings.md) | Choose and check a source for tall buildings | Downtown | `geospatial-engineer` agent | in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
 
 ## Life of a chore
 

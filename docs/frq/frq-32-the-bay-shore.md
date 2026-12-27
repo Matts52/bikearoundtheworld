@@ -1,6 +1,6 @@
-# FRQ-19: The bay shore: water, piers, bridges and freeways
+# FRQ-32: The bay shore: water, piers, bridges and freeways
 
-Status: in [cycle 3, downtown](../cycles/cycle-3-downtown.md). Written 2026-12-27 as the third part of [FRQ-17](frq-17-downtown-and-the-embarcadero.md). Requirements: CITY-1, RIDE-1.
+Status: in [cycle 3, downtown](../cycles/cycle-3-downtown.md). Written 2026-12-27 as the third part of [FRQ-30](frq-30-downtown-and-the-embarcadero.md). Requirements: CITY-1, RIDE-1.
 
 ## Request
 
@@ -10,9 +10,9 @@ The Embarcadero is a road along the water. It needs the water, the piers and the
 
 Nothing on the map has a harbour. What the sources hold there, looked at on 2026-12-27:
 
-- The ground survey gives the **floor of the bay**, down to 35 m below the sea. Drawn as it is, the water would be a canyon ([BUG-8](../bugs/bug-8-the-bay-has-no-surface.md)).
+- The ground survey gives the **floor of the bay**, down to 35 m below the sea. Drawn as it is, the water would be a canyon ([BUG-20](../bugs/bug-20-the-bay-has-no-surface.md)).
 - Some piers are in the ground survey (15, 30, 39) and some are not (7, 14, 27).
-- San Francisco's pack has no bridges at their height. Freeways are left out and bridges dip ([BUG-11](../bugs/bug-11-bridges-and-freeways-lie-on-the-ground.md)). The Bay Bridge, the 80 and the 280 all stand over streets people ride.
+- San Francisco's pack has no bridges at their height. Freeways are left out and bridges dip ([BUG-23](../bugs/bug-23-bridges-and-freeways-lie-on-the-ground.md)). The Bay Bridge, the 80 and the 280 all stand over streets people ride.
 
 ## Scope
 
