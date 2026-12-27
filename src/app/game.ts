@@ -119,7 +119,7 @@ export class Game {
     const heights = async (r: Response) => { const b = await r.arrayBuffer(), h = new Uint8Array(b, 0, 2); return h[0] === 0x1f && h[1] === 0x8b ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b }
     const [info, streets, data, ground, far] = await Promise.all([get('pack.json').then((r) => r.json()), get('streets.json').then((r) => r.json()), get('city.json').then((r) => r.json()), get('ground.bin').then(heights), get('far.bin').then((r) => r.arrayBuffer())])
     await tell(0.35, 'Connecting the lanes')
-    return new Game(openCity(info, streets, data, ground, far), store, seed ?? 1, (key) => get(`tiles/${key}.json`, 10).then((r) => r.json() as Promise<PackTile>))
+    return new Game(openCity(info, streets, data, ground, far), store, seed ?? 1, (key) => get(`tiles/${key}.json?${info.hash}`, 10).then((r) => r.json() as Promise<PackTile>))
   }
   async show(canvas: HTMLCanvasElement, webgl: boolean, tell: (part: number, what: string) => Promise<void>) {
     this.view = new View(this.city, canvas, webgl); await this.view.open(tell)

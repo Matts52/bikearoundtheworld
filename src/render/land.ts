@@ -7,6 +7,7 @@ import { SEA } from '../world/ground.ts'
 import type { PackTile } from '../world/pack.ts'
 import { air } from './air.ts'
 import { COLOUR, Painter } from './paint.ts'
+import { lookOf } from './parkland.ts'
 
 const TOP = 512, LEAF = 32
 /** Beyond this many metres the ground is plain colours. */
@@ -96,7 +97,7 @@ export class Land {
     const geo = this.geometry(x0, y0, TOP), p = geo.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color(), near = this.city.streets.areas.filter((a) => a.kind !== 'pitch' && a.kind !== 'playground' && a.ring.some((q) => q[0] > x0 - TOP && q[0] < x0 + 2 * TOP && q[1] > y0 - TOP && q[1] < y0 + 2 * TOP))
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), y = -p.getZ(i), over = near.findLast((a) => inside([x, y], a.ring))
-      c.set(over ? COLOUR[over.kind] : this.city.ground.height(x, y) < SEA ? COLOUR.water : '#a8a595'); col.set([c.r, c.g, c.b], i * 3)
+      c.set(over ? lookOf(over).base : this.city.ground.height(x, y) < SEA ? COLOUR.water : '#a8a595'); col.set([c.r, c.g, c.b], i * 3)
     }
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3))
     return new THREE.Mesh(geo, this.tint)

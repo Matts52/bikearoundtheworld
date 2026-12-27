@@ -22,7 +22,7 @@ import { Walkers } from './walkers.ts'
 export interface Look { camera: 'behind' | 'near' | 'eyes'; back: boolean; fov: number; calm: boolean; motor: boolean; quality: Quality; air: Air }
 export interface Marker { p: Vec; kind: 'liked' | 'disliked' | 'end' }
 /** Script time for building new tiles in one frame, milliseconds. */
-const BUILD = 3
+const BUILD = 3, GROW = 1
 /** How far off the parked cars, and the kerbs, wires and names, of a tile are drawn, metres. */
 const NEAR = 340, MID = 620
 interface Standing extends Block { group: THREE.Group; x: number; y: number }
@@ -138,7 +138,7 @@ export class View {
     }
   }
   /** Builds and paints everything asked for around a place at once, for the start of a ride. */
-  async settle(p: Vec) { while (!this.toil(40)) await new Promise((ok) => setTimeout(ok)); while (this.land.update(p[0], p[1], 6)) await new Promise((ok) => setTimeout(ok)); this.fresh = true }
+  async settle(p: Vec) { while (!this.toil(40) || !this.still.tend(p, 1, 40)) await new Promise((ok) => setTimeout(ok)); while (this.land.update(p[0], p[1], 6)) await new Promise((ok) => setTimeout(ok)); this.fresh = true }
   /** The graphics device went away: nothing more can be drawn until the page is loaded again. */
   onLost: () => void = () => {}
   setRoute(pts: Vec[] | null) {
@@ -185,7 +185,7 @@ export class View {
     const world = traffic.time + alpha / 30, passed = clamp(world - this.world, 0, 0.1); this.world = world
     this.rider.update(b, g, passed, calm, eyes, look.motor)
     this.movers.update(traffic, alpha, b.p, passed, level, calm); this.walkers.update(traffic.people.list, alpha); this.signals.update(traffic.time)
-    this.toil(BUILD); this.still.pools.update(b.p, level, this.fresh); this.still.parked.update(b.p, level); this.cull(b.p, level)
+    this.toil(BUILD); this.still.tend(b.p, level.reach, GROW); this.still.pools.update(b.p, level, this.fresh); this.still.parked.update(b.p, level); this.cull(b.p, level)
     air.sway.value = level.sway && !calm ? 1 : 0; air.drift.value = calm ? 0 : 1
     // Chase camera: heading follows gently, height is smoothed so kerbs and bumps do not shake it.
     const ground = g.height(b.p[0], b.p[1]), rate = this.fresh ? 1 : 1 - Math.exp(-dt * (calm ? 2.6 : 3.6)), lift = this.fresh ? 1 : 1 - Math.exp(-dt * 7)

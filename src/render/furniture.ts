@@ -1,14 +1,14 @@
-// Lamp posts, wires, bins, benches and hydrants. All INVENTED: no source here records them. They stand on the sidewalk or in parks, never in a lane, and mean nothing for how a street scores.
+// Lamp posts, wires, bins and hydrants on the streets. All INVENTED: no source here records them. What stands in the parks is the map's: see parks.ts. They stand on the sidewalk, never in a lane, and mean nothing for how a street scores.
 import type * as THREE from 'three/webgpu'
 import type { Vec } from '../geo/coords.ts'
 import { Grid, inside } from '../geo/polyline.ts'
 import { hash, rng } from '../geo/random.ts'
 import type { City } from '../world/city.ts'
 import type { Edge } from '../world/graph.ts'
-import { type PackTile, tileOf } from '../world/pack.ts'
+import type { PackTile } from '../world/pack.ts'
 import type { Item } from './pool.ts'
 
-export interface Furniture { lamps: Item[]; poles: Item[]; bins: Item[]; benches: Item[]; hydrants: Item[]; /** Ends of each stretch of wire, in the drawing's axes. */ wires: number[] }
+export interface Furniture { lamps: Item[]; poles: Item[]; bins: Item[]; hydrants: Item[]; /** Ends of each stretch of wire, in the drawing's axes. */ wires: number[] }
 type Place = (p: Vec, z: number, heading: number) => THREE.Matrix4
 
 /** Whether a thing may stand here: clear of every lane, path, tree and building. */
@@ -18,10 +18,10 @@ function standable(city: City, trees: Grid<Vec>, walls: Grid<Vec[]>, p: Vec, own
   for (const ring of walls.around(p, 0)) if (inside(p, ring)) return false
   return true
 }
-/** What stands on one tile: along the streets whose middle is in it, and on the park paths that cross it. */
-export function furniture(city: City, key: string, tile: PackTile, edges: Edge[], walks: Vec[][], place: Place): Furniture {
-  const out: Furniture = { lamps: [], poles: [], bins: [], benches: [], hydrants: [], wires: [] }, trees = new Grid<Vec>(8), walls = new Grid<Vec[]>(30), ground = city.ground
-  for (const t of tile.trees) trees.add([t[0], t[1]], t[0], t[1])
+/** What stands on one tile: along the streets whose middle is in it. */
+export function furniture(city: City, tile: PackTile, edges: Edge[], place: Place): Furniture {
+  const out: Furniture = { lamps: [], poles: [], bins: [], hydrants: [], wires: [] }, trees = new Grid<Vec>(8), walls = new Grid<Vec[]>(30), ground = city.ground
+  for (const t of [...tile.trees, ...(tile.parkTrees ?? [])]) trees.add([t[0], t[1]], t[0], t[1])
   for (const { ring } of tile.buildings) { const x = ring.map((p) => p[0]), y = ring.map((p) => p[1]); walls.add(ring, Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)) }
   const put = (list: Item[], p: Vec, heading: number, own: Edge | null) => { if (!standable(city, trees, walls, p, own)) return false; list.push({ p, m: place(p, ground.height(p[0], p[1]), heading).clone() }); return true }
   for (const e of edges) {
@@ -47,12 +47,6 @@ export function furniture(city: City, key: string, tile: PackTile, edges: Edge[]
     }
     if (busy) for (const s of [s0 + 1, s1 - 1]) { const q = e.line.place(s, kerb(chance() < 0.5 ? 1 : -1, 0.7)); if (chance() < 0.7) put(out.bins, q.p, q.heading, e) }
     if (chance() < 0.4) { const q = e.line.place(s0 + chance() * 3, kerb(chance() < 0.5 ? 1 : -1, 0.5)); put(out.hydrants, q.p, q.heading, e) }
-  }
-  const green = city.streets.areas.filter((a) => a.kind === 'park').map((a) => { const xs = a.ring.map((p) => p[0]), ys = a.ring.map((p) => p[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] })
-  for (const walk of walks) for (let i = 1; i < walk.length; i++) {
-    const a = walk[i - 1], b = walk[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]), h = Math.atan2(b[1] - a[1], b[0] - a[0]), mid: Vec = [(a[0] + b[0]) / 2 - Math.sin(h) * 1.75, (a[1] + b[1]) / 2 + Math.cos(h) * 1.75]
-    if (L < 16 || tileOf(mid, city.info.tiles.size) !== key || hash(`bench${Math.round(mid[0])},${Math.round(mid[1])}`) % 3 || !green.some((g) => mid[0] > g[0] && mid[0] < g[2] && mid[1] > g[1] && mid[1] < g[3])) continue
-    put(out.benches, mid, h, null)
   }
   return out
 }

@@ -16,7 +16,9 @@ export interface Mark { p: Vec; text: 'A' | 'B' | '' }
 export interface Extras { routes: { route: Route; on: boolean }[]; marks: Mark[]; picked: Edge | null; names: boolean; /** The place asked about, and a list to fill with the places drawn. */ place: Place | null; seen: Seen[] }
 export interface Seen { p: Place; x: number; y: number }
 
-const GROUND: Partial<Record<City['streets']['areas'][number]['kind'], string>> = { park: '#cfe0bb', wood: '#cfe0bb', water: '#b5cfdc', beach: '#efe3bf' }
+const GROUND: Partial<Record<City['streets']['areas'][number]['kind'], string>> = {
+  park: '#cfe0bb', garden: '#cfe0bb', dog: '#cfe0bb', grass: '#cfe0bb', cemetery: '#cfe0bb', scrub: '#cfe0bb', shrubs: '#cfe0bb', wood: '#bfd6a8', rock: '#dcc6ae', water: '#b5cfdc', beach: '#efe3bf',
+}
 const ROW = 25, seas = new WeakMap<City, [number, number, number][]>()
 /** The sea as strips: where each starts, and how wide it is. */
 function seaOf(city: City) {

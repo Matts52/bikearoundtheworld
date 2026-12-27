@@ -26,9 +26,11 @@ Ordered. The `game-director` agent moves items into a cycle.
 22. Places leftovers: 42 at the map edge with no street a rider can reach and leave, some of them on Castro at 18th; about 100 shops with no street wall near enough for a sign; shops the map still lists after they closed; an independent look at the landmarks
 23. Graphics leftovers: the player's view of the new pictures; frame times on a base laptop; an independent look at fog and dusk
 24. Movers leftovers: Matt's verdict on the new rider and cars in motion; choosing your own rider; dark vans that are hard to make out; a plain face; posing cyclists without making objects every frame; frame times at heavy traffic and in a visible window
-25. Downtown, the next step of the larger map ([FRQ-2](frq/frq-2-richer-san-francisco.md)). Matt's verdict on the routes comes first
-26. Larger map leftovers, from its [critique](critiques/cycle-2-larger-map.md): the auditor's look at Harrison and Harriet; bridges that dip during the ride; dense tiles that take up to 48 ms to open; lanes unknown on Judah and 9th Street; starts and doors beside one-way bikeways; 166 bikeway and 83 stop sign records not placed; the list of places the records do not settle; frame times on a quiet machine; a few lamps swallowed by walls at tile edges
-27. Touching at walking pace when squeezing past a queue, by the test pilot
+25. Parks leftovers: Matt's verdict; a second blind look at Corona Heights; houses that face Duboce Park, now blank walls; undergrowth and earth steps in Buena Vista; the dome and artwork on Patricia's Green; a larger McKinley on round steps; hill edges taken for bushes; one hoop where the map says one; hard bends in the Panhandle path; a second or two of extra loading
+26. Speed leftovers: two seconds of unbroken work under "Planting trees" while loading, and about 580 MB of script memory just after it; an automatic 30-minute memory run; the delay from key to screen; load time on a quiet machine. `npm run perf:load` shows the first two
+27. Downtown, the next step of the larger map ([FRQ-2](frq/frq-2-richer-san-francisco.md)). Matt's verdict on the routes comes first
+28. Larger map leftovers, from its [critique](critiques/cycle-2-larger-map.md): the auditor's look at Harrison and Harriet; bridges that dip during the ride; dense tiles that take up to 48 ms to open; lanes unknown on Judah and 9th Street; starts and doors beside one-way bikeways; 166 bikeway and 83 stop sign records not placed; the list of places the records do not settle; frame times on a quiet machine; a few lamps swallowed by walls at tile edges
+29. Touching at walking pace when squeezing past a queue, by the test pilot
 
 ## Answered by the user, 2026-12-26
 

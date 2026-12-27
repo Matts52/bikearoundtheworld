@@ -2,7 +2,9 @@
 // Usage: npm run data:get [-- --force]. A pack is built only from these pinned files, never from the live services.
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { PILOT as P, SURVEY } from './pilot-area.ts'
+import { SURVEY as LASER, parkBoxes, surveyCanopy } from './canopy.ts'
+import { parksQuery } from './parks.ts'
+import { ORIGIN, PILOT as P, SURVEY } from './pilot-area.ts'
 import { placesQuery } from './places.ts'
 
 const DIR = new URL('../data/raw/sf/', import.meta.url)
@@ -94,7 +96,12 @@ const overpass = (name: string, query: string) => {
     throw last
   })
 }
-const streetMap = () => overpass('osm.json', query), namedPlaces = () => overpass('places.json', placesQuery(area))
+const streetMap = () => overpass('osm.json', query), namedPlaces = () => overpass('places.json', placesQuery(area)), inParks = () => overpass('parks.json', parksQuery(area))
+/** The laser survey of the parks. Asks the street map where they are, so it comes after it. */
+const canopy = () => {
+  const boxes = parkBoxes(JSON.parse(readFileSync(new URL('osm.json', DIR), 'utf8')).elements), asked = createHash('sha256').update(JSON.stringify([P, ORIGIN, boxes])).digest('hex').slice(0, 8)
+  return save('canopy.bin.gz', `${LASER}/ept.json#${asked}`, () => surveyCanopy(P, boxes, get))
+}
 
 // USGS 3DEP, resampled by its image service. Degrees, so the game's local metres convert exactly the same way as every other source.
 const dem = (name: string, w: number, s: number, e: number, n: number, size: string) => {
@@ -108,9 +115,10 @@ const heights = [
   ...SURVEY.map((t) => () => dem(t.name, t.west, t.south, t.east, t.north, size(t.east - t.west, t.north - t.south))),
   () => dem('ground-far.tif', P.west - 0.06, P.south - 0.045, P.east + 0.06, P.north + 0.045, '460,260'),
 ]
-await Promise.all([together(cityRecords), streetMap().then(namedPlaces), together(heights, 2)])
+await Promise.all([together(cityRecords), streetMap().then(namedPlaces).then(inParks), together(heights, 2)])
+await canopy()
 // Files an earlier version of this script asked for, and nothing reads any more.
-const wanted = new Set(['osm.json', 'places.json', 'ground-far.tif', ...SURVEY.map((t) => t.name), ...['buildings', 'bikeways', 'speeds', 'signals', 'stops', 'crosswalks', 'trees'].map((n) => `${n}.geojson`)])
+const wanted = new Set(['osm.json', 'places.json', 'parks.json', 'canopy.bin.gz', 'ground-far.tif', ...SURVEY.map((t) => t.name), ...['buildings', 'bikeways', 'speeds', 'signals', 'stops', 'crosswalks', 'trees'].map((n) => `${n}.geojson`)])
 for (const name of Object.keys(manifest)) if (!wanted.has(name)) { delete manifest[name]; rmSync(new URL(name, DIR), { force: true }); console.log(`gone ${name}`) }
 // Written in one order, whichever download finished first.
 writeFileSync(manifestFile, JSON.stringify(Object.fromEntries(Object.entries(manifest).sort(([a], [b]) => a.localeCompare(b))), null, 2))

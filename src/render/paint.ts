@@ -6,6 +6,7 @@ import type { City } from '../world/city.ts'
 import type { Dir, Edge } from '../world/graph.ts'
 import { SEA } from '../world/ground.ts'
 import type { PackTile } from '../world/pack.ts'
+import { Parkland } from './parkland.ts'
 
 type Ctx = CanvasRenderingContext2D
 type Box = [number, number, number, number]
@@ -13,7 +14,7 @@ const boxOf = (pts: Vec[]): Box => [Math.min(...pts.map((p) => p[0])), Math.min(
 /** Dots to the metre from which the feet of buildings and the pits of trees are painted. */
 const SHADE = 1.2
 export const COLOUR = {
-  yard: '#8f9a70', park: '#779f55', wood: '#66874b', pitch: '#86b05c', playground: '#c9b48a', water: '#7f9fb0', beach: '#d9cba6', walk: '#cfc7b6', sidewalk: '#bdb8ad', joint: '#aaa59a',
+  yard: '#8f9a70', water: '#7f9fb0', walk: '#cfc7b6', sidewalk: '#bdb8ad', joint: '#aaa59a',
   asphalt: '#5b5d62', alley: '#66686b', parking: 'rgba(150,152,158,.13)', path: '#6d6f70', bike: '#4a7c62', separated: '#3a8a5f', white: '#eceae2', yellow: '#e0b03a', bus: 'rgba(30,32,42,.16)', rail: '#8d9196', railbed: '#51535a',
 }
 export class Painter {
@@ -21,25 +22,23 @@ export class Painter {
   private textures: Record<'grass' | 'asphalt' | 'concrete', CanvasPattern> | null = null
   /** What stands on the open tiles. */
   private standing = new Map<string, { buildings: { ring: Vec[]; box: Box }[]; trees: Vec[]; box: Box }>()
-  private parks: { ring: Vec[]; kind: string; box: [number, number, number, number] }[]
-  private walks: { pts: Vec[]; box: [number, number, number, number] }[]
-  private tracks: { pts: Vec[]; box: [number, number, number, number] }[]
+  private parks: Parkland
+  private tracks: { pts: Vec[]; box: Box }[]
   constructor(city: City) {
     this.city = city
     const box = boxOf
-    this.parks = city.streets.areas.map((a) => ({ ring: a.ring, kind: a.kind, box: box(a.ring) }))
-    this.walks = city.streets.walks.map((pts) => ({ pts, box: box(pts) }))
+    this.parks = new Parkland(city)
     this.tracks = city.streets.tracks.map((pts) => ({ pts, box: box(pts) }))
   }
   /** Takes note of what stands on a tile. Returns the square its marks on the ground reach, or null when there are none. */
   put(key: string, tile: PackTile): Box | null {
-    const buildings = tile.buildings.map((b) => ({ ring: b.ring, box: boxOf(b.ring) })), trees = tile.trees.map((t): Vec => [t[0], t[1]]), corners = [...buildings.flatMap((b): Vec[] => [[b.box[0], b.box[1]], [b.box[2], b.box[3]]]), ...trees]
+    const buildings = tile.buildings.map((b) => ({ ring: b.ring, box: boxOf(b.ring) })), trees = tile.trees.map((t): Vec => [t[0], t[1]]), corners = [...buildings.flatMap((b): Vec[] => [[b.box[0], b.box[1]], [b.box[2], b.box[3]]]), ...trees, ...this.parks.put(key, tile.parkTrees ?? [])]
     if (!corners.length) return null
     const [w, s, e, n] = boxOf(corners), box: Box = [w - 2, s - 2, e + 2, n + 2]
     this.standing.set(key, { buildings, trees, box })
     return box
   }
-  drop(key: string) { this.standing.delete(key) }
+  drop(key: string) { this.standing.delete(key); this.parks.drop(key) }
   /** Whether a picture this fine shows what stands on it. */
   shows(size: number, px: number) { return px / size > SHADE }
   /** Paints a square of ground with its south-west corner at x0, y0. */
@@ -51,15 +50,14 @@ export class Painter {
     ctx.setTransform(k, 0, 0, -k, -x0 * k, y1 * k)
     ctx.lineJoin = 'round'
     const hits = (b: [number, number, number, number], pad = 4) => b[0] < x1 + pad && b[2] > x0 - pad && b[1] < y1 + pad && b[3] > y0 - pad
+    // Patterns are fixed to the ground, not to the tile, so neighbouring tiles agree.
+    ctx.fillStyle = wear.grass; ctx.fillRect(x0, y0, size, size)
     // The sea, by height: no other source here draws the shore. Water runs a little under the beach, so there is no gap.
     const cell = size / 32, low = this.city.ground
     ctx.fillStyle = COLOUR.water
     for (let j = 0; j < 32; j++) for (let i = 0; i < 32; i++) if (low.height(x0 + (i + 0.5) * cell, y0 + (j + 0.5) * cell) < SEA) ctx.fillRect(x0 + i * cell, y0 + j * cell, cell * 1.02, cell * 1.02)
-    for (const a of this.parks) if (hits(a.box)) { ctx.fillStyle = COLOUR[a.kind as 'park']; this.fill(ctx, a.ring) }
-    // Patterns are fixed to the ground, not to the tile, so neighbouring tiles agree.
-    ctx.fillStyle = wear.grass; ctx.fillRect(x0, y0, size, size)
+    this.parks.paint(ctx, x0, y0, size, k)
     ctx.lineCap = 'round'
-    for (const w of this.walks) if (hits(w.box)) this.stroke(ctx, w.pts, 2.2, COLOUR.walk)
     const edges = [...this.city.graph.near(x0 - 12, y0 - 12, x1 + 12, y1 + 12)].filter((e) => e.src.kind !== 'freeway').sort((a, b) => a.id - b.id)
     const streets = edges.filter((e) => e.src.kind !== 'path'), paths = edges.filter((e) => e.src.kind === 'path')
     for (const e of streets) if (e.section.sidewalkL > 0) this.stroke(ctx, e.src.pts, 2 * (e.section.left + Math.max(e.section.sidewalkL, e.section.sidewalkR)), COLOUR.sidewalk)

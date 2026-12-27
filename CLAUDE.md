@@ -9,6 +9,7 @@ Explore a real city by bike and find your own lower-stress routes. First city: S
 - `npm run play:shots -- --tour`: pictures of every screen and hard place. The `run-game` skill has the rest.
 - `npm run perf`: time per frame without the screen's limit, on four fixed scenes of the built game. See the `perf-check` skill.
 - `npm run perf:tiles`: a fast ride across the built city: download size, time to start, frames held for tiles, memory.
+- `npm run perf:load`: time to first pedal, download size and what blocks the page, from an empty cache at 50 Mbit/s. About a minute, after `npm run build`.
 - `npm run play:menus`: uses every menu by keys and by a simulated gamepad, and checks six window sizes, in under a minute. Run after a menu or HUD change.
 - `npm run traffic:report`: how traffic and people on foot behave at six hard places. Add `-- --people 0` to compare.
 - `npm run check:places`: 20 random places beside the city's own records, live, for you to judge.
@@ -28,6 +29,7 @@ TypeScript and Three.js, browser first. City packs are built offline; the game n
 - Missing data is `unknown`, never a calm-looking default. Every feature keeps its source and date.
 - One source per property per city. No Google, Apple or Bing content as input, even by tracing (docs/adr/0002-data-and-licences.md).
 - Never reward dangerous riding.
+- Speed is part of done: a change that adds to the scene, the city pack, start-up or the frame loop gets an allowance from the `performance-engineer` agent and a before and after measurement.
 - `data/raw`, `data/packs` and `docs/research/data` are generated. Change the script and rebuild.
 - Tie claims to evidence (docs/prd/02-quality.md). Say what was assumed and what was not tested.
 

@@ -12,3 +12,8 @@ let city: ReturnType<typeof openCity> | undefined
 export const load = () => (city ??= openCity(json('pack.json'), json('streets.json'), json('city.json'), bin('ground.bin'), bin('far.bin')))
 /** What stands on one tile, as the game would fetch it. */
 export const tile = (key: string): PackTile => json(`tiles/${key}.json`)
+/** Everything that stands in the city, from all its tiles. */
+export function everything() {
+  const all = load().info.tiles.have.map(tile)
+  return { buildings: all.flatMap((t) => t.buildings), parkTrees: all.flatMap((t) => t.parkTrees ?? []), things: all.flatMap((t) => t.things ?? []), barriers: all.flatMap((t) => t.barriers ?? []) }
+}

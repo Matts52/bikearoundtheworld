@@ -19,8 +19,10 @@ What the real street has and what the game shows. The counterpart of Quillody's 
 | Parked cars | Doors, sight lines | To be found | partial: where parking is mapped or assumed; cars invented |
 | Buildings | Finding your way | DataSF (2010) | partial: 2010 outlines and heights |
 | Roof shapes, facades | Recognition | Inferred | partial: invented. The mural on Duboce is on record; its wall is inferred and its picture is our own |
-| Lamp posts, poles, wires, bins, benches, hydrants | Look | None used | invented: placed by rule, clear of lanes and paths |
+| Lamp posts, poles, wires, bins, hydrants on streets | Look | None used | invented: placed by rule, clear of lanes and paths |
 | Street trees | Look, shade | DataSF | partial: city list, sizes partly assumed, shape by kind of tree |
+| Park trees | Look, finding your way | USGS laser survey of 2023; kinds assumed | partial: place, height and width measured, some trunks moved off paths. 76% and 90% of the trees mapped one by one in Alamo Square and Duboce Park have their own within 5 m; 34% and 24% by chance ([record](../cycles/cycle-2-parks.md)) |
+| Park ground, courts, fences, furniture | Look, finding your way | OpenStreetMap | partial: what the map has; heights assumed; colours by eye |
 | Shops and landmarks | Finding your way | OpenStreetMap | partial: searchable, with date; names on shop fronts, on a wall chosen by us; four landmarks modelled by eye. 2 of 20 sampled places wrong, 3 unsettled ([record](../cycles/cycle-2-places.md)) |
 | Cars | Stress | Volumes assumed | partial: volumes assumed; five made-up body types, no real makes |
 | Buses and streetcars | Stress, hazards | To be found (Muni schedules) | partial: buses have their own shape but behave as large cars, no routes or stops; no streetcars |

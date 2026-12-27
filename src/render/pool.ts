@@ -6,7 +6,7 @@ import type { Level } from './presets.ts'
 
 export interface Item { p: Vec; m: THREE.Matrix4; c?: THREE.Color }
 export interface Part { geometry: THREE.BufferGeometry; material: THREE.Material; /** Takes the colour of each copy. */ tinted?: boolean }
-interface Options { reach: number; far?: Part[]; shadow?: boolean; /** Whether the simple model casts one too. */ farShadow?: boolean; /** Stretches the distance at which the detailed model is used. */ detail?: number }
+export interface Options { reach: number; /** The most ever drawn at once, nearest squares first, for things the city holds very many of. */ most?: number; far?: Part[]; shadow?: boolean; /** Whether the simple model casts one too. */ farShadow?: boolean; /** Stretches the distance at which the detailed model is used. */ detail?: number }
 /** The copies drawn with one set of parts. Room for them doubles when it runs out, which takes new meshes. */
 class Drawn {
   private meshes: THREE.InstancedMesh[] = []
@@ -28,15 +28,18 @@ class Drawn {
     this.meshes = this.parts.map((p) => { const mesh = new THREE.InstancedMesh(p.geometry, p.material, 1); mesh.instanceMatrix = matrices; if (p.tinted) mesh.instanceColor = colours; mesh.frustumCulled = false; mesh.castShadow = this.shadow; mesh.matrixAutoUpdate = false; this.group.add(mesh); return mesh })
   }
 }
+/** Adds an empty pool to the scene. */
+export type AddPool = (fine: Part[], o: Options) => Pool
 export class Pool {
   private tiles = new Map<string, { items: Item[]; box: [number, number, number, number] }>()
   private near: Drawn
   private far: Drawn | null
   private reach: number
   private detail: number
+  private most: number
   /** Without `far` parts the detailed model is used throughout. */
   constructor(group: THREE.Group, fine: Part[], o: Options) {
-    this.reach = o.reach; this.detail = o.far ? o.detail ?? 1 : Infinity
+    this.reach = o.reach; this.most = o.most ?? Infinity; this.detail = o.far ? o.detail ?? 1 : Infinity
     this.near = new Drawn(group, fine, o.shadow ?? true); this.far = o.far ? new Drawn(group, o.far, o.farShadow ?? true) : null
   }
   /** Both say whether anything changed. */
@@ -50,8 +53,11 @@ export class Pool {
   /** Chooses again what to draw around a place. */
   fill(p: Vec, level: Level) {
     const reach = this.reach * level.reach, fine = this.detail === Infinity ? Infinity : level.fine * this.detail, close: Item[] = [], rest: Item[] = []
-    for (const { items, box } of this.tiles.values()) {
-      if (Math.hypot(Math.max(box[0] - p[0], 0, p[0] - box[2]), Math.max(box[1] - p[1], 0, p[1] - box[3])) > reach) continue
+    const off = ({ box }: { box: [number, number, number, number] }) => Math.hypot(Math.max(box[0] - p[0], 0, p[0] - box[2]), Math.max(box[1] - p[1], 0, p[1] - box[3]))
+    let tiles = [...this.tiles.values()].filter((t) => off(t) <= reach)
+    if (this.most < Infinity) tiles = tiles.sort((a, b) => off(a) - off(b))
+    for (const { items } of tiles) {
+      if (close.length + rest.length >= this.most) break
       for (const it of items) { const d = Math.hypot(it.p[0] - p[0], it.p[1] - p[1]); if (d <= reach) (d < fine ? close : rest).push(it) }
     }
     this.near.show(close); this.far?.show(rest)
