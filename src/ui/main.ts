@@ -6,6 +6,8 @@ import type { Route } from '../route/router.ts'
 import type { Level } from '../route/stress.ts'
 import { h, metres, minutes, rise } from './dom.ts'
 import { HudView, badge, levelName } from './hud.ts'
+import type { Place } from '../world/places.ts'
+import { record, story } from './places.ts'
 import { credit, factTable, levels, Scout } from './scout.ts'
 
 const ui = document.getElementById('ui')!, canvas = document.getElementById('view') as HTMLCanvasElement, ask = new URLSearchParams(location.search)
@@ -39,16 +41,17 @@ async function start() {
   const clear = () => { stopTaking(); layer.replaceChildren(); menu = 'none' }
   const panel = (...children: (Node | string | null)[]) => { stopTaking(); menu = 'panel'; layer.replaceChildren(h('div.shade'), h('div.panel.card', { role: 'dialog', 'aria-modal': true }, ...children.filter((c) => c !== null))); (layer.querySelector('button.main, button') as HTMLElement | null)?.focus() }
   const button = (label: string, onclick: () => void, main = false) => h(main ? 'button.main' : 'button', { onclick: () => { game.sound.start(); onclick() } }, label)
-  const go = async (where: Route | Vec, name: string, look?: number) => { clear(); bottom.hidden = false; hud.hint(!store.data.rodeBefore || (store.data.rides.at(-1)?.metres ?? 0) < 300); await game.begin(where, name, false, look) }
+  const go = async (where: Route | Vec, name: string, look?: number, goal: Place | null = null) => { clear(); bottom.hidden = false; hud.hint(!store.data.rodeBefore || (store.data.rides.at(-1)?.metres ?? 0) < 300); await game.begin(where, name, false, look, goal) }
   const resume = () => { clear(); game.setState('riding') }
   let shownFor: Route | null = null // the route the map was last opened on, so changes being made are not lost
-  const openMap = (stops?: Vec[]) => { if (game.state === 'riding') game.setState('paused'); menu = 'map'; layer.replaceChildren(scout.el)
+  const openMap = (stops?: Vec[], goal: Place | null = null) => { if (game.state === 'riding') game.setState('paused'); menu = 'map'; layer.replaceChildren(scout.el)
     const live = game.state === 'paused' && game.ride !== null
-    scout.onChange = live ? (r) => { const ok = game.change(r); if (ok) resume(); return ok } : null
-    if (live && !stops && game.planned && shownFor !== game.planned) { shownFor = game.planned; scout.show(game.planned) } else scout.open(stops)
+    scout.onChange = live ? (r, to) => { const ok = game.change(r, to); if (ok) resume(); return ok } : null
+    if (live && !stops && game.planned && shownFor !== game.planned) { shownFor = game.planned; scout.show(game.planned, game.goal) } else scout.open(stops, goal)
   }
   const title = async () => { game.finish(false); game.ride = null; clear(); await game.begin(scene, '', true) }
-  scout.onRide = (r, name) => void go(r, name)
+  scout.onRide = (r, name, goal) => void go(r, name, undefined, goal)
+  scout.home = MARKET
   scout.onDrop = (p) => void go(p, 'Wander')
   scout.onClose = () => { if (game.state === 'title' || game.state === 'arrived') { clear(); screens() } else resume() }
 
@@ -73,14 +76,14 @@ async function start() {
   }
   function arrived() {
     const r = game.planned, ride = game.ride!, ends = r && [r.stops[0], r.stops[r.stops.length - 1]], other = r && ends ? (r.mode === 'calm' ? game.plan(ends, 'shortest') : game.plan(ends, 'calm')) : null, x = game.explored(), pins = store.data.pins.filter((p) => p.made >= ride.made)
-    panel(h('h2', {}, `You made it: ${ride.name}`), rideFacts(),
+    panel(h('h2', {}, `You made it: ${ride.name}`), game.goal ? h('div', {}, story(game.goal), record(game.goal)) : null, rideFacts(),
       r?.worst ? h('div.row', { style: 'flex-wrap:nowrap' }, badge(r.worst), h('div', {}, h('b', {}, `Hardest part: ${r.worst.where}`), h('div.small', {}, `${levelName(r.worst)}. ${r.worst.reason}`))) : null,
       r && other && Math.abs(other.length - r.length) + Math.abs(other.climb - r.climb) > 15 ? h('table', {}, h('tr', {}, h('th', {}, ''), h('th', {}, 'This way'), h('th', {}, `${r.mode === 'calm' ? 'Shortest' : 'Lower stress'}${r.stops.length > 2 ? ', start to end' : ''}`)),
         ...([['Distance', (q: Route) => metres(q.length, game.settings.units)], ['Climb', (q: Route) => rise(q.climb, game.settings.units)], ['Steepest', (q: Route) => `${Math.round(q.steepest * 100)}%`], [game.settings.bike === 'electric' ? 'Time by e-bike' : 'Riding time', (q: Route) => minutes(q.seconds)], ['On busy streets', (q: Route) => metres(q.byLevel[3] + q.byLevel[4], game.settings.units)]] as [string, (q: Route) => string][]).map(([k, f]) => h('tr', {}, h('th', {}, k), h('td', {}, f(r)), h('td', {}, f(other))))) : null,
       ride.notes.length ? h('div', {}, h('h3', {}, 'What the street taught'), h('ul', { style: 'margin:.3rem 0 0;padding-left:1.1rem' }, ...ride.notes.slice(0, 4).map((n) => h('li.small', {}, n)))) : null,
       h('p.small', {}, `${pins.length ? `You pinned ${pins.length} place${pins.length > 1 ? 's' : ''}. ` : ''}You have now ridden ${metres(x.done * 1000, game.settings.units)} of streets.${store.problem ? ` ${store.problem}` : ''}`),
       h('p.small', {}, 'Before you ride this for real: drivers here give way more than real ones do, light timings are made up, and streets change. What you see outside wins.'),
-      h('div.row', {}, button('Change this route', () => openMap(r ? [...r.stops] : undefined), true), button('Ride it again', () => r && void go(r, ride.name)), r && other ? button(`Try the ${r.mode === 'calm' ? 'shortest' : 'lower-stress'} way${other.worst ? ` (hardest part: ${levelName(other.worst).toLowerCase()})` : ''}`, () => void go(other, `${ride.name.replace(/, (shortest|lower-stress) way$/, '')}, ${r.mode === 'calm' ? 'shortest' : 'lower-stress'} way`)) : null, button('Done', () => void title())))
+      h('div.row', {}, button('Change this route', () => openMap(r ? [...r.stops] : undefined, game.goal), true), button('Ride it again', () => r && void go(r, ride.name, undefined, game.goal)), r && other ? button(`Try the ${r.mode === 'calm' ? 'shortest' : 'lower-stress'} way${other.worst ? ` (hardest part: ${levelName(other.worst).toLowerCase()})` : ''}`, () => void go(other, `${ride.name.replace(/, (shortest|lower-stress) way$/, '')}, ${r.mode === 'calm' ? 'shortest' : 'lower-stress'} way`, undefined, game.goal)) : null, button('Done', () => void title())))
   }
   function info() {
     if (game.state === 'paused') { if (layer.querySelector('.about-street')) resume(); return }
@@ -93,11 +96,11 @@ async function start() {
   function settings() {
     const s = game.settings, back = () => { store.write(); screens() }
     const pick = <K extends keyof Settings>(k: K, label: string, options: [Settings[K], string][]) => { const el = h('select', { id: k, onchange: () => { s[k] = options[el.selectedIndex][0]; changed() } }, ...options.map(([v, t]) => h('option', { selected: v === s[k] }, t))); return [h('label', { for: k }, label), el] }
-    const tick = (k: 'calm' | 'assist' | 'bigText', label: string) => [h('label', { for: k }, label), h('input', { id: k, type: 'checkbox', checked: s[k], onchange: (e: Event) => { s[k] = (e.target as HTMLInputElement).checked; changed() } })]
+    const tick = (k: 'calm' | 'assist' | 'bigText' | 'labels', label: string) => [h('label', { for: k }, label), h('input', { id: k, type: 'checkbox', checked: s[k], onchange: (e: Event) => { s[k] = (e.target as HTMLInputElement).checked; changed() } })]
     const slide = (k: 'fov' | 'volume', label: string, min: number, max: number, step: number) => [h('label', { for: k }, label), h('input', { id: k, type: 'range', min, max, step, value: s[k], oninput: (e: Event) => { s[k] = Number((e.target as HTMLInputElement).value); changed() } })]
     const changed = () => { store.write(); looks() }
     panel(h('h2', {}, 'Settings'), h('div.set', {}, ...pick('traffic', 'Traffic, from the next ride', [['none', 'None'], ['light', 'Light'], ['normal', 'Normal'], ['heavy', 'Heavy']]), ...pick('bike', 'Your bike', [['electric', 'Electric'], ['ordinary', 'Ordinary']]), ...pick('effort', 'How strong are you?', [['easy', 'Relaxed'], ['steady', 'Steady'], ['strong', 'Strong']]), ...pick('units', 'Units', [['mph', 'Miles'], ['km/h', 'Kilometres']]), ...pick('camera', 'Camera', [['behind', 'Behind'], ['near', 'Close behind'], ['eyes', 'Rider\'s eyes']]),
-      ...tick('calm', 'Reduced motion'), ...tick('assist', 'Steering help'), ...tick('bigText', 'Larger text'), ...slide('fov', 'Field of view', 50, 85, 1), ...slide('volume', 'Sound', 0, 1, 0.05), ...pick('light', 'Light', LIGHTS), ...pick('quality', 'Picture', [['auto', `Automatic (${game.quality})`], ['low', 'Low: fastest'], ['medium', 'Medium'], ['high', 'High']])),
+      ...tick('calm', 'Reduced motion'), ...tick('assist', 'Steering help'), ...tick('bigText', 'Larger text'), ...tick('labels', 'Names of landmarks ahead'), ...slide('fov', 'Field of view', 50, 85, 1), ...slide('volume', 'Sound', 0, 1, 0.05), ...pick('light', 'Light', LIGHTS), ...pick('quality', 'Picture', [['auto', `Automatic (${game.quality})`], ['low', 'Low: fastest'], ['medium', 'Medium'], ['high', 'High']])),
       h('div.row', {}, button('Done', back, true), button('Reset', () => { Object.assign(s, { ...DEFAULTS, keys: {} }); store.write(); looks(); settings() })))
   }
   function controls() {

@@ -18,11 +18,12 @@ What the real street has and what the game shows. The counterpart of Quillody's 
 | Streetcar tracks | Wheel hazard | OpenStreetMap | partial: drawn, warned about; no wheel hazard in play |
 | Parked cars | Doors, sight lines | To be found | partial: where parking is mapped or assumed; cars invented |
 | Buildings | Finding your way | DataSF (2010) | partial: 2010 outlines and heights |
-| Roof shapes, facades | Recognition | Inferred | partial: invented |
-| Street trees | Look, shade | DataSF | partial: city list, sizes partly assumed |
-| Shops and landmarks | Finding your way | OpenStreetMap | partial: names on the map only |
+| Roof shapes, facades | Recognition | Inferred | partial: invented. The mural on Duboce is on record; its wall is inferred and its picture is our own |
+| Lamp posts, poles, wires, bins, benches, hydrants | Look | None used | invented: placed by rule, clear of lanes and paths |
+| Street trees | Look, shade | DataSF | partial: city list, sizes partly assumed, shape by kind of tree |
+| Shops and landmarks | Finding your way | OpenStreetMap | partial: searchable, with date; names on shop fronts, on a wall chosen by us; four landmarks modelled by eye. 2 of 20 sampled places wrong, 3 unsettled ([record](../cycles/cycle-2-places.md)) |
 | Cars | Stress | Volumes assumed | partial: volumes assumed |
 | Buses and streetcars | Stress, hazards | To be found (Muni schedules) | partial: buses as large cars, no routes or stops; no streetcars |
 | Cyclists and people | Life, hazards | Volumes assumed | partial: cyclists; nobody on foot |
 | Road surface | Comfort, tracks | To be found | none |
-| Wind, fog, dusk | Feel, visibility | To be found | none |
+| Wind, fog, dusk | Feel, visibility | None used | partial: fog, late afternoon and dusk as a choice, not from weather or clock; no wind in the riding |

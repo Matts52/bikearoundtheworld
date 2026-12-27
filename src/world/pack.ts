@@ -1,8 +1,9 @@
 // What a city pack holds on disk. Written by pipeline/build.ts, read by loadCity in city.ts.
 // streets.json is OpenStreetMap only. city.json and ground.bin hold city and USGS data fitted to those streets, so all three carry the ODbL.
 import type { Origin, Vec } from '../geo/coords.ts'
+import type { Place } from './places.ts'
 
-export const PACK_VERSION = 3
+export const PACK_VERSION = 4
 export type Bikeway = 'path' | 'separated' | 'buffered' | 'lane' | 'shared' | 'none'
 
 export interface PackInfo {
@@ -45,7 +46,7 @@ export interface PackStreets {
   tracks: Vec[][]
   areas: { kind: 'park' | 'wood' | 'pitch' | 'playground'; name: string; ring: Vec[] }[]
   walks: Vec[][]
-  places: { name: string; kind: string; p: Vec }[]
+  places: Place[]
 }
 export interface PackBike { type: Bikeway; parkingBarrier: boolean; barrier: string; year: number; disputed: boolean; date: string }
 /** From the city's open data and joined to streets by edge number. */

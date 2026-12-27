@@ -1,6 +1,6 @@
 # FRQ-5: Better graphics
 
-Status: requested, 2026-12-26. Requirement: CITY-1. Budget: [the quality PRD](../prd/02-quality.md).
+Status: all seven slices built, 2026-12-26, in [cycle 2, graphics](../cycles/cycle-2-graphics.md). Not done until the player has looked at the pictures and prefers them. "Today" below describes the game before. Requirement: CITY-1. Budget: [the quality PRD](../prd/02-quality.md).
 
 ## Request
 

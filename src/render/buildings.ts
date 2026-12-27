@@ -2,13 +2,14 @@
 import * as THREE from 'three/webgpu'
 import { attribute, cameraPosition, dot, float, floor, Fn, fract, hash, mix, normalWorld, positionWorld, smoothstep, step, texture, uv, vec2, vec3 } from 'three/tsl'
 import type { Vec } from '../geo/coords.ts'
-import { angleDiff, area, clamp, inside } from '../geo/polyline.ts'
+import { area, clamp, inside } from '../geo/polyline.ts'
 import { rng } from '../geo/random.ts'
 import type { City } from '../world/city.ts'
+import { facing, groundFloor, muralWall, outline, roofOf, type Wall, wallKey } from '../world/fronts.ts'
 import { air, mirrored, noise } from './air.ts'
 import { paintMural } from './mural.ts'
 
-const CHUNK = 220, STOREY = 3.2, GROUND = 3.5
+const CHUNK = 220, STOREY = 3.2
 const PAINTS = ['#ece0c4', '#dfe5dd', '#bfd3d8', '#ecc9a4', '#dcae92', '#aec3a4', '#ebdb9f', '#cf9c93', '#97b2c8', '#f4eee1', '#dcd4c0', '#b39f8b', '#bccaad', '#e6bfbb', '#8aa79a', '#d8c18f', '#7f93ad', '#c97f6a']
 const PLAIN = ['#c0b6a5', '#aca9a3', '#cbc3b2', '#a8a095', '#b9a894', '#b98d76', '#9aa3a6']
 /** house and stucco are fronts of homes, block of larger buildings, side and bulk are walls no street looks at. */
@@ -48,15 +49,15 @@ class Mesher {
   }
 }
 
-export function buildings(city: City, anisotropy: number): THREE.Group {
+/** `fronts` are walls with a named shop, which always get a shop front. `skip` are buildings drawn elsewhere, as landmarks. */
+export function buildings(city: City, anisotropy: number, fronts: Set<string>, skip: Set<number>): THREE.Group {
   const group = new THREE.Group(), chunks = new Map<string, Record<Style, Mesher>>(), looks = materials(anisotropy), white = new THREE.Color('#ffffff')
   const tint = new THREE.Color(), trim = new THREE.Color(), roof = new THREE.Color(), dull = new THREE.Color(), dark = new THREE.Color('#5c5b5c'), tar = new THREE.Color()
   const painted = muralWall(city)
   city.data.buildings.forEach((b, id) => {
-    const chance = rng(id * 2654435761), ccw = area(b.ring) > 0, ring = ccw ? b.ring : b.ring.slice().reverse()
-    let low = Infinity, high = -Infinity, mean = 0
-    for (const p of ring) { const z = city.ground.height(p[0], p[1]); low = Math.min(low, z); high = Math.max(high, z); mean += z / ring.length }
-    const top = Math.max(mean + b.h, high + 2.2), base = low - 1, key = `${Math.floor(ring[0][0] / CHUNK)},${Math.floor(ring[0][1] / CHUNK)}`
+    const chance = rng(id * 2654435761), ring = outline(b.ring)
+    if (skip.has(id)) return
+    const { low, top } = roofOf(city.ground, ring, b.h), base = low - 1, key = `${Math.floor(ring[0][0] / CHUNK)},${Math.floor(ring[0][1] / CHUNK)}`
     let m = chunks.get(key)
     if (!m) chunks.set(key, (m = Object.fromEntries(STYLES.map((s) => [s, new Mesher()])) as Record<Style, Mesher>))
     for (const s of STYLES) m[s].seed = id % 977
@@ -78,8 +79,8 @@ export function buildings(city: City, anisotropy: number): THREE.Group {
         return
       }
       if (street < 0 || L > Math.hypot(ring[(street + 1) % ring.length][0] - ring[street][0], ring[(street + 1) % ring.length][1] - ring[street][1])) street = i
-      const z0 = Math.min(city.ground.height(a[0], a[1]), city.ground.height(c[0], c[1])), floor = Math.min(top - 0.3, Math.max(city.ground.height(a[0], a[1]), city.ground.height(c[0], c[1])) + GROUND - 0.5)
-      const shops = ['primary', 'secondary', 'tertiary'].includes(faces) && (big || (id * 7) % 10 < 6), bays = Math.max(1, Math.round(L / (shops ? 3.6 : 3)))
+      const { foot: z0, floor } = groundFloor(city.ground, a, c, top), named = fronts.has(wallKey(id, i))
+      const shops = named || (['primary', 'secondary', 'tertiary'].includes(faces) && (big || (id * 7) % 10 < 6)), bays = Math.max(1, Math.round(L / (shops ? 3.6 : 3)))
       if (L < 1.4) m!.plain.quad(a, c, z0 - 0.6, floor, tint, 1, 1); else m![shops ? 'shop' : 'garage'].quad(a, c, z0 - 0.6, floor, tint, bays, 1)
       const upper = top - floor, storeys = Math.max(1, Math.round(upper / STOREY))
       if (upper > 0.4) { if (upper < 1.8 || L < 0.75) m!.plain.quad(a, c, floor, top, tint, 1, 1); else m![front].quad(a, c, floor, top, tint, big ? Math.max(1, Math.round(L / 3)) : bays, storeys) }
@@ -91,8 +92,8 @@ export function buildings(city: City, anisotropy: number): THREE.Group {
       }
       // Cornice in two steps, and a band above the ground floor.
       if (L > 1.6) { if (big) cap(m!.plain, a, c, L, top, 0.18, 0.4, trim); else { bump(0, L, 0.34, top - 0.2, top + 0.16, 0, trim, 'plain'); bump(0, L, 0.17, top - 0.62, top - 0.2, 0, trim, 'plain') } if (upper > 2.4) bump(0, L, 0.1, floor - 0.12, floor + 0.12, 0, trim, 'plain') }
-      // Awnings over some shops.
-      if (shops && L > 3 && chance() < 0.55) { const cloth = new THREE.Color(['#8c3b36', '#2f5d50', '#33506e', '#c08a3a', '#5b4a63'][Math.floor(chance() * 5)]), s0 = L * 0.08, s1 = Math.min(L * 0.92, s0 + 9), z = floor - 0.3, p = (s: number, o: number, up: number): [number, number, number] => { const q = at(s, o); return [q[0], up, q[1]] }; m!.plain.face([p(s0, 1.1, z - 0.7), p(s1, 1.1, z - 0.7), p(s1, 0.02, z), p(s0, 0.02, z)], cloth); m!.plain.face([p(s0, 1.1, z - 0.95), p(s1, 1.1, z - 0.95), p(s1, 1.1, z - 0.7), p(s0, 1.1, z - 0.7)], cloth) }
+      // Awnings over some shops, never over a name that is on record.
+      if (shops && !named && L > 3 && chance() < 0.55) { const cloth = new THREE.Color(['#8c3b36', '#2f5d50', '#33506e', '#c08a3a', '#5b4a63'][Math.floor(chance() * 5)]), s0 = L * 0.08, s1 = Math.min(L * 0.92, s0 + 9), z = floor - 0.3, p = (s: number, o: number, up: number): [number, number, number] => { const q = at(s, o); return [q[0], up, q[1]] }; m!.plain.face([p(s0, 1.1, z - 0.7), p(s1, 1.1, z - 0.7), p(s1, 0.02, z), p(s0, 0.02, z)], cloth); m!.plain.face([p(s0, 1.1, z - 0.95), p(s1, 1.1, z - 0.95), p(s1, 1.1, z - 0.7), p(s0, 1.1, z - 0.7)], cloth) }
       // Bay windows. Many outlines already have the real ones; add them only where the outline is a plain box.
       if (!big && ring.length < 9 && upper > 2.6 && L > 4.6 && L < 26 && chance() < 0.8) for (let k = 0, n = Math.max(1, Math.floor(L / 7.5)); k < n; k++) { const centre = (L * (k + 0.5)) / n + (n === 1 && L < 9 ? (chance() < 0.5 ? -1 : 1) * clamp(L / 2 - 2, 0, 1) : 0); bump(centre - 1.5, centre + 1.5, 0.75, floor + 0.1, top - 0.68, 0.55, tint, front) }
     })
@@ -124,30 +125,6 @@ export function buildings(city: City, anisotropy: number): THREE.Group {
 function cap(m: Mesher, a: Vec, c: Vec, L: number, top: number, out: number, tall: number, colour: THREE.Color) {
   const nx = ((c[1] - a[1]) / L) * out, ny = (-(c[0] - a[0]) / L) * out, p: Vec = [a[0] + nx, a[1] + ny], q: Vec = [c[0] + nx, c[1] + ny]
   m.quad(p, q, top - tall, top + 0.12, colour, 1, 1); m.flat([a, p, q, c], [], top + 0.12, colour)
-}
-/** The class of street a wall looks onto, or null for back and side walls. */
-function facing(city: City, p: Vec, out: number): string | null {
-  let best: string | null = null, near = 24
-  for (const e of city.graph.around(p, 24)) {
-    if (e.src.kind !== 'street') continue
-    const h = e.line.nearest(p)
-    if (h.d < near && Math.abs(angleDiff(Math.atan2(h.p[1] - p[1], h.p[0] - p[0]), out)) < 1.15) { near = h.d; best = e.src.cls }
-  }
-  return best
-}
-
-interface Wall { a: Vec; b: Vec; top: number }
-/** The longest wall that faces a mural on the map from close by. */
-function muralWall(city: City): Wall | null {
-  const place = city.streets.places.find((p) => p.kind === 'artwork' && /mural/i.test(p.name))
-  if (!place) return null
-  let best: Wall | null = null, long = 15
-  for (const b of city.data.buildings) {
-    if (Math.hypot(b.ring[0][0] - place.p[0], b.ring[0][1] - place.p[1]) > 160) continue
-    const ring = area(b.ring) > 0 ? b.ring : b.ring.slice().reverse(), heights = ring.map((p) => city.ground.height(p[0], p[1])), top = Math.max(heights.reduce((t, z) => t + z / ring.length, 0) + b.h, Math.max(...heights) + 2.2)
-    ring.forEach((a, i) => { const c = ring[(i + 1) % ring.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]), t = clamp(((place.p[0] - a[0]) * (c[0] - a[0]) + (place.p[1] - a[1]) * (c[1] - a[1])) / (L * L), 0, 1), dx = place.p[0] - a[0] - (c[0] - a[0]) * t, dy = place.p[1] - a[1] - (c[1] - a[1]) * t; if (L > long && Math.hypot(dx, dy) < 25 && dx * (c[1] - a[1]) - dy * (c[0] - a[0]) > 0) { long = L; best = { a, b: c, top } } })
-  }
-  return best
 }
 function muralMesh(city: City, { a, b, top }: Wall, anisotropy: number) {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, off = 0.05, steps = Math.ceil(L / 2), at = (s: number): Vec => [a[0] + ux * s + uy * off, a[1] + uy * s - ux * off]

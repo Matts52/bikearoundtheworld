@@ -3,6 +3,7 @@
 //        npm run play:shots -- --tour   pictures of every screen and of the known hard places in the fidelity-check skill
 //        --tour --only castro,title     only places or screens whose name holds one of these words; 'place-' is all places, no screens
 // --light day|golden|fog|dusk and --quality low|medium|high set those choices first.
+//        npm run play:shots -- --places   finds a cafe by name, rides to it, and takes the landmarks and some shop fronts
 // --keys rides with real key presses, as a player would, instead of the built-in pilot. It needs a route, and it is clumsier.
 // Uses the installed Google Chrome. --window shows it: only then do frame times describe a player's machine.
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -13,6 +14,11 @@ import { createServer } from 'vite'
 const PLACES: [string, number, number, number][] = [
   ['duboce-church', -122.42945, 37.76937, 172], ['steiner-waller', -122.43225, 37.7709, 85], ['scott-fell', -122.4354, 37.7731, 85], ['fell-divisadero', -122.4368, 37.77405, 172], ['panhandle', -122.4425, 37.77312, 172],
   ['market-octavia', -122.4238, 37.7715, 40], ['valencia-16th', -122.42178, 37.7646, 265], ['market-church', -122.4288, 37.7675, 40], ['alamo-square', -122.4326, 37.7761, 200], ['castro', -122.4349, 37.7625, 265], ['duboce-mural', -122.4279, 37.76948, 184],
+]
+/** Landmarks and shopping streets: where to stand, and which way to look. The camera is a few metres behind. */
+const FRONTS: [string, number, number, number][] = [
+  ['painted-ladies', -122.43315, 37.77622, -8], ['painted-ladies-street', -122.43289, 37.7759, 75], ['castro-theatre', -122.4352, 37.76178, 42], ['castro-street', -122.4351, 37.7613, 85], ['mission-dolores', -122.42604, 37.76418, 165], ['mission-dolores-street', -122.42623, 37.7634, 105],
+  ['haight-shops', -122.4318, 37.7719, 190], ['valencia-shops', -122.4217, 37.7648, 265],
 ]
 const flag = (name: string, fallback = '') => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? fallback : process.argv[i + 1] ?? '' }
 const has = (name: string) => process.argv.includes(`--${name}`)
@@ -52,6 +58,20 @@ async function keys() {
   }
 }
 const base = `${server.resolvedUrls!.local[0]}?seed=1${has('webgl') ? '&webgl' : ''}`, ready = (p: Page) => p.waitForFunction(() => document.documentElement.dataset.ready === 'yes', undefined, { timeout: 90_000 }), only = flag('only').split(',').filter(Boolean)
+/** Types a name as a player would, rides there, and looks at the landmarks from a standstill. */
+async function places() {
+  await page.goto(base); await ready(page); await page.getByRole('button', { name: /Plan a route/ }).click()
+  await page.getByLabel('Find a place').fill('grind'); await page.waitForTimeout(200); await shot('find-1-typed'); await page.keyboard.press('Enter'); await page.waitForTimeout(300); await shot('find-2-place')
+  await page.getByRole('button', { name: 'Go here', exact: true }).click({ timeout: 5000 }); await page.waitForTimeout(300); await shot('find-3-route')
+  await page.getByRole('button', { name: 'Ride this' }).click(); await page.waitForTimeout(1500)
+  await page.evaluate(() => { const { game } = window as any, l = game.guide.line, q = l.place(l.length - 26); game.bike.p = [...q.p]; game.bike.heading = q.heading; game.guide.s = l.length - 26; game.traffic.vehicles.length = 0; game.view.cut() })
+  await page.waitForTimeout(1500); await shot('find-4-nearly'); await page.evaluate(() => { const { game } = window as any, l = game.guide.line; game.bike.p = [...l.place(l.length - 3).p] }); await page.waitForTimeout(800); await shot('find-5-arrived')
+  for (const [name, lon, lat, look] of FRONTS) {
+    // From where a rider could stand, not only from the line a rider would ride. Cars are taken out so they do not hide what is being looked at.
+    await page.evaluate(async ({ at: [lon, lat, look], shops }) => { const { game } = window as any, p = game.local([lon, lat]); document.querySelector('.layer')!.replaceChildren(); await game.begin(p, 'x', false, (look * Math.PI) / 180); await game.view.settle(p); if (!shops) { game.bike.p = p; game.bike.heading = (look * Math.PI) / 180 } game.traffic.vehicles.length = 0; game.view.cut() }, { at: [lon, lat, look], shops: name.endsWith('shops') })
+    await page.waitForTimeout(900); await shot(`front-${name}`)
+  }
+}
 /** Every screen, one after another, in one page. */
 async function screens() {
   await page.goto(base); await ready(page); await page.waitForTimeout(2500); await shot('1-title')
@@ -71,6 +91,7 @@ async function tour() {
   await Promise.all([wanted ? screens() : places(), places(), places()])
 }
 try {
+  if (has('places')) { await places(); console.log(problems.length ? [...new Set(problems)].join('\n') : `Pictures are in ${out}`); throw null }
   if (has('tour')) { await tour(); console.log(problems.length ? [...new Set(problems)].join('\n') : `Pictures are in ${out}`); throw null }
   const ride = flag('ride', 'wiggle'), t0 = Date.now()
   await page.goto(`${server.resolvedUrls!.local[0]}?ride=${ride}${has('keys') ? '' : '&auto'}${has('webgl') ? '&webgl' : ''}${flag('query') ? `&${flag('query')}` : ''}`)

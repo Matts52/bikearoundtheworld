@@ -5,7 +5,7 @@ import { rng } from '../geo/random.ts'
 import { PART } from './air.ts'
 
 type P3 = [number, number, number]
-const paint = (g: THREE.BufferGeometry, colour: string, part: number = PART.matt) => {
+export const paint = (g: THREE.BufferGeometry, colour: string, part: number = PART.matt) => {
   const flat = g.index ? g.toNonIndexed() : g, c = new THREE.Color(colour), n = flat.attributes.position.count, a = new Float32Array(n * 3)
   for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3)
   flat.setAttribute('color', new THREE.BufferAttribute(a, 3)); flat.setAttribute('part', new THREE.BufferAttribute(new Float32Array(n).fill(part), 1)); flat.deleteAttribute('uv')

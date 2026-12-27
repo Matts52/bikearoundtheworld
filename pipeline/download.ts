@@ -3,6 +3,7 @@
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { PILOT as P } from './pilot-area.ts'
+import { placesQuery } from './places.ts'
 
 const DIR = new URL('../data/raw/sf/', import.meta.url)
 const force = process.argv.includes('--force')
@@ -65,25 +66,24 @@ way[leisure~"^(park|playground|pitch|garden|dog_park)$"]${area};
 relation[leisure=park]${area};
 way[landuse~"^(grass|cemetery)$"]${area};
 way[natural~"^(wood|scrub|grassland)$"]${area};
-node[tourism~"^(attraction|museum|viewpoint|artwork)$"][name]${area};
-way[tourism~"^(attraction|museum|viewpoint)$"][name]${area};
-way[historic][name]${area};
-node[historic][name]${area};
-node[railway~"^(tram_stop|station)$"][name]${area};
 );out body geom;>;out skel qt;`
-const asked = createHash('sha256').update(query).digest('hex').slice(0, 8) // a changed question is a new download
-await save('osm.json', `https://overpass-api.de/api/interpreter#${asked}`, async () => {
-  let last: unknown
-  for (const host of ['https://overpass-api.de', 'https://overpass.private.coffee']) {
-    try {
-      const data = await get(`${host}/api/interpreter`, { method: 'POST', body: new URLSearchParams({ data: query }) })
-      const json = JSON.parse(data.toString())
-      if (json.remark || !json.elements?.length) throw new Error(json.remark ?? 'empty')
-      return data
-    } catch (error) { last = error }
-  }
-  throw last
-})
+const overpass = (name: string, query: string) => {
+  const asked = createHash('sha256').update(query).digest('hex').slice(0, 8) // a changed question is a new download
+  return save(name, `https://overpass-api.de/api/interpreter#${asked}`, async () => {
+    let last: unknown
+    for (const host of ['https://overpass-api.de', 'https://overpass.private.coffee']) {
+      try {
+        const data = await get(`${host}/api/interpreter`, { method: 'POST', body: new URLSearchParams({ data: query }) })
+        const json = JSON.parse(data.toString())
+        if (json.remark || !json.elements?.length) throw new Error(json.remark ?? 'empty')
+        return data
+      } catch (error) { last = error }
+    }
+    throw last
+  })
+}
+await overpass('osm.json', query)
+await overpass('places.json', placesQuery(area))
 
 // USGS 3DEP, resampled by its image service. Degrees, so the game's local metres convert exactly the same way as every other source.
 const dem = (name: string, w: number, s: number, e: number, n: number, size: string) => {

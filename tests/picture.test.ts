@@ -5,6 +5,7 @@ import { DEFAULTS, Store } from '../src/app/save.ts'
 import { Grid } from '../src/geo/polyline.ts'
 import type { Vec } from '../src/geo/coords.ts'
 import { AIRS, firstPick, LEVELS, QUALITIES, seen, SKIES, Tuner } from '../src/render/presets.ts'
+import { muralWall } from '../src/world/fronts.ts'
 import { load, skip } from './load.ts'
 
 const saved = (settings: object) => { const box = new Map([['bike-game', JSON.stringify({ version: 1, settings })]]); return new Store({ getItem: (k: string) => box.get(k) ?? null, setItem: (k: string, v: string) => { box.set(k, v) } } as unknown as Storage).data.settings }
@@ -46,4 +47,8 @@ test('invented street furniture stands clear of every lane and path', { skip }, 
   const { inside } = await import('../src/geo/polyline.ts'), all = [...f.lamps, ...f.poles, ...f.bins, ...f.benches, ...f.hydrants]
   const buried = all.filter((i) => [...walls.around(i.p, 0)].some((r) => inside(i.p, r)))
   assert.equal(buried.length, 0, `${buried.length} of ${all.length} inside buildings`)
+})
+test('the Wiggle mural still finds its long wall on Duboce', { skip }, async () => {
+  const wall = muralWall(load())
+  assert.ok(wall && Math.hypot(wall.b[0] - wall.a[0], wall.b[1] - wall.a[1]) > 50)
 })
