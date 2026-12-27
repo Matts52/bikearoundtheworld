@@ -1,6 +1,6 @@
 # BUG-1: The first loading screen is far too slow
 
-Status: open, reported by Matt, the player, 2026-12-26. Severity: high. **Matt's verdict: far too slow, and unacceptable.** **Partly better since the city loads in tiles ([larger map](../cycles/cycle-2-larger-map.md)): first pedal 4.5 s, from 6.1; longest block 0.6 s, from 1.8. Not fixed: the targets below are not met, and the title screen and Saskatoon were not timed again.** The rest of this page describes the state before that.
+Status: open, reported by Matt, the player, 2026-12-26. Severity: high. **Matt's verdict: far too slow, and unacceptable.** **Partly better since the city loads in tiles ([larger map](../cycles/cycle-2-larger-map.md)): first pedal 4.5 s, from 6.1; longest block 0.6 s, from 1.8. Not fixed: the targets below are not met.** Timed again on 2026-12-27, title screen and Saskatoon included: see "Measured again" below. The lasting fix is [FRQ-12](../frq/frq-12-instant-start.md). The sections between describe the state before the city loaded in tiles.
 
 ## What happens
 
@@ -43,6 +43,31 @@ A profile of one start in `npm run dev`, 6.4 s sampled, points to:
 
 The second wait comes from `begin` in `src/app/game.ts`: it runs `settle` again at the ride's own start, and fills the streets with traffic. How the 3 seconds divide was not profiled.
 
+## Measured again, 2026-12-27
+
+Commit `de14df6`, the same machine and line, still busy (load 6 to 36 over two sittings). Three runs each time, by `node scripts/probes/first-visit.ts`. From [research 7, finding 7](../research/07-performance-investigation.md#7-the-start).
+
+| Seconds | San Francisco | Saskatoon | Target below |
+|---|--:|--:|--:|
+| **Opening to title screen** | **4.0 to 4.4** | **2.9 to 3.0** | 2 |
+| The same on a second visit, nothing to download | 3.1 to 3.4 | 2.7 to 2.8 | |
+| **Press to riding** | **1.7 to 2.3** | 0.1 to 0.3 | 1 |
+| Longest block before the title screen | 0.57 to 0.62 | 0.48 to 0.50 | 0.2 |
+
+**Still work on the page, not the download.** A second visit saves under a second. Where the time goes now, San Francisco, from a profile of one start:
+
+| Where | Cost | What it does |
+|---|--:|---|
+| `View.settle` in `src/render/view.ts`, the bar's "Painting the road" | 1.7 to 2.1 s | Paints ground pictures round the start (0.65 s), builds sidewalk pieces (0.63 s) and tile meshes (0.38 s) |
+| `Land`'s constructor in `src/render/land.ts`, "Laying out the streets" | 0.56 s | Colours the far ground by testing every corner of the whole map against every park and water outline |
+| Downloading | 1.0 s | 4.45 MB of ground heights for the whole city |
+| `openCity`, "Connecting the lanes" | 0.3 s | Reads the streets, unpacks heights, builds the lane graph |
+| First frames | 0.3 to 0.4 s | Shaders built on first use |
+
+Two functions are a quarter of all of it: `Pavement.at` (0.43 to 0.46 s) and `inside` (0.42 s). Of the old causes, `spread` is no longer among the first thirty functions, and building walls are down to 0.2 s.
+
+The press is `begin` in `src/app/game.ts` running `settle` again at the ride's start. In Saskatoon the suggested ride starts where the title screen already looks, so there is little left to do.
+
 ## Why no check caught it
 
 - **The budget allows it.** [The quality PRD](../prd/02-quality.md) gives 10 s to first pedal, so `perf:load` says "within". The player disagrees.
@@ -70,4 +95,4 @@ Suggestions, not tried:
 
 ## Not tested
 
-A quiet computer, a base laptop, a visible window, WebGL 2, Safari, Firefox, a real network, and a second visit with a warm cache.
+A quiet computer, a base laptop, a visible window, WebGL 2, Safari, Firefox and a real network. A second visit was timed on 2026-12-27, on a local server that sends no caching rules; a real host may differ ([CHORE-8](../chores/README.md#chore-8-choose-a-host)).
