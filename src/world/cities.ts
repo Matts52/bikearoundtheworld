@@ -36,6 +36,8 @@ export interface CitySettings {
   sea?: { below: number }
   /** What the signs show, and what the player sees until they choose otherwise. */
   units: 'mph' | 'km/h'
+  /** The language of the street names, as in `lang`: it decides their capitals. Left out: plain capitals. */
+  language?: string
   /** ASSUMED where the city has no record: what the law says where nothing is posted, mph. */
   speed: number
   /** What the traffic law asks of a cyclist here that the game must follow. Left out where nobody has put it in. */
@@ -58,6 +60,10 @@ export interface CitySettings {
 }
 export const HOME = 'sf-wiggle'
 const datasf: FactSource = { name: 'DataSF', kind: 'city record', silence: 'unlisted' }, yxe: FactSource = { name: 'City of Saskatoon', kind: 'city record', silence: 'none' }, canada: FactSource = { name: 'Natural Resources Canada', kind: 'survey', date: '2021', silence: 'unknown' }
+/** A map lists what its mappers saw, so what it leaves out is not known. The dates are in the pack. */
+const osm: FactSource = { name: 'OpenStreetMap', kind: 'map', silence: 'unknown' }
+/** Read at its source in the state's joined-up text, docs/research/07-baku-data.md. A new law may start on 1 July 2027. */
+const LAW_517 = { name: 'Law on Road Traffic, No. 517-IQ', asOf: '2026-10-26' }
 export const CITIES: CitySettings[] = [
   {
     id: HOME, name: 'San Francisco', units: 'mph', speed: 25, allTrees: false, sea: { below: SEA },
@@ -84,6 +90,30 @@ export const CITIES: CitySettings[] = [
     fogBank: false,
     wander: { at: [-106.65737, 52.12594], look: 50, detail: 'Start by the river downtown, go anywhere, find places' },
     start: 'by the river, below the Bessborough', covers: 'downtown, the river and the streets around Broadway', crossing: 'broadway main',
+  },
+  {
+    // 60 km/h in a town where nothing is posted: Article 50, part II, point 1. A new law may make it 50.
+    id: 'baku', name: 'Baku', hidden: true, language: 'az', units: 'km/h', speed: 60 / 1.609344, allTrees: true,
+    // No record of the city's may be used, and there is no survey of the ground (docs/adr/0004-cities-without-official-records.md).
+    facts: { ground: { name: 'NASA, NASADEM', kind: 'model', date: '2000-02', silence: 'unknown' }, bikeways: osm, speeds: osm, usual: { name: LAW_517.name, kind: 'law', date: LAW_517.asOf, silence: 'unknown' }, signals: osm, signs: osm, buildings: osm, trees: osm },
+    law: {
+      ...LAW_517, rules: {
+        pushLeft: { article: 'Article 46, part II, point 4', since: '1998' },
+        useBikeway: { article: 'Article 46, part II, point 3', since: '2024-07-24' },
+        // Our reading: the law has no sentence about it, but its "no entry" sign spares only public transport.
+        againstByBikeway: { article: 'Article 64, part V, point 1', since: '1998' },
+        rightFirst: { article: 'Article 77, part III', since: '1998' },
+        busLanesClosed: { article: 'Article 48, part IV', since: '1998' },
+      },
+    },
+    tagline: 'Ride the real streets of Baku, as far as the map knows them. Find your own lower-stress way to the Caspian.',
+    // Articles 1 (points 16 and 36) and 46. The room for doors is ASSUMED: the law gives none.
+    sidewalk: 'In Baku the law gives no permission to ride on the sidewalk. Pushing the bike, you count as a person on foot.', doors: 'about a metre and a half',
+    // The cycleway beside Bülbül Avenue, the seafront below the Maiden Tower, the cycleway beside Əziz Əliyev Street. Not from the station itself: docs/design/baku-safety-ruling.md.
+    ride: { name: 'The sea and the Old City', button: 'Ride to the Old City', detail: (l) => `28 May Street, the seafront and the Old City, ${l}`, stops: [[49.84337, 40.37502], [49.84331, 40.36931], [49.83491, 40.36915]] },
+    scene: [[49.8417, 40.36877], [49.83491, 40.36915]], fogBank: false,
+    wander: { at: [49.84331, 40.36931], look: -149, detail: 'Start by the Caspian, go anywhere, find places' },
+    start: 'where 28 May Street meets Bülbül Avenue', covers: 'the centre, from 28 May station to the Old City and the Flame Towers', crossing: 'nizami azerbaycan',
   },
 ]
 /** The cities to offer: all but the hidden ones, and the one that is open. */

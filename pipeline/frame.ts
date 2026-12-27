@@ -3,7 +3,7 @@ import type { Vec } from '../src/geo/coords.ts'
 import { Line } from '../src/geo/polyline.ts'
 import type { Edge, LaneGraph } from '../src/world/graph.ts'
 import type { Ground } from '../src/world/ground.ts'
-import type { Area, HeightHow, PackCity, PackEdge, PackInfo, PackStreets, PackTile, ParkTree, StreetName, Walk } from '../src/world/pack.ts'
+import type { Area, HeightHow, Landmark, PackCity, PackEdge, PackInfo, PackStreets, PackTile, ParkTree, StreetName, Walk } from '../src/world/pack.ts'
 import type { Standing } from '../src/world/standing.ts'
 import type { MapBikeways } from './bikeways.ts'
 import type { ParkRecord } from './parks.ts'
@@ -34,14 +34,22 @@ export interface Records {
   plain: (name: string) => string
   /** Where bikeways come from the map: how to read them from a street's tags. */
   bikeways?: (tags: Record<string, string>) => MapBikeways
-  /** Leave out streets in a tunnel and name them in the report. A city without this keeps them, on the ground above. Tunnels on paths are real underpasses and stay. */
-  noTunnels?: true
+  /** Leave out streets in a tunnel and name them in the report. A city without this keeps them, on the ground above. Tunnels on paths are real underpasses and stay, unless the city asks for `'paths too'`: they would be drawn across the street they pass under. */
+  noTunnels?: true | 'paths too'
+  /** Mark streets the map says are paved in stone blocks. */
+  stone?: true
+  /** Mark the paths where the map says that people on foot use them too. Silence is not marked. */
+  shared?: true
   /** The sea inside a mapped shore, in rings, and how high it stands where a source says. */
   sea?: { rings: Vec[][]; level?: PackInfo['sea'] }
   /** Other names, by the map's own name. Those of no street or way on foot here are left out. */
   names?: Record<string, StreetName>
-  /** What to say of a way on foot, from its tags: its name, and why no bike goes there, unless one may. */
-  walk?: (tags: Record<string, string>) => Pick<Walk, 'name' | 'bikes'>
+  /** What to say of a way on foot, from its tags: its name, why no bike goes there, unless one may, and whether it is a street or a square. */
+  walk?: (tags: Record<string, string>) => Pick<Walk, 'name' | 'bikes' | 'shape'>
+  /** Tags whose names a search for places should know, beside the alternative, old, short and English ones. */
+  searched?: string[]
+  /** Sights to draw from far away. `kept` are the buildings of the pack, in the order of their numbers. */
+  landmarks?: (kept: { ring: Vec[] }[], streets: PackStreets) => Landmark[]
   /** Where hills are estimated: how sure the grade of each street piece is. */
   grades?: (graph: LaneGraph, land: Height) => PackCity['grades']
   /** Something about a piece of street that must not be lost by joining it to the next. */
@@ -56,7 +64,7 @@ export interface Records {
   /** Trees in parks from a survey of their own. Left out where `trees` holds them already. */
   parkTrees?: (areas: Area[], standing: { trees: PackTile['trees']; buildings: { ring: Vec[] }[] }, stand: Standing, mapped: ParkRecord[], ground: Ground) => { trees: ParkTree[]; observed: string; left: Record<string, number>; /** How many stand in parks we have read nothing about. */ unread: number }
   /** For the report: about the bikeways, about their joins, about the trees. */
-  tally: { bikeways: Report; joins: Report; trees: Report }
+  tally: { bikeways: Report; joins: Report; trees: Report; more?: Report }
   sources: PackInfo['sources']; licence: string
   /** Prints what could not be joined. */
   joins: () => void

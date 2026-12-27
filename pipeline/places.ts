@@ -8,11 +8,11 @@ import { NOT_WORTH_FINDING, STORIES, STORIES_BY_NAME } from './stories.ts'
 type LonLat = { lat: number; lon: number }
 export interface PlaceRecord { type: string; id: number; timestamp?: string; tags?: Record<string, string>; lat?: number; lon?: number; geometry?: (LonLat | null)[]; members?: { role: string; lat?: number; lon?: number; geometry?: (LonLat | null)[] }[] }
 
-export const placesQuery = (area: string) => `[out:json][timeout:120];(
+export const placesQuery = (area: string, also: string[] = []) => `[out:json][timeout:120];(
 ${['amenity', 'shop', 'craft', 'tourism', 'historic', 'leisure'].map((k) => `nwr[name][${k}]${area};`).join('\n')}
 nwr[amenity~"^(bicycle_parking|bicycle_repair_station|bicycle_rental|drinking_water|toilets)$"]${area};
 node[railway~"^(tram_stop|station)$"][name]${area};
-);out meta geom;`
+${also.map((q) => `${q}${area};\n`).join('')});out meta geom;`
 
 const NAMELESS: Record<string, string> = { bicycle_parking: 'Bike parking', bicycle_repair_station: 'Bike repair stand', bicycle_rental: 'Bike rental', drinking_water: 'Drinking water', toilets: 'Toilets' }
 const AMENITY: [Kind, RegExp][] = [
@@ -42,13 +42,16 @@ export function kindOf(t: Record<string, string>): { kind: Kind; what: string } 
   if (t.craft) return is('service', t.craft)
   if (/^(fitness_centre|sports_centre|dance|sauna|amusement_arcade|escape_game|hackerspace|tanning_salon)$/.test(t.leisure ?? '')) return is('service', t.leisure)
   if (/^(hotel|hostel|motel|guest_house)$/.test(t.tourism ?? '')) return is('service', t.tourism)
+  // Asked for only where a city's quarters and squares are places to ride to.
+  if (/^(neighbourhood|quarter|square)$/.test(t.place ?? '')) return is('sight', t.place)
   return null
 }
 const mean = (pts: Vec[]): Vec => pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length], [0, 0] as Vec)
 /** Worth finding: sights, named parks, and whatever has a story. Shops never are. */
-const worthIt = (t: Record<string, string>, id: string) => !NOT_WORTH_FINDING.test(t.name) && !NOT_WORTH_FINDING.test(id) && (id in STORIES || t.name in STORIES_BY_NAME || (/^(attraction|museum|viewpoint|artwork)$/.test(t.tourism ?? '') || (!!t.historic && t.historic !== 'district') || /^(park|garden)$/.test(t.leisure ?? '') || t.amenity === 'grave_yard'))
+const worthIt = (t: Record<string, string>, id: string) => !NOT_WORTH_FINDING.test(t.name) && !NOT_WORTH_FINDING.test(id) && (id in STORIES || t.name in STORIES_BY_NAME || (/^(attraction|museum|viewpoint|artwork)$/.test(t.tourism ?? '') || (!!t.historic && t.historic !== 'district') || /^(park|garden)$/.test(t.leisure ?? '') || t.amenity === 'grave_yard' || t.place === 'neighbourhood'))
 
-export function readPlaces(records: PlaceRecord[], pt: (c: number[]) => Vec, inArea: (p: Vec) => boolean) {
+/** `more`: tags whose names are searched too, beside the alternative, old, short and English ones. */
+export function readPlaces(records: PlaceRecord[], pt: (c: number[]) => Vec, inArea: (p: Vec) => boolean, more: string[] = []) {
   const out: (Place & { ring: Vec[] })[] = [], left: Record<string, number> = { 'no position': 0, 'outside the area': 0, 'not a place to ride to': 0, 'the same place twice': 0 }
   for (const o of [...records].sort((a, b) => a.type.localeCompare(b.type) || a.id - b.id)) {
     const t = o.tags ?? {}, sort = kindOf(t), name = (t.name ?? NAMELESS[t.amenity] ?? '').trim()
@@ -63,7 +66,7 @@ export function readPlaces(records: PlaceRecord[], pt: (c: number[]) => Vec, inA
     const twin = t.name ? out.find((x) => x.name === name && x.kind === sort.kind && (dist(x.p, p) < (worthIt(t, id) ? 80 : 25) || (x.ring.length > 2 && inside(p, x.ring)) || (ring.length > 2 && inside(x.p, ring)))) : undefined
     if (twin && sort.kind !== 'stop') { left['the same place twice']++; if (worthIt(t, id)) twin.find = true; continue }
     const checked = (t.check_date ?? '').match(/^\d{4}-\d{2}-\d{2}$/)?.[0] ?? '', date = [checked, (o.timestamp ?? '').slice(0, 10)].sort().at(-1)!, why = STORIES[id] ?? STORIES_BY_NAME[t.name]
-    const alt = [t.alt_name, t.old_name, t.short_name, t['name:en']].filter((x) => x && x !== name).join(', ')
+    const alt = [t.alt_name, t.old_name, t.short_name, t['name:en'], ...more.map((k) => t[k])].filter((x, i, all) => x && x !== name && (!more.length || all.indexOf(x) === i)).join(', ')
     out.push({ id, name, ...(alt ? { alt } : {}), ...sort, p: [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100], door: null, street: '', ...(t['addr:housenumber'] && t['addr:street'] ? { address: `${t['addr:housenumber']} ${t['addr:street']}` } : {}), date, ...(worthIt(t, id) && t.name ? { find: true as const } : {}), ...(why ? { why } : {}), ring })
   }
   return { places: out, left }

@@ -5,7 +5,9 @@ export interface Area { id: string; raw: string; name: string; south: number; we
 export const PILOT: Area = { id: 'sf-wiggle', raw: 'sf', name: 'San Francisco: the Mission to Ocean Beach', south: 37.747, west: -122.5145, north: 37.777, east: -122.4045 }
 /** Downtown, the riverbank paths, the three rideable bridges, Nutana and Broadway down to 8th Street. */
 export const SASKATOON: Area = { id: 'saskatoon', raw: 'saskatoon', name: 'Saskatoon: the river and Broadway', south: 52.1135, west: -106.683, north: 52.1345, east: -106.64 }
-export const AREAS = [PILOT, SASKATOON]
+/** Chosen for docs/chores/chore-4-baku-in-the-data-audit.md: 28 May station, the Old City, the three Flame Towers, the funicular and the seafront between them. The reason for each edge is in docs/research/07-baku-data.md. */
+export const BAKU: Area = { id: 'baku', raw: 'baku', name: 'Baku: the Old City, the seafront and the Flame Towers', south: 40.356, west: 49.823, north: 40.3816, east: 49.862 }
+export const AREAS = [PILOT, SASKATOON, BAKU]
 /** The cities a command is asked to work on: all of them, or the one named after --city. */
 export function chosen(all: Area[]): Area[] {
   const i = process.argv.indexOf('--city')

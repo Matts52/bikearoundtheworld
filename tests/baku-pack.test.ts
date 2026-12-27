@@ -1,0 +1,107 @@
+// Baku's own reading of the map, and the pack it makes. What the map does not say must stay unknown there. Nothing here says that the map is right about Baku.
+import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { closedOn, closeRings, crossings, giveHeights, seaRings, STOREY } from '../pipeline/baku.ts'
+import { projection, type Vec } from '../src/geo/coords.ts'
+import { area, dist, inside, Line } from '../src/geo/polyline.ts'
+import { Router } from '../src/route/router.ts'
+import { streetStress } from '../src/route/stress.ts'
+import { findPlaces } from '../src/world/places.ts'
+import { pack } from './load.ts'
+
+// ---------- The rules, on made-up shapes
+test('a map taken while the streets are closed for the race is refused, and on no other day', () => {
+  for (const d of ['2027-09-17', '2027-09-24', '2027-09-27']) assert.match(closedOn(d) ?? '', /Grand Prix/, d)
+  for (const d of ['2026-12-27', '2027-09-16', '2027-09-28']) assert.equal(closedOn(d), null, d)
+})
+test('pieces of an outline are joined whichever way they were drawn, and one that stays open is left out', () => {
+  const { rings, open } = closeRings([[[0, 0], [10, 0]], [[10, 10], [10, 0]], [[10, 10], [0, 10], [0, 0]], [[50, 50], [60, 60]]])
+  assert.equal(open, 1); assert.equal(rings.length, 1); assert.equal(Math.abs(area(rings[0])), 100)
+})
+test('the sea is closed along the edge of the box, on the right of the shore, with its islands', () => {
+  const box: [number, number, number, number] = [-100, -100, 100, 100], island = { nodes: [7, 8, 9, 7], pts: [[50, -20], [60, -20], [55, -10], [50, -20]] as Vec[] }
+  // A shore from south to north has land on its left, in the west, and the sea in the east. It comes in two pieces, the later one first.
+  const rings = seaRings([{ nodes: [2, 3], pts: [[0, 0], [0, 150]] }, { nodes: [1, 2], pts: [[0, -150], [0, 0]] }, island], box), wet = (p: Vec) => rings.filter((r) => inside(p, r)).length % 2 === 1
+  assert.equal(rings.length, 2); assert.ok(Math.abs(Math.abs(area(rings[0])) - 20000) < 1)
+  assert.deepEqual(([[90, 90], [90, -90], [-50, 0], [55, -17]] as Vec[]).map(wet), [true, true, false, false])
+  assert.throws(() => seaRings([{ nodes: [1, 2], pts: [[0, 0], [0, 150]] }], box), /starts inside/)
+})
+test('a height nobody mapped comes from known neighbours of a like size, and is unknown where there are too few', () => {
+  const house = (id: string, x: number, h: number, size = 100) => ({ id, p: [x, 0] as Vec, size, ring: [] as Vec[], holes: [], h, how: h ? 'floors' as const : 'unknown' as 'floors' | 'unknown' | 'inferred' })
+  const list = [house('a', 0, 3 * STOREY), house('b', 20, 4 * STOREY), house('c', 40, 5 * STOREY), house('tower', 30, 100, 5000), house('?', 30, 0), house('far', 900, 0)]
+  giveHeights(list)
+  assert.equal(list[4].how, 'inferred'); assert.ok(Math.abs(list[4].h - 4 * STOREY) < 0.01, 'the tower next door does not count')
+  assert.equal(list[5].how, 'unknown'); assert.ok(list[5].h > 0, 'it still has a height to draw')
+})
+test('where a street crosses an outline is found once, even at a corner', () => {
+  const ring: Vec[] = [[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]]
+  assert.deepEqual(crossings(ring, [[5, -5], [5, 5]]), [5]); assert.deepEqual(crossings(ring, [[2, 2], [5, 5]]), []); assert.deepEqual(crossings(ring, [[-5, 5], [15, 5]]).sort((a, b) => a - b), [15, 35])
+})
+
+// ---------- The built pack
+const baku = pack('baku'), RAW = new URL('../data/raw/baku/osm.json', import.meta.url), skip = baku.skip || (existsSync(RAW) ? false : 'no raw files for baku: run npm run data:get'), it = (name: string, f: () => void) => test(name, { skip }, f)
+let tags: Map<number, Record<string, string>> | undefined
+/** The map's own words on a way, to hold the pack against. */
+const said = (way: number) => (tags ??= new Map(JSON.parse(readFileSync(RAW, 'utf8')).elements.filter((o: { type: string; tags?: object }) => o.type === 'way' && o.tags).map((o: { id: number; tags: Record<string, string> }) => [o.id, o.tags]))).get(way) ?? {}
+
+it('a limit is there only where the map has one, and it is the map\'s', () => {
+  const { graph, data } = baku.load(); let known = 0
+  for (const e of graph.edges) if (e.src.kind === 'street') { const v = said(e.src.way).maxspeed, own = data.speed[e.id]; if (/^\d+$/.test(v ?? '')) { known++; assert.ok(Math.abs(own.mph * 1.609344 - Number(v)) < 0.01 && !own.assumedDefault, `way ${e.src.way}`) } else assert.equal(own, undefined, `way ${e.src.way}`) }
+  assert.ok(known > 200)
+})
+it('every street end at a junction has a signal, a sign from the map, or is listed as unknown', () => {
+  const { graph, data } = baku.load(), key = (o: { node: number; edge: number }) => `${o.edge}:${o.node}`, signs = new Set([...data.stops, ...data.yields!].map(key)), unsure = new Set(data.unsure!.map(key))
+  assert.ok(signs.size >= 20 && unsure.size > 500); for (const k of signs) assert.ok(!unsure.has(k))
+  for (const j of graph.junctions) if (!j.signal && j.approaches.length > 2 && j.approaches.some((a) => graph.edges[a.edge].src.kind === 'street')) for (const a of j.approaches) { const k = `${a.edge}:${graph.end(graph.edges[a.edge], a.dir)}`; assert.ok(signs.has(k) || unsure.has(k), k) }
+})
+it('nothing runs through a tunnel, and stone, shared paths and guessed bikeways are marked as the map has them', () => {
+  const { graph, data } = baku.load(), guessed = new Set(data.bikeInferred), count = { stone: 0, shared: 0 }
+  for (const e of graph.edges) {
+    const t = said(e.src.way); assert.ok(!['yes', 'passage'].includes(t.tunnel), `way ${e.src.way}`)
+    assert.equal(!!e.src.stone, ['sett', 'cobblestone', 'unhewn_cobblestone'].includes(t.surface), `way ${e.src.way}`); if (e.src.stone) count.stone++
+    if (e.src.shared) { count.shared++; assert.ok(e.src.kind === 'path' && t.segregated !== 'yes' && (t.segregated === 'no' || /yes|designated/.test(t.foot ?? '')), `way ${e.src.way}`) }
+    if (guessed.has(e.id)) assert.ok(data.bike[e.id])
+  }
+  assert.ok(count.stone > 5 && count.shared > 5 && guessed.size > 20)
+})
+it('the Caspian is one level sea far below zero, no street lies in it, and it is no lake', () => {
+  const { info, ground, graph, streets } = baku.load(), { level, source, date } = info.sea!, at = projection(info.origin).toLocal
+  assert.ok(level < -25 && level > -31 && source && date); assert.ok(ground.isSea(...at(49.855, 40.362))); assert.ok(!ground.isSea(...at(49.8372, 40.366)), 'the Maiden Tower'); assert.equal(ground.height(...at(49.855, 40.362)), level)
+  for (const e of graph.edges) for (let s = 0; s < e.line.length; s += 5) { const { p } = e.line.place(s); assert.ok(!ground.isSea(...p), `way ${e.src.way}`); assert.ok(ground.on(e.id, p) > level) }
+  assert.ok(streets.areas.every((a) => a.kind !== 'water' || Math.abs(area(a.ring)) < 50_000))
+})
+it('every building says how its height is known, and the landmarks are buildings of the tiles', () => {
+  const { buildings } = baku.everything(), { streets } = baku.load(), byId = new Map(buildings.map((b) => [b.id, b])), towers = streets.landmarks!.filter((l) => l.kind === 'tower')
+  assert.ok(buildings.length > 1000 && buildings.every((b) => b.how && b.h > 0)); assert.ok(new Set(buildings.map((b) => b.how)).size === 4)
+  assert.deepEqual(towers.map((l) => l.name).sort(), ['Qız Qalası', 'Tower 1', 'Tower 2', 'Tower 3']); for (const l of towers) { assert.equal(l.how, 'mapped'); assert.deepEqual(byId.get(l.building!)!.ring, l.pts); assert.equal(byId.get(l.building!)!.h, l.h) }
+  // The map has neither the height of the Old City's wall nor which parts stand.
+  const wall = streets.landmarks!.filter((l) => l.kind !== 'tower'); assert.equal(wall.filter((l) => l.kind === 'gate').length, 1); for (const l of wall) assert.deepEqual([l.h, l.how], [0, 'unknown'])
+})
+it('trees stand on land, off the road and out of buildings', () => {
+  const { graph, ground } = baku.load(), { trees, buildings } = baku.everything()
+  assert.ok(trees.length > 500)
+  for (const [x, y] of trees) { assert.ok(!ground.isSea(x, y)); for (const e of graph.around([x, y], 10)) if (e.src.kind === 'street' && !e.inner) { const h = e.line.nearest([x, y]); assert.ok(h.d > Math.min(e.section.left, e.section.right) - 0.05, `a tree in way ${e.src.way}`) } }
+  for (const b of buildings) { const xs = b.ring.map((p) => p[0]), ys = b.ring.map((p) => p[1]), box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; for (const [x, y] of trees) if (x > box[0] && y > box[1] && x < box[2] && y < box[3]) assert.ok(!inside([x, y], b.ring), `a tree in building ${b.id}`) }
+})
+it('names keep their own letters, with the English beside them, and the Old City is found by either spelling', () => {
+  const { streets } = baku.load(), find = (q: string) => findPlaces(streets.places, q, [0, 0]).map((p) => p.name)
+  assert.equal(streets.names!['Nizami küçəsi'].en, 'Nizami Street'); assert.match(streets.names!['Nizami küçəsi'].alt!, /Torgovaya/); assert.equal(streets.names!['İçəri Şəhər'].en, 'Old City')
+  assert.ok(find('icerisheher').includes('İçərişəhər')); assert.ok(find('iceri seher').includes('İçəri Şəhər'))
+  // The map draws its squares for walking without a name: the one square with a name is a place.
+  assert.ok(find('azadliq meydani').includes('Azadlıq Meydanı')); assert.ok(streets.walks.some((w) => w.shape === 'square') && streets.walks.some((w) => w.shape === 'street' && w.name) && streets.walks.some((w) => w.bikes === 'unsaid'))
+})
+it('the first ride is about 1.8 km on joined cycleways, with none of it Hard, over Neftçilər at the signals', () => {
+  const city = baku.load(), { graph: g } = city, at = projection(city.info.origin).toLocal, ride = new Router(city).find(city.settings.ride.stops.map((p) => at(...p)), 'calm')!
+  assert.ok(ride.length > 1700 && ride.length < 1900, `${ride.length}`); assert.equal(ride.byLevel[4], 0); assert.equal(ride.missing.open, 0)
+  for (const { edge, dir, s0, s1 } of ride.runs) if (Math.abs(s1 - s0) > 5) { const e = g.edges[edge]; assert.equal(e.src.cls, 'cycleway'); assert.ok(streetStress(g, e, dir).level < 4) }
+  const over = ride.runs.flatMap(({ edge, dir }) => { const own = g.approachOf(edge, dir), j = own && g.junctions[own.junction]; return j && j.approaches.some((a) => g.edges[a.edge].src.name === 'Neftçilər prospekti') ? [j] : [] })
+  assert.ok(over.length && over.every((j) => j.signal))
+  // One line, without a jump.
+  for (let i = 1; i < ride.pts.length; i++) assert.ok(dist(ride.pts[i], ride.pts[i - 1]) < 120); assert.ok(Math.abs(new Line(ride.pts).length - ride.length) < 5)
+})
+test('the pack names its sources and its licences', { skip: baku.skip }, () => {
+  const { info } = baku.load(), text = readFileSync(new URL('../data/packs/baku/LICENCE.txt', import.meta.url), 'utf8')
+  assert.match(text, /© OpenStreetMap contributors.*Open Database License 1\.0/); assert.match(text, /ground\.bin, far\.bin and city\.json hold heights/); assert.doesNotMatch(text + JSON.stringify(info.sources), /AW3D30|JAXA/)
+  assert.match(info.sources.streets.taken, /^\d{4}-\d\d-\d\d$/); assert.equal(info.sources.streets.licence, 'ODbL 1.0')
+})

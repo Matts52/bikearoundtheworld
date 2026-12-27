@@ -3,8 +3,10 @@
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { fromUrl } from 'geotiff'
+import { closedOn } from './baku.ts'
+import { HEIGHTS } from './baku-ground.ts'
 import { cutWindow } from './canada.ts'
-import { type Area, AREAS, chosen, ORIGIN, PILOT, SASKATOON, SURVEY } from './pilot-area.ts'
+import { type Area, AREAS, BAKU, chosen, ORIGIN, PILOT, SASKATOON, SURVEY } from './pilot-area.ts'
 import { parkBoxes, surveyCanopy, SURVEY as LASER } from './canopy.ts'
 import { parksQuery } from './parks.ts'
 import { placesQuery } from './places.ts'
@@ -41,8 +43,8 @@ function folder(P: Area): { save: Save; tidy: () => void } {
   }
 }
 
-/** Streets, parks and places. `also` asks for more in cities whose own records have less. */
-async function openStreetMap(P: Area, save: Save, also: string[] = [], natural = 'wood|scrub|grassland') {
+/** Streets, parks and places. `also` asks for more in cities whose own records have less, `sights` for more places. */
+async function openStreetMap(P: Area, save: Save, also: string[] = [], natural = 'wood|scrub|grassland', sights: string[] = [], more: Record<string, string> = {}) {
   const area = `(${P.south},${P.west},${P.north},${P.east})`
   const query = `[out:json][timeout:120];(
 way[highway]${area};
@@ -69,8 +71,9 @@ ${also.map((q) => `${q}${area};\n`).join('')});out body geom;>;out skel qt;`
     })
   }
   await overpass('osm.json', query)
-  await overpass('places.json', placesQuery(area))
+  await overpass('places.json', placesQuery(area, sights))
   await overpass('parks.json', parksQuery(area))
+  for (const [name, query] of Object.entries(more)) await overpass(name, query)
 }
 
 /** Runs downloads a few at a time: faster than one by one, and still polite. */
@@ -171,5 +174,19 @@ async function saskatoon(P: Area, save: Save) {
   await save('dtm-far.gz', FAR, () => heights(FAR, [P.west - 0.067, P.south - 0.041, P.east + 0.067, P.north + 0.041], 30, CANADA))
 }
 
-const CITIES: Record<string, (P: Area, save: Save) => Promise<void>> = { [PILOT.id]: sanFrancisco, [SASKATOON.id]: saskatoon }
+/** Baku: the map for nearly everything, and heights measured from orbit (docs/adr/0004-cities-without-official-records.md). */
+async function baku(P: Area, write: Save) {
+  const save: Save = (name, url, fetcher) => write(name, url, () => {
+    const why = closedOn(new Date().toISOString().slice(0, 10))
+    if (why && !force) { console.error(`${name} was not downloaded. ${why} To take it all the same: npm run data:get -- --city baku --force`); process.exit(1) }
+    return fetcher()
+  })
+  // The shore, far enough out to close it beyond the land that can be seen.
+  const coast = `[out:json][timeout:120];way[natural=coastline](${[P.south - 0.06, P.west - 0.08, P.north + 0.06, P.east + 0.08].map((v) => v.toFixed(4)).join(',')});out body geom;`
+  await openStreetMap(P, save, ['way[building]', 'relation[building]', 'way["building:part"]', 'way[natural=water]', /* The Caspian is one of these too: its shore is the coastline. */ 'relation[natural=water]["gns:dsg"!="SEA"]', 'way[natural=tree_row]', 'way[railway=funicular]', 'nwr[place~"^(neighbourhood|square)$"]', 'nwr[barrier=city_wall]', 'nwr[historic~"^(castle|citywalls|city_gate)$"]', 'node[highway~"^(crossing|stop|give_way|traffic_signals)$"]'], undefined, ['nwr[name][place~"^(neighbourhood|quarter|square)$"]'], { 'coast.json': coast })
+  const far: [number, number, number, number] = [P.west - 0.062, P.south - 0.047, P.east + 0.062, P.north + 0.047]
+  await save(HEIGHTS.file, HEIGHTS.url, () => heights(HEIGHTS.url, far, 1 / 3600, { mark: HEIGHTS.mark, plane: 'degrees' }))
+}
+
+const CITIES: Record<string, (P: Area, save: Save) => Promise<void>> = { [PILOT.id]: sanFrancisco, [SASKATOON.id]: saskatoon, [BAKU.id]: baku }
 for (const P of chosen(AREAS)) { const { save, tidy } = folder(P); await CITIES[P.id](P, save); tidy() }
