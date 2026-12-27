@@ -44,15 +44,15 @@ Critique: [`docs/critiques/cycle-2-parks.md`](../critiques/cycle-2-parks.md).
 | K-6 | Met: eleven of eleven pictures named by a critic who saw no labels, seven parks in all. Duboce Park and Patricia's Green were known partly by what is round them, and one picture of Alamo Square showed a street sign. The pictures were taken before the last fixes and before the new light of FRQ-5 |
 | K-7 | Met. See below |
 
-**Speed:** 7 seconds of riding in a visible Chrome window at 1920 by 1080, frame limit off, `main` (`2b09535`) and this branch, once each. Median and 99th percentile, in ms. The budget is 16.7 and 33.
+**Speed:** 7 seconds of riding in a visible Chrome window at 1920 by 1080, frame limit off, best quality, `main` (`0af6ff3`) and this branch in turn. Median and 99th percentile, in ms. The budget is 16.7 and 33.
 
 | Place | WebGPU, main | WebGPU, this | WebGL 2, main | WebGL 2, this |
 |---|--:|--:|--:|--:|
-| Panhandle | 8.5, 12.3 | 7.2, 9.4 | 7.5, 10.4 | 8.6, 11.2 |
-| Beside Buena Vista | 7.7, 10.5 | 6.6, 9.2 | 7.2, 27.6 | 8.2, 12.5 |
-| Beside Alamo Square | 6.8, 9.7 | 7.4, 10.0 | 9.4, 30.6 | 7.5, 14.1 |
+| Panhandle | 9.4, 13.8 | 9.8, 15.5 | 9.4, 18.8 | 8.2, 13.0 |
+| Beside Buena Vista | 9.1, 16.5 | 8.3, 11.6 | 8.6, 16.1 | 7.5, 14.8 |
+| Beside Alamo Square | 9.1, 12.6 | 9.0, 11.8 | 8.8, 14.5 | 11.1, 30.8 |
 
-Other work was running on the machine, so differences of a millisecond or two mean nothing. Loading takes about a second longer. On WebGL 2 the first ride had one stall of 234 ms; `main` had 29 ms there and 88 ms elsewhere.
+The machine was very busy with other work, and part of the WebGL 2 run overlapped another run of ours. So this shows the budget holds and no clear cost, not a fine comparison. Loading took one to two seconds longer in most pairs, under the same conditions.
 
 Measured on: Apple M1 Pro, Chrome, pack `ae9b62398239`, seed 1.
 
