@@ -36,4 +36,4 @@ TypeScript and Three.js, browser first. City packs are built offline; the game n
 
 ## Working in cycles
 Use the `sdlc-cycle` skill to build, the `critique-cycle` skill to judge, and the `creative-design` skill when a design question is open. Specialists are in `.claude/agents`; critics never review their own work. Give each file one owner at a time.
-Requirements are in `docs/prd`, status in `docs/prd/fidelity-matrix.md`, next work in `docs/backlog.md`, findings in `docs/critiques`, records in `docs/cycles`, ideas and design choices in `docs/design`, reasons in `docs/research`.
+Requirements are in `docs/prd`, status in `docs/prd/fidelity-matrix.md`, next work in `docs/backlog.md`, findings in `docs/critiques`, bugs the player reports in `docs/bugs`, records in `docs/cycles`, ideas and design choices in `docs/design`, reasons in `docs/research`.
