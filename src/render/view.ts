@@ -9,6 +9,8 @@ import type { PackTile } from '../world/pack.ts'
 import type { Parked } from '../world/solid.ts'
 import { materials, raise } from './buildings.ts'
 import { Land } from './land.ts'
+import { landmarks } from './landmarks.ts'
+import { type Label, Labels, shopBoards } from './names.ts'
 import { Rider } from './rider.ts'
 import { type Block, Movers, Signals, Still } from './things.ts'
 
@@ -40,6 +42,9 @@ export class View {
   private line: THREE.Mesh | null = null
   private arrow: THREE.Mesh
   private markers = new THREE.Group()
+  private labels = new Labels()
+  /** How sharp pictures stay at a slant. */
+  private sharp = 1
   private aim = 0
   private height = 0
   private at = new THREE.Vector3()
@@ -50,7 +55,7 @@ export class View {
     const lost = this.renderer.onDeviceLost.bind(this.renderer)
     this.renderer.onDeviceLost = (why) => { lost(why); this.onLost() }
     this.scene.fog = new THREE.Fog(HAZE, 260, 3800)
-    this.scene.add(new THREE.HemisphereLight('#dbe7f2', '#c9bfa6', 2.35), this.sun, this.sun.target, this.rider.group, this.markers)
+    this.scene.add(new THREE.HemisphereLight('#dbe7f2', '#c9bfa6', 2.35), this.sun, this.sun.target, this.rider.group, this.markers, this.labels.group)
     this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.05
     const c = this.sun.shadow.camera; c.left = c.bottom = -75; c.right = c.top = 75; c.near = 10; c.far = 420
     this.sky = sky(); this.scene.add(this.sky)
@@ -62,16 +67,16 @@ export class View {
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap
     const a = Math.min(16, this.renderer.getMaxAnisotropy())
     await tell(0.45, 'Laying out the streets'); this.land = new Land(this.city, a); this.scene.add(this.land.group)
-    await tell(0.55, 'Mixing the paint'); this.looks = materials(a); this.still = new Still(this.city, a)
+    await tell(0.55, 'Mixing the paint'); this.looks = materials(a); this.sharp = a; this.still = new Still(this.city, a)
     await tell(0.6, 'Timing the lights'); this.signals = new Signals(this.city); this.movers = new Movers(this.city); this.scene.add(this.movers.group)
   }
   /** Starts building what stands on a tile. It appears when it is done, a few frames later. */
   raise(key: string, tile: PackTile, parked: Parked[]) { this.raze(key); this.work.set(key, this.build(key, tile, parked)) }
   private *build(key: string, tile: PackTile, parked: Parked[]): Generator<void, Standing> {
-    const houses = yield* raise(this.city, tile.buildings, this.looks), { near, mid } = yield* this.still.build(key, tile, parked), lights = this.signals.build(key), group = new THREE.Group(), size = this.city.info.tiles.size, [i, j] = key.split(',').map(Number)
-    for (const m of [...houses, ...near, ...mid, ...lights]) group.add(m)
+    const marks = landmarks(this.city, tile.buildings), houses = yield* raise(this.city, tile, this.looks, marks.skip), boards = shopBoards(tile.signs ?? [], this.sharp), { near, mid } = yield* this.still.build(key, tile, parked), lights = this.signals.build(key), group = new THREE.Group(), size = this.city.info.tiles.size, [i, j] = key.split(',').map(Number)
+    for (const m of [...houses, ...marks.meshes, ...boards, ...near, ...mid, ...lights]) group.add(m)
     group.matrixAutoUpdate = false
-    return { group, near, mid: [...mid, ...lights], x: (i + 0.5) * size, y: (j + 0.5) * size }
+    return { group, near, mid: [...mid, ...lights, ...boards], x: (i + 0.5) * size, y: (j + 0.5) * size }
   }
   /** Takes a tile down and gives its memory back. */
   raze(key: string) {
@@ -79,7 +84,7 @@ export class View {
     const t = this.tiles.get(key)
     if (!t) return
     this.scene.remove(t.group); this.signals.drop(key); this.tiles.delete(key)
-    for (const m of t.group.children as THREE.Mesh[]) { if (!m.geometry.userData.shared) m.geometry.dispose(); if (m instanceof THREE.InstancedMesh) m.dispose() }
+    for (const m of t.group.children as THREE.Mesh[]) { if (!m.geometry.userData.shared) m.geometry.dispose(); m.dispose() /* the renderer remembers each mesh until told */; const own = m.userData.own as THREE.MeshBasicNodeMaterial | undefined; own?.map?.dispose(); own?.dispose() }
   }
   /** Goes on building for some milliseconds. True when nothing is left to do. */
   private toil(ms: number): boolean {
@@ -138,6 +143,8 @@ export class View {
       this.markers.add(pole, head)
     }
   }
+  /** Names that float over places far off. */
+  setLabels(list: Label[]) { this.labels.set(list) }
   /** The camera jumps to its place on the next frame instead of gliding there. */
   cut() { this.fresh = true }
 

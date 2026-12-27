@@ -15,6 +15,9 @@ Status: proposed, 2026-12-26. This is an engineering reading of the licences, no
 8. **The game is free and open source.** Code and docs are [MIT](../../LICENSE); third-party data keeps its own licence, so OpenStreetMap-derived pack files stay ODbL.
 9. **No non-commercial or no-derivatives data or art**, even though we do not sell: MIT lets others reuse the game commercially, and such terms would break that.
 
+10. **Places** (FRQ-4) come only from OpenStreetMap, in a download of their own that also asks for the date of each record. Editors' names come with those dates; they stay in `data/raw` and never enter a pack. The city's business register is used to check places, never to fill them in.
+11. **Lines on why a place matters** are our own words for facts read elsewhere, and name where the fact was read. Landmark shapes and colours were judged by eye from Commons photos, which are not stored here.
+
 ## Consequences
 
 - Being free does not relax ODbL or Google's terms. Attribution and share-alike apply all the same.

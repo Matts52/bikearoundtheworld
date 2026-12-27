@@ -4,7 +4,7 @@ import type { City } from '../world/city.ts'
 import type { PackTile } from '../world/pack.ts'
 
 /** Metres from the rider: tiles this near must be there before the ride goes on, are fetched, and are let go. */
-const MUST = 60, FETCH = 950, KEEP = 1250
+const MUST = 160 /* a building can reach this far out of its own tile */, FETCH = 950, KEEP = 1250
 const AT_ONCE = 4
 export type Fetch = (key: string) => PackTile | Promise<PackTile>
 const EMPTY: PackTile = { buildings: [], trees: [] }
@@ -56,12 +56,11 @@ export class Nearby {
   }
   /** Waits for everything within some metres, trying a few times. False if some of it could not be had. */
   async settle(p: Vec, reach: number): Promise<boolean> {
-    for (let i = 0; i < 4; i++) {
-      const missing = this.around(p, reach).filter((t) => !this.there.has(t.key))
-      if (!missing.length) return true
+    const missing = () => this.around(p, reach).filter((t) => !this.there.has(t.key))
+    for (let i = 0; i < 4 && missing().length; i++) {
       if (i) await new Promise((ok) => setTimeout(ok, 500 * i))
-      await Promise.all(missing.map((t) => this.coming.get(t.key) ?? this.get(t.key, 0)))
+      await Promise.all(missing().map((t) => this.coming.get(t.key) ?? this.get(t.key, performance.now() / 1000)))
     }
-    return this.around(p, reach).every((t) => this.there.has(t.key))
+    return !missing().length
   }
 }

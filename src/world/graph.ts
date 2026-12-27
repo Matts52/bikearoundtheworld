@@ -112,6 +112,28 @@ export class LaneGraph {
     const signalled = new Set<number>()
     for (const p of city.signals) {
       const close = [...nodeGrid.around(p, 24)].filter((n) => dist(this.nodes[n], p) < 24 && degree(n) >= 3)
+      // A wide divided street crosses in two halves; the signal is recorded once, for both.
+      const halves = (k: number, cross: string) => this.at[k].map((i) => this.edges[i].src).filter((s) => s.kind === 'street' && s.oneway && s.name && s.name !== cross).map((s) => s.name)
+      const over = (from: number, at: number, cross: string, far: number, names: string[]): number | null => {
+        for (const id of this.at[at]) {
+          const e = this.edges[id], m = e.a === at ? e.b : e.a, d = far + e.line.length
+          if (e.src.kind !== 'street' || e.src.name !== cross || d > 42 || m === from) continue
+          if (halves(m, cross).some((x) => names.includes(x))) return m
+          const on = over(at, m, cross, d, names)
+          if (on !== null) return on
+        }
+        return null
+      }
+      for (const n of [...close]) for (const cross of new Set(this.at[n].map((id) => this.edges[id].src.name).filter(Boolean))) {
+        const m = over(-1, n, cross, 0, halves(n, cross))
+        if (m !== null && !close.includes(m)) close.push(m)
+      }
+      // A cross street that steps sideways on its way over is still one crossing.
+      const named = (k: number, but: string) => this.at[k].map((i) => this.edges[i].src).filter((s) => s.kind === 'street' && s.name && s.name !== but).map((s) => s.name)
+      for (const n of [...close]) for (const id of this.at[n]) {
+        const e = this.edges[id], m = e.a === n ? e.b : e.a
+        if (e.src.kind === 'street' && e.src.name && e.line.length < 35 && !close.includes(m) && named(n, e.src.name).some((x) => named(m, e.src.name).includes(x))) close.push(m)
+      }
       for (const n of close) { join(close[0], n); signalled.add(n) }
     }
     const members = new Map<number, number[]>()

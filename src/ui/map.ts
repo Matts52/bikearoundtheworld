@@ -6,10 +6,13 @@ import type { Level } from '../route/stress.ts'
 import type { City } from '../world/city.ts'
 import type { Edge } from '../world/graph.ts'
 import { SEA } from '../world/ground.ts'
+import type { Place } from '../world/places.ts'
+import { drawPlaces } from './places.ts'
 
 export const LINE: Record<Level, { colour: string; width: number; dash: number[] }> = { 1: { colour: '#16805f', width: 4.2, dash: [] }, 2: { colour: '#6fa53a', width: 2.6, dash: [] }, 3: { colour: '#e08a1e', width: 3.4, dash: [9, 3] }, 4: { colour: '#b5303a', width: 4.6, dash: [2.5, 3] } }
 export interface Camera { x: number; y: number; k: number; turn: number }
-export interface Extras { routes: { route: Route; on: boolean }[]; stops: Vec[]; picked: Edge | null; names: boolean }
+export interface Extras { routes: { route: Route; on: boolean }[]; stops: Vec[]; picked: Edge | null; names: boolean; /** The place asked about, and a list to fill with the places drawn. */ place: Place | null; seen: Seen[] }
+export interface Seen { p: Place; x: number; y: number }
 
 const GROUND: Partial<Record<City['streets']['areas'][number]['kind'], string>> = { park: '#cfe0bb', wood: '#cfe0bb', water: '#b5cfdc', beach: '#efe3bf' }
 const ROW = 25, seas = new WeakMap<City, [number, number, number][]>()
@@ -72,7 +75,7 @@ export function drawMap(ctx: CanvasRenderingContext2D, game: Game, w: number, hg
   const text = (s: string, x: number, y: number, font: string, colour: string) => { ctx.font = font; ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.strokeText(s, x, y); ctx.fillStyle = colour; ctx.fillText(s, x, y) }
   if (extra.names) {
     const taken: [number, number, number, number][] = [], free = (x: number, y: number, rw: number, rh: number) => { if (taken.some((t) => Math.abs(t[0] - x) < t[2] + rw && Math.abs(t[1] - y) < t[3] + rh)) return false; taken.push([x, y, rw, rh]); return true }
-    for (const p of city.streets.places) { if (p.kind === 'stop') continue; const [x, y] = at(p.p); if (x < 0 || y < 0 || x > w || y > hgt || (p.kind !== 'park' && k < 0.75)) continue; const known = game.store.data.found.includes(p.name); if (free(x, y, p.name.length * 3.3, 8)) text(known ? `${p.name} ✓` : p.name, x, y, '600 12px system-ui', p.kind === 'park' ? '#3f6b2c' : '#6a4a8c') }
+    if (extra.seen) extra.seen.splice(0, Infinity, ...drawPlaces(ctx, game, { w, h: hgt, k, at, free, text, picked: extra.place ?? null }))
     const last = new Map<string, Vec[]>()
     for (const e of edges.slice().sort((a, b) => b.line.length - a.line.length)) {
       if (!e.src.name || e.line.length * k < 60 || e.src.kind === 'freeway') continue

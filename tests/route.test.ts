@@ -156,7 +156,7 @@ test('GPX out and in gives the same ride', { skip }, () => {
 test('stress follows the published tables, and missing facts are never calm', () => {
   const bike = (type: PackBike['type']): PackBike => ({ type, parkingBarrier: false, barrier: '', year: 2020, disputed: false, date: '' })
   const score = (mph: number | null, fwd: number, back: number, b: PackBike | null, parked = false, known = true) => {
-        const e = { src: { kind: 'street', fwd, back, mid: 0, busF: 0, busB: 0, lanesKnown: known, name: 'x', parkL: parked, parkR: parked }, whole: fwd + back, divided: false, speed: mph === null ? null : { mph, assumedDefault: false }, section: { strips: [] } } as unknown as Edge
+        const e = { src: { kind: 'street', fwd, back, mid: 0, busF: 0, busB: 0, lanesKnown: known, name: 'x', cls: 'tertiary', parkL: parked, parkR: parked }, whole: fwd + back, divided: false, speed: mph === null ? null : { mph, assumedDefault: false }, section: { strips: [] } } as unknown as Edge
     return streetStress({ bike: () => b, lanes: () => [] } as unknown as LaneGraph, e, 1)
   }
   // Mixed traffic, lanes both ways. Volumes are unknown, so the starred lower values are never given.

@@ -25,7 +25,8 @@ export class Ground {
     return [-gx / n, -gy / n, 1 / n]
   }
   /** Total climb, steepest climb and descent held over 25 m, where they are, and heights along a path. */
-  profile(pts: Vec[], step = 5) {
+  /** Heights along a line. `decks` are stretches on bridges, by metres along it: the survey saw the ground below, so they run straight from end to end. */
+  profile(pts: Vec[], step = 5, decks: [number, number][] = []) {
     const z: number[] = [], at: number[] = []
     let s = 0
     for (let i = 0; i < pts.length; i++) {
@@ -34,6 +35,10 @@ export class Ground {
         for (let k = 1; k <= n; k++) { const t = k / n; z.push(this.height(pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t)); at.push(s + L * t) }
         s += L
       } else { z.push(this.height(pts[0][0], pts[0][1])); at.push(0) }
+    }
+    for (const [from, to] of decks) {
+      const i = at.findIndex((s) => s >= from), after = at.findIndex((s) => s > to), j = (after < 0 ? at.length : after) - 1
+      for (let k = i + 1; i >= 0 && k < j; k++) z[k] = z[i] + ((z[j] - z[i]) * (at[k] - at[i])) / (at[j] - at[i])
     }
     // Climb counts only rises of more than half a metre, so noise in the ground does not add up to a hill.
     let climb = 0, low = z[0], high = z[0], steepest = 0, steepestAt = 0, descent = 0, descentAt = 0

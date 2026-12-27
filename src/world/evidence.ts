@@ -13,7 +13,8 @@ export function evidence(city: City, e: Edge, dir: Dir): Fact[] {
   const against = e.src.oneway && dir === -1
   out.push(bike ? { what: 'Bikeway, your way', value: BIKEWAY[bike.type] + (bike.barrier ? ` (${bike.barrier.replaceAll(';', ',')})` : '') + (bike.disputed ? '. Records disagree; the newest is shown' : ''), how: 'recorded', source: sf, date: bike.year ? `${bike.year}, record of ${bike.date}` : `record of ${bike.date}` }
     : !e.src.name || e.src.cls === 'service' ? { what: 'Bikeway, your way', value: 'Not looked up: this street has no name to match', how: 'unknown', source: '', date: '' }
-    : { what: 'Bikeway, your way', value: 'None in the city\'s records', how: 'recorded', source: sf, date: `most records of ${d.bikeways}` })
+    : city.data.unsure?.includes(e.id) ? { what: 'Bikeway, your way', value: 'Not known: a city record runs along here, but its street name does not match', how: 'unknown', source: '', date: '' }
+    : { what: 'Bikeway, your way', value: city.data.beside?.includes(e.id) ? 'None on the road. The city lists a path beside it' : 'None in the city\'s records', how: 'recorded', source: sf, date: `most records of ${d.bikeways}` })
   const across = !against && (dir === 1 ? e.src.crossF : e.src.crossB)
   if (across) out.push({ what: 'Turn lane', value: 'Cars turning at the next junction cross or share your side', how: 'mapped', ...mapped })
   if (e.src.cls !== 'service') out.push({ what: across ? 'Double parking' : 'Turn lanes, double parking', value: 'Not known here; they make a street harder to ride', how: 'unknown', source: '', date: '' })

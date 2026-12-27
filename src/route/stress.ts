@@ -11,8 +11,13 @@ export const LEVELS: Record<Level, { name: string; who: string }> = {
 }
 const worst = (...l: Level[]) => Math.max(...l) as Level
 
+const MAIN = /^(trunk|primary)/
+/** The posted limit, or a guess that never makes a main road look calm: most of the city is 25, but unposted main roads run faster. */
+export const speedOf = (e: Edge) => e.speed?.mph ?? (MAIN.test(e.src.cls) ? 35 : e.src.cls.startsWith('secondary') ? 30 : 25)
+/** Lanes your way at least: a main road whose lanes nobody counted is not taken for a small one. */
+const fewest = (e: Edge) => (!e.src.lanesKnown && MAIN.test(e.src.cls) ? 2 : 1)
 export function streetStress(g: LaneGraph, e: Edge, dir: Dir): Stress {
-  const bike = g.bike(e, dir), unknown: string[] = [], mph = e.speed?.mph ?? 25
+  const bike = g.bike(e, dir), unknown: string[] = [], mph = speedOf(e)
   if (e.src.kind === 'path') return { level: 1, atLeast: false, reason: 'Path away from traffic', unknown }
   const disputed = bike?.disputed ?? false
   if (disputed) unknown.push('bikeway type')
@@ -22,7 +27,7 @@ export function streetStress(g: LaneGraph, e: Edge, dir: Dir): Stress {
   if (!e.src.lanesKnown) unknown.push('number of lanes')
   const speed = `${mph} mph${e.speed ? '' : ' (assumed)'}`
   if (bike?.type === 'lane' || bike?.type === 'buffered') {
-    const lanes = dir === 1 ? e.src.fwd + e.src.busF : e.src.back + e.src.busB || e.src.fwd, parking = parkingBeside(e, dir), parked = parking !== false
+    const lanes = Math.max(fewest(e), dir === 1 ? e.src.fwd + e.src.busF : e.src.back + e.src.busB || e.src.fwd), parking = parkingBeside(e, dir), parked = parking !== false
     if (parking === null) unknown.push('parking')
     unknown.push('bike lane width')
     const kind = bike.type === 'buffered' ? 'Buffered bike lane' : 'Painted bike lane'
@@ -35,7 +40,7 @@ export function streetStress(g: LaneGraph, e: Edge, dir: Dir): Stress {
   }
   // Mixed traffic. The lower value needs a count of at most 3,000 vehicles a day, and there are no counts here, so it is never given.
   unknown.push('traffic volume')
-  const lanes = e.whole
+  const lanes = Math.max(e.whole, 2 * fewest(e))
   const level: Level = mph >= 35 ? 4 : mph >= 30 ? (lanes <= 3 ? 3 : 4) : lanes <= 3 ? 2 : lanes <= 5 ? 3 : 4
   const shared = bike?.type === 'shared' ? 'Marked bike route, but no lane of your own' : 'No bike lane: you share with cars'
   return { level, atLeast: disputed || !e.speed || !e.src.lanesKnown, unknown, reason: `${shared}. ${lanes} lane${lanes > 1 ? 's' : ''}${e.divided ? ' in all, divided' : ''}, ${speed}` }
@@ -60,7 +65,7 @@ export function crossingStress(g: LaneGraph, e: Edge, dir: Dir): (Stress & { str
     // No sign on record for either street: at a bigger street, say so rather than nothing.
     const open = own.control === 'none' && e.src.kind === 'street'
     if (open && rank(o) <= rank(e)) continue
-    const lanes = o.whole, mph = o.speed?.mph ?? 25, row = lanes <= 3 ? 0 : lanes <= 5 ? 1 : 2
+    const lanes = o.whole, mph = speedOf(o), row = lanes <= 3 ? 0 : lanes <= 5 ? 1 : 2
     const level = (mph >= 40 ? [3, 4, 4] : mph >= 35 ? [2, 3, 4] : mph >= 30 ? [1, 2, 4] : [1, 2, 4])[row] as Level
     if (!hit || level > hit.level) {
       const unknown = [...(o.speed ? [] : ['speed limit']), ...(o.src.lanesKnown ? [] : ['number of lanes']), ...(open ? ['who must stop'] : [])]

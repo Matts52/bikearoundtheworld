@@ -2,8 +2,9 @@
 // Streets, records and ground come first and whole, because planning a route needs all of them. Buildings and trees come in square tiles, as the rider nears them.
 // streets.json is OpenStreetMap only. city.json and ground.bin hold city and USGS data fitted to those streets, so all three carry the ODbL.
 import type { Origin, Vec } from '../geo/coords.ts'
+import type { Place } from './places.ts'
 
-export const PACK_VERSION = 4
+export const PACK_VERSION = 5
 export type Bikeway = 'path' | 'separated' | 'buffered' | 'lane' | 'shared' | 'none'
 
 export interface PackInfo {
@@ -40,6 +41,8 @@ export interface PackEdge {
   /** Free space each side from the centre line to the nearest building, metres, at most 30. */
   roomL: number; roomR: number
   bridge: boolean
+  /** The map says the surface is earth, gravel or the like. Absent means paved or not said. */
+  loose?: true
   /** The lane next to the bikeway's side is only for turning that way at the end of the street, a to b and b to a: turning cars cross or share the bikeway. */
   crossF: boolean; crossB: boolean
 }
@@ -48,12 +51,14 @@ export interface PackStreets {
   tracks: Vec[][]
   areas: { kind: 'park' | 'wood' | 'pitch' | 'playground' | 'water' | 'beach'; name: string; ring: Vec[] }[]
   walks: Vec[][]
-  places: { name: string; kind: string; p: Vec }[]
+  places: Place[]
 }
 export interface PackBike { type: Bikeway; parkingBarrier: boolean; barrier: string; year: number; disputed: boolean; date: string }
 /** From the city's open data and joined to streets by edge number. */
 export interface PackCity {
   bike: Record<number, { f: PackBike | null; b: PackBike | null }>
+  /** Streets with a bikeway record beside them that could not be matched, and streets where the record is a path beside the road. */
+  unsure?: number[]; beside?: number[]
   speed: Record<number, { mph: number; assumedDefault: boolean; date: string }>
   signals: Vec[]
   stops: { node: number; edge: number }[]
@@ -68,6 +73,8 @@ export interface PackTile {
   buildings: { id: number; ring: Vec[]; holes?: Vec[][]; h: number }[]
   /** x, y, trunk diameter (inches, 0 unknown), shape: 0 round, 1 tall, 2 palm, 3 blossom */
   trees: [number, number, number, number][]
+  /** Names on shop fronts, from OpenStreetMap: the place's record, the wall it hangs on, the middle of the board and the way it faces. */
+  signs?: { id: string; name: string; wall: string; p: Vec; heading: number; z: number; width: number; height: number }[]
 }
 export const tileOf = (p: Vec, size: number) => `${Math.floor(p[0] / size)},${Math.floor(p[1] / size)}`
 

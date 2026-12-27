@@ -6,16 +6,17 @@ import { projection, type Vec } from '../src/geo/coords.ts'
 import { rng } from '../src/geo/random.ts'
 import type { Dir } from '../src/world/graph.ts'
 import { Solid } from '../src/world/solid.ts'
+import { pieceAt, SURVEY } from '../pipeline/pilot-area.ts'
 import { load, skip } from './load.ts'
 
-const RAW = new URL('../data/raw/sf/ground.tif', import.meta.url)
+const RAW = new URL('../data/raw/sf/', import.meta.url)
 const place = (lon: number, lat: number) => projection(load().info.origin).toLocal(lon, lat)
 const street = (name: string, at: Vec) => { const c = load(); return c.graph.locate(at, undefined, (e) => e.src.name === name)! }
 
-test('W-3: block grades match the survey within 1 percentage point', { skip: skip || (!existsSync(RAW) && 'no survey file') }, async () => {
-  const c = load(), b = readFileSync(RAW), image = await (await fromArrayBuffer(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer)).getImage(), px = (await image.readRasters({ interleave: true })) as unknown as Float32Array
-  const [W, S, E, N] = image.getBoundingBox(), w = image.getWidth(), h = image.getHeight(), { toLonLat } = projection(c.info.origin)
-  const survey = (p: Vec) => { const [lon, lat] = toLonLat(p[0], p[1]); return px[Math.floor(((N - lat) / (N - S)) * h) * w + Math.floor(((lon - W) / (E - W)) * w)] }
+test('W-3: block grades match the survey within 1 percentage point', { skip: skip || (!existsSync(new URL(SURVEY[0].name, RAW)) && 'no survey files') }, async () => {
+  const c = load(), { toLonLat } = projection(c.info.origin)
+  const pieces = await Promise.all(SURVEY.map(async ({ name }) => { const b = readFileSync(new URL(name, RAW)), image = await (await fromArrayBuffer(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer)).getImage(); return { px: (await image.readRasters({ interleave: true })) as unknown as Float32Array, box: image.getBoundingBox(), w: image.getWidth(), h: image.getHeight() } }))
+  const survey = (p: Vec) => { const [lon, lat] = toLonLat(p[0], p[1]), { px, box: [W, S, E, N], w, h } = pieces[pieceAt(lon, lat)]; return px[Math.floor(((N - lat) / (N - S)) * h) * w + Math.floor(((lon - W) / (E - W)) * w)] }
   const chance = rng(20261226), blocks = c.graph.edges.filter((e) => e.src.kind === 'street' && !e.src.bridge && e.line.length > 80 && e.src.cls !== 'service'), off: number[] = []
   for (let i = 0; i < 40; i++) {
     const e = blocks[Math.floor(chance() * blocks.length)], a = e.line.place(15).p, z = e.line.place(e.line.length - 15).p, run = e.line.length - 30

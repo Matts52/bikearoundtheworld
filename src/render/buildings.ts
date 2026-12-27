@@ -1,12 +1,13 @@
 // Buildings: footprints and roof heights are the city's (2010). Windows, bays, colours and shop fronts are INVENTED to look like the neighbourhood.
 import * as THREE from 'three/webgpu'
 import type { Vec } from '../geo/coords.ts'
-import { angleDiff, area, clamp } from '../geo/polyline.ts'
+import { area, clamp } from '../geo/polyline.ts'
 import { rng } from '../geo/random.ts'
 import type { City } from '../world/city.ts'
+import { facing, groundFloor, outline, roofOf, wallKey } from '../world/fronts.ts'
 import type { PackTile } from '../world/pack.ts'
 
-const STOREY = 3.2, GROUND = 3.5
+const STOREY = 3.2
 const PAINTS = ['#e9dfc8', '#dfe3dc', '#c9d6d9', '#e8cfb4', '#d9b8a0', '#b9c7b0', '#e6d9a8', '#cfa9a0', '#a9bccb', '#f0ebe0', '#d8d2c4', '#b6a897', '#c5cbb8', '#e2c4c0', '#9fb1a6', '#d2c19a']
 const PLAIN = ['#b9b2a6', '#a7a5a0', '#c2bcae', '#9f9a92', '#b0a79a']
 export type Style = 'house' | 'block' | 'shop' | 'garage' | 'plain'
@@ -31,15 +32,13 @@ class Mesher {
   }
 }
 
-/** The buildings of one tile, a few at a time: the caller decides how long to go on before drawing the next frame. */
-export function* raise(city: City, list: PackTile['buildings'], looks: Record<Style, THREE.Material>): Generator<void, THREE.Mesh[]> {
-  const m: Record<Style, Mesher> = { house: new Mesher(), block: new Mesher(), shop: new Mesher(), garage: new Mesher(), plain: new Mesher() }, out: THREE.Mesh[] = []
+/** The buildings of one tile, a few at a time: the caller decides how long to go on before drawing the next frame. Walls with a named shop always get a shop front. `skip` are buildings drawn elsewhere, as landmarks. */
+export function* raise(city: City, tile: PackTile, looks: Record<Style, THREE.Material>, skip: Set<number>): Generator<void, THREE.Mesh[]> {
+  const m: Record<Style, Mesher> = { house: new Mesher(), block: new Mesher(), shop: new Mesher(), garage: new Mesher(), plain: new Mesher() }, out: THREE.Mesh[] = [], fronts = new Set((tile.signs ?? []).map((s) => s.wall))
   const tint = new THREE.Color(), trim = new THREE.Color(), roof = new THREE.Color(), dull = new THREE.Color()
-  for (const b of list) {
-    const id = b.id, chance = rng(id * 2654435761), ccw = area(b.ring) > 0, ring = ccw ? b.ring : b.ring.slice().reverse()
-    let low = Infinity, high = -Infinity, mean = 0
-    for (const p of ring) { const z = city.ground.height(p[0], p[1]); low = Math.min(low, z); high = Math.max(high, z); mean += z / ring.length }
-    const top = Math.max(mean + b.h, high + 2.2), base = low - 1
+  for (const b of tile.buildings) {
+    if (skip.has(b.id)) continue
+    const id = b.id, chance = rng(id * 2654435761), ring = outline(b.ring), { low, top } = roofOf(city.ground, ring, b.h), base = low - 1
     const size = Math.abs(area(ring)), big = size > 700 || b.h > 17, paint = PAINTS[Math.floor(chance() * PAINTS.length)]
     tint.set(big ? PLAIN[Math.floor(chance() * PLAIN.length)] : paint).offsetHSL((chance() - 0.5) * 0.03, 0, (chance() - 0.5) * 0.06)
     trim.copy(tint).lerp(new THREE.Color('#ffffff'), 0.55); dull.copy(tint).lerp(new THREE.Color('#d8d2c6'), 0.35).multiplyScalar(0.92); roof.set(['#8d8a86', '#7d7b7a', '#a09a90', '#6f6d6e'][Math.floor(chance() * 4)])
@@ -49,10 +48,10 @@ export function* raise(city: City, list: PackTile['buildings'], looks: Record<St
       const c = ring[(i + 1) % ring.length], L = Math.hypot(c[0] - a[0], c[1] - a[1])
       if (L < 0.05) return
       const mid: Vec = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], out = Math.atan2(c[1] - a[1], c[0] - a[0]) - Math.PI / 2
-      const street = L > 0.9 && b.h > 3.4 ? facing(city, mid, out) : null
+      const street = L > 0.9 && b.h > 3.4 ? facing(city.graph, mid, out) : null
       if (!street) { m.plain.quad(a, c, base, top, dull, 1, 1); return }
-      const z0 = Math.min(city.ground.height(a[0], a[1]), city.ground.height(c[0], c[1])), floor = Math.min(top - 0.3, Math.max(city.ground.height(a[0], a[1]), city.ground.height(c[0], c[1])) + GROUND - 0.5)
-      const shops = ['primary', 'secondary', 'tertiary'].includes(street) && (big || (id * 7) % 10 < 6), bays = L < 1.6 ? 0.42 : Math.max(1, Math.round(L / (shops ? 3.6 : 3)))
+      const { foot: z0, floor } = groundFloor(city.ground, a, c, top)
+      const shops = fronts.has(wallKey(id, i)) || ['primary', 'secondary', 'tertiary'].includes(street) && (big || (id * 7) % 10 < 6), bays = L < 1.6 ? 0.42 : Math.max(1, Math.round(L / (shops ? 3.6 : 3)))
       m[shops ? 'shop' : 'garage'].quad(a, c, z0 - 0.6, floor, tint, bays, 1)
       const upper = top - floor, storeys = Math.max(1, Math.round(upper / STOREY))
       if (upper > 0.4) m[big ? 'block' : 'house'].quad(a, c, floor, top, tint, big ? Math.max(1, Math.round(L / 3)) : bays, upper < 1.8 ? 0.25 : storeys)
@@ -76,16 +75,6 @@ export function* raise(city: City, list: PackTile['buildings'], looks: Record<St
     out.push(mesh); yield
   }
   return out
-}
-/** The class of street a wall looks onto, or null for back and side walls. */
-function facing(city: City, p: Vec, out: number): string | null {
-  let best: string | null = null, near = 24
-  for (const e of city.graph.around(p, 24)) {
-    if (e.src.kind !== 'street') continue
-    const h = e.line.nearest(p)
-    if (h.d < near && Math.abs(angleDiff(Math.atan2(h.p[1] - p[1], h.p[0] - p[0]), out)) < 1.15) { near = h.d; best = e.src.cls }
-  }
-  return best
 }
 export function materials(anisotropy: number): Record<Style, THREE.Material> {
   const make = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) => {
