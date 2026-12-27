@@ -113,7 +113,7 @@ test('without a city record nothing is called one, and what the map does not sho
 test('the limit where none is posted names its law and its number, and does not pass for a posted one', () => {
   const law = '60 km/h by law where none is posted (Law on Road Traffic, No. 517-IQ, 1998-07-03)', limits = facts(baku()).filter((f) => f.what === 'Speed limit'), open = limits.filter((f) => f.how === 'unknown')
   assert.ok(open.length > 4 && open.length < limits.length); for (const f of open) assert.ok(f.value.startsWith(`Not known: none on the map here. ${law}`), f.value)
-  assert.ok(limits.some((f) => f.value === '30 km/h' && f.how === 'mapped')); assert.ok(open.some((f) => /; 30 km\/h is assumed$/.test(f.value)), 'and says so where the game assumes another')
+  assert.ok(limits.some((f) => f.value === '30 km/h' && f.how === 'mapped')); assert.ok(!open.some((f) => /is assumed/.test(f.value)), 'and names no other number: the score is a range')
   // A pack that writes the default down as an assumed limit says the same.
   const city = baku(), e = city.graph.edges.find((x) => x.speed)!; e.speed = { mph: 60 / 1.609344, assumedDefault: true, date: TAKEN }; const f = evidence(city, e, 1).find((x) => x.what === 'Speed limit')!; assert.equal(f.how, 'unknown'); assert.ok(f.value.includes(law))
 })

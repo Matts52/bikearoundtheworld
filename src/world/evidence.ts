@@ -36,9 +36,13 @@ export function evidence(city: City, e: Edge, dir: Dir): Fact[] {
   const silent = (s: typeof speeds) => ({ how: 'unknown' as const, source: s.name, date: s.date })
   if (e.src.kind === 'path') { out.push({ what: 'Bikeway', value: 'Path or cycle track', how: 'mapped', ...mapped }); return out }
   const onMap = bikeways.kind === 'map'
-  const n = e.src.busF + e.src.busB, bus = n ? `, ${n} for buses (taxis may use some)` : ''
+  const n = e.src.busF + e.src.busB, rules = city.settings.law?.rules, bus = n ? `, ${n} for buses${rules?.busLanesClosed ? ', closed to bikes by law' : ' (taxis may use some)'}` : ''
   const against = e.src.oneway && dir === -1
-  out.push(bike ? { what: 'Bikeway, your way', value: BIKEWAY[bike.type] + (bike.barrier ? ` (${bike.barrier.replaceAll(';', ',')})` : '') + (bike.disputed ? '. Records disagree; the newest is shown' : ''), ...by(bikeways, bike.year ? `${bike.year}, record of ${bike.date}` : `record of ${bike.date}`) }
+  // The map shows a bikeway and not which way it runs: whom it serves is our reading, and the other way is not "none".
+  const unsaid = city.data.bikeInferred?.includes(e.id) ?? false, taken = `which way it runs: we take it as ${e.src.oneway && (dir === 1) === !!bike ? 'going with the cars' : bike ? 'running your way' : 'running the other way'}`
+  out.push(unsaid && bike ? { what: 'Bikeway, your way', value: `${BIKEWAY[bike.type]}. The map does not say ${taken}`, ...inferred }
+    : unsaid ? { what: 'Bikeway, your way', value: `Not known: the map shows a bikeway and does not say ${taken}`, ...silent(bikeways) }
+    : bike ? { what: 'Bikeway, your way', value: BIKEWAY[bike.type] + (bike.barrier ? ` (${bike.barrier.replaceAll(';', ',')})` : '') + (bike.disputed ? '. Records disagree; the newest is shown' : ''), ...by(bikeways, bike.year ? `${bike.year}, record of ${bike.date}` : `record of ${bike.date}`) }
     : onMap && bikeways.silence === 'unknown' ? { what: 'Bikeway, your way', value: 'Not known: the map shows none', ...silent(bikeways) }
     : onMap ? { what: 'Bikeway, your way', value: 'None on the map', ...by(bikeways, '') }
     : !e.src.name || e.src.cls === 'service' ? { what: 'Bikeway, your way', value: 'Not looked up: this street has no name to match', how: 'unknown', source: '', date: '' }
@@ -49,13 +53,15 @@ export function evidence(city: City, e: Edge, dir: Dir): Fact[] {
   if (e.src.cls !== 'service') out.push({ what: across ? 'Double parking' : 'Turn lanes, double parking', value: 'Not known here; they make a street harder to ride', how: 'unknown', source: '', date: '' })
   if (bike && bike.type !== 'shared' && bike.type !== 'none') out.push({ what: 'Bikeway at junctions', value: `${onMap && bikeways.silence === 'unknown' ? 'The map does' : 'The records do'} not say how it ends or meets turning cars`, how: 'unknown', source: '', date: '' })
   const law = lawful(city), guess = posted(city.graph.speedOf(e), units), none = speeds.kind === 'map' ? 'none on the map here' : 'none on record here'
-  out.push(law && (!e.speed || e.speed.assumedDefault) ? { what: 'Speed limit', value: `Not known: ${none}. ${law}${guess === posted(city.settings.speed, units) ? '' : `; ${guess} is assumed`}`, ...silent(speeds) }
+  // Where limits come from a map, a missing one is a range of levels in the score, not one number: name none here.
+  out.push(speeds.kind === 'map' && (!e.speed || e.speed.assumedDefault) ? { what: 'Speed limit', value: `Not known: ${none}${law ? `. ${law}` : ''}`, ...silent(speeds) }
+    : law && (!e.speed || e.speed.assumedDefault) ? { what: 'Speed limit', value: `Not known: ${none}. ${law}${guess === posted(city.settings.speed, units) ? '' : `; ${guess} is assumed`}`, ...silent(speeds) }
     : !e.speed ? { what: 'Speed limit', value: `Unknown; ${guess} is assumed`, how: 'unknown', source: '', date: '' }
     : { what: 'Speed limit', value: `${posted(e.speed.mph, units)}${e.speed.assumedDefault ? ', the city default' : ''}`, ...by(speeds, `record of ${e.speed.date}`), ...(e.speed.assumedDefault ? { how: 'assumed' as const } : {}) })
   const end = city.graph.approachOf(e.id, dir), junction = end && city.graph.junctions[end.junction]
   // The graph marks streets only, and a busway ends here too. One silent source is enough: a light nobody listed is not "no light".
   const unlisted = end?.control === 'none' ? [signs, signals].find((s) => s.silence === 'unknown') : undefined
-  if (end && junction && junction.approaches.length > 2) out.push(unlisted ? { what: 'Next junction', value: `Not known who must stop: ${unlisted.kind === 'map' ? 'the map shows' : 'the records list'} no sign or light for you. Be ready to`, ...silent(unlisted) }
+  if (end && junction && junction.approaches.length > 2) out.push(unlisted ? { what: 'Next junction', value: `Not known who must stop: ${unlisted.kind === 'map' ? 'the map shows' : 'the records list'} no sign or light for you. ${rules?.rightFirst ? 'If there is none, traffic from the right goes first. ' : ''}Be ready to`, ...silent(unlisted) }
     : end.unsure ? { what: 'Next junction', value: 'Not known who must stop: be ready to', how: 'unknown', source: '', date: '' }
     : { what: 'Next junction', value: { signal: 'Traffic light', stop: 'You have a stop sign', yield: 'You have a yield sign', none: `No sign or light for you ${signs.kind === 'map' ? 'on the map' : 'in the records'}` }[end.control], ...by(end.control === 'signal' ? signals : signs, `records of ${end.control === 'signal' ? d.signals : d.stops}`) })
   out.push({ what: 'Lanes', value: e.src.oneway ? `${e.src.fwd + e.src.busF}, one-way${against ? ' against you' : ''}${e.divided ? `; ${e.whole} with the other side` : ''}${bus}` : `${e.whole}, two-way${bus}`, ...(e.src.lanesKnown ? { how: 'mapped' as const, ...mapped } : inferred) })

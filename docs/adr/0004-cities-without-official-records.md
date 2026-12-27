@@ -23,6 +23,7 @@ The game knew one owner of records for each city and took ground from a laser su
 | 9 | **A city can be hidden** by one mark. `?city=` and its id opens it. Its pack is still published | The address already chose a city, so this is a filter and not a feature | A second switch. Keeping hidden packs out of the published build: nothing in them is secret |
 | 10 | **A street in a tunnel is left out where a city asks for it**, in the pipeline's `Records` | Saskatoon's pack holds one, a parking ramp (way 23495583). A rule for all would change that pack | A setting in `src/world`: the game never needs to know |
 | 11 | **OpenStreetMap's shoreline is used, though its mappers traced it from Bing's pictures** (`source=Bing` on all six pieces) | Microsoft's terms [allow tracing into OpenStreetMap](https://wiki.openstreetmap.org/wiki/Bing_Maps), and what we take is OpenStreetMap's record, under its licence. ADR 0002 point 1 bars us from tracing Bing ourselves, and still does. Both present packs already rest on such records: 24 in San Francisco's download, 32 in Saskatoon's, counted 2026-12-27 | Drawing a shore from heights: the Caspian is falling, and low land would flood |
+| 12 | **The traffic law is a list of dated rules in the city's settings** (`law`): each with its article and since when, and the day the text was read. A rule left out does nothing | A new law may start in Baku on 1 July 2027. Then it is a change of settings | Rules by the city's name. A clock that switches them: the same ride would differ by day, and nobody would have read the new text |
 
 ## The pack format
 
@@ -33,6 +34,10 @@ All new fields are optional, and **the version stays 7**. A version bump would c
 | `sea` (rings) | `streets.json` | The settings' rule, or no sea |
 | `names` | `streets.json` | One name |
 | `walks[].name`, `walks[].bikes` | `streets.json` | The pack does not say |
+| `walks[].shape` | `streets.json` | A path, steps, or a road the game leaves out |
+| `landmarks` | `streets.json` | No sights drawn from far away |
+| `bikeInferred` | `city.json` | No bikeway with an unknown direction is listed |
+| `edges[].stone` | `streets.json` | Not stone blocks, or the map does not say |
 | `edges[].bikeTogether` | `streets.json` | Bikeways of a one-way street lie one on each side |
 | `grades` | `city.json` | Measured where the ground is a survey, else not known |
 | `sea` (level, source, date) | `pack.json` | Level not known |

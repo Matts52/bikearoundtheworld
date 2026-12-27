@@ -49,8 +49,9 @@ export function usualLimits(g: LaneGraph, e: Edge): Usual {
   return table.get(classOf(e)) ?? { low: g.rules.speed, high: g.rules.speed, mix: [[g.rules.speed, 1]], enough: false }
 }
 
+export const isMain = (e: Edge) => /^(trunk|primary|secondary)/.test(e.src.cls)
 /** Lanes your way at least: a main road whose lanes nobody counted is not taken for a small one. */
-const fewest = (e: Edge) => (!e.src.lanesKnown && /^(trunk|primary|secondary)/.test(e.src.cls) ? 2 : 1)
+const fewest = (e: Edge) => (!e.src.lanesKnown && isMain(e) ? 2 : 1)
 export function streetStress(g: LaneGraph, e: Edge, dir: Dir): Stress {
   if (!gaps(g) || hasLimit(g, e)) return stressAt(g, e, dir, g.speedOf(e), `, ${posted(g.speedOf(e), g.rules.units)}${e.speed ? '' : ' (assumed)'}`)
   const usual = usualLimits(g, e), top = stressAt(g, e, dir, usual.high, '')
@@ -98,11 +99,12 @@ export function parkingBeside(e: Edge, dir: Dir): boolean | null {
 }
 
 /** Stone blocks: sett or cobbles, not paving stones. Rough, and slippery when wet. */
-export const isStone = (e: Edge) => !!(e.src as Edge['src'] & { stone?: true }).stone
-export const NOBODY_KNOWS = 'Nobody knows who must stop here. Slow down, look both ways, be ready to stop.'
+export const isStone = (e: Edge) => !!e.src.stone
+/** Said where the map shows no sign: the map is what does not say, someone who lives there may know. With what the law asks where there is none, in a city that has the rule. Cars from the left are never said to wait. */
+export const unsaid = (g: LaneGraph) => `The map does not say who must stop here. ${g.rules.law?.rules.rightFirst ? 'If there is no sign, traffic from the right goes first. ' : ''}Slow down, look both ways, be ready to stop.`
 /** May cars or buses arrive this way? */
 const comes = (g: LaneGraph, o: Edge, dir: Dir) => g.carMay(o, dir) || (dir === 1 ? o.src.busF : o.src.busB) > 0
-/** Nothing on the map says who must stop at the end of this street: not you, and not all of the cars that come from the side. Only in a city whose signs come from a map; where a city keeps records, `unsure` says what they leave open. */
+/** The map does not say who must stop at the end of this street: not you, and not all of the cars that come from the side. A junction of paths alone is none of these, nor one where every car from the side has a sign on the map, nor one no car comes to from the side. Only in a city whose signs come from a map; where a city keeps records, `unsure` says what they leave open. */
 export function nobodyKnows(g: LaneGraph, e: Edge, dir: Dir): boolean {
   const own = g.approachOf(e.id, dir)
   if (!own || g.rules.facts?.signs.silence !== 'unknown' || own.control !== 'none' || g.junctions[own.junction].approaches.length < 3) return false
@@ -136,7 +138,7 @@ export function crossingStress(g: LaneGraph, e: Edge, dir: Dir): (Stress & { str
     if (!hit || level > hit.level) {
       const unknown = [...(limit ? [] : ['speed limit']), ...(o.src.lanesKnown ? [] : ['number of lanes']), ...((open && !told) || nobody ? ['who must stop'] : [])]
       const counted = o.src.lanesKnown ? '' : over.from === 'next piece' ? ' (as on its next piece)' : ' (assumed)', signal = a.button ? 'where a signal works by button. The game does not run it' : silent ? 'with no signal on the map' : 'with no signal'
-      const who = silent ? (nobody ? NOBODY_KNOWS.slice(0, -1) : 'The map does not say that its traffic must stop: expect it to keep going') : open && told ? 'Neither street has a sign: expect its traffic to keep going' : open ? own.unsure || a.unsure ? 'The records do not settle who must stop: expect its traffic to keep going' : 'The records do not say who must stop: expect its traffic to keep going' : 'Its traffic does not stop'
+      const who = silent ? (nobody ? unsaid(g).slice(0, -1) : 'The map does not say that its traffic must stop: expect it to keep going') : open && told ? 'Neither street has a sign: expect its traffic to keep going' : open ? own.unsure || a.unsure ? 'The records do not settle who must stop: expect its traffic to keep going' : 'The records do not say who must stop: expect its traffic to keep going' : 'Its traffic does not stop'
       hit = { level, atLeast: unknown.length > 0, unknown, street: o.src.name, reason: `Crossing ${o.src.name || 'a street'}, ${lanes} lanes${counted} at ${posted(mph, g.rules.units)}${limit ? '' : ' (assumed)'}, ${signal}. ${who}`, ...(usual ? { low: crossingAt(lanes, usual.low) } : {}) }
     }
   }

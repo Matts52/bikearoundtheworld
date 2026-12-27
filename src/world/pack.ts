@@ -49,6 +49,8 @@ export interface PackEdge {
   bridge: boolean
   /** The map says the surface is earth, gravel or the like. Absent means paved or not said. */
   loose?: true
+  /** The map says the surface is stone blocks: sett or cobbles, not paving stones. Absent means something else or not said. */
+  stone?: true
   /** The lane next to the bikeway's side is only for turning that way at the end of the street, a to b and b to a: turning cars cross or share the bikeway. */
   crossF: boolean; crossB: boolean
 }
@@ -68,6 +70,8 @@ export interface Walk {
   name?: string
   /** Why no bike goes here: the map says no, or the map does not say. Absent in packs that do not keep the reason. */
   bikes?: 'no' | 'unsaid'
+  /** A street for walking, or the outline of a square. Absent: a path, steps, or a road the game leaves out. */
+  shape?: 'street' | 'square'
 }
 /** Other names of a street, only as the map has them: the English one, and old or Russian ones to search by, parted by semicolons. */
 export interface StreetName { en?: string; alt?: string }
@@ -80,6 +84,8 @@ export interface PackStreets {
   tracks: Vec[][]
   areas: Area[]
   walks: Walk[]
+  /** Sights drawn from far away, before their tile loads. */
+  landmarks?: Landmark[]
   places: Place[]
 }
 export interface PackBike { type: Bikeway; parkingBarrier: boolean; barrier: string; year: number; disputed: boolean; date: string }
@@ -88,6 +94,8 @@ export interface PackCity {
   bike: Record<number, { f: PackBike | null; b: PackBike | null }>
   /** Streets with a bikeway record beside them that could not be matched, and streets where the record is a path beside the road. */
   bikeUnsure?: number[]; beside?: number[]
+  /** Streets whose bikeway the map shows without saying which way it runs: whom it serves is INFERRED, in both directions. */
+  bikeInferred?: number[]
   speed: Record<number, { mph: number; assumedDefault: boolean; date: string }>
   signals: Vec[]
   stops: { node: number; edge: number }[]
@@ -116,6 +124,8 @@ export interface PackCity {
 }
 /** How a building's height is known: a height on the map, its floors times an assumed storey, taken from its neighbours or the like, or not at all. */
 export type HeightHow = 'mapped' | 'floors' | 'inferred' | 'unknown'
+/** `building` is the same number as in the tiles: the tile keeps it for walls and doors, and whoever draws the landmark skips it there. A wall is a line, not closed unless its ends meet. */
+export interface Landmark { id: string; name: string; kind: 'tower' | 'wall' | 'gate'; pts: Vec[]; h: number; how: HeightHow; building?: number }
 /** One square of the city: what stands on it. A building belongs to the square its first corner is in. */
 export interface PackTile {
   /** Outline, courtyards, and roof height above ground (m). `id` is the same whatever else is loaded. Without `how`, all heights come from the source the city's settings name. */

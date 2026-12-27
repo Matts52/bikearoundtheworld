@@ -4,34 +4,14 @@ import { test } from 'node:test'
 import { projection, type Vec } from '../src/geo/coords.ts'
 import { rng } from '../src/geo/random.ts'
 import { Router } from '../src/route/router.ts'
-import { crossingStress, isOpen, lanesAcross, NOBODY_KNOWS, nobodyKnows, type Stress, streetStress, stressName, usualLimits } from '../src/route/stress.ts'
-import { CITIES, type CitySettings, type FactSource } from '../src/world/cities.ts'
+import { crossingStress, isOpen, lanesAcross, nobodyKnows, type Stress, streetStress, stressName, unsaid, usualLimits } from '../src/route/stress.ts'
 import type { City } from '../src/world/city.ts'
-import { type Dir, type Edge, LaneGraph } from '../src/world/graph.ts'
-import { Ground } from '../src/world/ground.ts'
-import type { Bikeway, PackBike, PackCity, PackEdge, PackStreets } from '../src/world/pack.ts'
+import type { Dir, Edge } from '../src/world/graph.ts'
+import type { Bikeway } from '../src/world/pack.ts'
 import { bakuCase, CASES } from './baku-fixture.ts'
 import { load, saskatoon, skip } from './load.ts'
+import { DEFAULT, KM, made, type Street } from './made-city.ts'
 
-const KM = 1.609344, DEFAULT = 60, map: FactSource = { name: 'OpenStreetMap', kind: 'map', silence: 'unknown' }
-/** A city read from a map. The limit assumed where none is posted, km/h, is one number. */
-const settings = (kmh = DEFAULT): CitySettings => ({ ...CITIES[1], id: 'made-up', speed: kmh / KM, facts: { ...CITIES[1].facts, bikeways: map, speeds: map, signals: map, signs: map, ground: { name: 'made up', kind: 'model', silence: 'unknown' } } })
-const type = (t: Bikeway): PackBike => ({ type: t, parkingBarrier: false, barrier: '', year: 0, disputed: false, date: '' })
-type Street = Partial<PackEdge> & { pts: Vec[]; kmh?: number; stone?: true; bike?: [Bikeway | null, Bikeway | null]; band?: number }
-/** A city from a list of streets, joined where their ends meet. */
-function made(list: Street[], { kmh = DEFAULT, stops = [], z = () => 0 }: { kmh?: number; stops?: [edge: number, at: Vec][]; z?: (x: number, y: number) => number } = {}): City {
-  const nodes: Vec[] = [], node = (p: Vec) => { const i = nodes.findIndex((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.5); return i < 0 ? nodes.push(p) - 1 : i }, data: PackCity = { bike: {}, speed: {}, signals: [], stops: [], bans: [], crosswalks: [], treeShapes: {}, species: [], dates: { parkTrees: '', bikeways: '', speeds: '', stops: '', signals: '', buildings: '' } }
-  const edges = list.map(({ kmh: limit, bike, band, ...s }, i): PackEdge => {
-    if (limit) data.speed[i] = { mph: limit / KM, assumedDefault: false, date: '2026-12-27' }
-    if (bike) data.bike[i] = { f: bike[0] && type(bike[0]), b: bike[1] && type(bike[1]) }
-    if (band !== undefined) (data.grades ??= {})[i] = band
-    return { a: node(s.pts[0]), b: node(s.pts.at(-1)!), way: i, name: `S${i}`, kind: 'street', cls: 'residential', fwd: 1, back: s.oneway ? 0 : 1, mid: 0, busF: 0, busB: 0, lanesKnown: true, oneway: false, bikeBack: false, bikeOk: true, bikeLeft: false, parkL: false, parkR: false, roomL: 30, roomR: 30, bridge: false, crossF: false, crossB: false, ...s }
-  })
-  data.stops = stops.map(([edge, at]) => ({ edge, node: node(at) }))
-  const xs = nodes.map((p) => p[0]), ys = nodes.map((p) => p[1]), [w, s, e, n] = [Math.min(...xs) - 100, Math.min(...ys) - 100, Math.max(...xs) + 100, Math.max(...ys) + 100], step = Math.max(5, (e - w) / 400), nx = Math.ceil((e - w) / step) + 2, ny = Math.ceil((n - s) / step) + 2
-  const heights = new Int16Array(nx * ny).map((_, k) => Math.round(z(w + (k % nx) * step, s + Math.floor(k / nx) * step) * 100)), own = settings(kmh), streets: PackStreets = { nodes, edges, tracks: [], areas: [], walks: [], places: [] }
-  return { settings: own, info: { bounds: [w, s, e, n] }, streets, data, ground: new Ground(heights, { x: w, y: s, step, nx, ny }), graph: new LaneGraph(streets, data, own) } as unknown as City
-}
 const at = (s: Stress) => (s.low === undefined || s.low === s.level ? `${s.level}` : `${s.low}-${s.level}`)
 
 // Kilometres of street by class and limit, as the ruling counted them on the map of 2026-12-27. Laid out far from everything else.
@@ -108,14 +88,14 @@ test('an uncounted main road is as wide as its next piece, else as wide as such 
 })
 test('where nobody knows who must stop, the rider is told, loses two seconds, and it is counted', () => {
   const list = [...small, ...big()], ride = (c: City) => new Router(c).find([[0, -150], [0, 150]], 'shortest')!, c = made(list), r = ride(c)
-  assert.ok(nobodyKnows(c.graph, c.graph.edges[0], 1)); assert.deepEqual([r.missing.junctions, r.missing.nobodyKnows], [1, 1]); assert.equal(r.watch.filter((w) => w.text.includes(NOBODY_KNOWS.slice(0, -1))).length, 1); assert.doesNotMatch(r.watch.map((w) => w.text).join(), /no sign\b|has a sign|does not stop/i)
+  assert.ok(nobodyKnows(c.graph, c.graph.edges[0], 1)); assert.deepEqual([r.missing.junctions, r.missing.nobodyKnows], [1, 1]); assert.equal(r.watch.filter((w) => w.text.includes(unsaid(c.graph).slice(0, -1))).length, 1); assert.doesNotMatch(r.watch.map((w) => w.text).join(), /no sign\b|has a sign|does not stop/i)
   // Both arms of the other street have a stop sign on the map: known, and no wait.
   const signed = made(list, { stops: [[2, CROSS], [3, CROSS]] }), q = ride(signed); assert.ok(!nobodyKnows(signed.graph, signed.graph.edges[0], 1)); assert.deepEqual([q.missing.junctions, q.missing.nobodyKnows], [1, 0]); assert.ok(Math.abs(r.seconds - q.seconds - 2) < 1e-6)
   assert.ok(nobodyKnows(made(list, { stops: [[2, CROSS]] }).graph, c.graph.edges[0], 1), 'one sign of two leaves the other open')
   // Your own sign is known, and then the wait is that of a stop.
   assert.ok(!nobodyKnows(made(list, { stops: [[0, CROSS]] }).graph, c.graph.edges[0], 1))
   // Over a smaller street too: riders on an avenue must not learn that side streets wait.
-  const avenue = new Router(c).find([[-150, 0], [150, 0]], 'shortest')!; assert.equal(avenue.missing.nobodyKnows, 1); assert.ok(avenue.watch.some((w) => w.text === NOBODY_KNOWS))
+  const avenue = new Router(c).find([[-150, 0], [150, 0]], 'shortest')!; assert.equal(avenue.missing.nobodyKnows, 1); assert.ok(avenue.watch.some((w) => w.text === unsaid(c.graph)))
 })
 test('the summary keeps open metres out of every level, and names the hardest part that is known', () => {
   const c = made([...usual, { pts: [[0, 0], [300, 0]], name: 'Open' }, { pts: [[300, 0], [500, 0]], name: 'Quiet', kmh: 30 }, { pts: [[500, 0], [600, 0]], name: 'Main', cls: 'primary' }, { pts: [[600, 0], [700, 0]], name: 'Stones', kmh: 30, stone: true }]), r = new Router(c).find([[1, 0], [699, 0]], 'shortest')!, m = r.missing, close = (x: number, y: number) => assert.ok(Math.abs(x - y) < 3, `${x} for ${y}`)

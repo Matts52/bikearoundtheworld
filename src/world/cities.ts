@@ -14,6 +14,18 @@ export interface FactSource {
   date?: string
   silence: Silence
 }
+/** A rule of the traffic law that changes a route or its words. A city without the rule leaves it out, and the game does what it did before there were any.
+ * `pushLeft`: no left turn and no U-turn from the saddle on a street with two or more lanes your way. `useBikeway`: where a bikeway runs beside a street, bikes may not use the street.
+ * `againstByBikeway`: bikes go against a one-way street only on a bikeway that runs that way. `rightFirst`: where no sign stands, traffic from the right goes first. `busLanesClosed`: no bikes in bus lanes. */
+export type LawRule = 'pushLeft' | 'useBikeway' | 'againstByBikeway' | 'rightFirst' | 'busLanesClosed'
+export interface CityLaw {
+  /** As the player reads it. */
+  name: string
+  /** The text was read as it stood on this day, like 2026-10-26. The game has no clock for this: a new law is a new day here, and rules added, changed or taken out below. */
+  asOf: string
+  /** Each rule with its article, and since when it holds in these words. */
+  rules: Partial<Record<LawRule, { article: string; since: string }>>
+}
 export interface CitySettings {
   id: string; name: string
   /** Not ready to show: absent from the title screen, open from the address bar with ?city= and its id. */
@@ -26,6 +38,8 @@ export interface CitySettings {
   units: 'mph' | 'km/h'
   /** ASSUMED where the city has no record: what the law says where nothing is posted, mph. */
   speed: number
+  /** What the traffic law asks of a cyclist here that the game must follow. Left out where nobody has put it in. */
+  law?: CityLaw
   /** The trees in the pack include those in parks, so none are invented there. */
   allTrees: boolean
   tagline: string
