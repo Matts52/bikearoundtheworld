@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import * as THREE from 'three/webgpu'
 import { crownModels, placed, trunkModels } from '../src/render/street-trees.ts'
 import { isPalm, kerbsBy, reachOver, sampleTree, streetTrees, type Tree, STREET_KINDS, treeKind } from '../src/world/street-trees.ts'
+import { pavementOf } from '../src/world/pavement.ts'
 import { load, saskatoon, skip } from './load.ts'
 
 test('the city\'s names sort into kinds, whatever their spelling, and stumps are no trees', () => {
@@ -68,4 +69,13 @@ test('in Saskatoon: heights are the survey\'s, no species is made up, and no tre
     for (const k of kerbsBy(city, t.p).kerbs) if (t.w > 1.2 && t.w / 2 - k.gap > reachOver(t, k) + 1e-6) wide++
   })
   assert.equal(wide, 0); assert.ok(lowered / trees.length < 0.1, `${lowered} of ${trees.length} trees drawn lower than measured`)
+})
+for (const [name, pack] of [['San Francisco', { load, skip }], ['Saskatoon', saskatoon]] as const) test(`in ${name}: no tree stands on a street, a path or a track, nor in the middle of a junction`, { skip: pack.skip }, () => {
+  const city = pack.load(), pavement = pavementOf(city), bad: string[] = []
+  for (const t of streetTrees(city)) {
+    // Asked of the lane graph too, so that a slip in the pavement would show.
+    const s = pavement.at(...t.p), on = [...city.graph.around(t.p, 0)].find((e) => e.src.kind !== 'freeway' && !city.ground.decks.has(e.id) && e.line.nearest(t.p).d < e.section.left)
+    if (on || s.road < 0.25 || s.open) bad.push(`${t.p} on ${on?.src.name || 'a road'}`)
+  }
+  assert.deepEqual(bad, [])
 })

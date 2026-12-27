@@ -36,6 +36,7 @@ export interface Records {
   road?: (graph: LaneGraph) => (edge: Edge, s: number) => number
   /** Heights of bridge decks, once the streets' own heights are settled. */
   decks?: (graph: LaneGraph, land: Height) => PackCity['decks']
+  /** Where the records or the survey put them: the build moves them off the road. */
   trees: (graph: LaneGraph, kept: PackCity['buildings']) => Pick<PackCity, 'trees' | 'species' | 'treeHeights'>
   /** Trees in parks from a survey of their own. Left out where `trees` holds them already. */
   parkTrees?: (areas: Area[], data: PackCity, stand: Standing, mapped: ParkRecord[], ground: Ground) => { trees: ParkTree[]; observed: string; left: Record<string, number>; /** How many stand in parks we have read nothing about. */ unread: number }
