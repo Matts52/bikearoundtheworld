@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu'
 import { smoothstep, uv as spot } from 'three/tsl'
 import type { Vec } from '../geo/coords.ts'
 import { light } from '../sim/signals.ts'
+import type { CitySettings } from '../world/cities.ts'
 import type { City } from '../world/city.ts'
 import type { Dir, Edge, Junction } from '../world/graph.ts'
 import { type PackTile, tileOf } from '../world/pack.ts'
@@ -130,13 +131,17 @@ export class Still {
   }
 }
 const COLS = 8, ROWS = 128
+/** A street's name as its sign has it: in the capitals of the city's own language, an i with a dot keeping it in Azerbaijani, and with the usual English endings cut short. No language means plain capitals, which never depend on the player's computer. */
+export const signText = (name: string, language?: string) => (language ? name.toLocaleUpperCase(language) : name.toUpperCase()).replace(/ STREET$/, ' ST').replace(/ AVENUE/, ' AVE').replace(/ BOULEVARD$/, ' BLVD').replace(/ TERRACE$/, ' TER').replace(/ PLACE$/, ' PL').replace(/ ALLEY$/, ' AL')
+/** The language of a city's street names: its settings say, or the letter ə does, which Azerbaijani alone writes among the cities here. */
+export const languageOf = ({ settings, graph }: Pick<City, 'settings' | 'graph'>) => (settings as CitySettings & { language?: string }).language ?? (graph.edges.some((e) => /ə/i.test(e.src.name)) ? 'az' : undefined)
 /** Every street name in the city on one picture. */
 function nameSheet(city: City, anisotropy: number) {
   const all = [...new Set(city.graph.edges.map((e) => e.src.name).filter(Boolean))].sort().slice(0, COLS * ROWS), c = document.createElement('canvas')
   c.width = 2048; c.height = ROWS * 32
   const x = c.getContext('2d')!; x.fillStyle = '#f6f5f0'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#17181a'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 21px sans-serif'
-  const short = (n: string) => n.toUpperCase().replace(/ STREET$/, ' ST').replace(/ AVENUE/, ' AVE').replace(/ BOULEVARD$/, ' BLVD').replace(/ TERRACE$/, ' TER').replace(/ PLACE$/, ' PL').replace(/ ALLEY$/, ' AL')
-  all.forEach((n, i) => x.fillText(short(n), (i % COLS) * 256 + 128, Math.floor(i / COLS) * 32 + 17, 246))
+  const language = languageOf(city)
+  all.forEach((n, i) => x.fillText(signText(n, language), (i % COLS) * 256 + 128, Math.floor(i / COLS) * 32 + 17, 246))
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = anisotropy
   return { at: new Map(all.map((n, i) => [n, i])), material: new THREE.MeshLambertNodeMaterial({ map, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: 0.12 }) }
 }

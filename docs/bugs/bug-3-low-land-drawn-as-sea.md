@@ -1,6 +1,6 @@
 # BUG-3: Land lower than 0.7 m is drawn as sea
 
-Status: open, latent. Found by reading the code for [FRQ-10](../frq/frq-10-baku.md), 2026-12-26; confirmed 2026-12-27. **Nobody has seen it happen.** Severity: blocks Baku. Owners: the `geospatial-engineer` agent for `src/world`, then the `rendering-engineer` agent for `src/render` and the `gameplay-engineer` agent for `src/ui`.
+Status: fixed in `src/render` in cycle 5, 2026-12-27, not yet reviewed. The scout map (`src/ui/map.ts`) is another agent's part. Tests: "BUG-3" in `tests/baku-picture.test.ts`, seen to fail with each fix taken out. Looked at on San Francisco's ground lowered by 28 m with a made-up shore, by day, late afternoon, fog and dusk: sharp shore, flat water, no change at the horizon. By day it was also drawn with WebGL 2. San Francisco's far land and Ocean Beach are the same as before. No real Baku ground has been drawn. Found by reading the code for [FRQ-10](../frq/frq-10-baku.md), 2026-12-26; confirmed 2026-12-27. **Nobody has seen it happen.** Severity: blocks Baku. Owners: the `geospatial-engineer` agent for `src/world`, then the `rendering-engineer` agent for `src/render` and the `gameplay-engineer` agent for `src/ui`.
 
 ## What happens
 

@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu'
 import { texture as sample } from 'three/tsl'
 import type { City } from '../world/city.ts'
 import { inside } from '../geo/polyline.ts'
-import { SEA } from '../world/ground.ts'
+import type { Ground } from '../world/ground.ts'
 import type { PackTile } from '../world/pack.ts'
 import { air } from './air.ts'
 import { COLOUR, Painter } from './paint.ts'
@@ -100,18 +100,18 @@ export class Land {
     const geo = this.geometry(x0, y0, TOP), p = geo.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color(), near = this.city.streets.areas.filter((a) => a.kind !== 'pitch' && a.kind !== 'playground').filter((a) => { let [w, s, e, n] = [Infinity, Infinity, -Infinity, -Infinity]; for (const [x, y] of a.ring) { w = Math.min(w, x); s = Math.min(s, y); e = Math.max(e, x); n = Math.max(n, y) } return w < x0 + TOP && e > x0 && s < y0 + TOP && n > y0 })
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), y = -p.getZ(i), over = near.findLast((a) => inside([x, y], a.ring))
-      c.set(over ? lookOf(over).base : this.city.ground.height(x, y) < SEA ? COLOUR.water : '#a8a595'); col.set([c.r, c.g, c.b], i * 3)
+      c.set(over ? lookOf(over).base : this.city.ground.isSea(x, y) ? COLOUR.water : '#a8a595'); col.set([c.r, c.g, c.b], i * 3)
     }
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3))
     return new THREE.Mesh(geo, this.tint)
   }
   private tint = new THREE.MeshLambertNodeMaterial({ vertexColors: true })
   private geometry(x0: number, y0: number, size: number) {
-    const n = size === LEAF ? 16 : 32, step = size / n, w = n + 3, pos = new Float32Array(w * w * 3), nor = new Float32Array(w * w * 3), uv = new Float32Array(w * w * 2), g = this.city.ground
+    const n = size === LEAF ? 16 : 32, step = size / n, w = n + 3, pos = new Float32Array(w * w * 3), nor = new Float32Array(w * w * 3), uv = new Float32Array(w * w * 2), g = this.city.ground, level = levelOf(g)
     for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) {
       // The outer ring is a skirt that hides cracks between tiles of different sizes.
-      const u = Math.min(n, Math.max(0, i - 1)), v = Math.min(n, Math.max(0, j - 1)), skirt = u !== i - 1 || v !== j - 1, x = x0 + u * step, y = y0 + v * step, k = j * w + i, m = g.normal(x, y)
-      pos.set([x, g.height(x, y) - (skirt ? size / 40 : 0), -y], k * 3); nor.set([m[0], m[2], -m[1]], k * 3); uv.set([u / n, v / n], k * 2)
+      const u = Math.min(n, Math.max(0, i - 1)), v = Math.min(n, Math.max(0, j - 1)), skirt = u !== i - 1 || v !== j - 1, x = x0 + u * step, y = y0 + v * step, k = j * w + i, flat = level !== undefined && open(g, x, y, step), m = flat ? UP : g.normal(x, y)
+      pos.set([x, (flat ? level : g.height(x, y)) - (skirt ? size / 40 : 0), -y], k * 3); nor.set([m[0], m[2], -m[1]], k * 3); uv.set([u / n, v / n], k * 2)
     }
     const geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
@@ -128,14 +128,20 @@ export class Land {
   }
 }
 
+const UP = [0, 0, 1]
+/** How high the sea stands, where the pack says so. Elsewhere water lies as high as the ground says, as in San Francisco. */
+const levelOf = ({ sea }: Ground) => (sea && 'rings' in sea ? sea.level : undefined)
+/** Sea, and sea for `reach` metres each way. Closer to the shore the ground keeps its own height, so wheels at the water's edge stay on what is drawn. */
+const open = (g: Ground, x: number, y: number, reach: number) => g.isSea(x, y) && g.isSea(x - reach, y) && g.isSea(x + reach, y) && g.isSea(x, y - reach) && g.isSea(x, y + reach)
+
 /** The hills beyond the pack: real heights, plain colour. */
 function farLand(city: City) {
-  const { x, y, stepX, stepY, nx, ny } = city.info.far, z = city.far, near = city.info.ground, base = city.info.base ?? 0, water = city.streets.areas.filter((a) => a.kind === 'water' && a.ring.length > 40), pos = new Float32Array(nx * ny * 3), col = new Float32Array(nx * ny * 3), c = new THREE.Color()
+  const { x, y, stepX, stepY, nx, ny } = city.info.far, z = city.far, near = city.info.ground, base = city.info.base ?? 0, level = levelOf(city.ground), water = city.streets.areas.filter((a) => a.kind === 'water' && a.ring.length > 40), pos = new Float32Array(nx * ny * 3), col = new Float32Array(nx * ny * 3), c = new THREE.Color()
   const covered = (px: number, py: number, pad: number) => px > near.x + pad && px < near.x + near.nx * near.step - pad && py > near.y + pad && py < near.y + near.ny * near.step - pad
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-    const k = j * nx + i, px = x + i * stepX, py = y + j * stepY, h = z[k] / 100 + base, up = (z[Math.min(k + 1, j * nx + nx - 1)] - z[k]) / 100 / stepX, side = j + 1 < ny ? (z[k + nx] - z[k]) / 100 / stepY : 0
+    const k = j * nx + i, px = x + i * stepX, py = y + j * stepY, own = z[k] / 100 + base, sea = city.ground.isSea(px, py, own), h = sea ? level ?? own : own, up = (z[Math.min(k + 1, j * nx + nx - 1)] - z[k]) / 100 / stepX, side = j + 1 < ny ? (z[k + nx] - z[k]) / 100 / stepY : 0
     pos.set([px, covered(px, py, 0) ? h - 25 : h - 1.5, -py], k * 3)
-    if (h < 0.7 || water.some((a) => inside([px, py], a.ring))) c.set('#86a9bd'); else if (Math.hypot(up, side) > 0.17) c.set('#8b9a68'); else c.set('#b7b3a6')
+    if (sea || water.some((a) => inside([px, py], a.ring))) c.set(sea && level !== undefined ? COLOUR.water : '#86a9bd'); else if (Math.hypot(up, side) > 0.17) c.set('#8b9a68'); else c.set('#b7b3a6')
     col.set([c.r, c.g, c.b], k * 3)
   }
   const ids: number[] = []

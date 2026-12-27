@@ -4,7 +4,6 @@ import type { Vec } from '../geo/coords.ts'
 import { hash, rng } from '../geo/random.ts'
 import type { City } from '../world/city.ts'
 import type { Dir, Edge } from '../world/graph.ts'
-import { SEA } from '../world/ground.ts'
 import type { PackTile } from '../world/pack.ts'
 import { pavementOf, TRACK } from '../world/pavement.ts'
 import { Parkland } from './parkland.ts'
@@ -67,10 +66,11 @@ export class Painter {
     const hits = (b: [number, number, number, number], pad = 4) => b[0] < x1 + pad && b[2] > x0 - pad && b[1] < y1 + pad && b[3] > y0 - pad
     // Patterns are fixed to the ground, not to the tile, so neighbouring tiles agree.
     ctx.fillStyle = wear.grass; ctx.fillRect(x0, y0, size, size)
-    // The sea, by height: no other source here draws the shore. Water runs a little under the beach, so there is no gap.
-    const cell = size / 32, low = this.city.ground
+    // The sea. A mapped shore is one shape, drawn sharp by the rule of `Ground.isSea`. Where only the height tells, it goes by squares: water runs a little under the beach, so there is no gap.
+    const cell = size / 32, { ground } = this.city, { sea } = ground
     ctx.fillStyle = COLOUR.water
-    if (!this.city.info.base) for (let j = 0; j < 32; j++) for (let i = 0; i < 32; i++) if (low.height(x0 + (i + 0.5) * cell, y0 + (j + 0.5) * cell) < SEA) ctx.fillRect(x0 + i * cell, y0 + j * cell, cell * 1.02, cell * 1.02)
+    if (sea && 'rings' in sea) { ctx.beginPath(); for (const ring of sea.rings) { ring.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath() } ctx.fill('evenodd') }
+    else if (sea) for (let j = 0; j < 32; j++) for (let i = 0; i < 32; i++) if (ground.isSea(x0 + (i + 0.5) * cell, y0 + (j + 0.5) * cell)) ctx.fillRect(x0 + i * cell, y0 + j * cell, cell * 1.02, cell * 1.02)
     this.parks.paint(ctx, x0, y0, size, k)
     ctx.lineCap = 'round'
     // A bridge is painted on its own deck; the ground below keeps what lies there. Where bridges stand at their height, so do freeways, and their parts on the ground are painted too.
