@@ -112,14 +112,14 @@ export class LaneGraph {
     const signalled = new Set<number>()
     for (const p of city.signals) {
       const close = [...nodeGrid.around(p, 24)].filter((n) => dist(this.nodes[n], p) < 24 && degree(n) >= 3)
-      // A wide divided street crosses in two halves; the signal is recorded once, for both.
-      const halves = (k: number, cross: string) => this.at[k].map((i) => this.edges[i].src).filter((s) => s.kind === 'street' && s.oneway && s.name && s.name !== cross).map((s) => s.name)
-      const over = (from: number, at: number, cross: string, far: number, names: string[]): number | null => {
+      // A wide divided street crosses in two halves, which run opposite ways; the signal is recorded once, for both.
+      const halves = (k: number, cross: string) => this.at[k].map((i) => this.edges[i]).filter(({ src: s }) => s.kind === 'street' && s.oneway && s.name && s.name !== cross).map((e) => ({ name: e.src.name, way: this.leaving(e, k) + (e.a === k ? 0 : Math.PI) }))
+      const over = (from: number, at: number, cross: string, far: number, first: ReturnType<typeof halves>): number | null => {
         for (const id of this.at[at]) {
           const e = this.edges[id], m = e.a === at ? e.b : e.a, d = far + e.line.length
           if (e.src.kind !== 'street' || e.src.name !== cross || d > 42 || m === from) continue
-          if (halves(m, cross).some((x) => names.includes(x))) return m
-          const on = over(at, m, cross, d, names)
+          if (halves(m, cross).some((x) => first.some((y) => y.name === x.name && Math.abs(angleDiff(x.way, y.way)) > 2.2))) return m
+          const on = over(at, m, cross, d, first)
           if (on !== null) return on
         }
         return null

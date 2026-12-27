@@ -88,7 +88,7 @@ const kindOf = (t: Record<string, string>): PackEdge['kind'] | null => {
   if (h === 'motorway' || h === 'motorway_link') return 'freeway'
   if (t.area === 'yes' || t.access === 'private' || t.access === 'no') return null
   if (h === 'busway') return 'busway'
-  if (STREET.has(h) && t.motor_vehicle === 'no' && ![t.bus, t.psv, t.taxi].includes('yes')) return 'path' // closed to cars
+  if ((STREET.has(h) || (h === 'service' && t.name && !t.service && t.bicycle !== 'no')) && t.motor_vehicle === 'no' && ![t.bus, t.psv, t.taxi].includes('yes')) return 'path' // closed to cars
   if (STREET.has(h)) return 'street'
   if (h === 'service') return t.service === 'alley' || (t.name && !t.service) ? 'street' : null
   if (h === 'cycleway') return 'path'
@@ -177,22 +177,28 @@ for (const o of osm) {
   if (!bikes) turnsOff['bikes exempt']++
   if (!always) turnsOff['part of the day']++
 }
+/** Names the city and the map write differently for the same road. */
+const ALIAS: [RegExp, string][] = [[/\bmartin l(uther)? king( jr| junior)?\b/, 'martin luther king'], [/\b(upper|lower) great (highway|hwy)\b/, 'great highway'], [/\b(stow|blue heron) lake\b.*/, 'blue heron lake'], [/.*\btea garden\b.*/, 'tea garden'], [/\bnancy pelosi\b.*|\bmiddle ?(dr(ive)? )?(east|west)\b.*/, 'middle'], [/\b(chain of lakes)\b.*/, '$1']]
+const plain = (name: string) => ALIAS.reduce((s, [a, b]) => s.replace(a, b), name.toLowerCase()).replace(/\b(street|highway|hwy|st|avenue|ave|av|boulevard|blvd|road|rd|terrace|ter|lane|ln|alley|al|place|pl|terr|way|wy|drive|dr|court|ct|park)\b\.?/g, '').replace(/\b0+(\d)/g, '$1').replace(/[^a-z0-9]/g, '')
 // The map draws some kerbside bikeways a second time, as a path beside the street. The city's record is the source for bikeways, so drop the copy.
 let copies = 0, copiesKept = 0
 {
-  const kerbside = features('bikeways').filter((f) => f.properties.facility_t === 'CLASS IV').flatMap(lines), g = new Grid<Line>(30)
-  for (const line of kerbside) { const xs = line.pts.map((p) => p[0]), ys = line.pts.map((p) => p[1]); g.add(line, Math.min(...xs) - 16, Math.min(...ys) - 16, Math.max(...xs) + 16, Math.max(...ys) + 16) }
+  const kerbside = features('bikeways').filter((f) => f.properties.facility_t === 'CLASS IV').flatMap((f) => lines(f).map((line) => ({ line, name: plain(f.properties.streetname ?? '') }))), g = new Grid<(typeof kerbside)[number]>(30)
+  for (const k of kerbside) { const { line } = k; const xs = line.pts.map((p) => p[0]), ys = line.pts.map((p) => p[1]); g.add(k, Math.min(...xs) - 16, Math.min(...ys) - 16, Math.max(...xs) + 16, Math.max(...ys) + 16) }
   const twice = new Set<PackEdge>(), streetGrid = new Grid<{ o: PackEdge; l: Line }>(40)
   for (const o of edges) if (o.kind === 'street') { const xs = o.pts.map((p) => p[0]), ys = o.pts.map((p) => p[1]); streetGrid.add({ o, l: new Line(o.pts) }, Math.min(...xs) - 16, Math.min(...ys) - 16, Math.max(...xs) + 16, Math.max(...ys) + 16) }
   for (let i = edges.length - 1; i >= 0; i--) {
     if (edges[i].kind !== 'path' || edges[i].cls !== 'cycleway') continue
     const line = new Line(edges[i].pts), N = 9
     let near = 0
-    for (let k = 0; k < N; k++) { const q = line.place((line.length * (k + 0.5)) / N); if ([...g.near(q.p[0], q.p[1], q.p[0], q.p[1])].some((l) => { const h = l.nearest(q.p); return h.d < 14 && h.s > 0.5 && h.s < l.length - 0.5 && Math.abs(Math.cos(h.heading - q.heading)) > 0.92 })) near++ }
-    // Only a true copy: the street beside it must carry riders the same way. A path against a one-way street is a bikeway of its own.
-    const mid = line.place(line.length / 2), carries = (way: number) => [...streetGrid.near(mid.p[0], mid.p[1], mid.p[0], mid.p[1])].some(({ o, l }) => { const h = l.nearest(mid.p), cos = Math.cos(h.heading - mid.heading) * way; return h.d < 16 && Math.abs(cos) > 0.9 && (cos > 0 || !o.oneway) })
+    const recorded = new Set<string>()
+    for (let k = 0; k < N; k++) { const q = line.place((line.length * (k + 0.5)) / N); if ([...g.near(q.p[0], q.p[1], q.p[0], q.p[1])].filter(({ line: l, name }) => { const h = l.nearest(q.p), hit = h.d < 14 && h.s > 0.5 && h.s < l.length - 0.5 && Math.abs(Math.cos(h.heading - q.heading)) > 0.92; if (hit) recorded.add(name); return hit }).length) near++ }
+    // Only a true copy: the street beside it must be the one the record names, and carry riders the same way. A path against a one-way street is a bikeway of its own.
+    const mid = line.place(line.length / 2), carries = (way: number) => [...streetGrid.near(mid.p[0], mid.p[1], mid.p[0], mid.p[1])].some(({ o, l }) => { if (!recorded.has(plain(o.name))) return false; const h = l.nearest(mid.p), cos = Math.cos(h.heading - mid.heading) * way; return h.d < 16 && Math.abs(cos) > 0.9 && (cos > 0 || !o.oneway) })
     if (near / N > 0.7 && carries(1) && (edges[i].oneway || carries(-1))) twice.add(edges[i])
   }
+  // Half a path is worse than two: a path goes only if every piece of it is a copy.
+  for (const e of [...twice]) if (edges.some((o) => o.way === e.way && !twice.has(o) && o.kind === 'path')) { twice.delete(e); copiesKept++ }
   // A copy stays where it is the only way on: a path that goes on across a junction must still be joined to the street network.
   const meet = nodes.map(() => [] as PackEdge[]), on = (id: number, e: PackEdge) => meet[id].filter((o) => o !== e)
   for (const e of edges) { meet[e.a].push(e); meet[e.b].push(e) }
@@ -284,9 +290,6 @@ const tracks = osm.filter((o) => o.type === 'way' && o.geometry && o.tags?.railw
 const streets: PackStreets = { nodes, edges, tracks, areas, walks, places: [] }
 
 // ---------- City records joined to streets by name, position and direction
-/** Names the city and the map write differently for the same road. */
-const ALIAS: [RegExp, string][] = [[/\bmartin l(uther)? king( jr| junior)?\b/, 'martin luther king'], [/\b(upper|lower) great (highway|hwy)\b/, 'great highway'], [/\bstow lake\b/, 'blue heron lake'], [/\b(chain of lakes)\b.*/, '$1']]
-const plain = (name: string) => ALIAS.reduce((s, [a, b]) => s.replace(a, b), name.toLowerCase()).replace(/\b(street|highway|hwy|st|avenue|ave|av|boulevard|blvd|road|rd|terrace|ter|lane|ln|alley|al|place|pl|terr|way|wy|drive|dr|court|ct|park)\b\.?/g, '').replace(/\b0+(\d)/g, '$1').replace(/[^a-z0-9]/g, '')
 /** For one edge: the records whose line runs along it, by the share of the edge they cover. */
 function joiner(rows: { f: Feature; name: string }[]) {
   const g = new Grid<{ row: number; line: Line }>(30)
@@ -360,7 +363,7 @@ const signalRows = features('signals').filter((f) => f.properties.type === 'SIGN
 data.dates.signals = asOf(signalRows); data.signals = signalRows.map((f) => pt(f.geometry.coordinates))
 const stopRows = features('stops'); data.dates.stops = asOf(stopRows)
 const FACING: Record<string, number> = { EB: 0, NB: Math.PI / 2, WB: Math.PI, SB: -Math.PI / 2 }
-let stopsShared = 0
+let stopsShared = 0, stopsMoved = 0
 const stopKeys = new Set<string>(), stopsLost: string[] = []
 {
   // A record names the street, the cross street and the way drivers face. Give it to the approach that fits, whichever corner node the map ends it on.
@@ -390,11 +393,26 @@ const stopKeys = new Set<string>(), stopsLost: string[] = []
     else if (!place(p, cross, want, FACING[f.properties.st_facing ?? ''])) stopsLost.push(`${f.properties.street} at ${f.properties.x_street}, ${f.properties.st_facing}`)
   }
   // Where a street runs as two roadways side by side, past a platform or an island, one record speaks for both.
-  const signed = g.junctions.flatMap((j) => j.approaches.map((a) => ({ a, j, node: g.end(g.edges[a.edge], a.dir), name: plain(edges[a.edge].name) }))).filter((x) => x.name && edges[x.a.edge].kind === 'street')
+  const signed = g.junctions.flatMap((j) => j.approaches.map((a) => ({ a, j, node: g.end(g.edges[a.edge], a.dir), name: plain(edges[a.edge].name) }))).filter((x) => x.name && edges[x.a.edge].kind === 'street' && (g.carMay(g.edges[x.a.edge], x.a.dir) || g.bikeMay(g.edges[x.a.edge], x.a.dir)))
   for (const x of signed.filter((x) => stopKeys.has(`${x.a.edge}:${x.node}`))) for (const y of signed) {
     if (y.name !== x.name || y.a === x.a || y.j.signal || Math.abs(angleDiff(x.a.heading, y.a.heading)) > (x.j === y.j ? 0.9 : 0.5) || stopKeys.has(`${y.a.edge}:${y.node}`)) continue
     const dx = nodes[y.node][0] - nodes[x.node][0], dy = nodes[y.node][1] - nodes[x.node][1], c = Math.cos(x.a.heading), s = Math.sin(x.a.heading)
     if (x.j === y.j || Math.abs(dx * c + dy * s) < 12 && Math.abs(dy * c - dx * s) < 30) { stopKeys.add(`${y.a.edge}:${y.node}`); stopsShared++ }
+  }
+  // Traffic stops once, before the first roadway it crosses: not again, or only, on the short piece between two roadways.
+  const others = (n: number, own: string) => g.at[n].filter((id) => edges[id].kind === 'street').map((id) => plain(edges[id].name)).filter((s) => s && s !== own)
+  for (const x of signed) {
+    const e = g.edges[x.a.edge], start = x.a.dir === 1 ? e.a : e.b, key = `${x.a.edge}:${x.node}`
+    if (!stopKeys.has(key) || e.line.length > 25) continue
+    const same = others(start, x.name).some((s) => others(x.node, x.name).includes(s))
+    const before = signed.filter((y) => y.node === start && y.name === x.name && y.a.edge !== x.a.edge && !y.j.signal && Math.abs(angleDiff(x.a.heading, y.a.heading)) < 0.9)
+    if (!before.length || (!same && (e.line.length > 13 || !before.some((y) => stopKeys.has(`${y.a.edge}:${y.node}`))))) continue
+    stopsMoved++
+    // Of two signs for one crossing, keep the one where a street crosses, not a path just before it.
+    const meets = (j: (typeof x)['j']) => j.approaches.some((o) => edges[o.edge].kind === 'street' && plain(edges[o.edge].name) && plain(edges[o.edge].name) !== x.name)
+    if (!same && meets(x.j) && !before.some((y) => meets(y.j))) { for (const y of before) stopKeys.delete(`${y.a.edge}:${y.node}`); continue }
+    stopKeys.delete(key)
+    for (const y of before) stopKeys.add(`${y.a.edge}:${y.node}`)
   }
   // A bus lane against the traffic stops where the rest of its street does.
   for (const j of g.junctions) for (const a of j.approaches) { const x = edges[a.edge]; if (x.kind === 'street' && !g.carMay(g.edges[a.edge], a.dir) && (a.dir === 1 ? x.busF : x.busB) && j.approaches.some((o) => o !== a && edges[o.edge].name === x.name && stopKeys.has(`${o.edge}:${g.end(g.edges[o.edge], o.dir)}`))) stopKeys.add(`${a.edge}:${g.end(g.edges[a.edge], a.dir)}`) }
@@ -483,7 +501,7 @@ report['banned turns'] = turnsOff
 report['bikeways drawn twice on the map'] = { 'copy dropped': copies, 'kept, as the only way on': copiesKept }
 report['city path records beside a road, left to the map'] = offRoad.size
 report['streets beside a bikeway record that was not matched, shown as unknown'] = data.unsure!.length
-report['stop signs shared with a roadway beside'] = stopsShared
+report['stop signs shared with a roadway beside'] = stopsShared; report['stop signs moved to before the first of two roadways'] = stopsMoved
 report['unpaved path km'] = km(edges.filter((x) => x.loose).map((edge) => ({ edge })))
 report['bus lanes on the map with no side given, not placed'] = busSideless
 report['junctions'] = { signal: graph.junctions.filter((j) => j.signal).length, 'with a stop sign': graph.junctions.filter((j) => j.approaches.some((a) => a.control === 'stop')).length, all: graph.junctions.length }

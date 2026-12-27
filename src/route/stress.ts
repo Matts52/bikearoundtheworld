@@ -15,7 +15,7 @@ const MAIN = /^(trunk|primary)/
 /** The posted limit, or a guess that never makes a main road look calm: most of the city is 25, but unposted main roads run faster. */
 export const speedOf = (e: Edge) => e.speed?.mph ?? (MAIN.test(e.src.cls) ? 35 : e.src.cls.startsWith('secondary') ? 30 : 25)
 /** Lanes your way at least: a main road whose lanes nobody counted is not taken for a small one. */
-const fewest = (e: Edge) => (!e.src.lanesKnown && MAIN.test(e.src.cls) ? 2 : 1)
+const fewest = (e: Edge) => (!e.src.lanesKnown && /^(trunk|primary|secondary)/.test(e.src.cls) ? 2 : 1)
 export function streetStress(g: LaneGraph, e: Edge, dir: Dir): Stress {
   const bike = g.bike(e, dir), unknown: string[] = [], mph = speedOf(e)
   if (e.src.kind === 'path') return { level: 1, atLeast: false, reason: 'Path away from traffic', unknown }

@@ -37,7 +37,8 @@ export class Ground {
       } else { z.push(this.height(pts[0][0], pts[0][1])); at.push(0) }
     }
     for (const [from, to] of decks) {
-      const i = at.findIndex((s) => s >= from), after = at.findIndex((s) => s > to), j = (after < 0 ? at.length : after) - 1
+      // The ground can fall away a little before the bridge begins, so start and end at the highest point near each end.
+      const top = (lo: number, hi: number) => at.reduce((best, s, k) => (s >= lo && s <= hi && (best < 0 || z[k] > z[best]) ? k : best), -1), i = top(from - 25, from + 5), j = top(to - 5, to + 25)
       for (let k = i + 1; i >= 0 && k < j; k++) z[k] = z[i] + ((z[j] - z[i]) * (at[k] - at[i])) / (at[j] - at[i])
     }
     // Climb counts only rises of more than half a metre, so noise in the ground does not add up to a hill.

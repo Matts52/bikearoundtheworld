@@ -54,6 +54,11 @@ export class Pilot {
       const q = this.line.place(Math.min(this.line.length, this.s + d), this.dodge).p, t = d / Math.max(2, b.v), cos = Math.cos(v.heading), sin = Math.sin(v.heading), x = q[0] - v.p[0] - cos * v.v * t, y = q[1] - v.p[1] - sin * v.v * t
       if (Math.abs(x * cos + y * sin) < v.len / 2 + 0.8 && Math.abs(-x * sin + y * cos) < v.width / 2 + 0.6) { stop = Math.min(stop, d - 2.5); break }
     }
+    // Hardly moving: let a car that is creeping past get right by before turning in behind it. Setting off takes longer than the guess above.
+    if (b.v < 2.5) for (const v of traffic.vehicles) if (v.v > 0.3 && v.kind !== 'bike' && Math.hypot(v.p[0] - b.p[0], v.p[1] - b.p[1]) < 14) for (let k = 1; k < 5; k++) {
+      const dx = b.p[0] + ((aim[0] - b.p[0]) * k) / 4 - v.p[0], dy = b.p[1] + ((aim[1] - b.p[1]) * k) / 4 - v.p[1], cos = Math.cos(v.heading), sin = Math.sin(v.heading)
+      if (Math.abs(dx * cos + dy * sin) < v.len / 2 + 0.5 && Math.abs(-dx * sin + dy * cos) < v.width / 2 + 0.5) { stop = 0; break }
+    }
     // Two people each waiting for the other: after a while, go round.
     this.still = b.v < 0.2 && !held && stop < 2.5 ? this.still + dt : 0
     if (this.still > 7) {

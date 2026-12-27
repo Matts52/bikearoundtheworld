@@ -301,6 +301,7 @@ export class Router {
     const note = (kind: Watch['kind'], key: string, at: number, text: string) => { if (!heard.has(key)) { heard.add(key); watch.push({ at, p: [0, 0], text, kind }) } }
     // A few metres on a cross street, to carry on along the same one, is not two turns.
     const plain = runs.filter((r) => { const e = g.edges[r.edge]; return !e.inner && Math.abs(r.s1 - r.s0) - e.trimA - e.trimB > 4 }), jog = new Set(plain.filter((r, i) => i > 0 && i < plain.length - 1 && Math.abs(r.s1 - r.s0) < 40 && nameOf(g.edges[plain[i - 1].edge]) === nameOf(g.edges[plain[i + 1].edge]) && nameOf(g.edges[r.edge]) !== nameOf(g.edges[plain[i + 1].edge])))
+    const longest: Partial<Record<Level, { metres: number; stress: Stress; name: string }>> = {} // short pieces count too, when nothing longer is as hard
     const decks: [number, number][] = [], loose: { at: number; metres: number } = { at: 0, metres: 0 }
     let before: Level | 0 = 0 // taking out a doubled-back corner can shorten the piece before
     let sidestep: { at: number; run: Run; edge: Edge } | null = null
@@ -320,6 +321,7 @@ export class Router {
       if (e.src.bridge && ridden > 1) decks.push([was, length])
       if (e.src.loose && ridden > 0) { loose.at ||= was || 1; loose.metres += ridden }
       if (ends.has(i)) { stopsAt.push(length); fixed = pts.length - 1 }
+      if (ridden > 5 && ridden > (longest[stress.level]?.metres ?? 0)) longest[stress.level] = { metres: ridden, stress, name }
       if (ridden > 15 && (!worst || stress.level > worst.level || (stress.level === worst.level && stress.atLeast && !worst.atLeast))) worst = { ...stress, where: name }
       // Words for turns compare the street you were on with the street you go to, not the short pieces inside a junction.
       if (jog.has(r)) sidestep = { at: was, run: r, edge: e }
@@ -356,6 +358,7 @@ export class Router {
       }
     })
     if (pts.length < 2 || length < 2) return null
+    for (const level of [3, 4] as Level[]) { const l = longest[level], w = worst as Route['worst']; if (l && (!w || w.level < level)) { worst = { ...l.stress, where: l.name }; atLeast ||= l.stress.atLeast; note('stress', `s${l.name}${level}`, 0, `${l.name}, for a few metres: ${l.stress.reason}`) } }
     this.railCrossings(pts, (at, square, street) => note('tracks', `x${Math.round(at)}`, Math.max(0, at - 15), square ? `Streetcar tracks to cross${street}. Take them square on` : `Streetcar tracks cut across your line${street}. Slow down and turn to meet them square on`))
     if (loose.metres > 30) note('surface', 'loose', loose.at, 'Unpaved path: earth or gravel, soft or slippery after rain')
     const profile = ground.profile(pts, 5, decks), line = new Line(pts)
