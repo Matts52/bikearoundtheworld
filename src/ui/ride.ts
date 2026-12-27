@@ -4,7 +4,7 @@ import type { Level } from '../route/stress.ts'
 import { h, metres, minutes, rise } from './dom.ts'
 import { badge, factTable, levelName, levels, WAYS } from './facts.ts'
 import { record, story } from './places.ts'
-import { traffic } from './settings.ts'
+import { life } from './settings.ts'
 import type { Screens } from './shell.ts'
 
 function rideFacts({ game }: Screens) {
@@ -17,7 +17,7 @@ function rideFacts({ game }: Screens) {
 export function pause(s: Screens) {
   const { game, shell } = s, r = game.ride, go = shell.button('Keep riding', () => s.resume(), 'main')
   go.classList.add('wide')
-  shell.panel('pause', 'Paused', [go, traffic(s), h('div.row', {}, shell.button('Map', () => s.map(undefined, () => pause(s))), shell.button('Settings', () => s.settings()), shell.button('Controls', () => s.controls())), rideFacts(s)],
+  shell.panel('pause', 'Paused', [go, ...life(s), h('div.row', {}, shell.button('Map', () => s.map(undefined, () => pause(s))), shell.button('Settings', () => s.settings()), shell.button('Controls', () => s.controls())), rideFacts(s)],
     [h('span.small', {}, game.store.problem || (r && r.metres < 40 ? 'This ride is too short to keep yet.' : 'Your ride so far is kept.')), shell.button('End ride', () => s.leave(), 'end')])
 }
 export function street(s: Screens) {
@@ -34,6 +34,7 @@ export function arrived(s: Screens) {
     r && other && Math.abs(other.length - r.length) + Math.abs(other.climb - r.climb) > 15 ? h('table', {}, h('tr', {}, h('th', {}, ''), h('th', {}, 'This way'), h('th', {}, `${WAYS[other.mode].name}${r.stops.length > 2 ? ', start to end' : ''}`)), ...rows.map(([k, f]) => h('tr', {}, h('th', {}, k), h('td', {}, f(r)), h('td', {}, f(other))))) : null,
     ride.notes.length ? h('div', {}, h('h3', {}, 'What the street taught'), h('ul', {}, ...ride.notes.slice(0, 4).map((n) => h('li.small', {}, n)))) : null,
     h('p.small', {}, `${pins.length ? `You pinned ${pins.length} place${pins.length > 1 ? 's' : ''}. ` : ''}You have now ridden ${metres(x.done * 1000, u)} of streets.${game.store.problem ? ` ${game.store.problem}` : ''}`),
+    game.missing() ? h('p.small', {}, `Switched off when you arrived: ${game.missing()}. The real streets have them.`) : null,
     h('p.small', {}, 'Before you ride this for real: drivers here give way more than real ones do, light timings are made up, and streets change. What you see outside wins.')],
   [shell.button('Change this route', () => s.map(r ? [...r.stops] : undefined, undefined, game.goal), 'main'), shell.button('Ride it again', () => r && s.go(r, ride.name, game.goal)),
     r && other ? shell.button(`Try the ${way} way${other.worst ? ` (hardest part: ${levelName(other.worst).toLowerCase()})` : ''}`, () => s.go(other, `${ride.name.replace(/, (shortest|direct|lower-stress) way$/, '')}, ${way} way`, game.goal)) : null, shell.button('Done', () => s.leave())])

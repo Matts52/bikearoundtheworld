@@ -8,21 +8,24 @@ import type { City } from '../world/city.ts'
 import type { PackTile } from '../world/pack.ts'
 import type { Parked } from '../world/solid.ts'
 import { materials, raise } from './buildings.ts'
+import { air, setAir, skyDome } from './air.ts'
+import { shineAt } from './finish.ts'
 import { Land } from './land.ts'
 import { landmarks } from './landmarks.ts'
 import { type Label, Labels, shopBoards } from './names.ts'
+import { type Air, type Level, LEVELS, type Quality, SKIES } from './presets.ts'
 import { Rider } from './rider.ts'
 import { Movers } from './movers.ts'
 import { type Block, Signals, Still } from './things.ts'
+import { Walkers } from './walkers.ts'
 
-export interface Look { camera: 'behind' | 'near' | 'eyes'; back: boolean; fov: number; calm: boolean; motor: boolean; shadows: boolean; sharpness: number }
+export interface Look { camera: 'behind' | 'near' | 'eyes'; back: boolean; fov: number; calm: boolean; motor: boolean; quality: Quality; air: Air }
 export interface Marker { p: Vec; kind: 'liked' | 'disliked' | 'end' }
 /** Script time for building new tiles in one frame, milliseconds. */
 const BUILD = 3
-/** How far off the small things of a tile are drawn, metres. */
-const NEAR = 260, MID = 620
+/** How far off the parked cars, and the kerbs, wires and names, of a tile are drawn, metres. */
+const NEAR = 340, MID = 620
 interface Standing extends Block { group: THREE.Group; x: number; y: number }
-const SKY = '#8fbbdd', HAZE = '#dfe6e6'
 
 export class View {
   readonly renderer: THREE.WebGPURenderer
@@ -33,19 +36,25 @@ export class View {
   private land!: Land
   private rider = new Rider()
   private movers!: Movers
+  private walkers!: Walkers
   private signals!: Signals
   private still!: Still
   private looks!: ReturnType<typeof materials>
   private tiles = new Map<string, Standing>()
   /** Tiles being built, a little in every frame. */
   private work = new Map<string, Generator<void, Standing>>()
+  /** How sharp pictures stay at a slant. */
+  private slant = 1
   private sky: THREE.Mesh
+  private dome = new THREE.HemisphereLight()
+  private lamp = new THREE.SpotLight('#fff0cf', 0, 34, 0.5, 0.7, 1)
+  private haze = new THREE.Fog('#ffffff')
+  private shown: { quality: Quality | null; air: Air | null } = { quality: null, air: null }
+  private size: [number, number] = [1, 1]
   private line: THREE.Mesh | null = null
   private arrow: THREE.Mesh
   private markers = new THREE.Group()
   private labels = new Labels()
-  /** How sharp pictures stay at a slant. */
-  private sharp = 1
   private aim = 0
   private height = 0
   private at = new THREE.Vector3()
@@ -56,11 +65,11 @@ export class View {
     this.renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: webgl, powerPreference: 'high-performance' })
     const lost = this.renderer.onDeviceLost.bind(this.renderer)
     this.renderer.onDeviceLost = (why) => { lost(why); this.onLost() }
-    this.scene.fog = new THREE.Fog(HAZE, 260, 3800)
-    this.scene.add(new THREE.HemisphereLight('#dbe7f2', '#c9bfa6', 2.35), this.sun, this.sun.target, this.rider.group, this.markers, this.labels.group)
-    this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.05
+    this.scene.fog = this.haze
+    this.scene.add(this.dome, this.sun, this.sun.target, this.rider.group, this.markers, this.labels.group, this.lamp, this.lamp.target)
+    this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.05
     const c = this.sun.shadow.camera; c.left = c.bottom = -75; c.right = c.top = 75; c.near = 10; c.far = 420
-    this.sky = sky(); this.scene.add(this.sky)
+    this.sky = skyDome(); this.scene.add(this.sky)
     this.arrow = new THREE.Mesh(new THREE.ConeGeometry(0.75, 1.5, 4).rotateX(Math.PI), new THREE.MeshBasicNodeMaterial({ color: '#1f6fe5' })); this.arrow.visible = false; this.scene.add(this.arrow)
   }
   /** Builds the city. `tell` is called between steps so a loading bar can move. */
@@ -69,24 +78,24 @@ export class View {
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap
     const a = Math.min(16, this.renderer.getMaxAnisotropy())
     await tell(0.45, 'Laying out the streets'); this.land = new Land(this.city, a); this.scene.add(this.land.group)
-    await tell(0.55, 'Mixing the paint'); this.looks = materials(a); this.sharp = a; this.still = new Still(this.city, a)
-    await tell(0.6, 'Timing the lights'); this.signals = new Signals(this.city); this.movers = new Movers(this.city); this.scene.add(this.movers.group, this.still.parked.group)
+    await tell(0.55, 'Mixing the paint'); this.looks = materials(a); this.slant = a; this.still = new Still(this.city, a)
+    await tell(0.6, 'Timing the lights'); this.signals = new Signals(this.city); this.movers = new Movers(this.city); this.walkers = new Walkers(this.city); this.scene.add(this.movers.group, this.walkers.group, this.still.group)
   }
   /** Starts building what stands on a tile. It appears when it is done, a few frames later. */
-  raise(key: string, tile: PackTile, parked: Parked[]) { this.raze(key); this.work.set(key, this.build(key, tile, parked)) }
+  raise(key: string, tile: PackTile, parked: Parked[]) { this.raze(key); this.land.open(key, tile); this.work.set(key, this.build(key, tile, parked)) }
   private *build(key: string, tile: PackTile, parked: Parked[]): Generator<void, Standing> {
-    const marks = landmarks(this.city, tile.buildings), houses = yield* raise(this.city, tile, this.looks, marks.skip), boards = shopBoards(tile.signs ?? [], this.sharp), { near, mid } = yield* this.still.build(key, tile, parked), lights = this.signals.build(key), group = new THREE.Group(), size = this.city.info.tiles.size, [i, j] = key.split(',').map(Number)
+    const marks = landmarks(this.city, tile.buildings), houses = yield* raise(this.city, tile, this.looks, this.slant, marks.skip), boards = shopBoards(tile.signs ?? [], this.slant), { near, mid } = yield* this.still.build(key, tile, parked), lights = this.signals.build(key), group = new THREE.Group(), size = this.city.info.tiles.size, [i, j] = key.split(',').map(Number)
     for (const m of [...houses, ...marks.meshes, ...boards, ...near, ...mid, ...lights]) group.add(m)
     group.matrixAutoUpdate = false
-    return { group, near, mid: [...mid, ...lights, ...boards], x: (i + 0.5) * size, y: (j + 0.5) * size }
+    return { group, near, mid: [...mid, ...boards], x: (i + 0.5) * size, y: (j + 0.5) * size }
   }
   /** Takes a tile down and gives its memory back. */
   raze(key: string) {
-    this.work.delete(key)
+    this.work.delete(key); this.land.close(key)
     const t = this.tiles.get(key)
     if (!t) return
-    this.scene.remove(t.group); this.signals.drop(key); this.still.parked.drop(key); this.tiles.delete(key)
-    for (const m of t.group.children as THREE.Mesh[]) { if (!m.geometry.userData.shared) m.geometry.dispose(); m.dispose() /* the renderer remembers each mesh until told */; const own = m.userData.own as THREE.MeshBasicNodeMaterial | undefined; own?.map?.dispose(); own?.dispose() }
+    this.scene.remove(t.group); this.signals.drop(key); this.still.drop(key); this.tiles.delete(key)
+    for (const m of t.group.children as THREE.Mesh[]) { if (!m.geometry.userData.shared) m.geometry.dispose(); m.dispose?.() /* the renderer remembers each mesh until told */; const own = m.userData.own as THREE.MeshBasicNodeMaterial | undefined; own?.map?.dispose(); own?.dispose() }
   }
   /** Goes on building for some milliseconds. True when nothing is left to do. */
   private toil(ms: number): boolean {
@@ -99,17 +108,35 @@ export class View {
     return true
   }
   /** Small things far away cost nothing. */
-  private cull(p: Vec) {
+  private cull(p: Vec, level: Level) {
     const half = this.city.info.tiles.size / 2
     for (const t of this.tiles.values()) {
       const d = Math.hypot(Math.max(0, Math.abs(p[0] - t.x) - half), Math.max(0, Math.abs(p[1] - t.y) - half))
-      for (const [list, reach] of [[t.near, NEAR], [t.mid, MID]] as const) for (const m of list) { const at = m.userData.at; m.visible = d < reach && (!at || Math.hypot(at[0] - p[0], at[1] - p[1]) < reach + m.userData.r) }
+      for (const [list, far] of [[t.near, NEAR], [t.mid, MID]] as const) for (const m of list) { const at = m.userData.at, reach = far * level.reach; m.visible = d < reach && (!at || Math.hypot(at[0] - p[0], at[1] - p[1]) < reach + m.userData.r) }
     }
   }
   get backend() { return (this.renderer.backend as unknown as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL 2' }
+  /** Whether the browser draws without a graphics chip. */
+  get software() { const b = this.renderer.backend as unknown as { device?: { adapterInfo?: { isFallbackAdapter?: boolean; architecture?: string; description?: string } }; gl?: WebGL2RenderingContext }, i = b.device?.adapterInfo, x = b.gl?.getExtension('WEBGL_debug_renderer_info'); return i?.isFallbackAdapter === true || /swiftshader|llvmpipe|software/i.test(`${i?.architecture} ${i?.description} ${x ? b.gl!.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''}`) }
   /** Draw calls and triangles of the last frame. */
   info = { calls: 0, triangles: 0, painted: 0 }
-  resize(w: number, h: number, sharpness: number) { this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * sharpness); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix() }
+  resize(w: number, h: number) { this.size = [w, h]; this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.sharpen(this.shown.quality ?? 'high') }
+  private sharpen(q: Quality) { this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * LEVELS[q].sharpness); this.renderer.setSize(...this.size, false) }
+  /** Changes how much is drawn and in what light. Costs nothing when neither has changed. */
+  private dress(q: Quality, a: Air) {
+    if (q !== this.shown.quality) {
+      this.shown.quality = q; this.sharpen(q)
+      const n = LEVELS[q].shadow; this.sun.castShadow = n > 0
+      if (n && this.sun.shadow.mapSize.x !== n) { this.sun.shadow.mapSize.set(n, n); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null }
+    }
+    if (a !== this.shown.air) {
+      this.shown.air = a
+      const s = SKIES[a]; setAir(s); shineAt(s.night)
+      this.haze.color.set(s.haze); this.haze.near = s.clear; this.haze.far = s.hidden
+      this.sun.color.set(s.sunColour); this.sun.intensity = s.sunPower; this.dome.color.set(s.above); this.dome.groundColor.set(s.below); this.dome.intensity = s.ambient
+      this.lamp.visible = s.night > 0.3; this.lamp.intensity = s.night * 26
+    }
+  }
   /** Builds and paints everything asked for around a place at once, for the start of a ride. */
   async settle(p: Vec) { while (!this.toil(40)) await new Promise((ok) => setTimeout(ok)); while (this.land.update(p[0], p[1], 6)) await new Promise((ok) => setTimeout(ok)); this.fresh = true }
   /** The graphics device went away: nothing more can be drawn until the page is loaded again. */
@@ -152,10 +179,14 @@ export class View {
 
   draw(b: Bike, traffic: Traffic, alpha: number, look: Look, dt: number, turn: Vec | null, clock: number) {
     const g = this.city.ground, eyes = look.camera === 'eyes', calm = look.calm
+    this.dress(look.quality, look.air)
+    const level = LEVELS[look.quality], sky = SKIES[look.air]
     // Bodies and wheels go by the world's own time, so nothing stirs while the game is paused.
     const world = traffic.time + alpha / 30, passed = clamp(world - this.world, 0, 0.1); this.world = world
     this.rider.update(b, g, passed, calm, eyes, look.motor)
-    this.toil(BUILD); this.still.parked.update(b.p); this.movers.update(traffic, alpha, b.p, passed); this.signals.update(traffic.time); this.cull(b.p)
+    this.movers.update(traffic, alpha, b.p, passed, level, calm); this.walkers.update(traffic.people.list, alpha); this.signals.update(traffic.time)
+    this.toil(BUILD); this.still.pools.update(b.p, level, this.fresh); this.still.parked.update(b.p, level); this.cull(b.p, level)
+    air.sway.value = level.sway && !calm ? 1 : 0; air.drift.value = calm ? 0 : 1
     // Chase camera: heading follows gently, height is smoothed so kerbs and bumps do not shake it.
     const ground = g.height(b.p[0], b.p[1]), rate = this.fresh ? 1 : 1 - Math.exp(-dt * (calm ? 2.6 : 3.6)), lift = this.fresh ? 1 : 1 - Math.exp(-dt * 7)
     this.aim = this.fresh ? b.heading : this.aim + angleDiff(b.heading, this.aim) * rate; this.height += (ground - this.height) * lift
@@ -170,26 +201,21 @@ export class View {
       this.at.set(b.p[0] + cos * 7, this.height + 1.15 + slope * 6, -(b.p[1] + sin * 7))
     }
     this.camera.lookAt(this.at)
+    // In the rider's own eyes nothing can stand in the way, so nothing is faded.
+    if (eyes) air.rider.value.copy(this.camera.position); else air.rider.value.set(b.p[0], this.height + 1.15, -b.p[1])
+    if (this.lamp.visible) { const lx = Math.cos(b.heading), ly = Math.sin(b.heading); this.lamp.position.set(b.p[0] + lx * 0.6, ground + 1.05, -(b.p[1] + ly * 0.6)); this.lamp.target.position.set(b.p[0] + lx * 13, g.height(b.p[0] + lx * 13, b.p[1] + ly * 13), -(b.p[1] + ly * 13)) }
     // The view widens a little with speed, so speed can be felt.
     const wide = look.calm ? 0 : Math.min(9, Math.max(0, b.v - 4) * 1.3), fov = Math.round((look.fov + wide) * 10) / 10
     if (this.camera.fov !== fov) { this.camera.fov = fov; this.camera.updateProjectionMatrix() }
     this.fresh = false
     this.land.update(b.p[0], b.p[1], 1)
     // The sun moves in whole shadow texels, so shadow edges do not crawl.
-    this.sun.castShadow = look.shadows
-    const cell = 150 / 2048 * 8, sx = Math.round((b.p[0] + cos * 35) / cell) * cell, sy = Math.round((b.p[1] + sin * 35) / cell) * cell
-    this.sun.target.position.set(sx, ground, -sy); this.sun.position.set(sx - 95, ground + 170, -sy + 110)
+    const cell = 150 / Math.max(1024, level.shadow) * 8, sx = Math.round((b.p[0] + cos * 35) / cell) * cell, sy = Math.round((b.p[1] + sin * 35) / cell) * cell
+    this.sun.target.position.set(sx, ground, -sy); this.sun.position.set(sx + sky.sun[0], ground + sky.sun[1], -sy + sky.sun[2])
     this.sky.position.copy(this.camera.position)
     this.arrow.visible = turn !== null
     if (turn) this.arrow.position.set(turn[0], g.height(turn[0], turn[1]) + 4.4 + (calm ? 0 : Math.sin(clock * 3) * 0.18), -turn[1])
     this.renderer.render(this.scene, this.camera)
     const r = this.renderer.info.render; this.info.calls = r.drawCalls; this.info.triangles = r.triangles; this.info.painted = this.land.painted
   }
-}
-function sky() {
-  const g = new THREE.SphereGeometry(6000, 24, 16), p = g.attributes.position, c = new Float32Array(p.count * 3), low = new THREE.Color(HAZE), high = new THREE.Color(SKY), top = new THREE.Color('#5d97cd'), m = new THREE.Color()
-  for (let i = 0; i < p.count; i++) { const t = clamp(p.getY(i) / 6000, 0, 1); m.copy(low).lerp(high, clamp(t * 4, 0, 1)).lerp(top, clamp((t - 0.25) * 1.3, 0, 1)); c.set([m.r, m.g, m.b], i * 3) }
-  g.setAttribute('color', new THREE.BufferAttribute(c, 3))
-  const mesh = new THREE.Mesh(g, new THREE.MeshBasicNodeMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false })); mesh.renderOrder = -1; mesh.frustumCulled = false
-  return mesh
 }

@@ -312,8 +312,8 @@ export class Router {
         const cut = (from: number, to: number) => { const l = e.line.offset(side, from, Math.max(to, from + 0.1), 12); return r.dir === -1 ? l.reverse() : l }
         let piece = cut(a, b)
         const corner = bend(pts, piece), end = pts[pts.length - 1], next = piece[1]
-        // Where the riding place shifts sideways from one street piece to the next, drift over instead of stepping across.
-        if (end && !corner.length && Math.abs((piece[0][0] - end[0]) * (next[1] - piece[0][1]) - (piece[0][1] - end[1]) * (next[0] - piece[0][0])) / Math.max(0.01, Math.hypot(next[0] - piece[0][0], next[1] - piece[0][1])) > 0.25) { const drift = Math.min(10, (b - a) / 2); piece = r.dir === 1 ? cut(a + drift, b) : cut(a, b - drift) }
+        // Where the riding place shifts sideways from one street piece to the next, drift over instead of stepping across. Coming off a path in the middle of a two-way street, get out of the oncoming lane first.
+        if (end && !corner.length && Math.abs((piece[0][0] - end[0]) * (next[1] - piece[0][1]) - (piece[0][1] - end[1]) * (next[0] - piece[0][0])) / Math.max(0.01, Math.hypot(next[0] - piece[0][0], next[1] - piece[0][1])) > 0.25) { const from = e.line.nearest(end).side, own = g.lanes(e, r.dir), against = !e.src.oneway && own.length > 0 && !own.some((l) => from > l.from - 0.2 && from < l.to + 0.2) && Math.abs(from) < e.section.left, drift = Math.min(against ? 4 : 10, (b - a) / 2); piece = r.dir === 1 ? cut(a + drift, b) : cut(a, b - drift) }
         add([...corner, ...piece])
       }
       const ridden = length - was

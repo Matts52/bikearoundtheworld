@@ -1,4 +1,4 @@
-// Whole rides by the pilot, in traffic. Shared by two test files, so that half of them run beside the other half.
+// Whole rides by the pilot between random places, in traffic and among people. Two test files share the seven rides, so they run at the same time.
 import assert from 'node:assert/strict'
 import type { Vec } from '../src/geo/coords.ts'
 import { angleDiff } from '../src/geo/polyline.ts'
@@ -10,19 +10,20 @@ import { Traffic } from '../src/sim/traffic.ts'
 import { outOfBox } from '../src/world/solid.ts'
 import { load } from './load.ts'
 
-/** Rides number `from` to `to` of one fixed list of random trips, at least 600 m long. */
-export function rideMany(from: number, to: number) {
+/** Rides `from` to `to` of the seven, counting from 1. */
+export function randomRides(from: number, to: number) {
   const c = load(), router = new Router(c), chance = rng(77), [w, s, e, n] = c.info.bounds
   let rides = 0, passes = 0
   for (let i = 0; rides < to; i++) {
     const p = (): Vec => [w + chance() * (e - w), s + chance() * (n - s)], r = router.find([p(), p()], 'calm')
     if (!r || r.length < 600 || r.length > 2200) continue
     if (++rides < from) continue
-    const electric = rides % 2 === 0, pilot = new Pilot(c.graph, r.pts), q = pilot.line.place(2), b = newBike(q.p, q.heading), t = new Traffic(c.graph, i + 1, 80, 14); t.fill(b); if (electric) pilot.top = 8.9
+    const electric = rides % 2 === 0, pilot = new Pilot(c.graph, r.pts), q = pilot.line.place(2), b = newBike(q.p, q.heading), t = new Traffic(c.graph, i + 1, 80, 14, 90); t.fill(b); if (electric) pilot.top = 8.9
     for (let time = 0; !pilot.done; time += 1 / 30) {
       assert.ok(time < r.length / 1.5 + 300, `ride ${i} stuck after ${Math.round(pilot.s)} of ${Math.round(r.length)} m`)
       for (let k = 0; k < 2; k++) stepBike(b, pilot.input(b, t, 1 / 60), 1 / 60, c.ground, 'road', 175, null, electric)
       t.step(1 / 30, b)
+      if (b.v > 1) for (const w of t.people.list) assert.ok(!outOfBox(w.p, 0.15, b.p, b.heading, 1.8, 0.5), `ride ${i}: the pilot rode into someone on foot at ${Math.round(pilot.s)} m`)
       for (const v of t.vehicles) {
         const dx = b.p[0] - v.p[0], dy = b.p[1] - v.p[1]
         if (v.kind === 'bike' || Math.abs(dx) > 9 || Math.abs(dy) > 9 || v.v < 1) continue
@@ -33,5 +34,5 @@ export function rideMany(from: number, to: number) {
       }
     }
   }
-  assert.ok(passes > to - from, `${passes} passes`)
+  assert.ok(passes > 7, `${passes} passes`)
 }

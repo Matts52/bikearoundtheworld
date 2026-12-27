@@ -1,14 +1,19 @@
 // Ground near and far. Near ground is a tree of square tiles, each with its own painted picture, finer close to the rider.
 import * as THREE from 'three/webgpu'
+import { texture as sample } from 'three/tsl'
 import type { City } from '../world/city.ts'
 import { inside } from '../geo/polyline.ts'
 import { SEA } from '../world/ground.ts'
+import type { PackTile } from '../world/pack.ts'
+import { air } from './air.ts'
 import { COLOUR, Painter } from './paint.ts'
 
 const TOP = 512, LEAF = 32
 /** Beyond this many metres the ground is plain colours. */
 const REACH = 1500
-interface Tile { x: number; y: number; size: number; mesh: THREE.Mesh; texture: THREE.CanvasTexture; used: number }
+/** Width of a tile's picture. */
+const dots = (size: number) => (size === LEAF ? 1024 : 512)
+interface Tile { x: number; y: number; size: number; mesh: THREE.Mesh; texture: THREE.CanvasTexture; used: number; /** Painted before all that stands here was known. */ stale: boolean }
 
 export class Land {
   readonly group = new THREE.Group()
@@ -26,6 +31,12 @@ export class Land {
     this.group.add(farLand(city), ...this.roots.map((r) => r.plain))
   }
   private anisotropy: number
+  /** Something now stands here: ground already painted finely enough to show it is painted again, when there is time. */
+  open(key: string, tile: PackTile) {
+    const box = this.painter.put(key, tile)
+    if (box) for (const t of this.tiles.values()) if (this.painter.shows(t.size, dots(t.size)) && box[0] < t.x + t.size && box[2] > t.x && box[1] < t.y + t.size && box[3] > t.y) t.stale = true
+  }
+  close(key: string) { this.painter.drop(key) }
   /** Chooses tiles for a viewpoint and paints at most `budget` new ones. Returns how many are still missing. */
   update(px: number, py: number, budget: number): number {
     this.frame++
@@ -57,21 +68,28 @@ export class Land {
     for (const t of this.tiles.values()) { t.mesh.visible = show.has(t); if (t.mesh.visible) t.used = this.frame; t.mesh.position.y = 0 }
     // Where a stand-in larger tile overlaps finer ones, sink it a little so the finer picture wins.
     if (missing) for (const t of show) if (t.size > LEAF) t.mesh.position.y = -0.02 * Math.log2(t.size / LEAF)
+    if (budget > 0) for (const t of show) if (t.stale && budget-- > 0) this.repaint(t)
     if (this.tiles.size > 220) for (const [k, t] of [...this.tiles].sort((a, b) => a[1].used - b[1].used).slice(0, this.tiles.size - 180)) if (!t.mesh.visible) { this.group.remove(t.mesh); t.mesh.geometry.dispose(); (t.mesh.material as THREE.Material).dispose(); t.texture.dispose(); this.tiles.delete(k) }
     return missing
   }
   private make(x: number, y: number, size: number): Tile {
-    const px = size === LEAF ? 1024 : 512, canvas = document.createElement('canvas')
+    const px = dots(size), canvas = document.createElement('canvas')
     canvas.width = canvas.height = px
     this.painter.paint(canvas.getContext('2d')!, x, y, size, px)
     const texture = new THREE.CanvasTexture(canvas)
     texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = this.anisotropy; texture.generateMipmaps = true; texture.minFilter = THREE.LinearMipmapLinearFilter
-    const mesh = new THREE.Mesh(this.geometry(x, y, size), new THREE.MeshLambertNodeMaterial({ map: texture }))
+    const material = new THREE.MeshLambertNodeMaterial({ map: texture }), own = sample(texture)
+    // Road paint throws light back at dusk, as the real thing does, so lanes stay plain to see. Dark asphalt hardly changes.
+    material.emissiveNode = own.rgb.mul(own.r).mul(air.night).mul(0.42)
+    const mesh = new THREE.Mesh(this.geometry(x, y, size), material)
     mesh.receiveShadow = true; mesh.matrixAutoUpdate = true
     this.group.add(mesh); this.painted++
-    const t = { x, y, size, mesh, texture, used: this.frame }
+    const t = { x, y, size, mesh, texture, used: this.frame, stale: false }
     this.tiles.set(`${x},${y},${size}`, t)
     return t
+  }
+  private repaint(t: Tile) {
+    this.painter.paint((t.texture.image as HTMLCanvasElement).getContext('2d')!, t.x, t.y, t.size, dots(t.size)); t.texture.needsUpdate = true; t.stale = false; this.painted++
   }
   /** A square of ground without a picture: parks, water and town in one colour each. */
   private plain(x0: number, y0: number): THREE.Mesh {

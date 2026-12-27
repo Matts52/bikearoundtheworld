@@ -7,6 +7,8 @@ description: Measure frame time, loading and memory against budget on a repeatab
 
 Budgets are in `docs/prd/02-quality.md`.
 
+`npm run build`, then `npm run perf` rides four fixed scenes with the 60 Hz limit off, so it shows the time left over. `--webgl`, `--quality low`, `--light dusk` and `--window` change one thing; `--url` measures another build, for old against new in turns. Results go to `artifacts/perf/`. It does not cover loading, memory or the camera sweep.
+
 1. Production build, window at the budget's resolution, plugged in, nothing else heavy running. Record machine, browser, backend (WebGPU or WebGL 2) and pack version.
 2. Use one fixed, recorded ride through the densest streets at normal traffic, plus a fast camera sweep that forces loading. About a minute each.
 3. Record median, 95th and 99th percentile frame time, longest frame, draw calls, triangles, GPU and script memory, bytes downloaded, and time to first pedal.

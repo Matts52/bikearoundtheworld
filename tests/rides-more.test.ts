@@ -1,5 +1,5 @@
 import { test } from 'node:test'
 import { skip } from './load.ts'
-import { rideMany } from './many-rides.ts'
+import { randomRides } from './random-rides.ts'
 
-test('over random rides nobody drives into a rider or squeezes past, and nobody waits for ever: the later ones', { skip }, () => rideMany(5, 7))
+test('over random rides 4 to 7 nobody drives into a rider or squeezes past, and nobody waits for ever', { skip }, () => randomRides(4, 7))

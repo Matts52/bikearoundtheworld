@@ -1,5 +1,6 @@
 // Everything that stands on or moves along the street, drawn as instances.
 import * as THREE from 'three/webgpu'
+import { smoothstep, uv as spot } from 'three/tsl'
 import type { Vec } from '../geo/coords.ts'
 import { hash, rng } from '../geo/random.ts'
 import { light } from '../sim/signals.ts'
@@ -8,46 +9,34 @@ import type { Dir, Edge, Junction } from '../world/graph.ts'
 import { type PackTile, tileOf } from '../world/pack.ts'
 import type { Parked } from '../world/solid.ts'
 import { area, inside } from '../geo/polyline.ts'
+import { air, modelMaterial } from './air.ts'
+import { furniture } from './furniture.ts'
 import { ParkedCars } from './movers.ts'
 import { pose } from './place.ts'
-import { box, merge, rod, treeShapes } from './shapes.ts'
+import { type Item, type Part, Pool, Pools } from './pool.ts'
+import { bench, bin, box, hydrant, lampPost, merge, rod, treeShapes, utilityPole } from './shapes.ts'
 
-const lambert = () => new THREE.MeshLambertNodeMaterial({ vertexColors: true })
 const kerbSide = (n: number, w: number) => (n >= 0 ? n + w : n - w)
 
-type Item = { p: Vec; m: THREE.Matrix4; c?: THREE.Color }
-/** Instances sorted into squares, so far ones cost nothing. */
-function scatter(geometry: THREE.BufferGeometry, material: THREE.Material, items: Item[], cell: number, shadow = true): THREE.InstancedMesh[] {
-  const cells = new Map<string, Item[]>()
-  for (const i of items) { const k = `${Math.floor(i.p[0] / cell)},${Math.floor(i.p[1] / cell)}`; const l = cells.get(k); if (l) l.push(i); else cells.set(k, [i]) }
-  return [...cells.values()].map((list) => {
-    const mesh = new THREE.InstancedMesh(geometry, material, list.length)
-    list.forEach((it, i) => { mesh.setMatrixAt(i, it.m); if (it.c) mesh.setColorAt(i, it.c) })
-    mesh.computeBoundingSphere(); mesh.castShadow = shadow; mesh.receiveShadow = false; mesh.matrixAutoUpdate = false
-    mesh.userData.at = list.reduce((a, i) => [a[0] + i.p[0] / list.length, a[1] + i.p[1] / list.length], [0, 0]); mesh.userData.r = cell * 0.7
-    return mesh
-  })
-}
 const near2 = (p: Vec, a: Vec, b: Vec) => { const ex = b[0] - a[0], ey = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * ex + (p[1] - a[1]) * ey) / (ex * ex + ey * ey || 1))); return Math.hypot(p[0] - a[0] - ex * t, p[1] - a[1] - ey * t) }
 type Box = [number, number, number, number]
 const boxOf = (pts: Vec[]): Box => [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))]
 const meet = (a: Box, b: Box) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]
 const lift = (city: City, q: { p: Vec }, heading = 0) => pose(q.p[0], city.ground.height(...q.p), q.p[1], heading).clone()
 
-/** What stands on one tile. `near` is drawn close by only, `mid` a little further. */
-export interface Block { near: THREE.Mesh[]; mid: THREE.Mesh[] }
+/** What stands on one tile and is drawn as a whole: `near` close by only, `mid` a little further. Trees and small things go to the pools instead. */
+export interface Block { near: THREE.Mesh[]; mid: (THREE.Mesh | THREE.LineSegments)[] }
 /** Makes what stands still, tile by tile. Shapes, paints and the sheet of street names are shared by all tiles. */
 export class Still {
   private city: City
-  private paint = lambert()
+  /** Everything here that is not in a tile's own group. */
+  readonly group = new THREE.Group()
+  readonly pools = new Pools()
   readonly parked: ParkedCars
-  private trees = treeShapes()
-  private post = merge([rod([0, 0, 0], [0, 0.95, 0], 0.045, '#f3f1ea'), rod([0, 0.62, 0], [0, 0.72, 0], 0.048, '#c9ccd0')])
-  private pole = rod([0, 0, 0], [0, 2.75, 0], 0.035, '#9a9da0')
-  private plate = new THREE.CircleGeometry(0.4, 8, Math.PI / 8).rotateY(-Math.PI / 2).translate(-0.05, 2.5, 0)
-  private back = new THREE.CircleGeometry(0.4, 8, Math.PI / 8).rotateY(Math.PI / 2).translate(-0.04, 2.5, 0)
-  private stop: THREE.Material
-  private grey = new THREE.MeshLambertNodeMaterial({ color: '#8f9396' })
+  private thin = modelMaterial({ least: 0.12 })
+  private kinds: Record<'posts' | 'poles' | 'signs' | 'lamps' | 'wood' | 'bins' | 'benches' | 'hydrants' | 'glow', Pool>
+  private trees: Pool[][]
+  private wire = new THREE.LineBasicNodeMaterial({ color: '#3a3f44', transparent: true, opacity: 0.55 })
   private stone = new THREE.MeshLambertNodeMaterial({ color: '#c6c1b6', side: THREE.DoubleSide })
   private sheet: { at: Map<string, number>; material: THREE.Material }
   private areas: { ring: Vec[]; kind: string; box: Box }[]
@@ -62,20 +51,31 @@ export class Still {
     this.areas = city.streets.areas.map((a) => ({ ring: a.ring, kind: a.kind, box: boxOf(a.ring) })); this.walks = city.streets.walks.map((pts) => ({ pts, box: boxOf(pts) }))
     const face = document.createElement('canvas'); face.width = face.height = 128
     const f = face.getContext('2d')!; f.fillStyle = '#ffffff'; f.fillRect(0, 0, 128, 128); f.fillStyle = '#c0271d'; f.beginPath(); for (let i = 0; i < 8; i++) { const a = Math.PI / 8 + (i * Math.PI) / 4; f.lineTo(64 + 63 * Math.cos(a), 64 + 63 * Math.sin(a)) } f.fill(); f.fillStyle = '#fff'; f.font = '700 40px sans-serif'; f.textAlign = 'center'; f.fillText('STOP', 64, 78)
-    const map = new THREE.CanvasTexture(face); map.colorSpace = THREE.SRGBColorSpace; this.stop = new THREE.MeshLambertNodeMaterial({ map })
-    this.sheet = nameSheet(city, anisotropy); this.parked = new ParkedCars(city.ground)
-    for (const g of [...this.trees, this.post, this.pole, this.plate, this.back]) g.userData.shared = true
+    const map = new THREE.CanvasTexture(face); map.colorSpace = THREE.SRGBColorSpace
+    this.sheet = nameSheet(city, anisotropy); this.parked = new ParkedCars(city.ground); this.group.add(this.parked.group)
+    const { thin } = this, pool = (parts: Part[], o: ConstructorParameters<typeof Pool>[2]) => this.pools.add(new Pool(this.group, parts, o)), leafy = modelMaterial({ leaves: true }), farLeafy = modelMaterial({ leaves: true, far: true }), still = { reach: 280, shadow: false }
+    const plate = new THREE.CircleGeometry(0.4, 8, Math.PI / 8).rotateY(-Math.PI / 2).translate(-0.05, 2.5, 0), back = new THREE.CircleGeometry(0.4, 8, Math.PI / 8).rotateY(Math.PI / 2).translate(-0.04, 2.5, 0)
+    const shine = new THREE.MeshBasicNodeMaterial({ color: '#ffcf8a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 })
+    shine.opacityNode = smoothstep(0.5, 0, spot().sub(0.5).length()).mul(air.night).mul(0.34)
+    this.trees = treeShapes().map((set) => set.map((s) => pool([{ geometry: s.fine, material: leafy, tinted: true }], { reach: 640, farShadow: false, far: [{ geometry: s.far, material: farLeafy, tinted: true }] })))
+    this.kinds = {
+      posts: pool([{ geometry: merge([rod([0, 0, 0], [0, 0.95, 0], 0.045, '#f3f1ea'), rod([0, 0.62, 0], [0, 0.72, 0], 0.048, '#c9ccd0')]), material: modelMaterial() }], still),
+      poles: pool([{ geometry: rod([0, 0, 0], [0, 2.75, 0], 0.035, '#9a9da0'), material: thin }], still),
+      signs: pool([{ geometry: plate, material: new THREE.MeshLambertNodeMaterial({ map, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: 0.12 }) }, { geometry: back, material: new THREE.MeshLambertNodeMaterial({ color: '#8f9396' }) }], still),
+      lamps: pool([{ geometry: lampPost(), material: thin }], { reach: 420 }), wood: pool([{ geometry: utilityPole(), material: thin }], { reach: 420 }),
+      bins: pool([{ geometry: bin(), material: thin }], { reach: 160 }), benches: pool([{ geometry: bench(), material: thin }], { reach: 160 }), hydrants: pool([{ geometry: hydrant(), material: thin }], { reach: 120 }),
+      glow: pool([{ geometry: new THREE.PlaneGeometry(15, 15).rotateX(-Math.PI / 2), material: shine }], { reach: 200, shadow: false }),
+    }
   }
   *build(key: string, tile: PackTile, parked: Parked[]): Generator<void, Block> {
-    const { city } = this, { graph, ground } = city, near: THREE.Mesh[] = [], mid: THREE.Mesh[] = [], edges = this.edges.get(key) ?? []
+    const { city } = this, { graph, ground } = city, near: Block['near'] = [], mid: Block['mid'] = [], edges = this.edges.get(key) ?? []
     const cars = yield* this.parked.build(parked); near.push(...cars.flatMap((c) => c.meshes))
-    const trees = [...tile.trees, ...(yield* this.woods(key))]
-    for (const [k, shape] of this.trees.entries()) {
-      mid.push(...scatter(shape, this.paint, trees.filter((t) => t[3] === k).map((t) => {
-        const r = rng(Math.round(t[0] * 100 + t[1])), size = 0.5 + Math.min(1, (t[2] || 5) / 24) * 0.75 + r() * 0.2, c = new THREE.Color().setHSL(0, 0, 0.86 + r() * 0.14)
-        return { p: [t[0], t[1]] as Vec, m: pose(t[0], ground.height(t[0], t[1]), t[1], r() * 6.28, 0, 0, size).clone(), c }
-      }), 128)); yield
+    const planted = this.trees.map((set) => set.map((): Item[] => []))
+    for (const x of [...tile.trees, ...(yield* this.woods(key))]) {
+      const r = rng(Math.round(x[0] * 100 + x[1])), size = 0.5 + Math.min(1, (x[2] || 5) / 24) * 0.75 + r() * 0.2, set = planted[x[3]] ?? planted[0], turn = r() * 6.28, c = new THREE.Color().setHSL(0.09 + r() * 0.12, 0.25, 0.84 + r() * 0.1)
+      set[Math.floor(r() * set.length)].push({ p: [x[0], x[1]], m: pose(x[0], ground.height(x[0], x[1]), x[1], turn, 0, 0, size).clone(), c })
     }
+    yield
     // Posts beside separated bikeways, stop signs, street names, kerbs.
     const posts: Item[] = [], signs: Item[] = []
     for (const e of edges) {
@@ -86,16 +86,26 @@ export class Still {
         signs.push({ p: q.p, m: lift(city, q, q.heading + (dir === 1 ? 0 : Math.PI)) })
       }
     }
-    near.push(...scatter(this.post, this.paint, posts, 128, false), ...scatter(this.pole, this.paint, signs, 256, false), ...scatter(this.plate, this.stop, signs, 256, false), ...scatter(this.back, this.grey, signs, 256, false)); yield
+    yield
+    // Street furniture, invented, and the light on the street under each lamp, laid along the slope.
+    const extra = furniture(city, key, tile, edges, this.walksIn(key), (p, z, h) => pose(p[0], z, p[1], h)); yield
+    const glow = extra.lamps.map(({ p, m }): Item => { const h = new THREE.Euler().setFromRotationMatrix(m, 'YZX').y, q: Vec = [p[0] + Math.cos(h) * 1.9, p[1] + Math.sin(h) * 1.9]; return { p: q, m: pose(q[0], ground.height(q[0], q[1]) + 0.07, q[1], h, Math.atan(ground.grade(q[0], q[1], h, 6)), -Math.atan(ground.grade(q[0], q[1], h + Math.PI / 2, 6))).clone() } })
+    if (extra.wires.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(extra.wires, 3)); mid.push(new THREE.LineSegments(g, this.wire)) }
+    yield
     mid.push(...this.names(this.junctions.get(key) ?? [])); yield
     mid.push(...this.kerbs(edges))
-    this.parked.add(key, cars) // last, so they come with the rest of their tile
+    // Last, so that they come with the rest of their tile.
+    this.parked.add(key, cars); this.trees.forEach((set, k) => set.forEach((p, i) => this.pools.put(p, key, planted[k][i])))
+    for (const [k, items] of Object.entries({ posts, poles: signs, signs, lamps: extra.lamps, wood: extra.poles, bins: extra.bins, benches: extra.benches, hydrants: extra.hydrants, glow })) this.pools.put(this.kinds[k as 'posts'], key, items)
     return { near, mid }
   }
+  drop(key: string) { this.parked.drop(key); this.pools.drop(key) }
+  private square(key: string): Box { const { size } = this.city.info.tiles, [i, j] = key.split(',').map(Number); return [i * size, j * size, (i + 1) * size, (j + 1) * size] }
+  private walksIn(key: string) { const [w, s, e, n] = this.square(key); return this.walks.filter((l) => meet(l.box, [w - 3, s - 3, e + 3, n + 3])).map((l) => l.pts) }
   /** Street trees are the city's records. Park trees are SCATTERED: no source here maps them one by one. */
   private *woods(key: string): Generator<void, [number, number, number, number][]> {
-    const { size } = this.city.info.tiles, [i, j] = key.split(',').map(Number), here: Box = [i * size, j * size, (i + 1) * size, (j + 1) * size], out: [number, number, number, number][] = []
-    const areas = this.areas.filter((a) => meet(a.box, here)), walks = this.walks.filter((l) => meet(l.box, [here[0] - 3, here[1] - 3, here[2] + 3, here[3] + 3])), bare = areas.filter((a) => a.kind !== 'park' && a.kind !== 'wood')
+    const here = this.square(key), out: [number, number, number, number][] = []
+    const areas = this.areas.filter((a) => meet(a.box, here)), walks = this.walksIn(key), bare = areas.filter((a) => a.kind !== 'park' && a.kind !== 'wood')
     for (const [n, a] of areas.entries()) {
       if ((a.kind !== 'park' && a.kind !== 'wood') || Math.abs(area(a.ring)) < 900) continue
       const x0 = Math.max(here[0], a.box[0]), y0 = Math.max(here[1], a.box[1]), w = Math.min(here[2], a.box[2]) - x0, h = Math.min(here[3], a.box[3]) - y0, gap = a.kind === 'wood' ? 9 : 17, chance = rng(hash(`${key}:${n}`))
@@ -104,7 +114,7 @@ export class Still {
         if (k % 20 === 19) yield
         if (!inside(p, a.ring) || [...this.city.graph.around(p, 6)].some((e) => e.line.nearest(p).d < e.section.left + 3)) continue
         // An island is a wood inside a lake: only what is smaller than this area can keep trees off it.
-        if (walks.some((l) => l.pts.some((q, i) => i > 0 && near2(p, l.pts[i - 1], q) < 2)) || bare.some((o) => areas.indexOf(o) > n && inside(p, o.ring))) continue
+        if (walks.some((l) => l.some((q, i) => i > 0 && near2(p, l[i - 1], q) < 2)) || bare.some((o) => areas.indexOf(o) > n && inside(p, o.ring))) continue
         out.push([p[0], p[1], girth, shape])
       }
     }
@@ -131,7 +141,7 @@ export class Still {
     }
     if (!pos.length) return []
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
-    return [new THREE.Mesh(geo, this.sheet.material), new THREE.Mesh(merge(poles), this.paint)]
+    return [new THREE.Mesh(geo, this.sheet.material), new THREE.Mesh(merge(poles), this.thin)]
   }
   /** Raised kerb stones along every block; they stop at the corners, where the ramps are. */
   private kerbs(edges: Edge[]): THREE.Mesh[] {
@@ -159,16 +169,18 @@ function nameSheet(city: City, anisotropy: number) {
   const short = (n: string) => n.toUpperCase().replace(/ STREET$/, ' ST').replace(/ AVENUE/, ' AVE').replace(/ BOULEVARD$/, ' BLVD').replace(/ TERRACE$/, ' TER').replace(/ PLACE$/, ' PL').replace(/ ALLEY$/, ' AL')
   all.forEach((n, i) => x.fillText(short(n), (i % COLS) * 256 + 128, Math.floor(i / COLS) * 32 + 17, 246))
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = anisotropy
-  return { at: new Map(all.map((n, i) => [n, i])), material: new THREE.MeshLambertNodeMaterial({ map }) }
+  return { at: new Map(all.map((n, i) => [n, i])), material: new THREE.MeshLambertNodeMaterial({ map, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: 0.12 }) }
 }
 
+const hood = (y: number) => [box(0.17, 0.02, 0.25, -0.2, y + 0.135, 0, '#1b1d1f'), box(0.13, 0.16, 0.02, -0.18, y + 0.05, 0.125, '#1b1d1f'), box(0.13, 0.16, 0.02, -0.18, y + 0.05, -0.125, '#1b1d1f')]
 /** Traffic lights: a pole each side of the road at every signalled approach. Red is always at the top. */
 export class Signals {
   private tiles = new Map<string, { lamps: THREE.InstancedMesh; heads: { junction: Junction; group: number; first: number; shown: string }[] }>()
-  private pole = merge([rod([0, 0, 0], [0, 3.1, 0], 0.06, '#6f7376'), box(0.24, 0.98, 0.34, 0, 3.45, 0, '#24272a'), box(0.02, 1.1, 0.46, 0.02, 3.45, 0, '#1b1d1f')])
+  private pole = merge([rod([0, 0, 0], [0, 0.35, 0], 0.13, '#5f666a', 8, 0.09), rod([0, 0, 0], [0, 3.1, 0], 0.06, '#6f7376', 8), box(0.24, 0.98, 0.34, 0, 3.45, 0, '#24272a'), box(0.02, 1.14, 0.5, 0.02, 3.45, 0, '#1b1d1f'), ...[3.75, 3.45, 3.15].flatMap(hood)])
   private bulb = new THREE.SphereGeometry(0.115, 10, 6)
-  private paint = lambert()
-  private glow = new THREE.MeshBasicNodeMaterial()
+  private paint = modelMaterial({ least: 0.3 })
+  /** Lamps shine through fog: a rider must be able to see a light as far off as on a clear day. */
+  private glow = new THREE.MeshBasicNodeMaterial({ fog: false })
   private city: City
   private at = new Map<string, Junction[]>()
   constructor(city: City) {
@@ -177,13 +189,13 @@ export class Signals {
   }
   /** The lights of one tile. */
   build(key: string): THREE.Mesh[] {
-    const poles: Item[] = [], bulbs: THREE.Matrix4[] = [], g = this.city.graph, heads: { junction: Junction; group: number; first: number; shown: string }[] = []
+    const poles: THREE.Matrix4[] = [], bulbs: THREE.Matrix4[] = [], g = this.city.graph, heads: { junction: Junction; group: number; first: number; shown: string }[] = []
     for (const j of this.at.get(key) ?? []) for (const a of j.approaches) {
       const e = g.edges[a.edge]
       if (!g.carMay(e, a.dir) && !g.bikeMay(e, a.dir)) continue
       for (const side of e.src.kind === 'path' ? [1] : [1, -1]) {
         const q = e.line.place(a.dir === 1 ? e.line.length - e.trimB + 0.2 : e.trimA - 0.2, a.dir * -side * (e.section.left + 0.7)), z = this.city.ground.height(...q.p)
-        poles.push({ p: q.p, m: pose(q.p[0], z, q.p[1], a.heading).clone() })
+        poles.push(pose(q.p[0], z, q.p[1], a.heading).clone())
         heads.push({ junction: j, group: a.group, first: bulbs.length, shown: '' })
         for (let k = 0; k < 3; k++) { const back = 0.17; bulbs.push(pose(q.p[0] - Math.cos(a.heading) * back, z + 3.75 - k * 0.3, q.p[1] - Math.sin(a.heading) * back, a.heading).clone()) }
       }
@@ -192,7 +204,8 @@ export class Signals {
     const lamps = new THREE.InstancedMesh(this.bulb, this.glow, bulbs.length)
     bulbs.forEach((m, i) => { lamps.setMatrixAt(i, m); lamps.setColorAt(i, new THREE.Color('#222')) }); lamps.computeBoundingSphere()
     this.tiles.set(key, { lamps, heads })
-    return [...scatter(this.pole, this.paint, poles, 256, false), lamps]
+    const stand = new THREE.InstancedMesh(this.pole, this.paint, poles.length); poles.forEach((m, i) => stand.setMatrixAt(i, m)); stand.computeBoundingSphere(); stand.matrixAutoUpdate = false
+    return [stand, lamps]
   }
   drop(key: string) { this.tiles.delete(key) }
   update(t: number) {
