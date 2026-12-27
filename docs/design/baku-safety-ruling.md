@@ -160,3 +160,61 @@ Only the panel is not enough, but a mark on all 200 would hide the network. The 
 **Correction to Amendment 1.** By that guide, the 103 m on Azadlıq more likely has a lane going with the cars. The first ride stays rejected: the lane changes from the right side to the left across three lanes, and the left off 28 May Street is banned from the saddle.
 
 **Not checked:** photos, kerbs and fences between street and bikeway, the built pack.
+
+# Amendment 3: bikeways of unknown kind, the suggested ride, joins
+
+2026-12-27, by the `cycling-safety-expert` agent. Checked on the built pack of that day. The scripts are throwaway work and are not in the repository.
+
+## A. Bikeways whose kind is contradictory or unexplained (6.0 km)
+
+**Busy is right as the hard end for 5.5 km, and wrong for 0.5 km.** Beside all of the 5.5 km but 17 m runs a street that carries cars and has a limit of 60 km/h, or none on the map and 60 as the high end of its range. A painted lane there is Busy by the 35 mph row of the [LTS tables](https://peterfurth.sites.northeastern.edu/level-of-traffic-stress/). None reaches Hard.
+
+**1. Əziz Əliyev Street, 475 m (ways 1447551306, 1447551307, 1447551308): Calm.** The map says `highway=pedestrian` and `motor_vehicle=no` for the street beside it. The bikeway is paint, but there are no cars to part it from. Two photos of 2025-03-14 ([lower end](https://commons.wikimedia.org/wiki/File:%C6%8Fziz_%C6%8Fliyev_k%C3%BC%C3%A7%C9%99si.jpg), [by the wall](https://commons.wikimedia.org/wiki/File:%C6%8Fziz_%C6%8Fliyev_k%C3%BC%C3%A7%C9%99sinin_%C4%B0%C3%A7%C9%99ri%C5%9F%C9%99h%C9%99r_qala_divarlar%C4%B1na_d%C3%B6nd%C3%BCy%C3%BC_hiss%C9%99.jpg)) show a two-way painted bikeway and no moving cars that I can see; in the second, people walk in it. Two moments, not a count.
+- **Change `pipeline/baku.ts`:** a street closed to cars (`highway=pedestrian`, or `motor_vehicle=no`) never goes into `painted`. Test: these three ways score 1.
+
+**2. "At least Busy" is the wrong way round.** On these cycleways Busy is the most it can be: a kerb or posts would make it Calm.
+- **Change `src/route/stress.ts`,** for a `path` with `disputed`: `atLeast: false`, in both cases.
+- *The map contradicts itself* (Bülbül): stays Busy. One record says paint, and the worst governs. Reason: "The map calls this both a painted lane and a cycleway of its own. Scored as paint, the harder of the two."
+- *Nothing is said* (2.8 km): rule 1 applies, a range. `level: 3, low: 1`: "Not known: Calm to Busy". Dots on the map, and its metres on the open line of the summary. `chances` must give it Busy alone, so that a route never seeks it on a guess (opinion).
+
+## B. The suggested ride
+
+**Replace it.** 566 m of its 1,805 m, all at the start, are Bülbül: Busy, on the left of three lanes of cars, kind unknown. That is a poor first promise of "lower stress". Severity: misleading.
+
+New stops: `[49.85062, 40.37161]`, `[49.84331, 40.36931]`, `[49.83491, 40.36915]`. The seafront from near Azadlıq Avenue to the Old City wall, 1,677 m, 22 m of climb. All three modes give the same way.
+
+| | Calm | Busy |
+|---|--:|--:|
+| Old ride, after change A1 | 1,239 m | 566 m |
+| New ride, today's code | 1,199 m | 478 m |
+| **New ride, after change A1** | **1,677 m** | **0 m** |
+
+Station to the Old City still plans (2.7 km, 1.2 km of it Busy after change A1). Do not suggest it.
+
+**Words**
+- Start: "Bike path along the sea. People may be walking on it: give them room."
+- Before Neftçilər: "Cross Neftçilər Avenue at the lights. Six lanes, one for buses. Wait for green, and watch for turning cars." Today the route says only "Right to stay on the path". Signals are mapped 17 and 19 m from the crossing; that they show bikes a light of their own is not known.
+- Əziz Əliyev: "A painted bikeway on a street closed to cars, says the map. People walk in it. It climbs, about 8% at the steepest."
+- Bülbül, when a player plans it: "Bikeway on the left of three lanes of cars. The map does not settle whether paint or more parts you from them. Bikes come both ways: drivers turning may not look your way."
+
+## C. Azadlıq: the doubt covers the whole lane
+
+Amendment 2 said "a touching piece". That was wrong for Azadlıq, the case it named: 106 m lie between. Looking up to 150 m along the same street is accepted (my choice too, not measured).
+
+But the lane goes on past the 104 m piece for 145 m and 87 m with the same tag, and the code scores those two Busy+. One lane does not turn round in mid-block.
+- **Change `turned` in `src/route/stress.ts`:** first gather the touching pieces of the same street with the same unstated left lane, then look 150 m from the ends of that run. If one piece is in doubt, all are. In today's pack this changes only these two pieces: 336 m become a range instead of 104 m.
+
+## D. Joins at a cycleway point on a side street
+
+**Keep the code. The text of Amendment 2 holds; my trial was too narrow.** The rider pushes a few metres, and people on foot may go against a one-way street. Of 58 joins in the pack, 39 are at such points; 36 of those have a mapped crossing, and at the other three the bikeway is on the rider's right. No join crosses another street on the way.
+
+82 trips on the built pack, of which 7 have no way with or without the rule:
+
+| Lower stress | Longest detour | Short pushes | Long stretches beside a bikeway |
+|---|--:|--:|--:|
+| Without these joins | x1.08 | 35 | 18 |
+| **As built** | x1.08 | 20 | 8 |
+
+Direct and shortest: x1.20 at most as built. "Three or fewer" long stretches in Amendment 2 came from the rough pack and no longer holds.
+
+**Not checked:** signs or rules for bikes on the seafront, the crossing of Neftçilər by photo, whether Əziz Əliyev is open to deliveries, any bikeway of the other 5.5 km by photo.
