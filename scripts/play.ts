@@ -50,6 +50,7 @@ async function keys() {
       const near = l.nearest(b.p), aim = l.place(Math.min(l.length, near.s + 4 + b.v * 0.8)).p, bend = Math.max(...[6, 12, 18].map((d) => Math.abs(wrap(l.place(Math.min(l.length, near.s + d)).heading - b.heading))))
       let gap = 99
       for (const v of g.traffic.vehicles) { const x = v.p[0] - b.p[0], y = v.p[1] - b.p[1], fore = x * Math.cos(b.heading) + y * Math.sin(b.heading); if (fore > 0 && fore < 16 && Math.abs(-x * Math.sin(b.heading) + y * Math.cos(b.heading)) < v.width / 2 + 1) gap = Math.min(gap, fore - v.len / 2) }
+      const foot = g.traffic.people.ahead(b, 26); if (foot !== null) gap = Math.min(gap, foot - 2) // people crossing go first
       return { v: b.v, off: wrap(Math.atan2(aim[1] - b.p[1], aim[0] - b.p[0]) - b.heading), bend, gap, signal: g.hud.signal, stop: g.hud.stopSign }
     })
     if (!s) { for (const k of [...down]) await press(k, false); return }
@@ -144,7 +145,7 @@ try {
   for (let t = 0; t <= length; t += every) {
     if (t) await page.waitForTimeout(every * 1000)
     await page.screenshot({ path: `${out}/${String(t).padStart(3, '0')}.png` })
-    const now = await page.evaluate(() => { const g = (window as any).game; return { state: g.state, street: g.hud.street, stress: g.hud.stress?.level, speed: +g.bike.v.toFixed(1), grade: Math.round(g.bike.grade * 100), signal: g.hud.signal?.light, metres: Math.round(g.ride?.metres ?? 0), left: Math.round(g.hud.left?.metres ?? 0), vehicles: g.traffic.vehicles.length, notes: g.notes.map((n: any) => n.text) } })
+    const now = await page.evaluate(() => { const g = (window as any).game; return { state: g.state, street: g.hud.street, stress: g.hud.stress?.level, speed: +g.bike.v.toFixed(1), grade: Math.round(g.bike.grade * 100), signal: g.hud.signal?.light, metres: Math.round(g.ride?.metres ?? 0), left: Math.round(g.hud.left?.metres ?? 0), vehicles: g.traffic.vehicles.length, people: g.traffic.people.list.length, notes: g.notes.map((n: any) => n.text) } })
     log.push({ t, ...now }); console.log(JSON.stringify({ t, ...now }))
     if (now.state === 'arrived') break
   }

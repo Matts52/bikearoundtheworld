@@ -3,7 +3,7 @@ import { type Air, AIRS, QUALITIES, type Quality, SKIES } from '../render/preset
 import { EFFORT } from '../sim/bike.ts'
 import { type Kind, KINDS } from '../world/places.ts'
 
-export type Action = 'pedal' | 'brake' | 'left' | 'right' | 'push' | 'look' | 'camera' | 'map' | 'like' | 'dislike' | 'info' | 'rewind' | 'pause' | 'mute'
+export type Action = 'pedal' | 'brake' | 'left' | 'right' | 'push' | 'look' | 'camera' | 'map' | 'like' | 'dislike' | 'info' | 'rewind' | 'pause' | 'mute' | 'cars' | 'bikes' | 'people'
 export const ACTIONS: Record<Action, { name: string; keys: string[]; pad: string }> = {
   pedal: { name: 'Pedal', keys: ['KeyW', 'ArrowUp'], pad: 'Right trigger' }, brake: { name: 'Brake, or walk back', keys: ['KeyS', 'ArrowDown'], pad: 'Left trigger' },
   left: { name: 'Steer left', keys: ['KeyA', 'ArrowLeft'], pad: 'Left stick' }, right: { name: 'Steer right', keys: ['KeyD', 'ArrowRight'], pad: 'Left stick' },
@@ -12,14 +12,20 @@ export const ACTIONS: Record<Action, { name: string; keys: string[]; pad: string
   like: { name: 'Pin: I like this', keys: ['Digit1'], pad: 'D-pad up' }, dislike: { name: 'Pin: I do not', keys: ['Digit2'], pad: 'D-pad down' },
   info: { name: 'About this street', keys: ['KeyI'], pad: 'Y' }, rewind: { name: 'Go back 5 seconds', keys: ['KeyR'], pad: 'B' },
   pause: { name: 'Pause', keys: ['Escape', 'KeyP'], pad: 'Start' }, mute: { name: 'Sound on or off', keys: ['KeyN'], pad: '' },
+  cars: { name: 'Less motor traffic, then off', keys: ['KeyT'], pad: 'D-pad left' }, bikes: { name: 'Fewer cyclists, then off', keys: ['KeyY'], pad: 'D-pad right' }, people: { name: 'Fewer people on foot, then off', keys: ['KeyU'], pad: 'Right shoulder' },
 }
+export type Amount = 'off' | 'light' | 'normal' | 'heavy'
+export const AMOUNTS: Amount[] = ['off', 'light', 'normal', 'heavy']
+/** What can be turned up and down during a ride. */
+export const LIFE = { cars: 'Motor traffic', bikes: 'Other cyclists', people: 'People on foot' }
+export type Life = keyof typeof LIFE
 export interface Settings {
-  units: 'mph' | 'km/h'; bike: 'electric' | 'ordinary'; effort: keyof typeof EFFORT; traffic: 'none' | 'light' | 'normal' | 'heavy'; camera: 'behind' | 'near' | 'eyes'
+  units: 'mph' | 'km/h'; bike: 'electric' | 'ordinary'; effort: keyof typeof EFFORT; cars: Amount; bikes: Amount; people: Amount; camera: 'behind' | 'near' | 'eyes'
   fov: number; calm: boolean; assist: boolean; /** auto: the game picks for this machine. */ quality: Quality | 'auto'; light: Air; volume: number; bigText: boolean; /** Names of landmarks over the roofs while riding. */ labels: boolean; /** Kinds of place shown on the map. */ kinds: Kind[]; keys: Partial<Record<Action, string[]>>
 }
 /** The light to ride in, with its name for the menu. */
 export const LIGHTS = AIRS.map((a): [Air, string] => [a, SKIES[a].name])
-export const DEFAULTS: Settings = { units: 'mph', bike: 'electric', effort: 'steady', traffic: 'normal', camera: 'behind', fov: 62, calm: false, assist: true, quality: 'auto', light: 'day', volume: 0.6, bigText: false, labels: true, kinds: ['sight', 'park', 'food', 'bike', 'water'], keys: {} }
+export const DEFAULTS: Settings = { units: 'mph', bike: 'electric', effort: 'steady', cars: 'normal', bikes: 'normal', people: 'normal', camera: 'behind', fov: 62, calm: false, assist: true, quality: 'auto', light: 'day', volume: 0.6, bigText: false, labels: true, kinds: ['sight', 'park', 'food', 'bike', 'water'], keys: {} }
 export interface SavedRoute { id: string; name: string; mode: 'calm' | 'shortest'; stops: [number, number][]; made: string; /** The place it goes to, by record. */ to?: string }
 export interface Pin { at: [number, number]; kind: 'liked' | 'disliked'; street: string; made: string }
 export interface Ride { id: string; name: string; made: string; metres: number; climb: number; seconds: number; byLevel: [number, number, number, number]; /** Metres where some fact behind the level is missing. */ unknown?: number; path: [number, number][]; notes: string[]; done: boolean; /** The route it followed. Missing when wandering, and in rides saved before 2026-12-27. */ route?: Pick<SavedRoute, 'mode' | 'stops' | 'to'> }
@@ -27,10 +33,11 @@ export interface Saved { version: 1; settings: Settings; routes: SavedRoute[]; p
 
 const KEY = 'bike-game'
 /** Settings from a save, with anything the game would choke on put back to normal. */
-function checked(was: Partial<Settings> | undefined): Settings {
-  const { shadows, sharpness, ...rest } = (was ?? {}) as Partial<Settings> & { shadows?: boolean; sharpness?: number }
-  const s = { ...DEFAULTS, ...rest, kinds: Array.isArray(rest.kinds) ? rest.kinds.filter((k) => typeof k === 'string' && k in KINDS) : [...DEFAULTS.kinds], keys: {} as Settings['keys'] }, one = <K extends keyof Settings>(k: K, ok: Settings[K][]) => { if (!ok.includes(s[k])) s[k] = DEFAULTS[k] }, within = (k: 'fov' | 'volume', lo: number, hi: number) => { s[k] = Number.isFinite(s[k]) ? Math.min(hi, Math.max(lo, s[k])) : DEFAULTS[k] }
-  one('units', ['mph', 'km/h']); one('bike', ['electric', 'ordinary']); one('effort', Object.keys(EFFORT) as Settings['effort'][]); one('traffic', ['none', 'light', 'normal', 'heavy']); one('camera', ['behind', 'near', 'eyes'])
+function checked(was: (Partial<Settings> & { traffic?: string; shadows?: boolean; sharpness?: number }) | undefined): Settings {
+  // Saves from before people came had one choice for motor traffic and cyclists together. None of it meant an empty street.
+  const { traffic: old, shadows, sharpness, ...rest } = was ?? {}, before = (old === 'none' ? 'off' : old) as Amount
+  const s = { ...DEFAULTS, ...(AMOUNTS.includes(before) ? { cars: before, bikes: before, ...(before === 'off' ? { people: before } : {}) } : {}), ...rest, kinds: Array.isArray(rest.kinds) ? rest.kinds.filter((k) => typeof k === 'string' && k in KINDS) : [...DEFAULTS.kinds], keys: {} as Settings['keys'] }, one = <K extends keyof Settings>(k: K, ok: Settings[K][]) => { if (!ok.includes(s[k])) s[k] = DEFAULTS[k] }, within = (k: 'fov' | 'volume', lo: number, hi: number) => { s[k] = Number.isFinite(s[k]) ? Math.min(hi, Math.max(lo, s[k])) : DEFAULTS[k] }
+  one('units', ['mph', 'km/h']); one('bike', ['electric', 'ordinary']); one('effort', Object.keys(EFFORT) as Settings['effort'][]); for (const k of Object.keys(LIFE) as Life[]) one(k, AMOUNTS); one('camera', ['behind', 'near', 'eyes'])
   // Saves from before the picture had one choice: keep what someone turned down for speed.
   if (rest.quality === undefined && (shadows === false || (sharpness ?? 1) < 1)) s.quality = shadows === false || sharpness! <= 0.5 ? 'low' : 'medium'
   one('quality', ['auto', ...QUALITIES]); one('light', AIRS)

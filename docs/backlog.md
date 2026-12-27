@@ -3,7 +3,7 @@
 Ordered. The `game-director` agent moves items into a cycle.
 
 1. Matt keeps playing and says what is wrong. First answer: "make the bike faster", done
-2. People on foot, and yielding to them at crosswalks (LIFE-2)
+2. People on foot, and yielding to them at crosswalks: done in [cycle 2](cycles/cycle-2-traffic-and-people.md). Left: an independent look, people at stops and in groups, and whether parked cars get a switch
 3. Kerb lines and street widths from the city's own kerb data, instead of inferred ones
 4. Opening car doors as something to ride clear of
 5. Slow Streets: show them, and decide how they count for stress
@@ -18,13 +18,13 @@ Ordered. The `game-director` agent moves items into a cycle.
 14. GPX files that wander: up to 2 in 100 round trips take a longer way, and not all of them say so
 15. Playtest leftovers: larger small print, a livelier first two minutes, dead ends that say so
 16. A few reversals on divided streets are still told as a plain left, without the warning
-17. Traffic leftovers: a blocking car that vanishes after 45 seconds instead of driving round; tests for standoffs and for passing the electric bike; vehicles overlapping (Castro worst), cars stopping across bike lanes when they turn, queues that lock at Market and Church
+17. Traffic leftovers: a blocking car that fades after 45 seconds instead of driving round; a car and the rider ending a standoff at the same moment and touching; tests for standoffs and for passing the electric bike; vehicles overlapping (Castro worst), cars stopping across bike lanes when they turn, queues over a minute at Market and Church, Duboce and Church, and Castro. `npm run traffic:report` counts these
 18. Fidelity leftovers: Saturn at Temple, an all-way stop by its signs but not in the stop records; Church's transit lane from 16th to Market; the Market path held twice; two halves of Market overlapping near -122.4335, 37.7638
 19. A message when a download stalls. Menu leftovers: the planner's sheet at 600 by 800, arrival's many buttons, plainer words for "at least"
 20. Electron app and smart trainers (HW-1)
 21. A second city (CITY-3)
 22. Places leftovers: 42 at the map edge with no street a rider can reach and leave, some of them on Castro at 18th; about 100 shops with no street wall near enough for a sign; shops the map still lists after they closed; an independent look at the landmarks
-23. Graphics leftovers: the player's view of the new pictures; frame times on a base laptop; an independent look at fog and dusk; people on the sidewalks (item 2)
+23. Graphics leftovers: the player's view of the new pictures; frame times on a base laptop; an independent look at fog and dusk
 24. Movers leftovers: Matt's verdict on the new rider and cars in motion; choosing your own rider; dark vans that are hard to make out; a plain face; posing cyclists without making objects every frame; frame times at heavy traffic and in a visible window
 
 ## Answered by the user, 2026-12-26

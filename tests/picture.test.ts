@@ -18,6 +18,11 @@ test('a save from before the single quality choice keeps what was turned down', 
   assert.equal(saved({ quality: 'high', shadows: false }).quality, 'high')
   assert.ok(!('shadows' in saved({ shadows: false })))
 })
+test('a save from before both the picture and the traffic choices keeps both', () => {
+  const s = saved({ traffic: 'none', shadows: false, sharpness: 0.75 })
+  assert.deepEqual([s.cars, s.bikes, s.people, s.quality, s.light], ['off', 'off', 'off', 'low', 'day'])
+  assert.ok(!('traffic' in s) && !('shadows' in s) && !('sharpness' in s))
+})
 test('nonsense in a save falls back to normal', () => {
   const s = saved({ quality: 'ultra', light: 'midnight' })
   assert.equal(s.quality, DEFAULTS.quality); assert.equal(s.light, DEFAULTS.light)

@@ -17,7 +17,7 @@ npm run dev          # then open http://localhost:5173
 
 Start with **Ride the Wiggle**, or **Plan a route** and type the name of a place. You ride an electric bike; Settings has an ordinary one, and also the light (day, late afternoon, fog, dusk) and how much picture your machine should draw. W pedals, S brakes, A and D steer, M opens the map, I explains the street you are on, Esc pauses. A gamepad works too, though nobody has tried one yet.
 
-Streets, hills, bikeways, signals and stop signs come from public records. Traffic, light timings, parked cars, street furniture, the picture on the mural and nearly all house fronts are invented. Shop names come from OpenStreetMap, and shops close and move. Stress scores are estimates: what you see outside wins.
+Streets, hills, bikeways, signals and stop signs come from public records. Traffic, people on foot, light timings, parked cars, street furniture, the picture on the mural and nearly all house fronts are invented. Shop names come from OpenStreetMap, and shops close and move. Stress scores are estimates: what you see outside wins.
 
 ## Read more
 

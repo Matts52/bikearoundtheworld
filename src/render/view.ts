@@ -18,6 +18,7 @@ import { type Air, LEVELS, type Quality, SKIES } from './presets.ts'
 import { Rider } from './rider.ts'
 import { Movers, type ParkedCars } from './movers.ts'
 import { Signals, stillThings } from './things.ts'
+import { Walkers } from './walkers.ts'
 
 export interface Look { camera: 'behind' | 'near' | 'eyes'; back: boolean; fov: number; calm: boolean; motor: boolean; quality: Quality; air: Air }
 export interface Marker { p: Vec; kind: 'liked' | 'disliked' | 'end' }
@@ -31,6 +32,7 @@ export class View {
   private land!: Land
   private rider = new Rider()
   private movers!: Movers
+  private walkers!: Walkers
   private signals!: Signals
   private pools!: Pools
   private parked!: ParkedCars
@@ -69,7 +71,7 @@ export class View {
     await tell(0.45, 'Laying out the streets'); this.land = new Land(this.city, a); this.scene.add(this.land.group)
     await tell(0.55, 'Raising 8,000 buildings'); const { signs, walls } = shopSigns(this.city), marks = landmarks(this.city); this.scene.add(buildings(this.city, a, walls, marks.skip), marks.group, shopBoards(signs, a))
     await tell(0.75, 'Planting trees'); const still = stillThings(this.city, solid, a); this.scene.add(still.group); this.pools = still.pools; this.parked = still.parked
-    await tell(0.88, 'Timing the lights'); this.signals = new Signals(this.city); this.movers = new Movers(this.city); this.scene.add(this.signals.group, this.movers.group)
+    await tell(0.88, 'Timing the lights'); this.signals = new Signals(this.city); this.movers = new Movers(this.city); this.walkers = new Walkers(this.city); this.scene.add(this.signals.group, this.movers.group, this.walkers.group)
   }
   get backend() { return (this.renderer.backend as unknown as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL 2' }
   /** Whether the browser draws without a graphics chip. */
@@ -140,7 +142,7 @@ export class View {
     // Bodies and wheels go by the world's own time, so nothing stirs while the game is paused.
     const world = traffic.time + alpha / 30, passed = clamp(world - this.world, 0, 0.1); this.world = world
     this.rider.update(b, g, passed, calm, eyes, look.motor)
-    this.movers.update(traffic, alpha, b.p, passed, level, calm); this.signals.update(traffic.time); this.pools.update(b.p, level, this.fresh); this.parked.update(b.p, level)
+    this.movers.update(traffic, alpha, b.p, passed, level, calm); this.walkers.update(traffic.people.list, alpha); this.signals.update(traffic.time); this.pools.update(b.p, level, this.fresh); this.parked.update(b.p, level)
     air.sway.value = level.sway && !calm ? 1 : 0; air.drift.value = calm ? 0 : 1
     // Chase camera: heading follows gently, height is smoothed so kerbs and bumps do not shake it.
     const ground = g.height(b.p[0], b.p[1]), rate = this.fresh ? 1 : 1 - Math.exp(-dt * (calm ? 2.6 : 3.6)), lift = this.fresh ? 1 : 1 - Math.exp(-dt * 7)
