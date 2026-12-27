@@ -27,7 +27,8 @@ Ordered. The `game-director` agent moves items into a cycle.
 23. Graphics leftovers: the player's view of the new pictures; frame times on a base laptop; an independent look at fog and dusk
 24. Movers leftovers: Matt's verdict on the new rider and cars in motion; choosing your own rider; dark vans that are hard to make out; a plain face; posing cyclists without making objects every frame; frame times at heavy traffic and in a visible window
 25. Parks leftovers: Matt's verdict; a second blind look at Corona Heights; houses that face Duboce Park, now blank walls; undergrowth and earth steps in Buena Vista; the dome and artwork on Patricia's Green; a larger McKinley on round steps; hill edges taken for bushes; one hoop where the map says one; hard bends in the Panhandle path; a second or two of extra loading
-26. Trees leftovers: Matt's verdict on how they look; a jacaranda with its June flowers (80 trees); naming the tree when the player asks about a street; near-to-far changes judged in motion; heights checked against dated photos
+26. Speed leftovers: two seconds of unbroken work under "Planting trees" while loading, and about 580 MB of script memory just after it; an automatic 30-minute memory run; the delay from key to screen; load time on a quiet machine. `npm run perf:load` shows the first two
+27. Trees leftovers: Matt's verdict on how they look; a jacaranda with its June flowers (80 trees); naming the tree when the player asks about a street; near-to-far changes judged in motion; heights checked against dated photos
 
 ## Answered by the user, 2026-12-26
 
