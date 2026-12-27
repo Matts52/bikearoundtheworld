@@ -13,6 +13,7 @@ import { projection, type Vec } from '../src/geo/coords.ts'
 import { angleDiff, area, Grid, inside, Line, simplify } from '../src/geo/polyline.ts'
 import { PACK_VERSION, type PackCity, type PackEdge, type PackInfo, type PackStreets } from '../src/world/pack.ts'
 import { LaneGraph } from '../src/world/graph.ts'
+import { treeKind } from '../src/world/street-trees.ts'
 import { Ground } from '../src/world/ground.ts'
 import { standing } from '../src/world/standing.ts'
 
@@ -280,7 +281,7 @@ const tracks = osm.filter((o) => o.type === 'way' && o.geometry && o.tags?.railw
 const streets: PackStreets = { nodes, edges, tracks, areas, walks, things: [], barriers: [], places: [] }
 
 // ---------- The city's records, fitted to the streets
-const data: PackCity = { bike: {}, speed: {}, signals: [], stops: [], crosswalks: [], buildings: [], trees: [], parkTrees: [], bans: [], dates: records.dates }
+const data: PackCity = { bike: {}, speed: {}, signals: [], stops: [], crosswalks: [], buildings: [], trees: [], species: [], parkTrees: [], bans: [], dates: records.dates }
 records.fit(streets, data)
 {
   const g = new LaneGraph(streets, data)
@@ -332,7 +333,7 @@ data.buildings = buildings.filter((b) => {
   if (on > 8 || (A < 60 && on > 3)) { gone++; return false }
   return true
 }).map((b) => (b.holes.length ? b : { ring: b.ring, h: b.h }))
-data.trees = records.trees(graph, data.buildings)
+Object.assign(data, records.trees(graph, data.buildings))
 
 // ---------- Parks: trees where the city's records have a survey of their own for them, everything else from OpenStreetMap
 const stand = standing(graph, streets, data.buildings, sidewalks), parks = readParks(parkRecords, pt, (p) => inArea(p, 100), areas, stand)
@@ -368,7 +369,7 @@ report['bus lanes on the map with no side given, not placed'] = busSideless
 report['junctions'] = { signal: graph.junctions.filter((j) => j.signal).length, 'with a stop sign': graph.junctions.filter((j) => j.approaches.some((a) => a.control === 'stop')).length, all: graph.junctions.length }
 report['signal timings'] = 'assumed'
 report['buildings'] = { kept: data.buildings.length, 'removed, on a street today': gone }
-report['trees'] = { street: data.trees.length, ...(records.tally.trees as Record<string, number>) }
+report['trees'] = { street: data.trees.length, ...records.tally.trees, kinds: count(data.trees, (t) => { const k = treeKind(data.species[t[3]]); return k === 'unnamed' ? 'plain' : k }) } as PackInfo['report'][string]
 if (records.parkTrees) Object.assign(report, { 'park trees': { ...count(data.parkTrees, (t) => t[4]), ...planted!.left }, 'park tree kinds': 'assumed from the mix written for each park in pipeline/planting.ts', 'park trees where we have read nothing about the park': planted!.unread })
 report['heights of fences and walls'] = 'assumed where the map gives none'
 report['walks'] = count(walks, (w) => w.kind)

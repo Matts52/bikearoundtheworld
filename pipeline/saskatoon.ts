@@ -245,10 +245,10 @@ export async function saskatoon({ raw, taken, pt, toLonLat, inArea, osm }: Frame
       if (on) continue
       let wide = 0
       for (let a = 0; a < 8; a++) if (h[(t.j + Math.round(3 * Math.sin((a * Math.PI) / 4))) * nx + t.i + Math.round(3 * Math.cos((a * Math.PI) / 4))] > t.h * 0.5) wide++
-      out.push([p[0], p[1], Math.max(1, Math.round((t.h - 4) * 1.6)), wide >= 4 || t.h < 7 ? 0 : 1])
+      out.push([p[0], p[1], Math.round(t.h * 10) / 10, wide >= 4 || t.h < 7 ? 0 : 1])
     }
     crowns['found in the 2021 height survey'] = out.length
-    return out.sort((a, b) => a[0] - b[0] || a[1] - b[1])
+    return { trees: out.sort((a, b) => a[0] - b[0] || a[1] - b[1]), species: ['(unnamed, round)', '(unnamed, narrow)'], treeHeights: true }
   }
 
   return {

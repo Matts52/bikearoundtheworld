@@ -10,7 +10,7 @@ import type { ParkRecord } from './parks.ts'
 export type Height = (x: number, y: number) => number
 export interface Osm { type: string; id: number; tags?: Record<string, string>; nodes?: number[]; geometry?: { lat: number; lon: number }[]; lat?: number; lon?: number; members?: { role: string; geometry?: { lat: number; lon: number }[] }[] }
 export interface Feature { properties: Record<string, string | null>; geometry: { type: string; coordinates: any } }
-export type Report = Record<string, number | string | Record<string, number>>
+export type Report = PackInfo['report']
 /** The pinned files of one city, and its local metres. */
 export interface Frame {
   raw: (name: string) => Buffer
@@ -36,7 +36,7 @@ export interface Records {
   road?: (graph: LaneGraph) => (edge: Edge, s: number) => number
   /** Heights of bridge decks, once the streets' own heights are settled. */
   decks?: (graph: LaneGraph, land: Height) => PackCity['decks']
-  trees: (graph: LaneGraph, kept: PackCity['buildings']) => PackCity['trees']
+  trees: (graph: LaneGraph, kept: PackCity['buildings']) => Pick<PackCity, 'trees' | 'species' | 'treeHeights'>
   /** Trees in parks from a survey of their own. Left out where `trees` holds them already. */
   parkTrees?: (areas: Area[], data: PackCity, stand: Standing, mapped: ParkRecord[], ground: Ground) => { trees: ParkTree[]; observed: string; left: Record<string, number>; /** How many stand in parks we have read nothing about. */ unread: number }
   /** For the report: about the bikeways, about their joins, about the trees. */

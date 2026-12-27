@@ -2,19 +2,20 @@
 import * as THREE from 'three/webgpu'
 import { smoothstep, uv } from 'three/tsl'
 import type { Vec } from '../geo/coords.ts'
-import { rng } from '../geo/random.ts'
 import { light } from '../sim/signals.ts'
 import type { City } from '../world/city.ts'
 import type { Dir } from '../world/graph.ts'
 import type { Solid } from '../world/solid.ts'
+import { streetTrees } from '../world/street-trees.ts'
 import { air, modelMaterial } from './air.ts'
 import { furniture } from './furniture.ts'
 import { ParkedCars } from './movers.ts'
 import { pose } from './place.ts'
 import { type AddPool, type Item, Pool, Pools } from './pool.ts'
 import { parkThings } from './parks.ts'
+import { streetPools } from './street-trees.ts'
 import { parkTrees } from './trees.ts'
-import { bin, box, hydrant, lampPost, merge, rod, treeShapes, utilityPole } from './shapes.ts'
+import { bin, box, hydrant, lampPost, merge, rod, utilityPole } from './shapes.ts'
 
 const kerbSide = (n: number, w: number) => (n >= 0 ? n + w : n - w)
 
@@ -22,12 +23,7 @@ export function stillThings(city: City, solid: Solid, anisotropy: number): { gro
   const group = new THREE.Group(), pools = new Pools(), ground = city.ground, graph = city.graph, paint = modelMaterial(), parked = new ParkedCars(solid.parked, ground), thin = modelMaterial({ least: 0.12 }), leafy = modelMaterial({ leaves: true }), farLeafy = modelMaterial({ leaves: true, far: true })
   const pool: AddPool = (items, fine, o) => { if (items.length) pools.add(new Pool(group, items, fine, o)) }
   // Street trees are the city's records. Those in parks come from the laser survey: see trees.ts.
-  const kinds = treeShapes(), planted = kinds.map((k) => k.map((): Item[] => []))
-  for (const t of city.data.trees) {
-    const r = rng(Math.round(t[0] * 100 + t[1])), size = 0.5 + Math.min(1, (t[2] || 5) / 24) * 0.75 + r() * 0.2, set = planted[t[3]] ?? planted[0], turn = r() * 6.28, c = new THREE.Color().setHSL(0.09 + r() * 0.12, 0.25, 0.84 + r() * 0.1)
-    set[Math.floor(r() * set.length)].push({ p: [t[0], t[1]], m: pose(t[0], ground.height(t[0], t[1]), t[1], turn, 0, 0, size).clone(), c })
-  }
-  kinds.forEach((set, k) => set.forEach((s, i) => pool(planted[k][i], [{ geometry: s.fine, material: leafy, tinted: true }], { reach: 640, farShadow: false, far: [{ geometry: s.far, material: farLeafy, tinted: true }] })))
+  streetPools(streetTrees(city), ground, pool, { leafy, farLeafy, wood: thin, farWood: paint })
   // Posts beside separated bikeways, stop signs, street names, kerbs.
   const at = (e: { id: number }, p: Vec) => ground.on(e.id, p) // on a bridge, its height
   const post = merge([rod([0, 0, 0], [0, 0.95, 0], 0.045, '#f3f1ea'), rod([0, 0.62, 0], [0, 0.72, 0], 0.048, '#c9ccd0')]), posts: Item[] = [], poles: typeof posts = [], signs: typeof posts = [], yields: typeof posts = []

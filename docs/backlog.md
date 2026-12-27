@@ -35,6 +35,8 @@ Ordered. The `game-director` agent moves items into a cycle.
 31. The electric bike helps up to 40 km/h when pushed; Canada's limit is 32 km/h
 32. Places in Saskatoon: say why a find matters, as in San Francisco; 41 places with no street a rider can reach; `check:places` against a record of its own
 33. Winter
+34. Trees leftovers: Matt's verdict on how they look; a jacaranda with its June flowers (80 trees); naming the tree when the player asks about a street; near-to-far changes judged in motion; heights checked against dated photos
+35. Saskatoon's trees have measured heights but no species: no open record names them, so they are drawn as plain trees. Find a source for its elms, ashes and spruces
 
 ## Answered by the user, 2026-12-26
 
