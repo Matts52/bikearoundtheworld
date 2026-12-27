@@ -6,6 +6,8 @@ import { gzipSync } from 'node:zlib'
 import { fromUrl, type GeoTIFFImage } from 'geotiff'
 import { toLambert } from './lambert.ts'
 import { type Area, AREAS, chosen, PILOT, SASKATOON } from './pilot-area.ts'
+import { parkBoxes, surveyCanopy, SURVEY } from './canopy.ts'
+import { parksQuery } from './parks.ts'
 import { placesQuery } from './places.ts'
 
 const force = process.argv.includes('--force')
@@ -64,6 +66,7 @@ ${also.map((q) => `${q}${area};\n`).join('')});out body geom;>;out skel qt;`
   }
   await overpass('osm.json', query)
   await overpass('places.json', placesQuery(area))
+  await overpass('parks.json', parksQuery(area))
 }
 
 async function sanFrancisco(P: Area, save: Save) {
@@ -92,6 +95,8 @@ async function sanFrancisco(P: Area, save: Save) {
     $where: `latitude::number between ${P.south} and ${P.north} and longitude::number between ${P.west} and ${P.east}`,
   })
   await openStreetMap(P, save)
+  const boxes = parkBoxes(JSON.parse(readFileSync(new URL(`../data/raw/${P.raw}/osm.json`, import.meta.url), 'utf8')).elements), asked = createHash('sha256').update(JSON.stringify([P, boxes])).digest('hex').slice(0, 8)
+  await save('canopy.bin.gz', `${SURVEY}/ept.json#${asked}`, () => surveyCanopy(P, boxes, get))
 
   // USGS 3DEP, resampled by its image service. Degrees, so the game's local metres convert exactly the same way as every other source.
   const dem = (name: string, w: number, s: number, e: number, n: number, size: string) => {

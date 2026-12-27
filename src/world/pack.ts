@@ -3,7 +3,7 @@
 import type { Origin, Vec } from '../geo/coords.ts'
 import type { Place } from './places.ts'
 
-export const PACK_VERSION = 4
+export const PACK_VERSION = 5
 export type Bikeway = 'path' | 'separated' | 'buffered' | 'lane' | 'shared' | 'none'
 
 export interface PackInfo {
@@ -43,11 +43,21 @@ export interface PackEdge {
   /** The lane next to the bikeway's side is only for turning that way at the end of the street, a to b and b to a: turning cars cross or share the bikeway. */
   crossF: boolean; crossB: boolean
 }
+export type AreaKind = 'park' | 'wood' | 'scrub' | 'garden' | 'dog' | 'grass' | 'cemetery' | 'pitch' | 'playground' | 'rock' | 'shrubs' | 'water'
+export interface Area { kind: AreaKind; name: string; ring: Vec[]; /** For a pitch: the game played there. */ sport?: string; surface?: string }
+export type Thing = 'bench' | 'table' | 'bin' | 'water' | 'lamp' | 'mast' | 'flagpole' | 'climb' | 'swing' | 'slide' | 'stone' | 'statue' | 'monument'
+export type TreeKind = 'broadleaf' | 'blossom' | 'cypress' | 'pine' | 'eucalyptus' | 'oak' | 'palm' | 'bush' | 'boulder'
+/** A tree the laser survey saw. Place, height and width are measured from above; the trunk is taken to stand under the top. The kind is ASSUMED from its park. Low tops beside mapped bare rock are taken for boulders. */
+export type ParkTree = [x: number, y: number, height: number, radius: number, kind: TreeKind]
 export interface PackStreets {
   nodes: Vec[]; edges: PackEdge[]
   tracks: Vec[][]
-  areas: { kind: 'park' | 'wood' | 'pitch' | 'playground' | 'water'; name: string; ring: Vec[] }[]
-  walks: Vec[][]
+  areas: Area[]
+  walks: { pts: Vec[]; kind: 'paved' | 'dirt' | 'steps' | 'asphalt' | 'road' | 'unknown' }[]
+  /** Benches, tables and other single things in parks. `h` is the way it faces, where the map says so. */
+  things: { kind: Thing; p: Vec; h?: number }[]
+  /** Fences, walls, hedges and cliffs in and around parks. Heights are the map's or, more often, assumed. */
+  barriers: { kind: 'fence' | 'wall' | 'hedge' | 'cliff'; pts: Vec[]; high: number }[]
   places: Place[]
 }
 export interface PackBike { type: Bikeway; parkingBarrier: boolean; barrier: string; year: number; disputed: boolean; date: string }
@@ -72,5 +82,6 @@ export interface PackCity {
   buildings: { ring: Vec[]; holes?: Vec[][]; h: number }[]
   /** x, y, trunk diameter (inches, 0 unknown; guessed from the height where trees come from a height survey), shape: 0 round, 1 tall, 2 palm, 3 blossom */
   trees: [number, number, number, number][]
-  dates: { bikeways: string; speeds: string; stops: string; signals: string; buildings: string }
+  parkTrees: ParkTree[]
+  dates: { parkTrees: string; bikeways: string; speeds: string; stops: string; signals: string; buildings: string }
 }

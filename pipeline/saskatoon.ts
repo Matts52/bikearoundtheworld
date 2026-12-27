@@ -253,7 +253,7 @@ export async function saskatoon({ raw, taken, pt, toLonLat, inArea, osm }: Frame
 
   return {
     surface, far, base: 450, buildings, kerbside: [], tell, fit, road, decks, trees,
-    dates: { bikeways: mapped, speeds: listed, stops: listed, signals: listed, buildings: '2021, towers 2019' },
+    dates: { parkTrees: '', bikeways: mapped, speeds: listed, stops: listed, signals: listed, buildings: '2021, towers 2019' },
     tally: { bikeways: {}, get joins() { return { 'street ends by who must stop': tallied, 'streets matched by place, names differ': renamed.size } }, get trees() { return crowns } },
     sources: {
       streets: { name: '© OpenStreetMap contributors', licence: 'ODbL 1.0', taken: taken('osm.json'), url: 'https://www.openstreetmap.org/copyright' },

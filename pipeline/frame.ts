@@ -2,7 +2,10 @@
 import type { Vec } from '../src/geo/coords.ts'
 import { Line } from '../src/geo/polyline.ts'
 import type { Edge, LaneGraph } from '../src/world/graph.ts'
-import type { PackCity, PackEdge, PackInfo, PackStreets } from '../src/world/pack.ts'
+import type { Ground } from '../src/world/ground.ts'
+import type { Area, PackCity, PackEdge, PackInfo, PackStreets, ParkTree } from '../src/world/pack.ts'
+import type { Standing } from '../src/world/standing.ts'
+import type { ParkRecord } from './parks.ts'
 
 export type Height = (x: number, y: number) => number
 export interface Osm { type: string; id: number; tags?: Record<string, string>; nodes?: number[]; geometry?: { lat: number; lon: number }[]; lat?: number; lon?: number; members?: { role: string; geometry?: { lat: number; lon: number }[] }[] }
@@ -34,6 +37,8 @@ export interface Records {
   /** Heights of bridge decks, once the streets' own heights are settled. */
   decks?: (graph: LaneGraph, land: Height) => PackCity['decks']
   trees: (graph: LaneGraph, kept: PackCity['buildings']) => PackCity['trees']
+  /** Trees in parks from a survey of their own. Left out where `trees` holds them already. */
+  parkTrees?: (areas: Area[], data: PackCity, stand: Standing, mapped: ParkRecord[], ground: Ground) => { trees: ParkTree[]; observed: string; left: Record<string, number>; /** How many stand in parks we have read nothing about. */ unread: number }
   /** For the report: about the bikeways, about their joins, about the trees. */
   tally: { bikeways: Report; joins: Report; trees: Report }
   sources: PackInfo['sources']; licence: string

@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type * as THREE from 'three/webgpu'
-import { projection } from '../src/geo/coords.ts'
+import { projection, type Vec } from '../src/geo/coords.ts'
+import { inside } from '../src/geo/polyline.ts'
 import { Movers } from '../src/render/movers.ts'
 import { Rider } from '../src/render/rider.ts'
 import { Router } from '../src/route/router.ts'
@@ -57,4 +58,10 @@ test('the pilot stays on the trail where the suggested ride passes under the bri
   let was = pilot.s, worst = 0
   while (pilot.s < 700) { stepBike(b, pilot.input(b, t, 1 / 60), 1 / 60, c.ground, 'road', 175, null, true); assert.ok(pilot.s - was < 5, `jumped from ${Math.round(was)} to ${Math.round(pilot.s)} m`); was = pilot.s; worst = Math.max(worst, pilot.line.nearest(b.p).d) }
   assert.ok(worst < 1.2, `${worst.toFixed(1)} m off the route`)
+})
+test('what the map has in the parks stands on dry land, clear of every way, with no other city\'s trees', { skip }, () => {
+  const { streets, data, graph, ground } = load(), water = streets.areas.filter((a) => a.kind === 'water'), wet = (p: Vec) => water.some((a) => inside(p, a.ring))
+  assert.ok(streets.things.filter((t) => t.kind === 'bench').length > 100); assert.equal(data.parkTrees.length, 0)
+  for (const t of streets.things) { assert.ok(!wet(t.p), `${t.kind} in the river`); for (const e of graph.around(t.p, 12)) if (e.src.kind !== 'freeway' && !ground.decks.has(e.id)) assert.ok(e.line.nearest(t.p).d > e.section.left, `${t.kind} on ${e.src.name}`) }
+  for (const b of streets.barriers) assert.ok(!b.pts.some(wet), `${b.kind} in the river`)
 })

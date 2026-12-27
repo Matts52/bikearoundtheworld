@@ -10,14 +10,14 @@ Needs Node 22.18 or later and a current browser.
 
 ```
 npm install
-npm run data:get     # downloads public data, about 90 MB; -- --city sf for San Francisco only, 25 MB
+npm run data:get     # downloads public data, about 190 MB; -- --city sf for San Francisco only, 125 MB
 npm run data:build   # builds the cities, under a minute
 npm run dev          # then open http://localhost:5173
 ```
 
 Choose a city, then start with **Ride the Wiggle** or **Ride over the river**, or **Plan a route** and type the name of a place. You ride an electric bike; Settings has an ordinary one, and also the light (day, late afternoon, fog, dusk) and how much picture your machine should draw. W pedals, S brakes, A and D steer, M opens the map, I explains the street you are on, Esc pauses. A gamepad works too, though nobody has tried one yet.
 
-Streets, hills, bikeways, signals and stop signs come from public records. Traffic, people on foot, light timings, parked cars, street furniture, the picture on the mural and nearly all house fronts are invented. Shop names come from OpenStreetMap, and shops close and move. Stress scores are estimates: what you see outside wins.
+Streets, hills, bikeways, signals and stop signs come from public records. Traffic, people on foot, light timings, parked cars, street furniture, the picture on the mural and nearly all house fronts are invented. Trees in parks stand where a laser survey found them; their kinds are assumed. Shop names come from OpenStreetMap, and shops close and move. Stress scores are estimates: what you see outside wins.
 
 ## Read more
 
@@ -25,7 +25,7 @@ Streets, hills, bikeways, signals and stop signs come from public records. Traff
 - What it is built with, and why: [platform](docs/research/02-platform.md), [architecture](docs/adr/0001-platform-and-architecture.md)
 - The real city: [San Francisco data](docs/research/03-san-francisco-data.md), [Saskatoon data](docs/research/05-saskatoon-data.md), [licences](docs/adr/0002-data-and-licences.md)
 - Traffic and stress: [research](docs/research/04-traffic-and-safety.md)
-- Progress: [cycle 1](docs/cycles/cycle-1.md), [cycle 2, places](docs/cycles/cycle-2-places.md), [cycle 2, graphics](docs/cycles/cycle-2-graphics.md), [cycle 2, menus](docs/cycles/cycle-2-menus.md), [cycle 2, riders and cars](docs/cycles/cycle-2-movers.md), [cycle 2, Saskatoon](docs/cycles/cycle-2-saskatoon.md), [backlog](docs/backlog.md)
+- Progress: [cycle 1](docs/cycles/cycle-1.md), [cycle 2, places](docs/cycles/cycle-2-places.md), [cycle 2, graphics](docs/cycles/cycle-2-graphics.md), [cycle 2, menus](docs/cycles/cycle-2-menus.md), [cycle 2, riders and cars](docs/cycles/cycle-2-movers.md), [cycle 2, parks](docs/cycles/cycle-2-parks.md), [cycle 2, Saskatoon](docs/cycles/cycle-2-saskatoon.md), [backlog](docs/backlog.md)
 
 ## Working on it
 

@@ -1,9 +1,12 @@
 // San Francisco: DataSF's records and USGS heights, as the build needs them.
 import { fromArrayBuffer } from 'geotiff'
 import type { Vec } from '../src/geo/coords.ts'
-import { angleDiff, area, dist, Grid, Line, simplify } from '../src/geo/polyline.ts'
+import { angleDiff, area, dist, Grid, inside, Line, simplify } from '../src/geo/polyline.ts'
 import { LaneGraph } from '../src/world/graph.ts'
 import type { Bikeway, PackBike, PackEdge } from '../src/world/pack.ts'
+import { readCanopy } from './canopy.ts'
+import { findTrees, plant } from './parks.ts'
+import { PLANTING } from './planting.ts'
 import { cm, count, type Feature, type Frame, type Height, linesOf, type Records } from './frame.ts'
 
 const plain = (name: string) => name.toLowerCase().replace(/\b(street|st|avenue|ave|av|boulevard|blvd|road|rd|terrace|ter|lane|ln|alley|al|place|pl|terr|way|wy|drive|dr|court|ct|park)\b\.?/g, '').replace(/\b0+(\d)/g, '$1').replace(/[^a-z0-9]/g, '')
@@ -141,21 +144,28 @@ export async function sanFrancisco({ raw, taken, pt, toLonLat, inArea }: Frame):
       return [p[0], p[1], Math.min(60, Number(f.properties.mapdbh) || 0), shapeOf(f.properties.species ?? '')] as [number, number, number, number]
     }).filter((t) => inArea([t[0], t[1]], 0)).sort((a, b) => a[0] - b[0] || a[1] - b[1])
   }
+  const parkTrees: Records['parkTrees'] = (areas, data, stand, mapped, ground) => {
+    const at = (ok: (t: Record<string, string>) => boolean) => mapped.filter((o) => o.type === 'node' && ok(o.tags ?? {})).map((o) => pt([o.lon!, o.lat!])), canopy = readCanopy(raw('canopy.bin.gz'))
+    const { trees, left } = plant(findTrees(canopy, (x, y) => ground.height(x, y), areas, data.buildings), areas, data.trees, stand, at((t) => t.man_made === 'mast' || t.man_made === 'flagpole' || t.highway === 'street_lamp'), at((t) => t.natural === 'tree' && t.leaf_type === 'broadleaved'))
+    return { trees, left, observed: canopy.observed[1], unread: trees.filter((t) => !areas.some((a) => a.name in PLANTING && inside([t[0], t[1]], a.ring))).length }
+  }
   const tally: Records['tally'] = {
     get bikeways() { return { 'bikeway records': { joined: usedBike.size, 'not joined': bikeRows.length - usedBike.size } } },
     get joins() { return { 'bikeway records dropped': dropped, 'bikeway disputes': disputes.length, 'stop signs': { records: stopRows.length, approaches: placed, 'not placed': stopsLost.length } } },
     get trees() { return { 'moved to the kerb': treesMoved } },
   }
   return {
-    surface: await open('ground.tif'), far: await open('ground-far.tif'), buildings, fit, trees, tally,
-    dates: { bikeways: asOf(bikeRows), speeds: asOf(speedRows), stops: asOf(stopRows), signals: asOf(signalRows), buildings: '2010' },
+    surface: await open('ground.tif'), far: await open('ground-far.tif'), buildings, fit, trees, parkTrees, tally,
+    dates: { parkTrees: '', bikeways: asOf(bikeRows), speeds: asOf(speedRows), stops: asOf(stopRows), signals: asOf(signalRows), buildings: '2010' },
     kerbside: features('bikeways').filter((f) => f.properties.facility_t === 'CLASS IV').flatMap(lines),
     sources: {
       streets: { name: '© OpenStreetMap contributors', licence: 'ODbL 1.0', taken: taken('osm.json'), url: 'https://www.openstreetmap.org/copyright' },
       city: { name: 'DataSF, City and County of San Francisco', licence: 'PDDL', taken: taken('bikeways.geojson'), url: 'https://data.sf.gov' },
       ground: { name: 'USGS 3D Elevation Program', licence: 'Public domain', taken: taken('ground.tif'), url: 'https://www.usgs.gov/3d-elevation-program' },
+      parks: { name: '© OpenStreetMap contributors, things in parks', licence: 'ODbL 1.0', taken: taken('parks.json'), url: 'https://www.openstreetmap.org/copyright' },
+      parkTrees: { name: 'USGS 3D Elevation Program, laser survey CA_SanFrancisco_1_B23', licence: 'Public domain', taken: taken('canopy.bin.gz'), url: 'https://www.usgs.gov/3d-elevation-program' },
     },
-    licence: 'streets.json, city.json and ground.bin contain information from OpenStreetMap, © OpenStreetMap contributors, and are available under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).\ncity.json is DataSF records (Public Domain Dedication and License) joined and fitted to OpenStreetMap streets. ground.bin is USGS 3D Elevation Program heights (public domain) shaped along OpenStreetMap streets.\nfar.bin: USGS 3D Elevation Program, public domain.\nMade by pipeline/build.ts in the project this pack comes with.\n',
+    licence: 'streets.json, city.json and ground.bin contain information from OpenStreetMap, © OpenStreetMap contributors, and are available under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).\ncity.json is DataSF records (Public Domain Dedication and License) joined and fitted to OpenStreetMap streets, and park trees found in a USGS 3D Elevation Program laser survey (public domain). ground.bin is USGS 3D Elevation Program heights (public domain) shaped along OpenStreetMap streets.\nfar.bin: USGS 3D Elevation Program, public domain.\nMade by pipeline/build.ts in the project this pack comes with.\n',
     joins: () => {
       console.log('not joined:', bikeRows.filter((f) => !usedBike.has(f)).map((f) => `${f.properties.streetname} ${f.properties.from_st}-${f.properties.to_st} ${f.properties.dir}`))
       console.log('stops not placed:', stopsLost); console.log('disputes:', disputes); console.log('dropped:', droppedAt)

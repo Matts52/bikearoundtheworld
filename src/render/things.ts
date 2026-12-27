@@ -2,7 +2,6 @@
 import * as THREE from 'three/webgpu'
 import { smoothstep, uv } from 'three/tsl'
 import type { Vec } from '../geo/coords.ts'
-import { area, inside } from '../geo/polyline.ts'
 import { rng } from '../geo/random.ts'
 import { light } from '../sim/signals.ts'
 import type { City } from '../world/city.ts'
@@ -12,30 +11,19 @@ import { air, modelMaterial } from './air.ts'
 import { furniture } from './furniture.ts'
 import { ParkedCars } from './movers.ts'
 import { pose } from './place.ts'
-import { type Item, type Part, Pool, Pools } from './pool.ts'
-import { bench, bin, box, hydrant, lampPost, merge, rod, treeShapes, utilityPole } from './shapes.ts'
+import { type AddPool, type Item, Pool, Pools } from './pool.ts'
+import { parkThings } from './parks.ts'
+import { parkTrees } from './trees.ts'
+import { bin, box, hydrant, lampPost, merge, rod, treeShapes, utilityPole } from './shapes.ts'
 
 const kerbSide = (n: number, w: number) => (n >= 0 ? n + w : n - w)
 
 export function stillThings(city: City, solid: Solid, anisotropy: number): { group: THREE.Group; pools: Pools; parked: ParkedCars } {
   const group = new THREE.Group(), pools = new Pools(), ground = city.ground, graph = city.graph, paint = modelMaterial(), parked = new ParkedCars(solid.parked, ground), thin = modelMaterial({ least: 0.12 }), leafy = modelMaterial({ leaves: true }), farLeafy = modelMaterial({ leaves: true, far: true })
-  const pool = (items: Item[], fine: Part[], o: ConstructorParameters<typeof Pool>[3]) => { if (items.length) pools.add(new Pool(group, items, fine, o)) }
-  // Street trees are the city's records. Park trees are SCATTERED: no source here maps them one by one.
-  const trees: [number, number, number, number][] = city.data.trees.slice(), chance = rng(5)
-  if (!city.settings.allTrees) for (const a of city.streets.areas) {
-    if (a.kind !== 'park' && a.kind !== 'wood') continue
-    const xs = a.ring.map((p) => p[0]), ys = a.ring.map((p) => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0
-    if (Math.abs(area(a.ring)) < 900) continue
-    const gap = a.kind === 'wood' ? 9 : 17
-    for (let i = 0; i < (w * h) / (gap * gap); i++) {
-      const p: Vec = [x0 + chance() * w, y0 + chance() * h], size = 10 + chance() * 22, shape = chance() < 0.55 ? 0 : 1
-      if (!inside(p, a.ring) || [...graph.around(p, 6)].some((e) => e.line.nearest(p).d < e.section.left + 3)) continue
-      if (city.streets.walks.some((l) => l.some((q, i) => i > 0 && near2(p, l[i - 1], q) < 2)) || city.streets.areas.some((o) => (o.kind === 'pitch' || o.kind === 'playground') && inside(p, o.ring))) continue
-      trees.push([p[0], p[1], size, shape])
-    }
-  }
+  const pool: AddPool = (items, fine, o) => { if (items.length) pools.add(new Pool(group, items, fine, o)) }
+  // Street trees are the city's records. Those in parks come from the laser survey: see trees.ts.
   const kinds = treeShapes(), planted = kinds.map((k) => k.map((): Item[] => []))
-  for (const t of trees) {
+  for (const t of city.data.trees) {
     const r = rng(Math.round(t[0] * 100 + t[1])), size = 0.5 + Math.min(1, (t[2] || 5) / 24) * 0.75 + r() * 0.2, set = planted[t[3]] ?? planted[0], turn = r() * 6.28, c = new THREE.Color().setHSL(0.09 + r() * 0.12, 0.25, 0.84 + r() * 0.1)
     set[Math.floor(r() * set.length)].push({ p: [t[0], t[1]], m: pose(t[0], ground.height(t[0], t[1]), t[1], turn, 0, 0, size).clone(), c })
   }
@@ -66,7 +54,7 @@ export function stillThings(city: City, solid: Solid, anisotropy: number): { gro
   const extra = furniture(city, (p, z, h) => pose(p[0], z, p[1], h))
   pool(extra.lamps, [{ geometry: lampPost(), material: thin }], { reach: 420, shadow: true })
   pool(extra.poles, [{ geometry: utilityPole(), material: thin }], { reach: 420, shadow: true })
-  pool(extra.bins, [{ geometry: bin(), material: thin }], { reach: 160 }); pool(extra.benches, [{ geometry: bench(), material: thin }], { reach: 160 }); pool(extra.hydrants, [{ geometry: hydrant(), material: thin }], { reach: 120 })
+  pool(extra.bins, [{ geometry: bin(), material: thin }], { reach: 160 }); pool(extra.hydrants, [{ geometry: hydrant(), material: thin }], { reach: 120 })
   const shine = new THREE.MeshBasicNodeMaterial({ color: '#ffcf8a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 })
   shine.opacityNode = smoothstep(0.5, 0, uv().sub(0.5).length()).mul(air.night).mul(0.34)
   // Light on the street under each lamp, laid along the slope.
@@ -74,9 +62,9 @@ export function stillThings(city: City, solid: Solid, anisotropy: number): { gro
   pool(glow, [{ geometry: new THREE.PlaneGeometry(15, 15).rotateX(-Math.PI / 2), material: shine }], { reach: 200, shadow: false })
   const wires = new THREE.BufferGeometry(); wires.setAttribute('position', new THREE.Float32BufferAttribute(extra.wires, 3))
   group.add(new THREE.LineSegments(wires, new THREE.LineBasicNodeMaterial({ color: '#3a3f44', transparent: true, opacity: 0.55 })), names(city, anisotropy), kerbs(city), parked.group)
+  parkTrees(city, pool, leafy, farLeafy, paint); parkThings(city, group, pool)
   return { group, pools, parked }
 }
-const near2 = (p: Vec, a: Vec, b: Vec) => { const ex = b[0] - a[0], ey = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * ex + (p[1] - a[1]) * ey) / (ex * ex + ey * ey || 1))); return Math.hypot(p[0] - a[0] - ex * t, p[1] - a[1] - ey * t) }
 
 /** White street-name blades at junctions, as in San Francisco. Other cities have others; theirs are not drawn yet. */
 function names(city: City, anisotropy: number): THREE.Object3D {

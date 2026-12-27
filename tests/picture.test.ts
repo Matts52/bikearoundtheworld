@@ -46,10 +46,10 @@ for (const [name, place, least] of [['San Francisco', { load, skip }, 500], ['Sa
   const { furniture } = await import('../src/render/furniture.ts'), city = place.load()
   const f = furniture(city, () => ({ clone() { return this } }) as never)
   assert.ok(f.lamps.length > least && f.poles.length > 200, `${f.lamps.length} lamps, ${f.poles.length} poles`)
-  for (const i of [...f.lamps, ...f.poles, ...f.bins, ...f.benches, ...f.hydrants]) for (const e of city.graph.around(i.p, 20)) if (e.src.kind !== 'freeway' || (city.ground.decks.size && !e.src.bridge)) assert.ok(e.line.nearest(i.p).d >= e.section.left, `${e.src.name} at ${i.p}`)
+  for (const i of [...f.lamps, ...f.poles, ...f.bins, ...f.hydrants]) for (const e of city.graph.around(i.p, 20)) if (e.src.kind !== 'freeway' || (city.ground.decks.size && !e.src.bridge)) assert.ok(e.line.nearest(i.p).d >= e.section.left, `${e.src.name} at ${i.p}`)
   // Not inside a building either.
   const walls = new Grid<Vec[]>(30); for (const b of city.data.buildings) { const x = b.ring.map((p) => p[0]), y = b.ring.map((p) => p[1]); walls.add(b.ring, Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)) }
-  const { inside } = await import('../src/geo/polyline.ts'), all = [...f.lamps, ...f.poles, ...f.bins, ...f.benches, ...f.hydrants]
+  const { inside } = await import('../src/geo/polyline.ts'), all = [...f.lamps, ...f.poles, ...f.bins, ...f.hydrants]
   const buried = all.filter((i) => [...walls.around(i.p, 0)].some((r) => inside(i.p, r)))
   assert.equal(buried.length, 0, `${buried.length} of ${all.length} inside buildings`)
   // Nor in the river, nor up through a bridge.

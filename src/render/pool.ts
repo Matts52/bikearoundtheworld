@@ -6,20 +6,23 @@ import type { Level } from './presets.ts'
 
 export interface Item { p: Vec; m: THREE.Matrix4; c?: THREE.Color }
 export interface Part { geometry: THREE.BufferGeometry; material: THREE.Material; /** Takes the colour of each copy. */ tinted?: boolean }
+/** Adds a pool to the scene, unless it would be empty. */
+export type AddPool = (items: Item[], fine: Part[], o: ConstructorParameters<typeof Pool>[3]) => void
 export class Pool {
   private items: Item[]
   private near: THREE.InstancedMesh[] = []
   private far: THREE.InstancedMesh[] = []
   private reach: number
   private detail: number
+  private most: number
   /** `detail` stretches the distance at which the detailed model is used. Without `far` parts the detailed model is used throughout. */
-  constructor(group: THREE.Group, items: Item[], fine: Part[], o: { reach: number; far?: Part[]; shadow?: boolean; /** Whether the simple model casts one too. */ farShadow?: boolean; detail?: number }) {
+  constructor(group: THREE.Group, items: Item[], fine: Part[], o: { reach: number; far?: Part[]; shadow?: boolean; /** Whether the simple model casts one too. */ farShadow?: boolean; detail?: number; /** The most ever drawn at once, for things the city holds very many of. */ most?: number }) {
     this.items = items; this.reach = o.reach; this.detail = o.far ? o.detail ?? 1 : Infinity
-    const n = Math.max(1, items.length), make = (parts: Part[], shadow: boolean) => {
+    const n = Math.max(1, Math.min(items.length, o.most ?? Infinity)), make = (parts: Part[], shadow: boolean) => {
       const matrices = new THREE.InstancedBufferAttribute(new Float32Array(n * 16), 16).setUsage(THREE.DynamicDrawUsage), colours = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3).setUsage(THREE.DynamicDrawUsage)
       return parts.map((p) => { const mesh = new THREE.InstancedMesh(p.geometry, p.material, 1); mesh.instanceMatrix = matrices; if (p.tinted) mesh.instanceColor = colours; mesh.count = 0; mesh.visible = false; mesh.frustumCulled = false; mesh.castShadow = shadow; mesh.matrixAutoUpdate = false; group.add(mesh); return mesh })
     }
-    this.near = make(fine, o.shadow ?? true); if (o.far) this.far = make(o.far, o.farShadow ?? true)
+    this.most = n; this.near = make(fine, o.shadow ?? true); if (o.far) this.far = make(o.far, o.farShadow ?? true)
   }
   /** Chooses again what to draw around a place. */
   fill(p: Vec, level: Level) {
@@ -31,6 +34,7 @@ export class Pool {
       const d = Math.hypot(dx, dy)
       if (d > reach) continue
       const close = d < fine, mesh = (close ? this.near : this.far)[0], i = close ? a++ : b++
+      if (i >= this.most) { if (close) a--; else b--; continue }
       it.m.toArray(mesh.instanceMatrix.array, i * 16)
       const tint = (close ? this.near : this.far).find((m) => m.instanceColor)
       if (tint && it.c) it.c.toArray(tint.instanceColor!.array, i * 3)

@@ -30,7 +30,7 @@ Winter, button signals that work, menus (FRQ-6, done beside this).
 
 | Item | Result | Evidence |
 |---|---|---|
-| S-1 | Met | San Francisco pack `11bfc2807e94`, compared with one built by the code without Saskatoon from the same downloads: identical, all six files. Saskatoon built twice: `fc0b7e3f6c71` both times |
+| S-1 | Met | San Francisco pack `11bfc2807e94`, and `ae9b62398239` once the parks were joined in, compared with one built by the code without Saskatoon from the same downloads: identical, all six files. Saskatoon built twice: `fc0b7e3f6c71` both times |
 | S-2 | Met | Tests: the riverbank and Broadway Bridge on the ordinary bike, and the Traffic Bridge roadway on the electric one. In Chrome the pilot arrived after 1.3 km |
 | S-3 | Met | Test with a version 1 save; `npm run play:menus` goes from an old save to Saskatoon and back in Chrome |
 | S-4 | Met | Tests |
@@ -47,10 +47,13 @@ Measured on: Apple silicon, 10 cores, macOS 27, Chrome without a window, WebGPU,
 
 ## Joining the other cycles
 
-This branch was merged four times with work done beside it. What that turned up, each fixed, and tested where a test can see it:
+This branch was merged five times with work done beside it. What that turned up, each fixed, and tested where a test can see it:
 
 - Places under a bridge counted as reached from its deck.
 - Cars, cyclists and the rider were drawn at river level on a bridge.
 - People on foot had no height, so someone below a bridge could have stopped a rider on it.
 - Lamp posts and benches could have stood in the river, on a freeway or up through a bridge. San Francisco's fog bank stood west of Saskatoon, and squares of earth lay round trees on grass.
 - The pilot, passing under the Broadway Bridge, took itself to be on it, 400 m further along, and left the trail by up to 2.3 m. The player's own guidance never did this.
+- Grass and park furniture: benches could have stood in the river, and the riverbank parks asked for over half a million tufts of grass, which took minutes to place. In a city with this much parkland grass now stands only beside the ways, about 90,000 tufts, and costs as much time as in San Francisco (2.2 s of processor time against 1.8 to 2.9 s).
+
+Saskatoon's parks have what the map records: 177 benches, 85 lamps, 36 bins, 27 picnic tables. Its trees stay those of the 2021 height survey. The planting written for San Francisco's parks is not used here, so kinds of tree say nothing. Pack `edb8519ce3a5`; San Francisco's `ae9b62398239` is byte for byte what `main` builds.

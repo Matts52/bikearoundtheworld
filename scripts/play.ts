@@ -4,6 +4,7 @@
 //        --tour --only castro,title     only places or screens whose name holds one of these words; 'place-' is all places, no screens
 // --light day|golden|fog|dusk and --quality low|medium|high set those choices first.
 //        npm run play:shots -- --places   finds a cafe by name, rides to it, and takes the landmarks and some shop fronts
+//        npm run play:shots -- --parks   every large park, without words on the screen
 //        npm run play:shots -- --closeup   the rider, other cyclists and every kind of vehicle from close by
 // --free lifts the 60 Hz limit, so frameMs shows the real cost of a frame. Compare it only with another --free run on the same machine.
 // --keys rides with real key presses, as a player would, instead of the built-in pilot. It needs a route, and it is clumsier.
@@ -81,6 +82,20 @@ async function places() {
     await page.waitForTimeout(900); await shot(`front-${name}`)
   }
 }
+/** Parks: from the nearest street or path, or from the spot itself where the name ends in top. */
+const PARKS: [string, number, number, number][] = [
+  ['panhandle', -122.4425, 37.77312, 172], ['mckinley', -122.44108, 37.77316, 183], ['buena-vista-east', -122.4392, 37.7699, 200], ['buena-vista-north', -122.4412, 37.7705, 230], ['alamo-square', -122.4327, 37.7765, 190], ['alamo-square-top', -122.4346, 37.7763, 200],
+  ['duboce', -122.4325, 37.7694, 160], ['duboce-scott', -122.4350, 37.7699, 330], ['corona-heights-top', -122.43915, 37.76530, 228], ['corona-path-top', -122.4388, 37.7648, 60], ['dolores', -122.4262, 37.7614, 215], ['patricias-green', -122.42425, 37.77625, 165],
+]
+/** Parks without words on the screen, so a critic can say which is which. Cars are taken out so they do not hide what is being looked at. */
+async function parks() {
+  await page.goto(base); await ready(page)
+  for (const [name, lon, lat, look] of PARKS) {
+    await page.evaluate(async ({ at: [lon, lat, look], free }) => { const { game } = window as any, p = game.local([lon, lat]), h = (look * Math.PI) / 180; document.querySelector('.layer')!.replaceChildren(); await game.begin(p, 'x', false, h); if (free) game.bike.p = p; game.bike.heading = h; await game.view.settle(game.bike.p); game.traffic.vehicles.length = 0; game.view.setLabels([]); game.view.setLabels = () => {}; game.view.cut() }, { at: [lon, lat, look], free: name.endsWith('-top') })
+    await page.addStyleTag({ content: 'body * { visibility: hidden } #view { visibility: visible !important }' })
+    await page.waitForTimeout(700); await shot(`park-${name}`)
+  }
+}
 /** Every screen, one after another, in one page. */
 async function screens() {
   await page.goto(base); await ready(page); await page.waitForTimeout(2500); await shot('1-title')
@@ -141,6 +156,7 @@ async function closeup() {
 }
 try {
   if (has('places')) { await places(); console.log(problems.length ? [...new Set(problems)].join('\n') : `Pictures are in ${out}`); throw null }
+  if (has('parks')) { await parks(); console.log(problems.length ? [...new Set(problems)].join('\n') : `Pictures are in ${out}`); throw null }
   if (has('closeup')) { await closeup(); console.log(problems.length ? [...new Set(problems)].join('\n') : `Pictures are in ${out}`); throw null }
   if (has('tour')) { await tour(); console.log(problems.length ? [...new Set(problems)].join('\n') : `Pictures are in ${out}`); throw null }
   const ride = flag('ride', 'wiggle'), t0 = Date.now()
