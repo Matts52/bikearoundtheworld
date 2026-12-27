@@ -23,7 +23,7 @@ const CLOSE = 60, CLOSE_PARKED = 42, CLOSE_BIKE = 55
 const nearest = (l: Level) => Math.max(20, l.fine)
 
 /** A list of the same thing, filled again each frame. */
-class Batch {
+export class Batch {
   readonly mesh: THREE.InstancedMesh
   private n = 0
   constructor(group: THREE.Group, g: THREE.BufferGeometry, material: THREE.Material, max: number, shadow: boolean) {

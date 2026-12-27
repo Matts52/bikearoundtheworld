@@ -3,7 +3,7 @@
 import type { Origin, Vec } from '../geo/coords.ts'
 import type { Place } from './places.ts'
 
-export const PACK_VERSION = 5
+export const PACK_VERSION = 6
 export type Bikeway = 'path' | 'separated' | 'buffered' | 'lane' | 'shared' | 'none'
 
 export interface PackInfo {
@@ -17,7 +17,7 @@ export interface PackInfo {
   /** Ground heights are above this many metres instead of sea level. */
   base?: number
   sources: Record<string, { name: string; licence: string; taken: string; url: string }>
-  report: Record<string, number | string | Record<string, number>>
+  report: Record<string, number | string | Record<string, number | Record<string, number>>>
 }
 /** From OpenStreetMap only. */
 export interface PackEdge {
@@ -80,8 +80,12 @@ export interface PackCity {
   crosswalks: Vec[]
   /** Flat rows: ring points, roof height above ground (m). */
   buildings: { ring: Vec[]; holes?: Vec[][]; h: number }[]
-  /** x, y, trunk diameter (inches, 0 unknown; guessed from the height where trees come from a height survey), shape: 0 round, 1 tall, 2 palm, 3 blossom */
+  /** Trees, those in parks too where `parkTrees` is empty: x, y, trunk diameter as recorded (inches, 0 unknown), or with `treeHeights` the measured height in metres; then the species by its number in `species` */
   trees: [number, number, number, number][]
+  /** The city's own words, `Latin name :: Common name`. Where nobody recorded a species, only the outline, in brackets. */
+  species: string[]
+  /** The trees come from a height survey, so their heights are measured and their trunks are not known. */
+  treeHeights?: boolean
   parkTrees: ParkTree[]
   dates: { parkTrees: string; bikeways: string; speeds: string; stops: string; signals: string; buildings: string }
 }

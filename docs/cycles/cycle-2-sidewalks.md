@@ -61,6 +61,8 @@ Eight tests are in `tests/pavement.test.ts`. No raised paving was found on any r
 
 **With Saskatoon and its bridges:** the slab follows the same rules in both cities. A bridge carries no slab; where it comes down to the ground it counts as road, so no kerb crosses its entrance, and the street under a high one keeps its sidewalks. A test holds this for every open bridge. A strip under a metre wide between a street and a path stays flat, because its kerb broke into chips at Traffic Bridge. Four bridge ends and two Saskatoon streets were looked at, by the builder.
 
+The new street trees were merged after the speed was measured and after the pictures above were made. Trunks stand on the slab, in their wells, at the five places looked at since.
+
 Measured on: Apple M1 Pro, Chrome without a window, pack `ae9b62398239`, seed 1.
 
 Not tested: joints and the 130 m edge at 25 mph, a player's frame times in a visible window, Safari, Firefox, and any corner in person.
