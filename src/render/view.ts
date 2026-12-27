@@ -59,6 +59,8 @@ export class View {
     await tell(0.55, 'Raising 8,000 buildings'); const { signs, walls } = shopSigns(this.city), marks = landmarks(this.city); this.scene.add(buildings(this.city, a, walls, marks.skip), marks.group, shopBoards(signs, a))
     await tell(0.75, 'Planting trees'); const still = stillThings(this.city, solid, a); this.scene.add(still.group); this.cull = still.cull
     await tell(0.88, 'Timing the lights'); this.signals = new Signals(this.city); this.movers = new Movers(this.city); this.scene.add(this.signals.group, this.movers.group)
+    // Nothing moves the scene itself. Left on, this would have every object in it placed again in every frame.
+    this.scene.updateMatrixWorld(true); this.scene.matrixAutoUpdate = false
   }
   get backend() { return (this.renderer.backend as unknown as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL 2' }
   /** Draw calls and triangles of the last frame. */

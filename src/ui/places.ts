@@ -13,7 +13,7 @@ export const story = (p: Place) => p.why ? h('p', {}, `${p.why.text} `, h('a.sma
 
 /** What a click on a place shows, before what can be done there. */
 export function placeFacts(game: Game, p: Place) {
-  return [h('h3', {}, p.name), h('div.small', {}, `${said(p)}${p.address ? `, ${p.address}` : p.street ? `, on ${p.street}` : ''}${p.find ? (game.wasFound(p) ? '. You found it' : '. Not found yet') : ''}`), story(p), p.door ? null : h('div.small', { role: 'status' }, 'No route goes here: the streets beside it lead off this map.'), record(p)].filter((x) => x !== null)
+  return [h('h3', {}, p.name), h('div.small', {}, `${said(p)}${p.address ? `, ${p.address}` : p.street ? `, on ${p.street}` : ''}${p.find ? (game.wasFound(p) ? '. You found it' : '. Not found yet') : ''}`), story(p), p.kind === 'park' && game.city.data.dates.parkTrees ? h('div.small', {}, `Trees in parks: place, height and width from a USGS laser survey of ${written(game.city.data.dates.parkTrees)}. Their kinds are assumed.`) : null, p.door ? null : h('div.small', { role: 'status' }, 'No route goes here: the streets beside it lead off this map.'), record(p)].filter((x) => x !== null)
 }
 
 /** Marks and names for the kinds that are switched on. Returns what was drawn, so a click can find it. */

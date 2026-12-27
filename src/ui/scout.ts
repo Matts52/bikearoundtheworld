@@ -181,4 +181,4 @@ export class Scout {
   private load(s: SavedRoute) { this.mode = s.mode; this.stops = s.stops.map((p) => this.game.local(p)); this.remember(this.game.city.streets.places.find((p) => p.id === s.to) ?? null); this.search(); if (this.chosen) this.fit(this.chosen); this.render() }
   private fit(r: Route) { const xs = r.pts.map((p) => p[0]), ys = r.pts.map((p) => p[1]), w = Math.max(...xs) - Math.min(...xs), hh = Math.max(...ys) - Math.min(...ys); this.cam.k = Math.min(3, (this.el.clientWidth * 0.6) / Math.max(200, w), (this.el.clientHeight * 0.7) / Math.max(200, hh)); this.cam.x = (Math.max(...xs) + Math.min(...xs)) / 2 - (this.el.clientWidth * 0.12) / this.cam.k; this.cam.y = (Math.max(...ys) + Math.min(...ys)) / 2 }
 }
-export const credit = () => h('div.credit', {}, h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noreferrer' }, '© OpenStreetMap contributors'), '. City data: DataSF. Ground: USGS.')
+export const credit = () => h('div.credit', {}, h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noreferrer' }, '© OpenStreetMap contributors'), '. City data: DataSF. Ground and park trees: USGS.')

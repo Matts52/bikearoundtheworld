@@ -12,6 +12,9 @@ Written 2026-12-26, then revised against the first playable version (pull reques
 | [FRQ-4](frq-4-places-and-landmarks.md) | Places and landmarks | CITY-1, EXPL-1 | Medium | Partly: "Exploration rewards" | done, in [cycle 2, places](../cycles/cycle-2-places.md) |
 | [FRQ-5](frq-5-better-graphics.md) | Better graphics | CITY-1 | Large, in slices | Partly: "Playtest leftovers" | requested |
 | [FRQ-6](frq-6-better-menus.md) | A better menu experience | RIDE-2 | Medium | Partly: map legend and narrow screens | requested |
+| [FRQ-8](frq-8-better-parks.md) | Parks that feel like the real ones | CITY-1, EXPL-1 | Medium | No | in [cycle 2, parks](../cycles/cycle-2-parks.md) |
+
+FRQ-7 is being written on a branch of its own.
 
 Sizes are guesses. Requirements are in [the product PRD](../prd/01-product.md).
 

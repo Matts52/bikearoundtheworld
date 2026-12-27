@@ -8,8 +8,9 @@ import type { Traffic, Vehicle } from '../sim/traffic.ts'
 import type { City } from '../world/city.ts'
 import type { Dir } from '../world/graph.ts'
 import type { Solid } from '../world/solid.ts'
-import { area, inside } from '../geo/polyline.ts'
+import { parkThings } from './parks.ts'
 import { box, busShape, carShapes, cyclist, merge, rod, treeShapes } from './shapes.ts'
+import { parkTrees } from './trees.ts'
 
 const CARS = ['#f2f2f0', '#e3e4e4', '#34373c', '#43474d', '#8c9196', '#b8bcbf', '#5d6166', '#7a2323', '#27405f', '#3b5a7a', '#38503f', '#c8b88a', '#93351f', '#46494f', '#d9d6cd']
 const colour = (t: number) => new THREE.Color(CARS[Math.floor(t * CARS.length) % CARS.length])
@@ -18,15 +19,16 @@ export const pose = (x: number, z: number, y: number, heading: number, pitch = 0
 const lambert = () => new THREE.MeshLambertNodeMaterial({ vertexColors: true })
 const kerbSide = (n: number, w: number) => (n >= 0 ? n + w : n - w)
 
-/** Instances sorted into squares, so far ones cost nothing. */
-function scatter(group: THREE.Group, geometry: THREE.BufferGeometry, material: THREE.Material, items: { p: Vec; m: THREE.Matrix4; c?: THREE.Color }[], cell: number, shadow = true) {
+export interface Put { p: Vec; m: THREE.Matrix4; c?: THREE.Color }
+/** Instances sorted into squares, so far ones cost nothing. `from` and `to` are the distances they are drawn at. */
+export function scatter(group: THREE.Group, geometry: THREE.BufferGeometry, material: THREE.Material, items: Put[], cell: number, { shadow = true, from = 0, to = Infinity } = {}) {
   const cells = new Map<string, typeof items>()
   for (const i of items) { const k = `${Math.floor(i.p[0] / cell)},${Math.floor(i.p[1] / cell)}`; const l = cells.get(k); if (l) l.push(i); else cells.set(k, [i]) }
   for (const list of cells.values()) {
     const mesh = new THREE.InstancedMesh(geometry, material, list.length)
     list.forEach((it, i) => { mesh.setMatrixAt(i, it.m); if (it.c) mesh.setColorAt(i, it.c) })
     mesh.computeBoundingSphere(); mesh.castShadow = shadow; mesh.receiveShadow = false; mesh.matrixAutoUpdate = false
-    mesh.userData.at = list.reduce((a, i) => [a[0] + i.p[0] / list.length, a[1] + i.p[1] / list.length], [0, 0]); mesh.userData.r = cell * 0.7
+    mesh.userData.at = list.reduce((a, i) => [a[0] + i.p[0] / list.length, a[1] + i.p[1] / list.length], [0, 0]); mesh.userData.r = cell * 0.7; mesh.userData.from = from; mesh.userData.to = to
     group.add(mesh)
   }
 }
@@ -40,20 +42,8 @@ export function stillThings(city: City, solid: Solid, anisotropy: number): { gro
     const list = solid.parked.filter((c) => c.shape === k).map((c) => ({ p: c.p, m: pose(c.p[0], ground.height(...c.p), c.p[1], c.heading, Math.atan(ground.grade(c.p[0], c.p[1], c.heading, 3))).clone(), c: colour(c.tint) }))
     scatter(near, shape.body, paint, list, 130); scatter(near, shape.rest, paint, list.map(({ p, m }) => ({ p, m })), 130)
   })
-  // Street trees are the city's records. Park trees are SCATTERED: no source here maps them one by one.
-  const trees: [number, number, number, number][] = city.data.trees.slice(), chance = rng(5)
-  for (const a of city.streets.areas) {
-    if (a.kind !== 'park' && a.kind !== 'wood') continue
-    const xs = a.ring.map((p) => p[0]), ys = a.ring.map((p) => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0
-    if (Math.abs(area(a.ring)) < 900) continue
-    const gap = a.kind === 'wood' ? 9 : 17
-    for (let i = 0; i < (w * h) / (gap * gap); i++) {
-      const p: Vec = [x0 + chance() * w, y0 + chance() * h], size = 10 + chance() * 22, shape = chance() < 0.55 ? 0 : 1
-      if (!inside(p, a.ring) || [...graph.around(p, 6)].some((e) => e.line.nearest(p).d < e.section.left + 3)) continue
-      if (city.streets.walks.some((l) => l.some((q, i) => i > 0 && near2(p, l[i - 1], q) < 2)) || city.streets.areas.some((o) => (o.kind === 'pitch' || o.kind === 'playground') && inside(p, o.ring))) continue
-      trees.push([p[0], p[1], size, shape])
-    }
-  }
+  // Street trees are the city's records. Those in parks come from the laser survey: see trees.ts.
+  const trees = city.data.trees
   treeShapes().forEach((shape, k) => scatter(mid, shape, paint, trees.filter((t) => t[3] === k).map((t) => {
     const r = rng(Math.round(t[0] * 100 + t[1])), size = 0.5 + Math.min(1, (t[2] || 5) / 24) * 0.75 + r() * 0.2, c = new THREE.Color().setHSL(0, 0, 0.86 + r() * 0.14)
     return { p: [t[0], t[1]] as Vec, m: pose(t[0], ground.height(t[0], t[1]), t[1], r() * 6.28, 0, 0, size).clone(), c }
@@ -68,17 +58,27 @@ export function stillThings(city: City, solid: Solid, anisotropy: number): { gro
       poles.push({ p: q.p, m }); signs.push({ p: q.p, m })
     }
   }
-  scatter(near, post, paint, posts, 110, false)
-  scatter(near, rod([0, 0, 0], [0, 2.75, 0], 0.035, '#9a9da0'), paint, poles, 220, false)
+  scatter(near, post, paint, posts, 110, { shadow: false })
+  scatter(near, rod([0, 0, 0], [0, 2.75, 0], 0.035, '#9a9da0'), paint, poles, 220, { shadow: false })
   const face = document.createElement('canvas'); face.width = face.height = 128
   const f = face.getContext('2d')!; f.fillStyle = '#ffffff'; f.fillRect(0, 0, 128, 128); f.fillStyle = '#c0271d'; f.beginPath(); for (let i = 0; i < 8; i++) { const a = Math.PI / 8 + (i * Math.PI) / 4; f.lineTo(64 + 63 * Math.cos(a), 64 + 63 * Math.sin(a)) } f.fill(); f.fillStyle = '#fff'; f.font = '700 40px sans-serif'; f.textAlign = 'center'; f.fillText('STOP', 64, 78)
   const plate = new THREE.CircleGeometry(0.4, 8, Math.PI / 8).rotateY(-Math.PI / 2).translate(-0.05, 2.5, 0), faceMap = new THREE.CanvasTexture(face); faceMap.colorSpace = THREE.SRGBColorSpace
-  scatter(near, plate, new THREE.MeshLambertNodeMaterial({ map: faceMap }), signs, 220, false)
-  scatter(near, new THREE.CircleGeometry(0.4, 8, Math.PI / 8).rotateY(Math.PI / 2).translate(-0.04, 2.5, 0), new THREE.MeshLambertNodeMaterial({ color: '#8f9396' }), signs, 220, false)
-  mid.add(names(city, anisotropy)); mid.add(kerbs(city))
-  return { group, cull: (p) => { for (const [g, reach] of [[near, 260], [mid, 620]] as const) for (const m of g.children) if (m.userData.at) m.visible = dist(m.userData.at, p) < reach + m.userData.r } }
+  scatter(near, plate, new THREE.MeshLambertNodeMaterial({ map: faceMap }), signs, 220, { shadow: false })
+  scatter(near, new THREE.CircleGeometry(0.4, 8, Math.PI / 8).rotateY(Math.PI / 2).translate(-0.04, 2.5, 0), new THREE.MeshLambertNodeMaterial({ color: '#8f9396' }), signs, 220, { shadow: false })
+  mid.add(names(city, anisotropy)); mid.add(kerbs(city)); parkTrees(city, mid); parkThings(city, near, mid)
+  // Whatever is out of reach leaves the scene: a hidden object still costs time in every frame. What stands still is placed once.
+  const all = [near, mid].map((g, i) => ({ g, reach: i ? 620 : 260, cells: g.children.filter((m) => m.userData.at) }))
+  group.updateMatrixWorld(true); for (const g of [group, near, mid]) g.matrixAutoUpdate = false
+  let last: Vec | null = null
+  return { group, cull: (p) => {
+    if (last && dist(last, p) < 3) return
+    last = [p[0], p[1]]
+    for (const { g, reach, cells } of all) for (const m of cells) {
+      const d = dist(m.userData.at, p), edge = d - m.userData.r, show = edge < reach && (!m.userData.from || edge >= m.userData.from) && edge < m.userData.to
+      if (show !== (m.parent === g)) { if (show) g.add(m); else g.remove(m) }
+    }
+  } }
 }
-const near2 = (p: Vec, a: Vec, b: Vec) => { const ex = b[0] - a[0], ey = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * ex + (p[1] - a[1]) * ey) / (ex * ex + ey * ey || 1))); return Math.hypot(p[0] - a[0] - ex * t, p[1] - a[1] - ey * t) }
 
 /** White street-name blades at junctions, as in San Francisco. */
 function names(city: City, anisotropy: number): THREE.Object3D {
@@ -149,7 +149,7 @@ export class Signals {
         for (let k = 0; k < 3; k++) { const back = 0.17; bulbs.push(pose(q.p[0] - Math.cos(a.heading) * back, z + 3.75 - k * 0.3, q.p[1] - Math.sin(a.heading) * back, a.heading).clone()) }
       }
     }
-    scatter(this.group, merge([rod([0, 0, 0], [0, 3.1, 0], 0.06, '#6f7376'), box(0.24, 0.98, 0.34, 0, 3.45, 0, '#24272a'), box(0.02, 1.1, 0.46, 0.02, 3.45, 0, '#1b1d1f')]), lambert(), poles, 200, false)
+    scatter(this.group, merge([rod([0, 0, 0], [0, 3.1, 0], 0.06, '#6f7376'), box(0.24, 0.98, 0.34, 0, 3.45, 0, '#24272a'), box(0.02, 1.1, 0.46, 0.02, 3.45, 0, '#1b1d1f')]), lambert(), poles, 200, { shadow: false })
     this.lamps = new THREE.InstancedMesh(new THREE.SphereGeometry(0.115, 10, 6), new THREE.MeshBasicNodeMaterial(), Math.max(1, bulbs.length))
     bulbs.forEach((m, i) => { this.lamps.setMatrixAt(i, m); this.lamps.setColorAt(i, new THREE.Color('#222')) })
     this.lamps.frustumCulled = false

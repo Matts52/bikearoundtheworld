@@ -2,6 +2,7 @@
 // Usage: npm run play:shots -- [--keys] [--ride wiggle|shortest|lon,lat] [--every 15] [--for 60] [--webgl] [--window] [--out artifacts/shots] [--query "a=b"]
 //        npm run play:shots -- --tour   pictures of every screen and of the known hard places in the fidelity-check skill
 //        npm run play:shots -- --places   finds a cafe by name, rides to it, and takes the landmarks and some shop fronts
+//        npm run play:shots -- --parks   every large park, without words on the screen
 // --keys rides with real key presses, as a player would, instead of the built-in pilot. It needs a route, and it is clumsier.
 // Uses the installed Google Chrome. --window shows it: only then do frame times describe a player's machine.
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -17,6 +18,11 @@ const PLACES: [string, number, number, number][] = [
 const FRONTS: [string, number, number, number][] = [
   ['painted-ladies', -122.43315, 37.77622, -8], ['painted-ladies-street', -122.43289, 37.7759, 75], ['castro-theatre', -122.4352, 37.76178, 42], ['castro-street', -122.4351, 37.7613, 85], ['mission-dolores', -122.42604, 37.76418, 165], ['mission-dolores-street', -122.42623, 37.7634, 105],
   ['haight-shops', -122.4318, 37.7719, 190], ['valencia-shops', -122.4217, 37.7648, 265],
+]
+/** Parks: from the nearest street or path, or from the spot itself where the name ends in top. */
+const PARKS: [string, number, number, number][] = [
+  ['panhandle', -122.4425, 37.77312, 172], ['mckinley', -122.44108, 37.77316, 183], ['buena-vista-east', -122.4392, 37.7699, 200], ['buena-vista-north', -122.4412, 37.7705, 230], ['alamo-square', -122.4327, 37.7765, 190], ['alamo-square-top', -122.4346, 37.7763, 200],
+  ['duboce', -122.4325, 37.7694, 160], ['duboce-scott', -122.4350, 37.7699, 330], ['corona-heights-top', -122.43915, 37.76530, 228], ['corona-path-top', -122.4388, 37.7648, 60], ['dolores', -122.4262, 37.7614, 215], ['patricias-green', -122.42425, 37.77625, 165],
 ]
 const flag = (name: string, fallback = '') => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? fallback : process.argv[i + 1] ?? '' }
 const has = (name: string) => process.argv.includes(`--${name}`)
@@ -64,6 +70,15 @@ async function places() {
     await page.waitForTimeout(900); await shot(`front-${name}`)
   }
 }
+/** Parks without words on the screen, so a critic can say which is which. Cars are taken out so they do not hide what is being looked at. */
+async function parks() {
+  await page.goto(base); await ready()
+  for (const [name, lon, lat, look] of PARKS) {
+    await page.evaluate(async ({ at: [lon, lat, look], free }) => { const { game } = window as any, p = game.local([lon, lat]), h = (look * Math.PI) / 180; document.querySelector('.layer')!.replaceChildren(); await game.begin(p, 'x', false, h); if (free) game.bike.p = p; game.bike.heading = h; await game.view.settle(game.bike.p); game.traffic.vehicles.length = 0; game.view.setLabels([]); game.view.setLabels = () => {}; game.view.cut() }, { at: [lon, lat, look], free: name.endsWith('-top') })
+    await page.addStyleTag({ content: 'body * { visibility: hidden } #view { visibility: visible !important }' })
+    await page.waitForTimeout(700); await shot(`park-${name}`)
+  }
+}
 async function tour() {
   await page.goto(base); await ready(); await page.waitForTimeout(2500); await shot('1-title')
   await page.getByRole('button', { name: /Plan a route/ }).click(); await page.waitForTimeout(400); await shot('2-map')
@@ -79,6 +94,7 @@ async function tour() {
 }
 try {
   if (has('places')) { await places(); console.log(problems.length ? [...new Set(problems)].join('\n') : `Pictures are in ${out}`); throw null }
+  if (has('parks')) { await parks(); console.log(problems.length ? [...new Set(problems)].join('\n') : `Pictures are in ${out}`); throw null }
   if (has('tour')) { await tour(); console.log(problems.length ? [...new Set(problems)].join('\n') : `Pictures are in ${out}`); throw null }
   const ride = flag('ride', 'wiggle'), t0 = Date.now()
   await page.goto(`${server.resolvedUrls!.local[0]}?ride=${ride}${has('keys') ? '' : '&auto'}${has('webgl') ? '&webgl' : ''}${flag('query') ? `&${flag('query')}` : ''}`)

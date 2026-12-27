@@ -60,7 +60,7 @@ async function start() {
       h('div.row', {}, button('Settings', () => settings()), button('Controls', () => controls())),
       last ? h('p.small', {}, `Last ride: ${last.name}, ${metres(last.metres, game.settings.units)}.`) : null,
       store.problem || store.notice ? h('p.small', { role: 'alert' }, [store.problem, store.notice].filter(Boolean).join(' ')) : null,
-      h('p.small', {}, 'Streets, hills and bikeways come from public records; some are old or incomplete. Traffic, light timings and house fronts are invented, and drivers here are more careful than real ones.')))
+      h('p.small', {}, 'Streets, hills and bikeways come from public records; some are old or incomplete. Traffic, light timings and house fronts are invented, kinds of park tree are assumed, and drivers here are more careful than real ones.')))
     menu = 'none'
     ;(layer.querySelector('button.main') as HTMLElement).focus({ preventScroll: true })
   }
