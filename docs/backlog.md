@@ -46,6 +46,7 @@ Ordered. The `game-director` agent moves items into a cycle.
 42. Baku, picture: name plates in the city's own style; black lamp posts with one lantern in the Old City; no pavement on the wall side of Kiçik Qala Street, and the step in the ground there; canopy trees by the sea, where the map holds 214; Government House; the funicular; the floors above passages; building 556192429
 43. Walking the bike through a gate or a street closed to bikes: Qoşa Qala's service lanes are not in the pack
 44. San Francisco and Saskatoon: people on foot whose line lies on a cycleway (0.3% and 2.4% of sampled places); wide crossings scored too low at 9 and 6 places; a street through a parking ramp in Saskatoon (way 23495583); cars overlapping in lanes, at signals and at joins, in Baku too
+45. Baku, traffic: the untagged circle at 49.8268, 40.3585 jams for up to two minutes; queues of over a minute where four mapped lanes meet a street nobody counted (İstiqlaliyyət by the Old City, Həzi Aslanov)
 
 ## Answered by the user, 2026-12-26
 
