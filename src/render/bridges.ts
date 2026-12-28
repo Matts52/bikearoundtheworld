@@ -4,8 +4,9 @@ import type { Vec } from '../geo/coords.ts'
 import type { City } from '../world/city.ts'
 import type { Deck } from '../world/ground.ts'
 import type { Solid } from '../world/solid.ts'
-import { roadMaterial } from './land.ts'
+import { crew, groundMaterial, pictures } from './ground.ts'
 import type { Painter } from './paint.ts'
+import { Pen } from './pen.ts'
 
 const THICK = 1.3, PIER = 45
 class Shape {
@@ -85,17 +86,16 @@ export function bridges(city: City, rails: Solid['rails'], painter: Painter, ani
 function top(city: City, d: Deck, painter: Painter, anisotropy: number): THREE.Mesh {
   const { line } = d, a = line.pts[0], b = line.pts[line.pts.length - 1], turn = Math.atan2(b[1] - a[1], b[0] - a[0]), c = Math.cos(turn), t = Math.sin(turn), flat = (p: Vec): Vec => [(p[0] - a[0]) * c + (p[1] - a[1]) * t, -(p[0] - a[0]) * t + (p[1] - a[1]) * c]
   const n = Math.max(2, Math.round(line.length / 4)), across = 3, rows = Array.from({ length: n + 1 }, (_, i) => Array.from({ length: across + 1 }, (_, k) => line.place((line.length * i) / n, -d.right + ((d.left + d.right) * k) / across).p)), all = rows.flat().map(flat)
-  const x0 = Math.min(...all.map((p) => p[0])), y0 = Math.min(...all.map((p) => p[1])), w = Math.max(...all.map((p) => p[0])) - x0, h = Math.max(...all.map((p) => p[1])) - y0, k = Math.min(12, 4096 / w, 4096 / h)
-  const canvas = document.createElement('canvas'); canvas.width = Math.ceil(w * k); canvas.height = Math.ceil(h * k)
+  const x0 = Math.min(...all.map((p) => p[0])), y0 = Math.min(...all.map((p) => p[1])), w = Math.max(...all.map((p) => p[0])) - x0, h = Math.max(...all.map((p) => p[1])) - y0, k = Math.min(16, 4096 / w, 4096 / h), pen = new Pen(), wide = Math.max(1, Math.ceil(w * k)), tall = Math.max(1, Math.ceil(h * k))
   // World metres to the picture: turn the bridge level, then y up.
-  painter.deck(canvas.getContext('2d')!, city.graph.edges[d.edge], [k * c, k * t, k * t, -k * c, -k * (a[0] * c + a[1] * t + x0), canvas.height - k * (a[0] * t - a[1] * c - y0)], k, canvas.width, canvas.height)
+  painter.deck(pen, city.graph.edges[d.edge], [k * c, k * t, k * t, -k * c, -k * (a[0] * c + a[1] * t + x0), tall - k * (a[0] * t - a[1] * c - y0)], k, wide, tall)
   const pos: number[] = [], nor: number[] = [], uv: number[] = [], ids: number[] = []
   rows.forEach((row, i) => row.forEach((p, j) => {
-    const q = flat(p); pos.push(p[0], city.ground.on(d.edge, p) + (city.graph.edges[d.edge].src.kind === 'path' ? 0.015 : 0), -p[1]); nor.push(0, 1, 0); uv.push(((q[0] - x0) * k) / canvas.width, ((q[1] - y0) * k) / canvas.height)
+    const q = flat(p); pos.push(p[0], city.ground.on(d.edge, p) + (city.graph.edges[d.edge].src.kind === 'path' ? 0.015 : 0), -p[1]); nor.push(0, 1, 0); uv.push(((q[0] - x0) * k) / wide, ((q[1] - y0) * k) / tall)
     if (i < n && j < across) { const o = i * (across + 1) + j; ids.push(o, o + across + 1, o + across + 2, o, o + across + 2, o + 1) }
   }))
-  const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = anisotropy
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ids)
-  const m = new THREE.Mesh(g, roadMaterial(map, THREE.DoubleSide)); m.receiveShadow = m.castShadow = true; m.matrixAutoUpdate = false
+  const m = new THREE.Mesh(g, groundMaterial(THREE.DoubleSide)); m.receiveShadow = m.castShadow = true; m.matrixAutoUpdate = false
+  crew().draw(pen.done(), wide, tall, true, (d) => { const p = pictures(d, anisotropy); m.userData.what = p.what; m.userData.grime = p.grime })
   return m
 }
