@@ -11,10 +11,10 @@ type N = any // a node of three's shading language; its types say less than they
 /** What a city's surfaces look like where they differ from the common ones. JUDGED BY EYE from general knowledge of each city, not from records. */
 const LOCAL: Record<string, Partial<Record<SurfaceName, Partial<Surface>>>> = {
   // Paths in the city's parks are mostly six-sided asphalt blocks. Between the buildings lies paving, not lawn.
-  'new-york': { slab: { photo: 'hexPavers', tint: '#76726c', other: '#6a665f' }, yard: { photo: 'concrete', tint: '#77736b', other: '#5f5a50' }, sidewalk: { tint: '#aaa59b', other: '#918c83' } },
-  saskatoon: { yard: { tint: '#46542b', other: '#625f35' }, sidewalk: { tint: '#aca79d', other: '#969086' }, asphaltOld: { tint: '#565553', other: '#5d5c5a' }, alley: { photo: 'gravel', tint: '#7d766a', other: '#6b645a' } },
-  'sf-wiggle': { sidewalk: { tint: '#aba497', other: '#938c81' } },
-  baku: { sidewalk: { photo: 'pavers', tint: '#a09784', other: '#8f8674' }, slab: { photo: 'pavers', tint: '#a89e8a', other: '#978d7a' }, yard: { photo: 'soil', tint: '#948a77', other: '#a39a88' } },
+  'new-york': { slab: { photo: 'hexPavers', tint: '#85807a', other: '#77736b' }, yard: { photo: 'concrete', tint: '#88847a', other: '#6d675c' }, sidewalk: { tint: '#726f68', other: '#615d57' } },
+  saskatoon: { yard: { tint: '#48562c', other: '#646136' }, sidewalk: { tint: '#747069', other: '#646059' }, asphaltOld: { tint: '#73726f', other: '#7c7b78' }, alley: { photo: 'gravel', tint: '#6f685e', other: '#5f584f' } },
+  'sf-wiggle': { sidewalk: { tint: '#736e65', other: '#625d56' } },
+  baku: { sidewalk: { photo: 'pavers', tint: '#938b79', other: '#847b6b' }, slab: { photo: 'pavers', tint: '#9b917f', other: '#8b8270' }, yard: { photo: 'soil', tint: '#e5d6ba', other: '#fceed3' } },
 }
 const COUNT = NAMES.length, blend = (hex: string) => new THREE.Color(hex)
 const tints = NAMES.map(() => new THREE.Vector4()), others = NAMES.map(() => new THREE.Vector4()), feels = NAMES.map(() => new THREE.Vector4())
