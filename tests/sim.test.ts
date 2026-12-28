@@ -12,30 +12,27 @@ import { load, skip } from './load.ts'
 
 const place = (lon: number, lat: number) => projection(load().info.origin).toLocal(lon, lat)
 const slope = (g: number) => ({ height: (x: number) => x * g, grade: (_x: number, _y: number, h: number) => g * Math.cos(h) }) as unknown as Ground
-const ride = (seconds: number, input: Partial<Input>, g = 0, start = newBike([0, 0], 0)) => { for (let i = 0; i < seconds * 60; i++) stepBike(start, { ...REST, ...input }, 1 / 60, slope(g), 'road', 175, null); return start }
+const ride = (seconds: number, input: Partial<Input>, g = 0, start = newBike([0, 0], 0)) => { for (let i = 0; i < seconds * 60; i++) stepBike(start, { ...REST, ...input }, 1 / 60, slope(g), null, false); return start }
 
 test('W-5: the bike settles at the speed the power gives, on the flat and downhill', () => {
   assert.ok(Math.abs(ride(90, { pedal: 1 }).v - steadySpeed(175, 0, 30)) < 0.1)
   const up = ride(120, { pedal: 1 }, 0.02); assert.ok(Math.abs(up.v / steadySpeed(175, 0.02, 30) - 1) < 0.05, `${up.v}`)
 })
 test('the electric bike cruises at 20 mph, reaches 25 with a push, and helps most uphill', () => {
-  const go = (seconds: number, push: boolean, g: number) => { const b = newBike([0, 0], 0); for (let i = 0; i < seconds * 60; i++) stepBike(b, { ...REST, pedal: 1, push }, 1 / 60, slope(g), 'road', 175, null, true); return b }
+  const go = (seconds: number, stand: boolean, g: number) => { const b = newBike([0, 0], 0); for (let i = 0; i < seconds * 60; i++) stepBike(b, { ...REST, pedal: 1, stand }, 1 / 60, slope(g), null, true); return b }
   const mph = (b: { v: number }) => b.v * 2.237
   assert.ok(Math.abs(mph(go(40, false, 0)) - 20) < 0.7, `${mph(go(40, false, 0))}`); assert.ok(Math.abs(mph(go(30, true, 0)) - 25) < 0.8, `${mph(go(30, true, 0))}`)
   assert.ok(go(4, false, 0).v > 1.25 * ride(4, { pedal: 1 }).v); assert.ok(go(40, false, 0.1).v > 1.8 * ride(40, { pedal: 1 }, 0.1).v)
   assert.ok(Math.abs(go(40, false, 0.05).v - steadySpeed(175, 0.05, 30, undefined, true)) < 0.1)
 })
-test('hills tire, rest recovers, and an empty rider still gets up', () => {
-  const b = ride(90, { pedal: 1, push: true }, 0.08); assert.ok(b.legs < 0.1, `legs ${b.legs}`); assert.ok(b.v > 0.7)
-  const before = b.legs; ride(60, {}, 0, b); assert.ok(b.legs > before + 0.2)
-})
-test('brakes stop within a believable distance and the bike never rolls back', () => {
-  const b = ride(40, { pedal: 1 }), x = b.p[0], v = b.v; for (let i = 0; i < 300 && b.v > 0; i++) stepBike(b, { ...REST, brake: 0.4 }, 1 / 60, slope(0), 'road', 175, null)
+test('brakes stop within a believable distance and a held brake then pushes slowly backwards', () => {
+  const b = ride(40, { pedal: 1 }), x = b.p[0], v = b.v; for (let i = 0; i < 300 && b.v > 0; i++) stepBike(b, { ...REST, brake: 0.4 }, 1 / 60, slope(0), null, false)
   const d = b.p[0] - x; assert.ok(d > (v * v) / 12 && d < (v * v) / 2, `${d.toFixed(1)} m from ${v.toFixed(1)} m/s`)
-  const still = ride(10, {}, 0.12); assert.ok(Math.abs(still.p[0]) < 0.01)
+  const still = ride(10, {}, 0.12); assert.ok(Math.abs(still.p[0]) < 0.01, 'left alone on a hill it stays')
+  const back = ride(4, { brake: 1 }); assert.ok(back.v < -0.5 && back.v > -2 && back.p[0] < -1, `${back.v}`)
 })
 test('the bike turns round in a narrow street when slow, and widens its bend with speed', () => {
-  const held = (v: number) => { const b = newBike([0, 0], 0); for (let i = 0; i < 120; i++) { b.v = v; stepBike(b, { ...REST, steer: 1 }, 1 / 60, slope(0), 'road', 175, null) } return b }
+  const held = (v: number) => { const b = newBike([0, 0], 0); for (let i = 0; i < 120; i++) { b.v = v; stepBike(b, { ...REST, steer: 1 }, 1 / 60, slope(0), null, false) } return b }
   let last = 0
   for (const v of [0.8, 1.5, 2.4, 4, 6.8, 11]) {
     const b = held(v), r = v / b.yaw; assert.ok(r > last - 0.01, `${r} m at ${v} m/s`); last = r
@@ -44,8 +41,18 @@ test('the bike turns round in a narrow street when slow, and widens its bend wit
   assert.ok(Math.abs(1.5 / held(1.5).yaw - 1.2) < 0.05)
   // Pedalling all the way round from a slow roll, starting from straight.
   const b = newBike([0, 0], 0); b.v = 1.5; let wide = 0
-  for (let i = 0; i < 600 && b.heading >= 0; i++) { stepBike(b, { ...REST, pedal: 1, steer: 1 }, 1 / 60, slope(0), 'road', 175, null); wide = Math.max(wide, b.p[1]) }
+  for (let i = 0; i < 600 && b.heading >= 0; i++) { stepBike(b, { ...REST, pedal: 1, steer: 1 }, 1 / 60, slope(0), null, false); wide = Math.max(wide, b.p[1]) }
   assert.ok(b.heading < 0 && wide < 3.5, `${wide} m wide`)
+})
+test('tricks: a hop leaves the ground and lands, a wheelie holds and never tips, a stoppie, a skid and no hands', () => {
+  const b = ride(8, { pedal: 1 }); let high = 0, air = 0
+  for (let i = 0; i < 90; i++) { ride(1 / 60, { pedal: 1, hop: true }, 0, b); high = Math.max(high, b.pose.hop); if (b.pose.hop > 0) air++ }
+  assert.ok(high > 0.3 && high < 0.8, `${high} m`); assert.ok(air > 20 && air < 60, 'held down, it is one hop'); assert.equal(b.pose.hop, 0)
+  ride(5, { pedal: 1, wheelie: true }, 0, b); assert.ok(b.pose.wheelie > 0.4 && b.pose.wheelie < 0.9)
+  ride(0.3, { wheelie: true, brake: 1 }, 0, b); assert.ok(b.pose.wheelie < 0.4); ride(3, { pedal: 1 }, 0, b); assert.ok(Math.abs(b.pose.wheelie) < 0.01)
+  b.v = 6; ride(0.4, { wheelie: true, brake: 0.5 }, 0, b); assert.ok(b.pose.wheelie < -0.1, `back wheel up: ${b.pose.wheelie}`)
+  ride(3, { pedal: 1 }, 0, b); const was = b.heading, v = b.v; ride(0.6, { skid: true, steer: 1 }, 0, b); assert.ok(b.pose.skid > 0.3 && b.v < v && b.heading !== was)
+  ride(1, { pedal: 1, hands: true }, 0, b); assert.ok(b.pose.hands > 0.9); const still = ride(3, { wheelie: true }); assert.ok(Math.abs(still.p[0]) < 0.01 && Math.abs(still.pose.wheelie) < 0.01, 'a track stand')
 })
 test('signals never give green to two groups at once, and always clear between', () => {
   for (const groups of [2, 3]) for (let t = 0; t < 200; t += 0.25) {

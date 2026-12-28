@@ -1,10 +1,10 @@
-// Times the parts of start-up that need no browser: reading the pack, connecting the lanes, the router, search, sidewalks, and a few routes.
+// Times the parts of start-up that need no browser: reading the pack, connecting the lanes, search, sidewalks, and a few ways.
 // Node only, so the times show which part is large, not what a browser takes. Usage: node --expose-gc scripts/probes/start.ts [city id]
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { projection } from '../../src/geo/coords.ts'
-import { Router } from '../../src/route/router.ts'
-import { Search } from '../../src/route/search.ts'
+import { wayThrough } from '../../src/sim/way.ts'
+import { Search } from '../../src/app/search.ts'
 import { cityOf } from '../../src/world/cities.ts'
 import { openCity } from '../../src/world/city.ts'
 import { LaneGraph } from '../../src/world/graph.ts'
@@ -25,13 +25,12 @@ time('new LaneGraph, first time', () => new LaneGraph(streets, data, cityOf(info
 const city = time('openCity (lanes, ground, bridges)', () => openCity(info, streets, data, ground, far))
 heap('after openCity')
 console.log(`streets ${streets.edges.length}, junctions ${city.graph.junctions.length}, areas ${streets.areas.length}, walks ${streets.walks.length}, places ${streets.places.length}, tiles ${info.tiles.have.length}, ground ${info.ground.map((g: { nx: number; ny: number }) => `${g.nx} by ${g.ny}`).join(' and ')}`)
-const router = time('new Router', () => new Router(city))
 time('new Solid', () => new Solid(city.graph, info.tiles.size, undefined, city.ground, streets.areas))
-time('new Search', () => new Search(city, router))
+time('new Search', () => new Search(city))
 time('pavementOf, first call', () => pavementOf(city))
-heap('after router, search and sidewalks')
+heap('after search and sidewalks')
 if (id === 'sf-wiggle') {
   const geo = projection(info.origin), place = (lon: number, lat: number) => geo.toLocal(lon, lat)
   for (const [name, a, b] of [['2 km, the Wiggle', place(-122.42723, 37.76935), place(-122.4425, 37.773)], ['8 km, Mission to the ocean', place(-122.42178, 37.7646), place(-122.5085, 37.7655)]] as const)
-    for (const mode of ['calm', 'direct', 'shortest'] as const) for (const turn of ['first', 'again']) time(`route ${name}, ${mode}, ${turn}`, () => router.find([a, b], mode))
+    for (const turn of ['first', 'again']) time(`route ${name}, ${turn}`, () => wayThrough(city, [a, b]))
 }

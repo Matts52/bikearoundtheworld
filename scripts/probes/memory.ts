@@ -11,9 +11,9 @@ await ready(`${base}?seed=1&ride=wiggle`)
 await page.evaluate(async ({ speed, tell }) => {
   const g = (window as any).game, v = g.view
   if (tell) { const drop = v.slabs.drop; v.slabs.drop = function (k: string) { const mesh = this.chunks.get(k)?.mesh; drop.call(this, k); mesh?.dispose?.() } }
-  const route = g.router.find([g.local([-122.42178, 37.7646]), g.router.aim(g.local([-122.5085, 37.7655])).p], 'calm')
-  await g.begin(route, 'memory'); g.ridePilot()
-  const line = g.guide.line; let s = 2, dir = 1, was = performance.now(); (window as any).ridden = 0
+  const route = [g.local([-122.42178, 37.7646]), g.local([-122.5085, 37.7655])]
+  await g.begin(route[0], 'memory'); g.ridePilot(route)
+  const line = g.pilot.line; let s = 2, dir = 1, was = performance.now(); (window as any).ridden = 0
   const tick = (now: number) => {
     const d = (speed * Math.min(100, now - was)) / 1000; s += dir * d; (window as any).ridden += d; was = now
     if (s > line.length - 40) dir = -1; if (s < 40) dir = 1

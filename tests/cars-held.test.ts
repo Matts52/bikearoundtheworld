@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Vec } from '../src/geo/coords.ts'
 import { angleDiff, Line } from '../src/geo/polyline.ts'
-import { Router } from '../src/route/router.ts'
+import { wayThrough } from '../src/sim/way.ts'
 import { newBike, stepBike } from '../src/sim/bike.ts'
 import { Pilot } from '../src/sim/pilot.ts'
 import { light } from '../src/sim/signals.ts'
@@ -20,7 +20,7 @@ let known: Way[] | undefined
 /** Every way out of a bikeway that comes to lights, as a route goes: from 25 m before to 25 m after. */
 const ways = (): Way[] => {
   if (known) return known
-  const city = baku.load(), g = city.graph, r = new Router(city), may = (e: PackEdge | any, d: Dir) => g.bikeMay(e, d), out: Way[] = []
+  const city = baku.load(), g = city.graph, may = (e: PackEdge | any, d: Dir) => g.bikeMay(e, d), out: Way[] = []
   const far = (e: any, dir: Dir, ahead: boolean): Vec => { // 25 m on, or into the straightest street after a short one
     const L = e.line.length, at = (x: any, d: Dir, s: number) => x.line.place(d === 1 ? s : x.line.length - s).p
     if (L > 32) return ahead ? at(e, dir, 25) : at(e, dir, L - 25)
@@ -31,8 +31,8 @@ const ways = (): Way[] => {
     const e = g.edges[a.edge]
     if (!noLight(g, a) || !g.bikeMay(e, a.dir)) continue
     for (const q of exits(g, e, a.dir, may, true)) {
-      const x = r.find([far(e, a.dir, false), far(q.edge, q.dir, true)], 'shortest')
-      if (!x || !x.runs.some((y) => y.edge === e.id && y.dir === a.dir) || !x.runs.some((y) => y.edge === q.edge.id && y.dir === q.dir)) continue
+      const x = wayThrough(city, [far(e, a.dir, false), far(q.edge, q.dir, true)])
+      if (!x) continue
       const line = new Line(x.pts); out.push({ name: `${j.id}: ${e.id} to ${q.edge.id}`, line, over: mouthsOf(g).on(line) })
     }
   }
@@ -67,7 +67,7 @@ test('the rider that rides by itself, on every fifth of those ways, is never on 
     if (n % 5) continue
     const pilot = new Pilot(g, w.line.pts), q = pilot.line.place(0.5), b = newBike(q.p, q.heading), t = new Traffic(g, 3 + n, 60, 12, 0, ground); t.fill(b); for (let i = 0; i < 600; i++) t.step(STEP, b)
     for (let i = 0; i < 60 * 200 && !pilot.done; i++) {
-      stepBike(b, pilot.input(b, t, 1 / 60), 1 / 60, ground, 'road', 175, null); if (i % 2) t.step(STEP, b)
+      stepBike(b, pilot.input(b, t, 1 / 60), 1 / 60, ground, null, false); if (i % 2) t.step(STEP, b)
       const m = w.over.find((x) => pilot.s + HALF_BIKE > x.from + 0.6 && pilot.s - HALF_BIKE < x.to - 0.6)
       if (m) { crossed++; for (const a of m.arms) assert.equal(light(m.junction, a.group, t.time).light, 'red', `${w.name} at ${t.time.toFixed(1)} s, ${pilot.s.toFixed(1)} m`) }
     }
@@ -130,11 +130,11 @@ test('who pushes over their own street at lights is told of its cars, and never 
   }
   assert.ok(go > 50 && green > 1000, `${go} times to go, ${green} times green`)
 })
-test('the rider that rides by itself pushes over from a street only while its cars are held', { skip: baku.skip }, () => {
+test('the rider that rides by itself crosses from a street only while its cars are held', { skip: baku.skip }, () => {
   const { graph: g, ground } = baku.load(); let on = 0, done = 0
   for (const [n, w] of fromStreet().filter((x) => x.over.length === 1).slice(0, 8).entries()) {
-    const m = w.over[0], pilot = new Pilot(g, w.line.pts), q = pilot.line.place(0.5), b = newBike(q.p, q.heading), t = new Traffic(g, 3 + n, 0, 0, 0, ground); pilot.crosses = w.over; pilot.pushes = [{ from: 18, to: pilot.line.length }]
-    for (let i = 0; i < 60 * 150 && !pilot.done; i++) { stepBike(b, pilot.input(b, t, 1 / 60), 1 / 60, ground, 'road', 175, null); if (i % 2) t.step(STEP, b); if (pilot.s + HALF_BIKE > m.from + 0.6 && pilot.s - HALF_BIKE < m.to - 0.6) { on++; for (const a of m.arms) assert.equal(light(m.junction, a.group, t.time).light, 'red', `${w.name} at ${t.time.toFixed(1)} s, ${pilot.s.toFixed(1)} m`) } }
+    const m = w.over[0], pilot = new Pilot(g, w.line.pts), q = pilot.line.place(0.5), b = newBike(q.p, q.heading), t = new Traffic(g, 3 + n, 0, 0, 0, ground);
+    for (let i = 0; i < 60 * 150 && !pilot.done; i++) { stepBike(b, pilot.input(b, t, 1 / 60), 1 / 60, ground, null, false); if (i % 2) t.step(STEP, b); if (pilot.s + HALF_BIKE > m.from + 0.6 && pilot.s - HALF_BIKE < m.to - 0.6) { on++; for (const a of m.arms) assert.equal(light(m.junction, a.group, t.time).light, 'red', `${w.name} at ${t.time.toFixed(1)} s, ${pilot.s.toFixed(1)} m`) } }
     if (pilot.done) done++; else assert.ok(!ground || pilot.s > 15, `${w.name}: got to ${pilot.s.toFixed(0)} m`)
   }
   assert.ok(done >= 7 && on > 500, `${done} got over`)
