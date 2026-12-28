@@ -96,4 +96,5 @@ Market used to look over the empty edge of the map and now looks into downtown: 
 
 - A tall building's own record can describe the building next to it: OpenStreetMap gives the Westin St. Francis 60 m, the survey 119.
 - The city's compass letters are wrong for part of the Embarcadero, which made one side look protected and the other bare.
+- A rule that took assumed parked cars off a bike path narrowed the street, and that moved its car lanes on to the path in New York.
 - A rule for one city's shore turned another city's riverside paths into water, and only a reviewer saw it. A test now rides every bikeable metre of all three.

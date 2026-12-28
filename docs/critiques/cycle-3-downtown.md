@@ -71,6 +71,6 @@ Given by `release-critic` on 252cf4f, before the two blockers below were worked 
 | Performance and reliability | 2 | Within the budget for the whole game, over the cycle's own allowance on old scenes; 30 minutes of memory not tested |
 | Engineering | 3 | Tests pass; some proved less than the documents said, now reworded |
 
-**The gate's decision:** another short cycle, for two blockers: stop signs only the map has shown as certainly none, and bike paths drawn inside car lanes. @@RECHECK@@
+**The gate's decision:** another short cycle, for two blockers: stop signs only the map has shown as certainly none, and bike paths drawn inside car lanes. Both were then fixed. `fidelity-auditor` checked twice more: the first fix had put 71 m of Polk and 8th Street's bikeway on the wrong side and missed all-way stops, and this cycle had pushed New York's car lanes over the bike paths on Delancey Street and Flushing Avenue. It confirmed San Francisco as fixed, with no blocker left among its findings. New York's fix came after its last look and is checked by a test and by measurement only. Sansome's one-way that ends at 20:00 stays open in backlog 50: the game shows it as one-way all day.
 
 Three changes that would raise the score most: fix those two; have the player ride the Embarcadero and Market for ten minutes; win back the frame time (backlog 55) and test 30 minutes of memory downtown.

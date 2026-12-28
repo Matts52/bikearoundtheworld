@@ -359,7 +359,7 @@ records.fit(streets, data)
 if (records.sides) data.sideUnsure = edges.flatMap((e, i) => { const b = data.bike[i]?.f; return unsided.has(e) && b && b.type !== 'shared' ? [i] : [] })
 // Where a mapped bike path runs through the strip where parked cars are assumed, none are drawn. INFERRED from where the two lie.
 {
-  const near = new Grid<Line>(30); let count = 0
+  const near = new Grid<Line>(30); let count = 0, stay = 0
   for (const e of edges) if (e.kind === 'path' && e.bikeOk) { const [w, s, x, n] = boxOf(e.pts); near.add(new Line(e.pts), w, s, x, n) }
   edges.forEach((e, id) => {
     if (e.kind !== 'street' || e.cls === 'service' || (e.parkL !== null && e.parkR !== null)) return
@@ -371,10 +371,25 @@ if (records.sides) data.sideUnsure = edges.flatMap((e, i) => { const b = data.bi
       for (const o of near.around(q.p, 16)) { const h = o.nearest(q.p); if (Math.abs(Math.cos(h.heading - q.heading)) < 0.9 || h.d < 2) continue; if (Math.cos(q.heading) * (h.p[1] - q.p[1]) - Math.sin(q.heading) * (h.p[0] - q.p[0]) > 0) l ||= h.d - 1.6 < edgeL - 0.5; else r ||= h.d - 1.6 < edgeR - 0.5 }
       if (l) seen.l++; if (r) seen.r++
     }
-    if (e.parkL === null && seen.l > seen.n / 2) { e.tightL = true; count++ }
-    if (e.parkR === null && seen.r > seen.n / 2) { e.tightR = true; count++ }
+    // Without parking the street is narrower, and its lanes move to its new middle. Where that puts more of the path under a car lane than it frees, the parking stays.
+    const covered = () => {
+      const x = sectionOf(e, bike?.f ?? null, bike?.b ?? null); let lane = 0, all = 0
+      for (let d = Math.min(8, line.length / 2); d < line.length; d += 8) {
+        const q = line.place(d), on = new Set([...near.around(q.p, 16)].flatMap((o) => { const h = o.nearest(q.p); if (Math.abs(Math.cos(h.heading - q.heading)) < 0.9) return []; const side = Math.cos(q.heading) * (h.p[1] - q.p[1]) - Math.sin(q.heading) * (h.p[0] - q.p[0]); return x.strips.filter((s) => side > s.from && side < s.to).map((s) => s.kind) }))
+        const under = on.has('drive') || on.has('turn') || on.has('bus'); if (under) lane++; if (under || on.has('park')) all++
+      }
+      return { lane, all }
+    }
+    const tightL = e.parkL === null && seen.l > seen.n / 2, tightR = e.parkR === null && seen.r > seen.n / 2
+    if (!tightL && !tightR) return
+    const before = covered()
+    if (tightL) e.tightL = true
+    if (tightR) e.tightR = true
+    const after = covered()
+    if (after.lane - before.lane > before.all - after.all) { delete e.tightL; delete e.tightR; stay++ } else count += Number(tightL) + Number(tightR)
   })
   report['street sides with no parked cars drawn, because a bike path runs there'] = count
+  report['streets that keep assumed parking beside a bike path, so that no car lane moves on to it'] = stay
 }
 // A copy of a kerbside bikeway that had to stay, because other paths are joined to it, is laid on the bikeway the city records: one bikeway, where it is, and not a second one in a car lane.
 {
