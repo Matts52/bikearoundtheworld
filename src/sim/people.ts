@@ -7,6 +7,7 @@ import type { LaneGraph } from '../world/graph.ts'
 import { apart, type Ground } from '../world/ground.ts'
 import { type Crossing, type Walks, walksOf, type Way } from '../world/walks.ts'
 import { light } from './signals.ts'
+import { type Town, townOf } from './town.ts'
 
 export interface Person {
   id: number; tint: number; tall: number; pace: number; way: Way; next: Way | null; s: number; v: number; side: number
@@ -23,7 +24,11 @@ export interface Person {
   p: Vec; heading: number; was: Vec; wasHeading: number
   /** Height, in a city with bridges: those above and below take no notice of each other. */
   z?: number
+  /** Not going anywhere for now: talking in a small group, looking at a phone, or sitting on the steps of a house. INVENTED, like everyone here. */
+  idle?: Idle
 }
+/** `home`: their spot. `face`: the way they look. `until`: when they walk on, by the clock of the traffic. */
+export interface Idle { pose: 'talk' | 'phone' | 'sit'; home: Vec; face: number; until: number }
 /** Something on wheels whose path goes over a crosswalk. */
 export interface Coming { p: Vec; heading: number; v: number; len: number; width: number; /** Metres from its front to the crosswalk. */ to: number }
 interface Rider { p: Vec; heading: number; v: number; z?: number }
@@ -42,7 +47,7 @@ const AWAY: Rider = { p: [1e6, 1e6], heading: 0, v: 0 }
 
 /** From a point to the side of a turned box, metres; 0 inside it. */
 export const gapTo = (o: Vec, p: Vec, h: number, len: number, width: number) => gapAt(o[0], o[1], p[0], p[1], h, len, width)
-const gapAt = (ox: number, oy: number, px: number, py: number, h: number, len: number, width: number) => { const x = ox - px, y = oy - py, c = Math.cos(h), s = Math.sin(h); return Math.hypot(Math.max(0, Math.abs(x * c + y * s) - len / 2), Math.max(0, Math.abs(y * c - x * s) - width / 2)) }
+const gapAt = (ox: number, oy: number, px: number, py: number, h: number, len: number, width: number) => { const x = ox - px, y = oy - py, c = Math.cos(h), s = Math.sin(h); const u = Math.max(0, Math.abs(x * c + y * s) - len / 2), v = Math.max(0, Math.abs(y * c - x * s) - width / 2); return Math.sqrt(u * u + v * v) }
 
 /** A list filled anew each step. Emptying an array throws its memory away, so it is written over instead and only cut to length at the end: a step then makes no garbage. */
 export class Bag<T> {
@@ -82,7 +87,11 @@ export class People {
   private ground: Ground | null
   /** For each stretch of sidewalk, how far to its left people keep and how much they spread, every two metres, so as not to walk along a cycleway drawn beside the street. */
   private beside = new Map<string, [number, number][]>()
-  constructor(graph: LaneGraph, seed: number, want: number, ground: Ground | null = null) { this.ground = ground; this.graph = graph; this.chance = rng(seed ^ 0x5eed); this.want = want }
+  /** Chance for those who stand about: of its own, so that who walks where does not depend on them. */
+  private habits: Rng
+  private readonly town: Town
+  private time = 0
+  constructor(graph: LaneGraph, seed: number, want: number, ground: Ground | null = null) { this.town = townOf(graph.rules.id); this.habits = rng(seed ^ 0x1d1e); this.ground = ground; this.graph = graph; this.chance = rng(seed ^ 0x5eed); this.want = want }
   private get walks(): Walks { return walksOf(this.graph) }
 
   // ---------- Comings and goings
@@ -103,10 +112,63 @@ export class People {
     w.next = this.choose(w)
     this.list.push(w)
   }
+  /** People who stand about: at corners, by shop doors and on the steps of houses, always on the side of the buildings, clear of those who walk by.
+   * Which doors are shops is not known here, so busy streets stand in for them. When the ride begins, all of them; later one group a step. */
+  private gather(rider: Rider, filling: boolean) {
+    const all = this.starts.reduce((sum, x) => sum + x.weight, 0)
+    for (let i = 0; i < (filling ? this.want * 3 : 1); i++) {
+      const left = this.wantIdle - this.idlers()
+      if (left <= 0 || !all) return
+      let r = this.habits() * all
+      const pick = this.starts.find((x) => (r -= x.weight) <= 0), where = this.habits(), size = this.habits(), roll = this.habits()
+      if (!pick) continue
+      const way = pick.way, e = way.edge, L = way.line.length, busy = (DRAW[e.src.cls] ?? 1) > 1, sit = this.town.steps && !busy && roll < 0.5
+      const s = where < 0.4 && !sit ? 2 + where * 5 : 3 + ((where - 0.4) / 0.6) * Math.max(0, L - 6), n = Math.min(left, sit ? (size < 0.7 ? 1 : 2) : size < 0.35 ? 1 : size < 0.75 ? 2 : size < 0.92 ? 3 : 4)
+      if (L < 8) continue
+      const at = way.line.place(s), from = e.line.nearest(at.p), ux = (at.p[0] - from.p[0]) / Math.max(0.1, from.d), uy = (at.p[1] - from.p[1]) / Math.max(0.1, from.d)
+      // From the line people walk along to the wall behind it, less half a body.
+      const wall = (from.side > 0 ? Math.min(e.section.left + e.section.sidewalkL, e.src.roomL) : Math.min(e.section.right + e.section.sidewalkR, e.src.roomR)) - from.d - 0.3, clear = way.room + 0.55
+      if (wall < clear) continue
+      const front = Math.abs(angleDiff(Math.atan2(at.p[1] - rider.p[1], at.p[0] - rider.p[0]), rider.heading)) < 0.8, d = dist(at.p, rider.p)
+      if (d > KEEP - 5 || d < (filling ? 6 : front ? AHEAD : NEAR)) continue
+      const round = n > 2 && wall - clear > 0.7, mid = round ? wall - 0.45 : wall, cx = at.p[0] + ux * mid, cy = at.p[1] + uy * mid, group: Person[] = [], until = this.time + 40 + this.habits() * 200
+      for (let k = 0; k < n; k++) {
+        // Three or more in a ring, two face to face along the wall, one with their back to it.
+        const turn = at.heading + (k / n) * Math.PI * 2, along = (k - (n - 1) / 2) * (sit ? 0.7 : 0.85), p: Vec = round ? [cx + Math.cos(turn) * 0.5, cy + Math.sin(turn) * 0.5] : [cx + Math.cos(at.heading) * along, cy + Math.sin(at.heading) * along]
+        if (this.list.some((o) => dist(o.p, p) < 1) || this.graph.around(p, 1).size && [...this.graph.around(p, 1)].some((o) => o !== e && o.src.kind !== 'freeway' && o.line.nearest(p).d < o.section.left + 0.4)) break
+        const face = n === 1 || sit ? Math.atan2(-uy, -ux) + (this.habits() - 0.5) * 0.7 : round ? turn + Math.PI : at.heading + (k < n / 2 ? 0 : Math.PI) + (this.habits() - 0.5) * 0.5
+        const tint = this.habits(), w: Person = { id: ++this.ids, tint, tall: 0.9 + this.habits() * 0.17, pace: 1.1 + this.habits() * 0.5, way, next: null, s, v: 0, side: this.habits() * 1.3 - 0.3, bold: false, go: false, off: 0, offUntil: 0, wait: 0, walked: tint * 9, fade: filling ? 1 : 0, going: false, p, heading: face, was: p, wasHeading: face, idle: { pose: sit ? 'sit' : n === 1 ? 'phone' : 'talk', home: p, face, until: until + k * 0.7 } }
+        if (this.ground) w.z = this.ground.on(e.id, p)
+        group.push(w)
+      }
+      this.list.push(...group)
+    }
+  }
+  /** One step of somebody who stands about: out of the way of wheels that come close, back to their spot, and off when it is time. */
+  private linger(w: Person, dt: number, time: number, rider: Rider) {
+    const { home, face, until } = w.idle!
+    w.was = w.p; w.wasHeading = w.heading; w.v = 0; w.wait = 0
+    if (time > until) { w.idle = undefined; w.next = this.choose(w); return }
+    let away = this.dodge(w, rider, dt)
+    for (let i = 0; i < this.closeBy && !away; i++) away = this.dodge(w, this.close[i], dt)
+    const dx = home[0] - w.p[0], dy = home[1] - w.p[1], d = Math.sqrt(dx * dx + dy * dy)
+    if (!away && d > 0.03) { const step = Math.min(d, 0.8 * dt); w.p = [w.p[0] + (dx / d) * step, w.p[1] + (dy / d) * step]; w.walked += step }
+    if (!away) w.heading = angleDiff(w.heading + clamp(angleDiff(face, w.heading), -3 * dt, 3 * dt), 0)
+  }
+  /** Steps aside from wheels that come this way: people see a bike on the sidewalk and move off its line. True if they had to. */
+  private dodge(w: Person, b: Rider & Partial<Body>, dt: number): boolean {
+    if (b.v < 0.8 || Math.abs(b.p[0] - w.p[0]) > 12 || Math.abs(b.p[1] - w.p[1]) > 12) return false
+    const c = Math.cos(b.heading), s = Math.sin(b.heading), dx = w.p[0] - b.p[0], dy = w.p[1] - b.p[1], fore = dx * c + dy * s - (b.len ?? 1.8) / 2, side = -dx * s + dy * c
+    if (fore < -0.8 || fore > 1 + b.v * 1.3 || Math.abs(side) > (b.width ?? 0.6) / 2 + 0.55) return false
+    const k = Math.abs(side) > 0.05 ? Math.sign(side) : w.id % 2 ? 1 : -1, step = 2.2 * dt
+    w.p = [w.p[0] - s * k * step, w.p[1] + c * k * step]; w.walked += step
+    return true
+  }
   fill(rider: Rider) {
     this.list.length = 0; this.on.clear(); this.on.seal(); this.startsAt = [Infinity, Infinity]
     if (!this.want) return
     this.refresh(rider.p)
+    this.gather(rider, true)
     for (let i = 0; i < this.want * 5 && this.list.length < this.want; i++) this.spawn(rider, true)
   }
   save() { return this.list.map((w) => ({ ...w })) }
@@ -162,6 +224,9 @@ export class People {
     }
   }
   private count() { let n = 0; for (const w of this.list) if (!w.going) n++; return n }
+  private idlers() { let n = 0; for (const w of this.list) if (!w.going && w.idle) n++; return n }
+  /** How many of those wanted stand about. */
+  private get wantIdle() { return Math.round(this.want * this.town.standing) }
   /** Turned down: the farthest go first, and anyone close enough to be seen fades. */
   private thin(rider: Rider) {
     if (this.count() <= this.want) return
@@ -174,7 +239,8 @@ export class People {
   step(dt: number, time: number, rider: Rider, coming: Pick<Lists<string, Coming>, 'get'> | Map<string, Coming[]>, bodies: Body[]) {
     if (this.want) this.refresh(rider.p)
     this.thin(rider)
-    if (this.count() < this.want) this.spawn(rider, false)
+    this.time = time
+    if (this.count() < this.want) { if (this.idlers() < this.wantIdle) this.gather(rider, false); if (this.count() < this.want) this.spawn(rider, false) }
     this.byWay.clear()
     for (const w of this.list) this.byWay.put(w.way.key, w)
     this.byWay.seal()
@@ -196,6 +262,7 @@ export class People {
     this.on.seal()
   }
   private move(w: Person, dt: number, time: number, rider: Rider, coming: Pick<Lists<string, Coming>, 'get'> | Map<string, Coming[]>, along: readonly Person[], bodies: readonly Body[]) {
+    if (w.idle) return this.linger(w, dt, time, rider)
     const cross = w.way.cross
     let top = w.pace
     if (cross) {
@@ -207,7 +274,7 @@ export class People {
       // The rider is on the sidewalk and in the way.
       if (this.blocked(w, rider.p, rider.heading, rider.v, 1.8, 0.6)) top = 0
     }
-    for (const o of along) if (o !== w && (o.s > w.s || (o.s === w.s && o.id < w.id)) && o.s - w.s < 1 && Math.abs(o.side - w.side) * w.way.room < 0.5) top = Math.min(top, o.s - w.s < 0.55 ? 0 : o.v)
+    for (const o of along) if (o !== w && !o.idle && (o.s > w.s || (o.s === w.s && o.id < w.id)) && o.s - w.s < 1 && Math.abs(o.side - w.side) * w.way.room < 0.5) top = Math.min(top, o.s - w.s < 0.55 ? 0 : o.v)
     w.v += clamp(top - w.v, -5 * dt, 2.5 * dt)
     w.wait = w.v < 0.1 ? w.wait + dt : 0
     if (w.wait > 40 && !cross) { // tired of waiting: some other way
@@ -237,7 +304,8 @@ export class People {
       w.p = [w.p[0] + x * 1.8 * dt, w.p[1] + y * 1.8 * dt]; w.v = 0
       return
     }
-    const q = this.spot(w), dx = q.p[0] - w.p[0], dy = q.p[1] - w.p[1], d = Math.hypot(dx, dy), step = Math.min(d, Math.max(w.v * 1.5, w.off || w.v > 0.05 ? 0.7 : 0) * dt)
+    if (!cross && this.dodge(w, rider, dt)) { w.v = 0; return }
+    const q = this.spot(w), dx = q.p[0] - w.p[0], dy = q.p[1] - w.p[1], d = Math.sqrt(dx * dx + dy * dy), step = Math.min(d, Math.max(w.v * 1.5, w.off || w.v > 0.05 ? 0.7 : 0) * dt)
     if (d > 1e-6 && step > 0) { w.p = [w.p[0] + (dx / d) * step, w.p[1] + (dy / d) * step]; w.walked += step }
     const face = w.v < 0.1 && w.next?.kind === 'cross' && w.way.line.length - w.s < 1.6 ? w.next.line.place(0, 0, GLANCE).heading : step > 1e-4 && d > 0.02 ? Math.atan2(dy, dx) : q.heading
     w.heading = angleDiff(w.heading + clamp(angleDiff(face, w.heading), -5 * dt, 5 * dt), 0)

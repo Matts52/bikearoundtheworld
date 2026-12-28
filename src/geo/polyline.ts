@@ -1,6 +1,7 @@
 import type { Vec } from './coords.ts'
 
-export const dist = (a: Vec, b: Vec) => Math.hypot(a[0] - b[0], a[1] - b[1])
+/** Not `Math.hypot`: that is several times slower and makes garbage, and it is asked thousands of times a frame. */
+export const dist = (a: Vec, b: Vec) => { const x = a[0] - b[0], y = a[1] - b[1]; return Math.sqrt(x * x + y * y) }
 export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 /** Smallest signed difference a-b between two angles, in -π..π. */
 export const angleDiff = (a: number, b: number) => {
@@ -48,7 +49,7 @@ export class Line {
       const a = this.pts[i], b = this.pts[i + 1], L = this.at[i + 1] - this.at[i]
       const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L
       const t = clamp((p[0] - a[0]) * ux + (p[1] - a[1]) * uy, Math.max(0, s0 - this.at[i]), Math.min(L, s1 - this.at[i]))
-      const qx = a[0] + ux * t, qy = a[1] + uy * t, off = Math.hypot(p[0] - qx, p[1] - qy)
+      const qx = a[0] + ux * t, qy = a[1] + uy * t, dx = p[0] - qx, dy = p[1] - qy, off = Math.sqrt(dx * dx + dy * dy)
       if (off < d) { at = this.at[i] + t; side = ux * (p[1] - qy) - uy * (p[0] - qx); d = off; heading = Math.atan2(uy, ux); x = qx; y = qy }
     }
     return { s: at, side, d, heading, p: [x, y] }

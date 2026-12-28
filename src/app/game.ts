@@ -12,6 +12,7 @@ import { gaps, isOpen, nobodyKnows, type Stress, unsaid, whoFirst } from '../rou
 import { type Bike, EFFORT, type Input, newBike, REST, stepBike } from '../sim/bike.ts'
 import { Pilot } from '../sim/pilot.ts'
 import { type Light, light } from '../sim/signals.ts'
+import { townOf } from '../sim/town.ts'
 import { Traffic } from '../sim/traffic.ts'
 import { pullIn } from '../world/area.ts'
 import { type City, openCity } from '../world/city.ts'
@@ -228,7 +229,7 @@ export class Game {
     if (!auto) { this.store.data.rodeBefore = true; this.store.write() }
   }
   /** Tells the streets how full to be. The settings can change at any moment, here or in another tab, and count as part of what the player does. */
-  private crowd() { const s = this.settings; this.traffic.cars = CROWD.cars[s.cars]; this.traffic.bikes = CROWD.bikes[s.bikes]; this.traffic.people.want = CROWD.people[s.people] }
+  private crowd() { const s = this.settings; const t = townOf(this.id); this.traffic.cars = Math.round(CROWD.cars[s.cars] * t.cars); this.traffic.bikes = Math.round(CROWD.bikes[s.bikes] * t.bikes); this.traffic.people.want = Math.round(CROWD.people[s.people] * t.people) }
   /** What is switched off, in words, or nothing. */
   missing(): string { return (Object.keys(LIFE) as Life[]).filter((k) => this.settings[k] === 'off').map((k) => LIFE[k].toLowerCase()).join(', ') }
   /** Lets the pilot ride the current route, with everything else as in a normal ride. */
