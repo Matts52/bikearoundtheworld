@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { gzipSync } from 'node:zlib'
 import { baku } from './baku.ts'
 import { isOneway } from './bikeways.ts'
+import { coverage } from './facts.ts'
 import { cm, count, type Frame, inTunnel, type Osm, type Records, type Report } from './frame.ts'
 import { type Area, AREAS, BAKU, chosen, DOWNTOWN, NEW_YORK, ORIGIN, PART, PILOT, SASKATOON } from './pilot-area.ts'
 import { roadside } from './kerb.ts'
@@ -587,6 +588,7 @@ export async function build(AREA: Area, city: (frame: Frame) => Promise<Records>
   report['junctions'] = { signal: graph.junctions.filter((j) => j.signal).length, 'with a stop sign': graph.junctions.filter((j) => j.approaches.some((a) => a.control === 'stop')).length, all: graph.junctions.length }
   report['signal timings'] = 'assumed'
   report['buildings'] = { kept: standing.length, 'removed, on a street today': gone, 'over a street that runs through them': lifted, 'in several heights': standing.filter((b) => b.tiers).length }
+  report['what is on record about buildings'] = coverage(standing)
   if (standing.some((b) => b.how)) report['building heights'] = count(standing, (b) => b.how ?? 'as the city\'s source')
   if (!records.noTunnels) report['streets in tunnels, left out'] = count(osm.filter((o) => o.type === 'way' && o.tags?.tunnel === 'yes' && o.geometry?.some((g) => inArea(pt([g.lon, g.lat]))) && (STREET.has(o.tags.highway) || o.tags.highway?.startsWith('motorway') || o.tags.highway === 'busway')), (o) => `${o.tags!.name ?? 'no name'} (way ${o.id})`)
   report['closed to private cars, km'] = km(edges.filter((x) => x.noCars).map((edge) => ({ edge })))

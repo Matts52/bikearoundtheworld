@@ -10,6 +10,7 @@ import { cranes, heightsFrom, onPier, passages, readBuildings, readDecks, readPi
 import { DOWNTOWN, PART, pieceAt, SURVEY, WEST } from './pilot-area.ts'
 import { PLANTING } from './planting.ts'
 import { openPicture } from './usgs.ts'
+import { fromMap, giveSanFrancisco, wallsOf } from './facts.ts'
 import { type Building, cm, count, type Feature, type Frame, type Height, linesOf, type Osm, type Records } from './frame.ts'
 
 /** Names the city and the map write differently for the same road. */
@@ -50,7 +51,14 @@ export async function sanFrancisco({ raw, taken, pt, toLonLat, inArea, osm }: Fr
     const mid: Vec = [b.ring.reduce((t: number, p: Vec) => t + p[0], 0) / b.ring.length, b.ring.reduce((t: number, p: Vec) => t + p[1], 0) / b.ring.length]
     return ![...over.near(...mid, ...mid)].some((o) => inside(mid, o.ring))
   }) as Building[]
-  const buildings = [...older, ...towers]
+  const buildings = [...older, ...towers], factsTally: Record<string, number> = {}
+  {
+    const rows = (name: string) => JSON.parse(raw(name).toString()), outside = (lon: number, lat: number) => !(lat < WEST.north && lat > WEST.south && lon > WEST.west && lon < WEST.east), seen = new Set<string>()
+    const roll = [...rows('roll.json'), ...rows(`roll${PART}.json`).filter((r: any) => r.the_geom && outside(r.the_geom.coordinates[0], r.the_geom.coordinates[1]))]
+    const parcels = [...read('parcels'), ...read(`parcels${PART}`)].filter((f) => !seen.has(f.properties.blklot!) && !!seen.add(f.properties.blklot!)).flatMap((f) => (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates).map((poly: number[][][]) => ({ id: f.properties.blklot!, ring: poly[0].slice(0, -1).map(pt) })))
+    const tall = rows('tall.json').map((r: any) => ({ facts: { walls: wallsOf(r.facade_material) }, ring: (r.polygon.type === 'Polygon' ? r.polygon.coordinates[0] : r.polygon.coordinates[0][0]).slice(0, -1).map(pt) })).map((t: any) => (t.facts.walls ? t : { ...t, facts: {} }))
+    giveSanFrancisco(buildings, pt, roll, parcels, tall, fromMap([...rows('facades.json').elements, ...rows(`buildings${PART}.json`).elements], pt), factsTally)
+  }
 
   /** How far a record's line may lie from its street, metres. One line stands for both roadways of the Embarcadero, 40 m across. */
   const FAR = 25
@@ -240,7 +248,7 @@ export async function sanFrancisco({ raw, taken, pt, toLonLat, inArea, osm }: Fr
   }
   const tally: Records['tally'] = {
     get bikeways() { return { 'bikeway records': { joined: usedBike.size, 'not joined': bikeRows.length - usedBike.size }, 'city path records beside a road, left to the map': offRoad.size, 'streets beside a bikeway record that was not matched, shown as unknown': unmatched } },
-    get joins() { return { 'building heights downtown from': heightsFrom, 'parts of towers left out as cranes': cranes.left, 'bikeway records dropped': dropped, 'bikeway disputes': disputes.length, 'stop signs': { records: stopRows.length, approaches: placed, 'not placed': stopsLost.length, 'compared with the map': mapSigns, 'shared with a roadway beside': stopsShared, 'moved to before the first of two roadways': stopsMoved } } },
+    get joins() { return { 'building heights downtown from': heightsFrom, 'what records say of buildings': factsTally, 'parts of towers left out as cranes': cranes.left, 'bikeway records dropped': dropped, 'bikeway disputes': disputes.length, 'stop signs': { records: stopRows.length, approaches: placed, 'not placed': stopsLost.length, 'compared with the map': mapSigns, 'shared with a roadway beside': stopsShared, 'moved to before the first of two roadways': stopsMoved } } },
     get trees() { return { 'left out': treesLeft, 'trunk size unknown': unsized } },
   }
   const layers = new Map(osm.filter((o) => o.type === 'way' && o.tags?.bridge).map((o) => [o.id, Number(o.tags!.layer) || 1]))
@@ -254,10 +262,12 @@ export async function sanFrancisco({ raw, taken, pt, toLonLat, inArea, osm }: Fr
       ground: { name: 'USGS 3D Elevation Program', licence: 'Public domain', taken: taken(SURVEY[0].name), url: 'https://www.usgs.gov/3d-elevation-program' },
       buildings: { name: 'DataSF building footprints of 2010; downtown, outlines © OpenStreetMap contributors', licence: 'PDDL; ODbL 1.0', taken: taken(`buildings${PART}.json`), url: 'https://data.sf.gov' },
       roofs: { name: 'USGS 3D Elevation Program, laser survey CA_SanFrancisco_1_B23: heights of buildings, piers and bridges downtown', licence: 'Public domain', taken: taken(`roofs${PART}.bin.gz`), url: 'https://www.usgs.gov/3d-elevation-program' },
+      roll: { name: 'San Francisco Assessor-Recorder, property tax roll of 2025: year, floors and use of each parcel', licence: 'PDDL', taken: taken('roll.json'), url: 'https://data.sf.gov/d/wv5m-vpq2' },
+      tall: { name: 'San Francisco Tall Building Inventory: walls of tall buildings', licence: 'PDDL', taken: taken('tall.json'), url: 'https://data.sf.gov/d/5kya-mfst' },
       parks: { name: '© OpenStreetMap contributors, things in parks', licence: 'ODbL 1.0', taken: taken('parks.json'), url: 'https://www.openstreetmap.org/copyright' },
       parkTrees: { name: 'USGS 3D Elevation Program, laser survey CA_SanFrancisco_1_B23', licence: 'Public domain', taken: taken('canopy.bin.gz'), url: 'https://www.usgs.gov/3d-elevation-program' },
     },
-    licence: 'streets.json, city.json, ground.bin, skyline.json and tiles contain information from OpenStreetMap, © OpenStreetMap contributors, and are available under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).\ncity.json is DataSF records (Public Domain Dedication and License) joined and fitted to OpenStreetMap streets. tiles holds DataSF buildings and trees, moved or left out to fit those streets, downtown buildings with OpenStreetMap outlines and heights from a USGS 3D Elevation Program laser survey (public domain), park trees found in a USGS 3D Elevation Program laser survey (public domain), and shop names and things in parks from OpenStreetMap. ground.bin is USGS 3D Elevation Program heights (public domain) shaped along OpenStreetMap streets and piers. skyline.json repeats the tallest buildings of tiles.\nfar.bin: USGS 3D Elevation Program, public domain.\nMade by pipeline/build.ts in the project this pack comes with.\n',
+    licence: 'streets.json, city.json, ground.bin, skyline.json and tiles contain information from OpenStreetMap, © OpenStreetMap contributors, and are available under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).\ncity.json is DataSF records (Public Domain Dedication and License) joined and fitted to OpenStreetMap streets. tiles holds DataSF buildings and trees, moved or left out to fit those streets, downtown buildings with OpenStreetMap outlines and heights from a USGS 3D Elevation Program laser survey (public domain), park trees found in a USGS 3D Elevation Program laser survey (public domain), shop names, things in parks, and walls, colours and roofs of some buildings from OpenStreetMap, and the year, floors, use and walls of buildings from the city\'s tax roll, parcels and tall building inventory (DataSF, Public Domain Dedication and License). ground.bin is USGS 3D Elevation Program heights (public domain) shaped along OpenStreetMap streets and piers. skyline.json repeats the tallest buildings of tiles.\nfar.bin: USGS 3D Elevation Program, public domain.\nMade by pipeline/build.ts in the project this pack comes with.\n',
     joins: () => {
       console.log('not joined:', bikeRows.filter((f) => !usedBike.has(f)).map((f) => `${f.properties.streetname} ${f.properties.from_st}-${f.properties.to_st} ${f.properties.dir}`))
       console.log('stops not placed:', stopsLost); console.log('disputes:', disputes); console.log('dropped:', droppedAt)

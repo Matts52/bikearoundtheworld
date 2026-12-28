@@ -11,6 +11,7 @@ import { type Area, AREAS, BAKU, type Box, chosen, DOWNTOWN, NEW_YORK, NEW_YORK_
 import { type Box as Corners, parkBoxes, ROOFS as DEEP_ENOUGH, surveyCanopy, SURVEY as LASER } from './canopy.ts'
 import { BAKU_ALSO, mark, streetsQuery } from './map-query.ts'
 import { onBridge } from './new-york.ts'
+import { FACADES } from './facts.ts'
 import { parksQuery } from './parks.ts'
 import { placesQuery } from './places.ts'
 
@@ -98,14 +99,19 @@ const size = (lon: number, lat: number) => `${Math.round((lon * 88_000) / 2)},${
 /** A question about everything that touches the area. Lines that cross its edge count too: within_box would drop them, and a dropped bikeway looks like none. */
 const touching = (P: Box, column: string) => `intersects(${column},'POLYGON((${[[P.west, P.south], [P.east, P.south], [P.east, P.north], [P.west, P.north], [P.west, P.south]].map((c) => c.join(' ')).join(',')}))')`
 
+/** The year of the assessor's roll, pinned: what a field means may change from one year to the next. */
+const ROLL = 2025
 async function sanFrancisco(P: Area, save: Save) {
-  const soda = socrata('data.sf.gov', save), dem = usgs(save)
+  const soda = socrata('data.sf.gov', save), rows = socrata('data.sf.gov', save, 'json'), dem = usgs(save)
   const records = (P: Box, part: string) => {
     const inBox = { $where: `within_box(shape,${P.north},${P.west},${P.south},${P.east})` }
     const near = { $where: touching(P, 'shape') }
     return [
       // Downtown the city's building records, which are of 2010, are not used (docs/adr/0002-data-and-licences.md).
       ...(part ? [] : [() => soda('buildings.geojson', 'ynuv-fyni', { ...inBox, $select: 'sf16_bldgid,gnd_min_m,hgt_median_m,hgt_maxcm,shape' })]),
+      // What the assessor says of each parcel, one year of the roll. Owners and values are never asked for. Flats have rows of their own, all at the point of the parcel they share.
+      () => rows(`roll${part}.json`, 'wv5m-vpq2', { $select: 'property_class_code,year_property_built,number_of_stories,the_geom', $where: `closed_roll_year=${ROLL} and within_box(the_geom,${P.north},${P.west},${P.south},${P.east})` }),
+      () => soda(`parcels${part}.geojson`, 'acdm-wktn', { $select: 'blklot,shape', $where: `active=true and blklot=mapblklot and ${near.$where}` }),
       () => soda(`bikeways${part}.geojson`, 'ygmz-vaxd', near),
       () => soda(`speeds${part}.geojson`, '3t7b-gebn', near),
       () => soda(`signals${part}.geojson`, 'ybh5-27n2', inBox),
@@ -134,10 +140,11 @@ async function sanFrancisco(P: Area, save: Save) {
     () => dem('ground-far.tif', P.west - 0.06, P.south - 0.045, P.east + 0.06, P.north + 0.045, '500,340'),
   ]
   const wet = ['relation[natural~"^(water|beach)$"]'], shown = 'wood|scrub|grassland|water|beach|sand', signs = { signs: ['node[highway=stop]'] }
+  const tall = () => rows('tall.json', '5kya-mfst', { $select: 'polygon,name,facade_material,date', $where: 'polygon is not null' })
   await Promise.all([
-    together([...records(WEST, ''), ...records(DOWNTOWN, PART)]), together(heights, 2),
+    together([...records(WEST, ''), ...records(DOWNTOWN, PART), tall]), together(heights, 2),
     // One after the other: the map's servers let one address ask one thing at a time.
-    openStreetMap(WEST, save, wet, shown, '', signs).then(() => openStreetMap(DOWNTOWN, save, wet, shown, PART, { ...signs, buildings: ['way[building]', 'relation[building]'], shore: ['way[natural=coastline]', 'way[man_made=pier]', 'relation[man_made=pier]'] })),
+    openStreetMap(WEST, save, wet, shown, '', { ...signs, facades: FACADES }).then(() => openStreetMap(DOWNTOWN, save, wet, shown, PART, { ...signs, buildings: ['way[building]', 'relation[building]'], shore: ['way[natural=coastline]', 'way[man_made=pier]', 'relation[man_made=pier]'] })),
   ])
   await canopy(WEST, ''); await Promise.all([canopy(DOWNTOWN, PART), roofs()])
 }
@@ -208,6 +215,10 @@ async function newYork(P: Area, save: Save) {
   await Promise.all([
     together([
       () => shapes('buildings.geojson', '5zhs-2jue', { $select: 'bin,feature_code,last_status_type,height_roof,the_geom', $where: near }),
+      // What the city says of each building and its lot. Owners and values are never asked for. The outlines above stay as they were asked for, and these are joined to them by building number.
+      () => rows('footprints.json', '5zhs-2jue', { $select: 'bin,mappluto_bbl,construction_year', $where: near }),
+      () => rows('lots.json', '64uk-42ks', { $select: 'bbl,bldgclass,landuse,numfloors,version', $where: `latitude between ${P.south - 0.003} and ${P.north + 0.003} and longitude between ${P.west - 0.004} and ${P.east + 0.004}` }),
+      () => rows('historic.json', 'gpmc-yuvp', { $select: 'bin,mat_prim', $where: near }),
       () => shapes('bikeways.geojson', 'mzxg-pwib', { $where: `status='Current' and ${near}` }),
       () => shapes('speeds.geojson', '5mad-ntua', { $where: near }),
       () => rows('stops.json', 'qt6m-xctn', {
@@ -218,7 +229,7 @@ async function newYork(P: Area, save: Save) {
       // The rows of these two carry no date of their own.
       ...['mzxg-pwib', '5mad-ntua'].map((id) => () => save(`${id}.about.json`, `https://${host}/api/views/${id}.json`, () => get(`https://${host}/api/views/${id}.json`))),
     ]),
-    openStreetMap(P, save, ['way[natural=water]', 'relation[natural=water]', 'node[highway=traffic_signals]', 'node[highway=crossing]', 'node[highway=stop]']),
+    openStreetMap(P, save, ['way[natural=water]', 'relation[natural=water]', 'node[highway=traffic_signals]', 'node[highway=crossing]', 'node[highway=stop]'], undefined, '', { facades: FACADES }),
     together([...NEW_YORK_SURVEY.map((t) => () => dem(t.name, t.west, t.south, t.east, t.north, size(t.east - t.west, t.north - t.south))), () => dem('ground-far.tif', P.west - 0.06, P.south - 0.045, P.east + 0.06, P.north + 0.045, '260,250')], 2),
   ])
   // The laser survey along the bridges, so it comes after the map that says where they are.
