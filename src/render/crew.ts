@@ -124,7 +124,9 @@ export function crewMaterial(crew: Crew, poses: THREE.Texture, own?: { colour: T
   const skin: N = own ? texture(own.colour, vUv) : (texture(crew.skins, vUv) as N).depth(int(vMore.x.add(0.5))), head: N = smoothstep(0.558, 0.567, vUv.y)
   // Nobody has the only coat of its kind: bodies are a little lighter, darker, warmer or colder than the picture.
   const other: N = vec3(vMore.y.mul(0.09), 0, vMore.y.mul(-0.09)).add(fract(vMore.y.mul(7.31)).mul(0.42).add(0.74)); m.colorNode = skin.rgb.mul(mix(other, vec3(1), head))
-  m.roughnessNode = mix(float(0.88), float(0.58), head); m.metalnessNode = float(0)
+  m.roughnessNode = mix(float(0.88), float(0.58), head); 
+  // Black in the picture means deep shade, as under hair. A black metal gives nothing back, not even sky.
+  m.metalnessNode = smoothstep(0.02, 0.004, skin.r.add(skin.g).add(skin.b))
   const speck = fract(fract(dot(screenCoordinate, vec2(0.06711056, 0.00583715))).mul(52.9829189)); m.maskNode = skin.a.greaterThan(0.45).and(vMore.z.greaterThan(speck)); m.maskShadowNode = vMore.z.greaterThan(0.3).and(skin.a.greaterThan(0.45))
   if (own) {
     // Gloves are painted on: black leather with a seam at the wrist and a grain. From the rider's own eyes only the forearms are seen, but the shadow keeps the rest.
