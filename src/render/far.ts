@@ -67,12 +67,12 @@ export class Far {
   /** Light on a place: the sun where nothing stands before it, and the sky, less of it deep between houses. */
   private light(p: N, n: N, off: N): N {
     const at = this.shade.at as N, spot = p.xz.add(n.xz.mul(4)), s: N = texture(this.shade.t, vec2(spot.x.sub(at.x).mul(at.z), spot.y.negate().sub(at.y).mul(at.w))), high = p.y.add(off), sun = smoothstep(-1.6, 1.6, high.sub(s.r)), deep = smoothstep(0, 26, s.g.sub(p.y)), day = float(1).sub(air.night.mul(0.75))
-    return (air.sunColour as N).mul(dot(n, air.sun as N).max(0)).mul(sun).mul(2.1).add(mix(air.middle as N, air.haze as N, 0.35).mul(n.y.mul(0.25).add(0.75)).mul(mix(float(0.72), float(0.26), deep))).mul(day)
+    return (air.sunColour as N).mul(dot(n, air.sun as N).max(0)).mul(sun).mul(3.1).add(mix(air.middle as N, air.haze as N, 0.35).mul(n.y.mul(0.25).add(0.75)).mul(mix(float(0.62), float(0.2), deep))).mul(day)
   }
   /** What the air leaves of it. Beyond the edge of the pictures there is only haze. */
   private through(c: N, p: N): N {
     const d = p.sub(cameraPosition).length(), e = this.edge as N, x = p.x, y = p.z.negate(), rim = x.sub(e.x).min(y.sub(e.y)).min(e.z.sub(x)).min(e.w.sub(y)), thick = float(1).sub(d.div(this.reach as N).pow(1.35).negate().exp()), blue = mix(air.middle as N, air.haze as N, smoothstep(0.35, 0.95, thick))
-    return mix(c, blue, thick.max(float(1).sub(smoothstep(150, 2600, rim))))
+    return mix(c, blue, thick.max(float(1).sub(smoothstep(100, 2200, rim))))
   }
   private speck(): N { return fract(fract(dot(screenCoordinate, vec2(0.06711056, 0.00583715))).mul(52.9829189)) }
   private picture(p: N, pics: { near: THREE.Texture; wide: THREE.Texture }, h: Overview): N {
@@ -127,11 +127,11 @@ export class Far {
   /** A crown is a small rough ball, coloured by the picture under it. */
   private wood(list: Float32Array, pics: { near: THREE.Texture; wide: THREE.Texture }, h: Overview) {
     const ball = new THREE.IcosahedronGeometry(1, 0), g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', ball.attributes.position); g.setAttribute('tree', new THREE.InstancedBufferAttribute(list, 4)); g.instanceCount = list.length / 4; this.stats.trees = list.length / 4; this.stats.bytes += list.byteLength
-    const m = new THREE.MeshBasicNodeMaterial({ fog: false }), t: N = attribute('tree', 'vec4'), high = t.w.floor(), wide = fract(t.w).mul(100), v: N = positionGeometry, some: N = hash(instanceIndex), foot: N = varying(t.xyz)
+    const m = new THREE.MeshBasicNodeMaterial({ fog: false }), t: N = attribute('tree', 'vec4'), high = t.w.floor(), wide = fract(t.w).mul(62), v: N = positionGeometry, some: N = hash(instanceIndex), foot: N = varying(t.xyz)
     m.positionNode = t.xyz.add(vec3(v.x.mul(wide), v.y.mul(high.mul(0.38)).add(high.mul(0.6)), v.z.mul(wide))); m.maskNode = this.speck().greaterThan(this.melt) as never
     const own: N = varying(some), p: N = positionWorld
     m.colorNode = Fn(() => {
-      const raw: N = (dFdx(p) as N).cross(dFdy(p)).normalize(), flat: N = raw.mul(dot(raw, cameraPosition.sub(p)).sign()), leaf = this.picture(foot, pics, h), tone = mix(leaf.mul(0.75), mix(vec3(0.055, 0.075, 0.025), vec3(0.12, 0.09, 0.03), own), 0.55), speck = (texture(noise, p.xz.add(p.y).mul(0.11)) as N).g.mul(0.9).add(0.5)
+      const raw: N = (dFdx(p) as N).cross(dFdy(p)).normalize(), flat: N = raw.mul(dot(raw, cameraPosition.sub(p)).sign()), leaf = this.picture(foot, pics, h), tone = mix(leaf.mul(0.7), mix(vec3(0.05, 0.062, 0.022), vec3(0.15, 0.1, 0.035), own), 0.6), speck = (texture(noise, p.xz.add(p.y).mul(0.11)) as N).g.mul(0.9).add(0.5)
       return vec4(this.through(tone.mul(speck).mul(this.light(p, flat, float(3))), p), 1)
     })()
     const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.name = 'far-trees'; return mesh
@@ -148,7 +148,7 @@ export class Far {
     // The ground from above melts away as the eye comes down to the painted streets, held a little over them until it is gone.
     const melt = up === null ? 1 : Math.min(1, Math.max(0, (ALOFT - up) / (ALOFT * 0.45))), airy = up === null ? 0 : Math.min(1, up / 900)
     this.melt.value = melt; this.airy.value = airy; if (this.ground) { this.ground.visible = melt < 1; this.ground.position.y = aloft ? 0 : 1.2 } if (this.trees) this.trees.visible = melt < 1
-    const clear = Math.max(1500, air.hidden.value * 0.95); this.reach.value = clear + (Math.max(clear, 9500) - clear) * airy
+    const clear = Math.max(1500, air.hidden.value * 0.95); this.reach.value = clear + (Math.max(clear, 19000) - clear) * airy
     // The sun has moved by a degree: the shadows are worked out again, away from the page.
     if (!this.busy && this.lit.angleTo(air.sun.value) > 0.017) { this.busy = true; this.lit.copy(air.sun.value); this.worker.postMessage({ sun: this.lit.toArray() }) }
     return aloft

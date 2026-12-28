@@ -75,7 +75,7 @@ async function start() {
   const loop = (now: number) => {
     requestAnimationFrame(loop)
     if (shell.name !== 'map') { const t = performance.now(); game.frame(now); game.frames.push(performance.now() - t); if (game.frames.length > 4000) game.frames.shift() } else { game.controls.poll(); chart.width = innerWidth * devicePixelRatio; chart.height = innerHeight * devicePixelRatio; drawMap(chart.getContext('2d')!, game, innerWidth, innerHeight, cam, { names: true }) }
-    hud.el.hidden = !(game.state === 'riding' || game.state === 'paused') || shell.name === 'map'; bottom.hidden = shell.name === 'map' || game.state === 'photo'
+    hud.el.hidden = !(game.state === 'riding' || game.state === 'paused') || shell.name === 'map'; bottom.hidden = shell.name === 'map' || game.state === 'photo' || game.state === 'map'
     if (game.state === 'riding') hud.update(now)
   }
   // For tests and screenshots: ?ride=wiggle is where the city's own ride starts, ?ride=embarcadero another one, ?ride=lon,lat (&look=degrees, 90 is north) any place. &auto lets the bike ride by itself: along that ride, or wherever the seed leads.
