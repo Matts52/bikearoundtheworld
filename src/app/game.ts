@@ -20,6 +20,7 @@ import { apart } from '../world/ground.ts'
 import type { PackTile } from '../world/pack.ts'
 import { foundIds, type Place } from '../world/places.ts'
 import { pavementOf } from '../world/pavement.ts'
+import { masonryOf } from '../world/masonry.ts'
 import { outOfBox, Solid } from '../world/solid.ts'
 import { Controls } from './input.ts'
 import { Names } from './names.ts'
@@ -127,7 +128,7 @@ export class Game {
   constructor(city: City, store: Store, seed: number, fetch: Fetch) {
     this.city = city; this.store = store; this.names = new Names(city, () => this.settings.names); this.seed = seed; this.geo = projection(city.info.origin)
     this.places = city.streets.places.filter((p) => p.find); if (this.id === HOME) store.data.found = foundIds(store.data.found, this.places) // names alone are from before there was a second city
-    this.found = new Set(store.data.found); this.router = new Router(city); this.router.pace = () => ({ watts: EFFORT[this.settings.effort], motor: this.settings.bike === 'electric' }); this.solid = new Solid(city.graph, city.info.tiles.size, undefined, city.ground, city.streets.areas); this.search = new Search(city, this.router)
+    this.found = new Set(store.data.found); this.router = new Router(city); this.router.pace = () => ({ watts: EFFORT[this.settings.effort], motor: this.settings.bike === 'electric' }); this.solid = new Solid(city.graph, city.info.tiles.size, undefined, city.ground, city.streets.areas, masonryOf(city)); this.search = new Search(city, this.router)
     this.nearby = new Nearby(city, fetch, (key, tile) => this.view.raise(key, tile, this.solid.open(key, tile)), (key) => { this.solid.close(key); this.view.raze(key) })
     this.bike = newBike([0, 0], 0); this.traffic = new Traffic(city.graph, seed, 0, 0, 0, city.ground)
     this.controls = new Controls(window, () => store.data.settings)

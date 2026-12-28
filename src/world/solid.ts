@@ -5,6 +5,7 @@ import { hash, rng } from '../geo/random.ts'
 import type { LaneGraph } from './graph.ts'
 import { apart, type Ground } from './ground.ts'
 import { type PackStreets, type PackTile, tileOf } from './pack.ts'
+import type { Masonry, Piece } from './masonry.ts'
 
 export interface Parked { p: Vec; heading: number; len: number; width: number; tint: number; shape: 0 | 1 | 2 }
 /** Length and width of a parked car by shape, metres. */
@@ -20,9 +21,12 @@ export class Solid {
   private tiles = new Map<string, { parked: Parked[]; walls: Wall[] }>()
   private cars = new Grid<Parked>(12)
   private walls = new Grid<Wall>(12)
+  private stone: Masonry | null
+  private stood = new Set<Piece>()
   /** Railings along the bridges, for drawing: pieces a few metres long, with the height of each end. They and the river banks stand whatever tiles are open. */
   readonly rails: { a: Vec; b: Vec; za: number; zb: number }[] = []
-  constructor(graph: LaneGraph, size: number, share = 0.82, ground?: Ground, areas: PackStreets['areas'] = []) {
+  constructor(graph: LaneGraph, size: number, share = 0.82, ground?: Ground, areas: PackStreets['areas'] = [], stone: Masonry | null = null) {
+    this.stone = stone
     this.graph = graph; this.size = size; this.share = share
     if (ground) this.edges(graph, ground, areas)
   }
@@ -32,6 +36,7 @@ export class Solid {
   open(key: string, tile: PackTile): Parked[] {
     this.close(key)
     const parked = this.park(key), walls: Wall[] = []
+    if (this.stone) tile = this.masonry(this.stone, key, tile)
     for (const c of parked) this.cars.add(c, ...carBox(c))
     for (const b of tile.buildings) for (let i = 0; i < b.ring.length; i++) {
       const a = b.ring[i], c = b.ring[(i + 1) % b.ring.length], L = Math.hypot(c[0] - a[0], c[1] - a[1])
@@ -39,6 +44,11 @@ export class Solid {
     }
     this.tiles.set(key, { parked, walls })
     return parked
+  }
+  /** Walls, gates and railings that stand for good, put up when a tile by them first opens. The tile without the buildings they replace. */
+  private masonry(stone: Masonry, key: string, tile: PackTile): PackTile {
+    for (const p of stone.round(key, this.size)) if (!this.stood.has(p)) { this.stood.add(p); for (const [a, b] of p.sides()) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), w = { a, b, nx: -(b[1] - a[1]) / L, ny: (b[0] - a[0]) / L }; if (L > 1e-3) this.walls.add(w, ...wallBox(w)) } }
+    return { ...tile, buildings: tile.buildings.filter((b) => !stone.replaces(b.ring)) }
   }
   close(key: string) {
     const t = this.tiles.get(key)
