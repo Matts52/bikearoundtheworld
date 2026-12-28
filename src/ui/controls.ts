@@ -4,7 +4,7 @@ import { h } from './dom.ts'
 import type { Screens } from './shell.ts'
 
 export function controls(s: Screens, said = '') {
-  const { game, shell } = s, all = (Object.keys(ACTIONS) as Action[]).filter((a) => !game.controls.unused.has(a))
+  const { game, shell } = s, all = Object.keys(ACTIONS) as Action[]
   let stop = () => {} // forgets a key change that was started and not finished
   const keys = (a: Action) => [...new Set(game.controls.keysFor(a).map(pretty))].join(' or ')
   const change = (a: Action) => (e: Event) => {

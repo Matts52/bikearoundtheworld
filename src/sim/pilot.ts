@@ -1,9 +1,9 @@
-// Rides a line by itself, stopping for lights, signs and traffic. For the title screen, demos and tests.
+// Rides a line by itself, stopping for lights, signs and traffic. For the title screen, the scripts that measure, and tests. Nothing here holds for the player.
 import type { Vec } from '../geo/coords.ts'
 import { angleDiff, clamp, Line } from '../geo/polyline.ts'
 import { apart } from '../world/ground.ts'
 import type { Approach, Junction, LaneGraph } from '../world/graph.ts'
-import { type Mouth, mouthsOf, noLight } from '../world/mouths.ts'
+import { mouthsOf, noLight } from '../world/mouths.ts'
 import { type Bike, type Input, turnRate } from './bike.ts'
 import { light } from './signals.ts'
 import type { Traffic } from './traffic.ts'
@@ -16,10 +16,6 @@ export class Pilot {
   s = 0
   /** As fast as it rides on a clear street, m/s. */
   top = 6.8
-  /** Where it gets off and pushes, in metres along its line. */
-  pushes: { from: number; to: number }[] = []
-  /** The roads its route crosses at lights while their cars are held. Without them it finds those from bikeways. */
-  crosses?: Mouth[]
   private still = 0
   /** Metres left of the line, to get round someone who will not move. */
   private dodge = 0
@@ -45,7 +41,7 @@ export class Pilot {
     }
   }
   /** Who crosses the cars of a junction while they are held does not go by the light of a street whose line they pass on the way. */
-  private get roads() { return this.crosses ?? mouthsOf(this.graph).on(this.line) }
+  private get roads() { return mouthsOf(this.graph).on(this.line) }
   private paved(p: Vec) { return [...this.graph.around(p, 0)].some((e) => e.src.kind !== 'freeway' && e.line.nearest(p).d < e.section.left) }
   get done() { return this.s > this.line.length - 3 }
   input(b: Bike, traffic: Traffic, dt: number): Input {
@@ -129,9 +125,7 @@ export class Pilot {
       const dx = v.p[0] - b.p[0], dy = v.p[1] - b.p[1], fore = dx * Math.cos(here) + dy * Math.sin(here), side = Math.abs(-dx * Math.sin(here) + dy * Math.cos(here)), gap = fore - v.len / 2 - 0.9
       if (fore > 0.5 && gap < 26 && side < v.width / 2 + 0.6 && Math.cos(angleDiff(v.heading, here)) > 0.5) { const room = gap - 1.5 - v.v * 0.8; top = Math.min(top, Math.max(0, v.v + room * 0.7), Math.sqrt(v.v * v.v + 2 * 1.8 * Math.max(0, room))) }
     }
-    const push = this.pushes.find((p) => this.s < p.to && this.s > p.from - 30), walk = !!push && this.s > push.from - 1.5
-    if (push && !b.walking) top = Math.min(top, Math.sqrt(1.2 ** 2 + 2 * 1.5 * Math.max(0, push.from - 1.5 - this.s)))
     top = Math.min(top, Math.sqrt(2 * 1.8 * Math.max(0, stop)))
-    return { steer: (clamp(off * 2.2, -1, 1) * turnRate(b.v, GENTLE)) / turnRate(b.v), pedal: b.v < top && stop > 0.4 ? 1 : 0, brake: stop < 0.4 && b.v > 0.05 ? clamp(0.45 + b.v * 0.35, 0, 1) : b.v > top + 0.5 ? clamp((b.v - top) * 0.6, 0.15, 1) : 0, push: false, ...(walk ? { walk } : {}) }
+    return { steer: (clamp(off * 2.2, -1, 1) * turnRate(b.v, GENTLE)) / turnRate(b.v), pedal: b.v < top && stop > 0.4 ? 1 : 0, brake: stop < 0.4 && b.v > 0.05 ? clamp(0.45 + b.v * 0.35, 0, 1) : b.v > top + 0.5 ? clamp((b.v - top) * 0.6, 0.15, 1) : 0 }
   }
 }

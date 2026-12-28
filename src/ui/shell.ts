@@ -1,25 +1,24 @@
 // The layer that menus are drawn on: one screen at a time, and moving about in it by gamepad.
 import type { Game } from '../app/game.ts'
 import type { Vec } from '../geo/coords.ts'
-import type { Route } from '../route/router.ts'
-import type { Place } from '../world/places.ts'
 import { h } from './dom.ts'
 
 /** What a screen can ask for. Each screen lives in a file of its own and knows only this. */
 export interface Screens {
-  game: Game; shell: Shell; /** The city's own ride. */ suggested: Route
-  go(where: Route | Vec, name: string, goal?: Place | null, look?: number): void
+  game: Game; shell: Shell
+  /** Starts a ride on the street nearest to a place, looking that way (radians) if given. */
+  go(where: Vec, name: string, look?: number): void
+  /** Starts at the city's own first place. */
   wander(): void
   resume(): void
   /** Ends the ride and shows the title screen. */
   leave(): void
-  /** Opens the map, on a route or on places to join. `back` is where closing it leads. */
-  map(on?: Route | Vec[], back?: () => void, goal?: Place | null): void
+  map(): void
   /** Opens another city. */
   move(city: string): void
   /** The screen that belongs to the state of the game. */
   main(): void
-  settings(): void; controls(): void; library(): void
+  settings(): void; controls(): void
   /** Larger text and reduced motion, after a setting changed. */
   refresh(): void
 }

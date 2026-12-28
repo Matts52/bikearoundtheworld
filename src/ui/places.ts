@@ -11,7 +11,7 @@ export const story = (p: Place) => p.why ? h('p', {}, `${p.why.text} `, h('a.sma
 
 /** What a click on a place shows, before what can be done there. */
 export function placeFacts(game: Game, p: Place) {
-  return [titled(game, p.name), h('div.small', {}, ...spoken(game.names.pieces(`${said(p)}${p.address ? `, ${p.address}` : p.street ? `, on ${p.street}` : ''}${p.find ? (game.wasFound(p) ? '. You found it' : '. Not found yet') : ''}`))), story(p), p.kind === 'park' && game.city.data.dates.parkTrees ? h('div.small', {}, `Trees in parks: found in a USGS laser survey of ${written(game.city.data.dates.parkTrees)}, with their height and width. Some trunks are moved off paths, and the kinds of tree are assumed.`) : null, p.door ? null : h('div.small', { role: 'status' }, 'No route goes here: the streets beside it lead off this map.'), record(p)].filter((x) => x !== null)
+  return [titled(game, p.name), h('div.small', {}, ...spoken(game.names.pieces(`${said(p)}${p.address ? `, ${p.address}` : p.street ? `, on ${p.street}` : ''}${p.find ? (game.wasFound(p) ? '. You found it' : '. Not found yet') : ''}`))), story(p), p.kind === 'park' && game.city.data.dates.parkTrees ? h('div.small', {}, `Trees in parks: found in a USGS laser survey of ${written(game.city.data.dates.parkTrees)}, with their height and width. Some trunks are moved off paths, and the kinds of tree are assumed.`) : null, record(p)].filter((x) => x !== null)
 }
 
 /** Marks and names for the kinds that are switched on. Returns what was drawn, so a click can find it. */

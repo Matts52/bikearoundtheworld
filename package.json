@@ -24,6 +24,7 @@
     "check": "node scripts/check.mjs",
     "types": "tsc --noEmit",
     "test": "node --test \"tests/*.test.mjs\" \"tests/*.test.ts\"",
+    "test:all": "node scripts/test-all.mjs",
     "layers": "node scripts/check-layers.mjs",
     "harness": "node scripts/check-harness.mjs",
     "traffic:report": "node scripts/traffic.ts",

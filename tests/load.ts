@@ -6,6 +6,8 @@ import { onMap } from '../src/world/area.ts'
 import type { Vec } from '../src/geo/coords.ts'
 import type { PackTile } from '../src/world/pack.ts'
 import { pavementOf } from '../src/world/pavement.ts'
+/** `npm test` tries a sample, chosen to hold each hard place once; `npm run test:all` tries everything, and takes minutes. For a test that repeats one thing over many places, seeds or minutes. */
+export const sample = <T>(few: T, all: T): T => (process.env.TEST_ALL ? all : few)
 const walks = new Set<string>()
 const open = (id: string) => {
   const DIR = new URL(`../data/packs/${id}/`, import.meta.url), built = existsSync(new URL('pack.json', DIR))
