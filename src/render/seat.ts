@@ -28,6 +28,10 @@ const known = new WeakMap<Crew, Names>()
 const namesOf = (crew: Crew) => { let n = known.get(crew); if (!n) { const i = (k: string) => crew.index.get(k)!; known.set(crew, (n = { pelvis: i('Pelvis'), spine: ['Spine', 'Spine1', 'Spine2'].map(i), neck: i('Neck'), head: i('Head'), phone: i('Phone'), sides: ['R', 'L'].map((s) => ({ thigh: i(`${s}_Thigh`), calf: i(`${s}_Calf`), foot: i(`${s}_Foot`), toe: i(`${s}_Toe0`), clavicle: i(`${s}_Clavicle`), upper: i(`${s}_UpperArm`), fore: i(`${s}_Forearm`), hand: i(`${s}_Hand`), fingers: [0, 1, 2, 3, 4].map((f) => [i(`${s}_Finger${f}`), i(`${s}_Finger${f}1`), i(`${s}_Finger${f}2`)]) })) })) } return n }
 
 const lengthOf = (f: Figure, a: number, b: number) => f.rest[a].distanceTo(f.rest[b]), HOLD = [0.72, 1.25, 0.85], THUMB = [0.25, 0.3, 0.45]
+/** From the rider's own eyes: the elbow for a wrist, low and close to the body, and a shoulder well behind the eye, so that no end of an arm is ever in the picture, however wide it is. */
+export function nearArm(wrist: THREE.Vector3, w: number, fore: number, elbow: THREE.Vector3, shoulder: THREE.Vector3) {
+  elbow.set(-0.78, -0.6, w * 0.06).normalize().multiplyScalar(fore).add(wrist); shoulder.set(-0.85, 1.02, w * 0.25)
+}
 const wrist = [V(), V()], handTurn = [new THREE.Quaternion(), new THREE.Quaternion()]
 /** Where a wrist must be, and how the hand is turned, to hold a grip. */
 function hold(f: Figure, n: Names['sides'][number], w: number, t: Touch, out: THREE.Vector3, turn: THREE.Quaternion, down: number) {
@@ -38,11 +42,15 @@ function hold(f: Figure, n: Names['sides'][number], w: number, t: Touch, out: TH
   out.copy(t.steered(A.set(t.grip.x, t.grip.y, w * t.grip.z))).addScaledVector(C, -far * 0.86).addScaledVector(up, 0.026)
 }
 /** Turns the bones of one arm so that the hand is at `to`. */
-function arm(crew: Crew, f: Figure, b: Body, n: Names['sides'][number], w: number, to: THREE.Vector3, turn: THREE.Quaternion, curl: number, out: THREE.Vector3) {
+function arm(crew: Crew, f: Figure, b: Body, n: Names['sides'][number], w: number, to: THREE.Vector3, turn: THREE.Quaternion, curl: number, out: THREE.Vector3, eyes: boolean) {
   crew.hang(f, b, n.clavicle); crew.hang(f, b, n.upper)
-  const la = lengthOf(f, n.upper, n.fore), lb = lengthOf(f, n.fore, n.hand), elbow = middle(D, b.at[n.upper], to, la, lb, out)
+  const la = lengthOf(f, n.upper, n.fore), lb = lengthOf(f, n.fore, n.hand), elbow = eyes ? D : middle(D, b.at[n.upper], to, la, lb, out)
+  if (eyes) { // the upper arm is drawn out to reach behind the eye
+    nearArm(to, w, lb, elbow, b.at[n.upper]); b.at[n.clavicle].copy(b.at[n.upper]).add(A.copy(f.rest[n.clavicle]).sub(f.rest[n.upper])); F.subVectors(to, b.at[n.upper]).normalize(); G.subVectors(elbow, b.at[n.upper]); G.addScaledVector(F, -G.dot(F)).normalize()
+    b.pull.push({ bone: n.upper, along: V().subVectors(f.rest[n.fore], f.rest[n.upper]).normalize(), by: b.at[n.upper].distanceTo(elbow) / la })
+  }
   const pole = E1.copy(G) // the way the elbow points
-  A.subVectors(f.rest[n.fore], f.rest[n.upper]); B.set(-1, -0.15, 0); C.subVectors(elbow, b.at[n.upper]); between(b.turn[n.upper], A, B, C, pole); crew.hang(f, b, n.fore)
+  A.subVectors(f.rest[n.fore], f.rest[n.upper]); B.set(-1, -0.15, 0); C.subVectors(elbow, b.at[n.upper]); between(b.turn[n.upper], A, B, C, pole); b.at[n.fore].copy(elbow)
   A.subVectors(f.rest[n.hand], f.rest[n.fore]); C.subVectors(to, elbow); between(Q1, A, B, C, pole)
   // The forearm turns half of the way with the hand, as real ones do.
   Q2.copy(turn); F.copy(A).applyQuaternion(Q2).normalize(); G.copy(C).normalize(); Q3.setFromUnitVectors(F, G); Q2.premultiply(Q3); b.turn[n.fore].slerpQuaternions(Q1, Q2, 0.55); crew.hang(f, b, n.hand); b.turn[n.hand].copy(turn)
@@ -62,6 +70,7 @@ const ankles = [V(), V()], hip = V(), out = V(), ahead = V()
 
 /** Sits a figure on the bike, or stands it beside, and leaves the pose in `b`. With `beside` the body must hold a step of a walk already. */
 export function sit(crew: Crew, f: Figure, s: Sitting, t: Touch, b: Body) {
+  b.pull.length = 0
   const n = namesOf(crew), low = s.eyes ? 0 : s.down * s.down * (3 - 2 * s.down), off = s.beside, seated = 1 - Math.max(s.stand, off)
   for (const [i, w] of [[0, 1], [1, -1]] as const) hold(f, n.sides[i], w, t, wrist[i], handTurn[i], 0.42)
   if (off < 0.5) {
@@ -95,7 +104,7 @@ export function sit(crew: Crew, f: Figure, s: Sitting, t: Touch, b: Body) {
     if (off >= 0.5 && i === 0) { // one hand by the saddle side of the bars, the other on its grip
       A.set(t.grip.x + 0.05, t.grip.y - 0.01, 0.05); B.copy(t.steered(A)).sub(t.steered(C.set(t.grip.x, t.grip.y, t.grip.z))); wrist[i].add(B)
     }
-    arm(crew, f, b, side, w, wrist[i], handTurn[i], 1 - 0.75 * s.hands, s.eyes ? out.set(-0.5, -1, w * 0.3) : out.set(-0.35, -0.8, w * (0.6 * seated + 0.75 * (1 - seated))))
+    arm(crew, f, b, side, w, wrist[i], handTurn[i], 1 - 0.75 * s.hands, s.eyes ? out.set(-0.5, -1, w * 0.3) : out.set(-0.35, -0.8, w * (0.6 * seated + 0.75 * (1 - seated))), s.eyes === true)
   }
   crew.hang(f, b, n.phone); b.turn[n.phone].copy(b.turn[n.sides[0].hand])
 }
