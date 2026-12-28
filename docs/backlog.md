@@ -91,6 +91,7 @@ Route planning, stress scores and GPX files left the game in cycle 9 at the play
 77. Try with a real recording of a ride, a real gamepad and a phone: none of them has been
 78. Baku, from the second playtest: the harbour ride is nearly straight from 250 to 1,150 m with nothing to decide; on 28 May the first notes need about 16 s and get 5; "Wait: cars have green" comes 25 m early with no distance; two places without an English name; "metro" finds restaurants
 79. A world map to choose a city from, with settings in a side menu that folds away, asked for by Matt on 2026-12-28: [FRQ-53](frq/frq-53-world-map-menu.md). Best built with part A of [FRQ-25](frq/frq-25-instant-start.md), which also puts the first screen before the city. Put last by its author, not ordered by the director
+80. Saskatoon: cars parked at an angle, nose to the kerb, as photos show on 2nd Avenue, 3rd Avenue South and 23rd Street ([BUG-51](bugs/bug-51-parked-cars-face-the-traffic.md)). The map does not say where; it needs a source, a deeper strip and room for it
 
 ## Answered by the user, 2026-12-26
 
