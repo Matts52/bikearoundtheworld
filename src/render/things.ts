@@ -67,7 +67,8 @@ export class Still {
     shine.opacityNode = smoothstep(0.5, 0, spot().sub(0.5).length()).mul(air.night).mul(0.34)
     const matt = modelMaterial(), down = (r: number, x: number) => new THREE.CircleGeometry(r, 3, -Math.PI / 2).rotateY(-Math.PI / 2).translate(x, 2.45, 0), flat = (color: string) => new THREE.MeshStandardNodeMaterial({ color, emissive: color, emissiveIntensity: 0.12, side: THREE.DoubleSide })
     this.trees = new StreetPools({ height: (x, y) => city.ground.height(x, y) + pavementOf(city).lift(x, y) }, grove, city.info.id); this.grove = grove; this.pools.add(grove)
-    const stand = standing(city.graph, city.streets, []); this.parkTrees = new ParkTrees(city, pool, grove, matt); this.parks = new ParkThings(city, pool, stand); this.meadow = new Meadow(city, pool, this.pools, stand)
+    const low = new Grove(this.group, { near: 15, mid: 70, reach: 90, far: false }); this.pools.add(low) // shrubs, hedges and beds
+    const stand = standing(city.graph, city.streets, []); this.parkTrees = new ParkTrees(city, pool, grove, matt); this.parks = new ParkThings(city, pool, stand, low); this.meadow = new Meadow(city, pool, this.pools, stand, grove)
     this.kinds = {
       posts: pool([{ geometry: merge([rod([0, 0, 0], [0, 0.95, 0], 0.045, '#f3f1ea'), rod([0, 0.62, 0], [0, 0.72, 0], 0.048, '#c9ccd0')]), material: matt }], still),
       poles: pool([{ geometry: rod([0, 0, 0], [0, 2.75, 0], 0.035, '#9a9da0'), material: thin }], still),

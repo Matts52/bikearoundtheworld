@@ -2,7 +2,7 @@
 // A picture of a spray holds no colour of its own: red is light and dark, green a number for each leaf (0 for the twig), blue what is yellower than the rest. The season gives the colours.
 // Until the photographs have come, simple ovals and plain grey stand in for them.
 import * as THREE from 'three/webgpu'
-import { attribute, cameraPosition, cameraViewMatrix, cross, dFdx, dFdy, dot, float, Fn, fract, fwidth, mix, positionWorld, screenCoordinate, smoothstep, texture, time, uniform, uv, varying, vec2, vec3 } from 'three/tsl'
+import { attribute, cameraPosition, cameraViewMatrix, cross, dFdx, dFdy, dot, float, Fn, fract, fwidth, mix, positionLocal, positionWorld, screenCoordinate, smoothstep, texture, time, uniform, uv, varying, vec2, vec3 } from 'three/tsl'
 import { rng } from '../geo/random.ts'
 import { air, clearOfRider } from './air.ts'
 import { BARKS, FORM_NAMES, type FormName, type Grown, SPRAYS } from './grow.ts'
@@ -69,7 +69,7 @@ export function portrait(form: FormName, look: number, tree: { wood: Grown; leav
 /** Where one level of detail gives way to the next, metres from the rider. They melt into each other over `BAND`, dot by dot, so nothing pops. */
 export interface Edges { near: N; mid: N; reach: N }
 export const edges = (near: number, mid: number, reach: number): Edges => ({ near: uniform(near), mid: uniform(mid), reach: uniform(reach) })
-export const BAND = 9
+export const BAND = 5
 type Level = 'near' | 'mid' | 'far'
 /** What each copy brings: [x, foot, z, turn], [half width, crown height, bare trunk, trunk radius], [how far turned, how bare, size of its sprays, far picture], [green, lean x], [turned, lean z]. */
 const own = (i: number): N => attribute(`own${i}`, 'vec4')
@@ -96,7 +96,7 @@ const inView = (n: N): N => n.normalize().transformDirection(cameraViewMatrix)
 function coloured(t: N, shift: N, deep: N): N {
   const o2 = varying(own(2)) as N, green = varying(own(3).xyz) as N, turned = varying(own(4).xyz) as N, light = t.r.mul(2), id = t.g, k = smoothstep(0, 0.32, o2.x.mul(1.6).sub(id.mul(0.62)).sub(shift.mul(0.5)))
   const leaf = mix(green, turned, k).mul(vec3(1).add(t.b.sub(0.502).mul(vec3(1.5, 0.2, -1.2)))).mul(id.mul(0.24).add(0.88))
-  return mix(new THREE.Color(WOOD) as N, leaf.mul(deep), smoothstep(0.03, 0.09, id)).mul(light).max(0) as N
+  return mix(new THREE.Color(WOOD) as N, leaf.mul(deep), smoothstep(0.03, 0.09, id)).mul(light).mul(0.72).max(0) as N
 }
 /** How solid a dot is, sharpened so that leaves neither melt away nor grow when they are small on the screen. */
 const solidity = (a: N, dots: number): N => { const p = (uv() as N).mul(dots), big = dFdx(p).length().max(dFdy(p).length()).max(1).log2(), s = a.mul(big.mul(0.22).add(1)); return s.sub(0.42).div(fwidth(s).max(0.02)).add(0.5).clamp(0, 1) }
@@ -105,8 +105,8 @@ const solidity = (a: N, dots: number): N => { const p = (uv() as N).mul(dots), b
 function leafy(o: { colour: N; solid: N; keep: N; normal: N; position: N; bare: N; shadow: N }) {
   const m = new THREE.MeshSSSNodeMaterial({ side: THREE.DoubleSide, roughness: 0.68 })
   m.positionNode = o.position; m.normalNode = o.normal; m.colorNode = o.colour; m.opacityNode = o.solid; m.alphaToCoverage = true
-  m.specularIntensity = 0.5
-  m.thicknessColorNode = o.colour.mul(vec3(1.25, 1.15, 0.5)); m.thicknessDistortionNode = float(0.35); m.thicknessAmbientNode = float(0.16); m.thicknessAttenuationNode = float(1); m.thicknessPowerNode = float(3); m.thicknessScaleNode = float(1.5)
+  m.specularIntensity = 0.25
+  m.thicknessColorNode = o.colour.mul(vec3(1.25, 1.15, 0.5)); m.thicknessDistortionNode = float(0.35); m.thicknessAmbientNode = float(0.08); m.thicknessAttenuationNode = float(1); m.thicknessPowerNode = float(3); m.thicknessScaleNode = float(1.5)
   m.maskNode = o.solid.greaterThan(0.03).and(o.keep).and(o.bare).and(clearOfRider(0.1)); m.maskShadowNode = o.shadow
   return m
 }
@@ -115,7 +115,7 @@ const spray = (layer: N): N => (texture(pictures.sprays, vec2((uv() as N).x, flo
 const hangs = (id: N): N => id.lessThan(0.06).or(id.sub(0.1).greaterThan((varying(own(2).y) as N).mul(0.55)))
 export function leafMaterial(level: 'near' | 'mid', e: Edges) {
   const more: N = varying(attribute('more', 'vec4')), f = fading(level, e), t = spray(more.x).toVar(), solid = solidity(t.a, 512).toVar(), n: N = varying(spun(attribute('normal', 'vec3')))
-  return leafy({ colour: coloured(t, more.z, more.y.mul(0.55).add(0.45)), solid, keep: f.keep, normal: inView(n), position: standing(own(2).z, f.there, true), bare: hangs(t.g), shadow: t.a.greaterThan(0.36).and(hangs(t.g)).and(f.keep) })
+  return leafy({ colour: coloured(t, more.z, more.y.mul(0.72).add(0.28)), solid, keep: f.keep, normal: inView(n), position: standing(own(2).z, f.there, true), bare: hangs(t.g), shadow: t.a.greaterThan(0.36).and(hangs(t.g)).and(f.keep) })
 }
 /** Whole trees far off: a flat picture that turns to face the rider. */
 export function farMaterial(e: Edges) {
@@ -128,11 +128,21 @@ export function woodMaterial(level: 'near' | 'mid', e: Edges) {
   const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.95 }), more: N = varying(attribute('more', 'vec4')), f = fading(level, e), layer = more.x.add(0.5).toInt(), n: N = (varying(spun(attribute('normal', 'vec3'))) as N).normalize()
   m.positionNode = standing(own(1).w, f.there, false)
   const c: N = (texture(pictures.bark, uv()) as N).depth(layer).rgb
-  m.colorNode = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.7).mul(1.5).mul(more.y)
+  m.colorNode = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))).mul(vec3(1.06, 1, 0.9)), c, 0.8).mul(0.95).mul(more.y)
   if (level === 'near') {
     const lean: N = (texture(pictures.slope, uv()) as N).depth(layer).xy.mul(2).sub(1), at: N = uv(), p: N = positionWorld, dx: N = dFdx(p), dy: N = dFdy(p), mx: N = dFdx(at), my: N = dFdy(at), a: N = cross(dy, n), b: N = cross(n, dx), t = a.mul(mx.x).add(b.mul(my.x)), u = a.mul(mx.y).add(b.mul(my.y)), big = t.dot(t).max(u.dot(u)).max(1e-12).inverseSqrt()
     m.normalNode = inView(t.mul(big).mul(lean.x).add(u.mul(big).mul(lean.y)).mul(1.1).add(n))
   } else m.normalNode = inView(n)
   m.maskNode = f.keep.and(clearOfRider(0.12)); m.maskShadowNode = f.keep
+  return m
+}
+
+/** Grass in tufts, and leaves that have fallen: many flat copies, each with a colour of its own. */
+export function strewnMaterial(kind: 'grass' | 'litter', two: [string, string]) {
+  const upright = kind === 'grass', m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.85 }), at: N = positionWorld, layer: N = float(SPRAYS.indexOf(kind) * 2).add(attribute('look', 'float')), t = spray(layer).toVar(), solid = solidity(t.a, 512).toVar(), d: N = positionWorld.xz.sub(air.rider.xz).length()
+  m.colorNode = mix(new THREE.Color(two[0]) as N, new THREE.Color(two[1]) as N, smoothstep(0.35, 0.95, t.g)).mul(vec3(1).add(t.b.sub(0.502).mul(vec3(1.5, 0.2, -1.2)))).mul(t.r.mul(1.5)).mul(upright ? (uv() as N).y.mul(0.75).add(0.35) : float(1))
+  m.opacityNode = solid; m.alphaToCoverage = true; m.maskNode = solid.greaterThan(0.03).and(speck.greaterThan(smoothstep(30, 44, d))); m.normalNode = inView(vec3(0, 1, 0) as N)
+  if (upright) m.positionNode = Fn(() => { const p: N = positionLocal.toVar(), y: N = (attribute('position', 'vec3') as N).y; p.x.addAssign(time.mul(1.6).add(at.x.mul(0.4)).add(at.z.mul(0.3)).sin().mul(0.05).mul(y).mul(y).mul(air.sway)); return p })()
+  else { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4 }
   return m
 }

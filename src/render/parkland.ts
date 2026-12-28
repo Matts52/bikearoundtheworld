@@ -13,7 +13,7 @@ type Ctx = CanvasRenderingContext2D
 type Box = [number, number, number, number]
 /** `patches` are colours laid over the base in soft spots; `tuft` is grass that stands up near the rider: colour, height in metres, and how many to a square metre. */
 export interface Look { base: string; patches: string[]; grain: 'grass' | 'floor' | 'stone' | 'none'; tuft?: [string, number, number] }
-const LAWN: Look = { base: '#7a9a52', patches: ['#88a55a', '#6e8f4a', '#94a460'], grain: 'grass', tuft: ['#8bab5b', 0.1, 1.3] }
+const LAWN: Look = { base: '#66763b', patches: ['#728243', '#5a6b33', '#7f8048'], grain: 'grass', tuft: ['#8bab5b', 0.1, 1.3] }
 const LOOKS: Record<AreaKind, Look> = {
   park: LAWN, grass: LAWN,
   wood: { base: '#69683f', patches: ['#5b5a35', '#77693f', '#5f6e3b', '#806f49'], grain: 'floor', tuft: ['#5c7038', 0.24, 0.7] },

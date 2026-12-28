@@ -85,10 +85,12 @@ export class Grove extends Pool {
     this.stand.set(key, { list: items as Planted[], box }); return true
   }
   override drop(key: string): boolean { return this.stand.delete(key) }
+  /** Trees whose tiles touch a square. */
+  *around(x0: number, y0: number, x1: number, y1: number): Generator<Planted, void> { for (const { list, box } of this.stand.values()) if (box[0] < x1 && box[2] > x0 && box[1] < y1 && box[3] > y0) for (const s of list) if (s.p[0] > x0 && s.p[0] < x1 && s.p[1] > y0 && s.p[1] < y1) yield s }
   private kind(key: string) {
     let k = this.kinds.get(key)
     if (!k) {
-      const parts = (level: 'near' | 'mid') => (): [THREE.InstancedBufferGeometry, THREE.Material][] => { const t = model(key)[level]; return [[geometryOf(t.wood), this.use[level].wood], [geometryOf(t.leaves), this.use[level].leaf]] }
+      const parts = (level: 'near' | 'mid') => (): [THREE.InstancedBufferGeometry, THREE.Material][] => { const t = model(key)[level]; return [...(t.wood.ids.length ? [[geometryOf(t.wood), this.use[level].wood] as [THREE.InstancedBufferGeometry, THREE.Material]] : []), [geometryOf(t.leaves), this.use[level].leaf]] }
       this.kinds.set(key, (k = { near: new Copies(this.group2, parts('near'), true), mid: new Copies(this.group2, parts('mid'), true), a: [], b: [] }))
     }
     return k

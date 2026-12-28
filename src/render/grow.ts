@@ -125,7 +125,8 @@ export function grow(name: FormName, look = 0): Tree3 {
   let out = 0, top = 0; for (const { p } of knots) { out = Math.max(out, Math.hypot(p[0], p[2])); top = Math.max(top, p[1]) }
   const kx = (1 - (0.5 * f.leaf) / half) / out, ky = (1 - (f.hang ? 0.3 : 0.6) * (f.leaf / f.high)) / top, place = (p: V): V => [p[0] * kx, p[1] * ky, p[2] * kx]
   const wood = (fine: boolean): Grown => {
-    const m = new Mesh(), bark = BARKS.indexOf(f.bark), least = f.many < 400 ? (fine ? 0.2 : 0.4) : fine ? 0.055 : 0.13
+    const m = new Mesh(), bark = BARKS.indexOf(f.bark); if (!fine && f.many < 400) return m.done() // the stalks of a shrub cannot be seen from afar
+    const least = f.many < 400 ? (fine ? 0.2 : 0.4) : fine ? 0.055 : 0.13
     const ring = (at: V, d: V, r: number, n: number, v: number, light: number, sway: number, flare = 0): number => {
       const u = unit(Math.abs(d[1]) > 0.9 ? cross(d, [1, 0, 0]) : cross(d, [0, 1, 0])), w = cross(u, d); let first = 0
       for (let i = 0; i <= n; i++) { const a = (i / n) * 6.283, c = Math.cos(a), s = Math.sin(a), k = r * (1 + flare * (0.6 + 0.4 * Math.sin(a * 4 + 1))), o: V = [u[0] * c + w[0] * s, u[1] * c + w[1] * s, u[2] * c + w[2] * s], j = m.corner(at, [o[0] * k, o[1] * k, o[2] * k], o, (i / n) * (flare || r > 0.95 ? 2 : 1), v, bark, light, sway, r); if (!i) first = j }

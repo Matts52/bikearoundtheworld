@@ -86,7 +86,7 @@ export class View {
   constructor(city: City, canvas: HTMLCanvasElement, webgl: boolean, base = '') {
     setBase(base)
     this.city = city; air.bank.value = city.settings.fogBank ? 1 : 0
-    this.renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: webgl, powerPreference: 'high-performance' })
+    this.renderer = new THREE.WebGPURenderer({ canvas, antialias: true, alpha: false, forceWebGL: webgl, powerPreference: 'high-performance' })
     const lost = this.renderer.onDeviceLost.bind(this.renderer)
     this.renderer.onDeviceLost = (why) => { lost(why); this.onLost() }
     this.scene.fog = this.haze
