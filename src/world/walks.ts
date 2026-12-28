@@ -53,7 +53,8 @@ export class Walks {
     if (s1 - s0 < 4) return out
     for (const side of [1, -1] as const) {
       const pts = this.aside(e.line.offset(side * this.out(e, side), s0, s1, 12))
-      if (!this.onRoad(pts) && !this.median(e, side)) out.push(...ways('walk', pts, `${e.id}:-1:${side}`, `${e.id}:1:${side}`, this.room(e, side), null, e).map(([, way]) => way))
+      // Looked at every 4 m: a narrow street under a bridge fits between points further apart.
+      if (!this.median(e, side) && !this.onRoad(new Line(pts).offset(0, 0, undefined, 4))) out.push(...ways('walk', pts, `${e.id}:-1:${side}`, `${e.id}:1:${side}`, this.room(e, side), null, e).map(([, way]) => way))
     }
     return out
   }

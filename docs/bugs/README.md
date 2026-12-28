@@ -54,6 +54,7 @@ Something the game does wrong today. A bug says what happens, what should happen
 | [BUG-48](bug-48-starting-a-city-blocks-six-seconds.md) | Starting a city does about six seconds of work on the page's thread | Measurement | High | open |
 | [BUG-49](bug-49-the-cast-downloads-before-the-first-pedal.md) | The whole cast downloads, and its sheets are built on the thread, before the first pedal | Measurement | Medium; high within BUG-1 | open |
 | [BUG-50](bug-50-sights-as-plain-blocks.md) | The sights of San Francisco, New York and Saskatoon are plain blocks | Matt, in play | High | fixed for 28 sights, `tests/sights.test.ts`; others are still blocks |
+| [BUG-51](bug-51-parked-cars-face-the-traffic.md) | Parked cars face the traffic, and stand along medians | Matt, in play | High | fixed, `tests/parked-cars.test.ts` |
 
 **Latent** means the fault is in the code and cannot be met in San Francisco or Saskatoon as they are built today. Each of these would show in Baku. BUG-2 to BUG-7 belong to [the Baku lifecycle](../cycles/baku-lifecycle.md), stage A. BUG-6 left that list on 2026-12-27: the Broadway and Stockton tunnels are downtown.
 

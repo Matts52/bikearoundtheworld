@@ -9,11 +9,13 @@ export interface Section { strips: Strip[]; left: number; right: number; sidewal
 
 export const WIDTH = { drive: 3.1, turn: 3, park: 2.1, bike: 1.6, separated: 1.8, both: 1.5, buffer: 0.7, sidewalk: 3 }
 const MIN_SIDEWALK = 1.8
+/** A slip road or a turning lane of its own, by the map's class. */
+export const isLink = (e: Pick<PackEdge, 'cls'>) => e.cls.endsWith('_link')
 
 type Part = [StripKind, number, 1 | -1 | 0, Strip['guard']?]
-/** What lies outside the travel lanes on one side, from the lanes outward to the kerb. */
-function edgeOf(bike: PackBike | null, dir: 1 | -1, parked: boolean): Part[] {
-  const park: Part[] = parked ? [['park', WIDTH.park, dir]] : []
+/** What lies outside the travel lanes on one side, from the lanes outward to the kerb. `cars`: the way traffic beside that kerb goes, and so the way parked cars face. */
+function edgeOf(bike: PackBike | null, dir: 1 | -1, parked: boolean, cars = dir): Part[] {
+  const park: Part[] = parked ? [['park', WIDTH.park, cars]] : []
   switch (bike?.type) {
     case 'separated': return bike.parkingBarrier && parked
       ? [...park, ['buffer', WIDTH.buffer, 0, 'parking'], ['bike', WIDTH.separated, dir]]
@@ -33,7 +35,8 @@ function pairOf(f: PackBike, b: PackBike, side: 'left' | 'right', cars: 1 | -1, 
   return [f, b].some((x) => x.parkingBarrier) && parked ? [...park, ['buffer', WIDTH.buffer, 0, 'parking'], ...lanes] : [['buffer', WIDTH.buffer, 0, 'posts'], ...lanes]
 }
 
-export function sectionOf(e: PackEdge, f: PackBike | null, b: PackBike | null): Section {
+/** `median`: the left kerb is the middle of a divided street. Nobody is assumed to park there; what the map or a bikeway record says of parking still counts. */
+export function sectionOf(e: PackEdge, f: PackBike | null, b: PackBike | null, median = false): Section {
   const roomL = e.roomL, roomR = e.roomR
   if (e.kind === 'path') {
     const h = e.oneway ? 1.1 : 1.6
@@ -44,16 +47,18 @@ export function sectionOf(e: PackEdge, f: PackBike | null, b: PackBike | null): 
     return { strips: [{ kind: 'bus', from: -h, to: h, dir: e.oneway ? 1 : 0 }], left: h, right: h, sidewalkL: 0, sidewalkR: 0, squeezed: false }
   }
   const alley = e.cls === 'service'
-  const quiet = !e.bridge && !e.noCars, parkL = alley ? false : e.parkL ?? (quiet && !e.tightL), parkR = alley ? false : e.parkR ?? (quiet && !e.tightR) // nobody is assumed to park on a bridge, or where cars may not go
+  const quiet = !e.bridge && !e.noCars && !isLink(e), middle = median && !(e.bikeLeft && f?.parkingBarrier), parkL = alley ? false : e.parkL ?? (quiet && !e.tightL && !middle), parkR = alley ? false : e.parkR ?? (quiet && !e.tightR) // nobody is assumed to park on a bridge, in a turning lane, or where cars may not go
+  // Beside a bus lane against the traffic, a car can only have come the way of the buses.
+  const leftWay = e.oneway && !e.busB ? 1 : -1
   const attempt = (keepL: boolean, keepR: boolean, drive: number): Part[] => {
     const lanes = (n: number, dir: 1 | -1): Part[] => Array.from({ length: n }, () => ['drive', drive, dir])
     const bus = (n: number, dir: 1 | -1): Part[] => Array.from({ length: n }, () => ['bus', drive, dir])
     if (e.bikeBoth && f && b && LANE.has(f.type) && LANE.has(b.type) && (!e.oneway || e.bikeBack)) {
       const L = keepL && parkL, R = keepR && parkR, onLeft = e.bikeBoth === 'left'
-      return [...(onLeft ? pairOf(f, b, 'left', e.oneway ? 1 : -1, L) : edgeOf(null, -1, L)).reverse(), ...bus(e.busB, -1), ...lanes(e.back, -1), ...(e.mid ? [['turn', WIDTH.turn, 0] as Part] : []), ...lanes(e.fwd, 1), ...bus(e.busF, 1), ...(onLeft ? edgeOf(null, 1, R) : pairOf(f, b, 'right', 1, R))]
+      return [...(onLeft ? pairOf(f, b, 'left', leftWay, L) : edgeOf(null, -1, L, leftWay)).reverse(), ...bus(e.busB, -1), ...lanes(e.back, -1), ...(e.mid ? [['turn', WIDTH.turn, 0] as Part] : []), ...lanes(e.fwd, 1), ...bus(e.busF, 1), ...(onLeft ? edgeOf(null, 1, R) : pairOf(f, b, 'right', 1, R))]
     }
     if (e.oneway) {
-      const own = edgeOf(f, 1, e.bikeLeft ? keepL && parkL : keepR && parkR), other = edgeOf(e.bikeBack ? b : null, -1, e.bikeLeft ? keepR && parkR : keepL && parkL)
+      const own = edgeOf(f, 1, e.bikeLeft ? keepL && parkL : keepR && parkR, e.bikeLeft ? leftWay : 1), other = edgeOf(e.bikeBack ? b : null, -1, e.bikeLeft ? keepR && parkR : keepL && parkL, e.bikeLeft ? 1 : leftWay)
       const [left, right] = e.bikeLeft ? [own, other] : [other, own]
       return [...left.slice().reverse(), ...bus(e.busB, -1), ...lanes(e.fwd, 1), ...bus(e.busF, 1), ...right]
     }

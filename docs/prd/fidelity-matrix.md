@@ -16,7 +16,7 @@ What the real street has and what the game shows. The counterpart of Quillody's 
 | Stop signs | Right of way | DataSF | partial: placed per approach from the city list; 134 of 4,025 records not placed; corners near one downtown are "not known". Rules for divided streets were audited, the last fix was not |
 | Crosswalks | People crossing | DataSF, partly | partial: at marked junctions, one pattern |
 | Streetcar tracks | Wheel hazard | OpenStreetMap | partial: drawn, warned about; no wheel hazard in play |
-| Parked cars | Doors, sight lines | To be found | partial: where parking is mapped or assumed; cars invented |
+| Parked cars | Doors, sight lines | To be found | partial: where parking is mapped or assumed, facing the way of the traffic, none at medians ([BUG-51](../bugs/bug-51-parked-cars-face-the-traffic.md)); cars invented, none at an angle |
 | Buildings | Finding your way | Downtown: OpenStreetMap, heights from the USGS laser survey of 2023. Elsewhere: DataSF (2010) | partial: downtown in several heights, the ten tallest checked by test, 13 thin parts taken for cranes or poles and left out; elsewhere outlines and one height of 2010 |
 | Roof shapes, facades | Recognition | Inferred | partial: since [cycle 9](../cycles/cycle-9-photoreal.md) drawn to suit the record's year, use, floors and walls where a city has them, by kinds of building for each city; still invented, not copies. The mural on Duboce is on record; its picture is our own |
 | Lamp posts, poles, wires, bins, hydrants on streets | Look | None used | invented: placed by rule, clear of lanes and paths, in each city's own shapes since [cycle 9](../cycles/cycle-9-photoreal.md); some assumed (Saskatoon's hydrant and signal colours) |

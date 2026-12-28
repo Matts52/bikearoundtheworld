@@ -16,6 +16,8 @@ export interface Edge {
   inner: boolean
   /** Travel lanes from kerb to kerb, counting the other side of a divided street, which the map draws as a line of its own. */
   whole: number; divided: boolean
+  /** The left kerb is the middle of a divided street. */
+  median: boolean
 }
 export type Control = 'signal' | 'stop' | 'yield' | 'none'
 /** `button`: a signal stands there that only turns red when someone presses a button. The game does not run it. */
@@ -54,7 +56,7 @@ export class LaneGraph {
     this.at = streets.nodes.map(() => [])
     streets.edges.forEach((src, id) => {
       const bikeF = city.bike[id]?.f ?? null, bikeB = city.bike[id]?.b ?? null, line = new Line(src.pts)
-      const e: Edge = { id, a: src.a, b: src.b, src, line, section: sectionOf(src, bikeF, bikeB), bikeF, bikeB, speed: city.speed[id] ?? null, trimA: 0, trimB: 0, inner: false, whole: src.fwd + src.back + src.mid + src.busF + src.busB, divided: false }
+      const e: Edge = { id, a: src.a, b: src.b, src, line, section: sectionOf(src, bikeF, bikeB), bikeF, bikeB, speed: city.speed[id] ?? null, trimA: 0, trimB: 0, inner: false, whole: src.fwd + src.back + src.mid + src.busF + src.busB, divided: false, median: false }
       this.edges.push(e)
       this.at[e.a].push(id)
       if (e.b !== e.a) this.at[e.b].push(id)
@@ -76,24 +78,42 @@ export class LaneGraph {
     const p = e.line.place(e.line.length - L).p, q = this.nodes[node]
     return Math.atan2(p[1] - q[1], p[0] - q[0])
   }
-  /** Finds the two halves of divided streets: same name, side by side, opposite ways. */
+  /** Finds the two halves of divided streets: same name, side by side, opposite ways. Where the other half is on the left, no cars are assumed to park between the two. */
   private pair() {
     const own = this.edges.map((e) => e.whole)
     for (const e of this.edges) {
       if (e.src.kind !== 'street' || !e.src.oneway || !e.src.name) continue
-      let hits = 0, lanes = 0
+      let hits = 0, lanes = 0, left = 0
       for (const share of [0.2, 0.5, 0.8]) {
         const q = e.line.place(e.line.length * share)
-        let other = 0
+        let other = 0, beside = false
         for (const o of this.grid.around(q.p, 35)) {
           if (o === e || !o.src.oneway || o.src.kind !== 'street' || o.src.name !== e.src.name) continue
           const h = o.line.nearest(q.p)
-          if (h.d < 35 && h.s > 0 && h.s < o.line.length && Math.cos(angleDiff(h.heading, q.heading)) < -0.9) other = Math.max(other, own[o.id])
+          if (h.d < 35 && h.s > 0 && h.s < o.line.length && Math.cos(angleDiff(h.heading, q.heading)) < -0.9) { other = Math.max(other, own[o.id]); beside ||= Math.cos(q.heading) * (h.p[1] - q.p[1]) > Math.sin(q.heading) * (h.p[0] - q.p[0]) }
         }
+        if (beside) left++
         if (other) { hits++; lanes = Math.max(lanes, other) }
       }
       if (hits >= 2) { e.whole = own[e.id] + lanes; e.divided = true }
+      if (left < 2) continue
+      // Without those cars the street is narrower, and its lanes move towards the middle. Where that would put more of a bike path there under a lane, everything stays.
+      const bare = sectionOf(e.src, e.bikeF, e.bikeB, true)
+      if (this.pathUnder(e, bare) <= this.pathUnder(e, e.section)) { e.median = true; e.section = bare }
     }
+  }
+  /** At how many points along a street, 8 m apart, would a bike path beside it lie under the lanes of this section? */
+  private pathUnder(e: Edge, { strips }: Section) {
+    let n = 0
+    for (let s = Math.min(8, e.line.length / 2); s < e.line.length; s += 8) {
+      const q = e.line.place(s)
+      if ([...this.grid.around(q.p, 16)].some((o) => {
+        if (o.src.kind !== 'path' || !o.src.bikeOk) return false
+        const h = o.line.nearest(q.p), side = Math.cos(q.heading) * (h.p[1] - q.p[1]) - Math.sin(q.heading) * (h.p[0] - q.p[0])
+        return Math.abs(Math.cos(h.heading - q.heading)) > 0.9 && strips.some((x) => (x.kind === 'drive' || x.kind === 'turn' || x.kind === 'bus') && side > x.from - 0.3 && side < x.to + 0.3)
+      })) n++
+    }
+    return n
   }
   private trim() {
     const carries = (e: Edge) => e.src.kind === 'street'
