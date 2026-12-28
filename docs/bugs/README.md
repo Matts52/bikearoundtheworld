@@ -38,7 +38,7 @@ Something the game does wrong today. A bug says what happens, what should happen
 | [BUG-32](bug-32-route-cards-in-feet.md) | Route cards in a metric city say feet | An agent, in the running game | Medium | fixed in [cycle 5](../cycles/cycle-5-baku-a.md), `tests/unknown-screen.test.ts` |
 | [BUG-33](bug-33-exported-ride-comes-back-short.md) | An exported ride can come back cut short | An agent, with a test | High | fixed in [cycle 5](../cycles/cycle-5-baku-a.md), `tests/round-trip.test.ts` |
 | [BUG-34](bug-34-crossing-told-at-a-stop.md) | A stop in mid-block, or an imported ride, tells of the next crossing far too early | An agent, with a test | Medium | fixed in every city, `tests/stops.test.ts` |
-| [BUG-35](bug-35-bikeway-shares-green-with-crossed-cars.md) | A bikeway's green light is also the green of the cars it crosses | An agent, in the running game | High | open in San Francisco, Saskatoon and New York; fixed in Baku, `tests/cars-held.test.ts` |
+| [BUG-35](bug-35-bikeway-shares-green-with-crossed-cars.md) | A bikeway's green light is also the green of the cars it crosses | An agent, in the running game | High | open; in Baku fixed from bikeways, being fixed from streets |
 
 **Latent** means the fault is in the code and cannot be met in San Francisco or Saskatoon as they are built today. Each of these would show in Baku. BUG-2 to BUG-7 belong to [the Baku lifecycle](../cycles/baku-lifecycle.md), stage A. BUG-6 left that list on 2026-12-27: the Broadway and Stockton tunnels are downtown.
 
