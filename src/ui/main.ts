@@ -61,7 +61,7 @@ ui.append(side.tab, side.el, progress)
 if (ask.has('ride')) void go(chosen)
 else {
   map = new WorldMap({ cities: listed(named ?? undefined), chosen: listed(named ?? undefined).some((c) => c.id === chosen) ? chosen : HOME, base, hour: () => settings.hour, calm: () => settings.calm, pick: (id) => void go(id) })
-  map.el.querySelectorAll('.pins, .cities').forEach((e) => e.setAttribute('data-zone', 'cities'))
+  map.el.querySelectorAll('.pins').forEach((e) => e.setAttribute('data-zone', 'cities'))
   ui.prepend(map.el); side.restore(); if (!side.open) map.focus(); poll()
   // Once the map is up and the page is idle: the program, and the pictures and streets of the city chosen, so that the flight is short. Not for someone who saves data.
   const thrifty = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData

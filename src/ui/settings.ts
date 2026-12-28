@@ -1,5 +1,4 @@
-import { type Amount, AMOUNTS, DEFAULTS, type Life, LIFE, type Settings } from '../app/save.ts'
-import { LEVELS } from '../render/presets.ts'
+import { type Amount, AMOUNTS, DEFAULTS, type Life, LIFE, QUALITIES, type Settings } from '../app/save.ts'
 import { cityOf } from '../world/cities.ts'
 import { h } from './dom.ts'
 import type { Desk, Page } from './side.ts'
@@ -23,7 +22,7 @@ export function settings(d: Desk): Page {
   const told = h('p.small.runs', {}), runs = () => { told.textContent = game ? runsOn(game.view, NAMED[game.quality] ?? game.quality) : ''; told.hidden = !told.textContent }
   runs(); const beat = game ? setInterval(runs, 1000) : undefined
   const el = h('div', {},
-    group('Picture', choice('quality', 'Quality', [['auto', 'Automatic'], ...Object.keys(LEVELS).map((q): [Settings['quality'], string] => [q as Settings['quality'], NAMED[q] ?? q])], v.quality, set('quality')), told,
+    group('Picture', choice('quality', 'Quality', [['auto', 'Automatic'], ...QUALITIES.map((q): [Settings['quality'], string] => [q, NAMED[q] ?? q])], v.quality, set('quality')), told,
       slider('hour', 'Time of day', [0, 23.75, 0.25], v.hour, (x) => clock(x, twelve), live('hour'), keep), full),
     group('View', choice('camera', 'Ride', [['eyes', 'Over the handlebars'], ['behind', 'From behind']], v.camera, (x) => { set('camera')(x); game?.view.cut() }), slider('fov', 'Field of view', [55, 95, 1], v.fov, (x) => `${x}°`, live('fov'), keep),
       onOff('labels', 'Map, street and speed', v.labels, (x) => { set('labels')(x); game?.label() })),

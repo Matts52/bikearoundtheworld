@@ -26,7 +26,7 @@ export class Side {
   constructor(desk: Desk) {
     this.desk = desk; desk.again = () => this.show(this.page)
     this.tabs = PAGES.map(([id, name]) => h('button', { role: 'tab', id: `menu-${id}`, 'aria-controls': 'menu-page', onclick: () => this.show(id) }, name))
-    this.tab = h('button.fold', { 'aria-expanded': false, 'aria-controls': 'menu', onclick: () => this.toggle() }, icon('M4 7h16M4 12h16M4 17h16', 2) as unknown as Node, h('span', {}, 'Menu'))
+    this.tab = h('button.fold', { 'data-zone': 'fold', 'aria-expanded': false, 'aria-controls': 'menu', onclick: () => this.toggle() }, icon('M4 7h16M4 12h16M4 17h16', 2) as unknown as Node, h('span', {}, 'Menu'))
     this.el = h('aside.menu', { id: 'menu', 'aria-label': 'Menu', 'data-zone': 'menu', inert: true }, h('div.tabs', { role: 'tablist', 'aria-label': 'Menu' }, ...this.tabs), this.body)
   }
   private kept() { return this.desk.store.data as { menu?: string } }

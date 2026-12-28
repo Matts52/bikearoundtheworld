@@ -4,6 +4,7 @@ import { CITIES, cityOf, HOME, listed } from '../world/cities.ts'
 import { type Kind, KINDS } from '../world/places.ts'
 import type { NamesShown } from './names.ts'
 
+export { QUALITIES }
 export type Action = 'pedal' | 'brake' | 'left' | 'right' | 'stand' | 'hop' | 'wheelie' | 'skid' | 'hands' | 'bell' | 'look' | 'view' | 'hide' | 'photo' | 'map' | 'street' | 'pause' | 'mute'
 export const ACTIONS: Record<Action, { name: string; keys: string[]; pad: string }> = {
   pedal: { name: 'Pedal', keys: ['KeyW', 'ArrowUp'], pad: 'Right trigger' },
