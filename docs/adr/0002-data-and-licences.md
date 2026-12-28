@@ -32,3 +32,15 @@ Status: proposed, 2026-12-26. This is an engineering reading of the licences, no
 - Some gaps stay visible because we may not patch them from the other source.
 - Players' rides are personal data. They stay on the device unless exported.
 - Data errors found in play should go back to OpenStreetMap or the city, from observation on the ground or licensed evidence.
+
+## Pictures from the air and from space, 2026-12-28
+
+The city from above (`pipeline/overview.ts`) is city data, built into each pack, so its sources stand here and in the pack, not in the ledger of borrowed photographs and models.
+
+| Source | Where | Licence | What it asks |
+|---|---|---|---|
+| USDA National Agriculture Imagery Program, from the USGS National Map | San Francisco, New York | Public domain | A credit, given on the map |
+| Copernicus Sentinel-2, single raw pictures, not a ready-made mosaic | Saskatoon, Baku | Copernicus Sentinel data: free, full and open; may be copied, changed and shared | "Contains modified Copernicus Sentinel data", shown on the map |
+| NYC Open Data, Building Footprints, beyond the riding area | New York | No restrictions on use | A credit, given on the map |
+
+Ready-made mosaics of Sentinel pictures by other firms are often for non-commercial use only. Do not swap one in.

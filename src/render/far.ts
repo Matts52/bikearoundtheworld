@@ -70,7 +70,7 @@ export class Far {
   }
   /** What the air leaves of it. Beyond the edge of the pictures there is only haze. */
   private through(c: N, p: N): N {
-    const d = p.sub(cameraPosition).length(), e = this.edge as N, x = p.x, y = p.z.negate(), rim = x.sub(e.x).min(y.sub(e.y)).min(e.z.sub(x)).min(e.w.sub(y)), thick = veil(d, float(1).add(cameraPosition.y.max(0).add(p.y.max(0)).div(900))), blue = dulled(mix(air.middle as N, air.haze as N, smoothstep(0.35, 0.95, thick)), 0.3)
+    const d = p.sub(cameraPosition).length(), e = this.edge as N, x = p.x, y = p.z.negate(), rim = x.sub(e.x).min(y.sub(e.y)).min(e.z.sub(x)).min(e.w.sub(y)), thick = veil(d, float(1).add(cameraPosition.y.max(0).add(p.y.max(0)).div(350))), blue = dulled(mix(air.middle as N, air.haze as N, smoothstep(0.35, 0.95, thick)), 0.3)
     return mix(c, blue, thick.max(float(1).sub(smoothstep(100, 2200, rim))))
   }
   private speck(): N { return fract(fract(dot(screenCoordinate, vec2(0.06711056, 0.00583715))).mul(52.9829189)) }

@@ -34,7 +34,11 @@ export async function play({ city, store, base, ask, ui, canvas, shell, side, te
   game.view.onLost = () => { paused(); ui.append(h('div.lost', { role: 'alertdialog', 'aria-label': 'The picture stopped' }, h('h2', {}, 'The picture stopped'), h('p', {}, 'The graphics device was lost. Your ride is kept.'), h('button.main', { onclick: () => location.reload() }, 'Reload'))) }
 
   // ---------- The map one flies over (skymap.ts). Until the city from above has come, or where there is none, a plain map stands in, in the same state 'map'.
-  const sky = new SkyMap(game, ui), plain = plainMap(game, ui, (p) => { void game.begin(p, 'Free ride') }), aloft = () => { if (!sky.open()) to('map') }
+  const sky = new SkyMap(game, ui), plain = plainMap(game, ui, (p) => { void game.begin(p, 'Free ride') }), aloft = () => {
+    if (sky.open()) return
+    // Pressed before the city from above has come: the plain map now, and the city as soon as it is there.
+    to('map'); if (!game.sky.ready) void game.sky.fetch().then((there) => { if (there && charted) { game.setState('paused'); if (!sky.open()) to('map') } })
+  }
   Object.assign(window, { sky })
   let charted = false
   const chart = (up: boolean) => { if (up === charted) return; charted = up; if (up) plain.open(); else plain.close() }
