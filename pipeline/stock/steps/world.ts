@@ -33,7 +33,7 @@ export async function build(rows: Row[]) {
   const W = 2048, H = 1024, grey = (id: string, f: string) => sharp(raw(id, f)).resize(W, H, { fit: 'fill' }).removeAlpha().raw().toBuffer(), [night, a, b, ground] = await Promise.all([grey('nasa-black-marble', 'lights.jpg'), grey('nasa-viirs-clouds', 'snpp.jpg'), grey('nasa-viirs-clouds', 'noaa20.jpg'), grey('nasa-blue-marble', 'world.jpg')])
   const out = Buffer.alloc(W * H * 3), least = (d: Buffer, i: number) => Math.min(d[i], d[i + 1], d[i + 2])
   for (let i = 0; i < out.length; i += 3) {
-    out[i] = clamp((night[i] - 20) * 1.4)
+    out[i] = clamp((night[i] - 42) * 1.5)
     // A cloud is white: bright in its darkest colour, and brighter than the ground there ever is.
     out[i + 1] = 255 * Math.max(0, Math.min(1, (Math.min(least(a, i), least(b, i)) - Math.max(62, least(ground, i) * 0.8 + 50)) / 170)) ** 0.85
   }

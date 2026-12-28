@@ -42,20 +42,20 @@ void main() {
   float sl = radians(sun.y), up = sin(lat) * sin(sl) + cos(lat) * cos(sl) * cos(radians(lon - sun.x)), light = smoothstep(-.16, .3, up), dusk = smoothstep(-.2, .02, up) * smoothstep(.34, .04, up);
   float far = smoothstep(.02, .16, cam.z); // clouds and night belong to the view from far away
   light = mix(1., light, far); dusk *= far; up = mix(.8, up, far);
-  vec3 sunny = mix(vec3(1.25, .82, .55), vec3(1.16, 1.12, 1.05), smoothstep(.05, .5, up)) * (.62 + .75 * max(up, 0.));
+  vec3 sunny = mix(vec3(1.2, .96, .78), vec3(1.16, 1.12, 1.05), smoothstep(.05, .5, up)) * (.62 + .75 * max(up, 0.));
   vec2 drift = vec2(-time * .00022, 0.), lean = vec2(.0016 * sin(radians(lon - sun.x)), -.0008);
   vec2 sees = soft(sky, uv + drift, dx, dy).rg; float lamps = soft(sky, uv, dx, dy).r;
   float low = smoothstep(-66., -48., deg.y) * smoothstep(78., 66., deg.y) * ready * far;
-  float cloud = smoothstep(.12, .95, sees.g) * low, shade = smoothstep(.12, .95, soft(sky, uv + drift + lean, dx, dy).g) * low;
+  float cloud = smoothstep(.3, 1., sees.g) * low, shade = smoothstep(.3, 1., soft(sky, uv + drift + lean, dx, dy).g) * low;
   // Clear air over the cities.
   for (int i = 0; i < 8; i++) { if (pins[i].z == 0.) break; vec2 q = vec2(mod(lon - pins[i].x + 180., 360.) - 180., (deg.y - pins[i].y) * 1.35) / 9.; float open = 1. - .92 * exp(-dot(q, q)); cloud *= open; shade *= open; }
-  cloud *= .9;
+  cloud *= .8;
   vec3 lit = c * sunny * (1. - .5 * shade * (1. - cloud));
   lit += water * vec3(.5, .42, .3) * pow(max(0., up), 24.) * .16 * far;
   lit = mix(lit, sunny * vec3(.86, .88, .92), cloud);
-  vec3 night = (c * vec3(.10, .14, .26) + vec3(.0012, .0026, .007)) * (1. - .4 * cloud) + cloud * vec3(.018, .024, .042);
+  vec3 night = (c * vec3(.12, .17, .29) + vec3(.0012, .0026, .007)) * (1. - .4 * cloud) + cloud * vec3(.018, .024, .042);
   night += vec3(1.25, .78, .36) * pow(lamps, 1.35) * 1.5 * ready * (1. - .8 * cloud);
-  vec3 o = mix(night, lit, light) + dusk * vec3(.055, .02, .012) * (1. + cloud * 3.);
+  vec3 o = mix(night, lit, light) + dusk * vec3(.03, .013, .008) * (1. + cloud * 3.);
   // Down through a layer of cloud on the way.
   float height = log(cam.z) / log(10.), layer = exp(-pow((height + 1.95) / .26, 2.)) * cover;
   if (layer > .01) { float k = puffs(v * 3.2 * deep + vec2(time * .05, 0.) + m * 40.); o = mix(o, vec3(.80, .84, .90) * (.78 + .3 * k), smoothstep(.62 - .5 * layer, 1. - .32 * layer, k + layer * .22) * .93); }

@@ -1,12 +1,12 @@
 // Finds a street, a crossing or a named place from what someone types, using only the city pack.
 import type { Vec } from '../geo/coords.ts'
 import { dist } from '../geo/polyline.ts'
+import { snap } from '../sim/way.ts'
 import { onMap } from '../world/area.ts'
 import type { City } from '../world/city.ts'
 import { begins, findPlaces, type Place, plain, sound, spelled } from '../world/places.ts'
-import type { Router } from './router.ts'
 
-/** `p` is where to ride to. For a place without a street one can use, it is the place itself. */
+/** `p` is where to start or stop for it. For a place without a street one can use, it is the place itself. */
 export interface Named { name: string; detail: string; p: Vec; place?: Place }
 /** `ways`: the words of each way to say it, the map's own name first. `heard`: the same as English spells them, for names that need it. */
 interface Entry extends Named { ways: { words: string[]; heard: string[] | null }[] }
@@ -20,24 +20,24 @@ const TRAINS = new Set(['train', 'trains', 'rail', 'railway', 'metro', 'subway',
 export class Search {
   private entries: Entry[] = []
   private crossings: { p: Vec; streets: string[] }[] = []
-  private router: Router
+  private city: City
   private places: Place[]
   /** Parks whose middle lies off the map have no place in the pack. */
   private parks: Entry[] = []
-  constructor(city: City, router: Router) {
-    this.router = router; this.places = city.streets.places
+  constructor(city: City) {
+    this.city = city; this.places = city.streets.places
     const g = city.graph
     const named = new Set(this.places.map((p) => p.name))
     for (const a of city.streets.areas) if (a.name && a.kind === 'park' && !named.has(a.name)) {
       const on = a.ring.filter((p) => onMap(city.info, p)), mid: Vec = [on.reduce((t, p) => t + p[0], 0) / on.length, on.reduce((t, p) => t + p[1], 0) / on.length]
-      const at = on.map((p) => router.snap(p)?.p).filter((p) => p !== undefined).sort((x, y) => dist(x, mid) - dist(y, mid))[0]
+      const at = on.map((p) => snap(city, p)?.p).filter((p) => p !== undefined).sort((x, y) => dist(x, mid) - dist(y, mid))[0]
       if (at) { named.add(a.name); this.parks.push({ name: a.name, detail: 'Park, partly off this map', p: at, ways: [way(a.name)] }) }
     }
     /** All names of a street: the map's, the English one, old ones. */
     const { names } = city.streets, called = (street: string) => { const more = names?.[street]; return [...new Set([street, more?.en ?? '', ...(more?.alt ?? '').split(';')].map((n) => n.trim()).filter(Boolean))] }
     const seen = new Map<string, Vec[]>()
     for (const j of g.junctions) {
-      const at = this.router.snap(j.p)
+      const at = snap(this.city, j.p)
       if (!at) continue
       // At the map's edge the nearest place one can ride may be a block away, on another street: leave those out.
       const here = new Set([...g.around(at.p, 30)].filter((e) => e.line.nearest(at.p).d < 30).map((e) => e.src.name))
@@ -95,7 +95,7 @@ export class Search {
   }
   /** What to call a point someone clicked: its street, and the crossing it is at or near. */
   label(p: Vec): string {
-    const e = this.router.snap(p)?.edge.src, own = e ? e.name || (e.kind === 'path' ? 'Bike path' : 'Unnamed street') : 'A point on the map'
+    const e = snap(this.city, p)?.edge.src, own = e ? e.name || (e.kind === 'path' ? 'Bike path' : 'Unnamed street') : 'A point on the map'
     let near: string | null = null, best = 160
     for (const c of this.crossings) { const d = dist(c.p, p); if (d < best && (!e?.name || c.streets.includes(own))) { best = d; near = e?.name ? c.streets.find((s) => s !== own)! : c.streets[0] } }
     return near ? `${own} ${best < 15 ? 'and' : 'near'} ${near}` : own
@@ -103,4 +103,4 @@ export class Search {
 }
 /** "Scott Street and Haight Street" for someone who typed Scott first. */
 const turned = (e: Entry): Entry => { const [a, b] = e.name.split(' and '); return { ...e, name: `${b} and ${a}` } }
-const asNamed = (p: Place): Named => ({ name: p.name, detail: `${p.what[0].toUpperCase()}${p.what.slice(1)}${p.address ? `, ${p.address}` : p.street ? `, ${p.street}` : ''}${p.door ? '' : ', no street to ride there'}`, p: p.door ?? p.p, place: p })
+const asNamed = (p: Place): Named => ({ name: p.name, detail: `${p.what[0].toUpperCase()}${p.what.slice(1)}${p.address ? `, ${p.address}` : p.street ? `, ${p.street}` : ''}${p.door ? '' : ''}`, p: p.door ?? p.p, place: p })
