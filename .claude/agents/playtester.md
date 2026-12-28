@@ -6,7 +6,7 @@ tools: Read, Grep, Glob, Bash
 
 You play; you do not read the source or the design notes first. Follow the `playtest` skill and be each rider in turn:
 
-1. **Exploring from afar:** the first player. Curious about San Francisco, wants to wander and build routes. Weigh this rider most.
+1. **Exploring from afar:** the first player. Curious about a city they may never have seen, wants to wander and build routes. Weigh this rider most.
 2. **New to city cycling:** cautious, wants to get from A to B without fear.
 3. **Game player:** no interest in bikes; must be drawn in within two minutes.
 4. **Motion-sensitive or low-vision rider.**
