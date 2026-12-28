@@ -5,7 +5,7 @@ Ordered. The `game-director` agent moves items into a cycle.
 **After [cycle 9](cycles/cycle-9-photoreal.md), first:**
 
 - A. Matt rides it and says what does not look real
-- B. Measure on a quiet machine, and agree the budgets ([CHORE-29](chores/chore-29-measure-on-a-quiet-machine.md)); then memory ([BUG-46](bugs/bug-46-memory-over-budget.md)), the freeze after the start ([BUG-42](bugs/bug-42-freezes-just-after-the-start.md)) and things that appear late ([BUG-45](bugs/bug-45-things-appear-late.md))
+- B. **The start, asked for again by Matt on 2026-12-28 and measured in [research 14](research/14-the-start-after-photoreal.md):** the six seconds of work at every start ([BUG-48](bugs/bug-48-starting-a-city-blocks-six-seconds.md)), the cast before the first pedal ([BUG-49](bugs/bug-49-the-cast-downloads-before-the-first-pedal.md)), the freeze after the start, now pinned to pipeline compilation ([BUG-42](bugs/bug-42-freezes-just-after-the-start.md)), and a gate so it cannot creep again ([CHORE-30](chores/chore-30-a-gate-on-the-start.md)); the plan around them is [FRQ-25](frq/frq-25-instant-start.md). Beside them: measure on a quiet machine and agree the budgets ([CHORE-29](chores/chore-29-measure-on-a-quiet-machine.md)); then memory ([BUG-46](bugs/bug-46-memory-over-budget.md)) and things that appear late ([BUG-45](bugs/bug-45-things-appear-late.md))
 - C. [More of New York](frq/frq-54-more-of-new-york.md)
 - D. Street things that stop a bike ([BUG-43](bugs/bug-43-street-things-are-not-solid.md)), and shop floors of the right height ([BUG-44](bugs/bug-44-shop-floors-are-too-low.md))
 - E. [Packed pictures](frq/frq-55-pictures-packed-on-the-card.md), then [more life on the street](frq/frq-56-more-life-on-the-street.md)

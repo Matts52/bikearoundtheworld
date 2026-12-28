@@ -1,19 +1,44 @@
 # BUG-42: The game freezes for seconds just after a ride starts
 
-Status: open, found while building [cycle 9](../cycles/cycle-9-photoreal.md), 2026-12-28. Severity: high. Owner: `performance-engineer` agent.
+Status: open, found while building [cycle 9](../cycles/cycle-9-photoreal.md), 2026-12-28; cause narrowed by measurement on 2026-12-28 ([research 14](../research/14-the-start-after-photoreal.md)). Severity: high. Owner: `performance-engineer` agent, with the `rendering-engineer` agent for the fix in `src/render`.
 
 ## What happens
 
 Single frames of 2.6 s, up to 7 s, were seen in the first seconds after the ride is ready, and one script frame of 1.09 s on a fast crossing of New York. The build before the new vehicles does it too.
 
-**Not proven:** the cause. The laptop was busy in every run (load 25 to 60). Compiling shaders, and photographs and models arriving after the start, are the suspects.
-
 On a quieter machine at the end of the cycle the worst single frames were 32 to 110 ms in New York and 589 ms on Market Street in San Francisco.
+
+## Measured, 2026-12-28
+
+`npm run perf:load`, commit `cc9c5ec`, M1 Pro at load about 6, two runs per city in one browser process, a fresh profile (empty cache) each run:
+
+| | First run of the process | Second run |
+|---|--:|--:|
+| "First frame" stage, San Francisco | **3.47 s** | 0.65 s |
+| "First frame" stage, New York | **3.49 s** | 0.81 s |
+| Longest single block, San Francisco | **3,458 ms** | 649 ms |
+| Worst early frame, New York | **2,659 ms** | 806 ms |
+
+The work is the same in both runs; only the graphics driver's cache differs. That points at **pipeline compilation**: WebGPU compiles a pipeline for each material and pass the first time it is drawn, and the game draws everything for the first time in the first frames of the ride. The scene holds about 86 shader programs. Nothing in `src` calls the renderer's own way of compiling ahead (`renderer.compileAsync`); the loading bar sits idle-thread while the city downloads, exactly when compiling could hide.
+
+The second-run numbers say a warm driver still blocks 0.6 to 0.8 s: compilation is not the whole story, but it is most of the worst case, and the worst case is every player's first ride.
 
 ## To reproduce
 
-`npm run perf -- --city new-york --only 2nd-av`, and read `worst`. Run it on a quiet machine first.
+`npm run perf:load` from a cold start of Chrome (the first run of the command after a reboot is the honest one; within one command, run 1 against run 2 shows the gap). Also `npm run perf -- --city new-york --only 2nd-av`, reading `worst`, on a quiet machine.
 
 ## Fixed when
 
-No frame over 100 ms in the first minute, in three runs of New York on a quiet machine.
+- No frame over 100 ms in the first minute, in three runs of New York on a quiet machine.
+- `perf:load`'s "First frame" stage and its longest block are under 0.5 s on the first run of a fresh browser process, both cities.
+
+## Where to start
+
+1. **Compile ahead, behind the loading bar.** `renderer.compileAsync(scene, camera)` with the start's tiles in the scene, awaited between "Painting the road" steps, so compilation overlaps the download instead of landing in the first frames. Needs care that every material variant that will draw (shadow pass included) is present when called.
+2. **Count the variants.** 86 programs is many for one scene; log what makes them differ (quality level, air, packed against unpacked textures) and cut variants that only differ by a uniform.
+3. **Late arrivals compile late.** The cast and photographs that come after the start ([BUG-49](bug-49-the-cast-downloads-before-the-first-pedal.md)) must not each bring a first-use stall with them; compile their materials off the hot path too, or on arrival while the loading bar is still honest about it.
+4. Keep `--webgl` working: WebGL 2 compiles programs too, and `compileAsync` covers it.
+
+## Not tested
+
+A genuinely cold driver cache (after a reboot); Windows and its very different driver behaviour; whether photographs arriving late ([BUG-45](bug-45-things-appear-late.md)) account for the warm-run 0.6 to 0.8 s; `film` quality.
