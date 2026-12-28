@@ -19,8 +19,26 @@
 | 11 | Safety | medium | "Cars held" says nothing of turning cars, which still cross the line | Being fixed |
 | 12 | Safety | low | "Push across to the bikeway" names no street at two places | Being fixed |
 | 13 | Safety | ruling | Merged walks: at most 30 s more for each push saved. Nine stay, two are split. The full crossing note is too long at speed: about 25 words | Being fixed |
+| 14 | Fidelity | medium | The badge says "No bike lane on the map" on 336 m of Azadlıq, where the map has one, the panel says so and it is drawn | [BUG-37](../bugs/bug-37-badge-says-no-bike-lane.md) |
+| 15 | Fidelity | medium | A raised sidewalk is drawn between cars and track on part of Azərbaycan Avenue; a photo of 2026-06-06 shows a hatched buffer at road level | [BUG-39](../bugs/bug-39-raised-sidewalk-beside-baku-track.md) |
+| 16 | Fidelity | medium | The small north gate of the Old City is drawn open; a photo of 2026 shows ironwork in the arch, so it may be shut, and the player is not told | [BUG-40](../bugs/bug-40-small-north-gate-may-be-shut.md) |
+| 17 | Fidelity | medium | "Between A and B" for a hill fails about one time in six | Being fixed: "probably between" |
+| 18 | Fidelity | low | A street that goes from 3 assumed lanes to 8 at one junction; upright posts on about 2 km of bikeway where the only photo shows low blocks | Posts gone; lanes are [BUG-38](../bugs/bug-38-assumed-lanes-jump-in-baku.md) |
+| 19 | Bug hunt | low | Who gets off beside a railing or a wall stands partly inside it, 8 of 9 tries | [Backlog](../backlog.md) 75 |
+| 20 | Playtest | medium | Cutting a bend of the harbour path takes the rider off the bike | [BUG-41](../bugs/bug-41-cutting-a-bend-takes-you-off-the-bike.md) |
+| 21 | Playtest | medium | A long straight on the first ride, first notes too long, "Wait" with no distance | [Backlog](../backlog.md) 78 |
 
 The code critic's serious finding of round 1 is closed, and so are the lesser ones. The safety critic's blocker of round 1, riders sent from a bikeway into the green of the cars, is closed by the critic's own count: 67 ways ridden by the sign alone, no red light run. In 8 of them a rider who never looks still touched someone.
+
+## Does it match the real city
+
+The fidelity critic closed its critical finding of round 1, the bridge, and one of three high ones; two are mostly or partly closed, and what is left of them is 14 and 15 above. A new sample of 10 junctions and 10 blocks, drawn before looking: **1 of 80 facts wrong, 78 unverified, 1 right.** No open photo settles the rest, so the words "Not checked on the street" must stay.
+
+The words about hills, on all 535 blocks that have them, against two rough sources kept out of the game: "about flat" holds at 87 and 88%, "under N%" at 93 and 95%, "about N%, between A and B" at 82 and 83%. With 9 more blocks the band holds at 22 and 21 of 26. The green of 45 m of bikeway matches dated photos.
+
+## What it was like
+
+The playtester finished the harbour ride and 28 May to the Old City by a script; no human played, and the climb to the Flame Towers was not reached. Of the four high findings of round 1 three are gone or explained, and the fourth, the sea, was checked in part. Notes: about 6 a km on the first ride (10 in round 1), 8 on 28 May (10), where 7 of 21 are still too short to read. Pushing helps: the words now ask for something one can do. "Wait: cars have green" and "Cars held: look, then cross" were the clearest new thing.
 
 ## Speed
 

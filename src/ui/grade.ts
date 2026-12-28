@@ -53,7 +53,7 @@ export function blockGrade(grade: number, known: GradeKnown): string {
   const b = known.how === 'estimate' ? points(known.band) : Infinity
   if (b > WIDE) return 'Grade not known'
   if (b >= g) return g + b < FLAT ? `About flat ${over}` : `Under ${upTo(g + b)}% ${over}, up or down not known`
-  return `About ${percent(g)} ${over}, between ${Math.floor(g - b)} and ${Math.ceil(g + b)}`
+  return `About ${percent(g)} ${over}, probably between ${Math.floor(g - b)} and ${Math.ceil(g + b)}`
 }
 /** Metres climbed. An estimate goes in steps, of 5 m or 20 ft. */
 export function climbed(m: number, units: string, guess: boolean): string {

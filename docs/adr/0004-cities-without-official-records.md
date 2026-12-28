@@ -2,7 +2,7 @@
 
 Status: **proposed**, 2026-12-27. For Baku ([FRQ-10](../frq/frq-10-baku.md)), and any city like it. Adds to [ADR 0002](0002-data-and-licences.md), changes none of it. An engineering reading, not legal advice.
 
-**Every source has a verdict, and the height source is chosen.** What keeps this from "accepted": duties of the Copernicus licence that the game does not meet yet, marked **not met** [below](#what-the-copernicus-licence-asks), and the ground gate, which was measured on a trial and not on the pack. Hidden or not, a published pack is a published pack: no build with Baku in it goes out before those duties are met.
+**Every source has a verdict, and the height source is chosen.** What keeps this from "accepted" is one thing: **Matt has not yet accepted article 7 of the Copernicus licence**, by which whoever publishes the game protects its owners against claims ([below](#what-the-copernicus-licence-asks)). Every other duty was met on 2026-12-27. Hidden or not, a published pack is a published pack, so merging Baku is that decision.
 
 ## Why
 

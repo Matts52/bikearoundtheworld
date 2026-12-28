@@ -25,6 +25,14 @@ const lift = (city: City, e: Edge, q: { p: Vec }) => pose(q.p[0], city.ground.on
 
 /** What stands on one tile and is drawn as a whole: `near` close by only, `mid` a little further. Trees and small things go to the pools instead. */
 export interface Block { near: THREE.Mesh[]; mid: (THREE.Mesh | THREE.LineSegments)[] }
+/** Where the upright posts of a separated bikeway stand. None in Baku: the map does not say what divides a bikeway from the cars there, and the one photo that shows it has low rubber blocks. */
+export function* postsOf(city: City, e: Edge) {
+  if (city.settings.cycleMarks) return
+  for (const s of e.section.strips) if (s.guard === 'posts') {
+    const way = (e.section.strips.find((b) => b.kind === 'bike' && (Math.abs(b.to - s.from) < 0.05 || Math.abs(b.from - s.to) < 0.05))?.dir || 1) as Dir
+    for (let d = e.trimA + city.graph.mixing(e, -1, way); d < e.line.length - e.trimB - city.graph.mixing(e, 1, way); d += 4) yield e.line.place(d, (s.from + s.to) / 2)
+  }
+}
 /** Makes what stands still, tile by tile. Shapes, paints and the sheet of street names are shared by all tiles. */
 export class Still {
   private city: City
@@ -78,7 +86,7 @@ export class Still {
     const posts: Item[] = [], poles: Item[] = [], signs: Item[] = [], yields: Item[] = []
     for (const e of edges) {
       if (e.inner) continue
-      for (const s of e.section.strips) if (s.guard === 'posts') for (let way = (e.section.strips.find((b) => b.kind === 'bike' && (Math.abs(b.to - s.from) < 0.05 || Math.abs(b.from - s.to) < 0.05))?.dir || 1) as Dir, d = e.trimA + graph.mixing(e, -1, way); d < e.line.length - e.trimB - graph.mixing(e, 1, way); d += 4) { const q = e.line.place(d, (s.from + s.to) / 2); posts.push({ p: q.p, m: lift(city, e, q) }) }
+      for (const q of postsOf(city, e)) posts.push({ p: q.p, m: lift(city, e, q) })
       for (const dir of [1, -1] as Dir[]) if (['stop', 'yield'].includes(graph.approachOf(e.id, dir)?.control ?? '')) {
         const q = e.line.place(dir === 1 ? e.line.length - e.trimB - 3 : e.trimA + 3, dir === 1 ? -e.section.right - 0.7 : e.section.left + 0.7)
         const { p, z } = footing(city, q.p, e.id), post: Item = { p, m: pose(p[0], z, p[1], q.heading + (dir === 1 ? 0 : Math.PI)).clone() }

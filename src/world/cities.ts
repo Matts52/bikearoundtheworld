@@ -129,7 +129,7 @@ export const CITIES: CitySettings[] = [
   },
   {
     // 60 km/h in a town where nothing is posted: Article 50, part II, point 1. A new law may make it 50.
-    id: 'baku', name: 'Baku', hidden: true, language: 'az', units: 'km/h', speed: 60 / 1.609344, allTrees: true,
+    id: 'baku', name: 'Baku', language: 'az', units: 'km/h', speed: 60 / 1.609344, allTrees: true,
     // White on the two-way bikeway of Əziz Əliyev Street in a photo of 2025-03-14. ASSUMED for the line between cars going opposite ways: no photo seen, and the law's rule not read.
     // Stone fronts: docs/research/07-baku-photos.md, Buildings. No wires: none in the few photos looked at, which is no proof.
     centreLine: 'white', walls: 'stone', bare: true, cycleMarks: true, wires: false, crossHeld: true,

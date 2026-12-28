@@ -31,7 +31,7 @@ function lights(g: LaneGraph, runs: Ridden[], mouths: Mouth[]): Said[] {
     const wide = arms.reduce((a, b) => (own(b) > own(a) ? b : a)), name = wide.src.name, was = roads.findLast((x) => x.name === name && r.to - x.to < ROAD), lit = g.junctions[g.junctionOf[node]]?.signal ?? false, bus = wide.src.busF + wide.src.busB, known = arms.every((e) => e.src.lanesKnown)
     if (was) { was.to = r.to; was.lanes += own(wide); was.bus += bus; was.known &&= known; was.lit ||= lit } else roads.push({ name, at: runs[j + 1].from, to: r.to, lanes: own(wide), bus, known, lit, by: g.junctionOf[node] })
   })
-  return roads.filter((x) => x.lit && !mouths.some((m) => m.junction.id === x.by && m.from < x.to + 30 && m.to > x.at - 30)).map((x) => ({ at: x.at, kind: 'crossing', text: `Cross ${x.name || 'the street'} at the lights. ${x.known ? `${big(lanes(x.lanes))}${x.bus ? `, ${word(x.bus)} for buses` : ''}` : 'The map does not say how many lanes'}. Wait for green, and watch for turning cars` }))
+  return roads.filter((x) => x.lit && !mouths.some((m) => m.junction.id === x.by && m.from < x.to + 30 && m.to > x.at - 30)).map((x) => ({ at: x.at, kind: 'crossing', text: `Cross ${x.name || 'the street'} at the lights. ${x.known ? `${big(lanes(x.lanes))}${x.bus ? `, ${word(x.bus)} for buses` : ''}` : 'The map does not say how many lanes'}. Wait until its cars are held and have stopped, and watch for turning cars` }))
 }
 
 /** Metres of room between two crossings that make them one place with two waits. A choice. */

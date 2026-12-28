@@ -3,7 +3,7 @@ import type { Vec } from '../geo/coords.ts'
 import { angleDiff, clamp, Line } from '../geo/polyline.ts'
 import { apart } from '../world/ground.ts'
 import type { Approach, Junction, LaneGraph } from '../world/graph.ts'
-import { mouthsOf, noLight } from '../world/mouths.ts'
+import { type Mouth, mouthsOf, noLight } from '../world/mouths.ts'
 import { type Bike, type Input, turnRate } from './bike.ts'
 import { light } from './signals.ts'
 import type { Traffic } from './traffic.ts'
@@ -18,6 +18,8 @@ export class Pilot {
   top = 6.8
   /** Where it gets off and pushes, in metres along its line. */
   pushes: { from: number; to: number }[] = []
+  /** The roads its route crosses at lights while their cars are held. Without them it finds those from bikeways. */
+  crosses?: Mouth[]
   private still = 0
   /** Metres left of the line, to get round someone who will not move. */
   private dodge = 0
@@ -41,10 +43,9 @@ export class Pilot {
       const at = Math.max(0, s + left - (j.marked ? 5 : 2)), known = seen.get(ap)
       if (known === undefined) { seen.set(ap, this.lines.length); this.lines.push({ at, ap, j, waited: 0 }) } else if (at - this.lines[known].at < 60) this.lines[known].at = at
     }
-    // Who comes to a junction by its bikeway goes by the cars they cross there, not by the light of a street whose line they pass on the way over.
-    const mouths = mouthsOf(graph).on(this.line)
-    if (mouths.length) this.lines = this.lines.filter((x) => !mouths.some((m) => m.junction === x.j && x.at > m.from - 12 && x.at < m.to + 12))
   }
+  /** Who crosses the cars of a junction while they are held does not go by the light of a street whose line they pass on the way. */
+  private get roads() { return this.crosses ?? mouthsOf(this.graph).on(this.line) }
   private paved(p: Vec) { return [...this.graph.around(p, 0)].some((e) => e.src.kind !== 'freeway' && e.line.nearest(p).d < e.section.left) }
   get done() { return this.s > this.line.length - 3 }
   input(b: Bike, traffic: Traffic, dt: number): Input {
@@ -57,16 +58,17 @@ export class Pilot {
     let top = this.top
     for (let d = 4; d < 26; d += 4) { const h = this.line.place(Math.min(this.line.length, this.s + d)).heading, turn = Math.abs(angleDiff(h, b.heading)); top = Math.min(top, Math.sqrt((turn > 0.5 ? 2.6 : turn > 0.2 ? Math.min(5.5, this.top) : this.top) ** 2 + 2 * 1.5 * Math.max(0, d - 5))) }
     let stop = this.line.length - this.s
+    const mouths = this.roads
     for (const x of this.lines) {
       const to = x.at - this.s
-      if (to < -1.5 || to > 40) continue
+      if (to < -1.5 || to > 40 || mouths.some((m) => m.junction === x.j && x.at > m.from - 12 && x.at < m.to + 12)) continue
       if (x.ap.control === 'signal') { const l = light(x.j, x.ap.group, traffic.time).light; if (l === 'red' || (l === 'yellow' && to > (b.v * b.v) / 5)) stop = Math.min(stop, to) }
       if (x.ap.control === 'stop' && x.waited < 1) { stop = Math.min(stop, to + 0.3); if (b.v < 0.6 && to < 2.5) x.waited += dt }
     }
     // Over a street from a bikeway at lights: while its cars are held, for long enough.
-    const roads = traffic.crossings(b, this.line, this.s), next = roads[0], over = roads.find((x) => !x.on && !(x.held && x.left >= x.need))
+    const roads = traffic.crossings(b, this.line, this.s, mouths), next = roads[0], over = roads.find((x) => !x.on && !(x.held && x.left >= x.need))
     // Half way over it waits in the middle of the room there is. Round a bend the straight way is shorter than the line.
-    const short = (x: { to: number }) => { const at = this.s + x.to, last = mouthsOf(this.graph).on(this.line).findLast((m) => m.to < at); return last ? clamp((at + 0.9 - last.to - 1.8) / 2, 0.3, 1.5) : 1.5 }
+    const short = (x: { to: number }) => { const at = this.s + x.to, last = mouths.findLast((m) => m.to < at); return last ? clamp((at + 0.9 - last.to - 1.8) / 2, 0.3, 1.5) : 1.5 }
     if (over && over.to < 40) { const at = this.line.place(this.s + over.to).p; stop = Math.min(stop, Math.max(0, Math.min(over.to, Math.hypot(at[0] - b.p[0], at[1] - b.p[1])) - short(over))) }
     // Ready to give way: slow enough to stop when someone comes.
     for (const x of this.lines) { const to = x.at - this.s; if ((x.ap.control === 'yield' || x.ap.control === 'none') && to > -1.5 && to < 40) top = Math.min(top, Math.sqrt(2.6 ** 2 + 2 * 1.5 * Math.max(0, to))) }

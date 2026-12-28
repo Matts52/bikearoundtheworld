@@ -1,6 +1,6 @@
 # CHORE-8: The map's date: pin it, say it, refresh it
 
-Status: open, 2026-12-27. Stages B and D of [the Baku lifecycle](../cycles/baku-lifecycle.md). Owner: the `geospatial-engineer` agent; the `game-director` agent owns the dates to watch.
+Status: **done** but for the next look, whose dates are below, 2026-12-28. Opened 2026-12-27. Stages B and D of [the Baku lifecycle](../cycles/baku-lifecycle.md). Owner: the `geospatial-engineer` agent; the `game-director` agent owns the dates to watch.
 
 ## Why
 

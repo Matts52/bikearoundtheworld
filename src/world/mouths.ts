@@ -13,6 +13,7 @@ export interface Mouth {
   arms: Approach[]; groups: number[]
   /** The road one crosses, which can have another name than the street those cars come from, and how many of their lanes are crossed, those for buses as well. */
   street: string; lanes: number
+  /** Pushed over, so at walking pace: known for a crossing that a route tells of. */ foot?: boolean
 }
 /** What cars from one lane drive over: from their line, through the junction, a little way into the next street. */
 interface Flow { arm: Approach; lane: number; line: Line }
@@ -105,7 +106,9 @@ export class Mouths {
   private known = new WeakMap<Line, Mouth[]>()
   /** Junctions where a bikeway comes to lights. Empty in a city without the setting. */
   readonly at: Junction[]
-  constructor(graph: LaneGraph) { this.graph = graph; this.at = graph.rules.crossHeld ? graph.junctions.filter((j) => j.approaches.some((a) => noLight(graph, a))) : [] }
+  /** All junctions with lights in such a city: who comes from a street and pushes the bike over goes by the cars they cross as well. */
+  readonly lit: Junction[]
+  constructor(graph: LaneGraph) { this.graph = graph; this.lit = graph.rules.crossHeld ? graph.junctions.filter((j) => j.signal && j.groups > 1) : []; this.at = this.lit.filter((j) => j.approaches.some((a) => noLight(graph, a))) }
   flowsAt(j: Junction) { let f = this.flows.get(j.id); if (!f) this.flows.set(j.id, (f = flowsOf(this.graph, j, (line) => this.back(j, line)))); return f }
   /** Metres before the end of a lane at which its cars wait: behind the place where bikes cross it, where that is before the usual line. */
   back(j: Junction, lane: Line): number {
@@ -169,9 +172,9 @@ export class Mouths {
     return [...this.graph.around(at.p, 0)].map((e) => ({ e, h: e.line.nearest(at.p) })).filter(({ e, h }) => e.src.kind === 'street' && e.src.name && h.d < e.section.left + 2 && Math.abs(Math.sin(angleDiff(h.heading, at.heading))) > Math.sin(ACROSS)).sort((a, b) => a.h.d - b.h.d || a.e.id - b.e.id).map(({ e }) => e.src.name)
   }
   /** The arms whose cars drive over this place, for someone who is not going along with them. */
-  over(p: Vec, heading: number, room: number): Approach[] {
+  over(p: Vec, heading: number, room: number, among = this.at): Approach[] {
     const out = new Set<Approach>()
-    for (const j of this.at) if (dist(j.p, p) < j.radius + 24) for (const f of this.flowsAt(j)) if (!out.has(f.arm)) { const h = f.line.nearest(p); if (h.d < room && h.s > 0 && h.s < f.line.length && Math.abs(Math.sin(angleDiff(h.heading, heading))) > Math.sin(ACROSS)) out.add(f.arm) }
+    for (const j of among) if (dist(j.p, p) < j.radius + 24) for (const f of this.flowsAt(j)) if (!out.has(f.arm)) { const h = f.line.nearest(p); if (h.d < room && h.s > 0 && h.s < f.line.length && Math.abs(Math.sin(angleDiff(h.heading, heading))) > Math.sin(ACROSS)) out.add(f.arm) }
     return [...out]
   }
 }

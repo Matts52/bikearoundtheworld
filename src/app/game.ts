@@ -19,7 +19,7 @@ import { cityOf, HOME, type Suggested } from '../world/cities.ts'
 import { type GradeKnown, gradeKnown } from '../world/evidence.ts'
 import type { Dir, Edge, OnStreet } from '../world/graph.ts'
 import { apart } from '../world/ground.ts'
-import { noLight } from '../world/mouths.ts'
+import { type Mouth, mouthsOf, noLight } from '../world/mouths.ts'
 import type { PackInfo, PackTile, Tall } from '../world/pack.ts'
 import { foundIds, type Place } from '../world/places.ts'
 import { pavementOf } from '../world/pavement.ts'
@@ -121,6 +121,8 @@ export class Game {
   private last = 0
   private beat = 0
   private past: Moment[] = []
+  /** See `crossed`. Only in a city with the setting `law`. */
+  private roads: Mouth[] | undefined
   private guide: { line: Line; s: number; lost: number } | null = null
   private told = new Map<string, number>()
   private cells: Set<string>
@@ -233,16 +235,25 @@ export class Game {
   ridePilot() { if (this.route) this.pilot = this.pilotFor(this.route) }
   private pilotFor(route: Route) {
     const { graph, ground } = this.city, line = new Line(route.pts), n = Math.max(1, Math.ceil(line.length / 4)), z = ground.follow(Array.from({ length: n + 1 }, (_, i) => line.place((line.length * i) / n).p), route.z0)
-    const pilot = new Pilot(graph, route.pts, (e, p, s) => ground.level(e, p, z[Math.min(n, Math.round((s / line.length) * n))])); pilot.pushes = this.pushes; return pilot
+    const pilot = new Pilot(graph, route.pts, (e, p, s) => ground.level(e, p, z[Math.min(n, Math.round((s / line.length) * n))])); pilot.pushes = this.pushes; pilot.crosses = this.roads; return pilot
   }
   follow(route: Route | null) {
     this.crossing = this.holding = null; this.lastLevel = { ...this.lastLevel, away: this.route && this.guide ? this.away(this.route, this.guide.s) : this.lastLevel.away, at: -1 }; this.route = route; this.guide = route ? { line: new Line(route.pts), s: 0, lost: 0 } : null
     this.pushes = this.law ? (route?.steps ?? []).flatMap((step) => (step.push === 'yes' && step.over ? [{ ...step.over, step }] : [])) : [];
     // A note may tell to push along a street, with no turn there. What a step asks for already is not asked for twice.
     if (this.law) this.pushes.push(...(route?.watch ?? []).flatMap((w) => (w.over && !this.pushes.some((p) => p.from <= w.over!.from + 5 && p.to >= w.over!.to - 5) ? [w.over] : []))); this.pushes.sort((a, b) => a.from - b.from)
-    this.over = null
+    this.over = null; this.roads = route && this.law ? this.crossed(route) : undefined
     if (this.pilot && route) this.pilot = this.pilotFor(route)
     this.view.setRoute(this.auto ? null : route); this.marks()
+  }
+  /** The roads this route crosses at lights where one goes while their cars are held: from a bikeway, and wherever a step or a note has the rider push, also from a street whose green those cars share. */
+  private crossed(route: Route): Mouth[] {
+    const line = this.guide!.line, mouths = mouthsOf(this.city.graph), out = [...mouths.on(line)]
+    for (const x of [...route.steps, ...route.watch]) if (x.over) for (const j of mouths.lit) {
+      const { from, to } = x.over, near = line.nearest(j.p, Math.max(0, from - 5), Math.min(line.length, to + 5)); if (near.d > j.radius + 12) continue
+      for (const m of mouths.cut(line, j, Math.max(0, from - 5))) if (m.from < to + 2 && !out.some((o) => o.junction === m.junction && o.from < m.to && o.to > m.from)) out.push({ ...m, foot: true })
+    }
+    return out.sort((a, b) => a.from - b.from)
   }
   marks() {
     const list: Marker[] = this.store.data.pins.filter((p) => madeIn(p, this.id)).map((p) => ({ p: this.local(p.at), kind: p.kind }))
@@ -464,7 +475,9 @@ export class Game {
     let nobody: { id: number; to: number; text: string } | null = null as { id: number; to: number; text: string } | null
     const b = this.bike, g = this.city.graph, on = g.locate(b.p, b.heading, (e) => e.src.bikeOk && this.level(e))
     this.on = on && on.d < Math.max(on.edge.section.left, 3) + 7 ? on : null
-    const h = this.hud
+    const h = this.hud, over = this.traffic.crossing(b, this.guide?.line, this.guide?.s, this.roads)
+    /** The junction of the road crossed next, where what counts is whether its cars are held, and not the light of the rider's street. */
+    const crossed = over && over.to < 40 ? this.roads?.find((m) => m.id === over.id)?.junction.id : undefined
     h.speed = b.v; h.grade += (b.grade - h.grade) * 0.12; h.legs = b.legs; h.watts = b.watts
     if (!this.on?.edge.inner) h.gradeKnown = gradeKnown(this.city, this.on?.edge.id) // inside a junction the street before still holds
     if (!this.on) { h.street = ''; h.stress = null; h.signal = null; h.stopSign = null; h.giveWay = null } else {
@@ -476,7 +489,7 @@ export class Game {
       const to = left - (j?.marked ? 4.2 : 1.2)
       h.signal = null; h.stopSign = null; h.giveWay = null
       if (ap && j && j.approaches.length > 2 && to < 70 && to > -6) {
-        if (ap.control === 'signal' && !noLight(g, ap)) { const l = light(j, ap.group, this.traffic.time); h.signal = { light: l.light, metres: Math.max(0, to) } }
+        if (ap.control === 'signal' && !noLight(g, ap) && j.id !== crossed) { const l = light(j, ap.group, this.traffic.time); h.signal = { light: l.light, metres: Math.max(0, to) } }
         if (ap.control === 'stop' && to > -1) h.stopSign = Math.max(0, to)
         if (to < 40 && to > -1 && (ap.control === 'yield' || this.unsure(edge))) h.giveWay = ap.control === 'yield' && !ap.unsure ? 'yield' : 'unsure'
         if (h.giveWay === 'unsure' && gaps(g)) nobody = { id: j.id, to, text: whoFirst(g, edge, this.dir) }
@@ -492,7 +505,6 @@ export class Game {
       }
       this.wasOn = { edge: edge.id, dir: this.dir, to }
     }
-    const over = this.traffic.crossing(b, this.guide?.line, this.guide?.s)
     h.cars = !over || over.to > 40 || (over.on && !over.held) ? null : !over.held ? 'go' : over.on || over.left >= over.need ? 'held' : 'soon'
     h.onFoot = this.traffic.people.ahead(b, 10 + b.v * 3)
     // Something coming up behind: shown, because not everyone can hear it.

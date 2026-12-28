@@ -1,10 +1,11 @@
 // What a route says about the paths it takes in a city read from a map: docs/design/baku-safety-ruling.md, amendment 3. Built from what the pack holds, never from a street's name.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { Vec } from '../src/geo/coords.ts'
+import { projection, type Vec } from '../src/geo/coords.ts'
 import { MODES, Router } from '../src/route/router.ts'
 import { streetStress } from '../src/route/stress.ts'
 import type { PackBike } from '../src/world/pack.ts'
+import { pack } from './load.ts'
 import { made, type Street } from './made-city.ts'
 
 const path = (pts: Vec[], more: Partial<Street> = {}): Street => ({ pts, kind: 'path', cls: 'cycleway', name: '', ...more })
@@ -19,7 +20,7 @@ const words = (list: Street[], from: Vec, to: Vec, { lit = [], sea, bike }: { li
 const said = (...a: Parameters<typeof words>) => words(...a).filter((w) => w.kind === 'crossing' || w.kind === 'bikeway').map((w) => w.text)
 
 test('a road crossed on a path at lights: its lanes counted once each, those for buses named, and what to watch for', () => {
-  const at = { lit: [[0, 0], [0, 12]] as Vec[] }, line = 'Cross Broad at the lights. Six lanes, one for buses. Wait for green, and watch for turning cars', all = words(avenue(), [0, -150], [0, 150], at)
+  const at = { lit: [[0, 0], [0, 12]] as Vec[] }, line = 'Cross Broad at the lights. Six lanes, one for buses. Wait until its cars are held and have stopped, and watch for turning cars', all = words(avenue(), [0, -150], [0, 150], at)
   assert.equal(all.filter((w) => w.text === line).length, 1); const w = all.find((x) => x.text === line)!; assert.equal(w.kind, 'crossing'); assert.ok(Math.abs(w.at - 140) < 6, `${w.at} m`); assert.ok(said(avenue(), [0, 150], [0, -150], at).includes(line), 'the other way too')
   assert.ok(said(avenue({ name: '', busF: 0 }), [0, -150], [0, 150], at).some((t) => t.startsWith('Cross the street at the lights. Five lanes. Wait'))); assert.ok(said(avenue({ lanesKnown: false }), [0, -150], [0, 150], at).some((t) => /at the lights\. The map does not say how many lanes\. Wait/.test(t)))
   assert.ok(!said(avenue(), [0, -150], [0, 150]).some((t) => /at the lights/.test(t)), 'no signal on the map, no lights in the words'); assert.ok(!said(avenue().map((s) => ({ ...s, crosses: undefined })), [0, -150], [0, 150], at).some((t) => /at the lights/.test(t)), 'the pack must say that the path crosses')
@@ -59,4 +60,20 @@ test('onto the road at the end of a crossing: its own half counts on a left turn
   const left = go([-150, 12]), step = left.steps.find((s) => s.push)!; assert.ok(left.watch.some((w) => /^Cross Broad at the lights\. Six lanes, one for buses\./.test(w.text)), left.watch.map((w) => w.text).join(' | ')); assert.deepEqual([step?.text, step?.turn], ['Get off and push across, then left on Broad', 'left'], 'at lights: nothing about a crossing')
   const own = new Router(made([{ pts: [[-200, 0], [0, 0]], name: 'Broad', cls: 'trunk', oneway: true, fwd: 3, back: 0, kmh: 60, bikeLeft: true, bike: ['lane', null] }, { pts: [[0, 0], [200, 0]], name: 'Broad', cls: 'trunk', oneway: true, fwd: 3, back: 0, kmh: 60 }, path([[0, 0], [0, 12]], { crosses: true }), path([[0, 12], [0, 200]])], { signals: lit.lit })).find([[-150, 0], [0, 150]], 'calm')!; assert.ok(!own.watch.some((w) => /at the lights/.test(w.text)), 'off a bikeway on the left, no lane is crossed')
   assert.ok(!go([150, 0]).steps.some((s) => s.push), 'to the right no lane is crossed'); assert.ok(!go([150, 0]).watch.some((w) => /at the lights/.test(w.text)))
+})
+test('no words in Baku send a rider by their own green: cars that are crossed can have it too', { skip: pack('baku').skip }, () => {
+  const c = pack('baku').load(), router = new Router(c), { toLocal } = projection(c.info.origin), [w, s, e, n] = c.info.bounds, near: string[][] = [[], [], []], places = [[49.83825, 40.36697], [49.84443, 40.37219], [49.84461, 40.37227]].map(([lon, lat]) => toLocal(lon, lat))
+  // The safety critic's rides, round 2.
+  for (const [start, N] of [[77, 60], [4242, 60], [909, 40]]) {
+    let seed = start, got = 0; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32 }
+    for (let i = 0; got < N && i < 400; i++) {
+      const a = router.aim([w + rnd() * (e - w), s + rnd() * (n - s)], 200), b = router.aim([w + rnd() * (e - w), s + rnd() * (n - s)], 200)
+      if (!a || !b || Math.hypot(a.p[0] - b.p[0], a.p[1] - b.p[1]) < 700 || !router.find([a.p, b.p], 'calm')) continue
+      got++; for (const mode of ['calm', 'direct'] as const) for (const x of ((r) => [...r.steps, ...r.watch])(router.find([a.p, b.p], mode)!)) {
+        assert.doesNotMatch(x.text, /(wait for|on) (the )?green/i)
+        places.forEach((p, k) => { if (/ at the lights\. /.test(x.text) && Math.hypot(x.p[0] - p[0], x.p[1] - p[1]) < 15) near[k].push(x.text) })
+      }
+    }
+  }
+  for (const list of near) { assert.ok(list.length); for (const text of list) assert.match(text, /Wait until its cars are held and have stopped/) }
 })

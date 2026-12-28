@@ -1,6 +1,6 @@
 # FRQ-11: Hills from rough heights
 
-Status: **part 0 done, the source chosen, part A being built**, 2026-12-27. **Nobody has ridden these hills.** Raised by part 0 of [FRQ-10](frq-10-baku.md); the player has not asked for it by itself. Requirements: RIDE-1 (hills that feel like hills), CITY-1, CITY-2. Evidence: [research 7, heights](../research/07-baku-heights.md). Source, terms and gate: [ADR 0004](../adr/0004-cities-without-official-records.md).
+Status: **built**: Copernicus heights, every hill an estimate with a band, 2026-12-28. **Nobody has ridden these hills.** Raised by part 0 of [FRQ-10](frq-10-baku.md); the player has not asked for it by itself. Requirements: RIDE-1 (hills that feel like hills), CITY-1, CITY-2. Evidence: [research 7, heights](../research/07-baku-heights.md). Source, terms and gate: [ADR 0004](../adr/0004-cities-without-official-records.md).
 
 ## Request
 

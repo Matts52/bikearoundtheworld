@@ -75,6 +75,11 @@ Ordered. The `game-director` agent moves items into a cycle.
 71. San Francisco, Saskatoon and New York still have four faults that were mended in Baku only: "You have arrived" comes early, from up to 280 m; "against the traffic" is said while crossing a street; a place already behind the rider is announced; "A new one is coming" is said off the streets
 72. Baku: about 45 of the 127 places to find have no English name on the map. Take none from elsewhere without a source
 73. Baku, traffic, left after [round 1](critiques/baku-round-1.md): cars overlap 228 times at 8 places in 3 runs (230 before), most at Neftçilər, Azneft and the Old City; the self-riding bike brushes standing cars at two junctions; simulated cyclists no longer cross Neftçilər near 49.8600, 40.3746. In the other cities a driver who stands inside a junction loses count of the wait at each red
+74. Baku, picture, from round 2: Qoşa Qala without its barriers (2025), "no entry" signs and concrete blocks (2026); the quay's wide stone paving drawn as sand and lawn; bare ground round the ferry terminal
+75. Baku: who gets off beside a railing or a wall stands partly inside it; the bike should move over (round 2, bug hunt)
+76. Speed, on a quiet machine, before the next release: Scott Street in San Francisco (+1.8, -0.2, +1.9 ms against main), the slowest frames in the shipped cities, the traffic step in Baku (1.24 ms, allowance 1.0), a long ride for memory ([BUG-17](bugs/bug-17-memory-grows-as-you-ride.md))
+77. Try with a real recording of a ride, a real gamepad and a phone: none of them has been
+78. Baku, from the second playtest: the harbour ride is nearly straight from 250 to 1,150 m with nothing to decide; on 28 May the first notes need about 16 s and get 5; "Wait: cars have green" comes 25 m early with no distance; two places without an English name; "metro" finds restaurants
 
 ## Answered by the user, 2026-12-26
 

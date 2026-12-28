@@ -1,6 +1,6 @@
 # FRQ-15: Streets for walking
 
-Status: requested, 2026-12-27. Raised by the "Watch out" list of [FRQ-10](frq-10-baku.md); the player has not asked for it by itself. Requirement: RIDE-1 (ride anywhere a bike may go). **Not needed to ship Baku** if part A is done. Evidence: [research 7](../research/07-baku-data.md).
+Status: **part A built, and walking the bike from part B**, 2026-12-28. Requested 2026-12-27. Raised by the "Watch out" list of [FRQ-10](frq-10-baku.md); the player has not asked for it by itself. Requirement: RIDE-1 (ride anywhere a bike may go). **Not needed to ship Baku** if part A is done. Evidence: [research 7](../research/07-baku-data.md).
 
 ## Request
 

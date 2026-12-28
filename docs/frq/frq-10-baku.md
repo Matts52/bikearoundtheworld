@@ -1,6 +1,6 @@
 # FRQ-10: A map of Baku
 
-Status: requested, 2026-12-26. Revised 2026-12-27: planned as five stages in [the Baku lifecycle](../cycles/baku-lifecycle.md), measured again in [research 7](../research/07-baku-data.md). Nothing is built. Requirement: CITY-3 (more cities from the same pipeline). Budget: [the quality PRD](../prd/02-quality.md).
+Status: **built, not checked on the street, not yet ridden by Matt**, 2026-12-28 ([release record](../cycles/cycle-8-baku-d.md)). Requested 2026-12-26. Revised 2026-12-27: planned as five stages in [the Baku lifecycle](../cycles/baku-lifecycle.md), measured again in [research 7](../research/07-baku-data.md). Requirement: CITY-3 (more cities from the same pipeline). Budget: [the quality PRD](../prd/02-quality.md).
 
 ## Request
 

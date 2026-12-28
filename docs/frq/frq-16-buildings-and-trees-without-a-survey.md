@@ -1,6 +1,6 @@
 # FRQ-16: Buildings and trees where nobody surveyed them
 
-Status: requested, 2026-12-27. Raised by parts B and C of [FRQ-10](frq-10-baku.md); the player has not asked for it by itself. Requirement: CITY-1. Evidence: [research 7](../research/07-baku-data.md).
+Status: **parts A and B built**, 2026-12-28: 31 of 1,653 buildings have a mapped height, the rest are guesses and the game says so. Requested 2026-12-27. Raised by parts B and C of [FRQ-10](frq-10-baku.md); the player has not asked for it by itself. Requirement: CITY-1. Evidence: [research 7](../research/07-baku-data.md).
 
 ## Request
 

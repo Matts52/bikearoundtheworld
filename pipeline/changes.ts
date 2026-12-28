@@ -39,9 +39,12 @@ const SIGNS: [string, (t: Tags) => boolean][] = [
   ['stop signs', (t) => t.highway === 'stop'], ['give-way signs', (t) => t.highway === 'give_way'], ['turn bans', (t) => /^restriction/.test(t.type ?? '')],
 ]
 export interface Changes { /** What is measured or counted, before and after. */ table: { what: string; unit: 'km' | ''; was: number; now: number }[]; /** One line for each thing that changed. */ lines: string[]; /** Changed only in what a rider would not notice. */ other: number }
+const key = (o: Osm) => `${o.type} ${o.id}`
+/** An answer may hold a thing twice, the second time as a bare line for what it is part of: the one with tags counts. */
+function byKey(all: Osm[]) { const m = new Map<string, Osm>(); for (const o of all) if (o.tags || !m.has(key(o))) m.set(key(o), o); return m }
 /** What changed between two downloads of one box. */
 export function changes(was: Osm[], now: Osm[], box: Box): Changes {
-  const key = (o: Osm) => `${o.type} ${o.id}`, before = new Map(was.map((o) => [key(o), o])), after = new Map(now.map((o) => [key(o), o])), table: Changes['table'] = [], lines: string[] = []
+  const before = byKey(was), after = byKey(now), table: Changes['table'] = [], lines: string[] = []
   const total = (list: Osm[], f: (o: Osm) => string[]) => { const m = new Map<string, number>(); for (const o of list) for (const k of f(o)) m.set(k, (m.get(k) ?? 0) + (o.type === 'way' ? inside(o, box) / 1000 : 1)); return m }
   const both = (unit: 'km' | '', f: (o: Osm) => string[]) => { const [a, b] = [total(was, f), total(now, f)]; for (const what of [...new Set([...a.keys(), ...b.keys()])].sort()) table.push({ what, unit, was: a.get(what) ?? 0, now: b.get(what) ?? 0 }) }
   const way = (f: (t: Tags) => string[]) => (o: Osm) => (o.type === 'way' && o.tags ? f(o.tags) : [])

@@ -1,6 +1,6 @@
 # CHORE-12: The release checklist for a new city
 
-Status: open, 2026-12-27. Stage D of [the Baku lifecycle](../cycles/baku-lifecycle.md). Owner: the `release-critic` agent ticks it; the main session writes it into the stage's cycle record.
+Status: **ticked, with the reasons for each empty box**, in the [release record](../cycles/cycle-8-baku-d.md), 2026-12-28. Opened 2026-12-27. Stage D of [the Baku lifecycle](../cycles/baku-lifecycle.md). Owner: the `release-critic` agent ticks it; the main session writes it into the stage's cycle record.
 
 ## Why
 

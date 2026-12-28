@@ -77,7 +77,7 @@ test('3: a grade in words, row by row and at the edges', () => {
   assert.equal(read(6, about(2)), 'about 6% up'); assert.equal(read(-6, about(2)), 'about 6% down'); assert.equal(read(1, about(1)), 'about flat'); assert.equal(read(1, about(3)), 'under 4%'); assert.equal(read(4, about(6)), 'under 10%')
   assert.equal(read(6, about(6.1)), 'grade not known'); assert.equal(read(6, { how: 'unknown' }), 'grade not known'); assert.equal(read(0.4, about(0.1)), 'about 2% up', 'never "about 0%"')
   assert.equal(read(5.4, { how: 'measured' }), '5% up'); assert.equal(read(0.2, { how: 'measured' }), 'flat'); assert.equal(slope(0.06, about(2)).line, 'wavy'); assert.equal(slope(0.06, { how: 'unknown' }).line, 'dots')
-  assert.equal(blockGrade(0.06, about(2)), 'About 6% on average over this block, between 4 and 8'); assert.equal(blockGrade(0.06, { how: 'measured' }), '6% on average over this block'); assert.equal(blockGrade(0.002, { how: 'measured' }), 'Flat'); assert.equal(blockGrade(0.06, { how: 'unknown' }), 'Grade not known')
+  assert.equal(blockGrade(0.06, about(2)), 'About 6% on average over this block, probably between 4 and 8'); assert.equal(blockGrade(0.06, { how: 'measured' }), '6% on average over this block'); assert.equal(blockGrade(0.002, { how: 'measured' }), 'Flat'); assert.equal(blockGrade(0.06, { how: 'unknown' }), 'Grade not known')
   assert.equal(climbed(14, 'km/h', true), 'about 15 m'); assert.equal(climbed(3, 'km/h', true), 'under 5 m'); assert.equal(climbed(14, 'mph', true), 'about 40 ft'); assert.equal(climbed(14, 'km/h', false), '14 m')
   assert.equal(steepest(0.061, true), 'about 6%'); assert.equal(steepest(0.004, true), 'under 2%'); assert.equal(steepest(0, true, 500, 500), 'not known'); assert.equal(steepest(0.061, false), '6%')
 })
@@ -419,6 +419,20 @@ test('where a bikeway crosses at lights the card tells of the cars, never of a l
   for (let k = 0; k < 40; k++) { inside.traffic.time += 3.1; for (let at = m.from - 6; at < m.to + 6; at += 0.5) { put(at, 5); inside.locate(); if (at < m.from - 2) assert.ok(g.hud.cars) } }
   assert.ok(!g.ride!.notes.some((x) => /light was red/.test(x)))
   assert.equal(open(saskatoon as unknown as typeof baku).hud.cars, null)
+})
+
+test('who pushes over a street whose cars share the green of their own street is told of those cars, and never of a green light', { skip: baku.skip }, async () => {
+  const g = open(baku); calmly(g); const chance = rng(31), [w, s, e, n] = g.city.info.bounds, inside = g as unknown as Inside & { locate(): void; traffic: { time: number }; roads: (ReturnType<typeof mouthsOn>[number])[] }, c = g.local([49.83825, 40.36697]); let foot = 0, shared = 0
+  const check = async (r: Route) => { await g.begin(r, 'x'); const line = inside.guide.line, own = mouthsOn(g.city.graph, r.pts)
+    for (const m of inside.roads) { if (m.from < 6 || own.some((o) => o.id === m.id && o.from === m.from)) continue; foot++
+      for (let k = 0; k < 24; k++) { inside.traffic.time += 3.7; for (const d of [-4, -1.5]) { const p = line.place(m.from + d); Object.assign(g.bike, { p: [...p.p], heading: p.heading, v: 0, walking: true }); inside.guide.s = m.from + d; inside.locate()
+        if (!m.arms.some((a) => light(m.junction, a.group, inside.traffic.time).light === 'green')) continue
+        assert.ok(g.hud.cars === 'go' || inside.roads.some((o) => o.from < m.from && o.to > m.from + d - 1), `${m.street} at ${p.p.map(Math.round)}, ${d} m: ${g.hud.cars}`); assert.equal(g.hud.signal, null, 'no light beside it'); shared++ } } } }
+  // The critic's place first, along and over the street there.
+  for (const [dx, dy] of [[300, 0], [0, 300], [300, 300], [300, -300]]) for (const f of [1, -1]) { const r = g.plan([[c[0] - dx * f, c[1] - dy * f], [c[0] + dx * f, c[1] + dy * f]], 'calm'); if (r) await check(r) }
+  for (let i = 0; i < 70 && foot < 16; i++) { const r = g.plan([0, 1].map(() => [w + chance() * (e - w), s + chance() * (n - s)] as Vec), i % 2 ? 'calm' : 'direct'); if (r) await check(r) }
+  assert.ok(foot >= 5 && shared > 50, `${foot} pushed over from a street, ${shared} moments with green for the cars`)
+  assert.equal((open(saskatoon as unknown as typeof baku) as unknown as { roads?: unknown }).roads, undefined)
 })
 
 // ---------- One note at a time

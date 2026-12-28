@@ -65,7 +65,7 @@ test('both cities name a source and a date for every kind of fact, and say what 
   }
 })
 test('a hidden city is not offered, unless it is the one that is open', () => {
-  assert.deepEqual(listed().map((c) => c.id), ['sf-wiggle', 'saskatoon', 'new-york'], 'Baku is hidden')
+  assert.deepEqual(listed().map((c) => c.id), ['sf-wiggle', 'saskatoon', 'new-york', 'baku'])
   CITIES.push(settings({ id: 'hidden', hidden: true }))
   try { assert.ok(!listed(HOME).some((c) => c.id === 'hidden')); assert.ok(listed('hidden').some((c) => c.id === 'hidden')) } finally { CITIES.pop() }
 })

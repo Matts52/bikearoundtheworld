@@ -68,17 +68,17 @@ Checked by independent critics against a second record, not against photos: [cri
 
 ## Baku
 
-**Being built, hidden in the game.** Planned in [the Baku lifecycle](../cycles/baku-lifecycle.md); sources from [research 7](../research/07-baku-data.md), counted for one central box on 2026-12-27. Licences: [CHORE-1](../chores/chore-1-licences-for-baku.md). Open photos settled 1 of 56 exact rows at the hard places ([research 7, photos](../research/07-baku-photos.md)). There is no official record for any row, so a check here rests on dated photos and on a second height source.
+**In the game, and not checked on the street.** At 20 random places 78 of 80 facts could not be verified, 1 was right and 1 wrong ([round 2](../critiques/baku-round-2.md)). Planned in [the Baku lifecycle](../cycles/baku-lifecycle.md); sources from [research 7](../research/07-baku-data.md), counted for one central box on 2026-12-27. Licences: [CHORE-1](../chores/chore-1-licences-for-baku.md). Open photos settled 1 of 56 exact rows at the hard places ([research 7, photos](../research/07-baku-photos.md)). There is no official record for any row, so a check here rests on dated photos and on a second height source.
 
-| Feature | Planned source | Status |
+| Feature | Source | Status |
 |---|---|---|
-| Ground and grade | Copernicus 30 m radar, fitted to the streets, which also gives the band; NASADEM and AW3D30 only check | none yet in the pack. In the [trial](../research/07-baku-heights.md) the band held at 19 of 20 blocks, typically plus or minus 2.7 points. The gate of 1 point at 9 blocks in 10 is out of reach: hills are estimates |
-| Travel lanes and directions | OpenStreetMap | none: a lane count on 31% of street length; 82% one-way |
-| Bikeways | OpenStreetMap | none: 10.0 km on streets and 14.3 km apart; no width or barrier; 3.0 km are two-way on a one-way street |
-| Speed limits | OpenStreetMap; the law's default where nothing is posted | none: unknown on 54% of street length |
-| Traffic signals, stop and give-way signs | OpenStreetMap | none: nothing mapped at 77% of junctions |
-| Buildings | OpenStreetMap | none: 52% have neither a height nor a number of floors |
-| Trees | OpenStreetMap, or an open canopy height map | none: 353 trees mapped one by one; the canopy map sees a tree at 49% of them |
-| Sea and shore | OpenStreetMap coastline; the level from one dated source | none: the Caspian lies near -28 m |
-| Streets for walking, steps, underpasses | OpenStreetMap | none: 7.7 km of pedestrian streets say nothing about bicycles |
-| Shops and landmarks | OpenStreetMap; landmarks by eye from dated photos | none |
+| Ground and grade | Copernicus 30 m radar, fitted to the streets, which also gives the band; NASADEM and AW3D30 only check | partial: an estimate everywhere. On the built pack the plain number is within 1 point at 9 and 11 of 20 blocks, and the band holds at 15 and 14 of 17, against [two sources kept out](../research/07-baku-heights.md). The gate of 1 point at 9 blocks in 10 is out of reach: hills are estimates |
+| Travel lanes and directions | OpenStreetMap | partial, unverified: a lane count on 31% of street length; 82% one-way |
+| Bikeways | OpenStreetMap | partial, unverified: 10.0 km on streets and 14.3 km apart; no width or barrier; 3.0 km are two-way on a one-way street |
+| Speed limits | OpenStreetMap; the law's default where nothing is posted | partial, unverified: unknown on 54% of street length |
+| Traffic signals, stop and give-way signs | OpenStreetMap | partial, unverified: nothing mapped at 77% of junctions |
+| Buildings | OpenStreetMap | partial, unverified: 52% have neither a height nor a number of floors |
+| Trees | OpenStreetMap, or an open canopy height map | partial, unverified: 353 trees mapped one by one; the canopy map sees a tree at 49% of them |
+| Sea and shore | OpenStreetMap coastline; the level from one dated source | partial, unverified: the Caspian lies near -28 m |
+| Streets for walking, steps, underpasses | OpenStreetMap | partial, unverified: 7.7 km of pedestrian streets say nothing about bicycles |
+| Shops and landmarks | OpenStreetMap; landmarks by eye from dated photos | partial: the towers, the double gate and the walls were compared with photos. Government House is not built |

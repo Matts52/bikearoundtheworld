@@ -39,6 +39,12 @@ Something the game does wrong today. A bug says what happens, what should happen
 | [BUG-33](bug-33-exported-ride-comes-back-short.md) | An exported ride can come back cut short | An agent, with a test | High | fixed in [cycle 5](../cycles/cycle-5-baku-a.md), `tests/round-trip.test.ts` |
 | [BUG-34](bug-34-crossing-told-at-a-stop.md) | A stop in mid-block, or an imported ride, tells of the next crossing far too early | An agent, with a test | Medium | fixed in every city, `tests/stops.test.ts` |
 | [BUG-35](bug-35-bikeway-shares-green-with-crossed-cars.md) | A bikeway's green light is also the green of the cars it crosses | An agent, in the running game | High | open; in Baku fixed from bikeways, being fixed from streets |
+| [BUG-36](bug-36-crossing-from-a-street-in-baku.md) | In Baku, a rider who crosses from a street is not always told when the cars are held | An agent, by riding 320 routes | High | STATUS36 |
+| [BUG-37](bug-37-badge-says-no-bike-lane.md) | In Baku, the badge says "No bike lane on the map" where the map has one | An agent; cause from the code | Medium | open |
+| [BUG-38](bug-38-assumed-lanes-jump-in-baku.md) | In Baku, an assumed number of lanes jumps from one block to the next | An agent; cause from the code | Low | open |
+| [BUG-39](bug-39-raised-sidewalk-beside-baku-track.md) | A raised sidewalk drawn between cars and cycle track on Azərbaycan Avenue | An agent, beside a photo | Medium | open |
+| [BUG-40](bug-40-small-north-gate-may-be-shut.md) | The Old City's small north gate is drawn open and may be shut | An agent, beside a photo | Medium | open |
+| [BUG-41](bug-41-cutting-a-bend-takes-you-off-the-bike.md) | In Baku, cutting a bend of a path takes you off the bike | An agent, in the running game | Medium | open |
 
 **Latent** means the fault is in the code and cannot be met in San Francisco or Saskatoon as they are built today. Each of these would show in Baku. BUG-2 to BUG-7 belong to [the Baku lifecycle](../cycles/baku-lifecycle.md), stage A. BUG-6 left that list on 2026-12-27: the Broadway and Stockton tunnels are downtown.
 
@@ -49,6 +55,8 @@ BUG-17 to BUG-23 were found by measuring the game as built, commit `de14df6` ([r
 BUG-24 to BUG-27 are why "every city looks the exact same", in the player's words of 2026-12-27, commit `8ec54dc`. They can be met today, mostly in Saskatoon, and can be mended without any photograph. They belong to [FRQ-34](../frq/frq-34-photoreal-city.md), wave 1.
 
 BUG-32 and BUG-33 came out of building Baku, are in every city, and were fixed in [cycle 5](../cycles/cycle-5-baku-a.md). They were called BUG-8 and BUG-9 on that branch until it met this list.
+
+BUG-36 to BUG-41 come from the [second critique of Baku](../critiques/baku-round-2.md) and are left for after its first release.
 
 ## Life of a bug
 

@@ -23,6 +23,10 @@ test('a street cut in two keeps its length', () => {
   const { table, lines } = changes([way(1, { highway: 'primary' }, [[0.001, 0.001], [0.003, 0.001]])], [way(1, { highway: 'primary' }), way(2, { highway: 'primary' }, [[0.002, 0.001], [0.003, 0.001]])], box), street = table.find((r) => r.what === 'Street')!
   assert.ok(Math.abs(street.was - street.now) < 1e-9); assert.deepEqual(lines, ['changed: way 1 (primary, 111 m): 111 m shorter', 'new: way 2 (primary, 111 m)'])
 })
+test('a street the download holds twice, once without its tags, is still compared', () => {
+  const bare: Osm = { type: 'way', id: 1, nodes: [1, 2] }, was = [way(1, { highway: 'primary', name: 'A' }), bare], now = [way(1, { highway: 'primary', name: 'B' }), bare]
+  assert.deepEqual(changes(was, now, box).lines, ['changed: way 1 B (primary, 111 m): name A -> B'])
+})
 const pinned = (raw: string, name = 'osm.json') => { const f = new URL(`../data/raw/${raw}/manifest.json`, import.meta.url); return existsSync(f) ? (JSON.parse(readFileSync(f, 'utf8'))[name]?.url as string | undefined)?.split('#')[1] : undefined }
 test('the pinned maps were asked for with these questions', { skip: pinned('baku') ? false : 'no raw files: run npm run data:get' }, () => {
   assert.equal(mark(streetsQuery(BAKU, BAKU_ALSO)), pinned('baku'))

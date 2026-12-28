@@ -1,6 +1,6 @@
 # CHORE-9: Credits and documents for a third city
 
-Status: open, 2026-12-27. Stage D of [the Baku lifecycle](../cycles/baku-lifecycle.md); parts land with the work they describe. Owner: the main session; the `game-director` agent for the product PRD.
+Status: **done**, 2026-12-28, with the last changes in the [release record](../cycles/cycle-8-baku-d.md). Opened 2026-12-27. Stage D of [the Baku lifecycle](../cycles/baku-lifecycle.md); parts land with the work they describe. Owner: the main session; the `game-director` agent for the product PRD.
 
 ## Why
 

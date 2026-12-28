@@ -98,6 +98,61 @@ test('others on bikes keep to the same rule, and cars stay behind their line unt
   }
   assert.ok(waited > 30, `the cars had green for ${(waited * STEP).toFixed(1)} s while the rider was still on the road`)
 })
+// Pushing over from a street: Neftçilər prospekti at 49.83825, 40.36697, six lanes that share the rider's green. And two roads one after the other in different phases.
+const fromStreet = () => {
+  const city = baku.load(), g = city.graph, M = mouthsOf(g), out: { name: string; line: Line; over: Mouth[] }[] = []
+  for (const j of M.lit) for (const a of j.approaches) {
+    const e = g.edges[a.edge]; if (e.src.kind !== 'street' || !g.carMay(e, a.dir) || g.lanes(e, a.dir).length < 2) continue
+    const L = e.line.length, end = a.dir === 1 ? L - e.trimB : e.trimA; if (L < 30) continue
+    const q = e.line.place(end, g.rideSide(e, a.dir)), h = q.heading + (a.dir === 1 ? 0 : Math.PI), at = (x: number, y: number): Vec => [q.p[0] + Math.cos(h) * x - Math.sin(h) * y, q.p[1] + Math.sin(h) * x + Math.cos(h) * y]
+    const line = new Line([at(-20, -2), at(1, -2), at(1, 24)]), over = M.cut(line, j, 0).map((m) => ({ ...m, foot: true }))
+    if (over.length && over[0].from > 20 && over[0].groups.length === 1 && over[0].groups[0] === a.group) out.push({ name: `${j.id}: ${e.src.name} ${a.edge}`, line, over })
+  }
+  return out
+}
+test('who pushes over their own street at lights is told of its cars, and never by the green they share', { skip: baku.skip }, () => {
+  const { graph: g, ground } = baku.load(), all = fromStreet(); let go = 0, green = 0
+  assert.ok(all.length > 20, `${all.length} places`)
+  for (const w of all.slice(0, 40)) {
+    const t = new Traffic(g, 1, 0, 0, 0, ground), m = w.over[0]
+    for (const back of [6, 0.3, -2]) { // on the way there, at the edge, on the road
+      const s = m.from - HALF_BIKE - back, q = w.line.place(s), me: Rider = { p: q.p, heading: q.heading, v: 0, walking: true }
+      for (let k = 0; k < 100; k += 1) {
+        t.time = k; t.step(STEP, me)
+        for (const c of [t.crossing({ ...me, walking: back < 6 }, w.line, s, w.over), t.crossing(me, w.line, s)]) {
+          assert.ok(c, `${w.name}: nothing said ${back} m before the road at ${k} s`)
+          const red = m.arms.every((a) => light(m.junction, a.group, t.time).light === 'red')
+          assert.equal(c.green, !red, w.name); assert.ok(!c.held || red, w.name); if (c.green) green++
+          if (back === 0.3 && c.held && c.left >= c.need) { go++; assert.ok(c.need > (m.to - m.from) / SLOW.walk, w.name); for (let on = 0; on < c.need; on += 0.5) assert.ok(m.arms.every((a) => light(m.junction, a.group, t.time + on).light === 'red'), `${w.name}, ${on} s after setting off`) }
+        }
+      }
+    }
+  }
+  assert.ok(go > 50 && green > 1000, `${go} times to go, ${green} times green`)
+})
+test('the rider that rides by itself pushes over from a street only while its cars are held', { skip: baku.skip }, () => {
+  const { graph: g, ground } = baku.load(); let on = 0, done = 0
+  for (const [n, w] of fromStreet().filter((x) => x.over.length === 1).slice(0, 8).entries()) {
+    const m = w.over[0], pilot = new Pilot(g, w.line.pts), q = pilot.line.place(0.5), b = newBike(q.p, q.heading), t = new Traffic(g, 3 + n, 0, 0, 0, ground); pilot.crosses = w.over; pilot.pushes = [{ from: 18, to: pilot.line.length }]
+    for (let i = 0; i < 60 * 150 && !pilot.done; i++) { stepBike(b, pilot.input(b, t, 1 / 60), 1 / 60, ground, 'road', 175, null); if (i % 2) t.step(STEP, b); if (pilot.s + HALF_BIKE > m.from + 0.6 && pilot.s - HALF_BIKE < m.to - 0.6) { on++; for (const a of m.arms) assert.equal(light(m.junction, a.group, t.time).light, 'red', `${w.name} at ${t.time.toFixed(1)} s, ${pilot.s.toFixed(1)} m`) } }
+    if (pilot.done) done++; else assert.ok(!ground || pilot.s > 15, `${w.name}: got to ${pilot.s.toFixed(0)} m`)
+  }
+  assert.ok(done >= 7 && on > 500, `${done} got over`)
+})
+test('a second road in another phase is known before the rider sets off over the first', { skip: baku.skip }, () => {
+  const { graph: g, ground } = baku.load(), two = ways().filter((w) => w.over.some((m, i) => i > 0 && m.junction === w.over[i - 1].junction && m.from - w.over[i - 1].to < 12 && !m.groups.some((x) => w.over[i - 1].groups.includes(x)))); let told = 0
+  assert.ok(two.length >= 10, `${two.length} places`)
+  for (const w of two) {
+    const i = w.over.findIndex((m, k) => k > 0 && m.junction === w.over[k - 1].junction && m.from - w.over[k - 1].to < 12 && !m.groups.some((x) => w.over[k - 1].groups.includes(x))), a = w.over[i - 1], b = w.over[i], t = new Traffic(g, 1, 0, 0, 0, ground)
+    for (const s of [a.from - HALF_BIKE - 0.5, a.from + 2]) if (s > 0) for (let k = 0; k < 100; k++) {
+      t.time = k; const q = w.line.place(s), c = t.crossings({ p: q.p, heading: q.heading, v: s < a.from ? 0 : 1.2 }, w.line, s).find((x) => x.id === a.id); if (!c) continue
+      const over = c.need + (b.to - a.to) / SLOW.ride, red = (at: number) => b.arms.every((x) => light(b.junction, x.group, k + at).light === 'red'), both = red(0) && red(over - 0.1)
+      if (!both) { assert.ok(c.next, `${w.name} at ${k} s: nothing said of ${b.street}`); assert.equal(c.next.street, b.street); assert.ok(Math.abs(c.next.room - (b.from - a.to)) < 0.01 && Math.abs(c.next.to - (b.from - HALF_BIKE - s)) < 1.5); told++ }
+      else if (red(-2) && red(over + 0.5)) assert.equal(c.next, null, `${w.name} at ${k} s`)
+    }
+  }
+  assert.ok(told > 500, `${told} times told`)
+})
 test('only a city with the setting has such crossings', () => {
   for (const c of CITIES) assert.equal(!!c.crossHeld, c.id === 'baku', c.id)
   for (const id of ['sf-wiggle', 'saskatoon', 'new-york']) { const p = pack(id); if (p.skip) continue; const g = p.load().graph; assert.equal(mouthsOf(g).at.length, 0); assert.equal(new Traffic(g, 1, 0, 0).crossing({ p: [0, 0], heading: 0, v: 1, walking: true }), null) }

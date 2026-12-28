@@ -13,7 +13,7 @@ import { monuments, sights } from '../src/render/monuments.ts'
 import { frontsOf, GATES, isWall, plans, QUAYS, railing, STRETCHES } from '../src/world/masonry.ts'
 import { marked, marksOf, rubber, SEEN } from '../src/render/bikeways.ts'
 import { COLOUR, Painter } from '../src/render/paint.ts'
-import { nameSheet, signFor, signText } from '../src/render/things.ts'
+import { nameSheet, postsOf, signFor, signText } from '../src/render/things.ts'
 import { cityOf } from '../src/world/cities.ts'
 import { roofOf } from '../src/world/fronts.ts'
 import { type City, openCity } from '../src/world/city.ts'
@@ -222,4 +222,8 @@ test('a painted lane on a street in Baku is lines and bicycles, not green, which
 test('the line between the two ways of a bikeway is yellow in every city but Baku', { skip: baku.skip || newYork.skip }, () => {
   const two = (city: City) => lanesOf(city).filter((e) => e.section.strips.some((s, i, all) => s.kind === 'bike' && all[i + 1]?.kind === 'bike')), ny = two(newYork.load()), own = two(baku.load())
   assert.ok(ny.length > 5 && own.length > 0); for (const e of ny) assert.ok(inks(newYork.load(), e).dashes.includes(COLOUR.yellow), `${e.src.name}`); for (const e of own) assert.ok(!inks(baku.load(), e).dashes.includes(COLOUR.yellow), `${e.src.name}`)
+})
+test('no upright posts stand beside a bikeway in Baku, where no source says what divides it from the cars; San Francisco keeps its own', { skip: baku.skip || skip }, () => {
+  const count = (c: City) => { let strips = 0, posts = 0; for (const e of c.graph.edges) if (!e.inner) { if (e.section.strips.some((s) => s.guard === 'posts')) strips++; for (const q of postsOf(c, e)) { assert.ok(Number.isFinite(q.p[0])); posts++ } } return { strips, posts } }
+  const here = count(baku.load()), there = count(load()); assert.ok(here.strips > 5, `${here.strips}`); assert.equal(here.posts, 0); assert.ok(there.posts > 1000, `${there.posts}`)
 })
