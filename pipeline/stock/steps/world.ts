@@ -29,14 +29,14 @@ export async function build(rows: Row[]) {
   await put('earth-sharp', await dots('nasa-blue-marble', 'world.jpg', 4096, 2048, earth), 74)
   for (const f of files('nasa-blue-marble')) if (f !== 'world.jpg') await put(f.replace('.jpg', ''), await dots('nasa-blue-marble', f, 1024, 1024, earth), 76)
   for (const f of files('nasa-hls-landsat')) await put(f.replace('.jpg', '-close'), await dots('nasa-hls-landsat', f, 1536, 1536, orbit), 74)
-  // Lights and clouds share one picture: red is light, green is cloud.
+  // Lights and clouds are two pictures: in one, the edges of clouds leaked into the lights when it was made small.
   const W = 2048, H = 1024, grey = (id: string, f: string) => sharp(raw(id, f)).resize(W, H, { fit: 'fill' }).removeAlpha().raw().toBuffer(), [night, a, b, ground] = await Promise.all([grey('nasa-black-marble', 'lights.jpg'), grey('nasa-viirs-clouds', 'snpp.jpg'), grey('nasa-viirs-clouds', 'noaa20.jpg'), grey('nasa-blue-marble', 'world.jpg')])
-  const out = Buffer.alloc(W * H * 3), least = (d: Buffer, i: number) => Math.min(d[i], d[i + 1], d[i + 2])
-  for (let i = 0; i < out.length; i += 3) {
-    out[i] = clamp((night[i] - 42) * 1.5)
+  const lights = Buffer.alloc(W * H), clouds = Buffer.alloc(W * H), least = (d: Buffer, i: number) => Math.min(d[i], d[i + 1], d[i + 2])
+  for (let k = 0; k < W * H; k++) {
+    const i = k * 3; lights[k] = clamp((night[i] - 42) * 1.5)
     // A cloud is white: bright in its darkest colour, and brighter than the ground there ever is.
-    out[i + 1] = 255 * Math.max(0, Math.min(1, (Math.min(least(a, i), least(b, i)) - Math.max(62, least(ground, i) * 0.8 + 50)) / 170)) ** 0.85
+    clouds[k] = 255 * Math.max(0, Math.min(1, (Math.min(least(a, i), least(b, i)) - Math.max(62, least(ground, i) * 0.8 + 50)) / 170)) ** 0.85
   }
-  await put('sky', sharp(out, { raw: { width: W, height: H, channels: 3 } }).blur(0.5), 38)
+  for (const [name, d] of [['lights', lights], ['clouds', clouds]] as const) await put(name, sharp(d, { raw: { width: W, height: H, channels: 1 } }).blur(0.5), 30)
   return bytes
 }

@@ -7,7 +7,7 @@ void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4. - 
 const FRAGMENT = `#version 300 es
 precision highp float; precision highp sampler2D;
 uniform vec2 size; uniform vec3 cam; uniform float tilt, time, cover, ready, sharp, white; uniform vec2 sun; uniform vec4 pins[8];
-uniform sampler2D day, fine, sky, box0, box1, box2; uniform vec4 at0, at1, at2; uniform vec3 have;
+uniform sampler2D day, fine, sky, box0, box1, box2, lights; uniform vec4 at0, at1, at2; uniform vec3 have;
 out vec4 to;
 const float PI = 3.14159265;
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -44,9 +44,9 @@ void main() {
   light = mix(1., light, far); dusk *= far; up = mix(.8, up, far);
   vec3 sunny = mix(vec3(1.2, .96, .78), vec3(1.16, 1.12, 1.05), smoothstep(.05, .5, up)) * (.62 + .75 * max(up, 0.));
   vec2 drift = vec2(-time * .00022, 0.), lean = vec2(.0016 * sin(radians(lon - sun.x)), -.0008);
-  vec2 sees = soft(sky, uv + drift, dx, dy).rg; float lamps = soft(sky, uv, dx, dy).r;
+  float sees = soft(sky, uv + drift, dx, dy).r, lamps = soft(lights, uv, dx, dy).r;
   float low = smoothstep(-66., -48., deg.y) * smoothstep(78., 66., deg.y) * ready * far;
-  float cloud = smoothstep(.3, 1., sees.g) * low, shade = smoothstep(.3, 1., soft(sky, uv + drift + lean, dx, dy).g) * low;
+  float cloud = smoothstep(.3, 1., sees) * low, shade = smoothstep(.3, 1., soft(sky, uv + drift + lean, dx, dy).r) * low;
   // Clear air over the cities.
   for (int i = 0; i < 8; i++) { if (pins[i].z == 0.) break; vec2 q = vec2(mod(lon - pins[i].x + 180., 360.) - 180., (deg.y - pins[i].y) * 1.35) / 9.; float open = 1. - .92 * exp(-dot(q, q)); cloud *= open; shade *= open; }
   cloud *= .8;
@@ -88,7 +88,7 @@ export class Earth {
     for (const [kind, text] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]] as const) { const s = gl.createShader(kind)!; gl.shaderSource(s, text); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s) ?? 'shader'); gl.attachShader(program, s) }
     gl.linkProgram(program); gl.useProgram(program); gl.bindVertexArray(gl.createVertexArray())
     for (const n of ['size', 'cam', 'tilt', 'time', 'cover', 'ready', 'sharp', 'white', 'sun', 'pins', 'have', 'at0', 'at1', 'at2']) this.at[n] = gl.getUniformLocation(program, n)
-    ;['day', 'fine', 'sky', 'box0', 'box1', 'box2'].forEach((n, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); gl.uniform1i(gl.getUniformLocation(program, n), i) })
+    ;['day', 'fine', 'sky', 'box0', 'box1', 'box2', 'lights'].forEach((n, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); gl.uniform1i(gl.getUniformLocation(program, n), i) })
     void this.start()
   }
   private async picture(slot: number, name: string, round: boolean) {
@@ -103,7 +103,7 @@ export class Earth {
   private async start() {
     try { await this.picture(0, 'earth', true); this.open.day = true } catch (e) { this.tell({ is: 'failed', why: (e as Error).message }); return }
     // The rest makes it better, and nothing waits for it.
-    await this.picture(2, 'sky', true).then(() => { this.open.sky = true }, () => {})
+    await Promise.all([this.picture(2, 'clouds', true), this.picture(6, 'lights', true)]).then(() => { this.open.sky = true }, () => {})
     await this.picture(1, 'earth-sharp', true).then(() => { this.open.sharp = true }, () => {})
   }
   ask(a: Ask) {
