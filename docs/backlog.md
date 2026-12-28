@@ -80,6 +80,7 @@ Ordered. The `game-director` agent moves items into a cycle.
 76. Speed, on a quiet machine, before the next release: Scott Street in San Francisco (+1.8, -0.2, +1.9 ms against main), the slowest frames in the shipped cities, the traffic step in Baku (1.24 ms, allowance 1.0), a long ride for memory ([BUG-17](bugs/bug-17-memory-grows-as-you-ride.md))
 77. Try with a real recording of a ride, a real gamepad and a phone: none of them has been
 78. Baku, from the second playtest: the harbour ride is nearly straight from 250 to 1,150 m with nothing to decide; on 28 May the first notes need about 16 s and get 5; "Wait: cars have green" comes 25 m early with no distance; two places without an English name; "metro" finds restaurants
+79. A world map to choose a city from, with settings in a side menu that folds away, asked for by Matt on 2026-12-28: [FRQ-53](frq/frq-53-world-map-menu.md). Best built with part A of [FRQ-25](frq/frq-25-instant-start.md), which also puts the first screen before the city. Put last by its author, not ordered by the director
 
 ## Answered by the user, 2026-12-26
 

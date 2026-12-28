@@ -57,6 +57,7 @@ Written 2026-12-26, then revised against the first playable version (pull reques
 | [FRQ-50](frq-50-downtown-and-the-embarcadero.md) | Downtown San Francisco and the Embarcadero | CITY-1, RIDE-1, ROUTE-1, EXPL-1 | Large | 37, as one line | built in [cycle 3, downtown](../cycles/cycle-3-downtown.md), waiting for the player to ride it |
 | [FRQ-51](frq-51-towers.md) | Buildings as tall, and as shaped, as the real ones | CITY-1, CITY-2 | Large | No | built in [cycle 3, downtown](../cycles/cycle-3-downtown.md), waiting for the player to ride it |
 | [FRQ-52](frq-52-the-bay-shore.md) | The bay shore: water, piers, bridges and freeways | CITY-1, RIDE-1 | Medium | No | built in [cycle 3, downtown](../cycles/cycle-3-downtown.md), waiting for the player to ride it |
+| [FRQ-53](frq-53-world-map-menu.md) | A world map to choose a city from, and a side menu that folds away | RIDE-2, CITY-3 | Medium | 56 | requested by the player |
 
 Sizes are guesses. Requirements are in [the product PRD](../prd/01-product.md).
 
