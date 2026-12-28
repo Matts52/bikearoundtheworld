@@ -9,9 +9,8 @@ import { raise } from '../src/render/buildings.ts'
 import { FILL } from '../src/render/facade.ts'
 import { furniture } from '../src/render/furniture.ts'
 import { Land } from '../src/render/land.ts'
-import { landmarks } from '../src/render/landmarks.ts'
 import { filling, openOverview } from '../src/world/overview.ts'
-import { monuments, ownBoxes, sights } from '../src/render/monuments.ts'
+import { elsewhere, monuments, sights } from '../src/render/monuments.ts'
 import { frontsOf, GATES, isWall, plans, QUAYS, railing, STRETCHES } from '../src/world/masonry.ts'
 import { marked, marksOf, rubber, SEEN } from '../src/render/bikeways.ts'
 import { COLOUR, Painter } from '../src/render/paint.ts'
@@ -123,10 +122,9 @@ test('the Flame Towers and the Maiden Tower stand from the start, once each, on 
   const bytes = all.reduce((t, m) => t + [...Object.values(m.geometry.attributes), m.geometry.index!].reduce((u, a) => u + a.array.byteLength, 0), 0); assert.ok(bytes <= 5e6, `${bytes}`)
 })
 test('from afar no plain block stands round a sight that has a model of its own', { skip: baku.skip }, () => {
-  const city = baku.load(), file = readFileSync(new URL('../data/packs/baku/overview.bin', import.meta.url)), data = plain(file), far = openOverview(new Uint8Array(data).buffer), boxes = ownBoxes(city, monuments(city).skip)
-  assert.equal(boxes.length, 4); assert.equal(filling(far, boxes).size, 4); assert.equal(filling(far, []).size, 0)
+  const city = baku.load(), file = readFileSync(new URL('../data/packs/baku/overview.bin', import.meta.url)), data = plain(file), far = openOverview(new Uint8Array(data).buffer), { outlines } = monuments(city)
+  assert.equal(outlines.length, 4); assert.equal(filling(far, outlines).size, 4); assert.equal(filling(far, []).size, 0)
 })
-test('a city without sights in its pack has none drawn', { skip: skip || saskatoon.skip }, () => { for (const c of [load(), saskatoon.load()]) assert.deepEqual(monuments(c), { meshes: [], skip: new Set() }) })
 test('Baku has no boards, garages, bays, wooden poles, wires or hydrants, and a shop front only where a shop is on record', { skip: baku.skip }, () => {
   const city = baku.load(), looks = {} as Parameters<typeof raise>[2]; let shops = 0
   assert.equal(city.settings.walls, 'stone')
@@ -198,7 +196,7 @@ test('green, a buffer and blocks are painted only on bikeways a dated photo show
   for (const c of [load(), saskatoon.load()]) { assert.equal(marksOf(c).size, 0); assert.equal(rubber(c), null); assert.ok(c.graph.edges.every((e) => !marked(c, e))) }
 })
 test('the strip the map draws for the north wall is not drawn as a house as well', { skip: baku.skip }, () => {
-  const city = baku.load(), { buildings } = baku.everything(), strips = buildings.filter((b) => isWall(city, b.ring)), gone = landmarks(city, buildings).skip
+  const city = baku.load(), { buildings } = baku.everything(), strips = buildings.filter((b) => isWall(city, b.ring)), gone = elsewhere(city, buildings, new Set())
   assert.equal(strips.length, 2); for (const b of strips) assert.ok(gone.has(b.id))
 })
 test('the sights are built in small pieces, so the page can answer in between', { skip: baku.skip }, () => {

@@ -23,7 +23,7 @@ What the real street has and what the game shows. The counterpart of Quillody's 
 | Street trees | Look, shade, finding your way | DataSF | partial: place, species and trunk from the city list, drawn as 18 kinds; height and width estimated, crowns pruned by us; moved off the road where our street is too wide, and 276 records left out, many on medians we do not draw ([record](../cycles/cycle-3-trees.md)) |
 | Park trees | Look, finding your way | USGS laser survey of 2023; kinds assumed | partial: place, height and width measured, some trunks moved off paths. 76% and 90% of the trees mapped one by one in Alamo Square and Duboce Park have their own within 5 m; 34% and 24% by chance ([record](../cycles/cycle-2-parks.md)) |
 | Park ground, courts, fences, furniture | Look, finding your way | OpenStreetMap | partial: what the map has; heights assumed; colours by eye |
-| Shops and landmarks | Finding your way | OpenStreetMap | partial: searchable, with date; names on shop fronts, on a wall chosen by us; four landmarks modelled by eye. 2 of 20 sampled places wrong, 3 unsettled ([record](../cycles/cycle-2-places.md)) |
+| Shops and landmarks | Finding your way | OpenStreetMap | partial: searchable, with date; names on shop fronts, on a wall chosen by us; 18 sights modelled by eye ([BUG-50](../bugs/bug-50-sights-as-plain-blocks.md)). 2 of 20 sampled places wrong, 3 unsettled ([record](../cycles/cycle-2-places.md)) |
 | Cars | Stress | Volumes assumed | partial: volumes assumed; twelve bodies from real models, without makes; the mix by city is assumed |
 | Buses and streetcars | Stress, hazards | To be found (Muni schedules) | partial: buses have their own shape but behave as large cars, no routes or stops; no streetcars |
 | Cyclists and people | Life, hazards | Volumes assumed | partial: people from scanned models since [cycle 9](../cycles/cycle-9-photoreal.md); how many, and what they do, is assumed; bikes made up |
@@ -46,7 +46,7 @@ Checked by the builder, not by an independent critic: [critique 2](../critiques/
 | Traffic signals | City; timings assumed | partial: 66 of 67; button signals not simulated |
 | Stop and yield signs | City | partial: unverified for most stops; unknown where records are missing or disagree |
 | Buildings | OpenStreetMap, NRCan lidar | partial: 63% within 2 m of mapped heights; Nutrien Tower missing |
-| Shops and landmarks | OpenStreetMap | partial: searchable, with date; names on shop fronts; no sample checked, no landmark modelled |
+| Shops and landmarks | OpenStreetMap | partial: searchable, with date; names on shop fronts; no sample checked; the Bessborough modelled by eye |
 | Trees | NRCan lidar, 2021 | partial: inferred from the height of crowns |
 
 ## New York
@@ -63,6 +63,7 @@ Checked by independent critics against a second record, not against photos: [cri
 | Traffic signals | OpenStreetMap; timings assumed | partial: the city publishes no list |
 | Stop signs | City | partial: 255 street ends unknown; 21 signs known to be missing |
 | Buildings | City; year, floors and use from city records (16,683 buildings, a year for 16,397) | partial: one outline and one height each |
+| Landmarks | City outlines and roofs; shapes by eye, spires from published heights | partial: nine modelled ([BUG-50](../bugs/bug-50-sights-as-plain-blocks.md)), four of them without a photo to compare; not judged by anyone else |
 | Trees | City, with species and trunk | partial: height inferred |
 | Parked cars | Nearly all assumed | partial: mapped on 20 of 279 km |
 

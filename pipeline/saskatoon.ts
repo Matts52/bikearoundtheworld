@@ -39,6 +39,12 @@ export async function saskatoon({ raw, taken, pt, toLonLat, inArea, osm }: Frame
     heights[tower ? 'a tower, surveyed in 2019' : h >= 2 ? 'surveyed in 2021' : 'no height in either survey, one storey assumed']++
     return { ring, holes, h: h >= 2 ? cm(h) : 3.2 }
   }))
+  /** The highest roof inside an outline, by whichever survey saw it higher: the middle height above is that of a low wing where a building has many. One point in a thousand may be a bird or a mast. */
+  const peak = (ring: Vec[]) => {
+    const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]), all: number[] = []
+    for (let x = Math.min(...xs); x < Math.max(...xs); x++) for (let y = Math.min(...ys); y < Math.max(...ys); y++) if (inside([x, y], ring)) { const land = surface(x, y), h = Math.max(...[roof(x, y), roof2019(x, y)].filter(Number.isFinite)) - land; if (Number.isFinite(h)) all.push(h) }
+    return all.length ? cm(all.sort((a, b) => a - b)[Math.floor(all.length * 0.999)]) : 0
+  }
   const factsTally: Record<string, number> = {}
   giveFromMap(buildings, osm, pt, factsTally)
   const walls = new Grid<Building>(25)
@@ -149,7 +155,7 @@ export async function saskatoon({ raw, taken, pt, toLonLat, inArea, osm }: Frame
   }
 
   return {
-    surface, far, base: 450, buildings, kerbside: [], plain, bikeways: bikeways.read, tell: bikeways.tell, fit, road, decks, trees,
+    surface, far, base: 450, buildings, peak, kerbside: [], plain, bikeways: bikeways.read, tell: bikeways.tell, fit, road, decks, trees,
     dates: { parkTrees: '', bikeways: mapped, speeds: listed, stops: listed, signals: listed, buildings: '2021, towers 2019' },
     tally: { bikeways: {}, get joins() { return { 'street ends by who must stop': tallied, 'streets matched by place, names differ': renamed.size, 'what records say of buildings': factsTally } }, get trees() { return crowns } },
     sources: {

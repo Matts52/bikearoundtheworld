@@ -1,6 +1,7 @@
 // The whole city seen from above, as one small file: outlines, heights and trees, rounded to a hand, and which picture lies on the ground.
 // Written by pipeline/overview.ts, read by the worker behind render/far.ts. Numbers are kept column by column, low bytes before high ones, because that packs best.
 import type { Vec } from '../geo/coords.ts'
+import { dist, inside } from '../geo/polyline.ts'
 
 export type Box = [west: number, south: number, east: number, north: number]
 /** What a wall is, in the order the file counts them. */
@@ -41,13 +42,15 @@ export function openOverview(data: ArrayBuffer): OverviewData {
   return { head, count: corners.length, corners, x: sums(join(x)), y: sums(join(y)), foot: join(foot), high: join(high), tile: join(tile), wall, seed, trees: { x: sums(join(tx)), y: sums(join(ty)), high: th, wide: tw } }
 }
 export const FROM_FINE = 1 / FINE, FROM_TENTH = 1 / TENTH
-/** The numbers of the buildings that fill one of these boxes from side to side: a model of their own stands there, and the plain block is left out. Outlines are rounded and thinned in the file, so a side may be off by 1.5 m. */
-export function filling(city: OverviewData, boxes: Box[]): Set<number> {
-  const out = new Set<number>(); if (!boxes.length) return out
+/** How far a corner may lie outside the outline it came from: they are rounded and thinned in the file. */
+const OFF = 2.5
+/** The numbers of the blocks that stand inside one of these outlines, whole or as an upper part: a model of their own stands there, and the plain blocks are left out. */
+export function filling(city: OverviewData, outlines: Vec[][]): Set<number> {
+  const out = new Set<number>(), all = outlines.map((ring) => { const x = ring.map((p) => p[0]), y = ring.map((p) => p[1]); return { ring, w: Math.min(...x) - OFF, s: Math.min(...y) - OFF, e: Math.max(...x) + OFF, n: Math.max(...y) + OFF } }); if (!all.length) return out
+  const close = (p: Vec, ring: Vec[]) => inside(p, ring) || ring.some((a, i) => { const b = ring[(i + 1) % ring.length], L = dist(a, b) || 1, t = Math.min(1, Math.max(0, ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / (L * L))); return dist(p, [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]) < OFF })
   for (let b = 0, from = 0; b < city.count; from += city.corners[b++]) {
-    let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity
-    for (let i = from; i < from + city.corners[b]; i++) { const x = city.x[i] * FROM_FINE, y = city.y[i] * FROM_FINE; w = Math.min(w, x); e = Math.max(e, x); s = Math.min(s, y); n = Math.max(n, y) }
-    if (boxes.some((q) => Math.max(Math.abs(q[0] - w), Math.abs(q[1] - s), Math.abs(q[2] - e), Math.abs(q[3] - n)) < 1.5)) out.add(b)
+    const at = (i: number): Vec => [city.x[from + i] * FROM_FINE, city.y[from + i] * FROM_FINE], first = at(0)
+    if (all.some((q) => first[0] > q.w && first[0] < q.e && first[1] > q.s && first[1] < q.n && Array.from({ length: city.corners[b] }, (_, i) => at(i)).every((p) => close(p, q.ring)))) out.add(b)
   }
   return out
 }

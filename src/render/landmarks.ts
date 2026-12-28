@@ -1,13 +1,12 @@
-// Landmarks with a shape of their own. Where they stand, their outlines and roof heights are the city's (2010). The fronts are our own simplified models,
+// Fronts of San Francisco's older sights. Where they stand, their outlines and roof heights are the city's (2010), by streets.landmarks. The fronts are our own simplified models,
 // made after looking at dated photos on Wikimedia Commons: Painted Ladies 2012 and 2022, Castro Theatre 2008, Mission Dolores 1987 and 2007. No photo is stored or copied.
 import * as THREE from 'three/webgpu'
 import { projection, type Vec } from '../geo/coords.ts'
-import { dist, inside } from '../geo/polyline.ts'
+import { dist } from '../geo/polyline.ts'
 import type { City } from '../world/city.ts'
 import { outline } from '../world/fronts.ts'
-import type { PackTile } from '../world/pack.ts'
+import type { Landmark as Mark } from '../world/pack.ts'
 import { ball, box, merge, paint, rod } from './shapes.ts'
-import { isWall } from './walls.ts'
 
 type Parts = THREE.BufferGeometry[]
 /** Local to a front: x to the right as seen from the street, y up from the pavement, z out towards the street. */
@@ -114,7 +113,7 @@ const basilica = (site: Site): Parts => {
 }
 const tileOf = '#a05a41'
 
-/** Found on the city's outlines by a point inside each, so another city simply has none of them. */
+/** By the pack's own name for each. */
 export const LANDMARKS: Record<string, Landmark> = {
   '710 Steiner': { at: [-122.43269, 37.77607], street: 'Steiner Street', build: lady('#efe7d2', '#f6f0df') }, '712 Steiner': { at: [-122.43274, 37.77614], street: 'Steiner Street', build: lady('#b3cfd9', '#a3c0cc') }, '714 Steiner': { at: [-122.43274, 37.77620], street: 'Steiner Street', build: lady('#dcc19c', '#cda97f') },
   '716 Steiner': { at: [-122.43275, 37.77626], street: 'Steiner Street', build: lady('#eedda6', '#b8604a', WHITE, '#6b4f47') }, '718 Steiner': { at: [-122.43278, 37.77632], street: 'Steiner Street', build: lady('#c2cdaf', '#aebc9c') }, '720 Steiner': { at: [-122.43280, 37.77639], street: 'Steiner Street', build: lady('#b7ab80', '#8f8359') }, '722 Steiner': { at: [-122.43278, 37.77648], street: 'Steiner Street', build: corner },
@@ -122,29 +121,27 @@ export const LANDMARKS: Record<string, Landmark> = {
   'Old Mission Dolores': { at: [-122.42670, 37.76420], street: 'Dolores Street', build: chapel }, 'Mission Dolores Basilica': { at: [-122.42670, 37.76439], street: 'Dolores Street', build: basilica },
 }
 let paintwork: THREE.Material | null = null
-/** The landmarks that stand on these buildings. `skip` are the buildings they take the place of, and those in `gone`, which are drawn elsewhere. */
-export function landmarks(city: City, buildings: PackTile['buildings'], gone: Set<number> = new Set()): { meshes: THREE.Mesh[]; skip: Set<number> } {
-  const { toLocal } = projection(city.info.origin), meshes: THREE.Mesh[] = [], skip = new Set(gone); for (const b of buildings) if (isWall(city, b.ring)) skip.add(b.id); paintwork ??= new THREE.MeshStandardNodeMaterial({ vertexColors: true, side: THREE.DoubleSide })
-  for (const [name, mark] of Object.entries(LANDMARKS)) {
-    const at = toLocal(...mark.at), b = buildings.find((b) => inside(at, b.ring)); if (!b) continue
-    const street = city.graph.edges.filter((e) => e.src.name === mark.street).map((e) => e.line.nearest(at)).sort((a, b) => a.d - b.d)[0]
-    if (!street || street.d > 60) continue
-    skip.add(b.id)
-    const ring = outline(b.ring), out = Math.atan2(street.p[1] - at[1], street.p[0] - at[0])
-    // Square to the longest run of walls that looks at the street.
-    let nx = Math.cos(out), ny = Math.sin(out), longest = 0
-    ring.forEach((a, i) => { const c = ring[(i + 1) % ring.length], L = dist(a, c), wx = (c[1] - a[1]) / L, wy = -(c[0] - a[0]) / L; if (wx * Math.cos(out) + wy * Math.sin(out) > 0.8 && L > longest) { longest = L; nx = wx; ny = wy } })
-    const ux = -ny, uy = nx, side = ring.map((p) => p[0] * ux + p[1] * uy), fore = ring.map((p) => p[0] * nx + p[1] * ny), front = Math.max(...fore), nearFront = side.filter((_, i) => fore[i] > front - 7), mid = (Math.min(...nearFront) + Math.max(...nearFront)) / 2, x = ux * mid + nx * front, y = uy * mid + ny * front
-    const z = city.ground.height(x + nx * 0.5, y + ny * 0.5), site: Site = { w: Math.max(...nearFront) - Math.min(...nearFront), deep: front - Math.min(...fore), h: b.h, ring: ring.map((_, i): Vec => [side[i] - mid, fore[i] - front]) }
-    const frame = new THREE.Matrix4().makeBasis(new THREE.Vector3(ux, 0, -uy), new THREE.Vector3(0, 1, 0), new THREE.Vector3(nx, 0, -ny)).setPosition(x, z, -y)
-    const mesh = new THREE.Mesh(merge(mark.build(site)), paintwork); mesh.applyMatrix4(frame); mesh.castShadow = mesh.receiveShadow = true; mesh.name = name; meshes.push(mesh)
-    for (const t of mark.words ?? []) {
-      const c = document.createElement('canvas'); c.width = t.down ? 96 : 512; c.height = t.down ? 560 : 112
-      const g = c.getContext('2d')!; g.fillStyle = t.back; g.fillRect(0, 0, c.width, c.height); g.fillStyle = t.colour; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `800 ${t.down ? 84 : 92}px "Avenir Next", "Segoe UI", sans-serif`
-      if (t.down) [...t.text].forEach((l, i) => g.fillText(l, 48, 52 + i * 92)); else g.fillText(t.text, 256, 60)
-      const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8
-      const board = new THREE.Mesh(new THREE.PlaneGeometry(t.w, t.h).rotateY(((t.ry ?? 0) * Math.PI) / 2).translate(t.x(site) + (t.ry ?? 0) * 0.37, t.y, t.z), new THREE.MeshBasicNodeMaterial({ map })); board.applyMatrix4(frame); board.userData.own = board.material; meshes.push(board)
-    }
+/** The model of one of them and the boards on it, or null for any other sight. */
+export function front(l: Mark, city: City): THREE.Mesh[] | null {
+  const mark = LANDMARKS[l.id]; if (!mark) return null
+  paintwork ??= new THREE.MeshStandardNodeMaterial({ vertexColors: true, side: THREE.DoubleSide })
+  const at = projection(city.info.origin).toLocal(...mark.at), street = city.graph.edges.filter((e) => e.src.name === mark.street).map((e) => e.line.nearest(at)).sort((a, b) => a.d - b.d)[0]
+  if (!street || street.d > 60) return null
+  const ring = outline(l.pts), out = Math.atan2(street.p[1] - at[1], street.p[0] - at[0])
+  // Square to the longest run of walls that looks at the street.
+  let nx = Math.cos(out), ny = Math.sin(out), longest = 0
+  ring.forEach((a, i) => { const c = ring[(i + 1) % ring.length], L = dist(a, c), wx = (c[1] - a[1]) / L, wy = -(c[0] - a[0]) / L; if (wx * Math.cos(out) + wy * Math.sin(out) > 0.8 && L > longest) { longest = L; nx = wx; ny = wy } })
+  const ux = -ny, uy = nx, side = ring.map((p) => p[0] * ux + p[1] * uy), fore = ring.map((p) => p[0] * nx + p[1] * ny), front = Math.max(...fore), nearFront = side.filter((_, i) => fore[i] > front - 7), mid = (Math.min(...nearFront) + Math.max(...nearFront)) / 2, x = ux * mid + nx * front, y = uy * mid + ny * front
+  const z = city.ground.height(x + nx * 0.5, y + ny * 0.5), site: Site = { w: Math.max(...nearFront) - Math.min(...nearFront), deep: front - Math.min(...fore), h: l.h, ring: ring.map((_, i): Vec => [side[i] - mid, fore[i] - front]) }
+  const frame = new THREE.Matrix4().makeBasis(new THREE.Vector3(ux, 0, -uy), new THREE.Vector3(0, 1, 0), new THREE.Vector3(nx, 0, -ny)).setPosition(x, z, -y)
+  const mesh = new THREE.Mesh(merge(mark.build(site)), paintwork); mesh.applyMatrix4(frame); mesh.castShadow = mesh.receiveShadow = true; mesh.name = l.name; const meshes = [mesh]
+  // Words need a page to be drawn on.
+  if (typeof document !== 'undefined') for (const t of mark.words ?? []) {
+    const c = document.createElement('canvas'); c.width = t.down ? 96 : 512; c.height = t.down ? 560 : 112
+    const g = c.getContext('2d')!; g.fillStyle = t.back; g.fillRect(0, 0, c.width, c.height); g.fillStyle = t.colour; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `800 ${t.down ? 84 : 92}px "Avenir Next", "Segoe UI", sans-serif`
+    if (t.down) [...t.text].forEach((l, i) => g.fillText(l, 48, 52 + i * 92)); else g.fillText(t.text, 256, 60)
+    const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(t.w, t.h).rotateY(((t.ry ?? 0) * Math.PI) / 2).translate(t.x(site) + (t.ry ?? 0) * 0.37, t.y, t.z), new THREE.MeshBasicNodeMaterial({ map })); board.applyMatrix4(frame); board.userData.own = board.material; meshes.push(board)
   }
-  return { meshes, skip }
+  return meshes
 }
