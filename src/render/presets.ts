@@ -1,11 +1,20 @@
 // The choices behind the picture: how much to draw, and what light to draw it in. Plain numbers, so tests can read them.
 import type { Ring } from './shade.ts'
-export type Quality = 'low' | 'medium' | 'high'
-export interface Level { /** Share of the screen's own sharpness. */ sharpness: number; /** Maps of the sun's shadow, small and sharp first; none for no shadows. */ rings: Ring[]; /** Share of the usual distance at which small things are drawn. */ reach: number; /** How far detailed trees and cars go, metres. */ fine: number; sway: boolean }
+export type Quality = 'low' | 'medium' | 'high' | 'film'
+export interface Level {
+  /** As the player reads it. */ name: string
+  /** Millions of dots shown at most, and the share of the width and height that is drawn, at most and at least: `Pace` moves between them. */ dots: number; drawn: number; least: number
+  /** Frames are laid over one another: thin things stand still, and a picture drawn small becomes sharp. */ steady: boolean
+  /** Darkening where things touch: how many looks around, 0 for none. */ corners: number
+  /** Glow round very bright things, and sharpening. */ glow: number; crisp: number
+  /** Maps of the sun's shadow, small and sharp first; none for no shadows. */ rings: Ring[]
+  /** Share of the usual distance at which small things are drawn. */ reach: number; /** How far detailed trees and cars go, metres. */ fine: number; sway: boolean
+}
 export const LEVELS: Record<Quality, Level> = {
-  low: { sharpness: 0.6, rings: [], reach: 0.6, fine: 0, sway: false },
-  medium: { sharpness: 0.8, rings: [{ half: 32, dots: 2048, every: 1 }, { half: 210, dots: 2048, every: 4 }], reach: 0.85, fine: 75, sway: true },
-  high: { sharpness: 1, rings: [{ half: 16, dots: 2048, every: 1 }, { half: 64, dots: 2048, every: 2 }, { half: 280, dots: 2048, every: 8 }], reach: 1, fine: 90, sway: true },
+  low: { name: 'Low', dots: 1.3, drawn: 0.75, least: 0.5, steady: false, corners: 0, glow: 0, crisp: 0, rings: [], reach: 0.6, fine: 0, sway: false },
+  medium: { name: 'Standard', dots: 2.1, drawn: 0.67, least: 0.5, steady: true, corners: 0, glow: 0.06, crisp: 0.5, rings: [{ half: 32, dots: 2048, every: 1 }, { half: 210, dots: 2048, every: 6 }], reach: 0.85, fine: 75, sway: true },
+  high: { name: 'High', dots: 3.7, drawn: 0.77, least: 0.5, steady: true, corners: 8, glow: 0.07, crisp: 0.5, rings: [{ half: 16, dots: 2048, every: 1 }, { half: 64, dots: 2048, every: 3 }, { half: 280, dots: 2048, every: 12 }], reach: 1, fine: 90, sway: true },
+  film: { name: 'Film', dots: 8.3, drawn: 1, least: 0.67, steady: true, corners: 16, glow: 0.07, crisp: 0.35, rings: [{ half: 16, dots: 4096, every: 1 }, { half: 64, dots: 4096, every: 2 }, { half: 320, dots: 4096, every: 6 }], reach: 1.3, fine: 140, sway: true },
 }
 export const QUALITIES = Object.keys(LEVELS) as Quality[]
 
@@ -90,7 +99,27 @@ export class Tuner {
     const middle = this.times.slice(20).sort((a, b) => a - b)[35]
     this.times = []
     if (middle <= 21 || this.level === 'low') return false
-    this.level = this.level === 'high' ? 'medium' : 'low'
+    this.level = this.level === 'film' ? 'high' : this.level === 'high' ? 'medium' : 'low'
     return true
+  }
+}
+/** Shares of the width and height a picture is drawn at. */
+export const SHARES = [0.5, 0.58, 0.67, 0.77, 0.88, 1]
+/** Holds the frame rate by drawing smaller, and goes back up when there is time to spare. Going up again waits longer each time it was wrong, so the picture does not swing. */
+export class Pace {
+  share = 1
+  private gaps: number[] = []; private work: number[] = []; private calm = 0; private wait = 4; private rose = false
+  private least = 0.5; private most = 1
+  /** Starts at the best a level allows. */
+  set(level: Level) { this.least = level.least; this.most = this.share = level.drawn; this.gaps = []; this.work = []; this.calm = 0; this.wait = 4; this.rose = false }
+  /** Takes the time since the last frame and the script's part of it, milliseconds. True when the share has just changed. */
+  add(gap: number, script: number): boolean {
+    if (gap > 250) return false
+    this.gaps.push(gap); this.work.push(script); if (this.gaps.length < 60) return false
+    const middle = (l: number[]) => l.sort((a, b) => a - b)[l.length >> 1], g = middle(this.gaps), s = middle(this.work), i = SHARES.indexOf(this.share); this.gaps = []; this.work = []
+    // A slow script is not mended by drawing fewer dots.
+    if (g > 18.5 && s < g * 0.7) { if (this.rose) this.wait = Math.min(64, this.wait * 2); this.rose = false; this.calm = 0; if (this.share <= this.least) return false; this.share = SHARES[i - 1]; return true }
+    if (g < 17.4) { if (++this.calm < this.wait) return false; this.calm = 0; if (this.share >= this.most) { this.rose = false; return false } this.share = SHARES[i + 1]; this.rose = true; return true }
+    this.calm = 0; return false
   }
 }

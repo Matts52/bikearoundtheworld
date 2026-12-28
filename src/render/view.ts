@@ -16,13 +16,14 @@ import { air, lightOf } from './air.ts'
 import { openSurfaces, setBase } from './stock.ts'
 import { Heavens } from './sky.ts'
 import { Shade } from './shade.ts'
+import { Lens } from './lens.ts'
 import { Land } from './land.ts'
 import { landmarks } from './landmarks.ts'
 import { bayBridge } from './bay-bridge.ts'
 import { piers, sea } from './sea.ts'
 import { Skyline } from './towers.ts'
 import { type Label, Labels, shopBoards } from './names.ts'
-import { type Air, type Level, LEVELS, named, type Quality, type Sky, skyAt } from './presets.ts'
+import { type Air, type Level, LEVELS, named, Pace, type Quality, type Sky, skyAt } from './presets.ts'
 import { Rider } from './rider.ts'
 import { sights, type Sights } from './monuments.ts'
 import { Movers } from './movers.ts'
@@ -69,6 +70,9 @@ export class View {
   private slant = 1
   private heavens = new Heavens()
   private shade: Shade | null = null
+  private lens: Lens | null = null
+  private pace = new Pace()
+  private beat = { was: 0, gap: 16.7, script: 0 }
   /** The light that is shown. */
   sky!: Sky
   private lamp = new THREE.SpotLight('#fff0cf', 0, 34, 0.5, 0.7, 1)
@@ -89,7 +93,7 @@ export class View {
   constructor(city: City, canvas: HTMLCanvasElement, webgl: boolean, base = '') {
     setBase(base)
     this.city = city; air.bank.value = city.settings.fogBank ? 1 : 0
-    this.renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: webgl, powerPreference: 'high-performance' })
+    this.renderer = new THREE.WebGPURenderer({ canvas, antialias: false /* lens.ts smooths */, forceWebGL: webgl, powerPreference: 'high-performance' })
     const lost = this.renderer.onDeviceLost.bind(this.renderer)
     this.renderer.onDeviceLost = (why) => { lost(why); this.onLost() }
     this.scene.fogNode = this.heavens.fog; this.scene.environment = lightOf.value
@@ -163,12 +167,17 @@ export class View {
   get software() { const b = this.renderer.backend as unknown as { device?: { adapterInfo?: { isFallbackAdapter?: boolean; architecture?: string; description?: string } }; gl?: WebGL2RenderingContext }, i = b.device?.adapterInfo, x = b.gl?.getExtension('WEBGL_debug_renderer_info'); return i?.isFallbackAdapter === true || /swiftshader|llvmpipe|software/i.test(`${i?.architecture} ${i?.description} ${x ? b.gl!.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''}`) }
   /** Draw calls and triangles of the last frame. */
   info = { calls: 0, triangles: 0, painted: 0 }
+  /** For the settings page: what draws, at what level, dots drawn and dots shown, frames a second, and an estimate of the graphics memory in use, MB. */
+  get readout(): { backend: string; level: string; drawn: [number, number]; shown: [number, number]; fps: number; memoryMB: number } {
+    const c = this.renderer.domElement, k = this.pace.share
+    return { backend: this.backend, level: LEVELS[this.shown.quality ?? 'high'].name, drawn: [Math.floor(c.width * k), Math.floor(c.height * k)], shown: [c.width, c.height], fps: Math.round(1000 / this.beat.gap), memoryMB: Math.round((this.renderer.info.memory as unknown as { total: number }).total / 1e6) }
+  }
   resize(w: number, h: number) { this.size = [w, h]; this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.sharpen(this.shown.quality ?? 'high') }
-  private sharpen(q: Quality) { this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * LEVELS[q].sharpness); this.renderer.setSize(...this.size, false) }
+  private sharpen(q: Quality) { const [w, h] = this.size; this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt((LEVELS[q].dots * 1e6) / Math.max(1, w * h)))); this.renderer.setSize(w, h, false) }
   /** Changes how much is drawn and in what light. Costs nothing when neither has changed. */
   private dress(q: Quality, a: Air, hour?: number) {
     if (q !== this.shown.quality) {
-      this.shown.quality = q; this.sharpen(q)
+      this.shown.quality = q; this.sharpen(q); this.pace.set(LEVELS[q]); this.lens?.dispose(); this.lens = new Lens(this.renderer, this.scene, this.camera, LEVELS[q])
       this.shade?.dispose(); this.shade = null; const rings = LEVELS[q].rings; this.sun.castShadow = rings.length > 0
       if (rings.length) { this.shade = new Shade(this.sun, rings); (this.sun.shadow as unknown as { shadowNode: Shade }).shadowNode = this.shade }
     }
@@ -227,6 +236,7 @@ export class View {
   cut() { this.fresh = true }
 
   draw(b: Bike, traffic: Traffic, alpha: number, look: Look, dt: number, turn: Vec | null, clock: number) {
+    const began = performance.now(), gap = began - this.beat.was; this.beat.was = began; if (gap < 250) { this.beat.gap += (gap - this.beat.gap) * 0.05; this.pace.add(gap, this.beat.script) }
     const g = this.city.ground, eyes = look.camera === 'eyes', calm = look.calm
     this.dress(look.quality, look.air, look.hour)
     const level = LEVELS[look.quality]
@@ -264,7 +274,7 @@ export class View {
     this.heavens.dome.position.copy(this.camera.position)
     this.arrow.visible = turn !== null
     if (turn) this.arrow.position.set(turn[0], g.height(turn[0], turn[1], b.z) + 4.4 + (calm ? 0 : Math.sin(clock * 3) * 0.18), -turn[1])
-    this.renderer.render(this.scene, this.camera)
+    const c = this.renderer.domElement; this.lens!.draw(c.width, c.height, this.pace.share, this.sky.exposure); this.beat.script = performance.now() - began
     const r = this.renderer.info.render; this.info.calls = r.drawCalls; this.info.triangles = r.triangles; this.info.painted = this.land.painted
   }
 }
