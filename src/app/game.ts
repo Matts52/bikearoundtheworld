@@ -42,6 +42,8 @@ export interface Hud {
 }
 /** Seconds a note stays alone before the next one of its kind may take its place. */
 const READ = 5
+/** Metres from the start in which a rider can still be told of the street the ride starts on. */
+const SETOFF = 30
 const NO_LEVEL = { at: -1, of: '' }, levelOf = (w: Watch) => `${w.low ?? ''} ${w.level}`
 /** Milliseconds a note stays on screen: the longer, the longer. */
 export const upFor = (text: string) => 3200 + text.length * 55
@@ -531,7 +533,8 @@ export class Game {
     if (this.crossing !== null && (s > this.crossing + 5 || s < this.crossing - far)) this.crossing = this.holding = null
     let cross: Watch | null = null, other: Watch | null = null
     for (const w of r.watch) {
-      if (w.at < s - 1 || w.at > s + far || this.told.has(key(w)) || w.text === unsaid(this.city.graph)) continue // that one is said where it is so, at the junction
+      // A ride starts a little way along its line. What is said of the street it starts on still holds for the first metres.
+      if (w.at < (s < SETOFF && w.at < 5 && w.kind !== 'crossing' ? 0 : s - 1) || w.at > s + far || this.told.has(key(w)) || w.text === unsaid(this.city.graph)) continue // that one is said where it is so, at the junction
       if (w.once && this.whole >= WHOLE) continue // a small road like the last ones: the sign on screen says that nobody knows who must stop
       if (w.kind === 'stress' && (w.at < this.lastLevel.at || levelOf(w) === this.lastLevel.of)) continue // the level is on screen all the time, so a word only when it is another one
       if (w.kind === 'crossing') cross ??= w
@@ -542,9 +545,9 @@ export class Game {
     const time = cross ? (cross.at - s) / v : Infinity, next = cross && (!other || time < (rank(other) < LESSER ? READ + 2 : 2 * READ)) ? (cross.at < s + near ? cross : null) : other
     if (!next || (now - this.lastTold < READ && !(rank(next) < this.lastRank && next.at - s < v * READ))) return
     this.lastTold = now; this.lastRank = rank(next)
-    this.say(inUnits(this.ahead({ ...next, text: next.short && this.whole >= WHOLE ? next.short : next.text }), this.units), 'watch', key(next), 1e6); if (next.short) this.whole++
+    this.say(inUnits(next.at < s ? next.text : this.ahead({ ...next, text: next.short && this.whole >= WHOLE ? next.short : next.text }), this.units), 'watch', key(next), 1e6); if (next.short) this.whole++
     if (next.kind === 'crossing') { this.crossing = next.at; this.holding = this.noteId }
-    if (next.kind === 'stress') this.lastLevel = { at: next.at, of: levelOf(next) }
+    if (next.level) this.lastLevel = { at: next.at, of: levelOf(next) }
   }
   private lastTold = -Infinity
   private lastRank = LESSER

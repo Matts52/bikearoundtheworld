@@ -55,7 +55,7 @@ Cost of the first two: up to 5 pushes in a ride, from 3. The critic has not seen
 | High | 497 one-way pieces, 44 km: the words give more lanes than are drawn, not marked as assumed | fixed in 714d570, to be judged again |
 | High | Bike tracks look like car lanes; a photo of Azərbaycan Avenue shows green, a buffer and blocks | fixed in 714d570, to be judged again; the width is judged by eye |
 | Medium | The Füzuli and Mirzəağa Əliyev underpasses are left out and nothing says so | fixed in 714d570, to be judged again |
-| Medium | No quay on the shore, a saw-toothed waterline, bare gardens and hill, gates as gaps | open; trees wait for a source |
+| Medium | No quay on the shore, a saw-toothed waterline, bare gardens and hill, gates as gaps | quay, railing, waterline and four gates drawn from dated photos in 714d570, one gate placed by likeness; one gap stays, no photo places it; trees wait for a source |
 | Medium | Not marked as invented: building heights (31 of 1,653 mapped), walls' height and thickness, lane arrows, centre lines | fixed in 714d570, to be judged again |
 | Low | 339 m of Old City paving drawn as asphalt | fixed in 714d570, to be judged again |
 | To settle | Nərimanov Avenue (edge 271) 4% by us, about 15% by two sources kept out; the seafront path dips to sea level for 175 m | the block is "not known" since 714d570; the seafront is flat at -24.5 m, inferred, and the game says "about flat" there |

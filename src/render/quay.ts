@@ -2,7 +2,7 @@
 // WHERE the water begins is the map's coastline. JUDGED BY EYE from the photos: how far the railing stands from the water, the width of the paving, and the size and spacing of the posts. Shore that no photo shows gets a plain edge and no railing.
 import * as THREE from 'three/webgpu'
 import type { Vec } from '../geo/coords.ts'
-import { dist, Line } from '../geo/polyline.ts'
+import { dist, Grid, Line } from '../geo/polyline.ts'
 import type { City } from '../world/city.ts'
 import { Shell, type P3 } from './shell.ts'
 import { shareOf } from './stretch.ts'
@@ -35,12 +35,19 @@ export const pavingOf = (city: City): { ring: Vec[]; rough: boolean }[] => front
 
 const BAY = 3.4, POST = 0.27, TALL = 1.12, BASE = 0.34, stone = new THREE.Color('#d3c8b2'), low = new THREE.Color('#c2b69f'), steel = new THREE.Color('#9aa0a3')
 /** Where the railing runs, in pieces: it opens where a walk or path goes through. */
-export function railing(city: City, f: Front): Vec[][] {
-  const l = new Line(f.shore.offset(f.side * f.quay.inset, f.s0, f.s1)), n = Math.round(l.length / BAY), at = Array.from({ length: n + 1 }, (_, i) => l.place((l.length * i) / n).p), out: Vec[][] = [[at[0]]]
-  const ways = [...city.streets.walks.filter((w) => !w.shape).map((w) => ({ line: new Line(w.pts), half: 1.1 })), ...city.graph.edges.map((e) => ({ line: e.line, half: e.section.left }))].filter(({ line }) => l.nearest(line.place(line.length / 2).p).d < line.length / 2 + 4)
+export function railing(city: City, f: Front): Vec[][] { const work = runs(city, f); for (;;) { const s = work.next(); if (s.done) return s.value } }
+/** The same with stops for breath: a stretch of the shore is a lot of looking. */
+function* runs(city: City, f: Front): Generator<void, Vec[][]> {
+  const l = new Line(f.shore.offset(f.side * f.quay.inset, f.s0, f.s1)), n = Math.round(l.length / BAY), at = Array.from({ length: n + 1 }, (_, i) => l.place((l.length * i) / n).p), out: Vec[][] = [[at[0]]], [x0, y0, x1, y1] = [0, 1].flatMap((k) => [Math.min(...at.map((p) => p[k])), Math.max(...at.map((p) => p[k]))]).map((v, k, a) => a[[0, 2, 1, 3][k]])
+  // What passes close by, sorted into squares.
+  const near = new Grid<{ line: Line; half: number }>(20), put = (pts: Vec[], half: number) => pts.forEach((b, i) => { if (!i) return; const a = pts[i - 1], u = Math.min(a[0], b[0]) - 5, v = Math.min(a[1], b[1]) - 5, w = Math.max(a[0], b[0]) + 5, z = Math.max(a[1], b[1]) + 5; if (u < x1 && w > x0 && v < y1 && z > y0) near.add({ line: new Line([a, b]), half }, u, v, w, z) })
+  for (const w of city.streets.walks) if (!w.shape) put(w.pts, 1.1)
+  for (const e of city.graph.edges) put(e.line.pts, e.section.left)
+  yield
   for (let i = 1; i <= n; i++) {
-    const [a, b] = [at[i - 1], at[i]], clear = Array.from({ length: 8 }, (_, k): Vec => [a[0] + ((b[0] - a[0]) * k) / 7, a[1] + ((b[1] - a[1]) * k) / 7]).every((p) => ways.every(({ line, half }) => line.nearest(p).d > half + 0.35))
-    if (clear) out[out.length - 1].push(b); else out.push([b])
+    const [a, b] = [at[i - 1], at[i]], ways = [...near.near(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1]))]
+    if (Array.from({ length: 8 }, (_, k): Vec => [a[0] + ((b[0] - a[0]) * k) / 7, a[1] + ((b[1] - a[1]) * k) / 7]).every((p) => ways.every(({ line, half }) => line.nearest(p).d > half + 0.35))) out[out.length - 1].push(b); else out.push([b])
+    if (i % 60 === 0) yield
   }
   return out.filter((r) => r.length > 1)
 }
@@ -54,7 +61,7 @@ export function* quays(city: City): Generator<void, THREE.Mesh[]> {
       const beam = (z0: number, z1: number, half: number, colour: THREE.Color, lid: boolean) => { s.quad(side(p, z + z0, -half), side(q, zq + z0, -half), side(q, zq + z1, -half), side(p, z + z1, -half), colour); s.quad(side(q, zq + z0, half), side(p, z + z0, half), side(p, z + z1, half), side(q, zq + z1, half), colour); if (lid) s.quad(side(p, z + z1, -half), side(q, zq + z1, -half), side(q, zq + z1, half), side(p, z + z1, half), colour) }
       beam(-0.4, BASE, 0.19, low, true); for (const h of [0.52, 0.72, 0.92]) beam(h, h + 0.055, 0.03, steel, false)
     }
-    for (const run of railing(city, f)) {
+    for (const run of yield* runs(city, f)) {
       // Base and bars go past as many posts as stand in one straight line, up to six: it looks the same and saves memory.
       let from = 0
       const straight = (a: number, b: number) => { const [p, q] = [run[a], run[b]], [z, w] = [ground(p), ground(q)]; for (let i = a + 1; i < b; i++) { const t = (i - a) / (b - a), o = run[i]; if (Math.hypot(p[0] + (q[0] - p[0]) * t - o[0], p[1] + (q[1] - p[1]) * t - o[1]) > 0.06 || Math.abs(z + (w - z) * t - ground(o)) > 0.08) return false } return true }
@@ -66,7 +73,7 @@ export function* quays(city: City): Generator<void, THREE.Mesh[]> {
       })
       yield
     }
-    out.push(s.mesh(`Seafront railing by ${f.quay.from.map(Math.round)}`)); yield
+    yield; out.push(s.mesh(`Seafront railing by ${f.quay.from.map(Math.round)}`)); yield
   }
   return out
 }

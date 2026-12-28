@@ -53,7 +53,7 @@ export class HudView {
     this.once('turn', next ? `${how}${next.text}${next.metres < 0 ? '' : metres(next.metres, u)}` : '', () => {
       this.turn.hidden = !next
       // What to do first, large. What to look out for there, small below it: a city with traffic rules of its own has much to say.
-      const cut = next && this.game.city.settings.law ? next.text.indexOf('. ') : -1, first = next && cut > 0 ? next.text.slice(0, cut) : next?.text ?? '', rest = next && cut > 0 ? next.text.slice(cut + 2) : ''
+      const cut = next && this.game.city.settings.law ? next.text.search(/[.:] /) : -1, first = next && cut > 0 ? next.text.slice(0, cut) : next?.text ?? '', rest = next && cut > 0 ? next.text[cut + 2].toUpperCase() + next.text.slice(cut + 3) : ''
       if (next) this.turn.replaceChildren(icon(TURNS[next.turn] ?? TURNS.on) as unknown as Node, h('div', {}, next.metres < 0 ? null : h('div.far', {}, metres(next.metres, u)), h('div', {}, ...spoken(names.pieces(first))), rest ? h('div.small.rest', {}, ...spoken(names.pieces(rest))) : null, names.under(next.street) ? h('div.second', {}, names.under(next.street)) : null, d.left && !d.offRoute ? h('div.small', {}, `${metres(d.left.metres, u)}, about ${minutes(d.left.seconds)} to go`) : null))
     })
     const sign = d.signal ? d.signal.light : d.stopSign !== null ? 'stop' : d.giveWay ?? '', foot = d.onFoot !== null

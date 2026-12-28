@@ -7,7 +7,8 @@ import { farSide, TURN } from './law.ts'
 import { gaps } from './stress.ts'
 
 export interface Ridden { edge: Edge; dir: Dir; from: number; to: number }
-export interface Said { at: number; kind: 'crossing' | 'bikeway'; text: string }
+/** `open`: about a bikeway the map leaves open, which a note on its score can be told with. */
+export interface Said { at: number; kind: 'crossing' | 'bikeway'; text: string; open?: true }
 const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'], word = (n: number) => COUNT[n] ?? `${n}`, big = (s: string) => s[0].toUpperCase() + s.slice(1), lanes = (n: number) => `${word(n)} lane${n === 1 ? '' : 's'}`
 // Metres, all choices, not measured: two halves of one road; the sea from a path; how much of a stretch is worth a word, and what still joins two pieces of it. And the climb worth a word, rise over run.
 const ROAD = 40, SEA = 200, LONG = 100, SOME = 30, APART = 50, NEAR = 20, CLIMB = 0.05
@@ -77,7 +78,7 @@ export function pathWords(city: City, runs: Ridden[], climb: (from: number, to: 
   for (const r of runs) {
     if (!bike(r)?.disputed || r.edge.src.crosses || r.to - r.from <= SOME) continue
     const beside = bike(r)!.beside, text = beside?.length && beside.every((b) => b.cls === 'service') ? `Bikeway beside a lane where cars turn and may stop${beside.some((b) => b.along === -r.dir) ? '. Going this way, they come towards you' : beside.some((b) => !b.along) ? '. They may come towards you' : ''}` : `Bikeway ${cars(g, r.edge)}. The map does not settle whether paint or more parts you from them${g.bikeMay(r.edge, 1) && g.bikeMay(r.edge, -1) ? '. Bikes come both ways: drivers turning may not look your way' : ''}`
-    if (!heard.has(text)) { heard.add(text); out.push({ at: r.from, kind: 'bikeway', text }) }
+    if (!heard.has(text)) { heard.add(text); out.push({ at: r.from, kind: 'bikeway', text, open: true }) }
   }
   return out
 }

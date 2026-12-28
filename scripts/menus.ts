@@ -126,6 +126,7 @@ async function look(w: number, hgt: number, big = false, city = '') {
     await p.evaluate(() => { const g = (window as any).game, long = Object.keys(g.city.streets.names).filter((n) => g.names.under(n) && g.city.graph.edges.some((e: any) => e.src.name === n)).sort((a, b) => b.length - a.length)[0]; g.notes = []; g.locate = () => {}; g.progress = () => {}; Object.assign(g.hud, { street: long, grade: 0.02, gradeKnown: { how: 'estimate', band: 0.04 }, next: { text: `Turn left on ${long}. If ${long} has two lanes your way, get off and push across: the law bans that left from the saddle`, turn: 'left', metres: 120, street: long }, stress: { level: 4, low: 2, atLeast: true, reason: 'No speed limit on the map. Easy at 30 km/h, Hard at 60. No bike lane on the map: you share with cars. 2 lanes' } }) })
     await shot('7b-longest')
     await p.evaluate(() => { const { next } = (window as any).game.hud; (window as any).game.hud.next = { ...next, text: `Get off and push across, then right on ${next.street}. Its bikeway is on the far side`, turn: 'right' } }); await shot('7c-far-side')
+    await p.evaluate(() => { const { next } = (window as any).game.hud; (window as any).game.hud.next = { ...next, text: `Get off and push across, then back along ${next.street}: the law bans riding it if two lanes go your way. The map shows no crossing here: use the nearest one you see`, turn: 'back' } }); await shot('7d-no-crossing')
   }
   await p.keyboard.press('Escape'); await shot('8-pause'); await press('Keep riding'); await p.evaluate(() => (window as any).game.finish(true)); await shot('9-arrived')
   await p.context().close(); console.log(`     looked at ${at}`)
@@ -210,9 +211,11 @@ async function baku(kind: string) {
   await p.context().close(); console.log(`ok   Baku by ${kind === 'keys' ? 'keys' : 'simulated gamepad'} alone: the grade, three ways to name, and a street for walking`)
 }
 const SIZES = [[1280, 720], [1280, 720, true], [1024, 640], [768, 900], [600, 800], [390, 780]] as [number, number, boolean?][]
-const jobs = ([['keys', keys], ['gamepad', pad], ['returning', returning], ['found', found], ['cities', cities], ['hidden', hidden], ...SIZES.map((a): [string, () => Promise<void>] => [a.join('x'), () => look(...a)]),
-  ...(existsSync('data/packs/saskatoon/pack.json') ? SIZES.filter(([w, , big]) => w !== 1024 && !big).map((a): [string, () => Promise<void>] => [`saskatoon-${a.join('x')}`, () => look(a[0], a[1], a[2], 'saskatoon')]) : []),
-  ...(existsSync('data/packs/baku/pack.json') ? [['baku', () => baku('keys')], ['baku-gamepad', () => baku('pad')], ...SIZES.map((a) => [`baku-${a.join('x')}`, () => look(a[0], a[1], a[2], 'baku')])] : [])] as [string, () => Promise<void>][]).filter(([name]) => !only || name === only || (only === 'baku-all' && name.startsWith('baku')))
+const sized = ([w, hgt, big]: typeof SIZES[number]) => `${w}x${hgt}${big ? '-big' : ''}`
+const jobs = ([['keys', keys], ['gamepad', pad], ['returning', returning], ['found', found], ['cities', cities], ['hidden', hidden], ...SIZES.map((a): [string, () => Promise<void>] => [sized(a), () => look(...a)]),
+  ...(existsSync('data/packs/saskatoon/pack.json') ? SIZES.filter(([w, , big]) => w !== 1024 && !big).map((a): [string, () => Promise<void>] => [`saskatoon-${sized(a)}`, () => look(a[0], a[1], a[2], 'saskatoon')]) : []),
+  ...(existsSync('data/packs/baku/pack.json') ? [['baku', () => baku('keys')], ['baku-gamepad', () => baku('pad')], ...SIZES.map((a) => [`baku-${sized(a)}`, () => look(a[0], a[1], a[2], 'baku')])] : [])] as [string, () => Promise<void>][]).filter(([name]) => !only || name === only || (only === 'baku-all' && name.startsWith('baku')))
+if (!jobs.length) { console.error(`Nothing is called ${only}`); process.exit(1) }
 // Two at a time: each one draws the city.
 await Promise.all([0, 1].map(async () => { for (let job = jobs.shift(); job; job = jobs.shift()) await Promise.race([job[1](), new Promise<never>((_, no) => setTimeout(() => no(new Error('no end after 60 seconds')), 60_000).unref())]).catch((e: Error) => problems.push(`${job![0]}: ${e.message}\n${e.stack?.split('\n').filter((l) => /menus\.ts/.test(l)).slice(0, 3).join('\n')}`)) }))
 await browser.close(); await server.close()

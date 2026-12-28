@@ -206,12 +206,13 @@ test('a bikeway nobody can score is dots too, and the first note about dots does
   await g.begin(r, 'x'); const seen: string[] = []; for (let i = 0; i < 60 * 10; i++) { (g as unknown as { step(i: unknown): void }).step({ pedal: 1, brake: 0, steer: 0, push: false }); for (const n of g.notes) if (!seen.includes(n.text)) seen.push(n.text) }
   assert.ok(seen.includes('Dots mean the map does not say. What parts you from the cars decides how it feels.'), seen.join(' / ')); assert.ok((g.ride!.open ?? 0) > 10)
 })
-/** Every note of a ride, played along the line ten times a second: what was said, from where to where. `v` in m/s. */
+/** Every note of a ride, from its first moment as the game starts it, then played along the line ten times a second: what was said, from where to where. `v` in m/s. */
 type Told = { text: string; from: number; to: number }
 const ridden = async (g: Game, r: Route, v = 7.2, each = (_s: number) => {}) => {
-  await g.begin(r, 'x'); const inside = g as unknown as { tell(r: Route, s: number): void; traffic: { time: number }; told: Map<string, number>; lastTold: number; whole: number; bike: { v: number } }, said = new Map<number, Told>()
-  g.notes = []; inside.told.clear(); inside.lastTold = -Infinity; inside.whole = 0; inside.bike.v = v
-  for (let s = 0; s < r.length; s += v / 10) { inside.traffic.time += 0.1; inside.tell(r, s); for (const n of g.notes) if (n.kind === 'watch') said.set(n.id, { text: n.text.replace(/^Ahead: /, ''), from: said.get(n.id)?.from ?? s, to: s }); each(s) }
+  await g.begin(r, 'x'); const inside = g as unknown as { tell(r: Route, s: number): void; traffic: { time: number }; bike: { v: number }; guide: { s: number } }, said = new Map<number, Told>(), first = inside.guide.s
+  for (const n of g.notes) if (n.kind === 'watch') said.set(n.id, { text: n.text.replace(/^Ahead: /, ''), from: first, to: first })
+  inside.bike.v = v
+  for (let s = first; s < r.length; s += v / 10) { inside.traffic.time += 0.1; inside.tell(r, s); for (const n of g.notes) if (n.kind === 'watch') said.set(n.id, { text: n.text.replace(/^Ahead: /, ''), from: said.get(n.id)?.from ?? s, to: s }); each(s) }
   return [...said.values()]
 }
 const nobody = (w: { text: string }) => w.text.startsWith('The map does not say who must stop')
@@ -231,9 +232,9 @@ test('two notes of one kind at one place are both told, before it, and the way o
 })
 test('no note comes up once its place is behind, at three speeds, and one that matters is always told', { skip: baku.skip }, async () => {
   const g = open(baku), [w0, s0, e0, n0] = g.city.info.bounds, chance = rng(5); let notes = 0
-  for (let i = 0; i < 24; i++) { const r = g.plan([0, 1].map(() => [w0 + chance() * (e0 - w0), s0 + chance() * (n0 - s0)] as Vec), 'calm'); if (!r) continue
+  for (let i = 0; i < 40; i++) { const r = g.plan([0, 1].map(() => [w0 + chance() * (e0 - w0), s0 + chance() * (n0 - s0)] as Vec), 'calm'); if (!r) continue
     const v = [4, 6, 8][i % 3], said = await ridden(g, r, v)
-    for (const x of said) { notes++; assert.ok(r.watch.some((w) => (inUnits(w.text, g.units) === x.text || w.short === x.text) && w.at >= x.from - 1 && w.at < x.from + v * 20 + 1), `at ${x.from.toFixed(0)} m, behind its place or far too early: ${x.text}`) }
+    for (const x of said) { notes++; assert.ok(r.watch.some((w) => (inUnits(w.text, g.units) === x.text || w.short === x.text) && (w.at >= x.from - 1 || (w.at < 5 && w.kind !== 'crossing' && x.from < 30)) && w.at < x.from + Math.max(60, v * 20) + 1), `at ${x.from.toFixed(0)} m, behind its place or far too early: ${x.text}`) }
     for (const w of r.watch) if ((w.kind === 'law' || w.kind === 'crossing') && w.at > 100 && !nobody(w) && !w.once) assert.ok(said.some((x) => (inUnits(w.text, g.units) === x.text || w.short === x.text) && x.from <= w.at - v * 2), `not told in time: ${w.at.toFixed(0)} ${w.text}`) }
   assert.ok(notes > 60, `${notes} notes`)
 })
@@ -263,9 +264,19 @@ test('who must stop is told in full twice in a ride, then in short', { skip: bak
 test('a stress level is told when it changes, not again when the next street has the same; a small crossing nobody knows is not told after two', { skip: baku.skip }, async () => {
   const g = open(baku), own = g.plan(g.city.settings.ride.stops.map((p) => g.local(p)), 'calm')!, stress = (at: number, text: string, level: 3 | 4, low?: 1 | 2) => ({ at, p: [0, 0] as Vec, kind: 'stress' as const, text, level, ...(low ? { low } : {}) }), ride = (watch: Route['watch']) => ridden(g, { ...own, watch }).then((l) => l.map((x) => x.text))
   assert.deepEqual(await ride([stress(100, 'A hard', 4), stress(300, 'B hard', 4), stress(500, 'C busy', 3), stress(700, 'D easy to hard', 4, 2), stress(900, 'E easy to hard', 4, 2), stress(1100, 'F hard', 4)]), ['A hard', 'C busy', 'D easy to hard', 'F hard'])
+  const lane = { ...stress(300, 'The bikeway on B is on the left', 4, 1), kind: 'bikeway' as const }
+  assert.deepEqual(await ride([stress(100, 'A easy to hard', 4, 1), lane, stress(500, 'C easy to hard', 4, 1)]), ['A easy to hard', 'The bikeway on B is on the left'], 'a note that says more than its level is always told')
+  assert.deepEqual(await ride([lane, stress(500, 'C easy to hard', 4, 1), stress(700, 'D hard', 4)]), ['The bikeway on B is on the left', 'D hard'], 'and its level counts as told')
   assert.deepEqual(await ride([stress(100, 'A hard', 4), stress(140, 'B hard', 4), stress(150, 'C busy', 3)]), ['A hard', 'C busy'], 'one passed over does not come up later')
   const road = (at: number, n: number, more: object) => ({ at, p: [0, 0] as Vec, kind: 'crossing' as const, text: `Crossing ${n}. All of it`, short: `Crossing ${n}. Not known who must stop`, ...more })
   assert.deepEqual(await ride([1, 2, 3, 4, 5].map((n) => road(n * 200, n, n === 4 ? {} : { once: true }))), ['Crossing 1. All of it', 'Crossing 2. All of it', 'Crossing 4. Not known who must stop'])
+})
+test('what the street a ride starts on asks of the rider is told at the start, and not as something ahead', { skip: baku.skip }, async () => {
+  const g = open(baku), own = g.plan(g.city.settings.ride.stops.map((p) => g.local(p)), 'calm')!, watch = [{ at: 0, kind: 'stress', level: 4, text: 'A: Hard' }, { at: 0, kind: 'law', text: 'Bus lane on A. Get off and push' }].map((w) => ({ p: [0, 0] as Vec, ...w })) as Route['watch']
+  await g.begin({ ...own, watch }, 'x'); assert.ok((g as unknown as { guide: { s: number } }).guide.s > 1, 'a ride starts a little way along'); assert.equal(g.notes.find((n) => n.kind === 'watch')?.text, 'Bus lane on A. Get off and push')
+  assert.deepEqual((await ridden(g, { ...own, watch }, 3)).map((x) => x.text), ['Bus lane on A. Get off and push', 'A: Hard']); assert.ok((await ridden(g, { ...own, watch }, 8)).every((x) => x.from < 30))
+  // The seafront, where Baku's own ride starts.
+  const at0 = own.watch.find((w) => w.at < 1)!; assert.match(at0.text, /People may be walking on it/); assert.ok((await ridden(g, own)).some((x) => x.text === at0.text))
 })
 test('a crossing just after the start is told, also when the rider starts from rest', { skip: baku.skip }, async () => {
   const g = open(baku), own = g.plan(g.city.settings.ride.stops.map((p) => g.local(p)), 'calm')!, inside = g as unknown as { locate(): void; traffic: { time: number } }

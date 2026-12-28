@@ -33,7 +33,7 @@ export function toGpx(city: City, route: Route, name: string): string {
   let along = 0
   const metres = route.pts.map((p, i) => (along += i ? dist(p, route.pts[i - 1]) : 0))
   // Where the route asks for more than riding on, the file says so too: it has no turn cards of its own.
-  const told: { at: number; p: Vec; name: string; text: string }[] = [...route.watch.map((w) => ({ at: w.at, p: w.p, text: w.text, name: w.kind === 'stress' ? stressTitle(w) : w.kind === 'turn' ? 'Left turn' : w.kind[0].toUpperCase() + w.kind.slice(1) })), ...(route.steps ?? []).filter((x) => x.push || x.walk).map((x) => ({ at: x.at, p: x.p, text: x.text, name: x.push ? 'Push across' : 'Maybe push' }))]
+  const told: { at: number; p: Vec; name: string; text: string }[] = [...route.watch.map((w) => ({ at: w.at, p: w.p, text: w.text, name: w.level ? stressTitle(w) : w.kind === 'turn' ? 'Left turn' : w.kind[0].toUpperCase() + w.kind.slice(1) })), ...(route.steps ?? []).filter((x) => x.push || x.walk).map((x) => ({ at: x.at, p: x.p, text: x.text, name: x.push ? 'Push across' : 'Maybe push' }))]
   const marks = told.sort((a, b) => a.at - b.at).map((w) => `<wpt ${at(w.p)}>${ele(route.pts.reduce((best, p, i) => (dist(p, w.p) < dist(route.pts[best], w.p) ? i : best), 0), w.at)}<name>${esc(w.name)}</name><desc>${esc(w.text)}</desc></wpt>`).join('\n')
   const line = route.pts.map((p, i) => `<trkpt ${at(p)}>${ele(i, metres[i])}</trkpt>`).join('\n')
   // Heights go on to whoever gets the file, and so do the words their licence asks for, as the pack has them.

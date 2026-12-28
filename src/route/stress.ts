@@ -3,6 +3,7 @@
 // Not included, and shown beside the score instead: hills, streetcar tracks, and how each junction is built.
 import { posted } from '../world/cities.ts'
 import { bikewayOn, lanesOf } from '../world/evidence.ts'
+import { dist } from '../geo/polyline.ts'
 import type { PackBike } from '../world/pack.ts'
 import { type Dir, type Edge, type LaneGraph, ownBikeway } from '../world/graph.ts'
 
@@ -105,9 +106,11 @@ export function chances(g: LaneGraph, e: Edge, dir: Dir): [Level, number][] {
 }
 /** By the table for a painted lane beside parked cars. */
 const besideParked = (lanes: number, mph: number) => worst(lanes >= 2 ? 3 : 2, mph >= 40 ? 4 : mph >= 35 ? 3 : 2)
+/** What the map leaves open about a bikeway drawn apart. */
+export const notSettled = (bike: PackBike) => (bike.unsaid ? 'The map draws this bikeway beside the cars and does not say what parts the two' : 'The map calls this both a painted lane and a cycleway of its own')
 /** A bikeway drawn apart, and either tagged as a painted lane too or beside the cars with nothing said of what parts them: a painted lane on the street beside it, until someone looks. The hardest of several streets governs. */
 function doubtful(g: LaneGraph, bike: PackBike): Stress {
-  const said = bike.unsaid ? 'The map draws this bikeway beside the cars and does not say what parts the two' : 'The map calls this both a painted lane and a cycleway of its own'
+  const said = notSettled(bike)
   const streets = (bike.beside ?? []).map((b) => {
     const usual = b.mph === null ? limitsOf(g, classOf(b.cls)) : { low: b.mph, high: b.mph }, lanes = b.lanes ?? (mainClass(b.cls) ? 2 : 1)
     return { ...b, usual, n: lanes, low: besideParked(lanes, usual.low), high: besideParked(lanes, usual.high) }
@@ -181,12 +184,16 @@ function oneRoad(g: LaneGraph, e: Edge, dir: Dir): Edge | null {
   const arms = g.junctions[own.junction].approaches.map((a) => g.edges[a.edge]).filter((o) => o.src.kind === 'street')
   return arms.length && (arms.length === 2 || arms[0].src.name) && arms.every((o) => o.src.name === arms[0].src.name) ? arms[0] : null
 }
+/** Metres within which a rider sees the next junction as this one. ASSUMED. */
+const NEAR_JUNCTION = 30
 /** Who goes first at the end of this street or path, where the map does not say: a whole sentence or more. */
 export function whoFirst(g: LaneGraph, e: Edge, dir: Dir): string {
   const road = oneRoad(g, e, dir), on = road?.src.name || 'the road'
   if (!road) return unsaid(g)
   const over = e.src.cls === 'cycleway' && g.junctions[g.approachOf(e.id, dir)!.junction].approaches.some((a) => a.edge !== e.id && g.edges[a.edge].src.cls === 'cycleway')
-  return over ? `The bikeway crosses ${on} here, away from a junction. Without lights, the law says that you give way to everyone on the road. Stop, look both ways, go when it is clear.` : `The path ends at ${on} here, away from a junction. Give way to everyone on the road. Stop, look both ways, go when it is clear.`
+  // A few metres from a real junction the rule is the same, but "away from a junction" would not be true to the eye.
+  const own = g.junctions[g.approachOf(e.id, dir)!.junction], alone = !g.junctions.some((j) => j !== own && dist(j.p, own.p) < NEAR_JUNCTION && new Set(j.approaches.map((a) => g.edges[a.edge]).filter((o) => o.src.kind === 'street').map((o) => o.src.name || o.id)).size > 1), where = alone ? ', away from a junction' : ''
+  return over ? `The bikeway crosses ${on} here${where}. Without lights, the law says that you give way to everyone on the road. Stop, look both ways, go when it is clear.` : `The path ends at ${on} here${where}. Give way to everyone on the road. Stop, look both ways, go when it is clear.`
 }
 /** May cars or buses arrive this way? */
 const comes = (g: LaneGraph, o: Edge, dir: Dir) => g.carMay(o, dir) || (dir === 1 ? o.src.busF : o.src.busB) > 0
