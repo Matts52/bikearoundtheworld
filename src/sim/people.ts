@@ -44,16 +44,23 @@ const AWAY: Rider = { p: [1e6, 1e6], heading: 0, v: 0 }
 export const gapTo = (o: Vec, p: Vec, h: number, len: number, width: number) => gapAt(o[0], o[1], p[0], p[1], h, len, width)
 const gapAt = (ox: number, oy: number, px: number, py: number, h: number, len: number, width: number) => { const x = ox - px, y = oy - py, c = Math.cos(h), s = Math.sin(h); return Math.hypot(Math.max(0, Math.abs(x * c + y * s) - len / 2), Math.max(0, Math.abs(y * c - x * s) - width / 2)) }
 
-/** Lists by key that are filled anew each step. Clearing keeps the arrays for the next one, so that no garbage is made. */
+/** A list filled anew each step. Emptying an array throws its memory away, so it is written over instead and only cut to length at the end: a step then makes no garbage. */
+export class Bag<T> {
+  readonly list: T[] = []
+  n = 0
+  add(v: T) { this.list[this.n++] = v }
+  /** After the last one of this step: the list can be read. */
+  seal() { if (this.list.length !== this.n) this.list.length = this.n }
+}
+/** Bags by key. Each step: `clear`, `put` everything, `seal`, and then read. */
 export class Lists<K, T> {
-  private by = new Map<K, T[]>()
-  private spare: T[][] = []
+  private by = new Map<K, Bag<T>>()
   private static none: never[] = []
-  get(k: K): readonly T[] { return this.by.get(k) ?? Lists.none }
-  has(k: K) { return this.by.has(k) }
-  values() { return this.by.values() }
-  put(k: K, v: T) { let l = this.by.get(k); if (!l) this.by.set(k, (l = this.spare.pop() ?? [])); l.push(v) }
-  clear() { for (const l of this.by.values()) { l.length = 0; this.spare.push(l) } this.by.clear() }
+  get(k: K): readonly T[] { return this.by.get(k)?.list ?? Lists.none }
+  *values(): Generator<readonly T[], void> { for (const b of this.by.values()) yield b.list }
+  put(k: K, v: T) { let b = this.by.get(k); if (!b) this.by.set(k, (b = new Bag())); b.add(v) }
+  clear() { for (const b of this.by.values()) b.n = 0 }
+  seal() { for (const [k, b] of this.by) if (b.n) b.seal(); else this.by.delete(k) }
 }
 /** Written and read again at once, never kept. */
 const HERE: Place = { p: [0, 0], heading: 0 }, GLANCE: Place = { p: [0, 0], heading: 0 }
@@ -63,7 +70,9 @@ export class People {
   /** Everyone on a crossing or about to step onto it, by crossing. */
   readonly on = new Lists<string, Person>()
   private byWay = new Lists<string, Person>()
+  /** Those close to the person being moved: the first `closeBy` of them. */
   private close: Body[] = []
+  private closeBy = 0
   want: number
   private graph: LaneGraph
   private chance: Rng
@@ -95,7 +104,7 @@ export class People {
     this.list.push(w)
   }
   fill(rider: Rider) {
-    this.list.length = 0; this.on.clear(); this.startsAt = [Infinity, Infinity]
+    this.list.length = 0; this.on.clear(); this.on.seal(); this.startsAt = [Infinity, Infinity]
     if (!this.want) return
     this.refresh(rider.p)
     for (let i = 0; i < this.want * 5 && this.list.length < this.want; i++) this.spawn(rider, true)
@@ -142,7 +151,7 @@ export class People {
   setLevel(want: number, rider: Rider) {
     this.want = want; this.thin(rider)
     if (want) this.refresh(rider.p)
-    for (let i = 0; i < want * 5 && this.list.reduce((n, w) => n + (w.going ? 0 : 1), 0) < want; i++) this.spawn(rider, false)
+    for (let i = 0; i < want * 5 && this.count() < want; i++) this.spawn(rider, false)
     this.index()
   }
   fade(dt: number, rider: Rider) {
@@ -152,10 +161,11 @@ export class People {
       if (dist(w.p, rider.p) > KEEP + 20 || (w.going && w.fade === 0)) this.list.splice(i, 1)
     }
   }
+  private count() { let n = 0; for (const w of this.list) if (!w.going) n++; return n }
   /** Turned down: the farthest go first, and anyone close enough to be seen fades. */
   private thin(rider: Rider) {
+    if (this.count() <= this.want) return
     const here = this.list.filter((w) => !w.going)
-    if (here.length <= this.want) return
     const far = here.map((w) => ({ w, d: dist(w.p, rider.p) })).sort((a, b) => b.d - a.d || a.w.id - b.w.id).slice(0, here.length - this.want), gone = new Set(far.filter((x) => x.d > AHEAD).map((x) => x.w))
     for (const { w } of far) w.going = true
     if (gone.size) this.list.splice(0, this.list.length, ...this.list.filter((w) => !gone.has(w)))
@@ -164,13 +174,14 @@ export class People {
   step(dt: number, time: number, rider: Rider, coming: Pick<Lists<string, Coming>, 'get'> | Map<string, Coming[]>, bodies: Body[]) {
     if (this.want) this.refresh(rider.p)
     this.thin(rider)
-    if (this.list.reduce((n, w) => n + (w.going ? 0 : 1), 0) < this.want) this.spawn(rider, false)
+    if (this.count() < this.want) this.spawn(rider, false)
     this.byWay.clear()
     for (const w of this.list) this.byWay.put(w.way.key, w)
+    this.byWay.seal()
     const g = this.ground, close = this.close
     for (const w of this.list) {
-      close.length = 0 // whoever is further off than this cannot matter within the next second
-      for (const b of bodies) if (Math.abs(b.p[0] - w.p[0]) < 40 && Math.abs(b.p[1] - w.p[1]) < 40 && !(g && apart(b.z, w.z))) close.push(b)
+      this.closeBy = 0 // whoever is further off than this cannot matter within the next second
+      for (const b of bodies) if (Math.abs(b.p[0] - w.p[0]) < 40 && Math.abs(b.p[1] - w.p[1]) < 40 && !(g && apart(b.z, w.z))) close[this.closeBy++] = b
       this.move(w, dt, time, g && apart(rider.z, w.z) ? AWAY : rider, coming, this.byWay.get(w.way.key), close)
       if (g) w.z = g.on(w.way.edge.id, w.p)
     }
@@ -182,13 +193,14 @@ export class People {
       const x = w.way.cross ?? (w.next?.cross && (w.go || w.way.line.length - w.s < 1.6) ? w.next.cross : null)
       if (x) this.on.put(x.key, w)
     }
+    this.on.seal()
   }
   private move(w: Person, dt: number, time: number, rider: Rider, coming: Pick<Lists<string, Coming>, 'get'> | Map<string, Coming[]>, along: readonly Person[], bodies: readonly Body[]) {
     const cross = w.way.cross
     let top = w.pace
     if (cross) {
       if (cross.signal) { const l = light(cross.junction, cross.group, time); if (l.light !== 'red' || l.left < (w.way.line.length - w.s) / w.pace) top *= 1.5 } // the light is about to change: hurry
-      if (this.blocked(w, rider.p, rider.heading, rider.v, 1.8, 0.6) || bodies.some((b) => this.blocked(w, b.p, b.heading, b.v, b.len, b.width))) top = 0
+      if (this.blocked(w, rider.p, rider.heading, rider.v, 1.8, 0.6) || this.blockedBy(w, bodies)) top = 0
     } else {
       const left = w.way.line.length - w.s - (w.id % 3) * 0.4 // people do not all stand on the same spot
       if (w.next?.kind === 'cross' && !w.go && left < 1.2) { w.go = this.mayStep(w, w.next, time, rider, coming.get(w.next.cross!.key) ?? []); if (!w.go) top = Math.min(top, Math.max(0, left * 2)) }
@@ -203,10 +215,10 @@ export class People {
       w.wait = 0
     }
     if (w.off && w.s > w.offUntil) w.off = 0
-    if (w.wait > 1.5 && !w.off) for (let i = -1; i < bodies.length; i++) { // someone has stopped in the way: walk round
+    if (w.wait > 1.5 && !w.off) for (let i = -1; i < this.closeBy; i++) { // someone has stopped in the way: walk round
       const b: Body = i < 0 ? { ...rider, len: 1.8, width: 0.6 } : bodies[i]
       if (b.v > 0.3 || dist(b.p, w.p) > b.len / 2 + 2 || !this.blocked(w, b.p, b.heading, 0, b.len, b.width)) continue
-      const free = ROUND.find((off) => STEPS.every((d) => gapTo(w.way.line.place(w.s + d, off + this.keep(w.way, w.s + d, w.side)).p, b.p, b.heading, b.len, b.width) > 0.4))
+      const free = this.round(w, b)
       if (free !== undefined) { w.off = free; w.offUntil = w.s + b.len + 1.5 }
       break
     }
@@ -217,9 +229,10 @@ export class People {
     w.s = Math.min(w.s, w.way.line.length)
     w.was = w.p; w.wasHeading = w.heading
     // At the kerb, step back from anything long that swings close.
-    if (!cross || w.s < 1.5 || w.way.line.length - w.s < 1.5) for (const b of bodies) {
+    if (!cross || w.s < 1.5 || w.way.line.length - w.s < 1.5) for (let i = 0; i < this.closeBy; i++) {
+      const b = bodies[i]
       if (b.v < 0.3 || Math.abs(b.p[0] - w.p[0]) > 16 || Math.abs(b.p[1] - w.p[1]) > 16) continue
-      if (!SWING.some((t) => gapAt(w.p[0], w.p[1], b.p[0] + Math.cos(b.heading) * b.v * t, b.p[1] + Math.sin(b.heading) * b.v * t, b.heading, b.len, b.width) < 0.45)) continue
+      if (!this.swings(w, b)) continue
       const [x, y] = this.back(w, b)
       w.p = [w.p[0] + x * 1.8 * dt, w.p[1] + y * 1.8 * dt]; w.v = 0
       return
@@ -252,6 +265,11 @@ export class People {
     const m = x.line.place(x.line.length / 2).p, dx = m[0] - r.p[0], dy = m[1] - r.p[1], fore = dx * Math.cos(r.heading) + dy * Math.sin(r.heading)
     return fore > -1 && Math.abs(-dx * Math.sin(r.heading) + dy * Math.cos(r.heading)) < x.line.length / 2 + 1 ? Math.max(0, fore - x.half) : null
   }
+  private blockedBy(w: Person, bodies: readonly Body[]) { for (let i = 0; i < this.closeBy; i++) { const b = bodies[i]; if (this.blocked(w, b.p, b.heading, b.v, b.len, b.width)) return true } return false }
+  /** Does this body, over the next second, come close to where someone stands? */
+  private swings(w: Person, b: Body) { for (const t of SWING) if (gapAt(w.p[0], w.p[1], b.p[0] + Math.cos(b.heading) * b.v * t, b.p[1] + Math.sin(b.heading) * b.v * t, b.heading, b.len, b.width) < 0.45) return true; return false }
+  /** Metres to walk aside to get round a body that stands in the way; undefined if there is no room. */
+  private round(w: Person, b: Body) { return ROUND.find((off) => STEPS.every((d) => gapTo(w.way.line.place(w.s + d, off + this.keep(w.way, w.s + d, w.side)).p, b.p, b.heading, b.len, b.width) > 0.4)) }
   /** Would the next second of walking lead into this body? Someone already in its path walks on, out of it. */
   private blocked(w: Person, p: Vec, heading: number, v: number, len: number, width: number): boolean {
     if (dist(p, w.p) > len / 2 + 3 + v) return false
