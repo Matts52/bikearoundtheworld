@@ -173,7 +173,8 @@ export interface PackCity {
 /** How a building's height is known: a height on the map, its floors times an assumed storey, taken from its neighbours or the like, or not at all. */
 export type HeightHow = 'mapped' | 'floors' | 'inferred' | 'unknown'
 /** `building` is the same number as in the tiles: the tile keeps it for walls and doors, and whoever draws the landmark skips it there. A wall is a line, not closed unless its ends meet. */
-export interface Landmark { id: string; name: string; kind: 'tower' | 'wall' | 'gate'; pts: Vec[]; h: number; how: HeightHow; building?: number }
+export interface Landmark { id: string; name: string; kind: 'tower' | 'building' | 'wall' | 'gate'; pts: Vec[]; h: number; /** Left out where it is known as the city's other heights are. */ how?: HeightHow; building?: number
+  /** Its highest roof, where `h` is only the lowest. */ top?: number; /** The middle of its upper parts, where a survey saw any. */ hub?: Vec; /** More buildings of the pack that are part of it. */ also?: { building: number; pts: Vec[] }[] }
 /** A part of a building above its lowest roof: an outline and the height of its own roof, metres above the same ground as `h`. */
 export interface Tier { ring: Vec[]; h: number }
 /** Everything tall, for seeing it from across the city before its tile is open: the outline, heights above sea level of its foot and its roofs, and the tile it stands on. */

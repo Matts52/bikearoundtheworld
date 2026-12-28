@@ -15,6 +15,7 @@ import { areaKind, type ParkRecord, readParks, treeShapes } from './parks.ts'
 import { giveDoors, kindOf as kindOfPlace, openStreets, readPlaces } from './places.ts'
 import { sanFrancisco } from './san-francisco.ts'
 import { saskatoon } from './saskatoon.ts'
+import { sightsOf } from './sights.ts'
 import { findSpots } from './spots.ts'
 import { type Bounds, onMap } from '../src/world/area.ts'
 import { projection, type Vec } from '../src/geo/coords.ts'
@@ -562,7 +563,8 @@ export async function build(AREA: Area, city: (frame: Frame) => Promise<Records>
   giveDoors(places, graph, reachable)
   streets.places = places.map(({ ring: _, ...p }) => p)
   if (records.names) { const used = new Set([...edges, ...walks, ...places].map((o) => o.name)); streets.names = Object.fromEntries(Object.entries(records.names).filter(([name]) => used.has(name)).sort(([a], [b]) => (a < b ? -1 : 1))) }
-  if (records.landmarks) streets.landmarks = records.landmarks(standing, streets)
+  const sights = [...(records.landmarks?.(standing, streets) ?? []), ...sightsOf(AREA.id, standing, pt, records.peak), ...(records.beyond ?? [])]
+  if (sights.length) streets.landmarks = sights
 
   // ---------- Report and write
   const road = edges.map((edge, id) => ({ edge, id })).filter(({ edge }) => edge.kind === 'street' && edge.cls !== 'service')

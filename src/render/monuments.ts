@@ -7,13 +7,17 @@ import { dist } from '../geo/polyline.ts'
 import { hash, rng } from '../geo/random.ts'
 import type { City } from '../world/city.ts'
 import { outline, roofOf } from '../world/fronts.ts'
-import type { Box } from '../world/overview.ts'
-import type { Landmark } from '../world/pack.ts'
+import type { Landmark, PackTile } from '../world/pack.ts'
 import { rubber } from './bikeways.ts'
 import { flame } from './flames.ts'
+import { front } from './landmarks.ts'
+import type { Model } from './model.ts'
 import { quays } from './quay.ts'
 import { rounded, Shell } from './shell.ts'
-import { walls } from './walls.ts'
+import { chrysler, cityHall as newYorkCityHall, empireState, liberty, oneWtc, savingsBank, spruce, washingtonArch, woolworth } from './sights-new-york.ts'
+import { cityHall, coit, conservatory, ferry, salesforce, stMary, sutro, transamerica } from './sights-san-francisco.ts'
+import { bessborough } from './sights-saskatoon.ts'
+import { isWall, walls } from './walls.ts'
 
 const SAND = '#cdb48c', COURSE = 0.8
 /** The outline drawn in or out by so many metres. */
@@ -49,25 +53,31 @@ function maiden(l: Landmark, city: City): THREE.Mesh {
 const NNE = Math.PI / 3
 const middle = (ring: Vec[]): Vec => [ring.reduce((t, p) => t + p[0], 0) / ring.length, ring.reduce((t, p) => t + p[1], 0) / ring.length]
 
-/** The models we have, by the map's own record. A tower without one is drawn in its tile like any building. */
+/** The models built of walls and solid pieces, by the pack's name for each. */
+export const MODELS: Record<string, (l: Landmark, city: City) => Model> = {
+  transamerica, coit, salesforce, ferry, 'city-hall': cityHall, sutro, 'st-mary': stMary, conservatory,
+  woolworth, spruce, arch: washingtonArch, 'ny-city-hall': newYorkCityHall, 'one-wtc': oneWtc, 'empire-state': empireState, chrysler, liberty, 'savings-bank': savingsBank,
+  bessborough,
+}
+/** Those with a shape of another kind, by the map's own record. A sight without a model is drawn in its tile like any building. */
 const FLAMES = ['w253081850', 'w253082095', 'w253081914'], MAIDEN = 'w299418016'
-/** `skip` are the buildings they take the place of. */
-export interface Sights { meshes: THREE.Mesh[]; skip: Set<number> }
+/** `skip` are the buildings they take the place of, `outlines` where those stand and where a sight beyond the riding area does: the city as drawn from afar has no block there. */
+export interface Sights { meshes: THREE.Mesh[]; skip: Set<number>; outlines: Vec[][] }
 /** Builds them a piece at a time, so the caller can let the page breathe in between. */
 export function* sights(city: City): Generator<void, Sights> {
-  const marks = city.streets.landmarks ?? [], flames = marks.filter((l) => FLAMES.includes(l.id)), hub = middle(flames.map((l) => middle(l.pts))), meshes: THREE.Mesh[] = [], skip = new Set<number>()
+  const marks = city.streets.landmarks ?? [], flames = marks.filter((l) => FLAMES.includes(l.id)), hub = middle(flames.map((l) => middle(l.pts))), meshes: THREE.Mesh[] = [], skip = new Set<number>(), outlines: Vec[][] = []
   for (const l of marks) {
-    const mesh = FLAMES.includes(l.id) ? flame(l, city, hub) : l.id === MAIDEN ? maiden(l, city) : null
-    if (!mesh) continue
-    meshes.push(mesh); if (l.building !== undefined) skip.add(l.building)
+    const made = FLAMES.includes(l.id) ? [flame(l, city, hub)] : l.id === MAIDEN ? [maiden(l, city)] : MODELS[l.id]?.(l, city).meshes() ?? front(l, city)
+    if (!made) continue
+    meshes.push(...made); for (const b of [l, ...(l.also ?? [])]) { outlines.push(b.pts); if (b.building !== undefined) skip.add(b.building) }
     yield
   }
   meshes.push(...(yield* walls(city)))
   const low = rubber(city); if (low) meshes.push(low)
   meshes.push(...(yield* quays(city)))
-  return { meshes, skip }
+  return { meshes, skip, outlines }
 }
 /** All of them at once. */
 export function monuments(city: City): Sights { const work = sights(city); for (;;) { const s = work.next(); if (s.done) return s.value } }
-/** Boxes round the outlines of the buildings that the sights take the place of, for the city as drawn from afar. */
-export const ownBoxes = (city: City, skip: Set<number>): Box[] => (city.streets.landmarks ?? []).filter((l) => l.building !== undefined && skip.has(l.building)).map(({ pts }) => { const x = pts.map((p) => p[0]), y = pts.map((p) => p[1]); return [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)] })
+/** The buildings of a tile that are not drawn with it: those with a model of their own, and the walls of an old city. */
+export function elsewhere(city: City, buildings: PackTile['buildings'], own: Set<number>): Set<number> { const out = new Set(own); for (const b of buildings) if (isWall(city, b.ring)) out.add(b.id); return out }

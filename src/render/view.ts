@@ -17,7 +17,6 @@ import { Heavens } from './sky.ts'
 import { Shade } from './shade.ts'
 import { Lens } from './lens.ts'
 import { Land } from './land.ts'
-import { landmarks } from './landmarks.ts'
 import { bayBridge } from './bay-bridge.ts'
 import { piers, sea } from './sea.ts'
 import { Skyline } from './towers.ts'
@@ -26,7 +25,7 @@ import { type Label, Labels, shopBoards } from './names.ts'
 import { type Air, type Level, LEVELS, named, Pace, type Quality, type Sky, skyAt } from './presets.ts'
 import { eyeAt } from './crew.ts'
 import { Rider } from './rider.ts'
-import { ownBoxes, sights, type Sights } from './monuments.ts'
+import { elsewhere, sights, type Sights } from './monuments.ts'
 import { Movers } from './movers.ts'
 import { Slabs } from './pavement.ts'
 import { type Block, Signals, Still } from './things.ts'
@@ -114,7 +113,7 @@ export class View {
     await tell(0.6, 'Timing the lights'); this.signals = new Signals(this.city); this.movers = new Movers(this.city); this.walkers = new Walkers(this.city); this.scene.add(this.movers.group, this.walkers.group, this.still.group)
   }
   /** Puts up the tall buildings of the whole city. They come after the ride has begun. */
-  rise(tall: Tall[]) { if (!this.far) this.rising = Skyline.build(this.city, tall) }
+  rise(tall: Tall[]) { if (!this.far) this.rising = Skyline.build(this.city, tall.filter((b) => !this.stand.skip.has(b.id))) }
   /** The city from above. Until it is there, or where a pack has none, the skyline of tall buildings does. */
   far: Far | null = null
   /** Where the rider's own camera stands, also while the picture is taken from somewhere else. */
@@ -122,7 +121,7 @@ export class View {
   private way = new THREE.Vector3()
   /** The graphics card reads colours packed eight to one. */
   private get packs() { return this.backend === 'WebGPU' && this.renderer.hasFeature('texture-compression-bc') }
-  async overlook(files: FarFiles) { const far = await Far.make(this.city, files, this.packs, ownBoxes(this.city, this.stand.skip)); if (this.skyline) { this.scene.remove(this.skyline.group); this.skyline = null } this.rising = null; for (const key of this.tiles.keys()) far.hide(key, true); this.far = far; this.scene.add(far.group) }
+  async overlook(files: FarFiles) { const far = await Far.make(this.city, files, this.packs, this.stand.outlines); if (this.skyline) { this.scene.remove(this.skyline.group); this.skyline = null } this.rising = null; for (const key of this.tiles.keys()) far.hide(key, true); this.far = far; this.scene.add(far.group) }
   /** With the camera up over the city, leaves out what cannot be seen from there and reaches further. */
   private lift(above: Look['above'], dt: number) {
     const c = this.camera, up = above ? above.eye[2] - this.city.ground.height(above.eye[0], above.eye[1]) : null, aloft = this.far?.show(up, dt, above?.whole) ?? false, near = up !== null && up > 60 ? 3 : 0.15, far = up !== null && up > 60 ? 40000 : 7000
@@ -135,8 +134,8 @@ export class View {
   /** Starts building what stands on a tile. It appears when it is done, a few frames later. */
   raise(key: string, tile: PackTile, parked: Parked[]) { this.raze(key); this.slabs.open(key, tile); this.land.open(key, tile); this.work.set(key, this.build(key, tile, parked)) }
   private *build(key: string, tile: PackTile, parked: Parked[]): Generator<void, Standing> {
-    const marks = landmarks(this.city, tile.buildings, this.stand.skip); this.trims.open(key, tile, marks.skip); const houses = yield* raise(this.city, tile, this.looks, this.slant, marks.skip), boards = shopBoards(tile.signs ?? [], this.city), { near, mid } = yield* this.still.build(key, tile, parked), lights = this.signals.build(key), group = new THREE.Group(), size = this.city.info.tiles.size, [i, j] = key.split(',').map(Number)
-    for (const m of [...houses, ...marks.meshes, ...boards, ...near, ...mid, ...lights]) group.add(m)
+    const gone = elsewhere(this.city, tile.buildings, this.stand.skip); this.trims.open(key, tile, gone); const houses = yield* raise(this.city, tile, this.looks, this.slant, gone), boards = shopBoards(tile.signs ?? [], this.city), { near, mid } = yield* this.still.build(key, tile, parked), lights = this.signals.build(key), group = new THREE.Group(), size = this.city.info.tiles.size, [i, j] = key.split(',').map(Number)
+    for (const m of [...houses, ...boards, ...near, ...mid, ...lights]) group.add(m)
     group.matrixAutoUpdate = false
     return { group, near, mid: [...mid, ...boards], x: (i + 0.5) * size, y: (j + 0.5) * size }
   }

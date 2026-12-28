@@ -51,6 +51,7 @@ Something the game does wrong today. A bug says what happens, what should happen
 | [BUG-46](bug-46-memory-over-budget.md) | At high, New York holds 1.5 GB on the graphics card | Measurement | High | open |
 | [BUG-45](bug-45-things-appear-late.md) | Trees, cars and the rider show as plain shapes until their files arrive | Pictures | Medium | open |
 | [BUG-47](bug-47-flame-towers-wrong-shape.md) | The Flame Towers do not look like the ones in Baku | Matt, in play | High | fixed, `tests/baku-picture.test.ts` and pictures beside dated photos |
+| [BUG-50](bug-50-sights-as-plain-blocks.md) | The sights of San Francisco, New York and Saskatoon are plain blocks | Matt, in play | High | fixed for 28 sights, `tests/sights.test.ts`; others are still blocks |
 
 **Latent** means the fault is in the code and cannot be met in San Francisco or Saskatoon as they are built today. Each of these would show in Baku. BUG-2 to BUG-7 belong to [the Baku lifecycle](../cycles/baku-lifecycle.md), stage A. BUG-6 left that list on 2026-12-27: the Broadway and Stockton tunnels are downtown.
 

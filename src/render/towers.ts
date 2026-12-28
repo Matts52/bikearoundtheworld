@@ -19,7 +19,7 @@ export class Skyline {
   private *raise(city: City, tall: Tall[]): Generator<void> {
     let n = 0
     const looks = { walls: wallMaterial(true), solid: solidMaterial(true) }, kinds = ['walls', 'solid'] as const, m = { walls: new Walls(), solid: new Solids() }, runs = { walls: new Map<string, [number, number][]>(), solid: new Map<string, [number, number][]>() }
-    // Landmarks with a model of their own have the survey's shape while they are far away. Nobody asks here which street a wall looks onto: that takes long, and from afar it does not show.
+    // Sights with a model of their own are not among them. Nobody asks here which street a wall looks onto: that takes long, and from afar it does not show.
     for (const b of tall) {
       const was = kinds.map((k) => m[k].count)
       shape(city, planOf(city, { id: b.id, ring: b.ring, h: b.top - b.foot, look: b.look, tiers: b.tiers?.map((t) => ({ ring: t.ring, h: t.top - b.foot })) }, NONE, b.top), m)

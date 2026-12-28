@@ -2,8 +2,9 @@
 // Outlines and heights are records; wall colours are INVENTED where no record gives them, and so are all windows. The picture on the ground is of the very place.
 import * as THREE from 'three/webgpu'
 import { attribute, cameraPosition, dFdx, dFdy, dot, float, floor, Fn, fract, fwidth, hash, instanceIndex, int, ivec2, mix, positionGeometry, positionWorld, screenCoordinate, smoothstep, step, texture, textureLoad, time, uniform, varying, vec2, vec3, vec4 } from 'three/tsl'
+import type { Vec } from '../geo/coords.ts'
 import type { City } from '../world/city.ts'
-import type { Box, Overview } from '../world/overview.ts'
+import type { Overview } from '../world/overview.ts'
 import { air, noise } from './air.ts'
 import { veil } from './sky.ts'
 import type { Sheet } from './stock-worker.ts'
@@ -44,15 +45,15 @@ export class Far {
   private edge = uniform(new THREE.Vector4())
   private readonly level: number
 
-  /** `own`: boxes round the buildings that have a model of their own. */
-  static async make(city: City, files: FarFiles, pack = false, own: Box[] = []): Promise<Far> { const f = new Far(city); await f.open_(city, files, pack, own); return f }
+  /** `own`: outlines of the buildings that have a model of their own. */
+  static async make(city: City, files: FarFiles, pack = false, own: Vec[][] = []): Promise<Far> { const f = new Far(city); await f.open_(city, files, pack, own); return f }
   private constructor(city: City) {
     const sea = city.info.sea; this.level = typeof sea === 'object' ? sea.level : city.info.base ? -Infinity : 0.3
     this.worker = new Worker(new URL('./far-work.ts', import.meta.url), { type: 'module' })
     const t = new THREE.DataTexture(new Uint16Array([half0, half0]), 1, 1, THREE.RGFormat, THREE.HalfFloatType); t.needsUpdate = true; this.shade = { t, at: uniform(new THREE.Vector4(0, 0, 1, 1)) as never }
     this.group.name = 'far'; this.group.matrixAutoUpdate = false
   }
-  private async open_(city: City, files: FarFiles, pack: boolean, own: Box[]) {
+  private async open_(city: City, files: FarFiles, pack: boolean, own: Vec[][]) {
     const { info, ground } = city, [w, s, e, n] = info.bounds, f = info.far, step = Math.max(14, Math.max(e - w, n - s) / 460), M = 180, near: Net = { x: w - M, y: s - M, step, nx: Math.ceil((e - w + 2 * M) / step) + 1, ny: Math.ceil((n - s + 2 * M) / step) + 1, z: new Float32Array(0) }
     near.z = new Float32Array(near.nx * near.ny)
     for (let j = 0, since = performance.now(); j < near.ny; j++) { for (let i = 0; i < near.nx; i++) near.z[j * near.nx + i] = ground.height(near.x + i * step, near.y + j * step); if (performance.now() - since > 6) { await new Promise((ok) => setTimeout(ok)); since = performance.now() } }

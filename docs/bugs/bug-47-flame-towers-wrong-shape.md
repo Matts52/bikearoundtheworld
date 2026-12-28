@@ -12,7 +12,7 @@ Status: fixed, 2026-12-28. Reported by Matt the same day. Severity: high, they a
 
 ## What was done
 
-- `ownBoxes` (`src/render/monuments.ts`) and `filling` (`src/world/overview.ts`) leave out the block where a sight has its own model. A test holds it. The block still casts its shadow on the ground seen from above.
+- `sights` (`src/render/monuments.ts`; `ownBoxes` until [BUG-50](bug-50-sights-as-plain-blocks.md)) and `filling` (`src/world/overview.ts`) leave out the block where a sight has its own model. A test holds it. The block still casts its shadow on the ground seen from above.
 - `src/render/flames.ts` has the new shape, panes, the two dark lines at 0.79 of the height with hatches between them, and lines of red light after dark that move slowly, and stand still with calm motion on.
 
 ## Evidence

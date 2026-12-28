@@ -34,6 +34,7 @@ const grow = <T extends Float32Array | Uint16Array | Int16Array | Uint8Array | U
 /** Colours are kept as square roots, so that eight bits are enough for dark ones. */
 const eight = (v: number) => Math.min(255, Math.round(Math.sqrt(Math.max(0, v)) * 255)), sixteen = (metres: number) => Math.max(0, Math.min(65535, Math.round(metres * 1000)))
 
+type P3 = [number, number, number]
 /** Pieces with four corners each. Places are east, north and up; the mesh has up as y. */
 abstract class Quads {
   protected pos = new Float32Array(3 << 10); protected nor = new Int16Array(4 << 10); protected tint = new Uint8Array(4 << 10); protected n = 0; private ids = new Uint32Array(6 << 8); private m = 0
@@ -58,18 +59,29 @@ abstract class Quads {
 export class Walls extends Quads {
   private at = new Float32Array(2 << 10); private cell = new Uint16Array(4 << 10); private open = new Uint16Array(4 << 10); private trim = new Uint8Array(4 << 10)
   protected more() { this.at = grow(this.at); this.cell = grow(this.cell); this.open = grow(this.open); this.trim = grow(this.trim) }
+  private put(k: number, s: number, up: number, p: Pane, trim: THREE.Color, seed: number) {
+    const code = FILL[p.fill ?? 'sash'] + 8 * PANES[p.panes ?? 'one'] + 64 * ROUND[p.round ?? 'none'] + 256 * (p.frame ?? 0) + 2048 * Math.round((p.share ?? 1) * 7) + 16384 * (p.low ? 1 : 0)
+    this.at[k * 2] = s; this.at[k * 2 + 1] = up
+    this.cell[k * 4] = sixteen(p.pitch); this.cell[k * 4 + 1] = sixteen(p.tall); this.cell[k * 4 + 2] = sixteen(p.wide); this.cell[k * 4 + 3] = sixteen(p.high)
+    this.open[k * 4] = sixteen(p.sill); this.open[k * 4 + 1] = sixteen(p.rise ?? 0); this.open[k * 4 + 2] = seed & 1023; this.open[k * 4 + 3] = code
+    this.trim[k * 4] = eight(trim.r); this.trim[k * 4 + 1] = eight(trim.g); this.trim[k * 4 + 2] = eight(trim.b)
+  }
   /** From a to b with the outside on the right. */
   quad(a: Vec, b: Vec, z0: number, z1: number, p: Pane, tint: THREE.Color, layer: Stuff, trim: THREE.Color, seed: number) {
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1e-3 || z1 <= z0) return
-    const nx = (b[1] - a[1]) / L, ny = -(b[0] - a[0]) / L, s0 = p.from ?? 0, code = FILL[p.fill ?? 'sash'] + 8 * PANES[p.panes ?? 'one'] + 64 * ROUND[p.round ?? 'none'] + 256 * (p.frame ?? 0) + 2048 * Math.round((p.share ?? 1) * 7) + 16384 * (p.low ? 1 : 0), first = this.n
-    for (let i = 0; i < 4; i++) {
-      const q = i === 1 || i === 2 ? b : a, z = i < 2 ? z0 : z1, k = this.corner(q[0], q[1], z, nx, ny, 0, tint, layerOf(layer))
-      this.at[k * 2] = s0 + (q === b ? L : 0); this.at[k * 2 + 1] = z - p.datum
-      this.cell[k * 4] = sixteen(p.pitch); this.cell[k * 4 + 1] = sixteen(p.tall); this.cell[k * 4 + 2] = sixteen(p.wide); this.cell[k * 4 + 3] = sixteen(p.high)
-      this.open[k * 4] = sixteen(p.sill); this.open[k * 4 + 1] = sixteen(p.rise ?? 0); this.open[k * 4 + 2] = seed & 1023; this.open[k * 4 + 3] = code
-      this.trim[k * 4] = eight(trim.r); this.trim[k * 4 + 1] = eight(trim.g); this.trim[k * 4 + 2] = eight(trim.b)
-    }
+    const nx = (b[1] - a[1]) / L, ny = -(b[0] - a[0]) / L, s0 = p.from ?? 0, first = this.n
+    for (let i = 0; i < 4; i++) { const q = i === 1 || i === 2 ? b : a, z = i < 2 ? z0 : z1; this.put(this.corner(q[0], q[1], z, nx, ny, 0, tint, layerOf(layer)), s0 + (q === b ? L : 0), z - p.datum, p, trim, seed) }
     this.face(first, first + 1, first + 2); this.face(first, first + 2, first + 3)
+  }
+  /** A piece that may lean or be a triangle: anticlockwise from outside, two corners low and then two high, either pair in one place. Its openings stand in upright rows, counted from the middle of the lower edge, or of the upper where that is a point. */
+  lean(a: P3, b: P3, c: P3, d: P3, p: Pane, tint: THREE.Color, layer: Stuff, trim: THREE.Color, seed: number) {
+    const [e, f] = Math.hypot(b[0] - a[0], b[1] - a[1]) > 1e-3 ? [a, b] : [d, c], L = Math.hypot(f[0] - e[0], f[1] - e[1]); if (L < 1e-3) return
+    const ux = (f[0] - e[0]) / L, uy = (f[1] - e[1]) / L, x = (a[0] + b[0] - c[0] - d[0]) / 2, y = (a[1] + b[1] - c[1] - d[1]) / 2, z = c[2] - a[2], out = x * uy - y * ux, size = Math.hypot(out, z) || 1, up = out / size, flat = z / size, nx = uy * flat, ny = -ux * flat, first = this.n
+    // The grid starts far to the left, so that no opening has a number below nought.
+    const from = Math.ceil(400 / p.pitch) * p.pitch + (p.from ?? 0) - L / 2
+    for (const q of [a, b, c, d]) this.put(this.corner(q[0], q[1], q[2], nx, ny, up, tint, layerOf(layer)), from + (q[0] - e[0]) * ux + (q[1] - e[1]) * uy, q[2] - p.datum, p, trim, seed)
+    if (a !== b) this.face(first, first + 1, first + 2)
+    if (c !== d) this.face(first, first + 2, first + 3)
   }
   geometry() {
     const g = this.base(), n = this.n
@@ -77,7 +89,6 @@ export class Walls extends Quads {
     return g
   }
 }
-type P3 = [number, number, number]
 /** Where something stands: a place, the way along it and the way out of it, level. */
 export interface Frame { p: Vec; u: Vec; n: Vec }
 export class Solids extends Quads {

@@ -1,11 +1,12 @@
 // Makes the shapes of the city from above, away from the page: walls and roofs of every building, the ground, crowns of trees, and how high the shadow stands over every place.
 // @ts-expect-error three ships it without types
 import earcut from 'three/src/extras/lib/earcut.js'
-import { filling, FROM_FINE, FROM_TENTH, openOverview, type Box, type Overview, type OverviewData } from '../world/overview.ts'
+import type { Vec } from '../geo/coords.ts'
+import { filling, FROM_FINE, FROM_TENTH, openOverview, type Overview, type OverviewData } from '../world/overview.ts'
 
 /** Heights on a regular net. */
 export interface Net { x: number; y: number; step: number; nx: number; ny: number; z: Float32Array }
-export interface Ask { data: ArrayBuffer; near: Net; wide: Net; sun: [number, number, number]; level: number; /** Round the buildings that have a model of their own (monuments.ts): no block is drawn there. */ own: Box[] }
+export interface Ask { data: ArrayBuffer; near: Net; wide: Net; sun: [number, number, number]; level: number; /** Outlines of the buildings that have a model of their own (monuments.ts): no block is drawn there. */ own: Vec[][] }
 export interface Chunk { pos: Float32Array; paint: Uint8Array; own: Uint16Array; ids: Uint32Array; box: [number, number, number, number, number]; walls: number }
 export interface Ground { pos: Float32Array; ids: Uint32Array }
 /** `shade`: for every cell the height of the shadow over it and how high the roofs stand around it, metres over `low`, as halves. */

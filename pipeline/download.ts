@@ -14,6 +14,7 @@ import { onBridge } from './new-york.ts'
 import { FACADES } from './facts.ts'
 import { parksQuery } from './parks.ts'
 import { placesQuery } from './places.ts'
+import { BEYOND } from './sights.ts'
 
 const force = process.argv.includes('--force')
 
@@ -217,6 +218,8 @@ async function newYork(P: Area, save: Save) {
       () => shapes('buildings.geojson', '5zhs-2jue', { $select: 'bin,feature_code,last_status_type,height_roof,the_geom', $where: near }),
       // What the city says of each building and its lot. Owners and values are never asked for. The outlines above stay as they were asked for, and these are joined to them by building number.
       () => rows('footprints.json', '5zhs-2jue', { $select: 'bin,mappluto_bbl,construction_year', $where: near }),
+      // Sights beyond the riding area, which are seen from it.
+      () => rows('sights.json', '5zhs-2jue', { $select: 'bin,height_roof,the_geom', $where: BEYOND.map((s) => `intersects(the_geom,'POINT(${s.at.join(' ')})')`).join(' or ') }),
       () => rows('lots.json', '64uk-42ks', { $select: 'bbl,bldgclass,landuse,numfloors,version', $where: `latitude between ${P.south - 0.003} and ${P.north + 0.003} and longitude between ${P.west - 0.004} and ${P.east + 0.004}` }),
       () => rows('historic.json', 'gpmc-yuvp', { $select: 'bin,mat_prim', $where: near }),
       () => shapes('bikeways.geojson', 'mzxg-pwib', { $where: `status='Current' and ${near}` }),
