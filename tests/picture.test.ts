@@ -9,7 +9,7 @@ import type { Item } from '../src/render/pool.ts'
 import { muralWall } from '../src/world/fronts.ts'
 import type { Edge } from '../src/world/graph.ts'
 import { tileOf } from '../src/world/pack.ts'
-import { load, newYork, saskatoon, skip, tile } from './load.ts'
+import { load, newYork, saskatoon, skip, tile, sample } from './load.ts'
 
 const saved = (settings: object) => { const box = new Map([['bike-game', JSON.stringify({ version: 1, settings })]]); return new Store({ getItem: (k: string) => box.get(k) ?? null, setItem: (k: string, v: string) => { box.set(k, v) } } as unknown as Storage).data.settings }
 
@@ -46,11 +46,11 @@ test('no light hides the street a rider needs: things 100 m ahead keep nearly al
   for (const a of AIRS) { assert.ok(seen(SKIES[a], 100) > 0.95, a); assert.ok(seen(SKIES[a], 200) > 0.8, a); assert.ok(SKIES[a].ambient >= 1.7, a) }
 })
 for (const [name, place, least] of [['San Francisco', { load, skip, tile }, 3000], ['Saskatoon', saskatoon, 300], ['New York', newYork, 300]] as const) test(`invented street furniture stands clear of every lane, path and wall in ${name}, tile by tile`, { skip: place.skip }, async () => {
-  const { furniture } = await import('../src/render/furniture.ts'), city = place.load(), { size, have } = city.info.tiles, tiles = new Map(have.map((k) => [k, place.tile(k)])), edges = new Map<string, Edge[]>(), all: Item[] = []
+  const { furniture } = await import('../src/render/furniture.ts'), city = place.load(), { size } = city.info.tiles, part = sample(5, 1), have = city.info.tiles.have.filter((_, i) => i % part === 0), tiles = new Map(have.map((k) => [k, place.tile(k)])), edges = new Map<string, Edge[]>(), all: Item[] = []
   for (const e of city.graph.edges) { const k = tileOf(e.line.place(e.line.length / 2).p, size); edges.set(k, [...(edges.get(k) ?? []), e]) }
   let lamps = 0, poles = 0
   for (const [k, t] of tiles) { const f = furniture(city, t, edges.get(k) ?? [], () => ({ clone() { return this } }) as never); lamps += f.lamps.length; poles += f.poles.length; all.push(...f.lamps, ...f.poles, ...f.bins, ...f.hydrants) }
-  assert.ok(lamps > least && (city.settings.walkUps ? poles === 0 : poles > 200), // no wires overhead in New York
+  assert.ok(lamps > least / part / 2 && (city.settings.walkUps ? poles === 0 : poles > 200 / part / 2), // no wires overhead in New York
      `${lamps} lamps, ${poles} poles`)
   for (const i of all) for (const e of city.graph.around(i.p, 20)) if (e.src.kind !== 'freeway' || (city.ground.decks.size && !e.src.bridge)) assert.ok(e.line.nearest(i.p).d >= e.section.left, `${e.src.name} at ${i.p}`)
   // Nor inside a building. A tile knows only its own, so where a street runs on into the next one a wall there can swallow a lamp: nobody sees it.

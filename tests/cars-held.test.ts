@@ -73,7 +73,7 @@ test('the rider that rides by itself, on every fifth of those ways, is never on 
     }
     assert.ok(pilot.done, `${w.name}: got to ${pilot.s.toFixed(0)} m of ${pilot.line.length.toFixed(0)}`)
   }
-  assert.ok(crossed > 1000)
+  assert.ok(crossed > sample(300, 1000))
 })
 test('others on bikes keep to the same rule, and cars stay behind their line until the rider is off the road', { skip: baku.skip }, () => {
   const { graph: g, ground } = baku.load(), w = ways().find((x) => x.over.length === 1 && x.over[0].groups.length === 1 && x.over[0].lanes >= 3 && x.over[0].from > 6)!, m = w.over[0], t = new Traffic(g, 5, 90, 40, 0, ground), mid = w.line.place((m.from + m.to) / 2)

@@ -48,7 +48,7 @@ test('people wait for the light, drivers let them cross, and the same seed gives
         if (x) for (const v of t.vehicles) if (v.v > 2 && dist(v.p, w.p) < 8 && outOfBox(w.p, 0.1, v.p, v.heading, v.len, v.width)) fast++
       }
     }
-    assert.ok(crossed > 60, `${crossed} crossings`); assert.ok(against <= Math.max(3, onSignals * 0.08), `${against} of ${onSignals} against the light`)
+    assert.ok(crossed > sample(25, 60), `${crossed} crossings`); assert.ok(against <= Math.max(3, onSignals * 0.08), `${against} of ${onSignals} against the light`)
     assert.ok(fast < 6, `${fast} steps with a moving vehicle touching someone who was crossing`)
   }
   const run = () => { const t = new Traffic(load().graph, 5, 40, 8, 60), me = aside(VALENCIA); t.fill(me); for (let i = 0; i < 1200; i++) { if (i === 400) t.people.want = 20; if (i === 700) t.cars = 80; t.step(1 / 30, me) } return JSON.stringify([t.vehicles.map((v) => [v.id, v.p, v.v]), t.people.list.map((w) => [w.id, w.p, w.v])]) }

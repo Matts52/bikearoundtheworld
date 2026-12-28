@@ -5,7 +5,7 @@ import { Game } from '../src/app/game.ts'
 import { type Amount, Store } from '../src/app/save.ts'
 import { dist } from '../src/geo/polyline.ts'
 import { REST } from '../src/sim/bike.ts'
-import { load, skip, tile } from './load.ts'
+import { load, skip, tile, sample } from './load.ts'
 
 const box = (was: Record<string, string> = {}) => ({ getItem: (k: string) => was[k] ?? null, setItem: (k: string, v: string) => { was[k] = v } }) as unknown as Storage
 const open = (store = new Store(box()), seed = 1) => {
@@ -26,7 +26,7 @@ test('typing finds crossings in either order, places, and names with accents, an
 })
 test('a found crossing lies on both of its streets, and a clicked one gets the same name', { skip }, () => {
   const g = open(), graph = g.city.graph
-  const crossings = [...new Set(graph.edges.map((e) => e.src.name).filter(Boolean))].flatMap((n) => g.search.find(n)).filter((x) => /^Crossing/.test(x.detail)); assert.ok(crossings.length > 400)
+  const crossings = [...new Set(graph.edges.map((e) => e.src.name).filter(Boolean))].filter((_, i) => i % sample(12, 1) === 0).flatMap((n) => g.search.find(n)).filter((x) => /^Crossing/.test(x.detail)); assert.ok(crossings.length > sample(30, 400))
   for (const n of crossings) for (const street of n.name.split(' and ')) assert.ok([...graph.around(n.p, 30)].some((e) => e.src.name === street && e.line.nearest(n.p).d < 30), `${n.name} is by ${street}`)
   assert.match(g.search.label(g.search.find('haight scott')[0].p), /Haight Street|Scott Street/)
 })

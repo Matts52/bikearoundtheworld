@@ -9,7 +9,7 @@ import { dist } from '../src/geo/polyline.ts'
 import { rng } from '../src/geo/random.ts'
 import { wallKey } from '../src/world/fronts.ts'
 import { findPlaces, foundIds, type Place } from '../src/world/places.ts'
-import { load, skip, tile } from './load.ts'
+import { load, skip, tile, sample } from './load.ts'
 
 const records: PlaceRecord[] = JSON.parse(readFileSync(new URL('fixtures/places.json', import.meta.url), 'utf8')).elements
 const { toLocal } = projection({ lon: -122.433, lat: 37.769 }), pt = (c: number[]): Vec => toLocal(c[0], c[1])
@@ -50,7 +50,7 @@ test('a rider can get to places chosen by name, and away again, parks too', { sk
   assert.ok(open.length / c.streets.places.length > 0.95)
   // The finds and the edges of the map are where this went wrong before.
   const edge = open.slice().sort((a, b) => b.p[0] - a.p[0]).slice(0, 15), some = Array.from({ length: 25 }, () => open[Math.floor(chance() * open.length)])
-  for (const p of new Set([...open.filter((x) => x.find), ...edge, ...some])) { assert.ok(wayThrough(c, [from, p.door!]), `to ${p.name}`); assert.ok(wayThrough(c, [p.door!, from]), `from ${p.name}`) }
+  for (const p of new Set([...open.filter((x) => x.find), ...edge, ...some].filter((_, i) => i % sample(8, 1) === 0))) { assert.ok(wayThrough(c, [from, p.door!]), `to ${p.name}`); assert.ok(wayThrough(c, [p.door!, from]), `from ${p.name}`) }
 })
 test('shop names hang on a street wall near the shop and never cover each other', { skip }, () => {
   const c = load(), byId = new Map(c.streets.places.map((p) => [p.id, p])), tiles = c.info.tiles.have.map(tile), signs = tiles.flatMap((t) => { const own = new Set(t.buildings.flatMap((b) => b.ring.map((_, i) => wallKey(b.id, i)))); return (t.signs ?? []).map((s) => { assert.ok(own.has(s.wall), `${s.name}: its wall is in another tile`); return { ...s, place: byId.get(s.id)! } }) }), walls = new Map<string, typeof signs>()
