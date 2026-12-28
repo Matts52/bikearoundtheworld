@@ -6,7 +6,7 @@ import { angleDiff, area, dist, Grid, inside, Line, simplify } from '../src/geo/
 import { type Dir, type Edge, LaneGraph } from '../src/world/graph.ts'
 import { shoreOf } from '../src/world/ground.ts'
 import { sectionOf } from '../src/world/section.ts'
-import type { BesideRoad, HeightHow, Landmark, PackBike, PackEdge, PackTile, StreetName } from '../src/world/pack.ts'
+import type { BesideRoad, Onto, HeightHow, Landmark, PackBike, PackEdge, PackTile, StreetName } from '../src/world/pack.ts'
 import { fitGround, HEIGHTS, LOST, type Piece } from './baku-ground.ts'
 import { isOneway, mapBikeways } from './bikeways.ts'
 import { type Building, cm, count, type Frame, inTunnel, type Osm, type Records, type Report } from './frame.ts'
@@ -208,52 +208,60 @@ export function ramps(graph: LaneGraph, ground: (e: Edge, s: number) => number):
 
 /** Metres: on foot from a crossing to a bikeway, which is also how far the router looks for a place to push to; and how near a way on foot must come to a bikeway to have reached it. */
 const ONTO = 25, TOUCH = 3
-export interface Opening { /** The street's point. */ crossing: number; street: number; cycleway: number; metres: number; p: Vec }
-/** Where can one get from a street onto the bikeway beside it? Only where the map shows it: a way on foot or a driveway that leads from the street to the bikeway, with a crossing or a lowered kerb on it. Both get a point the graph can stop at; the bikeway gets a new one where the map drew none. Nothing is opened within reach of a way on that exists already. */
+export interface Opening extends Pick<Onto, 'by' | 'reaches' | 'crossing' | 'kerb'> { /** The street's point, and where it is. */ from: number; leaves: Vec; street: number; cycleway: number; metres: number; /** The place on the bikeway. */ p: Vec }
+/** Where can one get from a street onto the bikeway beside it? Only where the map shows it: a way on foot or a driveway that leads from the street to the bikeway, with a crossing or a lowered kerb on it. Both get a point the graph can stop at; the bikeway gets a new one where the map drew none. A crossing with a bikeway at each end gives two. Nothing is opened within reach of a way from that street onto that bikeway that exists already: a point they share, or one opened before. */
 export function openings(osm: Osm[], line: (g?: (LonLat | null)[]) => Vec[], here: (p: Vec) => boolean): { cuts: Set<number>; list: Opening[] } {
   const ways = osm.filter((o) => o.type === 'way' && o.tags?.highway && o.geometry && !inTunnel(o.tags) && !(Number(o.tags.layer) < 0)).sort((a, b) => a.id - b.id), flat = (o: Osm) => (o.tags!.bridge ?? 'no') === 'no'
   const feet = ways.filter((o) => ['footway', 'path', 'pedestrian', 'service'].includes(o.tags!.highway) && !['private', 'no'].includes(o.tags!.access) && o.tags!.area !== 'yes' && flat(o)), bikes = ways.filter((o) => o.tags!.highway === 'cycleway' && flat(o)), streets = ways.filter((o) => MOTOR.test(o.tags!.highway) && o.tags!.bicycle !== 'no')
-  const at = new Map<number, Vec>(), next = new Map<number, Set<number>>(), uses = new Map<number, number>(), rides = new Set<number>(), drives = new Map<number, number>()
+  const at = new Map<number, Vec>(), next = new Map<number, Map<number, boolean>>(), rides = new Set<number>(), drives = new Map<number, Osm[]>()
   for (const o of [...feet, ...bikes, ...streets]) line(o.geometry).forEach((p, i) => at.set(o.nodes![i], p))
-  for (const o of feet) o.nodes!.forEach((k, i) => { if (i) for (const [a, b] of [[k, o.nodes![i - 1]], [o.nodes![i - 1], k]]) next.set(a, (next.get(a) ?? new Set()).add(b)) })
-  for (const o of [...bikes, ...streets]) o.nodes!.forEach((k, i) => uses.set(k, (uses.get(k) ?? 0) + (i === 0 || i === o.nodes!.length - 1 ? 2 : 1)))
+  for (const o of feet) o.nodes!.forEach((k, i) => { if (i) for (const [a, b] of [[k, o.nodes![i - 1]], [o.nodes![i - 1], k]]) next.set(a, (next.get(a) ?? new Map()).set(b, o.tags!.highway === 'service')) })
   for (const o of bikes) for (const k of o.nodes!) rides.add(k)
-  for (const o of streets) for (const k of o.nodes!) drives.set(k, o.id)
-  const found: { c: number; m: { way: Osm; k: number; p: Vec } ; metres: number }[] = []
-  /** The bikeway, where it touches this place. `k` is 0 where the map has no point of it there. */
-  const touch = (p: Vec): { way: Osm; k: number; p: Vec; d: number } | null => { let best: ReturnType<typeof touch> = null; for (const way of bikes) { const pts = line(way.geometry), h = new Line(pts).nearest(p); if (h.d < (best?.d ?? TOUCH)) { const i = pts.findIndex((q) => dist(q, h.p) < 1); best = { way, k: i < 0 ? 0 : way.nodes![i], p: i < 0 ? h.p : pts[i], d: h.d } } } return best }
-  const shown = new Set(osm.filter((x) => x.type === 'node' && x.tags && (x.tags.highway === 'crossing' || ['lowered', 'flush'].includes(x.tags.kerb))).map((x) => x.id))
-  for (const start of [...drives.keys()].filter((k) => next.has(k)).sort((a, b) => a - b)) {
-    // `open`: how far on foot to each point, and whether a crossing was met by then.
-    const from = at.get(start)!, seen = new Map([[start, 0]]), open = new Map([[start, shown.has(start)]]), queue = [start]
+  for (const o of streets) for (const k of o.nodes!) drives.set(k, [...(drives.get(k) ?? []), o])
+  interface Found extends Pick<Opening, 'from' | 'metres' | 'by' | 'reaches' | 'crossing' | 'kerb'> { way: Osm; /** The bikeway's own point, or 0 where the map has none there. */ k: number; p: Vec }
+  const found: Found[] = [], own = bikes.map((way) => ({ way, pts: line(way.geometry) })), said = new Map(osm.filter((x) => x.type === 'node' && x.tags).map((x) => [x.id, x.tags!]))
+  const vertex = (way: Osm, pts: Vec[], p: Vec) => { const i = pts.findIndex((q) => dist(q, p) < 1); return { way, k: i < 0 ? 0 : way.nodes![i], p: i < 0 ? p : pts[i] } }
+  const same = (a: number, b: number) => drives.get(a)!.some((o) => drives.get(b)!.some((x) => x.id === o.id || (!!o.tags!.name && x.tags!.name === o.tags!.name)))
+  for (const start of [...drives.keys()].filter((k) => next.has(k) && !rides.has(k)).sort((a, b) => a - b)) {
+    const from = at.get(start)!, seen = new Map([[start, { d: 0, path: [start], car: true }]]), queue = [start]
     if (!here(from)) continue
-    let best: (typeof found)[number] | null = null
+    const best = new Map<number, Found>() // by bikeway
+    // What the map holds between the street and the bikeway, both ends included, and nothing that lies beyond.
+    const offer = (hit: { way: Osm; k: number; p: Vec }, metres: number, path: number[], car: boolean, reaches: boolean) => {
+      const had = best.get(hit.way.id)
+      if (metres > ONTO || dist(hit.p, from) > ONTO || (had && (had.reaches === reaches ? metres >= had.metres : had.reaches))) return
+      const points = [...new Set([...path, hit.k])], kerbs = points.map((k) => said.get(k)?.kerb), kerb = (['raised', 'lowered', 'flush'] as const).find((v) => kerbs.includes(v)), marked = points.filter((k) => said.get(k)?.highway === 'crossing'), crossing = marked.some((k) => drives.has(k)) ? 'street' as const : marked.length ? car ? 'driveway' as const : 'path' as const : undefined
+      if (crossing || kerb === 'lowered' || kerb === 'flush') best.set(hit.way.id, { from: start, metres, by: car ? 'driveway' : 'foot', reaches, ...hit, ...(crossing ? { crossing } : {}), ...(kerb ? { kerb } : {}) })
+    }
     while (queue.length) {
-      const k = queue.sort((a, b) => seen.get(a)! - seen.get(b)!).shift()!, d = seen.get(k)!
-      if (best && d >= best.metres) break
-      for (const m of next.get(k) ?? []) {
-        const a = at.get(k)!, b = at.get(m)!, L = dist(a, b)
-        for (let s = 0; s <= L; s += 0.5) { const t = d + s, met = open.get(k)! || (s === L && shown.has(m)); if (t > ONTO || (best && t >= best.metres)) break; const hit = touch([a[0] + ((b[0] - a[0]) * s) / (L || 1), a[1] + ((b[1] - a[1]) * s) / (L || 1)]); if (hit && (met || shown.has(hit.k)) && dist(hit.p, from) > TOUCH && dist(hit.p, from) <= ONTO) { best = { c: start, m: hit, metres: t }; break } }
-        if (d + L <= ONTO && d + L < (seen.get(m) ?? Infinity)) { seen.set(m, d + L); open.set(m, open.get(k)! || shown.has(m)); if (!queue.includes(m)) queue.push(m) }
+      const k = queue.sort((a, b) => seen.get(a)!.d - seen.get(b)!.d).shift()!, { d, path, car } = seen.get(k)!
+      for (const [m, drive] of next.get(k) ?? []) {
+        const a = at.get(k)!, b = at.get(m)!, L = dist(a, b), on = [...path, m], cars = car && drive
+        if (rides.has(m)) { const o = own.find(({ way }) => way.nodes!.includes(m))!; offer({ way: o.way, k: m, p: b }, d + L, on, cars, true); continue } // nobody walks on past it
+        const over = own.flatMap(({ way, pts }) => crossings([a, b], pts).map((s) => ({ way, pts, s }))).sort((x, y) => x.s - y.s)[0]
+        if (over) { offer(vertex(over.way, over.pts, [a[0] + ((b[0] - a[0]) * over.s) / L, a[1] + ((b[1] - a[1]) * over.s) / L]), d + over.s, path, cars, true); continue }
+        const near = own.map((o) => ({ ...o, h: new Line(o.pts).nearest(b) })).sort((x, y) => x.h.d - y.h.d)[0]
+        if (near && near.h.d < TOUCH) offer(vertex(near.way, near.pts, near.h.p), d + L, on, cars, false)
+        if (drives.has(m) && !same(m, start)) continue // another street: what lies beyond it is shown from there
+        if (d + L <= ONTO && d + L < (seen.get(m)?.d ?? Infinity)) { seen.set(m, { d: d + L, path: on, car: cars }); if (!queue.includes(m)) queue.push(m) }
       }
     }
-    if (best) found.push(best)
+    found.push(...best.values())
   }
-  const cuts = new Set<number>(), list: Opening[] = [], stop = (k: number) => uses.get(k)! > 1 || cuts.has(k)
+  const cuts = new Set<number>(), list: Opening[] = []
+  const shared = bikes.flatMap((o) => o.nodes!.filter((k) => drives.has(k)).map((k) => ({ from: k, cycleway: o.id, p: at.get(k)! })))
   let made = 0
-  for (const { c, m, metres } of found.sort((a, b) => a.metres - b.metres || a.c - b.c)) {
-    // A way on already: a place where the bikeway stops or meets another, with a corner of a street in reach.
-    const corners = [...drives.keys()].filter((k) => stop(k) && dist(at.get(k)!, m.p) <= ONTO)
-    if (corners.length && [...rides].some((k) => stop(k) && dist(at.get(k)!, m.p) <= ONTO && corners.some((n) => dist(at.get(n)!, at.get(k)!) <= ONTO))) continue
+  for (const { from: c, metres, way, k: point, p, ...shows } of found.sort((a, b) => a.metres - b.metres || a.from - b.from || a.way.id - b.way.id)) {
+    const m = { way, k: point, p }
+    if ([...shared, ...list.map((o) => ({ from: o.from, cycleway: o.cycleway, p: o.p }))].some((o) => o.cycleway === way.id && dist(o.p, p) <= ONTO && same(o.from, c))) continue
     let k = m.k
     if (!k) {
       const l = new Line(line(m.way.geometry)), s = l.nearest(m.p).s, i = l.at.findIndex((v) => v > s), [a, b] = [m.way.geometry![i - 1], m.way.geometry![i]], t = (s - l.at[i - 1]) / (l.at[i] - l.at[i - 1])
-      k = --made; m.way.nodes!.splice(i, 0, k); m.way.geometry!.splice(i, 0, { lat: a.lat + (b.lat - a.lat) * t, lon: a.lon + (b.lon - a.lon) * t }); at.set(k, m.p); uses.set(k, 1); rides.add(k)
+      k = --made; m.way.nodes!.splice(i, 0, k); m.way.geometry!.splice(i, 0, { lat: a.lat + (b.lat - a.lat) * t, lon: a.lon + (b.lon - a.lon) * t }); at.set(k, m.p)
     }
-    if (!stop(k)) cuts.add(k)
-    // The router pushes from a corner of a street. The crossing itself becomes one where none is near.
-    if (![...drives.keys()].some((n) => stop(n) && !rides.has(n) && dist(at.get(n)!, m.p) <= ONTO && dist(at.get(n)!, at.get(c)!) <= 20)) cuts.add(c)
-    list.push({ crossing: c, street: drives.get(c)!, cycleway: m.way.id, metres: Math.round(metres), p: m.p })
+    // Both stay points of the graph, however short the piece, so that the rider pushes where the map shows it and not from a corner nearby.
+    cuts.add(k).add(c)
+    list.push({ from: c, leaves: at.get(c)!, street: drives.get(c)![0].id, cycleway: m.way.id, metres: Math.round(metres), p: m.p, ...shows })
   }
   return { cuts, list }
 }
@@ -526,6 +534,10 @@ const all = (c: Record<string, number>) => Object.values(c).reduce((x, y) => x +
     }
     const pairs = (keys: Set<string>) => [...keys].map((k) => { const [edge, node] = k.split(':').map(Number); return { node, edge } }).sort((a, b) => a.edge - b.edge || a.node - b.node)
     data.stops = pairs(stops); data.yields = pairs(yields); data.unsure = pairs(unsure)
+    data.onto = opened.list.map(({ p, leaves, by, reaches, crossing, kerb }): Onto => {
+      const [bikeway, street] = ([[p, 'path'], [leaves, 'street']] as const).map(([at, kind]) => { const node = streets.nodes.findIndex((q, n) => dist(q, at) < 0.05 && edges.some((e) => e.kind === kind && (kind === 'street' || e.cls === 'cycleway') && (e.a === n || e.b === n))); if (node < 0) throw new Error(`the map leads from a street onto a bikeway at ${p}, and the pack has no point of the ${kind} there`); return node })
+      return { street, bikeway, by, reaches, ...(crossing ? { crossing } : {}), ...(kerb ? { kerb } : {}) }
+    }).sort((a, b) => a.bikeway - b.bikeway || a.street - b.street)
     data.crosswalks = nodes.filter((o) => o.tags!.highway === 'crossing' && (o.tags!['crossing:markings'] ? o.tags!['crossing:markings'] !== 'no' : ['marked', 'zebra', 'uncontrolled', 'traffic_signals'].includes(o.tags!.crossing))).map(at).filter((p) => inArea(p))
   }
 
@@ -590,6 +602,6 @@ const all = (c: Record<string, number>) => Object.values(c).reduce((x, y) => x +
     },
     sources,
     licence: `streets.json, city.json, ground.bin, far.bin and tiles contain information from OpenStreetMap, © OpenStreetMap contributors, and are available under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).\n\nground.bin and far.bin hold ground heights, city.json holds how sure the grades worked out from them are and how high bridges stand, the files in tiles hold how high each shop sign hangs above zero, and pack.json holds the height of the sea. The heights are estimates: we fitted them to the streets. They stay under the terms of their source (${HEIGHTS.licence}). Whoever passes any of these five on, changed or not, must keep the words below and ask the same of the next.\n${HEIGHTS.notice}\n\nMade by pipeline/build.ts in the project this pack comes with.\n`,
-    joins: () => { for (const o of opened.list) console.log('onto a bikeway', o.cycleway, 'from the point', o.crossing, 'on', ways.get(o.street)?.tags?.name ?? '', o.street, toLonLat(...o.p).map((v) => v.toFixed(5)).join(', '), o.metres, 'm'); console.log(count(list, (b) => b.how)) },
+    joins: () => { for (const o of opened.list) console.log('onto a bikeway', o.cycleway, 'from the point', o.from, 'on', ways.get(o.street)?.tags?.name ?? '', o.street, toLonLat(...o.p).map((v) => v.toFixed(5)).join(', '), o.metres, 'm', o.by, o.reaches ? 'reaches it' : 'comes near', 'crossing:', o.crossing ?? '-', 'kerb:', o.kerb ?? '-'); console.log(count(list, (b) => b.how)) },
   }
 }

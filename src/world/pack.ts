@@ -111,6 +111,10 @@ export interface PackStreets {
 export interface PackBike { type: Bikeway; parkingBarrier: boolean; barrier: string; year: number; disputed: boolean; unsaid?: true; carfree?: true; beside?: BesideRoad[]; date: string }
 /** A street along a cycleway whose kind is disputed, service ways included. `cls`: the map's highway value. `mph`: its limit on the map. `lanes`: lanes for cars one way, in the busier direction, as counted on the map. Null: the map has none, and nothing is assumed here. `along`: a one-way street whose cars run the way the points of the piece run (1) or against them (-1). Absent: both ways. */
 export interface BesideRoad { cls: string; mph: number | null; lanes: number | null; along?: 1 | -1 }
+/** A way the map shows between a street and a bikeway beside it, for one place on each. It may be gone either way, on foot: none of it says that a bike can be ridden up there. Two entries with one `street` are a crossing with a bikeway at each end.
+ * `street`, `bikeway`: the nodes where that way leaves the one and comes to the other. `by`: a driveway for cars, or a way on foot. `reaches`: that way meets the bikeway; false: it stops up to 3 m short.
+ * `crossing`: a mapped crossing on that way, over the street at `street`, or only over that driveway or path. `kerb`: what the map says of a kerb at some point of it, a raised one before the others; absent: nothing is said. */
+export interface Onto { street: number; bikeway: number; by: 'driveway' | 'foot'; reaches: boolean; crossing?: 'street' | 'driveway' | 'path'; kerb?: 'lowered' | 'flush' | 'raised' }
 /** From the city's open data and joined to streets by edge number. */
 export interface PackCity {
   bike: Record<number, { f: PackBike | null; b: PackBike | null }>
@@ -131,6 +135,8 @@ export interface PackCity {
   decks?: Record<number, number[]>
   /** Where hills are estimated: how far the true grade of a street piece may lie from the ground's, either way, as rise over run. A piece that is not listed has no grade anybody knows. Absent where the ground was surveyed. */
   grades?: Record<number, number>
+  /** Mapped ways from a street onto a bikeway beside it, where nothing that may be ridden joins the two. Absent: this city's pack does not say. */
+  onto?: Onto[]
   /** Turns that signs forbid, at some hour at least. */
   bans: { node: number; from: number; to: number; bikes: boolean }[]
   crosswalks: Vec[]

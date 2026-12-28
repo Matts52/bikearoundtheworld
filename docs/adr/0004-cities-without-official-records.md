@@ -42,6 +42,7 @@ All new fields are optional, and **the version stays 7**. A version bump would c
 | `edges[].fits` | `streets.json` | No other half of the road within our assumed widths. Where present, it is INFERRED from how far apart the map draws the two halves |
 | `edges[].bikewayOn` | `streets.json` | The map draws no bikeway of its own beside the street |
 | `underpasses` | `streets.json` | Nothing is said of tunnels that are left out |
+| `onto` | `city.json` | Nothing is said of how one gets from a street onto the bikeway beside it. Where present, each entry is a way on foot or a driveway on the map with a crossing or a lowered kerb on it. It never says that a bike can be ridden up there, and no kerb named means the map names none |
 | `edges[].shared` | `streets.json` | The map does not say that people on foot share the path |
 | `edges[].crosses` | `streets.json` | The map does not say that this piece of path crosses a road |
 | `bike[].f/b.unsaid`, `.carfree` | `city.json` | Nothing special about what parts a path from the cars |

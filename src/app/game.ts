@@ -42,15 +42,19 @@ export interface Hud {
 }
 /** Seconds a note stays alone before the next one of its kind may take its place. */
 const READ = 5
+/** The same when what comes next must be told: two of those can lie close together, and a place passed is a note lost. */
+const GLANCE = 3
 /** Metres from the start in which a rider can still be told of the street the ride starts on. */
 const SETOFF = 30
-const NO_LEVEL = { at: -1, of: '' }, levelOf = (w: Watch) => `${w.low ?? ''} ${w.level}`
+/** After this many metres on streets of another stress level, the level a rider was told of before is news again. */
+const FORGET = 100
+const NO_LEVEL = { at: -1, of: '', away: 0 }, levelOf = (w: { level?: number; low?: number }) => `${w.low ?? ''} ${w.level}`
 /** Milliseconds a note stays on screen: the longer, the longer. */
 export const upFor = (text: string) => 3200 + text.length * 55
 /** How often a ride is told in full what to do where nobody knows who must stop. After that a note says only that nobody knows. */
 const WHOLE = 2
-/** What a rider must act on comes before what is good to know: the law, crossing a road, which way to ride, where to brake. */
-const LESSER = 3, rank = (w: Watch) => (w.kind === 'law' ? 0 : w.kind === 'crossing' ? 1 : w.kind === 'stress' || w.kind === 'doors' || w.kind === 'tracks' || w.kind === 'turn' ? LESSER : 2)
+/** What a rider must act on comes before what is good to know. First the law, a steep way down and which way a bikeway runs, then crossing a road. */
+const LESSER = 3, rank = (w: Watch) => (w.kind === 'law' || w.must ? 0 : w.kind === 'crossing' ? 1 : w.kind === 'stress' || w.kind === 'doors' || w.kind === 'tracks' || w.kind === 'turn' ? LESSER : 2)
 /** The route writes its lengths in metres. For a player who reads miles they become feet. */
 export const inUnits = (text: string, units: string) => (units === 'mph' ? text.replace(/(\d+) m\b/g, (_, m: string) => `${Math.max(10, Math.round((Number(m) * 3.281) / 10) * 10)} ft`) : text)
 export interface Note { id: number; text: string; kind: 'info' | 'teach' | 'found' | 'watch' }
@@ -206,7 +210,7 @@ export class Game {
     return new Pilot(graph, route.pts, (e, p, s) => ground.level(e, p, z[Math.min(n, Math.round((s / line.length) * n))]))
   }
   follow(route: Route | null) {
-    this.crossing = this.holding = null; this.lastLevel = { ...this.lastLevel, at: -1 }; this.route = route; this.guide = route ? { line: new Line(route.pts), s: 0, lost: 0 } : null
+    this.crossing = this.holding = null; this.lastLevel = { ...this.lastLevel, away: this.route && this.guide ? this.away(this.route, this.guide.s) : this.lastLevel.away, at: -1 }; this.route = route; this.guide = route ? { line: new Line(route.pts), s: 0, lost: 0 } : null
     if (this.pilot && route) this.pilot = this.pilotFor(route)
     this.view.setRoute(this.auto ? null : route); this.marks()
   }
@@ -536,22 +540,33 @@ export class Game {
       // A ride starts a little way along its line. What is said of the street it starts on still holds for the first metres.
       if (w.at < (s < SETOFF && w.at < 5 && w.kind !== 'crossing' ? 0 : s - 1) || w.at > s + far || this.told.has(key(w)) || w.text === unsaid(this.city.graph)) continue // that one is said where it is so, at the junction
       if (w.once && this.whole >= WHOLE) continue // a small road like the last ones: the sign on screen says that nobody knows who must stop
-      if (w.kind === 'stress' && (w.at < this.lastLevel.at || levelOf(w) === this.lastLevel.of)) continue // the level is on screen all the time, so a word only when it is another one
+      if (w.kind === 'stress' && (w.at < this.lastLevel.at || (levelOf(w) === this.lastLevel.of && this.away(r, w.at) <= FORGET))) continue // the level is on screen all the time, so a word only when it is another one
       if (w.kind === 'crossing') cross ??= w
       else if ((rank(w) < LESSER || w.at < 5 || (w.at - s > v * 1.5 && w.at - s < v * 3 * READ)) && (!other || rank(w) < rank(other))) other = w // the lesser ones not when it is too late to be of use
     }
     if (this.crossing !== null) return
     // The crossing comes last, to stay: until it has to come, there is time for what else is to be known there.
     const time = cross ? (cross.at - s) / v : Infinity, next = cross && (!other || time < (rank(other) < LESSER ? READ + 2 : 2 * READ)) ? (cross.at < s + near ? cross : null) : other
-    if (!next || (now - this.lastTold < READ && !(rank(next) < this.lastRank && next.at - s < v * READ))) return
+    if (!next || (now - this.lastTold < (rank(next) ? READ : GLANCE) && !(rank(next) < this.lastRank && next.at - s < v * READ))) return
     this.lastTold = now; this.lastRank = rank(next)
     this.say(inUnits(next.at < s ? next.text : this.ahead({ ...next, text: next.short && this.whole >= WHOLE ? next.short : next.text }), this.units), 'watch', key(next), 1e6); if (next.short) this.whole++
     if (next.kind === 'crossing') { this.crossing = next.at; this.holding = this.noteId }
-    if (next.level) this.lastLevel = { at: next.at, of: levelOf(next) }
+    if (next.level) this.lastLevel = { at: next.at, of: levelOf(next), away: 0 }
+  }
+  /** Metres on streets of another stress level since the last one told, up to `s` along the route. */
+  private away(r: Route, s: number): number {
+    const g = this.city.graph; let sum = this.lastLevel.away, at = 0, end = -1
+    for (const run of r.runs) {
+      const edge = g.edges[run.edge], from = g.start(edge, run.dir), a = end < 0 || end === from ? at : at + dist(g.nodes[end], g.nodes[from]), b = a + Math.abs(run.s1 - run.s0)
+      if (a >= s) break
+      if (!edge.inner && levelOf(this.router.stressOf(edge, run.dir)) !== this.lastLevel.of) sum += Math.max(0, Math.min(b, s) - Math.max(a, this.lastLevel.at))
+      at = b; end = g.end(edge, run.dir)
+    }
+    return sum
   }
   private lastTold = -Infinity
   private lastRank = LESSER
-  /** The last stress level told in this ride, and where it starts. */
+  /** The last stress level told in this ride, where it starts, and the metres on other levels before this route began. */
   private lastLevel = NO_LEVEL
   /** Where the road is that the note on screen tells how to cross. */
   private crossing: number | null = null

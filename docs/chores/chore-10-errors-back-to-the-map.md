@@ -27,6 +27,8 @@ Nothing here is sent. In the pack: the four one-way ways carry `turned: 2019` an
 | Azneft roundabout, ways 167173312, 514757731, 514757734, 926192526, 1548441915, 1548441916 | No lane count | Counted roads of three lanes lead in and out. A drive of 2019 shows give-way marks across the lanes; how many lanes was not noted. The pack draws three, inferred and marked as not known | A photo of the ring |
 | İstiqlaliyyət Street from Niyazi to Lermontov Street, ways 150675703 and 804908894, 260 m | No lane count, class `secondary`; the next piece is `primary` with four | Nothing: no photo seen. The pack assumes one lane each way | A photo |
 | Bülbül Avenue, seven more streets and some pieces without a name, 3.2 km | A painted lane on the street, and a cycleway beside it | One bikeway each, probably; no photo shows which | A photo of each |
+| Həzi Aslanov Street, ways 25451727, 25451738, 1508795807 | One way, no lane count, no width | Nothing: no photo seen. A 28 May Street of four lanes and a Bülbül Avenue of three lead into it. The pack draws one lane, a guess | A photo that shows the lanes and the parked cars |
+| The link from İstiqlaliyyət Street to Azərbaycan Avenue, way 766787802, 13 m | One way, no name, no lane count | Nothing: no photo seen. It is the only way between a street of four lanes and one of three. The pack draws three, inferred and marked as not known | A photo of the junction |
 
 ## Done when
 
