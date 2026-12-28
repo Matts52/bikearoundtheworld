@@ -10,7 +10,7 @@ What the real street has and what the game shows. The counterpart of Quillody's 
 | Road and junction shape | Everything | OpenStreetMap | partial: centre lines real, corners approximate, widths inferred (median 1.4 m narrower than the city's kerbs; up to 7.9 m too narrow in the Sunset) |
 | Travel lanes and directions | Stress, traffic | OpenStreetMap | partial: from the map, transit lanes, turn bans and streets closed to private cars included, part-time one-ways not; sampled again on the [larger map](../critiques/cycle-2-larger-map.md) |
 | Bikeway type and barrier | Stress | DataSF | partial: city record by class and direction; how it ends at a junction is unknown; 208 of 2,590 records not joined, and 68 streets beside one are `unknown`; about 650 m downtown drawn twice; Slow Streets not shown |
-| Speed limits | Stress | DataSF | partial: used for stress, with date; not drawn as signs |
+| Speed limits | Traffic | DataSF | partial: used for the speed of cars, with date; not drawn as signs |
 | Kerbs, islands, sidewalks | Where you can ride | DataSF (2014, 2016) | partial: raised sidewalks with kerbs, rounded corners and ramps, all drawn by rule; no islands or real kerb lines |
 | Traffic signals | Right of way | DataSF; timings assumed | partial: places recorded, timings assumed |
 | Stop signs | Right of way | DataSF | partial: placed per approach from the city list; 134 of 4,025 records not placed; corners near one downtown are "not known". Rules for divided streets were audited, the last fix was not |
@@ -18,19 +18,19 @@ What the real street has and what the game shows. The counterpart of Quillody's 
 | Streetcar tracks | Wheel hazard | OpenStreetMap | partial: drawn, warned about; no wheel hazard in play |
 | Parked cars | Doors, sight lines | To be found | partial: where parking is mapped or assumed; cars invented |
 | Buildings | Finding your way | Downtown: OpenStreetMap, heights from the USGS laser survey of 2023. Elsewhere: DataSF (2010) | partial: downtown in several heights, the ten tallest checked by test, 13 thin parts taken for cranes or poles and left out; elsewhere outlines and one height of 2010 |
-| Roof shapes, facades | Recognition | Inferred | partial: invented. The mural on Duboce is on record; its wall is inferred and its picture is our own |
-| Lamp posts, poles, wires, bins, hydrants on streets | Look | None used | invented: placed by rule, clear of lanes and paths |
+| Roof shapes, facades | Recognition | Inferred | partial: since [cycle 9](../cycles/cycle-9-photoreal.md) drawn to suit the record's year, use, floors and walls where a city has them, by kinds of building for each city; still invented, not copies. The mural on Duboce is on record; its picture is our own |
+| Lamp posts, poles, wires, bins, hydrants on streets | Look | None used | invented: placed by rule, clear of lanes and paths, in each city's own shapes since [cycle 9](../cycles/cycle-9-photoreal.md); some assumed (Saskatoon's hydrant and signal colours) |
 | Street trees | Look, shade, finding your way | DataSF | partial: place, species and trunk from the city list, drawn as 18 kinds; height and width estimated, crowns pruned by us; moved off the road where our street is too wide, and 276 records left out, many on medians we do not draw ([record](../cycles/cycle-3-trees.md)) |
 | Park trees | Look, finding your way | USGS laser survey of 2023; kinds assumed | partial: place, height and width measured, some trunks moved off paths. 76% and 90% of the trees mapped one by one in Alamo Square and Duboce Park have their own within 5 m; 34% and 24% by chance ([record](../cycles/cycle-2-parks.md)) |
 | Park ground, courts, fences, furniture | Look, finding your way | OpenStreetMap | partial: what the map has; heights assumed; colours by eye |
 | Shops and landmarks | Finding your way | OpenStreetMap | partial: searchable, with date; names on shop fronts, on a wall chosen by us; four landmarks modelled by eye. 2 of 20 sampled places wrong, 3 unsettled ([record](../cycles/cycle-2-places.md)) |
-| Cars | Stress | Volumes assumed | partial: volumes assumed; five made-up body types, no real makes |
+| Cars | Stress | Volumes assumed | partial: volumes assumed; twelve bodies from real models, without makes; the mix by city is assumed |
 | Buses and streetcars | Stress, hazards | To be found (Muni schedules) | partial: buses have their own shape but behave as large cars, no routes or stops; no streetcars |
-| Cyclists and people | Life, hazards | Volumes assumed | partial: cyclists pedal, steer and put a foot down, clothes and bikes made up; people on sidewalks and crosswalks. How many is assumed; sidewalks are where the street data says or assumes them |
-| Road surface | Comfort, tracks | OpenStreetMap | partial: unpaved paths warned about; streets not |
+| Cyclists and people | Life, hazards | Volumes assumed | partial: people from scanned models since [cycle 9](../cycles/cycle-9-photoreal.md); how many, and what they do, is assumed; bikes made up |
+| Road surface | Comfort, tracks | OpenStreetMap | partial: photographed surfaces; which street has which, and every crack, patch and manhole, is invented |
 | The bay, piers, bridges and freeways | Finding your way, slopes | OpenStreetMap; USGS laser survey of 2023 | partial: level bay, decks at their surveyed height, the Bay Bridge modelled by eye; tunnels left out and named ([critique](../critiques/cycle-3-downtown.md)) |
-| Lakes, sea and beach | Finding your way | OpenStreetMap; the sea from ground height | partial: drawn flat, no waves or tide |
-| Wind, fog, dusk | Feel, visibility | None used | partial: fog, late afternoon and dusk as a choice, not from weather or clock; no wind in the riding |
+| Lakes, sea and beach | Finding your way | OpenStreetMap; the sea from ground height | partial: small waves, no tide |
+| Wind, fog, dusk | Feel, visibility | None used | partial: any hour of the day with the sun in its true place for the season; no weather, no wind in the riding |
 
 ## Saskatoon
 
@@ -56,13 +56,13 @@ Checked by independent critics against a second record, not against photos: [cri
 | Feature | Source | Status |
 |---|---|---|
 | Ground and grade | USGS 1 m | partial: a few streets far too steep, up to 21%, where the survey misreads them |
-| Bridges | USGS laser survey, 2014 | partial: decks at their surveyed height; no towers or cables |
+| Bridges | USGS laser survey, 2014; towers and cables by eye | partial: decks at their surveyed height; towers, cables and trusses modelled by eye, Williamsburg's not looked at |
 | Travel lanes and directions | OpenStreetMap | partial: 74% of ways have a lane count; not checked |
 | Bikeways | City; side from OpenStreetMap | partial: side assumed on 2.4 km, and said to be; lanes against the cars missing on a few streets |
 | Speed limits | City | partial: 1% differ from the map |
 | Traffic signals | OpenStreetMap; timings assumed | partial: the city publishes no list |
 | Stop signs | City | partial: 255 street ends unknown; 21 signs known to be missing |
-| Buildings | City | partial: one outline and one height each |
+| Buildings | City; year, floors and use from city records (16,683 buildings, a year for 16,397) | partial: one outline and one height each |
 | Trees | City, with species and trunk | partial: height inferred |
 | Parked cars | Nearly all assumed | partial: mapped on 20 of 279 km |
 
