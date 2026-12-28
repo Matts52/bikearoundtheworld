@@ -155,7 +155,7 @@ function faceOf(o: Outfit, n: number) { let f = faces.get(o); if (!f) { let h = 
 let shapes: Map<string, THREE.BufferGeometry> | null = null
 const parts = () => (shapes ??= new Map(Object.entries(PARTS).map(([n, p]) => [n, p.make()])))
 /** From the plain head, for which the helmet was made, to a real one. */
-const FIT = new THREE.Matrix4().makeScale(1.12, 1.1, 1.12).setPosition(0.012, -0.075, 0)
+const FIT = new THREE.Matrix4().makeRotationZ(-0.16).scale(new THREE.Vector3(1.14, 1.12, 1.14)).setPosition(-0.012, -0.098, 0)
 const X4 = new THREE.Matrix4(), AT = new THREE.Vector3(), TURN = new THREE.Quaternion(), SIZE = new THREE.Vector3()
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0), W = new THREE.Matrix4(), C = new THREE.Color()
 const known = new Map<string, THREE.Color>(), colourOf = (c: string) => { let k = known.get(c); if (!k) known.set(c, (k = new THREE.Color(c))); return k }
