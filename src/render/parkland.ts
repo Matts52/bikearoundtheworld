@@ -7,6 +7,7 @@ import type { City } from '../world/city.ts'
 import type { Area, AreaKind, PackStreets, ParkTree } from '../world/pack.ts'
 import { courtOf, paintCourt } from './courts.ts'
 import { pavingOf } from './quay.ts'
+import { SURFACES } from './pen.ts'
 import { blocks } from './stones.ts'
 
 type Ctx = CanvasRenderingContext2D
@@ -59,7 +60,9 @@ export class Parkland {
   private quays: { ring: Vec[]; rough: boolean; box: Box }[]
   private trees = new Map<string, Grid<ParkTree>>()
   private grains = new Map<string, CanvasPattern | null>()
+  private bare: boolean
   constructor(city: City) {
+    this.bare = city.settings.bare === true
     this.areas = city.streets.areas.map((a) => ({ a, look: lookOf(a), box: boxOf(a.ring) }))
     // A walk along a bridge is on its deck, not on the ground below.
     const { decks } = city.ground, high = (a: Vec, b: Vec) => { const m: Vec = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; return [...city.graph.around(m, 6)].some((e) => { const d = decks.get(e.id), h = d && d.line.nearest(m); return !!h && h.d < Math.max(d.left, d.right) + 3 && Math.abs(Math.cos(h.heading - Math.atan2(b[1] - a[1], b[0] - a[0]))) > 0.9 && city.ground.on(e.id, m) - city.ground.height(...m) > 2 }) }
@@ -71,7 +74,7 @@ export class Parkland {
   /** Takes note of the trees of a tile. Returns corners of the ground they darken. */
   put(key: string, trees: ParkTree[]): Vec[] {
     const grid = new Grid<ParkTree>(16), corners: Vec[] = []
-    for (const t of trees) if (t[2] > 5 || t[4] === 'boulder') { const r = 2.2 * t[3]; grid.add(t, t[0] - r, t[1] - r, t[0] + r, t[1] + r); corners.push([t[0] - r, t[1] - r], [t[0] + r, t[1] + r]) }
+    for (const t of trees) if (this.bare || t[2] > 5 || t[4] === 'boulder') { const r = 2.2 * t[3]; grid.add(t, t[0] - r, t[1] - r, t[0] + r, t[1] + r); corners.push([t[0] - r, t[1] - r], [t[0] + r, t[1] + r]) }
     if (corners.length) this.trees.set(key, grid); else this.trees.delete(key)
     return corners
   }
@@ -93,6 +96,8 @@ export class Parkland {
       const court = courtOf(a); if (court && k > 1.5) paintCourt(ctx, court, k)
     }
     for (const { ring, rough, box } of this.quays) if (hits(box)) for (const ink of [rough ? '#a59d8d' : '#b9b1a1', ...(k > 6 ? [blocks(ctx, rough ? 'setts' : 'slabs')] : [])]) { ctx.fillStyle = ink; ctx.beginPath(); for (const p of ring) ctx.lineTo(p[0], p[1]); ctx.fill() }
+    // Where a city's bare ground is paving, what grows stands in green: a tree that nobody mapped a lawn for brings its own. ASSUMED.
+    if (this.bare && size <= 256) { ctx.fillStyle = SURFACES.grass.ink; for (const grid of this.trees.values()) for (const [x, y, , r, kind] of grid.near(x0, y0, x1, y1)) if (kind !== 'palm') { ctx.beginPath(); ctx.ellipse(x, y, r + 3.6, r + 2.6, x + y, 0, Math.PI * 2); ctx.fill() } }
     // Leaves and bark on the ground under each tree, thickest at the trunk.
     if (size <= 256) for (const grid of this.trees.values()) for (const [x, y, h, r, kind] of grid.near(x0, y0, x1, y1)) if (kind !== 'palm') spot(ctx, x, y, r * (kind === 'boulder' ? 2.2 : 1.15), kind === 'boulder' ? '150,88,58' : h > 18 ? '104,82,52' : '74,72,42', 0.5)
     ctx.lineCap = 'round'

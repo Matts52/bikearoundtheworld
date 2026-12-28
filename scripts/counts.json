@@ -38,5 +38,25 @@
   "shapes held": 610,
   "pictures held": 269,
   "graphics MB": 1145
+ },
+ "baku old-city": {
+  "MB before the first pedal": 26.4,
+  "files before the first pedal": 78,
+  "draw calls": 389,
+  "triangles": 1323049,
+  "objects": 887,
+  "shapes held": 343,
+  "pictures held": 182,
+  "graphics MB": 870
+ },
+ "baku nizami": {
+  "MB before the first pedal": 20.8,
+  "files before the first pedal": 61,
+  "draw calls": 588,
+  "triangles": 3077477,
+  "objects": 975,
+  "shapes held": 408,
+  "pictures held": 169,
+  "graphics MB": 885
  }
 }

@@ -70,6 +70,8 @@ export interface Records {
   searched?: string[]
   /** Assumed parking stays on the street where a bike path runs, in the drawing only: no car is ever put on the path. Without it the street is narrower and its lanes move, in Baku by a metre, on to 780 m of cycleway. */
   parkBeside?: true
+  /** Shops look onto streets and squares for walking too. */
+  strolls?: true
   /** Quarters and squares are places to ride to here. */
   quarters?: true
   /** What a building the map tags as a town hall is called here. Left out: a town hall. */
@@ -92,7 +94,7 @@ export interface Records {
   /** Where the records or the survey put them: the build moves them off the road. */
   trees: (graph: LaneGraph, kept: Omit<PackTile['buildings'][number], 'id'>[]) => Pick<PackCity, 'species' | 'treeHeights'> & Pick<PackTile, 'trees'>
   /** Trees in parks from a survey of their own. Left out where `trees` holds them already. */
-  parkTrees?: (areas: Area[], standing: { trees: PackTile['trees']; buildings: { ring: Vec[] }[] }, stand: Standing, mapped: ParkRecord[], ground: Ground) => { trees: ParkTree[]; observed: string; left: Record<string, number>; /** How many stand in parks we have read nothing about. */ unread: number }
+  parkTrees?: (areas: Area[], standing: { trees: PackTile['trees']; buildings: { ring: Vec[] }[] }, stand: Standing, mapped: ParkRecord[], ground: Ground) => { trees: ParkTree[]; observed: string; left: Record<string, number>; /** How many stand in parks we have read nothing about. */ unread: number; /** How their kinds were chosen, where not by park. */ kinds?: string }
   /** For the report: about the bikeways, about their joins, about the trees. */
   tally: { bikeways: Report; joins: Report; trees: Report; more?: Report }
   sources: PackInfo['sources']; licence: string

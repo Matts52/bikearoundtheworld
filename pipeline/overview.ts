@@ -13,14 +13,15 @@ import { type Box, type Overview, packOverview, type Tower, WALLS } from '../src
 import { openCity } from '../src/world/city.ts'
 import { roofOf } from '../src/world/fronts.ts'
 import { gunzipSync } from 'node:zlib'
+import { BAKU_FROM_ORBIT, dayOf } from './green.ts'
 import { AREAS, chosen } from './pilot-area.ts'
 
 type Source = Overview['sources'][string]
 /** Pictures by city. United States: aerial photographs of the farm service, public domain. Elsewhere: the Sentinel-2 satellites, ten metres to a dot. */
 const NAIP: Source = { name: 'USDA National Agriculture Imagery Program, from the USGS National Map', licence: 'Public domain', taken: '', url: 'https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer' }
-const SENTINEL = (item: string): Source => ({ name: `Copernicus Sentinel-2, picture of ${item.slice(11, 15)}-${item.slice(15, 17)}-${item.slice(17, 19)}`, licence: 'Copernicus Sentinel data, free, full and open', taken: '', url: `https://planetarycomputer.microsoft.com/api/stac/v1/collections/sentinel-2-l2a/items/${item}`, notice: 'Contains modified Copernicus Sentinel data' })
+const SENTINEL = (item: string): Source => ({ name: `Copernicus Sentinel-2, picture of ${dayOf(item)}`, licence: 'Copernicus Sentinel data, free, full and open', taken: '', url: `https://planetarycomputer.microsoft.com/api/stac/v1/collections/sentinel-2-l2a/items/${item}`, notice: 'Contains modified Copernicus Sentinel data' })
 const SKY: Record<string, { item?: string; /** Beyond the riding area, from the city's own list. */ around?: 'new-york' }> = {
-  'new-york': { around: 'new-york' }, 'sf-wiggle': {}, saskatoon: { item: 'S2C_MSIL2A_20260730T180921_R084_T13UCT_20260730T231210' }, baku: { item: 'S2B_MSIL2A_20260723T072619_R049_T39TUE_20260723T094118' },
+  'new-york': { around: 'new-york' }, 'sf-wiggle': {}, saskatoon: { item: 'S2C_MSIL2A_20260730T180921_R084_T13UCT_20260730T231210' }, baku: { item: BAKU_FROM_ORBIT },
 }
 const RAW = new URL('../data/raw/overview/', import.meta.url)
 const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex')
