@@ -13,10 +13,12 @@ Run `npm run build` first. All three commands take `--city new-york`; compare a 
 |---|---|---|
 | Is riding smooth? | `npm run perf` | `median`, then `p99` and `worst` for stutter; `script` is our own share |
 | Is starting quick? | `npm run perf:load` | First pedal, the slowest step, the longest block, MB by file |
-| What does the simulation cost? | A profile of the ride, or a timed `step` in a throwaway script | Milliseconds a step at normal and heavy traffic |
-| Does memory grow? | Nothing automatic yet. Ride for 30 minutes, reading script memory and `game.view.renderer.info.memory` every few minutes, after a forced collection | The trend, not one number |
+| What does the simulation cost? | `npm run perf:sim` | Worst step against 4 ms, `garbage KB a step`; the same `print` means everybody moved the same way |
+| Does memory grow? | `npm run perf:memory` | MB for each km; `--minutes 30` for the budget |
+| Is the picture heavier? | `npm run perf:counts` | Rows marked MORE. Counts hold on a busy machine |
+| Do tiles come in time? | `npm run perf:tiles` | `held`, which must be 0 |
 
-`npm run perf` rides eight fixed scenes, four of them downtown (`--only valencia,market` for some of them), with the 60 Hz limit off, so it shows the time left over. `npm run perf:load` starts the game three times with an empty cache on a 50 Mbit/s line, straight into a ride, without the title screen. Its script memory is one reading just after loading. In both, `--webgl`, `--quality low` and `--window` change one thing, and `--url` measures another build, for old against new in turns. `npm run perf` also takes `--light dusk`. Neither covers the camera sweep, graphics memory or the delay from key to screen.
+`npm run perf` visits three fixed places and one ride (`--all` for all of them, `--only valencia,market` for some), with the 60 Hz limit off, so it shows the time left over. `npm run perf:load` starts the game twice with an empty cache on a 50 Mbit/s line, straight into a ride, without the title screen. Its script memory is one reading just after loading. In both, `--webgl`, `--quality low` and `--window` change one thing, and `--url` measures another build, for old against new in turns. `npm run perf` also takes `--light dusk`. Neither covers the camera sweep, graphics memory or the delay from key to screen.
 
 Both take `--city`, and `--dist <folder>` measures another build in the same session. Scenes are in `scripts/scenes.ts`. `perf:tiles` and `check:places` cover San Francisco only: for another city they say so and exit 2.
 
