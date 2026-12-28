@@ -9,7 +9,7 @@ import type { Onto } from '../world/pack.ts'
 import { type Dir, type Edge, type LaneGraph, ownBikeway } from '../world/graph.ts'
 import { mouthsOn, noLight } from '../world/mouths.ts'
 import { besideBikeway, bikewayAt, busLaneInTheWay, CAP, farSide, type Join, joins, PUSH, PUSH_METRES, pushLeft, right, SHORT, TURN, WALK } from './law.ts'
-import { follow } from './match.ts'
+import { settled, follow } from './match.ts'
 import { type Round, roundCorners } from './corners.ts'
 import { byWater, pathWords, type Ridden } from './paths.ts'
 import { chances, crossingStress, gaps, hasLimit, isMain, isOpen, isStone, type Level, nobodyKnows, notSettled, parkingBeside, type Stress, streetStress, stressName, whoFirst, unsaid, unstated } from './stress.ts'
@@ -259,6 +259,7 @@ export class Router {
   }
   /** The same for a whole way: `chain` is that last street and the pieces inside the junction after it, `onto` the piece they lead to. A turn is pushed over once. */
   private footOf(chain: number[], onto: number): Foot | 'keep' | null {
+    if (!this.city.graph.rules.law) return null
     const g = this.city.graph, off = chain[0], last = chain[chain.length - 1], e = g.edges[onto >> 1], from = g.edges[off >> 1]
     for (let i = 1; i < chain.length; i++) { const f = this.fork(off, chain[i - 1], chain[i]); if (f && f !== 'keep') return null }
     const f = this.fork(off, last, onto)
@@ -266,6 +267,7 @@ export class Router {
   }
   /** The way on foot round a junction, corner to corner, where from this bikeway one would cross the cars of two phases in one go. `none`: there is no such way, so it is not to be taken. Null where none is needed. */
   private stroll(chain: number[], onto: number): Round | 'none' | null {
+    if (!this.city.graph.rules.crossHeld) return null
     const g = this.city.graph, runOf = (k: number, most = Infinity, last = false): Run => { const L = g.edges[k >> 1].line.length, dir: Dir = k & 1 ? -1 : 1, m = Math.min(most, L), [s0, s1] = last ? [L - m, L] : [0, m]; return dir === 1 ? { edge: k >> 1, dir, s0, s1 } : { edge: k >> 1, dir, s0: L - s0, s1: L - s1 } }
     const ap = g.approachOf(chain[0] >> 1, chain[0] & 1 ? -1 : 1)
     if (!ap || !noLight(g, ap)) return null
@@ -344,7 +346,7 @@ export class Router {
   }
   /** The rideable line closest to a recorded track, or null where there is none. */
   match(track: Vec[]): Match | null {
-    const g = this.city.graph, line = new Line(track), L = line.length
+    const g = this.city.graph, line = new Line(settled(track)), L = line.length
     // Some parts cannot be followed: a field, a street that is not on the map, a gap in the file. The parts between them are joined by the way that is about as long as the gap.
     // One of them can lie on the wrong line, with no way on from it. So of all chains of parts, the one that follows most metres of the ride is kept.
     const chain = follow(g, line, keyOf, (k) => this.linksOf(k)).map((v) => ({ v, score: v.to - v.from, from: -1, leg: null as Run[] | null, lost: 0 }))
@@ -705,13 +707,15 @@ export class Router {
     }
     hits.sort((a, b) => a.at - b.at)
     for (let i = 0; i < hits.length;) {
-      let j = i, sharp = 1
+      let j = i + 1, sharp = Math.min(1, hits[i].sharp) // always past this one, whatever the numbers are
       while (j < hits.length && hits[j].at - hits[i].at < 40) sharp = Math.min(sharp, hits[j++].sharp)
       const on = [...this.city.graph.around(hits[i].p, 8)].find((e) => this.tracked.has(e.id) && e.src.name)
       tell(hits[i].at, sharp > 0.85, on ? ` on ${on.src.name}` : ''); i = j
     }
   }
 }
+/** Metres within which two points are one. */
+const SAME = 1e-9
 /** The line a rider follows, drawn piece by piece. */
 class Drawing {
   readonly pts: Vec[] = []
@@ -724,6 +728,8 @@ class Drawing {
   add(more: Vec[]) {
     const { pts } = this
     for (const p of more) {
+      // Two equal points give a piece without a direction, and whoever asks for one divides by zero: a stop, or a place where a recorded ride turned round, can be both the end of one piece and the start of the next.
+      if (pts.length && dist(pts[pts.length - 1], p) < SAME) continue
       // Pieces of street that overlap inside a junction would make the line double back on itself.
       while (pts.length - 1 > this.fixed && pts.length > 1 && doublesBack(pts[pts.length - 2], pts[pts.length - 1], p)) { const q = pts.pop()!, o = pts[pts.length - 1]; this.length -= Math.hypot(q[0] - o[0], q[1] - o[1]) }
       const q = pts[pts.length - 1]
@@ -822,7 +828,7 @@ function headingAt(e: Edge, dir: Dir, a: number, b: number, end: boolean): numbe
 function bend(from: Vec[], to: Vec[]): Vec[] {
   if (from.length < 2 || to.length < 2) return []
   const p = from[from.length - 1], o = from[from.length - 2], q = to[0], n = to[1], ax = p[0] - o[0], ay = p[1] - o[1], bx = n[0] - q[0], by = n[1] - q[1], cross = ax * by - ay * bx, A = Math.hypot(ax, ay), B = Math.hypot(bx, by)
-  if (Math.abs(cross) < 0.35 * A * B) return []
+  if (A < 1e-6 || B < 1e-6 || !(Math.abs(cross) >= 0.35 * A * B)) return [] // a line of no length has no direction to bend from
   const dx = q[0] - p[0], dy = q[1] - p[1], t = (dx * by - dy * bx) / cross, u = (dx * ay - dy * ax) / cross // where the two lines meet
   if (t * A < 0.5 || t * A > 40 || -u * B < 0.5 || -u * B > 40) return []
   const c: Vec = [p[0] + ax * t, p[1] + ay * t]

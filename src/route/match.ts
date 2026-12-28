@@ -1,7 +1,7 @@
 // Follows a recorded track over the streets, point by point: which street the rider was on, which way they went, and where they turned round.
 // Each point can lie on several lines. Of all ways through them, the one is kept that lies closest and is as long as the track between two points.
 import type { Vec } from '../geo/coords.ts'
-import { angleDiff, type Line } from '../geo/polyline.ts'
+import { angleDiff, dist, type Line } from '../geo/polyline.ts'
 import type { Dir, Edge, LaneGraph } from '../world/graph.ts'
 
 export interface Stretch { edge: number; dir: Dir; s0: number; s1: number }
@@ -16,11 +16,29 @@ const FAR = 14, COMMON = 5
 /** Points one may leave out in one go, such as those in a corner, and the metres of short streets that may lie between two points. */
 const SKIP = 6, BETWEEN = 80
 /** What a point on the way is worth, what a gap costs, how many metres too long or too short cost one, how many are too many, and the cosine of a sharp turn. All ASSUMED, and tested with rides sent out and in again. */
-const WORTH = 4.5, GAP = 20, SLACK = 4, MOST = 60, SHARP = -0.5
+const WORTH = 4.5, GAP = 35, SLACK = 4, MOST = 60, SHARP = -0.5
 /** What a point left out before the first or after the last one costs. ASSUMED. */
 const LEFT = 6
 /** Metres between two stops: a saved ride is planned again through them. */
 const APART = 200
+
+/** A rider who waits is still recorded, and the points wander: metres they stay within, metres they wander at least, and the most from one to the next, on average, before it is a wait and not somebody who turns round there. ASSUMED. */
+const STAY = 10, WANDER = 40, CLOSE = 2.5
+/** A track with every wait made one point, in the middle of where its points lie. Riding on through the same place, or turning round in it, is no wait. */
+export function settled(track: Vec[]): Vec[] {
+  const out: Vec[] = [], n = track.length
+  for (let i = 0; i < n;) {
+    let j = i, metres = 0
+    while (j + 1 < n && dist(track[i], track[j + 1]) <= STAY) metres += dist(track[j], track[++j])
+    if (metres < WANDER || metres > CLOSE * (j - i)) { out.push(track[i++]); continue }
+    // The first point found lies at the edge. From the middle, the rest of the wait is within reach.
+    let x = 0, y = 0, k = i
+    for (; k <= j; k++) { x += track[k][0]; y += track[k][1] }
+    for (; k < n && dist([x / (k - i), y / (k - i)], track[k]) <= STAY; k++) { x += track[k][0]; y += track[k][1] }
+    out.push([x / (k - i), y / (k - i)]); i = k
+  }
+  return out
+}
 
 /** `links`: where one may go from the end of a street, by street and direction as `key` numbers them. */
 export function follow(g: LaneGraph, track: Line, key: (edge: number, dir: Dir) => number, links: (k: number) => { key: number; hop?: number }[]): Piece[] {

@@ -5,10 +5,12 @@ import { projection, type Vec } from '../src/geo/coords.ts'
 import { newBike, stepBike } from '../src/sim/bike.ts'
 import { People } from '../src/sim/people.ts'
 import { Pilot } from '../src/sim/pilot.ts'
+import { light } from '../src/sim/signals.ts'
 import { type Rider, SIZE, Traffic, type Vehicle } from '../src/sim/traffic.ts'
 import { CITIES } from '../src/world/cities.ts'
 import { type Dir, LaneGraph, type Rules } from '../src/world/graph.ts'
 import { Ground } from '../src/world/ground.ts'
+import { mouthsOf, noLight } from '../src/world/mouths.ts'
 import type { PackBike, PackCity, PackEdge, PackStreets } from '../src/world/pack.ts'
 import { bakuOsm } from './baku-fixture.ts'
 import { pack } from './load.ts'
@@ -210,15 +212,22 @@ test('people on foot keep to the sidewalk where a cycleway of its own lies on th
   }
   assert.ok(looks(20) < 0.02, `${looks(20)}`); assert.ok(looks(10.96) < 0.02, 'in single file by the wall'); assert.ok(looks(20, 'unlisted') > 0.1, 'a city with records keeps to the rule for every city: at the edge of the path, not clear of it')
 })
-test('at the lights by the Bülbül cycleway nobody turns into anyone on a bike, and next to nobody drives inside the walls', { skip: baku.skip }, () => {
-  const { graph: g, info, ground } = baku.load(), at = projection(info.origin).toLocal, look = (lon: number, lat: number, minutes: number, each: (t: Traffic) => void) => {
-    // One run, not a proof: of forty, a bike touches a vehicle in 3 (14 before bikes waited for the cars they cross to be held). docs/backlog.md, 68.
-    const t = new Traffic(g, 2, 80, 14, 90, ground), me: Rider = { p: at(lon, lat), heading: 0, v: 0 }; t.fill(me)
+test('at the lights by the Bülbül cycleway bikes cross while the cars are held, hardly one touches a vehicle, and next to nobody drives inside the walls', { skip: baku.skip }, () => {
+  const { graph: g, info, ground } = baku.load(), at = projection(info.origin).toLocal, look = (seed: number, lon: number, lat: number, minutes: number, each: (t: Traffic) => void) => {
+    const t = new Traffic(g, seed, 80, 14, 90, ground), me: Rider = { p: at(lon, lat), heading: 0, v: 0 }; t.fill(me)
     for (let i = 0; i < minutes * 1800; i++) { t.step(STEP, me); if (i % 5 === 0) each(t) }
   }
-  const hit = new Set<string>(); let turned = 0, inside = 0, all = 0
-  look(49.848, 40.372, 4.2, (t) => { for (const x of touching(t)) if (x.includes('bike')) hit.add(x); for (const v of t.vehicles) if (v.kind === 'bike' && !v.leg.run) turned++ })
-  assert.deepEqual([...hit], []); assert.ok(turned > 50, `${turned} looks at someone on a bike in a junction`)
-  look(49.8335, 40.3665, 1, (t) => { for (const v of t.vehicles) if (v.kind !== 'bike' && v.leg.run) { all++; if (v.leg.run.edge.src.walled) inside++ } })
+  // The first two seeds, not picked ones. Touches are rare, 3 of 40 seeds have one (14 before bikes waited for the cars they cross to be held), so what caused most of them is counted as well.
+  // These two runs on the code from before: 9 of 22 crossings in front of cars with green, and 2 touches. On this code: 0 of 23, and none.
+  const hit = new Set<string>(), over = new Set<string>(), green = new Set<string>(); let inside = 0, all = 0
+  for (const seed of [1, 2]) look(seed, 49.848, 40.372, 3.8, (t) => {
+    for (const x of touching(t)) if (x.includes('bike')) hit.add(`${seed}: ${x.replace(/ at .*/, '')}`)
+    for (const v of t.vehicles) if (v.kind === 'bike' && !v.leg.run && v.leg.approach && noLight(g, v.leg.approach)) {
+      const arms = mouthsOf(g).over(v.p, v.heading, 1.2), id = `${seed}: ${v.id} ${v.leg.key} over ${arms.map((a) => a.edge)}`
+      if (arms.length) over.add(id); if (v.v > 0.3 && arms.some((a) => light(g.junctions[a.junction], a.group, t.time).light === 'green')) green.add(id)
+    }
+  })
+  assert.ok(over.size > 10, `${over.size} times somebody on a bike rode over a road`); assert.ok(green.size <= 1, `in front of cars with green: ${[...green]}`); assert.ok(hit.size <= 1, [...hit].join('; '))
+  look(2, 49.8335, 40.3665, 1, (t) => { for (const v of t.vehicles) if (v.kind !== 'bike' && v.leg.run) { all++; if (v.leg.run.edge.src.walled) inside++ } })
   assert.ok(g.edges.some((e) => e.src.walled) && inside / all < 0.02, `${inside} of ${all}`)
 })

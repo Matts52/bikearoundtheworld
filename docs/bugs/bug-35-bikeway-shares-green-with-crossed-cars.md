@@ -1,6 +1,6 @@
 # BUG-35: A bikeway's green light is also the green of the cars it crosses
 
-Status: open in San Francisco, Saskatoon and New York. In Baku it is being fixed by [the Baku lifecycle](../cycles/baku-lifecycle.md). Found 2026-12-27 in [Baku's first playtest](../critiques/baku-round-1.md), where a car hit a rider on green; the cause was found by the `traffic-engineer` agent in a replay and in the code. Severity: the `cycling-safety-expert` agent called it a blocker in Baku. Nobody has judged the places in the other cities. Owner: the `traffic-engineer` agent.
+Status: open in San Francisco, Saskatoon and New York. Fixed in Baku by [the Baku lifecycle](../cycles/baku-lifecycle.md), on 2026-12-27, for the critics to confirm. Found 2026-12-27 in [Baku's first playtest](../critiques/baku-round-1.md), where a car hit a rider on green; the cause was found by the `traffic-engineer` agent in a replay and in the code. Severity: the `cycling-safety-expert` agent called it a blocker in Baku. Nobody has judged the places in the other cities. Owner: the `traffic-engineer` agent.
 
 ## What happens
 
@@ -13,9 +13,11 @@ Counted by a program, as ways through a junction from a bikeway of its own over 
 | San Francisco, before downtown was added | 59 | 18 | 30 |
 | Saskatoon | 38 | 8 | 25 |
 | New York | 88 of 274 | 33 | 66 |
-| Baku | 30 | 9 | 21 |
+| Baku, before the fix | 30 | 9 | 21 |
 
 Two places in San Francisco: Fell Street at -122.45081, 37.77238, and the Great Highway at -122.51031, 37.76407. New York was counted by another agent with the same method. No real junction was looked at: some of these bikeways may have a light of their own that the maps do not show.
+
+**In Baku since:** the cars crossed are held until the rider is clear, and where a way crossed two streams at once the route goes round the corner on foot. On 73 rides the self-riding bike crossed 92 streets, none while the cars had green; before, 32 of 81. Standing cars and queues did not grow: 35.8% of cars stand, 36.8% before. Counted with a stricter rule there were 32 such ways, not 30.
 
 **Expected:** a crossing goes only while the cars it crosses are held.
 
