@@ -96,6 +96,9 @@ export class Game {
   private cellEdges = new Map<string, number[]>()
   private stairs = new Grid<{ line: Line }>(30)
   private rough = 0
+  /** Steps spent pedalling without getting anywhere, and the way to turn out of it. */
+  private jam = 0
+  private out = 1
   private noteId = 0
   private cool = 0
   /** Metres of this ride that the save has counted already. */
@@ -184,7 +187,7 @@ export class Game {
     const { p, heading, z } = start
     this.keepRide()
     const call = ++this.begun // a later start wins over one that is still fetching
-    this.starting = true; this.held = 0; this.auto = auto; this.bike = newBike(p, heading, z); this.notes = []; this.told.clear(); this.cool = this.bank = this.tick = this.kept = this.rough = 0
+    this.starting = true; this.held = 0; this.auto = auto; this.bike = newBike(p, heading, z); this.notes = []; this.told.clear(); this.cool = this.bank = this.tick = this.kept = this.rough = this.jam = 0
     this.traffic = new Traffic(this.city.graph, this.seed, 0, 0, 0, this.city.ground); this.crowd(); this.traffic.fill(this.bike)
     for (let i = 0; i < 90; i++) this.traffic.step(1 / 30, { ...this.bike, v: 0 })
     this.pilot = null; if (auto) this.ridePilot()
@@ -326,6 +329,7 @@ export class Game {
     this.touch(b, before, level)
     if (this.tick % 2 === 0) { this.crowd(); this.traffic.step(STEP * 2, b); if (!this.pilot) this.meet() }
     this.cool = Math.max(0, this.cool - STEP)
+    this.unjam(input, before)
     if (this.ride) { this.ride.metres += dist(b.p, before); this.ride.climb += b.climb - climb; this.ride.seconds += STEP }
     if (this.tick % 6 === 0) { this.locate(); this.explore() }
     if (this.tick % 30 === 0) this.label()
@@ -354,6 +358,13 @@ export class Game {
     }
     // Never through anything: a gap too narrow leads back to where it was.
     if (dist(b.p, before) > 0.8 + Math.abs(b.v) * STEP) { b.p[0] = before[0]; b.p[1] = before[1]; b.z = level }
+  }
+  /** In a corner, or nose to nose with a car, the handlebars go round by themselves until there is a way on. */
+  private unjam(input: Input, before: Vec) {
+    const b = this.bike
+    if (input.pedal < 0.2 || this.pilot || dist(b.p, before) > 0.006) { this.jam = Math.max(0, this.jam - 2); return }
+    if (!this.jam) this.out = Math.sign(input.steer) || (this.tick % 2 ? 1 : -1)
+    if (++this.jam > 20) b.heading = angleDiff(b.heading + this.out * 0.035, 0)
   }
   private against(nx: number, ny: number) {
     const fast = glance(this.bike, nx, ny)
