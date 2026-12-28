@@ -1,6 +1,6 @@
 # BUG-17: Memory grows as you ride
 
-Status: open, found by measurement 2026-12-27 ([research 9, finding 5](../research/09-performance-investigation.md#5-memory-grows-as-you-ride)). Severity: high. Owner: `rendering-engineer` agent. Size: small. Part of [FRQ-24](../frq/frq-24-world-class-speed.md).
+Status: cause fixed in the code 2026-12-28 and held by `tests/memory.test.ts`; open until the long rides under "What is left" are measured. Found by measurement 2026-12-27 ([research 9, finding 5](../research/09-performance-investigation.md#5-memory-grows-as-you-ride)). Severity: high. Owner: `rendering-engineer` agent. Size: small. Part of [FRQ-24](../frq/frq-24-world-class-speed.md).
 
 ## What happens
 
@@ -27,17 +27,35 @@ About 50 MB for each kilometre. If it follows distance and not time, which was n
 
 **Tested:** with the mesh disposed in `drop`, done from the probe and not in the game, the same ride held between 150 and 300 MB for five minutes with no trend.
 
+## The fix, 2026-12-28
+
+`Slabs.drop` now disposes the mesh as well as its shape. In every city: the code is shared.
+
+Every place in `src/render` that takes a mesh out of the scene has been read:
+
+| Place | Tells the renderer |
+|---|---|
+| Sidewalks, `pavement.ts` | It did not. It does now |
+| Tiles, `View.raze`: buildings, landmarks, shop boards, wires, park things, signal lights, parked cars far off | Yes, each mesh |
+| Trees and street furniture, `pool.ts`, when a pool grows | Yes, each mesh |
+| Ground pictures, `land.ts` | Through a material of their own. The mesh is now told too |
+| Place names, the route line, markers | Through materials of their own |
+| Bridges, viaducts, piers, the skyline, vehicles, riders, people on foot, parked cars near by | Never taken out: hidden or used again |
+
+Paint is part of the ground pictures. The tests cover sidewalks, tiles, pools and ground pictures; each was seen to fail with its call taken out.
+
+**Measured in Baku**, before the call was in the game, by the speed test of 2026-12-28 on a busy machine: memory behind number arrays went from 49 to 303 MB in 15.7 km. With the meshes disposed from the probe it ended at 66 MB after 18.4 km. The game with the fix built in has not been measured yet.
+
 ## Why no check caught it
 
 `npm run perf:tiles` reads `usedJSHeapSize`, which leaves out the memory behind number arrays. It showed script memory swinging between 350 and 573 MB and no growth. The 30 minute ride the `perf-check` skill asks for has never been done.
 
-## Done when
+## What is left
 
-- `node scripts/probes/memory.ts`, or the command from [CHORE-16](../chores/chore-16-a-memory-command.md), shows no trend in any of its three memory numbers over six minutes at 45 m/s, and over 30 minutes once.
-- Every place that takes a mesh out of the scene has been read, and disposes the mesh or says why it need not. Checked so far by reading: tiles, ground pictures, pools, labels, the route line and markers do; sidewalks do not. Not read: bridges, park things, parked cars, landmarks.
-- The traffic's store of paths (`Traffic.legs` in `src/sim/traffic.ts`) has a bound, or a note that says why the number of paths in a city is bound enough. It grew from 245 to 3,317 entries on the same ride.
-- `npm run perf` is no worse, and sidewalks look the same.
+- `node scripts/probes/memory.ts`, or the command from [CHORE-16](../chores/chore-16-a-memory-command.md), on the fixed game, without `--tell-slabs`: no trend in any of its three memory numbers over six minutes at 45 m/s, and over 30 minutes once.
+- The traffic's store of paths (`Traffic.legs` in `src/sim/traffic.ts`) has a bound, or a note that says why the number of paths in a city is bound enough. It grew from 245 to 3,317 entries in San Francisco and from 148 to 2,444 in Baku. For the `traffic-engineer` agent.
+- `npm run perf` on a quiet machine is no worse.
 
 ## Not tested
 
-A ride at riding speed, thirty minutes, WebGL 2 (the fallback keeps its records differently), Saskatoon. Whether memory on the graphics card itself also grew: the renderer's own count rose from 471 to 856 MB without the fix and from 463 to 707 with it, but it swings by 200 MB with where the rider is.
+A ride at riding speed, thirty minutes, WebGL 2 (the fallback keeps its records differently), Saskatoon, New York. Whether memory on the graphics card itself also grew: the renderer's own count rose from 471 to 856 MB without the fix and from 463 to 707 with it, but it swings by 200 MB with where the rider is.

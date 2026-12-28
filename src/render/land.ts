@@ -92,7 +92,7 @@ export class Land {
     // Where a stand-in larger tile overlaps finer ones, sink it a little so the finer picture wins.
     if (missing) for (const t of show) if (t.size > LEAF) t.mesh.position.y = -0.02 * Math.log2(t.size / LEAF)
     if (budget > 0) for (const t of show) if (t.stale && budget-- > 0) this.repaint(t)
-    if (this.tiles.size > 220) for (const [k, t] of [...this.tiles].sort((a, b) => a[1].used - b[1].used).slice(0, this.tiles.size - 180)) if (!t.mesh.visible) { this.group.remove(t.mesh); t.mesh.geometry.dispose(); (t.mesh.material as THREE.Material).dispose(); t.texture.dispose(); this.tiles.delete(k) }
+    if (this.tiles.size > 220) for (const [k, t] of [...this.tiles].sort((a, b) => a[1].used - b[1].used).slice(0, this.tiles.size - 180)) if (!t.mesh.visible) { this.group.remove(t.mesh); t.mesh.dispose(); t.mesh.geometry.dispose(); (t.mesh.material as THREE.Material).dispose(); t.texture.dispose(); this.tiles.delete(k) }
     return missing
   }
   private make(x: number, y: number, size: number): Tile {

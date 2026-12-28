@@ -19,10 +19,18 @@ const paintOf = (t: number) => PAINTS[Math.floor(t * PAINTS.length) % PAINTS.len
 let made: Model[] | null = null
 const models = () => (made ??= vehicleModels())
 let filled: THREE.Box3[] | null = null
+/** Metres: vans and buses are higher than this, cars are not. */
+const TALL = 2
 /** The box each model fills, a little wider for the mirrors. */
 const boxes = () => (filled ??= models().map((m) => { const box = new THREE.Box3(); for (const g of [m.body, m.whole]) { g.computeBoundingBox(); box.union(g.boundingBox!) } return box.expandByScalar(0.06) }))
-/** Whether the camera is inside a vehicle that stands at `m`. The lens is not a point: it cuts away what is right before it. */
-const holds = (m: THREE.Matrix4, box: THREE.Box3, camera: THREE.Vector3) => Math.hypot(m.elements[12] - camera.x, m.elements[14] - camera.z) < 7 && box.distanceToPoint(AT.copy(camera).applyMatrix4(WHEEL.copy(m).invert())) <= 0.25
+/** Whether a vehicle that stands at `m` fills the view: the camera is inside it, or just over the roof of a tall one. The lens is not a point: it cuts away what is right before it. */
+const holds = (m: THREE.Matrix4, box: THREE.Box3, camera: THREE.Vector3) => {
+  if (Math.hypot(m.elements[12] - camera.x, m.elements[14] - camera.z) >= 7) return false
+  const p = AT.copy(camera).applyMatrix4(WHEEL.copy(m).invert())
+  // The camera rides 0.3 m over the roof of a van that waits close behind, a little more uphill, and the roof covers half the picture. A car's roof is too low for that: it stays, and tells that someone is there.
+  if (box.max.y > TALL && p.y > box.max.y) p.y = Math.max(box.max.y, p.y - 0.35)
+  return box.distanceToPoint(p) <= 0.25
+}
 /** Full models within this many metres of the rider. */
 const CLOSE = 60, CLOSE_PARKED = 42, CLOSE_BIKE = 55
 /** The low picture keeps full models only right beside the rider. */

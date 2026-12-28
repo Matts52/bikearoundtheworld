@@ -20,7 +20,7 @@ Something the game does wrong today. A bug says what happens, what should happen
 | [BUG-14](bug-14-panels-over-the-ride.md) | The ride's cards show behind and beside open panels | Playtest | Low | open |
 | [BUG-15](bug-15-small-truths.md) | Small things that say or show the wrong thing | Playtest; two parts seen once | Low each | open |
 | [BUG-16](bug-16-touch-screens.md) | On a touch screen the ride starts and cannot be ridden | Reading the code; not seen on a device | Low for now | open |
-| [BUG-17](bug-17-memory-grows-as-you-ride.md) | Memory grows as you ride: about 50 MB a kilometre | Measurement | High | open; cause found, a fix tried from outside the game |
+| [BUG-17](bug-17-memory-grows-as-you-ride.md) | Memory grows as you ride: about 50 MB a kilometre | Measurement | High | the growth is fixed in [the Baku lifecycle](../critiques/baku-round-2.md), `tests/memory.test.ts`; the long rides are still to be measured |
 | [BUG-18](bug-18-ground-painting-stalls-frames.md) | Painting the ground stalls frames | Measurement | Medium | open |
 | [BUG-19](bug-19-garbage-while-riding.md) | Riding makes 102 MB of garbage a second | Measurement | Medium | open |
 | [BUG-20](bug-20-people-on-foot-cost.md) | People on foot cost a twentieth of every frame | Measurement | Low | open |

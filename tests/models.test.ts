@@ -120,6 +120,9 @@ test('a vehicle the camera is inside is left out of the picture, whole, and no o
     const m = models[kind === 'bus' ? 4 : kind === 'van' ? 3 : 0], b = box(m.body).union(box(m.whole)), put = (o: Vehicle, x: number, y: number, z: number) => new THREE.Vector3(x, y, z).applyAxisAngle(new THREE.Vector3(0, 1, 0), o.heading).add(new THREE.Vector3(o.p[0], 0, -o.p[1]))
     for (const x of [b.min.x, 0, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) assert.ok(IN(put(own, x, y, z)), `${kind}: a corner of it stays`)
     for (const x of [-2, 0, 2]) assert.ok(!IN(put(beside, x, 0.8, 0)), `${kind}: the car beside it goes too`)
+    // Over the roof. A van or bus there still fills the view; a car, whose roof is far below, is seen. Beside the rider's lane all are.
+    const over = (up: number, side = 0) => { movers.lookFrom(new THREE.Vector3(own.p[0] - Math.sin(heading) * side, b.max.y + up, -(own.p[1] + Math.cos(heading) * side))); return IN(put(own, 0, 1, 0)) }
+    assert.equal(over(0.2), true); assert.equal(over(0.35), kind !== 'car'); assert.equal(over(0.55), kind !== 'car'); assert.equal(over(0.8), false); assert.equal(over(0.35, b.max.z + 0.5), false)
     movers.lookFrom(new THREE.Vector3(eye.x, 9, eye.z)); assert.deepEqual(air.inside.value.elements, NOWHERE.elements); assert.ok(!IN(put(own, 0, 1, 0)))
   }
 })
