@@ -24,7 +24,7 @@ Something the game does wrong today. A bug says what happens, what should happen
 | [BUG-18](bug-18-ground-painting-stalls-frames.md) | Painting the ground stalls frames | Measurement | Medium | better in [cycle 9](../cycles/cycle-9-photoreal.md): worst paint 11.8 ms, was 21; still over 8 ms at times |
 | [BUG-19](bug-19-garbage-while-riding.md) | Riding makes 102 MB of garbage a second | Measurement | Medium | better in [cycle 9](../cycles/cycle-9-photoreal.md): a traffic step makes half to a quarter of the garbage; the whole frame not re-measured |
 | [BUG-20](bug-20-people-on-foot-cost.md) | People on foot cost a twentieth of every frame | Measurement | Low | better in [cycle 9](../cycles/cycle-9-photoreal.md): 0.70 to 0.30 ms of script for drawing them |
-| [BUG-21](bug-21-graphics-memory.md) | The graphics card holds 650 to 880 MB | Measurement | Medium | open |
+| [BUG-21](bug-21-graphics-memory.md) | The graphics card holds 650 to 880 MB | Measurement | Medium | ground pictures fixed in [cycle 9](../cycles/cycle-9-photoreal.md) (477 to 660 MB, now about 110); the total is worse: [BUG-46](bug-46-memory-over-budget.md) |
 | [BUG-22](bug-22-tile-slices-overrun.md) | Tile work overruns its slice | Measurement | Low | open |
 | [BUG-23](bug-23-uneven-simulation-steps.md) | Simulation steps are uneven, and the worst sits at the budget | Measurement | Low; evidence mixed | better in [cycle 9](../cycles/cycle-9-photoreal.md); worst step about 5 ms, over the budget of 4 |
 | [BUG-24](bug-24-san-francisco-houses-in-saskatoon.md) | San Francisco's houses in Saskatoon | Matt; cause from the code | High | fixed in [cycle 9](../cycles/cycle-9-photoreal.md), `tests/fronts.test.ts` |
@@ -48,6 +48,7 @@ Something the game does wrong today. A bug says what happens, what should happen
 | [BUG-42](bug-42-freezes-just-after-the-start.md) | The game freezes for seconds just after a ride starts | Measurement | High | open |
 | [BUG-43](bug-43-street-things-are-not-solid.md) | The bike rides through mailboxes, sheds, steps and planters | Reading the code | Medium | open |
 | [BUG-44](bug-44-shop-floors-are-too-low.md) | Shop floors are 3 m high in New York, and long fronts on a slope get a tall blank base | Pictures | Medium | open |
+| [BUG-46](bug-46-memory-over-budget.md) | At high, New York holds 1.5 GB on the graphics card | Measurement | High | open |
 | [BUG-45](bug-45-things-appear-late.md) | Trees, cars and the rider show as plain shapes until their files arrive | Pictures | Medium | open |
 
 **Latent** means the fault is in the code and cannot be met in San Francisco or Saskatoon as they are built today. Each of these would show in Baku. BUG-2 to BUG-7 belong to [the Baku lifecycle](../cycles/baku-lifecycle.md), stage A. BUG-6 left that list on 2026-12-27: the Broadway and Stockton tunnels are downtown.

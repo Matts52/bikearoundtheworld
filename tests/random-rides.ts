@@ -33,5 +33,5 @@ export function randomRides(from: number, to: number) {
       }
     }
   }
-  assert.ok(passes > sample(-1, 0), `${passes} passes`) // in the short sample no car need come by
+  assert.ok(passes > (from === to ? -1 : sample(-1, 0)), `${passes} passes`) // over several whole rides somebody must come by, or nothing was tested; in one ride, or the short sample, nobody need
 }

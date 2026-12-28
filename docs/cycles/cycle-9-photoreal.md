@@ -44,11 +44,29 @@ Asked for by Matt on 2026-12-28: photoreal and true to life, by the techniques o
 |---|---|
 | ![San Francisco](pictures/cycle-9-haight.jpg) | ![Saskatoon](pictures/cycle-9-saskatoon.jpg) |
 | ![Baku](pictures/cycle-9-baku.jpg) | ![The first screen](pictures/cycle-9-world-map.jpg) |
+| ![New York from above](pictures/cycle-9-above-new-york.jpg) | ![After a click on it](pictures/cycle-9-landed.jpg) |
 
-Speed: SPEED-TABLE
+Speed, at `high`, 1920 by 1080, time per frame without the screen's limit. 60 frames a second need 16.7 ms.
 
-Measured on: MACHINE
+| Scene | Middle | 99th percentile | Worst | Draws | Triangles |
+|---|--:|--:|--:|--:|--:|
+| New York, Chrystie | 12.5 ms | 33.1 | 70.7 | 835 | 7.7 M |
+| New York, 2nd Avenue | 14.6 ms | 34.6 | 97.7 | 1,080 | 9.0 M |
+| New York, bridge | 8.3 ms | 16.4 | 32.2 | 549 | 2.7 M |
+| New York, own ride | 13.7 ms | 48.5 | 109.3 | 1,108 | 8.5 M |
+| San Francisco, Valencia | 16.7 ms | 36.3 | 45.4 | 781 | 5.9 M |
+| San Francisco, Market | 13.9 ms | 33.7 | 589.4 | 896 | 5.0 M |
 
-Not tested: NOT-TESTED
+- **Start:** first pedal in New York in 7.7 s (middle of three, load 4; budget 10), before the city from above was added. After it: first download 20.9 MB (18.3 before), time not recorded because the machine was busy.
+- **Crossing at 45 m/s:** no frame waited for a tile; 216 frames over 33 ms in 25 s.
+- **Memory:** over the proposed budget, 1.5 GB on the card against 1.0: [BUG-46](../bugs/bug-46-memory-over-budget.md).
+- **Traffic step:** half to a quarter of the garbage.
+- **No fair "before"** was taken on a quiet machine, so nothing here says faster or slower than the last cycle overall. The scene has about twice the triangles.
+
+Measured on: Apple M1 Pro, headless Chrome, WebGPU, pack 99c6856376a2, load 4 to 14.
+
+Not tested: a real phone, a real gamepad, Safari, a base laptop, sound by ear, `film` quality for speed, WebGL 2 beyond single pictures, night from above, the change between levels of detail in motion. No independent critic has looked, and no real rider has ridden it. Pictures were compared with the reference by eye, not by the test in [CHORE-25](../chores/chore-25-a-test-of-realism.md).
+
+Known faults: [BUG-42](../bugs/bug-42-freezes-just-after-the-start.md) to [BUG-46](../bugs/bug-46-memory-over-budget.md); San Francisco looks too blue from above; crowns of trees reach 5 m past the kerb and may hide a signal.
 
 Surprises: the coat of lacquer on the cars had its own direction and turned every shaded panel into sky; the picture's smoothing needs to know how far each copy moved, or its edges turn to stairs; parsing city tiles in a worker would gain nothing until they are binary.

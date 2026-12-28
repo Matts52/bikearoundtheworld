@@ -8,6 +8,8 @@ Single frames of 2.6 s, up to 7 s, were seen in the first seconds after the ride
 
 **Not proven:** the cause. The laptop was busy in every run (load 25 to 60). Compiling shaders, and photographs and models arriving after the start, are the suspects.
 
+On a quieter machine at the end of the cycle the worst single frames were 32 to 110 ms in New York and 589 ms on Market Street in San Francisco.
+
 ## To reproduce
 
 `npm run perf -- --city new-york --only 2nd-av`, and read `worst`. Run it on a quiet machine first.
