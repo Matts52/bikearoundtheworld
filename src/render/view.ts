@@ -24,7 +24,8 @@ import { piers, sea } from './sea.ts'
 import { Skyline } from './towers.ts'
 import { type Label, Labels, shopBoards } from './names.ts'
 import { type Air, type Level, LEVELS, named, Pace, type Quality, type Sky, skyAt } from './presets.ts'
-import { Rider } from './rider.ts'
+import { eyeAt } from './crew.ts'
+import { EYE, Rider } from './rider.ts'
 import { sights, type Sights } from './monuments.ts'
 import { Movers } from './movers.ts'
 import { Slabs } from './pavement.ts'
@@ -34,7 +35,7 @@ import { Walkers } from './walkers.ts'
 export interface Look { camera: 'behind' | 'near' | 'eyes'; back: boolean; fov: number; calm: boolean; motor: boolean; quality: Quality; air: Air
   /** Time of day, 0 to 24. When given it wins over `air`. */ hour?: number
   /** The player drags to look round: radians left, radians up, and how much nearer (1 is the usual distance). */ orbit?: { yaw: number; pitch: number; near: number }
-  /** What the rider is doing with the bike. */ pose?: Pose
+  /** What the rider is doing with the bike. */ pose?: Pose; /** For the display on the bars; the city's own when not given. */ units?: 'mph' | 'km/h'
   /** The camera is somewhere of its own, as east, north, up: over the city, or in photo mode. The rider is still drawn. */ above?: { eye: [number, number, number]; at: [number, number, number]; fov: number } }
 /** Each 0 when nothing is done. `hop`: metres off the ground. `wheelie`: radians the front wheel is up, less than 0 for the back wheel. `skid`: radians the bike slides sideways. `stand`, `hands`: 0 to 1, standing on the pedals and letting go of the bars. */
 export interface Pose { hop: number; wheelie: number; skid: number; stand: number; hands: number; /** Radians the bars are turned, left more than 0. */ steer: number }
@@ -244,8 +245,8 @@ export class View {
     // Bodies and wheels go by the world's own time, so nothing stirs while the game is paused.
     const world = traffic.time + alpha / 30, passed = clamp(world - this.world, 0, 0.1); this.world = world
     const up = pavementOf(this.city).lift(b.p[0], b.p[1], b.z); this.step = this.fresh ? up : this.step + (up - this.step) * (1 - Math.exp(-dt * 12))
-    this.rider.update(b, g.height(b.p[0], b.p[1], b.z) + this.step, passed, calm, eyes, look.motor)
-    this.movers.update(traffic, alpha, b.p, passed, level, calm); this.walkers.update(traffic.people.list, alpha); this.signals.update(traffic.time)
+    eyeAt.copy(this.camera.position); this.rider.update(b, g.height(b.p[0], b.p[1], b.z) + this.step, passed, calm, eyes && !look.above, look.motor, look.pose, look.units ?? this.city.settings.units)
+    this.movers.update(traffic, alpha, b.p, passed, level, calm); this.walkers.update(traffic.people.list, alpha, world, this.camera); this.signals.update(traffic.time)
     this.toil(BUILD); this.trims.tend([this.camera.position.x, -this.camera.position.z], Math.max(0, this.camera.position.y - this.height - 25), level.reach, GROW); this.still.tend(b.p, level.reach, GROW); this.still.pools.update(b.p, level, this.fresh); this.still.parked.update(b.p, level); this.cull(b.p, level)
     air.sway.value = level.sway && !calm ? 1 : 0; air.drift.value = calm ? 0 : 1
     // Chase camera: heading follows gently, height is smoothed so kerbs and bumps do not shake it.
@@ -254,8 +255,8 @@ export class View {
     const h = (eyes ? b.heading : this.aim) + (look.back ? Math.PI : 0), cos = Math.cos(h), sin = Math.sin(h)
     const slope = clamp(g.grade(b.p[0], b.p[1], h, 14, b.z), -0.3, 0.3)
     if (eyes) {
-      const back = 0.12 - 0.2 * this.rider.beside, left = ASIDE * this.rider.beside; this.camera.position.set(b.p[0] - Math.cos(b.heading) * back - Math.sin(b.heading) * left, this.height + 1.68, -(b.p[1] - Math.sin(b.heading) * back + Math.cos(b.heading) * left))
-      this.at.set(b.p[0] + cos * 12, this.height + 1.25 + slope * 12, -(b.p[1] + sin * 12))
+      const back = -EYE.ahead * (1 - this.rider.beside), left = ASIDE * this.rider.beside; this.camera.position.set(b.p[0] - Math.cos(b.heading) * back - Math.sin(b.heading) * left, this.height + EYE.up, -(b.p[1] - Math.sin(b.heading) * back + Math.cos(b.heading) * left))
+      this.at.set(b.p[0] + cos * 12, this.height + EYE.up - Math.tan(EYE.down) * 12 + slope * 12, -(b.p[1] + sin * 12))
     } else {
       const far = look.camera === 'near' ? 3.6 : 5.6, up = look.camera === 'near' ? 1.95 : 2.55, x = b.p[0] - cos * far, y = b.p[1] - sin * far
       this.camera.position.set(x, Math.max(this.height + up - slope * far * 0.8, g.height(x, y, b.z) + 1.2), -y)
