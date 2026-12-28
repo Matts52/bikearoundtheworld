@@ -50,23 +50,12 @@ export function bar(a: P3, b: P3, r: number, colour: string, stuff: Stuff, sides
 /** Turned on a lathe about the axle, which points sideways. The outline is [radius, sideways]. */
 export const turned = (outline: [number, number][], colour: string, stuff: Stuff, sides: number) => coat(new THREE.LatheGeometry(outline.map(([r, z]) => new THREE.Vector2(r, z)), sides).rotateX(Math.PI / 2), colour, stuff)
 
-/** What shiny things reflect: sky, a line of house fronts, and the road. The same everywhere, not the real street. */
-function surroundings(): THREE.Texture {
-  const W = 256, H = 128, data = new Float32Array(W * H * 4), c = new THREE.Color(), haze = new THREE.Color('#dfe6e6'), sky = new THREE.Color('#6fa6d6'), road = new THREE.Color('#55565a'), wall = new THREE.Color('#b3a795')
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const up = ((y + 0.5) / H - 0.5) * 180, roof = 9 + 5 * Math.sin((x / W) * Math.PI * 14) * Math.sin((x / W) * Math.PI * 6)
-    if (up < 0) c.copy(road).lerp(wall, Math.max(0, 0.3 + up / 30)); else if (up < roof) c.copy(wall).multiplyScalar(0.75); else c.copy(haze).lerp(sky, Math.min(1, (up - roof) / 45)).multiplyScalar(1.5)
-    data.set([c.r, c.g, c.b, 1], (y * W + x) * 4)
-  }
-  const t = new THREE.DataTexture(data, W, H, THREE.RGBAFormat, THREE.FloatType); t.mapping = THREE.EquirectangularReflectionMapping; t.needsUpdate = true
-  return t
-}
 const made = new Map<string, THREE.MeshStandardNodeMaterial>()
 /** `leaving`: dissolving, by a `fade` that each instance brings. `parked`: nobody is in it, so its lamps stay dark. `moving`: half of it fades where it stands between the camera and the rider, and half stays, so nobody forgets that it is there. Only a vehicle that the camera is inside goes altogether. */
 export function finish(use: 'rider' | 'parked' | 'moving' | 'leaving' = 'rider'): THREE.MeshStandardNodeMaterial {
   let m = made.get(use)
   if (m) return m
-  m = new THREE.MeshStandardNodeMaterial({ vertexColors: true, color: '#c4c4c4', side: THREE.DoubleSide, envMap: (around ??= surroundings()), envMapIntensity: SHINE })
+  m = new THREE.MeshStandardNodeMaterial({ vertexColors: true, color: '#c4c4c4', side: THREE.DoubleSide })
   const f = attribute<'vec2'>('finish', 'vec2'); m.roughnessNode = f.x; m.metalnessNode = f.y
   if (use !== 'parked') m.emissiveNode = attribute<'vec3'>('color', 'vec3').mul(f.x.sub(STUFF.lamp[0]).abs().lessThan(0.004).select(float(1), float(0))).mul(air.night.mul(1.5))
   if (use === 'moving') { m.maskNode = clearOfRider(0.5).and(outOfView()); m.maskShadowNode = float(1).greaterThan(0) }
@@ -74,7 +63,3 @@ export function finish(use: 'rider' | 'parked' | 'moving' | 'leaving' = 'rider')
   made.set(use, m)
   return m
 }
-const SHINE = 0.55
-let around: THREE.Texture | null = null
-/** The reflected sky is a day sky: it dims with the light. */
-export function shineAt(night: number) { for (const use of ['rider', 'parked', 'moving', 'leaving'] as const) finish(use).envMapIntensity = SHINE * (1 - night * 0.65) }
