@@ -74,8 +74,8 @@ function shop(w: Writer, s: Sign, what: string) {
     slope.u = [0, 1, 2].map((k) => (f.u[k] * (top - low) - n[k] * deep) / L) as Frame['u']
     w.panel(slope, -W, -L / 2, W, L / 2, 0, board, { layer: 'plaster' }); w.panel(f, -W, low - drop, W, low, deep + 0.03, board, { layer: 'plaster' })
     for (const x of [-W, W]) { const e: Frame = x < 0 ? { o: moved(f, x, 0).o, r: n, u: f.u } : { o: moved(f, x, 0).o, r: [-n[0], -n[1], -n[2]], u: f.u }, t = x < 0 ? 1 : -1; w.shape(e, t > 0 ? [[0, low], [deep, low], [0, top]] : [[-deep, low], [0, low], [0, top]], 0, board, { layer: 'plaster' }); w.panel(e, t > 0 ? 0 : -deep, low - drop, t > 0 ? deep : 0, low, 0, board, { layer: 'plaster' }) }
-    if (chance() < 0.4) for (let x = -W + 0.15, i = 0; x < W - 0.1; x += 0.3, i++) if (i % 2) w.panel(slope, x, -L / 2, Math.min(W, x + 0.3), L / 2, 0.004, ink, { layer: 'plaster' }) // stripes
-    const big = chance() < 0.5; if (big) w.text(slope, name, 0, -0.2, 0.36, ink, { face, width: room, out: 0.008 })
+    const striped = chance() < 0.3; if (striped) for (let x = -W + 0.15, i = 0; x < W - 0.1; x += 0.3, i++) if (i % 2) w.panel(slope, x, -L / 2, Math.min(W, x + 0.3), L / 2, 0.004, ink, { layer: 'plaster' }) // stripes
+    const big = !striped && chance() < 0.6; if (big) w.text(slope, name, 0, -0.2, 0.36, ink, { face, width: room, out: 0.008 })
     w.text(f, name, 0, low - drop + 0.075, 0.185, ink, { face: big ? 'plain' : face, width: room, out: deep + 0.036 })
   }
   if (chance() < m.blade) blade(w, f, name, face, board, ink, W, chance)

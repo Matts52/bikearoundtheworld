@@ -38,7 +38,7 @@ let own: THREE.Material | null = null
 export function streetMaterial(): THREE.Material {
   if (own) return own
   const m = new THREE.MeshStandardNodeMaterial(), part: N = attribute<'float'>('part', 'float'), colour: N = attribute<'vec3'>('color', 'vec3'), p: N = positionGeometry, a: N = (normalGeometry as N).abs()
-  const flat: N = a.y.greaterThan(a.x.max(a.z)).select(p.xz, a.x.greaterThan(a.z).select(p.zy, p.xy)), photo: N = part.greaterThan(9.5).select(float(1), float(0)), layer: N = part.sub(9.5).max(0.5), s = surface('walls', layer, flat), wear: N = (s.colour as N).div((s.mean as N).max(0.02)).clamp(0.4, 1.6), steel: N = layer.sub(wallLayer('metal') + 0.5).abs().lessThan(0.4).select(photo, float(0))
+  const flat: N = a.y.greaterThan(a.x.max(a.z)).select(p.xz, a.x.greaterThan(a.z).select(p.zy, p.xy)), photo: N = part.greaterThan(9.5).select(float(1), float(0)), layer: N = part.sub(9.5).max(0.5), s = surface('walls', layer, flat), grey = (c: N): N => c.dot(vec3(0.3, 0.59, 0.11)), wear: N = grey(s.colour).div(grey(s.mean).max(0.02)).clamp(0.55, 1.4), steel: N = layer.sub(wallLayer('metal') + 0.5).abs().lessThan(0.4).select(photo, float(0))
   m.colorNode = colour.mul(mix(vec3(1), wear, photo.mul(0.85))); m.roughnessNode = mix(float(0.75), (s.rough as N).mul(0.8), photo); m.metalnessNode = steel.mul(0.25); m.normalNode = leaning((s.lean as N).mul(photo), flat, float(0.6))
   m.emissiveNode = colour.mul(part.sub(PART.lamp).abs().lessThan(0.5).select(float(1), float(0))).mul(air.night.mul(3)); m.maskNode = clearOfRider(0.12) as N; m.maskShadowNode = float(1).greaterThan(0) as N
   return (own = m)

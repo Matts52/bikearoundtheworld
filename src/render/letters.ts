@@ -39,7 +39,7 @@ function materials() {
   if (made) return made
   const own: N = attribute('color', 'vec3'), look: N = attribute('look', 'vec3'), place: N = attribute('uv', 'vec2')
   // Panels: photographed paint, wood or cloth under the board's own colour. look: layer, light of its own, shine.
-  const panels = new THREE.MeshStandardNodeMaterial(), s = surface('walls', look.x.add(0.5), place), wear: N = (s.colour as N).div((s.mean as N).max(0.02)).clamp(0.45, 1.6)
+  const panels = new THREE.MeshStandardNodeMaterial(), s = surface('walls', look.x.add(0.5), place), grey = (c: N): N => c.dot(vec3(0.3, 0.59, 0.11)), wear: N = grey(s.colour).div(grey(s.mean).max(0.02)).clamp(0.55, 1.4)
   panels.colorNode = own.mul(mix(vec3(1), wear, float(0.8).sub(look.y.min(1).mul(0.7)))); panels.roughnessNode = mix(s.rough, float(0.28), look.z); panels.normalNode = leaning(s.lean, place, float(0.7))
   panels.emissiveNode = own.mul(look.y).mul(air.night.mul(2.2).add(0.12)); panels.maskNode = clearOfRider(0.12) as N; panels.maskShadowNode = float(1).greaterThan(0) as N
   const letters = new THREE.MeshStandardNodeMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), at: N = attribute('uv', 'vec2'), d: N = (texture(page, at) as N).r, dots: N = vec2(size.x, size.y)

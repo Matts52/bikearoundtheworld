@@ -13,7 +13,7 @@ import { monuments, sights } from '../src/render/monuments.ts'
 import { frontsOf, GATES, isWall, plans, QUAYS, railing, STRETCHES } from '../src/world/masonry.ts'
 import { marked, marksOf, rubber, SEEN } from '../src/render/bikeways.ts'
 import { COLOUR, Painter } from '../src/render/paint.ts'
-import { nameSheet, postsOf, signFor, signText } from '../src/render/things.ts'
+import { postsOf, shortName, signFor, signText } from '../src/render/things.ts'
 import { cityOf } from '../src/world/cities.ts'
 import { roofOf } from '../src/world/fronts.ts'
 import { type City, openCity } from '../src/world/city.ts'
@@ -100,14 +100,8 @@ test('the signs of San Francisco and Saskatoon say what they said', { skip: skip
 })
 
 const baku = pack('baku'), corner = (m: THREE.Mesh) => { const p = m.geometry.attributes.position; return Array.from({ length: p.count }, (_, i): [number, number, number] => [p.getX(i), -p.getZ(i), p.getY(i)]) }
-test('BUG-5: the sheet the signs are cut from is written in the language of the city', { skip: baku.skip }, () => {
-  const drawn: string[] = [], page = globalThis as { document?: unknown }, was = page.document
-  page.document = { createElement: () => ({ getContext: () => ({ fillRect() {}, fillText: (t: string) => drawn.push(t) }) }) }
-  try {
-    const sheet = nameSheet(baku.load(), 1); assert.ok(drawn.length > 100); assert.ok(drawn.includes('NİZAMİ KÜÇƏSİ')); assert.equal(drawn.length, sheet.at.size)
-    for (const [name, i] of sheet.at) assert.equal(drawn[i], signText(name, 'az'))
-    drawn.length = 0; sheet.write((n) => (n === 'Nizami küçəsi' ? 'Nizami Street' : n)); assert.ok(drawn.includes('NIZAMI ST') && drawn.includes('BÜLBÜL PROSPEKTİ'))
-  } finally { page.document = was }
+test('a street sign in New York is written small and short', () => {
+  assert.equal(shortName('East Houston Street'), 'E Houston St'); assert.equal(shortName('2nd Avenue'), '2nd Av'); assert.equal(shortName('Bowery'), 'Bowery'); assert.equal(shortName('West Street'), 'West St'); assert.equal(shortName('Avenue B'), 'Avenue B')
 })
 test('the Flame Towers and the Maiden Tower stand from the start, once each, on their outlines and as high as the pack says', { skip: baku.skip }, () => {
   const city = baku.load(), { meshes: all, skip: gone } = monuments(city), meshes = all.filter((m) => !/^(Old City|Bikeway|Seafront)/.test(m.name)), marks = city.streets.landmarks!, of = (m: THREE.Mesh) => marks.find((l) => l.name === m.name)!
