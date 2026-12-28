@@ -24,11 +24,11 @@ kbd { display: inline-block; min-width: 1.7em; padding: .05em .45em; border-radi
 .world header { position: absolute; left: var(--edge); top: var(--edge); text-shadow: var(--shadow); pointer-events: none }
 .world h1 { font-size: clamp(2.2rem, 5vw, 3.6rem); font-weight: 800; letter-spacing: -.035em; line-height: 1 } .world header p { font-size: 1.05rem; margin-top: .35rem }
 .pins { position: absolute; inset: 0; pointer-events: none }
-.pin { position: absolute; left: 0; top: 0; width: 0; height: 0; padding: 0; background: none !important; border-radius: 50%; font-size: 1.02rem; font-weight: 700; text-shadow: var(--shadow); white-space: nowrap; outline: none !important }
-.pin i { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px rgb(255 255 255 / .28), 0 2px 8px rgb(0 0 0 / .6); transition: transform .18s, background .18s }
-.pin i::before { content: ''; position: absolute; inset: -14px } /* room for a thumb */
-.pin span { position: absolute; padding: .3rem .1rem; transition: color .18s }
-.pin[data-side=right] span { left: 14px; top: 0; transform: translateY(-50%) } .pin[data-side=left] span { right: 14px; top: 0; transform: translateY(-50%) } .pin[data-side=over] span { left: 0; bottom: 14px; transform: translateX(-50%) } .pin[data-side=under] span { left: 0; top: 14px; transform: translateX(-50%) }
+.pin { position: absolute; left: -16px; top: -16px; width: 32px; height: 32px; padding: 0; background: none !important; border-radius: 50%; font-size: 1.02rem; font-weight: 700; text-shadow: var(--shadow); white-space: nowrap; outline: none !important }
+.pin i { position: absolute; left: 9px; top: 9px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px rgb(255 255 255 / .28), 0 2px 8px rgb(0 0 0 / .6); transition: transform .18s, background .18s }
+
+.pin span { position: absolute; padding: .3rem .1rem; line-height: 1.2; transition: color .18s }
+.pin[data-side=right] span { left: 30px; top: 50%; transform: translateY(-50%) } .pin[data-side=left] span { right: 30px; top: 50%; transform: translateY(-50%) } .pin[data-side=over] span { left: 50%; bottom: 30px; transform: translateX(-50%) } .pin[data-side=under] span { left: 50%; top: 30px; transform: translateX(-50%) }
 .pin.on i { background: var(--sun); transform: scale(1.3) } .pin.on span { color: var(--sun) }
 .pin.on i::after { content: ''; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 2px var(--sun); animation: ring 2.6s ease-out infinite }
 .pin:focus-visible i, .pad .pin:focus i { outline: 3px solid #fff; outline-offset: 5px }
