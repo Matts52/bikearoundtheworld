@@ -1131,7 +1131,7 @@ export class Traffic {
     if (v.kind === 'bike') v.latGoal = v.leg.key[0] === 'c' ? -0.35 : 0
     const q = v.leg.line.place(v.s, v.lat)
     v.p = q.p
-    if (this.ground) v.z = this.ground.height(q.p[0], q.p[1], v.z)
+    if (this.ground) v.z = v.leg.run ? this.ground.on(v.leg.run.edge.id, q.p) : this.ground.height(q.p[0], q.p[1], v.z) // whose bridge it is is known on a street, and need not be looked for
     // Turn smoothly over corners in the path.
     v.heading = angleDiff(v.heading + clamp(angleDiff(q.heading, v.heading), -2.5 * dt, 2.5 * dt), 0)
   }

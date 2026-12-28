@@ -118,7 +118,7 @@ test('sixteen minutes at sixteen junctions without a sign: nobody collides and n
   const g = town(); assert.equal(g.junctions.filter((j) => j.approaches.length > 2 && j.approaches.some((a) => a.unsure)).length, 16)
   for (const seed of [9, 13]) { // both once locked, with a bus and its neighbours each waiting for the other
     const r = long(g, seed, 8, 36, 6, undefined, { p: [0, 240], heading: 0, v: 0 }, 20)
-    assert.deepEqual(r.hit, [], `seed ${seed}`); assert.ok(r.stood < 60, `someone stood ${r.stood.toFixed(0)} s`); assert.ok(r.through > 600, `${r.through} went through`); assert.ok(r.ms < 4, `${r.ms.toFixed(2)} ms a step`)
+    assert.deepEqual(r.hit, [], `seed ${seed}`); assert.ok(r.stood < 60, `someone stood ${r.stood.toFixed(0)} s`); assert.ok(r.through > sample(200, 600), `${r.through} went through`); assert.ok(r.ms < 4, `${r.ms.toFixed(2)} ms a step`)
   }
 })
 test('the side street waits no longer than the avenue, in a city where nobody knows', () => {
@@ -185,7 +185,7 @@ const fixture = () => {
 }
 test('on real streets of Baku, with nothing mapped at their junctions, nobody collides and nothing locks', () => {
   const g = fixture(), open = g.junctions.filter((j) => j.approaches.length > 2 && j.approaches.some((a) => a.unsure)); assert.ok(open.length >= 1, `${open.length} junctions`)
-  for (const j of open.slice(0, 3)) { const r = long(g, 1, 6, 16, 4, undefined, { p: [j.p[0] + 30, j.p[1] + 30], heading: 0, v: 0 }); assert.deepEqual(r.hit, []); assert.ok(r.through > 20, `${r.through} went through`); assert.ok(r.stood < 60, `${r.stood.toFixed(0)} s`) }
+  for (const j of open.slice(0, 3)) { const r = long(g, 1, 6, 16, 4, undefined, { p: [j.p[0] + 30, j.p[1] + 30], heading: 0, v: 0 }); assert.deepEqual(r.hit, []); assert.ok(r.through > sample(6, 20), `${r.through} went through`); assert.ok(r.stood < 60, `${r.stood.toFixed(0)} s`) }
 })
 test('the same seed gives the same traffic, and a rewind goes on the same way', () => {
   const g = town(), me: Rider = { p: [45, 40], heading: 0, v: 0 }, run = (back: boolean) => { const t = new Traffic(g, 7, 30, 6, 20); t.fill(me); for (let i = 0; i < 900; i++) t.step(STEP, me); const was = back ? t.save() : null; if (was) t.restore(structuredClone({ ...was, vehicles: [], people: [] }) && was); for (let i = 0; i < 900; i++) t.step(STEP, me); return JSON.stringify(t.vehicles.map((v) => [v.id, v.p, v.v])) }

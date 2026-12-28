@@ -11,7 +11,7 @@ const seconds = Number(flag('for', '25')), game = await open(4199), { page, prob
 let bytes = 0, files = 0
 page.on('response', async (r) => { const b = await r.body().catch(() => null); if (b) { bytes += b.length; files++ } })
 try {
-  const t0 = Date.now(); await start(game.at('ride=wiggle')); await inCity(page)
+  const t0 = Date.now(); await start(game.at(`ride=${across[0]}`)); await inCity(page)
   const ready = Date.now() - t0, first = +(bytes / 1e6).toFixed(1), before = await memory()
   await carry(page, across[0], across[1], 45); await page.waitForTimeout(seconds * 1000)
   const r = await page.evaluate(() => ({ ...(window as any).carried, script: (window as any).game.frames.slice() as number[], tiles: (window as any).game.view.tiles.size as number, backend: (window as any).game.view.backend as string })), gaps = r.gaps.slice(5)

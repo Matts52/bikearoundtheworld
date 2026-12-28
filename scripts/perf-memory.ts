@@ -5,11 +5,11 @@ import { cpus, loadavg } from 'node:os'
 import { carry, openPage } from './carry.ts'
 import { city, flag, inCity, open, placesOf } from './scenes.ts'
 
-const { across, scenes } = placesOf(city), minutes = Number(flag('minutes', '0')), every = minutes ? 30 : 10, n = minutes ? minutes * 2 : 5, limit = Number(flag('limit', '40'))
+const { across } = placesOf(city), minutes = Number(flag('minutes', '0')), every = minutes ? 30 : 10, n = minutes ? minutes * 2 : 5, limit = Number(flag('limit', '40'))
 if (!across) { console.log(`perf:memory needs two far places, and scripts/scenes.ts has none for "${city}": nothing was checked.`); process.exit(2) }
 const game = await open(4198), { page, problems, start, close, memory } = await openPage()
 try {
-  await start(game.at(scenes[0][1])); await inCity(page)
+  await start(game.at(`ride=${across[0]}`)); await inCity(page)
   // Half the crossing, so that the whole way there and back fits several times in a minute.
   const [a, b] = across, k = minutes ? 1 : Math.min(1, 700 / 111_000 / Math.hypot((b[0] - a[0]) * 0.77, b[1] - a[1]))
   await carry(page, a, [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], 45)
