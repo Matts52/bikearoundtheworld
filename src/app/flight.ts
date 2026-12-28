@@ -44,6 +44,11 @@ export class Flight {
   private skip = 0
   private takes = DROP
   private calm = false
+  /** The ground in the player's hand and where on the screen the hand is. `off`: a hand above the far ground holds the ground below it. */
+  private grip: { on: P3; x: number; y: number; off: number } | null = null
+  /** How fast the ground goes by, metres a second, east and north: it runs on for a moment when let go. */
+  private pace: [number, number] = [0, 0]
+  private swinging = false
   private size: [number, number] = [1, 1]
   private height: (x: number, y: number) => number
   private bounds: [number, number, number, number]
@@ -55,11 +60,11 @@ export class Flight {
   over(p: Vec, turn: number, far = this.usual): Pose { return { at: [p[0], p[1], this.height(p[0], p[1])], far, turn, tilt: 0.68, fov: 42 } }
   private get usual() { const [w, s, e, n] = this.bounds; return clamp(Math.min(e - w, n - s) * 0.75, 1600, 3600) }
   /** Goes up from where the rider's camera is. */
-  rise(home: Above, calm = false) { this.calm = calm; this.from = poseOf(home); this.want = this.over([this.from.at[0], this.from.at[1]], this.from.turn); this.t = 0; this.way = 'rising' }
+  rise(home: Above, calm = false) { this.still(); this.calm = calm; this.from = poseOf(home); this.want = this.over([this.from.at[0], this.from.at[1]], this.from.turn); this.t = 0; this.way = 'rising' }
   /** Starts in the air, for the arrival in a city. */
-  start(p: Vec, turn: number, calm = false, far = this.usual) { this.calm = calm; this.pose = this.over(p, turn, far); this.want = { ...this.pose }; this.way = 'over' }
+  start(p: Vec, turn: number, calm = false, far = this.usual) { this.still(); this.calm = calm; this.pose = this.over(p, turn, far); this.want = { ...this.pose }; this.way = 'over' }
   /** Goes down to the rider's camera, wherever that is now. */
-  land(calm = false, takes = DROP) { if (this.way === 'down' || this.way === 'landing') return; this.takes = takes; this.calm = calm; this.from = this.pose; this.t = 0; this.skip = 3; this.way = 'landing' }
+  land(calm = false, takes = DROP) { if (this.way === 'down' || this.way === 'landing') return; this.still(); this.takes = takes; this.calm = calm; this.from = this.pose; this.t = 0; this.skip = 3; this.way = 'landing' }
   /** The rest of a landing in a moment, for who will not wait. */
   hurry() { if (this.way === 'landing') this.takes = 0.3 }
   /** Resolves when the eye is at the rider's again. */
@@ -68,8 +73,12 @@ export class Flight {
   step(dt: number, home: Above): Above | null {
     if (this.way === 'down') return null
     if (this.way === 'over') {
-      const k = this.calm ? 1 : 1 - Math.exp(-dt * 9), w = this.want, p = this.pose
-      this.pose = { at: [lerp(p.at[0], w.at[0], k), lerp(p.at[1], w.at[1], k), lerp(p.at[2], w.at[2], k)], far: Math.exp(lerp(Math.log(p.far), Math.log(w.far), k)), turn: p.turn + (w.turn - p.turn) * k, tilt: lerp(p.tilt, w.tilt, k), fov: w.fov }
+      const share = (rate: number) => (this.calm ? 1 : 1 - Math.exp(-dt * rate)), k = share(9), hand = share(this.swinging ? 28 : 9)
+      if (!this.grip) this.glide(dt)
+      const w = this.want, p = this.pose
+      // The eye goes over hills more gently than the ground does, or the whole city would bob under the hand.
+      this.pose = { at: [lerp(p.at[0], w.at[0], k), lerp(p.at[1], w.at[1], k), lerp(p.at[2], w.at[2], share(3))], far: Math.exp(lerp(Math.log(p.far), Math.log(w.far), k)), turn: p.turn + (w.turn - p.turn) * hand, tilt: lerp(p.tilt, w.tilt, hand), fov: w.fov }
+      if (this.grip) this.hold(p, dt)
       return { ...aboveOf(this.pose), whole: true }
     }
     if (this.way === 'rising') {
@@ -93,9 +102,11 @@ export class Flight {
     const { eye, ahead, right, top, tall, wide } = this.axes(), [w, h] = this.size
     return (p) => { const d = [p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]], z = d[0] * ahead[0] + d[1] * ahead[1] + d[2] * ahead[2]; if (z < 1) return null; const x = (d[0] * right[0] + d[1] * right[1]) / z / wide, y = (d[0] * top[0] + d[1] * top[1] + d[2] * top[2]) / z / tall; return { x: ((x + 1) / 2) * w, y: ((1 - y) / 2) * h, far: z } }
   }
+  /** From the eye through a place on the screen. */
+  private ray(x: number, y: number) { const { eye, ahead, right, top, tall, wide } = this.axes(), a = ((x / this.size[0]) * 2 - 1) * wide, b = (1 - (y / this.size[1]) * 2) * tall; return { eye, d: [0, 1, 2].map((i) => ahead[i] + right[i] * a + top[i] * b) as P3 } }
   /** The ground under a place on the screen, or null over the horizon. */
   pick(x: number, y: number): P3 | null {
-    const { eye, ahead, right, top, tall, wide } = this.axes(), a = ((x / this.size[0]) * 2 - 1) * wide, b = (1 - (y / this.size[1]) * 2) * tall, d = [0, 1, 2].map((i) => ahead[i] + right[i] * a + top[i] * b)
+    const { eye, d } = this.ray(x, y)
     if (d[2] > -0.02) return null
     // Hills: from the plane of the middle of the screen, a few steps to the real ground.
     let z = this.pose.at[2], q: P3 = [0, 0, 0]
@@ -105,11 +116,35 @@ export class Flight {
 
   // ---------- What the player does up there
   private keep(p: Pose) { const [w, s, e, n] = this.bounds, m = 900, x = clamp(p.at[0], w - m, e + m), y = clamp(p.at[1], s - m, n + m); this.want = { ...p, at: [x, y, this.height(x, y)], far: clamp(p.far, NEAREST, FURTHEST), tilt: clamp(p.tilt, FLAT, STEEP) } }
-  /** The ground follows the finger from one place on the screen to another. */
-  drag(x0: number, y0: number, x1: number, y1: number) { if (this.way !== 'over') return; const a = this.pick(x0, y0), b = this.pick(x1, y1), w = this.want, most = this.pose.far * 0.6; if (a && b) this.keep({ ...w, at: [w.at[0] + clamp(a[0] - b[0], -most, most), w.at[1] + clamp(a[1] - b[1], -most, most), w.at[2]] }) }
+  /** The highest place on the screen where ground can be held. Nearer to the horizon a pixel is a kilometre. */
+  private get brim() { const { tilt, fov } = this.pose; return (this.size[1] / 2) * (1 - Math.tan(tilt - Math.max(0.12, tilt * 0.45)) / Math.tan((fov * Math.PI) / 360)) }
+  /** Takes hold of the ground at a place on the screen. It stays under the hand until `letGo`. */
+  grab(x: number, y: number) { if (this.way !== 'over') return; const off = Math.max(0, this.brim - y), on = this.pick(x, y + off); this.still(); if (on) this.grip = { on, x, y, off } }
+  /** The hand is here now. It takes hold first if it could not before, as on the way up. */
+  pull(x: number, y: number) { if (!this.grip) this.grab(x, y); else { this.grip.x = x; this.grip.y = y } }
+  /** The ground runs on for a moment, unless the hand rested first (`rested`) or the player wants calm. */
+  letGo(rested = false) { this.grip = null; if (rested || this.calm) this.pace = [0, 0] }
+  private still() { this.grip = null; this.pace = [0, 0]; this.swinging = false }
+  /** Moves the eye so that the held ground is under the hand, whatever else moved it this frame. */
+  private hold(was: Pose, dt: number) {
+    const { on, x, y, off } = this.grip!, { eye, d } = this.ray(x, Math.max(y + off, this.brim))
+    if (d[2] > -0.02 || eye[2] <= on[2]) return
+    const t = (on[2] - eye[2]) / d[2], { at } = this.pose
+    this.keep({ ...this.want, at: [at[0] + on[0] - eye[0] - d[0] * t, at[1] + on[1] - eye[1] - d[1] * t, at[2]] })
+    const [e, n] = this.want.at, k = 1 - Math.exp(-dt * 20); this.pose.at = [e, n, at[2]]
+    if (dt > 0) this.pace = [lerp(this.pace[0], (e - was.at[0]) / dt, k), lerp(this.pace[1], (n - was.at[1]) / dt, k)]
+  }
+  private glide(dt: number) {
+    const [e, n] = this.pace; if (!e && !n) return
+    if (Math.hypot(e, n) < this.pose.far * 0.01) { this.pace = [0, 0]; return }
+    // The picture and where it is going move together, so nothing is left to catch up with.
+    const { want: w, pose: p } = this, x = w.at[0], y = w.at[1], k = Math.exp(-dt / 0.22); this.keep({ ...w, at: [x + e * dt, y + n * dt, w.at[2]] })
+    this.pose = { ...p, at: [p.at[0] + this.want.at[0] - x, p.at[1] + this.want.at[1] - y, p.at[2]] }; this.pace = [e * k, n * k]
+  }
   /** Along the screen, in shares of the distance: for keys and sticks. */
   slide(right: number, ahead: number) { if (this.way !== 'over') return; const w = this.want, d = w.far, c = Math.cos(w.turn), s = Math.sin(w.turn); this.keep({ ...w, at: [w.at[0] + (c * ahead + s * right) * d, w.at[1] + (s * ahead - c * right) * d, w.at[2]] }) }
-  swing(turn: number, tilt: number) { if (this.way === 'over') this.keep({ ...this.want, turn: this.want.turn + turn, tilt: this.want.tilt + tilt }) }
+  /** `byHand`: the view keeps up with a drag; keys ease it. */
+  swing(turn: number, tilt: number, byHand = false) { this.swinging = byHand; if (this.way === 'over') this.keep({ ...this.want, turn: this.want.turn + turn, tilt: this.want.tilt + tilt }) }
   /** Nearer (less than 1) or further, towards a place on the screen. */
   zoom(times: number, x = this.size[0] / 2, y = this.size[1] / 2) {
     if (this.way !== 'over') return
