@@ -16,6 +16,7 @@ import { pose, stand as footing } from './place.ts'
 import { type AddPool, type Item, Pool, Pools } from './pool.ts'
 import { Meadow, ParkThings } from './parks.ts'
 import { StreetPools } from './street-trees.ts'
+import { Grove } from './grove.ts'
 import { ParkTrees } from './trees.ts'
 import { standing } from '../world/standing.ts'
 import { bin, box, hydrant, lampPost, merge, rod, utilityPole } from './shapes.ts'
@@ -43,6 +44,7 @@ export class Still {
   private thin = modelMaterial({ least: 0.12 })
   private kinds: Record<'posts' | 'poles' | 'signs' | 'yields' | 'lamps' | 'wood' | 'bins' | 'hydrants' | 'glow', Pool>
   private trees: StreetPools
+  private grove: Grove
   private wire = new THREE.LineBasicNodeMaterial({ color: '#3a3f44', transparent: true, opacity: 0.55 })
   private sheet: ReturnType<typeof nameSheet>
   private parkTrees: ParkTrees
@@ -59,13 +61,13 @@ export class Still {
     const f = face.getContext('2d')!; f.fillStyle = '#ffffff'; f.fillRect(0, 0, 128, 128); f.fillStyle = '#c0271d'; f.beginPath(); for (let i = 0; i < 8; i++) { const a = Math.PI / 8 + (i * Math.PI) / 4; f.lineTo(64 + 63 * Math.cos(a), 64 + 63 * Math.sin(a)) } f.fill(); f.fillStyle = '#fff'; f.font = '700 40px sans-serif'; f.textAlign = 'center'; f.fillText('STOP', 64, 78)
     const map = new THREE.CanvasTexture(face); map.colorSpace = THREE.SRGBColorSpace
     this.sheet = nameSheet(city, anisotropy); this.parked = new ParkedCars(city.ground); this.group.add(this.parked.group)
-    const { thin } = this, pool: AddPool = (parts, o) => this.pools.add(new Pool(this.group, parts, o)), leafy = modelMaterial({ leaves: true }), farLeafy = modelMaterial({ leaves: true, far: true }), still = { reach: 280, shadow: false }
+    const { thin } = this, pool: AddPool = (parts, o) => this.pools.add(new Pool(this.group, parts, o)), grove = new Grove(this.group, { near: 36, mid: 112, reach: 760, far: true }), still = { reach: 280, shadow: false }
     const plate = new THREE.CircleGeometry(0.4, 8, Math.PI / 8).rotateY(-Math.PI / 2).translate(-0.05, 2.5, 0), back = new THREE.CircleGeometry(0.4, 8, Math.PI / 8).rotateY(Math.PI / 2).translate(-0.04, 2.5, 0)
     const shine = new THREE.MeshBasicNodeMaterial({ color: '#ffcf8a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 })
     shine.opacityNode = smoothstep(0.5, 0, spot().sub(0.5).length()).mul(air.night).mul(0.34)
     const matt = modelMaterial(), down = (r: number, x: number) => new THREE.CircleGeometry(r, 3, -Math.PI / 2).rotateY(-Math.PI / 2).translate(x, 2.45, 0), flat = (color: string) => new THREE.MeshStandardNodeMaterial({ color, emissive: color, emissiveIntensity: 0.12, side: THREE.DoubleSide })
-    this.trees = new StreetPools({ height: (x, y) => city.ground.height(x, y) + pavementOf(city).lift(x, y) }, pool, { leafy, farLeafy, wood: thin, farWood: matt })
-    const stand = standing(city.graph, city.streets, []); this.parkTrees = new ParkTrees(city, pool, leafy, farLeafy, matt); this.parks = new ParkThings(city, pool, stand); this.meadow = new Meadow(city, pool, this.pools, stand)
+    this.trees = new StreetPools({ height: (x, y) => city.ground.height(x, y) + pavementOf(city).lift(x, y) }, grove, city.info.id); this.grove = grove; this.pools.add(grove)
+    const stand = standing(city.graph, city.streets, []); this.parkTrees = new ParkTrees(city, pool, grove, matt); this.parks = new ParkThings(city, pool, stand); this.meadow = new Meadow(city, pool, this.pools, stand)
     this.kinds = {
       posts: pool([{ geometry: merge([rod([0, 0, 0], [0, 0.95, 0], 0.045, '#f3f1ea'), rod([0, 0.62, 0], [0, 0.72, 0], 0.048, '#c9ccd0')]), material: matt }], still),
       poles: pool([{ geometry: rod([0, 0, 0], [0, 2.75, 0], 0.035, '#9a9da0'), material: thin }], still),
@@ -80,7 +82,7 @@ export class Still {
     const { city } = this, { graph, ground } = city, near: Block['near'] = [], mid: Block['mid'] = [], edges = this.edges.get(key) ?? []
     const cars = yield* this.parked.build(parked); near.push(...cars.flatMap((c) => c.meshes))
     // Street trees are the city's records. Those in parks come from the laser survey: see trees.ts.
-    const planted = this.trees.items(streetTrees(city, tile.trees).map((t) => ({ ...t, p: pavementOf(city).clear(t.p) ?? t.p })))
+    const planted = yield* this.trees.items(streetTrees(city, tile.trees).map((t) => ({ ...t, p: pavementOf(city).clear(t.p) ?? t.p })))
     yield
     // Posts beside separated bikeways, stop signs, street names.
     const posts: Item[] = [], poles: Item[] = [], signs: Item[] = [], yields: Item[] = []
@@ -100,10 +102,10 @@ export class Still {
     if (extra.wires.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(extra.wires, 3)); mid.push(new THREE.LineSegments(g, this.wire)) }
     yield
     mid.push(...this.names(this.junctions.get(key) ?? [])); yield
-    const grown = yield* this.parkTrees.build(tile.parkTrees ?? []), parks = yield* this.parks.build(key, tile); mid.push(...parks.meshes)
+    const grown = yield* this.parkTrees.build(tile.parkTrees ?? [], planted), parks = yield* this.parks.build(key, tile); mid.push(...parks.meshes)
     // Last, so that they come with the rest of their tile.
     this.parked.add(key, cars)
-    for (const [pool, items] of [...planted, ...grown, ...parks.items]) this.pools.put(pool, key, items)
+    for (const [pool, items] of [[this.grove, planted] as [Pool, Item[]], ...grown, ...parks.items]) this.pools.put(pool, key, items)
     for (const [k, items] of Object.entries({ posts, poles, signs, yields, lamps: extra.lamps, wood: extra.poles, bins: extra.bins, hydrants: extra.hydrants, glow })) this.pools.put(this.kinds[k as 'posts'], key, items)
     return { near, mid }
   }

@@ -8,7 +8,7 @@ import { hash, rng, type Rng } from '../geo/random.ts'
 import type { City } from './city.ts'
 import type { PackCity, PackTile } from './pack.ts'
 
-export const STREET_KINDS = ['plain', 'sycamore', 'box', 'magnolia', 'fig', 'evergreen', 'plum', 'cherry', 'narrow', 'elm', 'red', 'weeping', 'olive', 'gum', 'strawberry', 'conifer', 'feather', 'fan'] as const
+export const STREET_KINDS = ['plain', 'sycamore', 'box', 'magnolia', 'fig', 'evergreen', 'plum', 'cherry', 'narrow', 'elm', 'red', 'weeping', 'olive', 'gum', 'strawberry', 'conifer', 'feather', 'fan', 'locust', 'oak', 'maple', 'linden', 'pear', 'ginkgo', 'ash', 'pine', 'spruce'] as const
 export type StreetKind = (typeof STREET_KINDS)[number]
 
 /** First match wins. Trees are grouped by look, not by family. */
@@ -19,8 +19,14 @@ const NAMES: [StreetKind | 'none' | 'unnamed', RegExp][] = [
   ['feather', /^(phoenix|syagrus|howea|archontophoenix|jubaea|dypsis)/],
   ['fan', /^(washingtonia|trachycarpus|brahea|chamaerops|cordyline|yucca|palm)/],
   ['plum', /^(prunus (cerasifera|blireiana)|cercis canadensis 'forest|cotinus)|purpurea|after dark/],
-  ['narrow', /^(ginkgo|populus|cupressus sempervirens|juniperus|thuja|carpinus|liquidambar|liriodendron|metasequoia)/],
-  ['cherry', /^(prunus(?! (caroliniana|lyonii))|pyrus|malus|crat|cercis|lagerstroemia|cornus|chitalpa|chionanthus)/],
+  ['ginkgo', /^ginkgo/],
+  ['locust', /^(gleditsia|robinia|styphnolobium|sophora|gymnocladus|albizia|jacaranda|koelreuteria|cassia|parkinsonia)/],
+  ['ash', /^(fraxinus|juglans|carya|pistacia|ailanthus|cedrela|sorbus|phellodendron|sambucus)/],
+  ['maple', /^(acer|liquidambar|liriodendron)/],
+  ['linden', /^(tilia|cercidiphyllum|catalpa|morus|corylus|davidia)/],
+  ['pear', /^pyrus/],
+  ['narrow', /^(populus|cupressus sempervirens|juniperus|thuja|carpinus|metasequoia)/],
+  ['cherry', /^(prunus(?! (caroliniana|lyonii))|malus|crat|cercis|lagerstroemia|cornus|chitalpa|chionanthus)/],
   ['sycamore', /^(platanus|patanus)/], // the second is the city's own spelling
   ['box', /^(lophostemon|acacia melanoxylon|brachychiton|lagunaria|hymenosporum|lyonothamnus|elaeocarpus)/],
   ['magnolia', /^(magnolia|persea)/],
@@ -30,8 +36,11 @@ const NAMES: [StreetKind | 'none' | 'unnamed', RegExp][] = [
   ['gum', /^(eucalyptus|corymbia|grevillea)/],
   ['strawberry', /^arbutus/],
   ['olive', /^(olea|melaleuca|leptospermum|acacia|ceanothus)/],
-  ['conifer', /^(pinus|cupressus|cedrus|sequoia|araucaria|picea|calocedrus|pseudotsuga|cryptomeria|taxus)/],
-  ['elm', /^(ulmus|zelkova|celtis|fraxinus|acer|jacaranda|pistacia|tilia|betula|quercus|robinia|gleditsia|albizia|aesculus|alnus|morus|parrotia|nyssa|koelreuteria|cassia|cedrela)/],
+  ['spruce', /^(picea|abies|cedrus|sequoia|araucaria|calocedrus|pseudotsuga|cryptomeria|taxus|tsuga)/],
+  ['pine', /^(pinus)/],
+  ['conifer', /^(cupressus|chamaecyparis)/],
+  ['oak', /^(quercus|castanea|aesculus)/], // the evergreen ones went with the figs
+  ['elm', /^(ulmus|zelkova|celtis|betula|alnus|parrotia|nyssa|fagus|ostrya|eucommia)/],
   ['evergreen', /^(tristaniopsis|pittosporum|ligustrum|eriobotrya|laurus|myoporum|schinus|podocarpus|afrocarpus|photinia|rhaphiolepis|rhamnus|syzygium|ilex|dodonaea|prunus|citrus|cupaniopsis|azara|quillaja)/],
 ]
 /** The city writes `Latin name :: Common name`. */
@@ -68,7 +77,18 @@ const GROWTH: Record<Exclude<StreetKind, 'feather' | 'fan'>, Growth> = {
   gum: grows([5, 20], [2, 9], 28, 0.38, [0.2, 0.18], { into: 0.75 }),
   strawberry: grows([3, 7.5], [1.8, 5.5], 14, 0.32, [0.12, 0.15], { stems: true }),
   conifer: grows([4, 16], [2, 9], 30, 0.25, [0.2, 0.18], { lean: 8, into: 0.8 }),
+  locust: grows([4, 13], [2, 10], 18, 0.32, [0.15, 0.2]),
+  oak: grows([4, 16], [2, 10], 24, 0.28, [0.15, 0.18], { lean: 1.5 }),
+  maple: grows([3.5, 12], [2, 8.5], 18, 0.3, [0.15, 0.18]),
+  linden: grows([3.5, 12.5], [1.8, 8], 18, 0.26, [0.12, 0.15], { lean: 1.5 }),
+  pear: grows([3.5, 10.5], [1.6, 7], 14, 0.28, [0.12, 0.15]),
+  ginkgo: grows([3.5, 13.5], [1.4, 7], 18, 0.28, [0.18, 0.2]),
+  ash: grows([3.5, 13], [2, 9], 18, 0.32, [0.15, 0.18]),
+  pine: grows([4, 16], [2, 8], 26, 0.3, [0.2, 0.18], { lean: 5 }),
+  spruce: grows([3, 16], [1.8, 6], 22, 0.08, [0.18, 0.15], { lean: 1 }),
 }
+/** Kinds that were once drawn as another: a city pack built before the split keeps their middle trunk under the old name. */
+const WAS: Partial<Record<StreetKind, StreetKind>> = { locust: 'elm', oak: 'elm', maple: 'elm', linden: 'elm', ash: 'elm', pear: 'cherry', ginkgo: 'narrow', pine: 'conifer', spruce: 'conifer' }
 /** Larger trunks than this are taken for a slip in the records, except on palms. Inches. */
 const BIGGEST = 45
 export const isPalm = (kind: StreetKind) => kind === 'feather' || kind === 'fan'
@@ -113,8 +133,9 @@ export interface Kerb { /** From the trunk to the kerb line, metres. */ gap: num
 export function reachOver(t: Tree, k: Kerb): number {
   if (k.stop) return 0.6
   if (t.clear < 2.4) return k.lane ? 0 : 0.3 // young trees with low leaves
-  if (k.lane) return t.clear >= 4.3 && t.h >= 5.5 ? 3.5 : t.h >= 5.5 ? 1.5 : 0.6
-  return t.clear >= 4.3 ? 3.5 : t.clear >= 3.5 ? 2.4 : 1.8
+  // High crowns meet over the street, as they do in life: leaves have gaps now, and a rider sees through and below them.
+  if (k.lane) return t.clear >= 4.3 && t.h >= 5.5 ? 5 : t.h >= 5.5 ? 2.4 : 0.6
+  return t.clear >= 4.3 ? 5 : t.clear >= 3.5 ? 3.2 : 1.9
 }
 /** What the street asks of a tree at `p`. */
 export function kerbsBy(city: Pick<City, 'graph'>, p: Vec): { kerbs: Kerb[]; road: Vec | null } {
@@ -132,7 +153,7 @@ export function kerbsBy(city: Pick<City, 'graph'>, p: Vec): { kerbs: Kerb[]; roa
   }
   return { kerbs, road }
 }
-const SLIM = new Set<StreetKind>(['narrow', 'gum', 'conifer', 'box', 'sycamore'])
+const SLIM = new Set<StreetKind>(['narrow', 'gum', 'conifer', 'box', 'sycamore', 'ginkgo', 'pine', 'spruce', 'oak', 'linden', 'pear'])
 /** Lifts and narrows a street tree so that signs, signals and riders stay in view. The trunk never moves. */
 function prune(t: Tree, kerbs: Kerb[], road: Vec | null, wall: number, measured = false) {
   // Red flowers beside a red light could be taken for one.
@@ -171,12 +192,22 @@ export function middleTrunks(trees: Row[], species: string[]): Record<string, nu
   return Object.fromEntries([...known].sort(([a], [b]) => a.localeCompare(b)).map(([k, l]) => [k, l.sort((a, b) => a - b)[l.length >> 1]]))
 }
 const plainKind = (name: string): StreetKind => { const k = treeKind(name); return k === 'none' || k === 'unnamed' ? 'plain' : k }
+/** ASSUMED, by chance and not by place: which kinds stand where a survey saw a tree and nobody wrote down its name. Saskatoon's streets are mostly elm and ash with spruce between, Baku's pine, plane and olive; no one tree is known to be what it is drawn as. */
+const GUESSES: Record<string, [StreetKind, number][]> = {
+  '(unnamed, round)': [['elm', 0.36], ['ash', 0.32], ['maple', 0.14], ['linden', 0.18]], '(unnamed, narrow)': [['spruce', 0.55], ['narrow', 0.45]],
+  '(none)': [['pine', 0.34], ['sycamore', 0.26], ['olive', 0.16], ['elm', 0.14], ['conifer', 0.1]],
+}
+function kindAt(name: string, x: number, y: number): StreetKind {
+  let r = rng(hash(`kind ${x},${y}`))(); const list = GUESSES[name]
+  if (list) for (const [k, share] of list) { r -= share; if (r <= 0) return k }
+  return plainKind(name)
+}
 /** A tree as it would grow with nothing beside it. */
 function wild({ data }: Told, [x, y, size, s]: Row): Tree {
-  const p: Vec = [x, y], kind = plainKind(data.species[s])
+  const p: Vec = [x, y], kind = kindAt(data.species[s], x, y)
   if (measuredIn(data, kind)) return measuredTree(p, kind as Exclude<StreetKind, 'feather' | 'fan'>, size)
   const d = believed(size, kind)
-  return grown(p, kind, d || (data.trunks?.[kind] ?? 6) * between(rng(hash(`trunk ${x},${y}`)), 0.7, 1.4), !d, factorOf(data.species[s]))
+  return grown(p, kind, d || (data.trunks?.[kind] ?? data.trunks?.[WAS[kind] ?? kind] ?? 6) * between(rng(hash(`trunk ${x},${y}`)), 0.7, 1.4), !d, factorOf(data.species[s]))
 }
 const measuredIn = (data: Told['data'], kind: StreetKind) => data.treeHeights === true && !isPalm(kind)
 /** Metres from each tree to the nearest wall as high as its lowest leaves, or undefined with none within six. The pipeline keeps it with the tree, whose wall may stand on the next tile. */
