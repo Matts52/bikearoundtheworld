@@ -68,6 +68,8 @@ export interface Span { near: number; mid: number; reach: number; far: boolean }
 /** It stands among the pools of `things.ts` and is filled when they are. */
 export class Grove extends Pool {
   private stand = new Map<string, { list: Planted[]; box: [number, number, number, number] }>()
+  /** Told when the trees of a tile have come, so that what lies under them can follow. */
+  came: (box: [number, number, number, number]) => void = () => {}
   private kinds = new Map<string, { near: Copies; mid: Copies; a: Planted[]; b: Planted[] }>()
   private group2: THREE.Group; private span: Span; private edge: Edges
   private use: Record<'near' | 'mid', { leaf: THREE.Material; wood: THREE.Material }>
@@ -82,7 +84,7 @@ export class Grove extends Pool {
   override put(key: string, items: Item[]): boolean {
     if (!items.length) return this.drop(key)
     const box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity]; for (const { p } of items) { box[0] = Math.min(box[0], p[0]); box[1] = Math.min(box[1], p[1]); box[2] = Math.max(box[2], p[0]); box[3] = Math.max(box[3], p[1]) }
-    this.stand.set(key, { list: items as Planted[], box }); return true
+    this.stand.set(key, { list: items as Planted[], box }); this.came(box); return true
   }
   override drop(key: string): boolean { return this.stand.delete(key) }
   /** Trees whose tiles touch a square. */

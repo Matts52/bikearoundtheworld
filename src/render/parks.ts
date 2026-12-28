@@ -17,7 +17,7 @@ import { boulder } from './trees.ts'
 import { type Grove, type Planted, planted } from './grove.ts'
 import { strewnMaterial } from './leaves.ts'
 import { seasonOf } from './season.ts'
-import { stacks, surface, wallLayer } from './stock.ts'
+import { surface, wallLayer } from './stock.ts'
 import { dressed } from './street-trees.ts'
 import { pavementOf } from '../world/pavement.ts'
 import { attribute, float, mix, normalGeometry, positionGeometry, vec2, vec3 } from 'three/tsl'
@@ -100,7 +100,6 @@ export class ParkThings {
     const heap = (p: Vec, size: number, c: () => number) => { if (!stand.clear(p, size * 1.5)) return; const r = this.put(p, c() * 6.283, size * 0.35); r.m.scale(new THREE.Vector3(size * (0.8 + c() * 0.6), size * (0.55 + c() * 0.6), size * (0.7 + c() * 0.6))); add(this.rocks[c() < 0.5 ? 0 : 1], r) }
     for (const b of tile.barriers ?? []) if (b.kind === 'cliff') { const l = new Line(b.pts), c = rng(hash(`cliff${b.pts[0]}`)); for (let s = 0; s < l.length; s += 1.6) heap(l.place(s, (c() - 0.5) * 2.4).p, 1 + c() * 1.5, c); yield }
     // Beds of low planting.
-    const tint = new THREE.Color()
     for (const { a, box } of this.areas) {
       const part = meet(box, here)
       if (!part) continue
@@ -142,6 +141,8 @@ export class Meadow {
     this.grass = [0, 1].map((look) => pool([{ geometry: tuft(look), material: blades, tinted: true }], { reach: GRASS, shadow: false, most: 7000 }))
     this.litter = [0, 1].map((look) => pool([{ geometry: heap(look), material: fallen, tinted: true }], { reach: GRASS, shadow: false, most: 1600 }))
     city.streets.areas.forEach((a, i) => this.areas.add({ a, i }, ...boxOf(a.ring)))
+    // Ground that was sown before its trees came is sown again, now with their leaves on it.
+    trees.came = (b) => { this.job = null; for (const key of this.there) { const [i, j] = key.split(',').map(Number); if (i * CELL < b[2] && (i + 1) * CELL > b[0] && j * CELL < b[3] && (j + 1) * CELL > b[1]) this.there.delete(key) } }
   }
   /** Grows what is near for at most some milliseconds, nearest first. True when all of it is there. */
   grow([x, y]: Vec, reach: number, ms: number): boolean {
