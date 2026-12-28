@@ -23,7 +23,7 @@ const holds = (m: THREE.Matrix4, box: THREE.Box3, camera: THREE.Vector3) => {
   const p = AT.copy(camera).applyMatrix4(WHEEL.copy(m).invert())
   // The camera rides 0.3 m over the roof of a van that waits close behind, a little more uphill, and the roof covers half the picture. A car's roof is too low for that: it stays, and tells that someone is there.
   if (box.max.y > TALL && p.y > box.max.y) p.y = Math.max(box.max.y, p.y - 0.35)
-  return box.distanceToPoint(p) <= 0.25
+  return box.distanceToPoint(p) <= 0.31
 }
 /** Full models within this many metres of the rider; then simpler ones; then the simplest. Parked cars end where the haze and the next row have hidden them. */
 const CLOSE = 38, MIDDLE = 120, CLOSE_PARKED = 26, MIDDLE_PARKED = 80, LAST_PARKED = 420, CLOSE_BIKE = 55
@@ -226,7 +226,7 @@ export class Movers {
     air.inside.value.copy(NOWHERE)
     for (let i = 0; i < this.n; i++) {
       const { m, box } = this.round[i]; if (!holds(m, box, camera)) continue
-      box.getCenter(AT); box.getSize(SIZE).multiplyScalar(0.5)
+      box.getCenter(AT); box.getSize(SIZE).multiplyScalar(0.5).addScalar(0.06)
       air.inside.value.copy(LOCAL.compose(AT, TURN.identity(), SIZE).premultiply(m).invert()); return
     }
   }

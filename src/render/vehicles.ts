@@ -111,7 +111,7 @@ export function vehicleMaterial(use: Use, moving: boolean): THREE.MeshStandardNo
   const light: N = mix(dots.r, uv.x, plain), painted: N = mix(dots.g, uv.y, plain).mul(glass.oneMinus()), metal: N = dots.a.mul(plain.oneMinus()), flakes = step(1.5, paint.w), dirt = paint.w.sub(flakes.mul(2))
   const lens = is(KIND.head).add(is(KIND.clear)), tail = is(KIND.tail), amber = is(KIND.amber), lamp = lens.add(tail).add(amber), lin = light.pow(2.2)
   // Road dust: thick by the wheels, thin at the windows, in patches that differ from car to car.
-  const patch: N = (texture(noise, vec2(spot.x.mul(0.31).add(spot.z.mul(0.2)).add(dirt.mul(7)), spot.y.mul(0.5))) as N), low = smoothstep(0.12, 0.95, spot.y).oneMinus().pow(1.4).mul(patch.r.mul(1.1).add(0.25)).add(patch.g.mul(0.05)).mul(dirt).clamp(0, 0.85).mul(lamp.mul(0.5).oneMinus())
+  const patch: N = (texture(noise, vec2(spot.x.mul(0.31).add(spot.z.mul(0.2)).add(dirt.mul(7)), spot.y.mul(0.5))) as N), low = smoothstep(0.1, 0.8, spot.y).oneMinus().pow(1.4).mul(patch.r.mul(1.1).add(0.25)).add(patch.g.mul(0.05)).mul(dirt).mul(0.5).clamp(0, 0.45).mul(lamp.mul(0.5).oneMinus())
   const tinted: N = mix(vec3(lin.mul(0.8)), paint.rgb.mul(lin.mul(1.46).min(1)), painted), lamps: N = vec3(lin.mul(0.8).add(0.04)).mul(lens).add(vec3(0.62, 0.02, 0.015).mul(lin.add(0.12)).mul(tail)).add(vec3(0.85, 0.24, 0.02).mul(lin.add(0.12)).mul(amber))
   const clean: N = mix(mix(tinted, lamps, lamp), vec3(0.1, 0.108, 0.11), glass)
   p.colorNode = mix(clean, vec3(0.115, 0.1, 0.082), low.mul(mix(0.3, 1, painted.max(glass))))

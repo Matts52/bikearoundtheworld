@@ -212,6 +212,8 @@ export async function build(_rows: Row[]) {
     let spots = wheels.map((w) => bounds(w)); const front = spots.filter((b) => b.mid[0] > 0), back = spots.filter((b) => b.mid[0] < 0)
     if (front.length < 2 || back.length < 2) throw new Error(`${plan.name}: ${front.length} front wheels and ${back.length} back ones`)
     const mean = (l: number[]) => l.reduce((a, b) => a + b, 0) / l.length; let axles: [number, number] = [mean(back.map((b) => b.mid[0])), mean(front.map((b) => b.mid[0]))]
+    // Clear covers over headlamps would be dark windows from further off, with no lamp to be seen.
+    body = each(body, (a, b, c) => { const m = middle(a, b, c); return a.kind === KIND.glass && m[0] > axles[1] - 0.1 && m[1] < 1 && plan.name !== 'bus' && !plan.truck ? [] : [a, b, c] }).flat()
     if (plan.truck) ({ body, axles } = boxed(body, axles, plan))
     const pick = front.findIndex((b) => b.mid[2] > 0), one = spots.indexOf(front[pick]), r = spots[one].size[1] / 2, half = spots[one].size[2] / 2
     // Turned to true round, whatever the car was stretched by, and with its face out to the right.
