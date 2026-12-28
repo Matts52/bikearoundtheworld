@@ -1,6 +1,6 @@
 # Critique, Baku, round 1 (unfinished)
 
-Build: commit fbd39f4, Baku pack 97b1e923bdf6, 2026-12-27. Critics back: `cycling-safety-expert`, `code-reviewer`, `fidelity-auditor`. Not started: `playtester`, `qa-engineer`, `performance-engineer` (needs a quiet machine). No human verdict is recorded. **Decision so far: not ready.**
+Build: commit fbd39f4, Baku pack 97b1e923bdf6, 2026-12-27. Critics back: `cycling-safety-expert`, `code-reviewer`, `fidelity-auditor`, `playtester`. At work: `qa-engineer`. Not started: `performance-engineer` (needs a quiet machine). No human verdict is recorded. **Decision so far: not ready.**
 
 "Fixed" means committed with a test, and not yet judged again by the critic who found it.
 
@@ -78,3 +78,22 @@ Held up: Flame Towers, Maiden Tower, Qoşa Qala, the photographed walls.
 Also open: on one Baku trip "Shortest" is longer than "Lower stress"; at 390 px the credit covers the speed card; a note lost in Saskatoon to the same key.
 
 Held up: 15 of 15 hand scores at the top of the range; San Francisco's and Saskatoon's packs, scores, routes and seeded runs identical; 450 Baku routes, none against the rules; packs rebuild byte for byte.
+
+## Playing it
+
+Build c7a8874, by the `playtester` agent: a script pressed the keys and followed the blue line. **No human played.** How easy it is to steer, how smooth it is and whether it is fun cannot be told from this. One ride ran on unattended through a lost connection; its messages from then are not counted.
+
+Best moments: round the Old City wall to the gate, and the Flame Towers filling the sky. A city of its own at the wall, towers, arcades and signs; not among the repeated beige blocks.
+
+| Severity | Finding | Outcome |
+|---|---|---|
+| High | "Get off and push" cannot be done: no control, the rider stays seated, riding the turn goes unnoticed | open |
+| High | A rider can go over 100 m out on the Caspian without a word | open |
+| High | 28 May to the Old City, first crossing: the line cuts a sidewalk corner into a parked van, about 90 words on screen; with larger text the notes cover the rider | open |
+| High | The lower-stress route ends with 370 m on six-lane Neftçilər (Hard) beside a Calm path, and nothing says why | open |
+| Medium | Əziz Əliyev: "Calm, painted bikeway" on the card, "street for walking" in a note | open |
+| Medium | An imported route loses its warnings and names | open |
+| Medium | Some places have no English; "old city" and "maiden tower" find hotels first; "train station" finds nothing | open |
+| Medium | The seafront hardly shows the sea; a grey veil at a red light near the towers; the place to find is behind you | open |
+| Medium | Bülbül crossing: hit by a car on green and told "riding against the traffic", once in five | open |
+| Low | "You have arrived" from 280 m; Escape closes the whole map | open |
