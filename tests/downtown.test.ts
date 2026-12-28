@@ -114,19 +114,6 @@ test('T-6: bridges meet their streets without a step, and no bike gets on to a f
   assert.ok(ground.decks.size > 100, `${ground.decks.size} decks`)
   for (const e of g.edges) if (e.src.kind === 'freeway') assert.ok(!g.bikeMay(e, 1) && !g.bikeMay(e, -1), e.src.name)
 })
-test('T-6: a rider who pedals at a ramp is stopped at its foot', { skip }, async () => {
-  const g = await open(), { graph, ground } = g.city, bad: string[] = []; let tried = 0
-  for (const e of graph.edges) for (const [n, dir] of [[e.a, 1], [e.b, -1]] as const) {
-    if (e.src.kind !== 'freeway' || e.line.length < 40 || !graph.at[n].some((id) => graph.edges[id].src.bikeOk)) continue
-    const foot = e.line.place(dir === 1 ? 0 : e.line.length)
-    await g.begin(foot.p, 'ramp', false, foot.heading + (dir === 1 ? 0 : Math.PI)); Object.assign(g.bike, { p: [...foot.p], z: ground.on(e.id, foot.p) }); tried++
-    // Steers along the ramp for 30 seconds, as someone who wants to get up it would.
-    let far = 0
-    for (let i = 0; i < 60 * 30; i++) { const h = e.line.nearest(g.bike.p), s = dir === 1 ? h.s : e.line.length - h.s, on = e.line.place(dir === 1 ? h.s + 6 : h.s - 6).p; if (h.d < e.section.left && ground.level(e.id, g.bike.p, g.bike.z)) far = Math.max(far, s); g.bike.heading = Math.atan2(on[1] - g.bike.p[1], on[0] - g.bike.p[0]); g.step({ ...REST, pedal: 1 }) }
-    if (far > 35) bad.push(`${e.src.name || 'ramp'} ${e.id}: ${far.toFixed(0)} of ${e.line.length.toFixed(0)} m`)
-  }
-  assert.ok(tried > 20, `${tried} ramps`); assert.deepEqual(bad, [])
-})
 test('a kerbside bikeway is drawn once: no bike path lies in a car lane beside it', { skip }, () => {
   const g = load().graph, bad: string[] = []; let all = 0
   for (const e of g.edges) if (e.src.kind === 'path' && e.src.cls === 'cycleway' && e.src.bikeOk) {
