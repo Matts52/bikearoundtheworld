@@ -41,7 +41,7 @@ Route planning, stress scores and GPX files left the game in cycle 9 at the play
 27. Saskatoon: signed on-road bike routes that the map lacks (64 blocks in the city's guide), by asking the city to list its guide or by mapping them
 28. Saskatoon: use the city's traffic counts, so quiet residential streets need not score "busy"
 29. Dirt and rough trails on the riverbank count as calm paths, though some climb 20% and more: tell surface and steepness
-30. Button signals and flashing crossings that work; Nutrien Tower, missing from both surveys; street-name signs as they look in Saskatoon
+30. Button signals and flashing crossings that work; street-name signs as they look in Saskatoon
 31. The electric bike helps up to 40 km/h when pushed; Canada's limit is 32 km/h
 32. Places in Saskatoon: say why a find matters, as in San Francisco; 41 places with no street a rider can reach; `check:places` against a record of its own
 33. Winter

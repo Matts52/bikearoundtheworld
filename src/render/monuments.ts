@@ -16,7 +16,7 @@ import { quays } from './quay.ts'
 import { rounded, Shell } from './shell.ts'
 import { chrysler, cityHall as newYorkCityHall, empireState, liberty, oneWtc, savingsBank, spruce, washingtonArch, woolworth } from './sights-new-york.ts'
 import { cityHall, coit, conservatory, ferry, salesforce, stMary, sutro, transamerica } from './sights-san-francisco.ts'
-import { bessborough } from './sights-saskatoon.ts'
+import { bessborough, eastTower, nutrien } from './sights-saskatoon.ts'
 import { isWall, walls } from './walls.ts'
 
 const SAND = '#cdb48c', COURSE = 0.8
@@ -57,7 +57,7 @@ const middle = (ring: Vec[]): Vec => [ring.reduce((t, p) => t + p[0], 0) / ring.
 export const MODELS: Record<string, (l: Landmark, city: City) => Model> = {
   transamerica, coit, salesforce, ferry, 'city-hall': cityHall, sutro, 'st-mary': stMary, conservatory,
   woolworth, spruce, arch: washingtonArch, 'ny-city-hall': newYorkCityHall, 'one-wtc': oneWtc, 'empire-state': empireState, chrysler, liberty, 'savings-bank': savingsBank,
-  bessborough,
+  bessborough, nutrien, 'river-landing-east': eastTower,
 }
 /** Those with a shape of another kind, by the map's own record. A sight without a model is drawn in its tile like any building. */
 const FLAMES = ['w253081850', 'w253082095', 'w253081914'], MAIDEN = 'w299418016'

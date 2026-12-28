@@ -55,7 +55,7 @@ export function flame(l: Landmark, city: City, hub: Vec): THREE.Mesh {
 }
 
 /** The share of a dot that a line covers. Lines lie at whole numbers and are `half` wide to each side; from afar they fade to an even tone and never shimmer. */
-const line = (x: N, half: number): N => { const w = fwidth(x).max(0.0001), d = abs(fract(x.add(0.5)).sub(0.5)); return mix(clamp(float(half).sub(d).div(w).add(0.5), 0, 1).mul(clamp(float(half * 2).div(w), 0, 1)), float(half * 2), smoothstep(0.4, 1, w)) }
+export const line = (x: N, half: number): N => { const w = fwidth(x).max(0.0001), d = abs(fract(x.add(0.5)).sub(0.5)); return mix(clamp(float(half).sub(d).div(w).add(0.5), 0, 1).mul(clamp(float(half * 2).div(w), 0, 1)), float(half * 2), smoothstep(0.4, 1, w)) }
 /** The same for one stretch, from `a` to `b` metres up. */
 const stretch = (y: N, a: N, b: N): N => { const w = fwidth(y).max(0.0001); return clamp(b.min(y.add(w.mul(0.5))).sub(a.max(y.sub(w.mul(0.5)))).div(w), 0, 1) }
 
