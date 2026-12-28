@@ -76,6 +76,7 @@ export class Game {
   dir: Dir = 1
   /** Share of each street ridden, by edge. */
   readonly ridden = new Map<number, number>()
+  /** Milliseconds of script in each of the last frames, for the measuring scripts. */
   frames: number[] = []
   /** The state changed, or a street became known. */
   onChange: () => void = () => {}
@@ -271,7 +272,7 @@ export class Game {
 
   // ---------- Every frame
   frame(now: number) {
-    const dt = Math.min(0.1, (now - this.last) / 1000 || STEP)
+    const began = performance.now(), dt = Math.min(0.1, (now - this.last) / 1000 || STEP)
     // The pick is only made easier behind the title screen, where a change of picture surprises nobody.
     if (this.state === 'title' && this.settings.quality === 'auto') this.tuner.add(now - this.last)
     this.last = now
@@ -289,6 +290,7 @@ export class Game {
     // In the same turn as the drawing: afterwards the canvas may be empty.
     if (this.picture) { this.picture = false; this.savePicture() }
     if (this.state === 'riding') { this.sound.volume = this.settings.volume; this.sound.update(this.bike, input, this.traffic, dt) }
+    this.frames.push(performance.now() - began); if (this.frames.length > 4000) this.frames.splice(0, 2000)
   }
   private look(): Look {
     const s = this.settings, b = this.bike, { orbit } = this.controls, title = this.state === 'title' && !this.choosing
@@ -362,12 +364,12 @@ export class Game {
   /** In a corner, or nose to nose with a car, the handlebars go round by themselves until there is a way on. */
   private unjam(input: Input, before: Vec) {
     const b = this.bike
-    if (input.pedal < 0.2 || this.pilot || dist(b.p, before) > 0.006) { this.jam = Math.max(0, this.jam - 2); return }
+    if (input.pedal < 0.2 || this.pilot || dist(b.p, before) > 0.006) { this.jam = Math.max(0, this.jam - 1); return }
     if (!this.jam) this.out = Math.sign(input.steer) || (this.tick % 2 ? 1 : -1)
-    if (++this.jam > 20) b.heading = angleDiff(b.heading + this.out * 0.035, 0)
+    if (++this.jam > 20) { this.jam = 60; b.heading = angleDiff(b.heading + this.out * 0.035, 0) }
   }
   private against(nx: number, ny: number) {
-    const fast = glance(this.bike, nx, ny)
+    const fast = glance(this.bike, nx, ny, this.jam <= 20)
     if (fast > 2 && this.cool <= 0) { this.sound.bump(Math.min(1, fast / 7)); this.bike.pose.wheelie -= Math.min(0.12, fast * 0.015); this.cool = 0.5 }
   }
   /** Bumping into someone: a small jolt for both, a word or a horn, and on it goes. */

@@ -7,7 +7,7 @@ import { projection, type Vec } from '../src/geo/coords.ts'
 import { inside } from '../src/geo/polyline.ts'
 import { Movers } from '../src/render/movers.ts'
 import { Rider } from '../src/render/rider.ts'
-import { Router } from '../src/route/router.ts'
+import { wayThrough } from '../src/sim/way.ts'
 import { newBike, stepBike } from '../src/sim/bike.ts'
 import { Pilot } from '../src/sim/pilot.ts'
 import { SIZE, Traffic, type Vehicle } from '../src/sim/traffic.ts'
@@ -15,7 +15,7 @@ import { crossing } from './crossing.ts'
 import { saskatoon } from './load.ts'
 
 const { load, skip } = saskatoon
-test('CITY-3: a route over the river can be planned and ridden end to end', { skip }, () => crossing(saskatoon, load().settings.ride.stops, 'calm', false, 473.6))
+test('CITY-3: a route over the river can be planned and ridden end to end', { skip }, () => crossing(saskatoon, load().settings.ride.stops, false, 473.6))
 test('someone on a path below a bridge stays below, and someone on it stays on it', { skip }, () => {
   const { ground, graph } = load(), open = [...ground.decks.values()].filter((d) => !d.closed)
   let seen = 0
@@ -55,9 +55,9 @@ test('someone on foot below a bridge is no concern of a rider on it', { skip }, 
   who.z = top; assert.notEqual(t.people.ahead(rider, 20), null, 'on the bridge they count')
 })
 test('the pilot stays on the trail where the suggested ride passes under the bridge it crosses later', { skip }, () => {
-  const c = load(), at = projection(c.info.origin), r = new Router(c).find(c.settings.ride.stops.map((p) => at.toLocal(...p)), 'calm')!, pilot = new Pilot(c.graph, r.pts), q = pilot.line.place(2), b = newBike(q.p, q.heading, r.z0), t = new Traffic(c.graph, 1, 0, 0, 0, c.ground)
+  const c = load(), at = projection(c.info.origin), r = wayThrough(c, c.settings.ride.stops.map((p) => at.toLocal(...p)))!, pilot = new Pilot(c.graph, r.pts), q = pilot.line.place(2), b = newBike(q.p, q.heading, r.z0), t = new Traffic(c.graph, 1, 0, 0, 0, c.ground)
   let was = pilot.s, worst = 0
-  while (pilot.s < 700) { stepBike(b, pilot.input(b, t, 1 / 60), 1 / 60, c.ground, 'road', 175, null, true); assert.ok(pilot.s - was < 5, `jumped from ${Math.round(was)} to ${Math.round(pilot.s)} m`); was = pilot.s; worst = Math.max(worst, pilot.line.nearest(b.p).d) }
+  while (pilot.s < 700) { stepBike(b, pilot.input(b, t, 1 / 60), 1 / 60, c.ground, null, true); assert.ok(pilot.s - was < 5, `jumped from ${Math.round(was)} to ${Math.round(pilot.s)} m`); was = pilot.s; worst = Math.max(worst, pilot.line.nearest(b.p).d) }
   assert.ok(worst < 1.2, `${worst.toFixed(1)} m off the route`)
 })
 test('what the map has in the parks stands on dry land, clear of every way, with no other city\'s trees', { skip }, () => {

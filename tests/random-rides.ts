@@ -1,8 +1,8 @@
 // Whole rides by the pilot between random places, in traffic and among people. Three test files share the seven rides, so they run at the same time.
 import assert from 'node:assert/strict'
-import { angleDiff } from '../src/geo/polyline.ts'
+import { angleDiff, Line } from '../src/geo/polyline.ts'
 import { rng } from '../src/geo/random.ts'
-import { Router } from '../src/route/router.ts'
+import { wayThrough } from '../src/sim/way.ts'
 import { newBike, stepBike } from '../src/sim/bike.ts'
 import { Pilot } from '../src/sim/pilot.ts'
 import { Traffic } from '../src/sim/traffic.ts'
@@ -11,16 +11,16 @@ import { load, somewhere } from './load.ts'
 
 /** Rides `from` to `to` of the seven, counting from 1. */
 export function randomRides(from: number, to: number) {
-  const c = load(), router = new Router(c), chance = rng(77)
+  const c = load(), chance = rng(77)
   let rides = 0, passes = 0
   for (let i = 0; rides < to; i++) {
-    const p = () => somewhere(chance), r = router.find([p(), p()], 'calm')
-    if (!r || r.length < 600 || r.length > 2200) continue
+    const p = () => somewhere(chance), r = wayThrough(c, [p(), p()]), length = r ? new Line(r.pts).length : 0
+    if (!r || length < 600 || length > 2200) continue
     if (++rides < from) continue
     const electric = rides % 2 === 0, pilot = new Pilot(c.graph, r.pts), q = pilot.line.place(2), b = newBike(q.p, q.heading), t = new Traffic(c.graph, i + 1, 80, 14, 90); t.fill(b); if (electric) pilot.top = 8.9
     for (let time = 0; !pilot.done; time += 1 / 30) {
-      assert.ok(time < r.length / 1.5 + 300, `ride ${i} stuck after ${Math.round(pilot.s)} of ${Math.round(r.length)} m`)
-      for (let k = 0; k < 2; k++) stepBike(b, pilot.input(b, t, 1 / 60), 1 / 60, c.ground, 'road', 175, null, electric)
+      assert.ok(time < length / 1.5 + 300, `ride ${i} stuck after ${Math.round(pilot.s)} of ${Math.round(length)} m`)
+      for (let k = 0; k < 2; k++) stepBike(b, pilot.input(b, t, 1 / 60), 1 / 60, c.ground, null, electric)
       t.step(1 / 30, b)
       if (b.v > 1) for (const w of t.people.list) assert.ok(!outOfBox(w.p, 0.15, b.p, b.heading, 1.8, 0.5), `ride ${i}: the pilot rode into someone on foot at ${Math.round(pilot.s)} m`)
       for (const v of t.vehicles) {

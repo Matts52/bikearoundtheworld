@@ -1,4 +1,5 @@
 // Places: from map records to search, signs, finds and routes.
+import { wayThrough } from '../src/sim/way.ts'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
@@ -6,7 +7,6 @@ import { kindOf, type PlaceRecord, readPlaces } from '../pipeline/places.ts'
 import { projection, type Vec } from '../src/geo/coords.ts'
 import { dist } from '../src/geo/polyline.ts'
 import { rng } from '../src/geo/random.ts'
-import { Router } from '../src/route/router.ts'
 import { wallKey } from '../src/world/fronts.ts'
 import { findPlaces, foundIds, type Place } from '../src/world/places.ts'
 import { load, skip, tile } from './load.ts'
@@ -46,11 +46,11 @@ test('finding stays a chosen list, and every place says when it was recorded', {
   for (const name of ['Painted Ladies', 'Castro Theatre', 'Old Mission Dolores', 'Buena Vista Park']) assert.ok(finds.some((p) => p.name === name && p.why), name)
 })
 test('a rider can get to places chosen by name, and away again, parks too', { skip }, () => {
-  const c = load(), r = new Router(c), from = projection(c.info.origin).toLocal(-122.42723, 37.76935), chance = rng(4), open = c.streets.places.filter((p) => p.door)
+  const c = load(), from = projection(c.info.origin).toLocal(-122.42723, 37.76935), chance = rng(4), open = c.streets.places.filter((p) => p.door)
   assert.ok(open.length / c.streets.places.length > 0.95)
   // The finds and the edges of the map are where this went wrong before.
   const edge = open.slice().sort((a, b) => b.p[0] - a.p[0]).slice(0, 15), some = Array.from({ length: 25 }, () => open[Math.floor(chance() * open.length)])
-  for (const p of new Set([...open.filter((x) => x.find), ...edge, ...some])) { assert.ok(r.find([from, p.door!], 'shortest'), `to ${p.name}`); assert.ok(r.find([p.door!, from], 'shortest'), `from ${p.name}`) }
+  for (const p of new Set([...open.filter((x) => x.find), ...edge, ...some])) { assert.ok(wayThrough(c, [from, p.door!]), `to ${p.name}`); assert.ok(wayThrough(c, [p.door!, from]), `from ${p.name}`) }
 })
 test('shop names hang on a street wall near the shop and never cover each other', { skip }, () => {
   const c = load(), byId = new Map(c.streets.places.map((p) => [p.id, p])), tiles = c.info.tiles.have.map(tile), signs = tiles.flatMap((t) => { const own = new Set(t.buildings.flatMap((b) => b.ring.map((_, i) => wallKey(b.id, i)))); return (t.signs ?? []).map((s) => { assert.ok(own.has(s.wall), `${s.name}: its wall is in another tile`); return { ...s, place: byId.get(s.id)! } }) }), walls = new Map<string, typeof signs>()

@@ -196,7 +196,7 @@ test('the rider that rides by itself comes to such a junction ready to stop, and
     const y = -200 + 80 + 0.01, line: Vec[] = [[-215, y - 1.3], [215, y - 1.3]], pilot = new Pilot(g, line), b = newBike([-214, y - 1.3], 0), t = new Traffic(g, seed, 30, 4, 10); t.fill(b)
     let time = 0, slow = Infinity
     for (; !pilot.done && time < 300; time += STEP) {
-      for (let k = 0; k < 2; k++) stepBike(b, pilot.input(b, t, 1 / 60), 1 / 60, flat, 'road', 175, null)
+      for (let k = 0; k < 2; k++) stepBike(b, pilot.input(b, t, 1 / 60), 1 / 60, flat, null, false)
       t.step(STEP, b)
       if (Math.abs(b.p[0] + 135) < 12) slow = Math.min(slow, b.v)
       if (b.v > 0.3) for (const v of t.vehicles) { const dx = b.p[0] - v.p[0], dy = b.p[1] - v.p[1], c = Math.cos(v.heading), s = Math.sin(v.heading); assert.ok(Math.abs(dx * c + dy * s) > v.len / 2 + 0.1 || Math.abs(-dx * s + dy * c) > v.width / 2 + 0.1, `seed ${seed}: touched a ${v.kind} at ${time.toFixed(0)} s`) }
