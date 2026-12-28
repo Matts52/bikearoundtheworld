@@ -35,13 +35,13 @@ const focus = (p: Page) => p.evaluate(() => { const e = document.activeElement a
 async function look(p: Page, name: string) {
   // On a busy machine the menu may still be sliding in.
   await p.waitForTimeout(700); await p.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity))
-  const bad = await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('#ui button, #ui .words b, #ui .speed b')].flatMap((e) => {
+  const bad = await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('#ui button, #ui .pin span, #ui .words b, #ui .speed b')].flatMap((e) => {
     const r = e.getBoundingClientRect(); if (!e.offsetParent || !r.width || e.closest('[inert]') || getComputedStyle(e).visibility === 'hidden') return []
     const what = (e.getAttribute('aria-label') ?? e.textContent ?? '').slice(0, 30), box = e.closest('.scrolls')?.getBoundingClientRect()
     if (box && (r.bottom > box.bottom || r.top < box.top)) return [] // scrolls into view
     if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) return [`${what}: cut off`]
     const top = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2)
-    return e.matches('button') && top && !e.contains(top) && !top.contains(e) && !top.closest('.menu.open') /* the open menu lies over the map; the list beside it has the same cities */ ? [`${what}: under ${top.className || top.tagName}`] : []
+    return e.matches('button') && top && !e.contains(top) && !top.contains(e) && !top.closest('.menu.open') /* the open menu lies over the map, and folds away */ ? [`${what}: under ${top.className || top.tagName}`] : []
   }))
   await p.screenshot({ path: `${out}/${name}.png` }); for (const b of bad) problems.push(`${name}: ${b}`)
 }
@@ -78,7 +78,7 @@ async function byPad() {
 async function small() {
   for (const [name, size, more] of [['phone', [390, 844], {}], ['wide-large-text', [1920, 1080], { bigText: true }]] as const) {
     const p = await open([...size], more); await look(p, `${name}-map`); await p.getByRole('button', { name: 'Menu' }).click(); await look(p, `${name}-menu`); await p.keyboard.press('Escape')
-    await p.locator(`.cities [data-city=${city}]`).click(); await state(p, 'riding'); await gone(p); await look(p, `${name}-ride`); await p.getByRole('button', { name: 'Pause' }).click(); await state(p, 'paused'); await look(p, `${name}-paused`); await p.context().close()
+    await p.locator(`.pin[data-city=${city}]`).click(); await state(p, 'riding'); await gone(p); await look(p, `${name}-ride`); await p.getByRole('button', { name: 'Pause' }).click(); await state(p, 'paused'); await look(p, `${name}-paused`); await p.context().close()
     console.log(`ok   ${name}: nothing cut off`)
   }
 }

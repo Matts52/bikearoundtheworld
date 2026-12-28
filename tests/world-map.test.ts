@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { around, BOXES, flight, held, MIDDLES, seen, sunAt, xOf, yOf } from '../src/ui/world/chart.ts'
+import { around, BOXES, flight, held, MIDDLES, seen, stand, sunAt, xOf, yOf } from '../src/ui/world/chart.ts'
 import { told } from '../src/ui/about.ts'
 import { clock } from '../src/ui/settings.ts'
 import { CITIES, listed } from '../src/world/cities.ts'
@@ -13,6 +13,16 @@ test('every city stands on the first view of the map, clear of its edges, in wid
 test('a new city needs no change to the map: its pin comes from where wandering starts', () => { for (const c of listed()) { const m = MIDDLES[c.id]; if (m) assert.ok(Math.hypot(m[0] - c.wander.at[0], m[1] - c.wander.at[1]) < 0.1, c.id) } })
 test('the earth always covers the window, however far one drags or zooms', () => {
   for (const tall of [0.5, 1, 2.2]) for (const c of [{ x: 5.3, y: -3, w: 9 }, { x: -0.2, y: 4, w: 0.0001 }]) { const h = held(c, tall); assert.ok(h.w <= 1 && h.y - (h.w * tall) / 2 >= yOf(80) - 1e-9 && h.y + (h.w * tall) / 2 <= yOf(-62) + 1e-9 && h.x >= 0 && h.x < 1) }
+})
+test('every city can be pressed on a phone, wherever the map is dragged: one out of view waits at the edge, clear of the others', () => {
+  const W = 390, H = 844, tall = H / W, room: [number, number, number, number] = [24, 100, W - 24, H - 36]
+  for (const w of [0.03, 0.2, 1]) for (let x = 0; x < 1; x += 0.05) for (const y of [0.2, 0.35, 0.6]) {
+    const c = held({ x, y, w }, tall), pins = stand(at.map((p) => { const [u, v] = seen(c, tall, ...p); return { x: u * W, y: v * H } }), room)
+    pins.forEach((p, i) => {
+      assert.ok(p.x >= room[0] && p.x <= room[2] && p.y >= room[1] && p.y <= room[3], `${CITIES[i].id} outside at ${x}, ${y}, ${w}`)
+      if (p.away) for (const o of pins) assert.ok(o === p || Math.hypot(o.x - p.x, o.y - p.y) > 43, `${CITIES[i].id} covered at ${x}, ${y}, ${w}`)
+    })
+  }
 })
 test('a flight starts where the map is, only goes down, and ends over the city', () => {
   const from = around(at, 0.56), [lon, lat] = MIDDLES['new-york'], first = flight(from, lon, lat, 0); assert.ok(Math.abs(first.x - from.x) < 1e-9 && Math.abs(first.w - from.w) < 1e-9)

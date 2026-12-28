@@ -1,11 +1,11 @@
 // The first screen: the earth, with a pin on every city. One click flies there, and the flight lasts for as long as the city takes to load.
 import type { CitySettings } from '../../world/cities.ts'
 import { h } from '../dom.ts'
-import { around, type Cam, held, MIDDLES, seen, xOf, yOf } from './chart.ts'
+import { around, type Cam, held, MIDDLES, seen, stand, xOf, yOf } from './chart.ts'
 import type { Ask, Told } from './earth.ts'
 import EarthWorker from './earth.worker.ts?worker'
 
-interface Pin { city: CitySettings; at: [number, number]; el: HTMLButtonElement; label: HTMLElement; row: HTMLButtonElement; size: [number, number] }
+interface Pin { city: CitySettings; at: [number, number]; el: HTMLButtonElement; label: HTMLElement; size: [number, number] }
 const FEW = matchMedia('(pointer: coarse)')
 export interface MapWants { cities: CitySettings[]; chosen: string; base: string; hour: () => number; calm: () => boolean; pick: (id: string) => void }
 
@@ -13,6 +13,7 @@ export class WorldMap {
   readonly el: HTMLElement
   chosen: string
   private want: MapWants
+  private head = h('header', {}, h('h1', {}, 'Wiggle'), h('p', {}, 'Pick a city. Ride anywhere.'))
   private canvas = h('canvas.earth', { 'aria-hidden': true })
   private pins: Pin[]
   private cam: Cam
@@ -28,20 +29,18 @@ export class WorldMap {
   constructor(want: MapWants) {
     this.want = want; this.chosen = want.chosen
     this.pins = want.cities.map((city) => {
-      const at = MIDDLES[city.id] ?? city.wander.at, label = h('span', {}, city.name), go = () => this.want.pick(city.id), hot = () => this.mark(city.id)
-      const el = h('button.pin', { onclick: () => { if (!this.moved) go() }, onfocus: hot, onpointerenter: hot, 'data-city': city.id, 'aria-label': `Ride in ${city.name}` }, h('i'), label)
-      const row = h('button', { onclick: go, onfocus: hot, onpointerenter: hot, 'data-city': city.id }, h('b', {}, city.name), h('span', {}, city.covers[0].toUpperCase() + city.covers.slice(1)))
-      return { city, at, el, label, row, size: [0, 0] }
+      const at = MIDDLES[city.id] ?? city.wander.at, label = h('span', {}, city.name), hot = () => this.mark(city.id)
+      const el = h('button.pin', { onclick: () => { if (!this.moved) this.want.pick(city.id) }, onfocus: hot, onpointerenter: hot, 'data-city': city.id, 'aria-label': `Ride in ${city.name}`, title: city.covers[0].toUpperCase() + city.covers.slice(1) }, h('i'), label)
+      return { city, at, el, label, size: [0, 0] }
     })
     // The pins stand in the order of the map, west to east, which is also the order of the arrow keys.
     const west = [...this.pins].sort((a, b) => a.at[0] - b.at[0])
     this.el = h('main.world', {}, this.canvas, h('div.pins', { role: 'group', 'aria-label': 'Cities on the map' }, ...west.map((p) => p.el)),
-      h('header', {}, h('h1', {}, 'Wiggle'), h('p', {}, 'Pick a city. Ride anywhere.')),
-      h('nav.cities', { 'aria-label': 'Cities' }, ...west.map((p) => p.row)), h('p.by', {}, 'Earth: NASA'))
+      this.head, h('p.by', {}, 'Earth: NASA'))
     this.cam = this.home(); this.open(); this.listen(); this.mark(this.chosen, true); this.place()
   }
   private get tall() { return innerHeight / innerWidth }
-  /** All cities at once; in a narrow window the chosen one and its neighbours, for the pins would be too close to press. */
+  /** All cities at once; in a narrow window the chosen one and its neighbours, for the pins would be too close to press. The others wait at the edge. */
   private home(): Cam {
     const here = this.pins.find((p) => p.city.id === this.chosen) ?? this.pins[0]
     return this.tall > 1.1 && here ? held({ x: xOf(here.at[0]), y: yOf(here.at[1]) + 0.05, w: 0.2 }, this.tall) : around(this.pins.map((p) => p.at), this.tall)
@@ -49,7 +48,7 @@ export class WorldMap {
   private size() { const sharp = Math.min(devicePixelRatio || 1, 2), most = 2880 / Math.max(innerWidth, innerHeight); const k = Math.min(sharp, most); return { is: 'size', w: Math.round(innerWidth * k), h: Math.round(innerHeight * k) } as const }
   private open() {
     const pins = this.pins.map((p) => p.at), base = new URL(this.want.base, location.href).href
-    const told = (t: Told) => { if (t.is === 'drawn') { this.el.classList.add('drawn'); document.documentElement.dataset.map = 'yes' } else this.el.classList.add('plain') /* no picture: the names and the list still work */ }
+    const told = (t: Told) => { if (t.is === 'drawn') { this.el.classList.add('drawn'); document.documentElement.dataset.map = 'yes' } else this.el.classList.add('plain') /* no picture: the pins and their names still work */ }
     const begin = () => { this.ask(this.size()); this.ask({ is: 'still', on: this.want.calm() }); this.ask({ is: 'see', cam: this.cam }); this.light(true) }
     try {
       const canvas = this.canvas.transferControlToOffscreen(), worker = new EarthWorker()
@@ -68,13 +67,13 @@ export class WorldMap {
   mark(id: string, quiet = false) {
     if (this.flying || (id === this.chosen && !quiet)) return
     this.chosen = id
-    for (const p of this.pins) for (const b of [p.el, p.row]) { b.classList.toggle('on', p.city.id === id); if (p.city.id === id) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current') }
+    for (const p of this.pins) { p.el.classList.toggle('on', p.city.id === id); if (p.city.id === id) p.el.setAttribute('aria-current', 'true'); else p.el.removeAttribute('aria-current') }
     if (!quiet) this.light()
   }
   /** Starts on the way: the pictures of the chosen city, before it is asked for. */
   warm() { const p = this.pins.find((x) => x.city.id === this.chosen); if (p && MIDDLES[p.city.id]) this.ask({ is: 'near', id: p.city.id, at: p.at }) }
   /** Where the keyboard starts: one press rides in the last city. */
-  focus() { const row = this.pins.find((p) => p.city.id === this.chosen); (row?.el.offsetParent && !row.el.hidden ? row.el : row?.row)?.focus({ preventScroll: true }) }
+  focus() { this.pins.find((p) => p.city.id === this.chosen)?.el.focus({ preventScroll: true }) }
   fly(id: string) {
     const p = this.pins.find((x) => x.city.id === id); if (!p) return
     this.mark(id, true); this.light(); this.flying = true; this.el.classList.add('flying'); this.el.inert = true
@@ -93,14 +92,16 @@ export class WorldMap {
   }
   private place() {
     const put: [number, number, number, number][] = [], free = (b: [number, number, number, number]) => b[0] > 4 && b[2] < innerWidth - 4 && put.every((o) => b[2] < o[0] || b[0] > o[2] || b[3] < o[1] || b[1] > o[3])
-    const shown = this.pins.map((p) => { const [u, v] = seen(this.cam, this.tall, ...p.at); return { p, x: u * innerWidth, y: v * innerHeight } })
+    // Below the title and the menu's button, which the pins would lie under.
+    const stood = stand(this.pins.map((p) => { const [u, v] = seen(this.cam, this.tall, ...p.at); return { x: u * innerWidth, y: v * innerHeight } }), [24, this.head.offsetTop + this.head.offsetHeight + 24, innerWidth - 24, innerHeight - 36])
+    const shown = this.pins.map((p, i) => ({ p, ...stood[i] }))
     for (const { x, y } of shown) put.push([x - 8, y - 8, x + 8, y + 8])
-    for (const { p, x, y } of shown) {
-      p.el.hidden = x < -20 || y < -20 || x > innerWidth + 20 || y > innerHeight + 20; p.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`
-      if (p.el.hidden) continue
+    // Names at the edge have the least choice of side, so they go first.
+    for (const { p, x, y, away } of shown.sort((a, b) => Number(b.away) - Number(a.away))) {
+      p.el.classList.toggle('away', away); p.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`
       if (!p.size[0]) p.size = [p.label.offsetWidth, p.label.offsetHeight]
       const [w, t] = p.size, sides = { right: [x + 14, y - t / 2, x + 14 + w, y + t / 2], left: [x - 14 - w, y - t / 2, x - 14, y + t / 2], over: [x - w / 2, y - 14 - t, x + w / 2, y - 14], under: [x - w / 2, y + 14, x + w / 2, y + 14 + t] } as const
-      const side = (Object.keys(sides) as (keyof typeof sides)[]).find((k) => free([...sides[k]])) ?? 'right'
+      const side = (Object.keys(sides) as (keyof typeof sides)[]).find((k) => free([...sides[k]])) ?? (x > innerWidth / 2 ? 'left' : 'right')
       put.push([...sides[side]]); if (p.el.dataset.side !== side) p.el.dataset.side = side
     }
   }
@@ -109,7 +110,7 @@ export class WorldMap {
     addEventListener('resize', () => { for (const p of this.pins) p.size = [0, 0]; this.ask(this.size()); this.set(this.touched ? this.cam : this.home()) }, o)
     void document.fonts?.ready.then(() => { for (const p of this.pins) p.size = [0, 0]; if (!this.gone) this.place() })
     on.addEventListener('pointerdown', (e) => {
-      if (this.flying || (e.target as HTMLElement).closest('.cities, .menu')) return
+      if (this.flying || (e.target as HTMLElement).closest('.menu')) return
       this.hands.set(e.pointerId, [e.clientX, e.clientY]); this.push = [0, 0]; if (this.hands.size === 1) this.moved = false
     }, o)
     let was = 0

@@ -24,7 +24,7 @@ Read from the code at commit `47a62ca`; the game was not run for this.
 2. **Choosing a city** marks its pin and opens a small card: its name and tagline, "Ride again" if there is one, its suggested rides, Plan a route, Wander, and its saved routes and past rides. The city played last is already chosen when the game opens.
 3. **A side menu that folds away,** on the map screen: Settings in the groups they have now, Controls, and About (credits, and what is real and what is invented). Folded, it is one labelled button. It starts folded, and the game remembers how it was left.
 4. **The same side menu on the pause screen,** beside the street, in place of the separate Settings and Controls panels. "Keep riding", the traffic switches and "End ride" stay where they are.
-5. **A list of the cities** beside the map, always there in narrow windows. It does the same as the pins.
+5. ~~**A list of the cities** beside the map, always there in narrow windows. It does the same as the pins.~~ Built, then taken away on the player's request, 2026-12-28: the cities are only dots on the map. A city out of view waits as a ring at the edge of the window, on its side, so every city can still be pressed on a phone.
 
 **Not asked for here:** a globe that turns, a street map of the world, pins for cities that cannot be ridden, new settings, or a new planner. The planner's own city map stays as it is.
 
@@ -45,7 +45,7 @@ Read from the code at commit `47a62ca`; the game was not run for this.
 
 ## Done when
 
-- The game opens on the world map, and every city in `cities.ts` can be chosen from its pin and from the list.
+- The game opens on the world map, and every city in `cities.ts` can be chosen from its pin, in any window and wherever the map is dragged.
 - From opening, a returning player rides in the last city in one press. A different city takes two: choose, then ride.
 - The map can be used before any city pack has finished loading, and choosing another city does not first wait for the last one.
 - The side menu opens and folds by mouse, by keys and by gamepad, stays as it was left after a reload, and reaches every setting that exists today.
