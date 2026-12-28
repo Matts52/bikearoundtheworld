@@ -324,6 +324,12 @@ export class Game {
     const walk = pavementOf(this.city), spot = walk.at(p[0], p[1])
     return !walk.above(p[0], p[1], this.bike.z) && (spot.cut || spot.open) ? 'road' : 'off'
   }
+  /** On a freeway or its ramp, and not on a street or path that shares the ground with it. */
+  private freeway(p: Vec): boolean {
+    let on = false
+    for (const e of this.city.graph.around(p, 0)) if (e.src.kind === 'freeway' && this.level(e, p) && e.line.nearest(p).d < e.section.left) { on = true; break }
+    return on && this.surface(p) === 'off'
+  }
   private stay(b: Bike) {
     const [x, y] = pullIn(this.city.info, b.p, EDGE)
     if (x !== b.p[0] || y !== b.p[1]) { b.p[0] = x; b.p[1] = y; b.v = Math.min(b.v, 0.5); this.say('This is the edge of the map for now. Turn around, or press M to pick another place.', 'info', 'edge', 8) }
@@ -331,6 +337,7 @@ export class Game {
   private touch(b: Bike, before: Vec, level: number) {
     const dry = this.city.ground.sea(b.p[0], b.p[1], b.z)
     if (dry !== false) { const [x, y] = dry ?? before; b.p[0] = x; b.p[1] = y; if (!dry) b.z = level; b.v = Math.min(b.v, 1); this.say('That is the water. Turn back towards the street.', 'info', 'shore', 12) }
+    if (this.freeway(b.p) && !this.freeway(before)) { b.p[0] = before[0]; b.p[1] = before[1]; b.z = level; b.v = 0; this.say('That leads to a freeway, and bikes are not allowed on it. Turn back to the street.', 'teach', 'freeway', 12) }
     for (const r of [0.45, -0.45]) { // front and back of the bike
       const at: Vec = [b.p[0] + Math.cos(b.heading) * r, b.p[1] + Math.sin(b.heading) * r], hit = this.solid.push(at, 0.32, b.z)
       if (!hit) continue

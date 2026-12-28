@@ -1,6 +1,6 @@
 # Critique, cycle 3, downtown
 
-Builds: first look, commit e94ee3a; second look, commit cab11dd after New York was merged in, packs 59478543dbfe and 654960c3f544. Machine: Apple M1 Pro, shared with other work. Critics: `cycling-safety-expert`, `fidelity-auditor` and `code-reviewer` looked twice. @@CRITICS@@ No human played.
+Builds: first look, commit e94ee3a; second look, commit cab11dd after New York was merged in, packs 59478543dbfe and 654960c3f544. Machine: Apple M1 Pro, shared with other work. Critics: `cycling-safety-expert`, `fidelity-auditor` and `code-reviewer` looked twice. `playtester` played the build of 1a511d6 and an older one by script, `performance-engineer` timed 0a6a5cb, `qa-engineer` tested 1a511d6. No human played.
 
 ## Findings
 
@@ -32,6 +32,11 @@ Builds: first look, commit e94ee3a; second look, commit cab11dd after New York w
 | Major | From Twin Peaks the towers float in white haze | playtest | Open: backlog 51 |
 | Major | A ride to the Ferry Building from Powell and Market sets off the wrong way, then turns round behind two buses | playtest | Open: backlog 53 |
 | Major | The map opens on Duboce Park, and nothing on it says that downtown is there | playtest | Open: backlog 54 |
+| Major | A rider can pedal up 35 of 41 freeway ramps from end to end | qa | Fixed: stopped at the foot, with the reason. Test over every ramp that meets a street |
+| Major | "City Hall" cannot be found, and "Ferry Building" finds two tram stops first | qa | Fixed. Test. Sutro Tower is not in the downloaded data: backlog 54 |
+| Major | The Embarcadero ride passes Pier 39, crosses the road and ends in a car lane facing back | playtest | Fixed: it ends on the promenade at Pier 39, all at level 1. Test |
+| Minor | The survey gives the Aronson Building 132 m for 55 on the map, probably from the tower next door; people on foot still walk inside about 1.5 km of bike path; one 63 m piece of Market still lets cars in | qa | Open: backlog 50 and 51 |
+| Minor | Flat-like windows on the Ferry Building and City Hall; distance counts while pressed against the water; no warning before Chestnut's 20%; "ballpark" finds nothing; two yellow lines on the bikeway | playtest | Open: backlog 51 and 54 |
 | Minor | "Turn left on Howard Street" on a ride that stays on the shore; signs of traffic behind on a path; a kink in the route at Ferry Plaza | playtest | Open: backlog 54 |
 
 Seen by the builder and open: the transit terminal covers half of Natoma Street; people walk in the road by Pier 39; tunnel mouths are ramps (backlog 51).

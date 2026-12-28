@@ -45,6 +45,7 @@ export function kindOf(t: Record<string, string>): { kind: Kind; what: string } 
   if (t.craft) return is('service', t.craft)
   if (/^(fitness_centre|sports_centre|dance|sauna|amusement_arcade|escape_game|hackerspace|tanning_salon)$/.test(t.leisure ?? '')) return is('service', t.leisure)
   if (/^(hotel|hostel|motel|guest_house)$/.test(t.tourism ?? '')) return is('service', t.tourism)
+  if (t.amenity === 'townhall' && t.building) return is('sight', 'town hall')
   if (t.leisure === 'stadium' || TALL(t)) return is('sight', t.leisure === 'stadium' ? 'stadium' : 'tower')
   return null
 }
@@ -67,7 +68,7 @@ export function readPlaces(records: PlaceRecord[], pt: (c: number[]) => Vec, inA
     const twin = t.name ? out.find((x) => x.name === name && x.kind === sort.kind && (dist(x.p, p) < (worthIt(t, id) ? 80 : 25) || (x.ring.length > 2 && inside(p, x.ring)) || (ring.length > 2 && inside(x.p, ring)))) : undefined
     if (twin && sort.kind !== 'stop') { left['the same place twice']++; if (worthIt(t, id) && !['food', 'shop', 'service'].includes(sort.kind)) twin.find = true; continue }
     const checked = (t.check_date ?? '').match(/^\d{4}-\d{2}-\d{2}$/)?.[0] ?? '', date = [checked, (o.timestamp ?? '').slice(0, 10)].sort().at(-1)!, why = STORIES[id] ?? STORIES_BY_NAME[t.name]
-    const alt = [t.alt_name, t.old_name, t.short_name, t['name:en']].filter((x) => x && x !== name).join(', ')
+    const alt = [name.replace(/^San Francisco (?=\S+ \S)/, ''), t.alt_name, t.old_name, t.short_name, t['name:en']].filter((x) => x && x !== name).join(', ')
     out.push({ id, name, ...(alt ? { alt } : {}), ...sort, p: [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100], door: null, street: '', ...(t['addr:housenumber'] && t['addr:street'] ? { address: `${t['addr:housenumber']} ${t['addr:street']}` } : {}), date, ...(worthIt(t, id) && t.name && (why || !['food', 'shop', 'service'].includes(sort.kind)) ? { find: true as const } : {}), ...(why ? { why } : {}), ring })
   }
   return { places: out, left }

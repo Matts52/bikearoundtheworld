@@ -58,9 +58,9 @@ T-1 to T-8 are built. Main, with New York, was merged in during the cycle. What 
 | T-3 | A level bay, piers, and a shore that holds. Only San Francisco's low ground counts as sea |
 | T-4 | No private car starts, turns or parks on the closed part of Market Street, by test |
 | T-5 | Tunnels left out and named |
-| T-6 | Decks from the survey; the Bay Bridge is modelled by eye |
-| T-7 | Tower fronts and a skyline from across the city. The Transamerica Pyramid, City Hall and the Ferry Building have their shape |
-| T-8 | "Ride the Embarcadero", 4.5 km from the ballpark to Pier 39, 97% of it at level 1 and none above level 2 |
+| T-6 | Decks from the survey; the Bay Bridge is modelled by eye. A rider who pedals at a freeway ramp is stopped at its foot, by test |
+| T-7 | Tower fronts and a skyline from across the city; judged from pictures, no test. The Transamerica Pyramid, City Hall and the Ferry Building have their shape |
+| T-8 | "Ride the Embarcadero", 4.1 km from the ballpark to Pier 39, all of it at level 1. It ends on the promenade |
 
 **Scores changed in every city.** One-way streets with several lanes now count as the method says ([BUG-12](../bugs/bug-12-one-way-lanes.md)): 58 km of San Francisco, 11 km of New York and half a kilometre of Saskatoon score higher than before. Routes there may differ.
 

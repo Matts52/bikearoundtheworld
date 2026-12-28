@@ -49,7 +49,7 @@ export class Search {
   find(text: string, near: Vec = [0, 0]): Named[] {
     const all = words(text), want = all.filter((w) => !SMALL.has(w))
     if (!want.length) return all.length ? [] : this.places.filter((p) => p.find && p.door).sort((a, b) => dist(a.p, near) - dist(b.p, near) || a.name.localeCompare(b.name)).map(asNamed).concat(this.parks)
-    const typed = plain(text), hits = findPlaces(this.places, text, near, 24), starts = hits.filter((p) => plain(p.name).startsWith(typed)), exact = (p: Place) => plain(p.name) === typed
+    const typed = plain(text), hits = findPlaces(this.places, text, near, 24), called = (p: Place) => [p.name, ...(p.alt?.split(', ') ?? [])].map(plain), starts = hits.filter((p) => called(p).some((n) => n.startsWith(typed))), exact = (p: Place) => called(p).includes(typed)
     // The park before the cafe that is named after it, and before the car rental that has half its name.
     const begins = [...starts.filter((p) => exact(p) && p.find), ...(starts.some((p) => exact(p) && p.find) ? [] : starts.filter((p) => !exact(p) && p.find && plain(p.name).split(' ').length <= typed.split(' ').length + 1)), ...starts.filter((p) => exact(p) && !p.find), ...starts.filter((p) => !exact(p) && p.find), ...starts.filter((p) => !exact(p) && !p.find)].filter((p, i, l) => l.indexOf(p) === i).slice(0, 6)
     return [...this.parks.filter((p) => want.every((w) => p.words.some((x) => x.startsWith(w)))), ...begins.map(asNamed), ...this.crossing(want).slice(0, 24), ...hits.filter((p) => !begins.includes(p)).slice(0, 12).map(asNamed)]
