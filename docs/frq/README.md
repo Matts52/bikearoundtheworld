@@ -54,6 +54,9 @@ Written 2026-12-26, then revised against the first playable version (pull reques
 | [FRQ-47](frq-47-picture-levels.md) | Picture levels a player can trust | RIDE-2 | Small | No; beside FRQ-31 | requested |
 | [FRQ-48](frq-48-more-to-do-on-the-bike.md) | More to do on the bike | RIDE-1, RIDE-2 | Medium | No | requested; Matt chooses, the safety expert rules on tricks |
 | [FRQ-49](frq-49-the-card-chooses-what-to-draw.md) | The graphics card chooses what to draw | CITY-1 | Large | No; after FRQ-26 | requested; waits for research |
+| [FRQ-50](frq-50-downtown-and-the-embarcadero.md) | Downtown San Francisco and the Embarcadero | CITY-1, RIDE-1, ROUTE-1, EXPL-1 | Large | 37, as one line | built in [cycle 3, downtown](../cycles/cycle-3-downtown.md), waiting for the player to ride it |
+| [FRQ-51](frq-51-towers.md) | Buildings as tall, and as shaped, as the real ones | CITY-1, CITY-2 | Large | No | built in [cycle 3, downtown](../cycles/cycle-3-downtown.md), waiting for the player to ride it |
+| [FRQ-52](frq-52-the-bay-shore.md) | The bay shore: water, piers, bridges and freeways | CITY-1, RIDE-1 | Medium | No | built in [cycle 3, downtown](../cycles/cycle-3-downtown.md), waiting for the player to ride it |
 
 Sizes are guesses. Requirements are in [the product PRD](../prd/01-product.md).
 

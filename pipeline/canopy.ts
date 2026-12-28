@@ -6,6 +6,8 @@ import { type Origin, projection } from '../src/geo/coords.ts'
 import { ORIGIN } from './pilot-area.ts'
 
 export const SURVEY = 'https://usgs-lidar-public.s3.amazonaws.com/CA_SanFrancisco_1_B23'
+/** How deep to read: 7 for about 1 m between points, for trees; 6 for about 1.4 m, which is enough for roofs. */
+export const TREES = 7, ROOFS = 6
 const EARTH = 20037508.342789244, NONE = -32768
 export type Box = [number, number, number, number]
 export interface Area { south: number; west: number; north: number; east: number }
@@ -13,7 +15,7 @@ export interface Area { south: number; west: number; north: number; east: number
 export interface Canopy { x: number; y: number; nx: number; ny: number; z: Int16Array; observed: [string, string] }
 
 /** Boxes are longitude and latitude: west, south, east, north. */
-export async function surveyCanopy(area: Area, boxes: Box[], get: (url: string) => Promise<Buffer>, { survey, origin, depth }: { survey: string; origin: Origin; depth: number } = { survey: SURVEY, origin: ORIGIN, depth: 7 }): Promise<Buffer> {
+export async function surveyCanopy(area: Area, boxes: Box[], get: (url: string) => Promise<Buffer>, { survey, origin, depth }: { survey: string; origin: Origin; depth: number } = { survey: SURVEY, origin: ORIGIN, depth: TREES }): Promise<Buffer> {
   const { createLazPerf } = await import('laz-perf'), laz = await createLazPerf()
   const { toLocal } = projection(origin)
   const east = (lon: number) => (lon * EARTH) / 180, north = (lat: number) => (Math.log(Math.tan(((90 + lat) * Math.PI) / 360)) / Math.PI) * EARTH

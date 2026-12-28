@@ -87,6 +87,8 @@ export function simplify(pts: Vec[], tol: number): Vec[] {
   }
   return pts.filter((_, i) => keep.has(i))
 }
+/** The box around some points: west, south, east, north. */
+export const boxOf = (pts: Vec[]): [number, number, number, number] => { let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity; for (const [x, y] of pts) { w = Math.min(w, x); s = Math.min(s, y); e = Math.max(e, x); n = Math.max(n, y) } return [w, s, e, n] }
 export function inside(p: Vec, ring: Vec[]): boolean {
   let hit = false
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {

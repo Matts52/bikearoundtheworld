@@ -91,12 +91,12 @@ async function start() {
     hud.el.hidden = !(game.state === 'riding' || game.state === 'paused') || shell.name === 'map'; bottom.hidden = shell.name === 'map'
     if (game.state === 'riding') hud.update(now)
   }
-  // For tests and screenshots: ?ride=wiggle, ?ride=shortest or ?ride=lon,lat (&look=degrees, 90 is north) starts at once; &auto lets the pilot ride it.
+  // For tests and screenshots: ?ride=wiggle, ?ride=embarcadero, ?ride=shortest or ?ride=lon,lat (&look=degrees, 90 is north) starts at once; &auto lets the pilot ride it.
   const ride = ask.get('ride')
   Object.assign(window, { game, scout })
   if (ride) {
-    const at = ride.split(',').map(Number), where = at.length === 2 && at.every(Number.isFinite) ? game.local([at[0], at[1]]) : ride === 'shortest' ? game.plan([stops[0], stops[stops.length - 1]], 'shortest')! : suggested
-    await game.begin('pts' in where || game.router.snap(where) ? where : suggested, CITY.ride.name, false, ask.has('look') ? (Number(ask.get('look')) * Math.PI) / 180 : undefined)
+    const other = CITY.more?.[ride], at = ride.split(',').map(Number), where = at.length === 2 && at.every(Number.isFinite) ? game.local([at[0], at[1]]) : ride === 'shortest' ? game.plan([stops[0], stops[stops.length - 1]], 'shortest')! : other ? game.suggest(other)! : suggested
+    await game.begin('pts' in where || game.router.snap(where) ? where : suggested, (other ?? CITY.ride).name, false, ask.has('look') ? (Number(ask.get('look')) * Math.PI) / 180 : undefined)
     if (ask.has('auto') && 'pts' in where) game.ridePilot()
   } else await game.begin(scene, '', true)
   requestAnimationFrame(loop)

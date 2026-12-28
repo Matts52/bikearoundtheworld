@@ -2,6 +2,8 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { openCity } from '../src/world/city.ts'
+import { onMap } from '../src/world/area.ts'
+import type { Vec } from '../src/geo/coords.ts'
 import type { PackTile } from '../src/world/pack.ts'
 import { pavementOf } from '../src/world/pavement.ts'
 const walks = new Set<string>()
@@ -24,3 +26,5 @@ const open = (id: string) => {
 }
 export const { built, skip, load, tile, everything, paved } = open('sf-wiggle')
 export const saskatoon = open('saskatoon'), newYork = open('new-york')
+/** A place anywhere on the map, whose outline need not be one rectangle. */
+export const somewhere = (chance: () => number): Vec => { const { info } = load(), [w, s, e, n] = info.bounds; for (;;) { const p: Vec = [w + chance() * (e - w), s + chance() * (n - s)]; if (onMap(info, p)) return p } }

@@ -43,7 +43,7 @@ export class LaneGraph {
   /** Streets where the city lists a path beside the road. */
   readonly beside: Set<number>
   constructor(streets: PackStreets, city: PackCity, rules: Rules = { units: 'mph', speed: 25 }) {
-    this.rules = rules; this.complete = city.unsure !== undefined; this.untold = new Set(city.bikeUnsure); this.beside = new Set(city.beside)
+    this.rules = rules; this.complete = city.unsure !== undefined && !city.partial; this.untold = new Set(city.bikeUnsure); this.beside = new Set(city.beside)
     this.nodes = streets.nodes
     for (const b of city.bans) { const k = `${b.node}:${b.from}>${b.to}`; this.bans.set(k, b.bikes || !!this.bans.get(k)) }
     this.at = streets.nodes.map(() => [])
@@ -186,6 +186,8 @@ export class LaneGraph {
   around(p: Vec, r: number) { return this.grid.around(p, r) }
 
   carMay(e: Edge, dir: Dir) { return e.src.kind === 'street' && (dir === 1 ? e.src.fwd > 0 : e.src.back > 0) }
+  /** Private cars, that is: `carMay` answers for anything with an engine, buses and taxis too. */
+  privateMay(e: Edge, dir: Dir) { return !e.src.noCars && this.carMay(e, dir) }
   /** Not the wrong way, and not where the only lane that way is for buses, unless the city records a bikeway there. */
   bikeMay(e: Edge, dir: Dir) { return e.src.bikeOk && (dir === 1 ? e.src.fwd > 0 || e.bikeF !== null || e.src.kind !== 'street' : !e.src.oneway ? e.src.back > 0 || e.bikeB !== null || e.src.kind !== 'street' : e.src.bikeBack && (!e.src.busB || e.bikeB !== null)) }
   /** The posted limit, mph, or a guess that never makes a main road look calm: most streets have the city's usual limit, but unposted main roads run faster. */

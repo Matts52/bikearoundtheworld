@@ -17,14 +17,14 @@ test('clip keeps the part of a square where the value is positive', () => {
 test('sidewalks: nothing is raised on a road, a bikeway or a path', { skip }, () => {
   const city = load(), walk = paved()
   for (const e of city.graph.edges) {
-    if (e.src.kind === 'freeway') continue
+    if (e.src.kind === 'freeway' || city.ground.decks.has(e.id)) continue // a bridge has its own surface; what lies under it is not on it
     for (let s = 0; s < e.line.length; s += 7) for (const share of [-0.98, -0.5, 0, 0.5, 0.98]) { const p = e.line.place(s, share * e.section.left).p; assert.equal(walk.lift(...p), 0, `raised on ${e.src.name || e.src.kind} ${e.id} at ${s}`) }
   }
 })
 test('sidewalks: people walk on the slab, not in the road', { skip }, () => {
   const city = load(), walk = paved()
   let all = 0, off = 0
-  for (const e of city.graph.edges) for (const w of walksOf(city.graph).along(e.id)) if (w.kind === 'walk') for (let d = 0; d < w.line.length; d += 4) { all++; if (!walk.lift(...w.line.place(d).p)) off++ }
+  for (const e of city.graph.edges) for (const w of walksOf(city.graph).along(e.id)) if (w.kind === 'walk') for (let d = 0; d < w.line.length; d += 4) { all++; const p = w.line.place(d).p; if (!walk.lift(...p) && ![...city.graph.around(p, 3)].some((o) => o.src.kind === 'path' && o.line.nearest(p).d < o.section.left + 0.5)) off++ } // a path beside the street is a place to walk too
   assert.ok(all > 10000); assert.ok(off / all < 0.01, `${off} of ${all} places on foot are not on a sidewalk`)
 })
 test('sidewalks: a crosswalk meets a ramp that starts at the road and climbs to the slab', { skip }, () => {
@@ -47,14 +47,14 @@ test('sidewalks: paving reaches a wall close behind it, and never a mapped park'
 })
 test('sidewalks: poles that a corner or a wide junction left in the road are moved on to the slab', { skip }, () => {
   const walk = paved()
-  let moved = 0, stuck = 0
+  let moved = 0, stuck = 0, all = 0
   for (const e of blocks()) for (const [s, side] of [[e.trimA, 1], [e.line.length - e.trimB, -1]] as const) {
-    const p = e.line.place(s, side * (e.section.left + 0.9)).p, q = walk.clear(p)
+    const p = e.line.place(s, side * (e.section.left + 0.9)).p, q = walk.clear(p); all++
     if (!q) { stuck++; continue }
     const at = walk.at(...q); assert.ok(!at.cut && !at.open)
     if (q !== p) { moved++; assert.ok(at.road >= 0.4 && at.walk <= -0.4) }
   }
-  assert.ok(moved > 20, `${moved} moved`); assert.ok(stuck < 40, `${stuck} have nowhere to stand`)
+  assert.ok(moved > 20, `${moved} moved`); assert.ok(stuck < all * 0.005, `${stuck} of ${all} have nowhere to stand`)
 })
 test('sidewalks: the painter fills what a rounded corner gives to the road', { skip }, () => {
   const city = load(), walk = paved()

@@ -12,11 +12,12 @@ import { type Bike, EFFORT, type Input, newBike, REST, stepBike } from '../sim/b
 import { Pilot } from '../sim/pilot.ts'
 import { type Light, light } from '../sim/signals.ts'
 import { Traffic } from '../sim/traffic.ts'
+import { pullIn } from '../world/area.ts'
 import { type City, openCity } from '../world/city.ts'
-import { cityOf, HOME } from '../world/cities.ts'
+import { cityOf, HOME, type Suggested } from '../world/cities.ts'
 import type { Dir, Edge, OnStreet } from '../world/graph.ts'
 import { apart } from '../world/ground.ts'
-import type { PackTile } from '../world/pack.ts'
+import type { PackInfo, PackTile, Tall } from '../world/pack.ts'
 import { foundIds, type Place } from '../world/places.ts'
 import { pavementOf } from '../world/pavement.ts'
 import { outOfBox, Solid } from '../world/solid.ts'
@@ -123,8 +124,13 @@ export class Game {
     const heights = async (r: Response) => { const b = await r.arrayBuffer(), h = new Uint8Array(b, 0, 2); return h[0] === 0x1f && h[1] === 0x8b ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b }
     const [info, streets, data, ground, far] = await Promise.all([get('pack.json').then((r) => r.json()), get('streets.json').then((r) => r.json()), get('city.json').then((r) => r.json()), get('ground.bin').then(heights), get('far.bin').then((r) => r.arrayBuffer())])
     await tell(0.35, 'Connecting the lanes')
-    return new Game(openCity(info, streets, data, ground, far), store, seed ?? 1, (key) => get(`tiles/${key}.json?${info.hash}`, 10).then((r) => r.json() as Promise<PackTile>))
+    const game = new Game(openCity(info, streets, data, ground, far), store, seed ?? 1, (key) => get(`tiles/${key}.json?${info.hash}`, 10).then((r) => r.json() as Promise<PackTile>))
+    if ((info as PackInfo).skyline) game.tall = () => get(`skyline.json?${info.hash}`, 30).then((r) => r.json() as Promise<Tall[]>)
+    return game
   }
+  /** Fetches the skyline. It is wanted only once something is on the screen, and a ride without it is still a ride. */
+  private tall: (() => Promise<Tall[]>) | null = null
+  private async raiseSkyline() { const get = this.tall; this.tall = null; if (get) try { const tall = await get(); await new Promise((done) => setTimeout(done, 1500)) /* after the first moments of the ride, which have enough to do */; this.view.rise(tall) } catch { this.tall = get } }
   async show(canvas: HTMLCanvasElement, webgl: boolean, tell: (part: number, what: string) => Promise<void>) {
     this.view = new View(this.city, canvas, webgl); await this.view.open(tell, this.solid.rails)
     this.tuner = new Tuner(firstPick({ webgpu: this.view.backend === 'WebGPU', cores: navigator.hardwareConcurrency || 4, software: this.view.software }))
@@ -145,6 +151,9 @@ export class Game {
   local(at: [number, number]): Vec { return this.geo.toLocal(at[0], at[1]) }
   world(p: Vec): [number, number] { const [lon, lat] = this.geo.toLonLat(p[0], p[1]); return [Number(lon.toFixed(6)), Number(lat.toFixed(6))] }
 
+  private known = new Map<string, Route | null>()
+  /** One of the city's own rides, planned once. */
+  suggest(r: Suggested): Route | null { let way = this.known.get(r.name); if (way === undefined) this.known.set(r.name, (way = this.plan(r.stops.map((p) => this.local(p)), 'calm'))); return way }
   // ---------- Starting and stopping
   /** Puts the rider at the start of a route, or on the nearest street to a point, facing nearest to `look` if given. */
   async begin(where: Route | Vec, name: string, auto = false, look?: number, goal: Place | null = null) {
@@ -170,7 +179,7 @@ export class Game {
     if (call === this.begun) await this.view.settle(p)
     if (call !== this.begun) return
     this.starting = false; if (this.nearby.ready(p)) this.notes = this.notes.filter((n) => n.text !== FETCHING)
-    this.setState(auto ? 'title' : 'riding')
+    this.setState(auto ? 'title' : 'riding'); void this.raiseSkyline()
     if (!auto) { this.store.data.rodeBefore = true; this.store.write() }
   }
   /** Tells the streets how full to be. The settings can change at any moment, here or in another tab, and count as part of what the player does. */
@@ -292,9 +301,9 @@ export class Game {
     this.tick++
     const surface = this.surface(b.p), o = this.on, straight = o && o.s > o.edge.trimA + 2 && o.s < o.edge.line.length - o.edge.trimB - 2 && o.d < o.edge.section.left + 1
     const along = this.settings.assist && straight && !this.pilot ? (this.dir === 1 ? o.heading : o.heading + Math.PI) : null
-    const before: Vec = [b.p[0], b.p[1]], climb = b.climb
+    const before: Vec = [b.p[0], b.p[1]], level = b.z, climb = b.climb
     stepBike(b, input, STEP, this.city.ground, surface, EFFORT[this.settings.effort], along, this.settings.bike === 'electric')
-    this.stay(b); this.touch(b, before)
+    this.stay(b); this.touch(b, before, level)
     if (this.tick % 2 === 0) { this.crowd(); this.traffic.step(STEP * 2, b); if (this.meet()) return }
     this.cool = Math.max(0, this.cool - STEP)
     if (this.ride) {
@@ -315,11 +324,20 @@ export class Game {
     const walk = pavementOf(this.city), spot = walk.at(p[0], p[1])
     return !walk.above(p[0], p[1], this.bike.z) && (spot.cut || spot.open) ? 'road' : 'off'
   }
+  /** On a freeway or its ramp, and not on a street or path that shares the ground with it. */
+  private freeway(p: Vec): boolean {
+    let on = false
+    for (const e of this.city.graph.around(p, 0)) if (e.src.kind === 'freeway' && this.level(e, p) && e.line.nearest(p).d < e.section.left) { on = true; break }
+    return on && this.surface(p) === 'off'
+  }
   private stay(b: Bike) {
-    const [w, s, e, n] = this.city.info.bounds, x = clamp(b.p[0], w + EDGE, e - EDGE), y = clamp(b.p[1], s + EDGE, n - EDGE)
+    const [x, y] = pullIn(this.city.info, b.p, EDGE)
     if (x !== b.p[0] || y !== b.p[1]) { b.p[0] = x; b.p[1] = y; b.v = Math.min(b.v, 0.5); this.say('This is the edge of the map for now. Turn around, or press M to pick another place.', 'info', 'edge', 8) }
   }
-  private touch(b: Bike, before: Vec) {
+  private touch(b: Bike, before: Vec, level: number) {
+    const dry = this.city.ground.sea(b.p[0], b.p[1], b.z)
+    if (dry !== false) { const [x, y] = dry ?? before; b.p[0] = x; b.p[1] = y; if (!dry) b.z = level; b.v = Math.min(b.v, 1); this.say('That is the water. Turn back towards the street.', 'info', 'shore', 12) }
+    if (this.freeway(b.p) && !this.freeway(before)) { b.p[0] = before[0]; b.p[1] = before[1]; b.z = level; b.v = 0; this.say('That leads to a freeway, and bikes are not allowed on it. Turn back to the street.', 'teach', 'freeway', 12) }
     for (const r of [0.45, -0.45]) { // front and back of the bike
       const at: Vec = [b.p[0] + Math.cos(b.heading) * r, b.p[1] + Math.sin(b.heading) * r], hit = this.solid.push(at, 0.32, b.z)
       if (!hit) continue

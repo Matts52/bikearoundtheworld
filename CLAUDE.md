@@ -7,7 +7,7 @@ Explore a real city by bike and find your own lower-stress routes. Cities: San F
 - `npm run data:get`, then `npm run data:build`: download the public data, then build the city pack. Rebuild after any change in `pipeline/`. Both do every city, or one with `-- --city saskatoon` or `new-york`. `play:shots`, `data:audit` and the `perf` commands take `--city` too.
 - `npm run dev`: play at http://localhost:5173. `npm run build` makes the version to publish.
 - `npm run play:shots -- --tour`: pictures of every screen and hard place. The `run-game` skill has the rest.
-- `npm run perf`: time per frame without the screen's limit, on four fixed scenes of the built game. See the `perf-check` skill.
+- `npm run perf`: time per frame without the screen's limit, on eight fixed scenes of the built game in San Francisco, or some with `-- --only valencia,market`. See the `perf-check` skill.
 - `npm run perf:tiles`: a fast ride across the built city: download size, time to start, frames held for tiles, memory.
 - `npm run perf:load`: time to first pedal, download size and what blocks the page, from an empty cache at 50 Mbit/s. About a minute, after `npm run build`.
 - `npm run play:menus`: uses every menu by keys and by a simulated gamepad, changes city, and checks six window sizes, in under a minute. Run after a menu or HUD change.
@@ -29,7 +29,7 @@ TypeScript and Three.js, browser first. City packs are built offline; the game n
 ## Rules
 - Say "lower stress", with the reason and data date. Never call a route "safe".
 - Missing data is `unknown`, never a calm-looking default. Every feature keeps its source and date.
-- One source per property per city. No Google, Apple or Bing content as input, even by tracing (docs/adr/0002-data-and-licences.md).
+- One source per property per city, or per part of a city with a line between them (San Francisco's buildings). No Google, Apple or Bing content as input, even by tracing (docs/adr/0002-data-and-licences.md).
 - Never reward dangerous riding.
 - Speed is part of done: a change that adds to the scene, the city pack, start-up or the frame loop gets an allowance from the `performance-engineer` agent and a before and after measurement.
 - `data/raw`, `data/packs` and `docs/research/data` are generated. Change the script and rebuild.

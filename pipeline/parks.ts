@@ -1,6 +1,6 @@
 // What stands in the parks: trees from the laser survey (USGS), and benches, fences, rock and the like from OpenStreetMap.
 import type { Vec } from '../src/geo/coords.ts'
-import { clamp, dist, Grid, inside, Line, simplify } from '../src/geo/polyline.ts'
+import { boxOf, clamp, dist, Grid, inside, Line, simplify } from '../src/geo/polyline.ts'
 import { hash, rng } from '../src/geo/random.ts'
 import type { Area, AreaKind, Barrier, ParkThing, ParkTree, Thing, TreeKind, PackTile } from '../src/world/pack.ts'
 import type { Standing } from '../src/world/standing.ts'
@@ -62,7 +62,7 @@ const metres = (v?: string) => { const x = parseFloat(v ?? ''); return !Number.i
 
 export function readParks(records: ParkRecord[], pt: (c: number[]) => Vec, inArea: (p: Vec) => boolean, areas: Area[], stand: Standing) {
   const things: ParkThing[] = [], barriers: Barrier[] = [], left = { 'no position': 0, 'not in a park': 0, 'no room to stand': 0 }
-  const parks = areas.filter((a) => a.kind !== 'grass' && a.kind !== 'water').map((a) => ({ a, edge: new Line([...a.ring, a.ring[0]]) })), inPark = (p: Vec, pad: number) => parks.some(({ a, edge }) => inside(p, a.ring) || edge.nearest(p).d < pad)
+  const parks = areas.filter((a) => a.kind !== 'grass' && a.kind !== 'water').map((a) => ({ a, edge: new Line([...a.ring, a.ring[0]]), box: boxOf(a.ring) })), inPark = (p: Vec, pad: number) => parks.some(({ a, edge, box: [w, s, e, n] }) => p[0] > w - pad && p[1] > s - pad && p[0] < e + pad && p[1] < n + pad && (inside(p, a.ring) || edge.nearest(p).d < pad))
   for (const o of [...records].sort((a, b) => a.type.localeCompare(b.type) || a.id - b.id)) {
     const t = o.tags ?? {}, line = (o.geometry ?? []).filter((q): q is LonLat => q !== null && Number.isFinite(q.lat) && Number.isFinite(q.lon)).map((q) => pt([q.lon, q.lat]))
     if (t.barrier || t.natural === 'cliff') {
@@ -92,15 +92,20 @@ export function readParks(records: ParkRecord[], pt: (c: number[]) => Vec, inAre
 /** One tree for each separate top in the canopy, as wide as the canopy that falls away from it. */
 export function findTrees(canopy: Canopy, ground: (x: number, y: number) => number, areas: Area[], buildings: { ring: Vec[] }[]): { p: Vec; h: number; r: number }[] {
   const { x: X, y: Y, nx, ny } = canopy, up = new Float32Array(nx * ny), smooth = new Float32Array(nx * ny), green = new Uint8Array(nx * ny), known = (k: number) => canopy.z[k] !== -32768
-  const over = (ring: Vec[], pad: number, visit: (k: number, p: Vec) => void) => {
+  const over = (ring: Vec[], pad: number, visit: (k: number, p: Vec, within: boolean) => void) => {
     const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1])
-    for (let j = Math.max(1, Math.floor(Math.min(...ys) - pad - Y)); j < Math.min(ny - 1, Math.max(...ys) + pad - Y); j++) for (let i = Math.max(1, Math.floor(Math.min(...xs) - pad - X)); i < Math.min(nx - 1, Math.max(...xs) + pad - X); i++) visit(j * nx + i, [X + i + 0.5, Y + j + 0.5])
+    for (let j = Math.max(1, Math.floor(Math.min(...ys) - pad - Y)); j < Math.min(ny - 1, Math.max(...ys) + pad - Y); j++) {
+      // Where the outline crosses this row: a place is inside if an odd number of crossings lie beyond it. The same answer as inside(), without walking the outline for every square.
+      const y = Y + j + 0.5, cross: number[] = []
+      for (let a = 0, b = ring.length - 1; a < ring.length; b = a++) { const [ax, ay] = ring[a], [bx, by] = ring[b]; if (ay > y !== by > y) cross.push(((bx - ax) * (y - ay)) / (by - ay) + ax) }
+      for (let i = Math.max(1, Math.floor(Math.min(...xs) - pad - X)); i < Math.min(nx - 1, Math.max(...xs) + pad - X); i++) { let odd = false; for (const c of cross) if (X + i + 0.5 < c) odd = !odd; visit(j * nx + i, [X + i + 0.5, y], odd) }
+    }
   }
-  for (const a of areas) if (GREEN.has(a.kind)) over(a.ring, 6, (k, p) => {
-    if (!green[k] && inside(p, a.ring)) green[k] = 1
+  for (const a of areas) if (GREEN.has(a.kind)) over(a.ring, 6, (k, p, within) => {
+    if (within) green[k] = 1
     if (!up[k] && known(k)) up[k] = clamp(canopy.z[k] / 100 - ground(p[0], p[1]), 0, 60)
   })
-  for (const b of buildings) if (b.ring.length > 2) { const edge = new Line([...b.ring, b.ring[0]]); over(b.ring, 1.5, (k, p) => { if (up[k] && (inside(p, b.ring) || edge.nearest(p).d < 1.5)) up[k] = 0 }) }
+  for (const b of buildings) if (b.ring.length > 2) { const edge = new Line([...b.ring, b.ring[0]]); over(b.ring, 1.5, (k, p, within) => { if (up[k] && (within || edge.nearest(p).d < 1.5)) up[k] = 0 }) }
   for (let k = nx + 1; k < nx * ny - nx - 1; k++) if (up[k]) {
     // Squares the survey missed are left out of the average, not counted as bare ground.
     let sum = 0, weight = 0

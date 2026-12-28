@@ -22,9 +22,40 @@ class Shape {
     return m
   }
 }
+/** Freeways up on their bridges. Nobody in the game goes there, so they have no picture of their own, only colours: the roadway, its walls and its columns. In pieces, so that what is behind the rider costs nothing. */
+const PIECE = 700, ROAD = new THREE.Color('#5b5d62'), SIDE = new THREE.Color('#b3afa5'), BELOW = new THREE.Color('#8f8c84'), LINE = new THREE.Color('#dcd9d0')
+export function viaducts(city: City): THREE.Group {
+  const group = new THREE.Group(), { ground, graph } = city, pieces = new Map<string, { pos: number[]; nor: number[]; col: number[] }>()
+  for (const d of ground.decks.values()) if (d.closed) {
+    const mid = d.line.place(d.line.length / 2).p, key = `${Math.floor(mid[0] / PIECE)},${Math.floor(mid[1] / PIECE)}`, out = pieces.get(key) ?? { pos: [], nor: [], col: [] }; pieces.set(key, out)
+    const quad = (c: THREE.Color, ...q: [Vec, number][]) => { const p = q.map(([v, z]) => new THREE.Vector3(v[0], z, -v[1])), n = p[1].clone().sub(p[0]).cross(p[2].clone().sub(p[0])).normalize(); for (const i of [0, 1, 2, 0, 2, 3]) { out.pos.push(p[i].x, p[i].y, p[i].z); out.nor.push(n.x, n.y, n.z); out.col.push(c.r, c.g, c.b) } }
+    const n = Math.max(1, Math.round(d.line.length / 14)), at = (s: number, o: number, up = 0): [Vec, number] => { const p = d.line.place(s, o).p; return [p, ground.on(d.edge, p) + up] }
+    for (let i = 0; i < n; i++) {
+      const s0 = (d.line.length * i) / n, s1 = (d.line.length * (i + 1)) / n, l = d.left, r = -d.right
+      quad(ROAD, at(s0, r), at(s1, r), at(s1, l), at(s0, l)); quad(BELOW, at(s0, l, -THICK), at(s1, l, -THICK), at(s1, r, -THICK), at(s0, r, -THICK))
+      quad(SIDE, at(s1, l, 0.9), at(s0, l, 0.9), at(s0, l, -THICK), at(s1, l, -THICK)); quad(SIDE, at(s0, r, 0.9), at(s1, r, 0.9), at(s1, r, -THICK), at(s0, r, -THICK))
+      quad(SIDE, at(s0, l - 0.3, 0.9), at(s1, l - 0.3, 0.9), at(s1, l - 0.3), at(s0, l - 0.3)); quad(SIDE, at(s1, r + 0.3, 0.9), at(s0, r + 0.3, 0.9), at(s0, r + 0.3), at(s1, r + 0.3))
+      for (const o of [l - 1, r + 1]) quad(LINE, at(s0, o - 0.09, 0.03), at(s1, o - 0.09, 0.03), at(s1, o + 0.09, 0.03), at(s0, o + 0.09, 0.03))
+    }
+    // Columns in pairs, never on a street, a path or a track.
+    for (let s = PIER / 3; s < d.line.length; s += PIER * 0.8) for (const o of [d.left * 0.55, -d.right * 0.55]) {
+      const q = d.line.place(s, o), z = ground.on(d.edge, q.p) - THICK, land = ground.height(...q.p)
+      if (z - land < 2.5 || [...graph.around(q.p, 14)].some((e) => !ground.decks.has(e.id) && e.line.nearest(q.p).d < e.section.left + Math.max(e.section.sidewalkL, e.section.sidewalkR) + 1) || [...graph.around(q.p, 14)].some((e) => e.id !== d.edge && ground.decks.has(e.id) && ground.on(e.id, q.p) < z && e.line.nearest(q.p).d < e.section.left + 1)) continue
+      const c = Math.cos(q.heading) * 0.8, t = Math.sin(q.heading) * 0.8, ring: Vec[] = [[q.p[0] - c + t, q.p[1] - t - c], [q.p[0] + c + t, q.p[1] + t - c], [q.p[0] + c - t, q.p[1] + t + c], [q.p[0] - c - t, q.p[1] - t + c]]
+      ring.forEach((p, i) => { const e = ring[(i + 1) % 4]; quad(BELOW, [p, land - 1], [e, land - 1], [e, z], [p, z]) })
+    }
+  }
+  const material = new THREE.MeshLambertNodeMaterial({ vertexColors: true, side: THREE.DoubleSide })
+  for (const { pos, nor, col } of pieces.values()) {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeBoundingSphere()
+    const m = new THREE.Mesh(g, material); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; group.add(m)
+  }
+  return group
+}
 export function bridges(city: City, rails: Solid['rails'], painter: Painter, anisotropy: number): THREE.Group {
   const group = new THREE.Group(), body = new Shape(), rail = new Shape(), { ground, graph } = city
   for (const d of ground.decks.values()) {
+    if (d.closed && city.info.core) continue // viaducts() draws these: there are kilometres of them
     group.add(top(city, d, painter, anisotropy))
     const n = Math.max(1, Math.round(d.line.length / 6)), side = (s: number, o: number): [Vec, number] => { const p = d.line.place(s, o).p; return [p, ground.on(d.edge, p)] }, down = ([p, z]: [Vec, number], by: number): [Vec, number] => [p, z - by]
     for (let i = 0; i < n; i++) {

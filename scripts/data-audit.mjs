@@ -1,13 +1,15 @@
 // Counts what public data really holds for each pilot area, so claims about coverage can be re-checked.
-// Usage: npm run data:audit [-- --city saskatoon] [--write]   (--write saves docs/research/data/<city>-pilot-audit.json)
+// Usage: npm run data:audit [-- --city saskatoon] [--write]   (--write saves docs/research/data/<city>-pilot-audit.json, and <city>-downtown-pilot-audit.json for a second box)
 // Runs with --use-bundled-ca: some Node builds read a system certificate file that lacks the root data.sf.gov uses.
 // Any source that cannot be reached is reported as unavailable and the command exits 1; it is never counted as zero.
 import { writeFile } from 'node:fs/promises'
-import { chosen, AREAS, NEW_YORK, PILOT, SASKATOON } from '../pipeline/pilot-area.ts'
+import { chosen, AREAS, NEW_YORK, PART, PILOT, SASKATOON } from '../pipeline/pilot-area.ts'
 import { toNewYorkFeet } from '../pipeline/lambert.ts'
 
 const TIMEOUT = 20_000
-const box = `${PILOT.north},${PILOT.west},${PILOT.south},${PILOT.east}`
+/** The box being counted. A city of several boxes is counted box by box: the box round them all would count streets that are not in the game. */
+let B = PILOT.boxes[0]
+const within = () => `${B.north},${B.west},${B.south},${B.east}`
 const fetchOnce = async (url, options = {}) => {
   const r = await fetch(url, { ...options, signal: AbortSignal.timeout(TIMEOUT), headers: { 'user-agent': 'city-data-audit', ...options.headers } })
   if (!r.ok) throw new Error(`HTTP ${r.status}`)
@@ -17,9 +19,9 @@ const fetchOnce = async (url, options = {}) => {
 const fetchOk = (url, options) => fetchOnce(url, options).catch(() => fetchOnce(url, options))
 const soda = (id, params) => fetchOk(`https://data.sf.gov/resource/${id}.json?${new URLSearchParams(params)}`)
 const count = (id, column = 'shape', extra = '') => async () =>
-  Number((await soda(id, { $select: 'count(*) as n', $where: `within_box(${column},${box})${extra}` }))[0].n)
+  Number((await soda(id, { $select: 'count(*) as n', $where: `within_box(${column},${within()})${extra}` }))[0].n)
 const groups = (id, field) => async () => Object.fromEntries(
-  (await soda(id, { $select: `${field} as k,count(*) as n`, $where: `within_box(shape,${box})`, $group: field, $order: 'n desc' })).map((r) => [r.k ?? 'blank', Number(r.n)]))
+  (await soda(id, { $select: `${field} as k,count(*) as n`, $where: `within_box(shape,${within()})`, $group: field, $order: 'n desc' })).map((r) => [r.k ?? 'blank', Number(r.n)]))
 
 const ROADS = `way[highway~"^(primary|secondary|tertiary|residential|unclassified)$"]`
 const OSM = {
@@ -43,7 +45,8 @@ const MORE = {
   'roads and paths on bridges': 'way[highway][bridge]',
   'roads with parking tags': `${ROADS}[~"^parking:"~"."]`,
 }
-const osm = (P, OSM_ASKED = OSM) => async () => {
+const osm = (OSM_ASKED = OSM) => async () => {
+  const P = B
   const area = `(${P.south},${P.west},${P.north},${P.east})`
   const data = `[out:json][timeout:20];${Object.values(OSM_ASKED).map((q) => `${q}${area};out count;`).join('')}`
   let last
@@ -57,7 +60,7 @@ const osm = (P, OSM_ASKED = OSM) => async () => {
   throw last
 }
 async function elevation() {
-  const P = PILOT
+  const P = B
   const at = (lo, hi, i) => lo + ((hi - lo) * i) / 2
   const points = [0, 1, 2].flatMap((y) => [0, 1, 2].map((x) => [at(P.west, P.east, x), at(P.south, P.north, y)]))
   const samples = await Promise.all(points.map(([x, y]) => fetchOk(`https://epqs.nationalmap.gov/v1/json?x=${x}&y=${y}&units=Meters`)))
@@ -84,7 +87,7 @@ const SASKATOON_SOURCES = {
   'City road network: control at the start (15 yield, 20 stop, 25 signal, 30 button signal, 10 none, 0 unknown)': pieces('FROM_CONTROL'),
   'City road network: control at the end': pieces('TO_CONTROL'),
   'City road network: direction': pieces('TRAFFIC_DIRECTION'),
-  'OpenStreetMap (Overpass)': osm(S, { ...OSM, ...MORE }),
+  'OpenStreetMap (Overpass)': osm({ ...OSM, ...MORE }),
   'Lidar bare ground, 2021 (NRCan)': file('hrdem-lidar/SK-SouthSaskatchewanRiverValley_UTM13_part1_2021-1m-dtm.tif'),
   'Lidar surface, 2021 (NRCan)': file('hrdem-lidar/SK-SouthSaskatchewanRiverValley_UTM13_part1_2021-1m-dsm.tif'),
 }
@@ -99,9 +102,9 @@ const SF_SOURCES = {
   'DataSF sidewalk width segments (4g86-grxu)': count('4g86-grxu'),
   'DataSF curbs and islands (emxt-b6yg)': count('emxt-b6yg', 'the_geom'),
   'DataSF continental crosswalks (g9zy-srvv)': count('g9zy-srvv'),
-  'DataSF street trees (tkzw-k3nq)': async () => Number((await soda('tkzw-k3nq', { $select: 'count(*) as n', $where: `latitude::number between ${PILOT.south} and ${PILOT.north} and longitude::number between ${PILOT.west} and ${PILOT.east}` }))[0].n),
+  'DataSF street trees (tkzw-k3nq)': async () => Number((await soda('tkzw-k3nq', { $select: 'count(*) as n', $where: `latitude::number between ${B.south} and ${B.north} and longitude::number between ${B.west} and ${B.east}` }))[0].n),
   'DataSF injury crashes with a bicyclist since 2021 (ubvf-ztfx)': count('ubvf-ztfx', 'point', " and accident_year>='2021' and (party1_type='Bicyclist' or party2_type='Bicyclist')"),
-  'OpenStreetMap (Overpass)': osm(PILOT),
+  'OpenStreetMap (Overpass)': osm(),
   'USGS elevation, 3x3 grid (EPQS)': elevation,
 }
 const N = NEW_YORK, nyc = (id, params) => fetchOk(`https://data.cityofnewyork.us/resource/${id}.json?${new URLSearchParams(params)}`)
@@ -121,15 +124,16 @@ const NEW_YORK_SOURCES = {
   'OpenStreetMap (Overpass)': osm(N, { ...OSM, ...MORE }),
 }
 const SOURCES = { [PILOT.id]: SF_SOURCES, [SASKATOON.id]: SASKATOON_SOURCES, [N.id]: NEW_YORK_SOURCES }
-for (const P of chosen(AREAS)) {
+for (const P of chosen(AREAS)) for (const [i, one] of P.boxes.entries()) {
+  B = one
   const entries = await Promise.all(Object.entries(SOURCES[P.id]).map(async ([name, run]) => {
     try { return [name, await run()] } catch (error) { return [name, { unavailable: error.message }] }
   }))
-  const report = { area: P, taken: new Date().toISOString().slice(0, 10), results: Object.fromEntries(entries) }
+  const report = { area: { id: P.id, raw: P.raw, name: P.name, ...one }, taken: new Date().toISOString().slice(0, 10), results: Object.fromEntries(entries) }
   console.log(JSON.stringify(report, null, 2))
   const failed = entries.filter(([, v]) => v?.unavailable)
   if (failed.length) {
     console.error(`\n${failed.length} source(s) unavailable for ${P.name}; nothing written: ${failed.map(([n]) => n).join(', ')}`)
     process.exitCode = 1
-  } else if (process.argv.includes('--write')) await writeFile(new URL(`../docs/research/data/${P.raw}-pilot-audit.json`, import.meta.url), JSON.stringify(report, null, 2) + '\n')
+  } else if (process.argv.includes('--write')) await writeFile(new URL(`../docs/research/data/${P.raw}${i ? PART : ''}-pilot-audit.json`, import.meta.url), JSON.stringify(report, null, 2) + '\n')
 }

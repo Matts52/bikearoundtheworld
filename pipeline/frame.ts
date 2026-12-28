@@ -3,7 +3,7 @@ import type { Vec } from '../src/geo/coords.ts'
 import { Line } from '../src/geo/polyline.ts'
 import type { Edge, LaneGraph } from '../src/world/graph.ts'
 import type { Ground } from '../src/world/ground.ts'
-import type { Area, PackCity, PackEdge, PackInfo, PackStreets, PackTile, ParkTree } from '../src/world/pack.ts'
+import type { Area, PackCity, PackEdge, PackInfo, PackStreets, PackTile, ParkTree, Tier } from '../src/world/pack.ts'
 import type { Standing } from '../src/world/standing.ts'
 import type { ParkRecord } from './parks.ts'
 
@@ -20,12 +20,16 @@ export interface Frame {
   inArea: (p: Vec, pad?: number) => boolean
   osm: Osm[]
 }
-export interface Building { ring: Vec[]; holes: Vec[][]; h: number }
+export interface Building { ring: Vec[]; holes: Vec[][]; h: number; tiers?: Tier[]; lift?: number; legs?: [Vec, Vec][]; look?: string }
 /** One city's own records, ready to be fitted to the streets. */
 export interface Records {
   surface: Height; far: Height
   /** Heights are stored in centimetres above this many metres. Left out at sea level. */
   base?: number
+  /** Streets that run through buildings: a building over one of them is kept, and begins above it. */
+  passages?: Line[]
+  /** Piers to stand on, and the height of each. */
+  piers?: { ring: Vec[]; z: number }[]
   buildings: Building[]; dates: PackCity['dates']
   /** Bikeways the city's own record already draws beside the kerb. */
   kerbside: { line: Line; name: string; /** Both directions are on this one line. */ both?: boolean }[]
@@ -37,7 +41,7 @@ export interface Records {
   tell?: (edge: PackEdge) => string
   fit: (streets: PackStreets, data: PackCity) => void
   /** Height of a street or path, metres along it. Left out: the ground there. */
-  road?: (graph: LaneGraph) => (edge: Edge, s: number) => number
+  road?: (graph: LaneGraph) => (edge: Edge, s: number) => number | { z: number; mended: boolean }
   /** Heights of bridge decks, once the streets' own heights are settled. */
   decks?: (graph: LaneGraph, land: Height) => PackCity['decks']
   /** Where the records or the survey put them: the build moves them off the road. */

@@ -5,16 +5,19 @@ import { angleDiff, clamp } from '../geo/polyline.ts'
 import type { Bike } from '../sim/bike.ts'
 import type { Traffic } from '../sim/traffic.ts'
 import type { City } from '../world/city.ts'
-import type { PackTile } from '../world/pack.ts'
+import type { PackTile, Tall } from '../world/pack.ts'
 import type { Parked, Solid } from '../world/solid.ts'
 import { pavementOf } from '../world/pavement.ts'
 import type { Route } from '../route/router.ts'
-import { bridges } from './bridges.ts'
+import { bridges, viaducts } from './bridges.ts'
 import { materials, raise } from './buildings.ts'
 import { air, setAir, skyDome } from './air.ts'
 import { shineAt } from './finish.ts'
 import { Land } from './land.ts'
 import { landmarks } from './landmarks.ts'
+import { bayBridge } from './bay-bridge.ts'
+import { piers, sea } from './sea.ts'
+import { Skyline } from './towers.ts'
 import { type Label, Labels, shopBoards } from './names.ts'
 import { type Air, type Level, LEVELS, type Quality, SKIES } from './presets.ts'
 import { Rider } from './rider.ts'
@@ -76,8 +79,8 @@ export class View {
     this.renderer.onDeviceLost = (why) => { lost(why); this.onLost() }
     this.scene.fog = this.haze
     this.scene.add(this.dome, this.sun, this.sun.target, this.rider.group, this.markers, this.labels.group, this.lamp, this.lamp.target)
-    this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.05
-    const c = this.sun.shadow.camera; c.left = c.bottom = -75; c.right = c.top = 75; c.near = 10; c.far = 420
+    this.sun.shadow.bias = -0.00023; this.sun.shadow.normalBias = 0.05
+    const c = this.sun.shadow.camera; c.left = c.bottom = -75; c.right = c.top = 75; c.near = -300; c.far = 420 // a tower behind the sun's own place still throws its shadow here
     this.sky = skyDome(); this.scene.add(this.sky)
     this.arrow = new THREE.Mesh(new THREE.ConeGeometry(0.75, 1.5, 4).rotateX(Math.PI), new THREE.MeshBasicNodeMaterial({ color: '#1f6fe5' })); this.arrow.visible = false; this.scene.add(this.arrow)
   }
@@ -89,9 +92,14 @@ export class View {
     await tell(0.45, 'Laying out the streets'); this.land = new Land(this.city, a); this.slabs = new Slabs(this.city); this.scene.add(this.land.group, this.slabs.group)
     await tell(0.55, 'Mixing the paint'); this.looks = materials(a); this.slant = a; this.still = new Still(this.city, a)
     // Bridges are few and seen from afar, so they stand from the start and not tile by tile.
-    if (this.city.ground.decks.size) { await tell(0.58, 'Building the bridges'); this.scene.add(bridges(this.city, rails, this.land.painter, a)) }
+    if (this.city.ground.decks.size) { await tell(0.58, 'Building the bridges'); this.scene.add(bridges(this.city, rails, this.land.painter, a)); if (this.city.info.core) this.scene.add(viaducts(this.city)) }
+    if (this.city.info.sea) for (const m of [sea(this.city), piers(this.city), bayBridge(this.city)]) if (m) this.scene.add(m)
     await tell(0.6, 'Timing the lights'); this.signals = new Signals(this.city); this.movers = new Movers(this.city); this.walkers = new Walkers(this.city); this.scene.add(this.movers.group, this.walkers.group, this.still.group)
   }
+  /** Puts up the tall buildings of the whole city. They come after the ride has begun. */
+  rise(tall: Tall[]) { this.rising = Skyline.build(tall) }
+  private rising: Generator<void, Skyline> | null = null
+  private skyline: Skyline | null = null
   /** Starts building what stands on a tile. It appears when it is done, a few frames later. */
   raise(key: string, tile: PackTile, parked: Parked[]) { this.raze(key); this.slabs.open(key, tile); this.land.open(key, tile); this.work.set(key, this.build(key, tile, parked)) }
   private *build(key: string, tile: PackTile, parked: Parked[]): Generator<void, Standing> {
@@ -105,7 +113,7 @@ export class View {
     this.work.delete(key); this.land.close(key); this.slabs.close(key)
     const t = this.tiles.get(key)
     if (!t) return
-    this.scene.remove(t.group); this.signals.drop(key); this.still.drop(key); this.tiles.delete(key)
+    this.scene.remove(t.group); this.signals.drop(key); this.still.drop(key); this.tiles.delete(key); this.skyline?.hide(key, false)
     for (const m of t.group.children as THREE.Mesh[]) { if (!m.geometry.userData.shared) m.geometry.dispose(); m.dispose?.() /* the renderer remembers each mesh until told */; const own = m.userData.own as THREE.MeshBasicNodeMaterial | undefined; own?.map?.dispose(); own?.dispose() }
   }
   /** Goes on building for some milliseconds. True when nothing is left to do. */
@@ -114,7 +122,12 @@ export class View {
     for (const [key, job] of this.work) for (;;) {
       if (performance.now() >= end) return false
       const step = job.next()
-      if (step.done) { this.work.delete(key); this.tiles.set(key, step.value); this.scene.add(step.value.group); break }
+      if (step.done) { this.work.delete(key); this.tiles.set(key, step.value); this.scene.add(step.value.group); this.skyline?.hide(key, true); break }
+    }
+    while (this.rising) {
+      if (performance.now() >= end) return false
+      const step = this.rising.next()
+      if (step.done) { this.rising = null; this.skyline = step.value; for (const key of this.tiles.keys()) this.skyline.hide(key, true); this.scene.add(this.skyline.group) }
     }
     return true
   }

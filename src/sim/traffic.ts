@@ -10,6 +10,9 @@ import { type Coming, FADE, gapTo, People } from './people.ts'
 import { light } from './signals.ts'
 
 export type Kind = 'car' | 'van' | 'bus' | 'bike'
+/** Who asks where they may go: some streets take buses and no cars. */
+type Who = 'bike' | 'bus' | 'car'
+const whoIs = (kind: Kind): Who => (kind === 'van' ? 'car' : kind)
 interface Run { edge: Edge; dir: Dir }
 interface Turn extends Run { turn: number }
 /** One stretch of path: along a lane, or across a junction. */
@@ -34,6 +37,8 @@ export interface Rider { p: Vec; heading: number; v: number; z?: number }
 
 export const SIZE: Record<Kind, [number, number]> = { car: [4.6, 1.8], van: [5.5, 2], bus: [12, 2.55], bike: [1.8, 0.6] }
 const BUSY: Record<string, number> = { trunk: 7, primary: 6, secondary: 5, tertiary: 3, residential: 1, unclassified: 1, living_street: 0.2, service: 0.05 }
+/** Traffic on a street that takes buses and taxis but no private cars. Taxis are few, and are left out. */
+const BUSES_ONLY = 0.6
 const KEEP = 290
 /** No vehicle appears nearer to the rider than this, metres, and none nearer than this goes without fading. */
 export const NEAR = 130
@@ -112,13 +117,13 @@ export class Traffic {
     return leg
   }
   /** Where a vehicle can go at the end of a street, looking through the short pieces inside a junction. */
-  private exitsOf(run: Run, bike: boolean): Turn[] {
-    const key = `${bike}${run.edge.id}:${run.dir}`
+  private exitsOf(run: Run, who: Who): Turn[] {
+    const key = `${who}${run.edge.id}:${run.dir}`, bike = who === 'bike'
     let out = this.exits.get(key)
     if (out) return out
     out = []
     const g = this.graph, end = g.end(run.edge, run.dir), into = g.leaving(run.edge, end) + Math.PI
-    const may = (e: Edge, d: Dir) => (bike ? g.bikeMay(e, d) : g.carMay(e, d))
+    const may = (e: Edge, d: Dir) => (bike ? g.bikeMay(e, d) : who === 'bus' ? g.carMay(e, d) : g.privateMay(e, d))
     const seen = new Set<number>([run.edge.id]), stack = [{ node: end, depth: 0, by: run.edge.id }]
     while (stack.length) {
       const { node, depth, by } = stack.pop()!
@@ -134,8 +139,9 @@ export class Traffic {
     this.exits.set(key, out)
     return out
   }
-  private choose(run: Run, bike: boolean, lane?: number): Turn | null {
-    let all = this.exitsOf(run, bike)
+  private choose(run: Run, who: Who, lane?: number): Turn | null {
+    const bike = who === 'bike'
+    let all = this.exitsOf(run, who)
     if (!all.length) return null
     const n = this.graph.lanes(run.edge, run.dir).length
     if (lane !== undefined && n > 1) { // turn right only from the right lane, left only from the left one
@@ -143,7 +149,7 @@ export class Traffic {
       if (fits.length) all = fits
     }
     // Nobody drives into a dead end or off the map if there is another way.
-    const open = all.filter((t) => this.exitsOf(t, bike).length)
+    const open = all.filter((t) => this.exitsOf(t, who).length)
     if (open.length) all = open
     const weigh = (t: Turn) => (Math.abs(t.turn) < 0.5 ? 6 : 1.3) * (0.15 + (bike ? (this.graph.bike(t.edge, t.dir) ? 4 : 0.6) : BUSY[t.edge.src.cls] ?? 1))
     let r = this.chance() * all.reduce((s, t) => s + weigh(t), 0)
@@ -152,9 +158,9 @@ export class Traffic {
   }
   /** Plans the way out of the current lane: which street, and which of its lanes suits the turn after that. */
   private plan(v: Vehicle) {
-    const run = v.leg.run!, bike = v.kind === 'bike', turn = v.leg.approach || this.exitsOf(run, bike).length ? this.choose(run, bike, bike ? undefined : Number(v.leg.key.split(':')[2])) : null
+    const run = v.leg.run!, who = whoIs(v.kind), bike = who === 'bike', turn = v.leg.approach || this.exitsOf(run, who).length ? this.choose(run, who, bike ? undefined : Number(v.leg.key.split(':')[2])) : null
     if (!turn) { v.next = null; v.blink = 0; return }
-    const after = this.choose(turn, bike)
+    const after = this.choose(turn, who)
     v.next = this.link(v.leg, this.lane(turn, bike, bike ? 0 : this.laneFor(turn, after?.turn ?? 0, v.leg, turn.turn)), turn)
     v.blink = turn.turn > 0.6 ? 1 : turn.turn < -0.6 ? -1 : 0
   }
@@ -165,7 +171,7 @@ export class Traffic {
     this.startsAt = [at[0], at[1]]; this.starts = []
     for (const e of this.graph.near(at[0] - KEEP, at[1] - KEEP, at[0] + KEEP, at[1] + KEEP)) for (const dir of [1, -1] as Dir[]) {
       const L = e.line.length - e.trimA - e.trimB
-      if (!e.inner && L > 25 && this.graph.carMay(e, dir)) this.starts.push({ run: { edge: e, dir }, weight: L * (BUSY[e.src.cls] ?? 1) * this.graph.lanes(e, dir).length })
+      if (!e.inner && L > 25 && this.graph.carMay(e, dir)) this.starts.push({ run: { edge: e, dir }, weight: L * (e.src.noCars ? BUSES_ONLY : BUSY[e.src.cls] ?? 1) * this.graph.lanes(e, dir).length })
     }
   }
   private spawn(rider: Rider, bike: boolean, minimum: number, seen: (p: Vec) => boolean) {
@@ -175,7 +181,7 @@ export class Traffic {
     const pick = pool.find((x) => (r -= weigh(x)) <= 0)
     if (!pick) return
     const kindRoll = this.chance(), big = (BUSY[pick.run.edge.src.cls] ?? 1) >= 3
-    const kind: Kind = bike ? 'bike' : big && kindRoll < 0.05 ? 'bus' : kindRoll < 0.17 ? 'van' : 'car'
+    const kind: Kind = bike ? 'bike' : pick.run.edge.src.noCars ? 'bus' : big && kindRoll < 0.05 ? 'bus' : kindRoll < 0.17 ? 'van' : 'car'
     const lanes = this.graph.lanes(pick.run.edge, pick.run.dir).length, n = bike ? 0 : Math.floor(this.chance() * lanes)
     const leg = this.lane(pick.run, bike, n), [len, width] = SIZE[kind], s = len + this.chance() * Math.max(0, leg.stopAt - len - 6), at = leg.line.place(s)
     const d = dist(at.p, rider.p)

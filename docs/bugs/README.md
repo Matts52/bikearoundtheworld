@@ -9,13 +9,13 @@ Something the game does wrong today. A bug says what happens, what should happen
 | [BUG-3](bug-3-low-land-drawn-as-sea.md) | Land lower than 0.7 m is drawn as sea | Reading the code | Blocks Baku | open, latent |
 | [BUG-4](bug-4-search-misses-letters.md) | Search cannot find names with ə or ı | Reading the code, then run | Blocks Baku | open, latent |
 | [BUG-5](bug-5-street-signs-wrong-capitals.md) | Street signs write Azerbaijani names with the wrong capital I | Reading the code, then run | Medium | open, latent |
-| [BUG-6](bug-6-tunnel-streets-on-the-surface.md) | A street in a tunnel is drawn on the surface | Reading the code | Low | open, latent |
+| [BUG-6](bug-6-tunnel-streets-on-the-surface.md) | A street in a tunnel is drawn on the surface | Reading the code | Low; blocks downtown | fixed in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
 | [BUG-7](bug-7-two-way-bikeway-one-direction.md) | A two-way bikeway on a one-way street serves one direction only | Reading the code | Blocks Baku | open, latent |
 | [BUG-8](bug-8-found-note-style.md) | The "Found" note wears the search list's style | Playtest | Low | open |
 | [BUG-9](bug-9-turn-around-told-as-left.md) | After a missed turn, the new line needs a turn-around and says "Turn left" | Playtest | High | open |
 | [BUG-10](bug-10-start-shows-nothing.md) | The start shows empty cards, then nothing | Playtest | Medium | open |
 | [BUG-11](bug-11-held-against-parked-car.md) | Held against a parked car, the bike crawls and nothing says why | Playtest | Low to medium | open |
-| [BUG-12](bug-12-one-way-lanes.md) | Wide one-way streets are scored as if half as wide | Playtest, then reading the code | High: route advice. Waits for the safety expert's ruling | open |
+| [BUG-12](bug-12-one-way-lanes.md) | Wide one-way streets are scored as if half as wide | Playtest, then reading the code | High: route advice | fixed in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
 | [BUG-13](bug-13-search-misses-known-names.md) | The place search misses names the game itself uses | Playtest | Low to medium | open |
 | [BUG-14](bug-14-panels-over-the-ride.md) | The ride's cards show behind and beside open panels | Playtest | Low | open |
 | [BUG-15](bug-15-small-truths.md) | Small things that say or show the wrong thing | Playtest; two parts seen once | Low each | open |
@@ -31,8 +31,12 @@ Something the game does wrong today. A bug says what happens, what should happen
 | [BUG-25](bug-25-a-garage-every-three-metres.md) | A garage and a front door every three metres | Pictures, then counted | Medium | open |
 | [BUG-26](bug-26-bare-ground-beside-saskatoon-streets.md) | Lawns drawn as concrete, up to 6.5 m wide | Pictures, then counted | Medium | open |
 | [BUG-27](bug-27-yellow-lines-on-service-lanes.md) | A double yellow line down service lanes | Pictures, then counted | Medium | open |
+| [BUG-28](bug-28-the-bay-has-no-surface.md) | The bay has no surface, and nothing stops a rider at the shore | Reading the survey | Blocks downtown | fixed in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
+| [BUG-29](bug-29-private-cars-on-market.md) | Private cars drive on Market Street, where they are not allowed | Reading map tags | Blocks downtown | fixed in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
+| [BUG-30](bug-30-tower-heights-are-the-median.md) | A tower on a wide base gets the height of its base | Reading the records | Major downtown | fixed in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
+| [BUG-31](bug-31-bridges-and-freeways-lie-on-the-ground.md) | In San Francisco, bridges dip and freeways are missing | An earlier critique | Major | fixed in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
 
-**Latent** means the fault is in the code and cannot be met in San Francisco or Saskatoon as they are built today. Each of these would show in Baku. BUG-2 to BUG-7 belong to [the Baku lifecycle](../cycles/baku-lifecycle.md), stage A.
+**Latent** means the fault is in the code and cannot be met in San Francisco or Saskatoon as they are built today. Each of these would show in Baku. BUG-2 to BUG-7 belong to [the Baku lifecycle](../cycles/baku-lifecycle.md), stage A. BUG-6 left that list on 2026-12-27: the Broadway and Stockton tunnels are downtown.
 
 BUG-8 to BUG-16 come from the [design and feel critique](../critiques/cycle-3-design-and-feel.md) of 2026-12-27, commit `de14df6`. They can be met in San Francisco today. A program played, not a person.
 

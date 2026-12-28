@@ -109,3 +109,15 @@ test('streets do not climb what stands over them', { skip }, () => {
   const { graph, ground } = load(), climb = (name: RegExp) => Math.max(...graph.edges.filter((e) => name.test(e.src.name) && e.src.kind === 'street' && !e.src.bridge).flatMap((e) => Array.from({ length: Math.max(0, Math.ceil((e.line.length - 20) / 4)) }, (_, i) => Math.abs(ground.on(e.id, e.line.place(i * 4 + 20).p) - ground.on(e.id, e.line.place(i * 4).p)) / 20)))
   assert.ok(climb(/^East Houston Street$/) < 0.08, 'over the highway'); assert.ok(climb(/^(Broadway|Borinquen Place)$/) < 0.1, 'beside the elevated railway')
 })
+test('no car lane is drawn over the bike paths on Delancey Street and Flushing Avenue', { skip: newYork.skip }, () => {
+  const g = newYork.load().graph, over: Record<string, number> = { 'Delancey Street': 0, 'Flushing Avenue': 0 }; let paths = 0
+  for (const e of g.edges) if (e.src.kind === 'path' && e.src.bikeOk) for (let s = 1; s < e.line.length; s += 2) {
+    const q = e.line.place(s)
+    for (const o of g.around(q.p, 6)) {
+      if (!(o.src.name in over)) continue
+      const h = o.line.nearest(q.p); if (h.s < Math.max(1, o.trimA) || h.s > o.line.length - Math.max(1, o.trimB) || Math.abs(Math.cos(h.heading - q.heading)) < 0.9) continue
+      paths++; if (o.section.strips.some((x) => h.side > x.from && h.side < x.to && ['drive', 'turn', 'bus'].includes(x.kind))) { over[o.src.name] += 2; break }
+    }
+  }
+  assert.ok(paths > 50, 'paths run beside both'); assert.ok(Object.values(over).every((m) => m <= 14), JSON.stringify(over))
+})

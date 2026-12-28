@@ -44,7 +44,7 @@ export function sectionOf(e: PackEdge, f: PackBike | null, b: PackBike | null): 
     return { strips: [{ kind: 'bus', from: -h, to: h, dir: e.oneway ? 1 : 0 }], left: h, right: h, sidewalkL: 0, sidewalkR: 0, squeezed: false }
   }
   const alley = e.cls === 'service'
-  const parkL = alley ? false : e.parkL ?? !e.bridge, parkR = alley ? false : e.parkR ?? !e.bridge // nobody is assumed to park on a bridge
+  const quiet = !e.bridge && !e.noCars, parkL = alley ? false : e.parkL ?? (quiet && !e.tightL), parkR = alley ? false : e.parkR ?? (quiet && !e.tightR) // nobody is assumed to park on a bridge, or where cars may not go
   const attempt = (keepL: boolean, keepR: boolean, drive: number): Part[] => {
     const lanes = (n: number, dir: 1 | -1): Part[] => Array.from({ length: n }, () => ['drive', drive, dir])
     const bus = (n: number, dir: 1 | -1): Part[] => Array.from({ length: n }, () => ['bus', drive, dir])
@@ -53,8 +53,7 @@ export function sectionOf(e: PackEdge, f: PackBike | null, b: PackBike | null): 
       return [...(onLeft ? pairOf(f, b, 'left', e.oneway ? 1 : -1, L) : edgeOf(null, -1, L)).reverse(), ...bus(e.busB, -1), ...lanes(e.back, -1), ...(e.mid ? [['turn', WIDTH.turn, 0] as Part] : []), ...lanes(e.fwd, 1), ...bus(e.busF, 1), ...(onLeft ? edgeOf(null, 1, R) : pairOf(f, b, 'right', 1, R))]
     }
     if (e.oneway) {
-      const own = edgeOf(f, 1, e.bikeLeft ? keepL && parkL : keepR && parkR)
-      const other = edgeOf(e.bikeBack ? b : null, -1, e.bikeLeft ? keepR && parkR : keepL && parkL)
+      const own = edgeOf(f, 1, e.bikeLeft ? keepL && parkL : keepR && parkR), other = edgeOf(e.bikeBack ? b : null, -1, e.bikeLeft ? keepR && parkR : keepL && parkL)
       const [left, right] = e.bikeLeft ? [own, other] : [other, own]
       return [...left.slice().reverse(), ...bus(e.busB, -1), ...lanes(e.fwd, 1), ...bus(e.busF, 1), ...right]
     }

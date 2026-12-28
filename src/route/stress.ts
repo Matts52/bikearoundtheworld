@@ -16,7 +16,7 @@ const worst = (...l: Level[]) => Math.max(...l) as Level
 const fewest = (e: Edge) => (!e.src.lanesKnown && /^(trunk|primary|secondary)/.test(e.src.cls) ? 2 : 1)
 export function streetStress(g: LaneGraph, e: Edge, dir: Dir): Stress {
   const bike = g.bike(e, dir), unknown: string[] = [], mph = g.speedOf(e)
-  if (e.src.kind === 'path') return { level: 1, atLeast: false, reason: 'Path away from traffic', unknown }
+  if (e.src.kind === 'path') return { level: 1, atLeast: false, reason: e.src.shared ? 'Path away from traffic, shared with people on foot' : 'Path away from traffic', unknown }
   const disputed = bike?.disputed ?? false
   if (disputed) unknown.push('bikeway type')
   if ((bike?.type === 'separated' || bike?.type === 'path') && (dir === 1 ? e.src.crossF : e.src.crossB)) return { level: 1, atLeast: true, reason: 'Separated bikeway, but a turn lane runs beside it: turning cars cross or share it before the junction', unknown: [...unknown, 'how the bikeway meets turning cars'] }
@@ -31,7 +31,7 @@ export function streetStress(g: LaneGraph, e: Edge, dir: Dir): Stress {
     const kind = bike.type === 'buffered' ? 'Buffered bike lane' : 'Painted bike lane'
     if (parked) {
       const level = worst(lanes >= 2 ? 3 : 2, mph >= 40 ? 4 : mph >= 35 ? 3 : 2)
-      return { level, atLeast: true, unknown, reason: `${kind} beside parked cars${parking === null ? ' (assumed)' : ''}, ${lanes} lane${lanes > 1 ? 's' : ''} your way, ${speed}` }
+      return { level, atLeast: true, unknown, reason: `${kind}${parking === null && e.src.noCars ? ', parking not known' : ` beside parked cars${parking === null ? ' (assumed)' : ''}`}, ${lanes} lane${lanes > 1 ? 's' : ''} your way, ${speed}` }
     }
     const level = worst(lanes > 1 ? 3 : 1, mph >= 40 ? 4 : mph >= 35 ? 3 : 1)
     return { level, atLeast: true, unknown, reason: `${kind}, no parking beside it, ${lanes} lane${lanes > 1 ? 's' : ''} your way, ${speed}` }
@@ -40,17 +40,22 @@ export function streetStress(g: LaneGraph, e: Edge, dir: Dir): Stress {
   unknown.push('traffic volume')
   const untold = !bike && g.bikeUntold(e)
   if (untold) unknown.push('bikeway')
-  const lanes = Math.max(e.whole, 2 * fewest(e))
+  // "Number of lanes should be doubled, and the street treated as though it has a median" for a one-way street: https://peterfurth.sites.northeastern.edu/level-of-traffic-stress/ (docs/bugs/bug-12-one-way-lanes.md)
+  const alone = e.src.oneway && !e.divided, count = Math.max(e.whole, (alone ? 1 : 2) * fewest(e)), lanes = alone ? Math.max(e.whole, 2 * Math.max(fewest(e), e.src.fwd + e.src.busF)) : count
+  const wide = `${count} lane${count > 1 ? 's' : ''}${e.divided ? ' in all, divided' : alone && count > 1 ? ', all one way' : ''}, ${speed}`
   const level: Level = mph >= 35 ? 4 : mph >= 30 ? (lanes <= 3 ? 3 : 4) : lanes <= 3 ? 2 : lanes <= 5 ? 3 : 4
+  if (e.src.noCars) {
+    const who = `losed to private cars: you share with buses${e.src.hail ? ', taxis and some ride-hail cars' : ' and taxis'}. `
+    return { level, atLeast: disputed || !e.speed || !e.src.lanesKnown, unknown, reason: untold ? `C${who}Whether there is a bike lane is not known. ${wide}` : `${bike?.type === 'shared' ? 'Marked bike route' : 'No bike lane'}, c${who}${wide}` }
+  }
   const shared = bike?.type === 'shared' ? 'Marked bike route, but no lane of your own' : untold ? 'Whether there is a bike lane here is not known: expect to share with cars' : !bike && g.beside.has(e.id) ? 'No bike lane on the road, but the city lists a path beside it. Here you share with cars' : g.rules.bikeways === 'map' ? 'No bike lane on the map: you share with cars' : 'No bike lane: you share with cars'
-  return { level, atLeast: disputed || !e.speed || !e.src.lanesKnown, unknown, reason: `${shared}. ${lanes} lane${lanes > 1 ? 's' : ''}${e.divided ? ' in all, divided' : ''}, ${speed}` }
+  return { level, atLeast: disputed || !e.speed || !e.src.lanesKnown, unknown, reason: `${shared}. ${wide}` }
 }
 /** Parking on the bikeway's side, as the map has it: null where nobody mapped it. Never read from the drawn section, which drops parking to fit. */
 function parkingBeside(e: Edge, dir: Dir): boolean | null {
   if (e.src.cls === 'service') return false
-  if (e.src.bikeBoth && e.bikeF && e.bikeB) return e.src.bikeBoth === 'right' ? e.src.parkR : e.src.parkL
-  const right = e.src.oneway && e.src.bikeLeft ? dir === -1 : dir === 1
-  return right ? e.src.parkR : e.src.parkL
+  const right = e.src.bikeBoth && e.bikeF && e.bikeB ? e.src.bikeBoth === 'right' : e.src.oneway && e.src.bikeLeft ? dir === -1 : dir === 1, said = right ? e.src.parkR : e.src.parkL
+  return said
 }
 
 /** Crossing a street that does not have to stop for you, where there is no signal. Null when there is nothing to cross. */

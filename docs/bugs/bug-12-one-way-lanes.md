@@ -1,6 +1,6 @@
 # BUG-12: Wide one-way streets are scored as if half as wide
 
-Status: open, found 2026-12-27 while reading the stress card during a playtest ([critique](../critiques/cycle-3-design-and-feel.md)), not reported by the player. **Severity: high, and a blocker for release if the safety expert agrees: it is route advice.** Found by a session that is not the safety critic, so the `cycling-safety-expert` agent must rule on it with the `route-safety-review` skill before anyone changes the score. Owner after that: `gameplay-engineer` agent for `src/route`.
+Status: fixed in [cycle 3, downtown](../cycles/cycle-3-downtown.md), after the safety expert agreed, and checked by the expert afterwards. Found 2026-12-27 while reading the stress card during a playtest ([critique](../critiques/cycle-3-design-and-feel.md)), not reported by the player. **Severity: high, and a blocker for release if the safety expert agrees: it is route advice.** Found by a session that is not the safety critic, so the `cycling-safety-expert` agent must rule on it with the `route-safety-review` skill before anyone changes the score. Owner after that: `gameplay-engineer` agent for `src/route`.
 
 ## What happens
 
