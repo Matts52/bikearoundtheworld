@@ -26,7 +26,7 @@ import { type Label, Labels, shopBoards } from './names.ts'
 import { type Air, type Level, LEVELS, named, Pace, type Quality, type Sky, skyAt } from './presets.ts'
 import { eyeAt } from './crew.ts'
 import { Rider } from './rider.ts'
-import { sights, type Sights } from './monuments.ts'
+import { ownBoxes, sights, type Sights } from './monuments.ts'
 import { Movers } from './movers.ts'
 import { Slabs } from './pavement.ts'
 import { type Block, Signals, Still } from './things.ts'
@@ -122,7 +122,7 @@ export class View {
   private way = new THREE.Vector3()
   /** The graphics card reads colours packed eight to one. */
   private get packs() { return this.backend === 'WebGPU' && this.renderer.hasFeature('texture-compression-bc') }
-  async overlook(files: FarFiles) { const far = await Far.make(this.city, files, this.packs); if (this.skyline) { this.scene.remove(this.skyline.group); this.skyline = null } this.rising = null; for (const key of this.tiles.keys()) far.hide(key, true); this.far = far; this.scene.add(far.group) }
+  async overlook(files: FarFiles) { const far = await Far.make(this.city, files, this.packs, ownBoxes(this.city, this.stand.skip)); if (this.skyline) { this.scene.remove(this.skyline.group); this.skyline = null } this.rising = null; for (const key of this.tiles.keys()) far.hide(key, true); this.far = far; this.scene.add(far.group) }
   /** With the camera up over the city, leaves out what cannot be seen from there and reaches further. */
   private lift(above: Look['above'], dt: number) {
     const c = this.camera, up = above ? above.eye[2] - this.city.ground.height(above.eye[0], above.eye[1]) : null, aloft = this.far?.show(up, dt, above?.whole) ?? false, near = up !== null && up > 60 ? 3 : 0.15, far = up !== null && up > 60 ? 40000 : 7000

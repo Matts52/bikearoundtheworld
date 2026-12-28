@@ -1,10 +1,21 @@
 // Flat pieces of masonry and glass in one mesh, on the material parked cars use. For sights and city walls.
 import * as THREE from 'three/webgpu'
 import type { Vec } from '../geo/coords.ts'
+import { dist } from '../geo/polyline.ts'
 import { finish, STUFF, type Stuff } from './finish.ts'
 
 export type P3 = [number, number, number]
 const same = (a: P3, b: P3) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2]
+/** A closed outline with a point every `gap` metres. Sharp corners stay; the runs between them are made round. `sharp` marks the corners, which turn by more than `corner`. */
+export function rounded(ring: Vec[], gap: number, corner = 0.7): { ring: Vec[]; sharp: boolean[] } {
+  let out: Vec[] = []; const sharp: boolean[] = [], n = ring.length
+  ring.forEach((b, i) => {
+    const a = ring[(i + n - 1) % n], c = ring[(i + 1) % n], turn = Math.abs(Math.atan2((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]), (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]))), k = Math.max(1, Math.round(dist(b, c) / gap))
+    for (let j = 0; j < k; j++) { out.push([b[0] + ((c[0] - b[0]) * j) / k, b[1] + ((c[1] - b[1]) * j) / k]); sharp.push(j === 0 && turn > corner) }
+  })
+  for (let pass = 0; pass < 3; pass++) { const was = out, N = was.length; out = was.map((p, i) => { const a = was[(i + N - 1) % N], b = was[(i + 1) % N]; return sharp[i] ? p : [(a[0] + 2 * p[0] + b[0]) / 4, (a[1] + 2 * p[1] + b[1]) / 4] }) }
+  return { ring: out, sharp }
+}
 /** Flat pieces with a colour and a finish each. Places are east, north and up. */
 export class Shell {
   // Lists that grow by doubling: the sights write about a million numbers while the player waits for the city.

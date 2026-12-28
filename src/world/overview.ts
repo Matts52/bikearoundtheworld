@@ -41,3 +41,13 @@ export function openOverview(data: ArrayBuffer): OverviewData {
   return { head, count: corners.length, corners, x: sums(join(x)), y: sums(join(y)), foot: join(foot), high: join(high), tile: join(tile), wall, seed, trees: { x: sums(join(tx)), y: sums(join(ty)), high: th, wide: tw } }
 }
 export const FROM_FINE = 1 / FINE, FROM_TENTH = 1 / TENTH
+/** The numbers of the buildings that fill one of these boxes from side to side: a model of their own stands there, and the plain block is left out. Outlines are rounded and thinned in the file, so a side may be off by 1.5 m. */
+export function filling(city: OverviewData, boxes: Box[]): Set<number> {
+  const out = new Set<number>(); if (!boxes.length) return out
+  for (let b = 0, from = 0; b < city.count; from += city.corners[b++]) {
+    let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity
+    for (let i = from; i < from + city.corners[b]; i++) { const x = city.x[i] * FROM_FINE, y = city.y[i] * FROM_FINE; w = Math.min(w, x); e = Math.max(e, x); s = Math.min(s, y); n = Math.max(n, y) }
+    if (boxes.some((q) => Math.max(Math.abs(q[0] - w), Math.abs(q[1] - s), Math.abs(q[2] - e), Math.abs(q[3] - n)) < 1.5)) out.add(b)
+  }
+  return out
+}
