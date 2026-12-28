@@ -15,9 +15,9 @@ const r = await page.evaluate(async ({ speed, seconds }) => {
   wrap(v.land, 'update', 'ground: choose and paint (Land.update)'); wrap(v.slabs, 'update', 'sidewalks (Slabs.update)'); wrap(v.still.pools, 'update', 'pools refill'); wrap(v.still, 'tend', 'grass (Still.tend)'); wrap(v.still.parked, 'update', 'parked cars'); wrap(v, 'cull', 'hide far small things (View.cull)')
   wrap(v.movers, 'update', 'moving cars and cyclists'); wrap(v.walkers, 'update', 'people on foot (Walkers.update)'); wrap(v.signals, 'update', 'signal lamps'); wrap(v.rider, 'update', 'the rider')
   wrap(v.renderer, 'render', 'renderer.render'); wrap(g, 'step', 'simulation (Game.step)'); wrap(g.nearby, 'update', 'which tiles to keep (Nearby.update)'); wrap(g, 'frame', 'WHOLE FRAME')
-  const route = g.router.find([g.local([-122.42178, 37.7646]), g.router.aim(g.local([-122.5085, 37.7655])).p], 'calm')
-  await g.begin(route, 'frames'); g.ridePilot()
-  const line = g.guide.line, rows: Record<string, number>[] = [], gaps: number[] = [], heap: number[] = []
+  const route = [g.local([-122.42178, 37.7646]), g.local([-122.5085, 37.7655])]
+  await g.begin(route[0], 'frames'); g.ridePilot(route)
+  const line = g.pilot.line, rows: Record<string, number>[] = [], gaps: number[] = [], heap: number[] = []
   let was = performance.now(), s = 2, held = 0
   const end = was + seconds * 1000
   await new Promise<void>((done) => { const tick = (t: number) => {

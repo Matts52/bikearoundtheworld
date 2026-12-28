@@ -8,7 +8,7 @@
 //        npm run play:shots -- --closeup   the rider, other cyclists and every kind of vehicle from close by
 //        npm run play:shots -- --trees   every kind of tree side by side, in colour and in grey, and streets where the city records them
 // --free lifts the 60 Hz limit, so frameMs shows the real cost of a frame. Compare it only with another --free run on the same machine.
-// --keys rides with real key presses, as a player would, instead of the built-in pilot. It needs a route, and it is clumsier.
+// --keys holds W down instead of letting the bike ride by itself.
 // Uses the installed Google Chrome. --window shows it: only then do frame times describe a player's machine.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { chromium, type Page } from 'playwright-core'
@@ -64,34 +64,10 @@ async function open() {
 }
 const page = await open()
 const shot = (name: string) => page.screenshot({ path: `${out}/${name}.png` })
-/** Looks at the road ahead twenty times a second and presses W, A, S and D. */
-async function keys() {
-  const down = new Set<string>(), press = async (k: string, on: boolean) => { if (on !== down.has(k)) { if (on) { down.add(k); await page.keyboard.down(k) } else { down.delete(k); await page.keyboard.up(k) } } }
-  for (;;) {
-    const s = await page.evaluate(() => {
-      const g = (window as any).game, b = g.bike, l = g.guide?.line, wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
-      if (!l || g.state !== 'riding') return null
-      const near = l.nearest(b.p), aim = l.place(Math.min(l.length, near.s + 4 + b.v * 0.8)).p, bend = Math.max(...[6, 12, 18].map((d) => Math.abs(wrap(l.place(Math.min(l.length, near.s + d)).heading - b.heading))))
-      let gap = 99
-      for (const v of g.traffic.vehicles) { const x = v.p[0] - b.p[0], y = v.p[1] - b.p[1], fore = x * Math.cos(b.heading) + y * Math.sin(b.heading); if (fore > 0 && fore < 16 && Math.abs(-x * Math.sin(b.heading) + y * Math.cos(b.heading)) < v.width / 2 + 1) gap = Math.min(gap, fore - v.len / 2) }
-      const foot = g.traffic.people.ahead(b, 26); if (foot !== null) gap = Math.min(gap, foot - 2) // people crossing go first
-      return { v: b.v, off: wrap(Math.atan2(aim[1] - b.p[1], aim[0] - b.p[0]) - b.heading), bend, gap, signal: g.hud.signal, stop: g.hud.stopSign }
-    })
-    if (!s) { for (const k of [...down]) await press(k, false); return }
-    const red = s.signal && s.signal.light !== 'green' && s.signal.metres > 0.3 && s.signal.metres < 4 + (s.v * s.v) / 4, sign = s.stop !== null && s.stop < 2 + (s.v * s.v) / 5 && s.v > 1.2, slow = (s.bend > 0.5 && s.v > 3.6) || s.gap < 3 + (s.v * s.v) / 4
-    const brake = (red || sign || slow) && s.v > 0.4
-    await press('KeyS', brake); await press('KeyW', !brake && !red && s.gap >= 3); await press('KeyA', s.off > 0.07); await press('KeyD', s.off < -0.07)
-    await page.waitForTimeout(50)
-  }
-}
 const base = `${server.resolvedUrls!.local[0]}?city=${city}&seed=1${has('webgl') ? '&webgl' : ''}`, ready = (p: Page) => p.waitForFunction(() => document.documentElement.dataset.ready === 'yes', undefined, { timeout: 90_000 }), only = flag('only').split(',').filter(Boolean)
-/** Types a name as a player would, rides there, and looks at the landmarks from a standstill. */
+/** Looks at the landmarks from a standstill. */
 async function places() {
-  await page.goto(base); await ready(page); await page.getByRole('button', { name: /Plan a route/ }).click()
-  await page.locator('#to').fill('the grind cafe'); await page.waitForTimeout(200); await shot('find-1-typed'); await page.keyboard.press('Enter'); await page.waitForTimeout(300); await shot('find-2-route')
-  await page.getByRole('button', { name: 'Ride this' }).click(); await page.waitForTimeout(1500)
-  await page.evaluate(() => { const { game } = window as any, l = game.guide.line, q = l.place(l.length - 26); game.bike.p = [...q.p]; game.bike.heading = q.heading; game.guide.s = l.length - 26; game.traffic.vehicles.length = 0; game.view.cut() })
-  await page.waitForTimeout(1500); await shot('find-4-nearly'); await page.evaluate(() => { const { game } = window as any, l = game.guide.line; game.bike.p = [...l.place(l.length - 3).p] }); await page.waitForTimeout(800); await shot('find-5-arrived')
+  await page.goto(base); await ready(page)
   for (const [name, lon, lat, look] of FRONTS) {
     // From where a rider could stand, not only from the line a rider would ride. Cars are taken out so they do not hide what is being looked at.
     await page.evaluate(async ({ at: [lon, lat, look], shops }) => { const { game } = window as any, p = game.local([lon, lat]); document.querySelector('.layer')!.replaceChildren(); await game.begin(p, 'x', false, (look * Math.PI) / 180); await game.view.settle(p); if (!shops) { game.bike.p = p; game.bike.heading = (look * Math.PI) / 180 } game.traffic.vehicles.length = 0; game.view.cut() }, { at: [lon, lat, look], shops: name.endsWith('shops') })
@@ -117,13 +93,10 @@ async function parks() {
 async function screens() {
   await page.goto(base); await ready(page); await page.waitForTimeout(2500); await shot('1-title')
   if (only.length && !only.includes('screens')) return
-  await page.getByRole('button', { name: /Plan a route/ }).click(); await page.waitForTimeout(400); await shot('2-map')
-  await page.mouse.click(1100, 560); await page.waitForTimeout(200); await page.getByRole('button', { name: 'How do we know?' }).click(); await shot('3-street')
-  await page.evaluate(() => { const { scout, game } = window as any; const r = game.route; scout.open([r.stops[0], r.stops.at(-1)]) }); await page.waitForTimeout(300); await shot('4-compare')
-  await page.getByRole('button', { name: 'Ride this' }).click(); await page.waitForTimeout(2500); await page.keyboard.down('KeyW'); await page.waitForTimeout(4000); await page.keyboard.up('KeyW'); await shot('5-riding')
-  await page.keyboard.press('KeyI'); await page.waitForTimeout(200); await shot('6-info'); await page.keyboard.press('Escape'); await page.waitForTimeout(100); await shot('7-paused')
-  await page.getByRole('button', { name: 'Settings' }).click(); await shot('8-settings'); await page.getByRole('button', { name: 'Done' }).click(); await page.getByRole('button', { name: 'Controls' }).click(); await shot('9-controls')
-  await page.getByRole('button', { name: 'Done' }).click(); await page.getByRole('button', { name: 'Keep riding' }).click(); await page.evaluate(() => (window as any).game.finish(true)); await page.waitForTimeout(200); await shot('10-arrived')
+  await page.evaluate(() => { const { game } = window as any; void game.begin(game.bike.p, 'x') }); await page.waitForFunction(() => (window as any).game.state === 'riding'); await page.waitForTimeout(1500)
+  await page.keyboard.down('KeyW'); await page.waitForTimeout(3000); await page.keyboard.up('KeyW'); await shot('2-riding'); await page.keyboard.press('KeyV'); await page.waitForTimeout(800); await shot('3-other-view'); await page.keyboard.press('KeyV')
+  await page.keyboard.press('KeyP'); await page.waitForTimeout(400); await shot('4-photo'); await page.keyboard.press('KeyP'); await page.keyboard.press('KeyM'); await page.waitForTimeout(800); await shot('5-map'); await page.keyboard.press('Escape')
+  await page.waitForTimeout(300); if (await page.evaluate(() => (window as any).game.state === 'riding')) await page.keyboard.press('Escape'); await page.waitForTimeout(300); await shot('6-paused')
 }
 /** Screens and places side by side, three pages at a time: more would only fight over the graphics chip. */
 async function tour() {
@@ -188,13 +161,12 @@ try {
   await page.waitForFunction(() => document.documentElement.dataset.ready === 'yes', undefined, { timeout: 90_000 })
   const ready = Date.now() - t0, log: unknown[] = []
   await page.evaluate(() => { const gaps: number[] = ((window as any).gaps = []); let was = performance.now(); const tick = (now: number) => { gaps.push(now - was); was = now; requestAnimationFrame(tick) }; requestAnimationFrame(tick) })
-  if (has('keys')) void keys().catch(() => {})
+  if (has('keys')) await page.keyboard.down('KeyW')
   for (let t = 0; t <= length; t += every) {
     if (t) await page.waitForTimeout(every * 1000)
     await page.screenshot({ path: `${out}/${String(t).padStart(3, '0')}.png` })
-    const now = await page.evaluate(() => { const g = (window as any).game; return { state: g.state, street: g.hud.street, stress: g.hud.stress?.level, speed: +g.bike.v.toFixed(1), grade: Math.round(g.bike.grade * 100), signal: g.hud.signal?.light, metres: Math.round(g.ride?.metres ?? 0), left: Math.round(g.hud.left?.metres ?? 0), vehicles: g.traffic.vehicles.length, people: g.traffic.people.list.length, notes: g.notes.map((n: any) => n.text) } })
+    const now = await page.evaluate(() => { const g = (window as any).game; return { state: g.state, street: g.hud.street, speed: +g.bike.v.toFixed(1), grade: Math.round(g.bike.grade * 100), signal: g.hud.signal?.light, metres: Math.round(g.ride?.metres ?? 0), vehicles: g.traffic.vehicles.length, people: g.traffic.people.list.length, notes: g.notes.map((n: any) => n.text) } })
     log.push({ t, ...now }); console.log(JSON.stringify({ t, ...now }))
-    if (now.state === 'arrived') break
   }
   const stats = await page.evaluate(() => { const g = (window as any).game, f = g.frames.slice().sort((a: number, b: number) => a - b); const w = (window as any).gaps.slice(5).sort((a: number, b: number) => a - b), at = (l: number[], q: number) => +l[Math.min(l.length - 1, Math.floor(l.length * q))].toFixed(1); return { backend: g.view.backend, ...g.view.info, scriptMs: { median: at(f, 0.5), p99: at(f, 0.99), worst: at(f, 1) }, frameMs: { median: at(w, 0.5), p95: at(w, 0.95), p99: at(w, 0.99), worst: at(w, 1), over33: w.filter((x: number) => x > 34).length }, frames: w.length, heapMB: Math.round(((performance as any).memory?.usedJSHeapSize ?? 0) / 1e6) } })
   const summary = { ready, ...stats, pack: 'see data/packs', problems: [...new Set(problems)].slice(0, 12) }

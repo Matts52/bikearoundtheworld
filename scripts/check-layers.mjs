@@ -8,15 +8,14 @@ export const LAYERS = {
   'src/geo': { layers: [], packages: [] },
   'src/world': { layers: ['src/geo'], packages: [] },
   'src/sim': { layers: ['src/world', 'src/geo'], packages: [] },
-  'src/route': { layers: ['src/world', 'src/geo'], packages: [] },
-  'src/render': { layers: ['src/sim', 'src/route', 'src/world', 'src/geo'], packages: ['three', '3d-tiles-renderer'] },
+  'src/render': { layers: ['src/sim', 'src/world', 'src/geo'], packages: ['three', '3d-tiles-renderer'] },
   'src/audio': { layers: ['src/sim', 'src/world', 'src/geo'], packages: [] },
-  'src/app': { layers: ['src/render', 'src/audio', 'src/sim', 'src/route', 'src/world', 'src/geo'], packages: [] },
-  'src/ui': { layers: ['src/app', 'src/route', 'src/world', 'src/geo'], packages: '*' },
+  'src/app': { layers: ['src/render', 'src/audio', 'src/sim', 'src/world', 'src/geo'], packages: [] },
+  'src/ui': { layers: ['src/app', 'src/world', 'src/geo'], packages: '*' },
   pipeline: { layers: ['src/world', 'src/geo'], packages: '*' },
 }
 // The same seed must always give the same ride, so these layers may not read the clock, chance or the page.
-const PURE = new Set(['src/geo', 'src/world', 'src/sim', 'src/route'])
+const PURE = new Set(['src/geo', 'src/world', 'src/sim'])
 const IMPURE = /\b(Math\.random|Date\.now|new Date\(\)|performance\.now|window\.|document\.|fetch\()/
 
 const layerOf = (path) => Object.keys(LAYERS).find((l) => path === l || path.startsWith(`${l}/`))

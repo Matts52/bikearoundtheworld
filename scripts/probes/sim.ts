@@ -6,7 +6,7 @@ import { PerformanceObserver } from 'node:perf_hooks'
 import { gunzipSync } from 'node:zlib'
 import { projection } from '../../src/geo/coords.ts'
 import { Line } from '../../src/geo/polyline.ts'
-import { Router } from '../../src/route/router.ts'
+import { wayThrough } from '../../src/sim/way.ts'
 import { newBike } from '../../src/sim/bike.ts'
 import { People } from '../../src/sim/people.ts'
 import { Traffic } from '../../src/sim/traffic.ts'
@@ -26,7 +26,7 @@ const wrap = (proto: object, name: string, label = name) => { const p = proto as
 for (const n of ['refreshStarts', 'fade', 'thin', 'meet', 'coming', 'spawn', 'decide', 'move']) wrap(Traffic.prototype, n)
 wrap(People.prototype, 'step', 'people.step')
 
-const router = new Router(city), route = router.find([geo.toLocal(-122.42178, 37.7646), geo.toLocal(-122.5085, 37.7655)], 'calm')!, line = new Line(route.pts)
+const route = wayThrough(city, [geo.toLocal(-122.42178, 37.7646), geo.toLocal(-122.5085, 37.7655)])!, line = new Line(route.pts)
 for (const [label, cars, bikes, people, speed] of [['normal, 6 m/s', 80, 14, 90, 6], ['heavy, 6 m/s', 140, 22, 160, 6], ['normal, 11 m/s', 80, 14, 90, 11]] as const) {
   const q0 = line.place(2), bike = newBike(q0.p, q0.heading, city.ground.height(q0.p[0], q0.p[1])); bike.v = speed
   const traffic = new Traffic(city.graph, 1, cars, bikes, people, city.ground); traffic.fill(bike); for (let i = 0; i < 90; i++) traffic.step(1 / 30, { ...bike, v: 0 })

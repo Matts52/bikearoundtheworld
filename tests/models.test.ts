@@ -4,11 +4,10 @@ import { existsSync, readFileSync } from 'node:fs'
 import * as THREE from 'three/webgpu'
 import { air, NOWHERE } from '../src/render/air.ts'
 import { ASIDE, BONES, PART_COUNTS, pose, STRIDE } from '../src/render/cyclists.ts'
-import { BARS, Rider } from '../src/render/rider.ts'
+import { BARS } from '../src/render/rider.ts'
 import { angleDiff } from '../src/geo/polyline.ts'
 import { Movers, outfitOf, ParkedCars } from '../src/render/movers.ts'
 import { type Herd, KIND, type Model, modelFor, NAMES, readModels, standIns } from '../src/render/vehicles.ts'
-import { newBike } from '../src/sim/bike.ts'
 import { SIZE, type Traffic, type Vehicle } from '../src/sim/traffic.ts'
 import type { City } from '../src/world/city.ts'
 import type { Ground } from '../src/world/ground.ts'
@@ -97,11 +96,6 @@ test('on foot beside the bike: bones keep their length, hands hold the bars, and
     }
   }
   const crank = { crank: 0.7, roll: 0, steer: 0.1, down: 0.4, look: 0 }; assert.deepEqual(pose(crank), pose({ ...crank, beside: 0, step: 0.4, go: 1 }))
-})
-test('the figure gets off when the bike says so, in less than half a second, and at once with motion turned down', () => {
-  const b = newBike([0, 0], 0, 0), r = new Rider(), tick = (calm = false) => r.update(b, 0, 1 / 60, calm, false, false); tick(); assert.equal(r.beside, 0)
-  b.walking = true; let was = 0; for (let i = 0; i < 30; i++) { tick(); assert.ok(r.beside >= was && r.beside - was < 0.1); was = r.beside } assert.equal(r.beside, 1)
-  b.walking = false; tick(true); assert.equal(r.beside, 0); b.walking = true; tick(true); assert.equal(r.beside, 1)
 })
 test('a vehicle the camera is inside is left out of the picture, whole, and no other is', () => {
   const flat = { ground: { height: () => 0, grade: () => 0 } } as unknown as City, IN = (m: THREE.Vector3) => { const p = m.applyMatrix4(air.inside.value); return Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) <= 1 }
