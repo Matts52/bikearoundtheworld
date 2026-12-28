@@ -146,10 +146,11 @@ export function shape(city: City, plan: Plan, { walls, solid }: Out) {
   if (pitched) { pitchedRoof(solid, plan, pitched, roofTint); return }
   // Flat roofs: tar behind a wall that goes on a little higher, with its coping.
   const rim = style.top === 'none' || size < 14 ? 0.05 : b.tiers?.length ? 0.3 : 0.45 + (seed % 5) * 0.09
+  const coping = trim.clone().lerp(new THREE.Color('#6f6b64'), 0.6)
   solid.flat(ring, holes, top, roofTint, 'roof')
   for (const s of sides) if (s.L > 0.7) {
     const wallStuff: Stuff = s.street || !flank ? style.wall : flank.stuff, c = s.street || !flank ? tint : flank.tint
-    if (rim > 0.1) { solid.box(s, 0, s.L, -0.26, 0, top - 0.02, top + rim, c, wallStuff, 'btue'); solid.wall(at2(s, s.L, -0.26), at2(s, 0, -0.26), top, top + rim, c, wallStuff); solid.box(s, -0.02, s.L + 0.02, -0.3, 0.05, top + rim, top + rim + 0.07, trim, 'concrete', 'bu') }
+    if (rim > 0.1) { solid.box(s, 0, s.L, -0.26, 0, top - 0.02, top + rim, c, wallStuff, 'btue'); solid.wall(at2(s, s.L, -0.26), at2(s, 0, -0.26), top, top + rim, c, wallStuff); solid.box(s, -0.02, s.L + 0.02, -0.3, 0.05, top + rim, top + rim + 0.07, coping, 'concrete', 'bu') }
     if (!s.street || s.L < 1.6) continue
     const bed = top - 0.02
     if (style.top === 'bracket') solid.run(s, -0.05, s.L + 0.05, bed, [[0, -0.78], [0.1, -0.74], [0.1, -0.42], [0.2, -0.36], [0.5, -0.08], [0.58, 0.02], [0.58, 0.14], [0.46, 0.2], [0, 0.26]], trim, 'plaster')

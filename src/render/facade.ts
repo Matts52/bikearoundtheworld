@@ -138,8 +138,10 @@ const read = (name: string, n = 'vec4'): N => attribute(name, n as 'vec4')
 const colourOf = (v: N): N => v.rgb.mul(v.rgb)
 const FRAME_COLOURS: N = Fn(([k]: N[]) => { let out: N = vec3(0); FRAMES.forEach((c, i) => { const v = new THREE.Color(c); out = out.add(vec3(v.r, v.g, v.b).mul(select(k.sub(i).abs().lessThan(0.5), float(1), float(0)))) }); return out })
 /** The slope of a surface, as a normal in the world, on a wall that faces `n` with `t` to its right. */
-const lean = (l: N, n: N, t: N, up: N, strength: number): N => t.mul(l.x.mul(strength)).add(up.mul(l.y.mul(strength))).add(n).normalize()
+const lean = (l: N, n: N, t: N, up: N, strength: number | N): N => t.mul(l.x.mul(strength)).add(up.mul(l.y.mul(strength))).add(n).normalize()
 
+/** How a photographed surface differs from its own mean, more in light than in hue: a building brings its own colour. */
+const mellow = (g: N): N => mix(vec3(g.dot(vec3(0.3, 0.55, 0.15))), g, 0.4)
 /** The walls. `afar`: for the skyline, which rises out of the haze. */
 export function wallMaterial(afar = false): THREE.Material {
   const m = new THREE.MeshPhysicalNodeMaterial(), at: N = uv(), cell = read('cell').mul(65.535), open = read('open').mul(65535), tinted = read('tint'), tint = colourOf(tinted), layer: N = tinted.a.mul(255).add(0.5).floor(), trim = colourOf(read('trim'))
@@ -160,7 +162,7 @@ export function wallMaterial(afar = false): THREE.Material {
   // The sun comes in past the edges too, or not.
   const sn: N = air.sun.dot(n).max(0.05), sx: N = x.add(kx.mul(depth)).add((air.sun as N).dot(t).div(sn).mul(depth)), sy: N = y.add(ky.mul(depth)).add(air.sun.y.div(sn).mul(depth)), sunny: N = mix(float(1), within(sx, sy, fx.max(0.03), fy.max(0.03)), mouth.mul(near).mul(there))
   // ---- The wall itself: a photographed surface, in this building's colour, with the weather of a hundred years on it.
-  const metres: N = vec2(t.dot(P), P.y).add(vec2(seed.mul(0.37), 0)), s = surface('walls', layer, metres), grain: N = s.colour.div(s.mean.max(0.02)), broad: N = (texture(noise, metres.mul(vec2(0.021, 0.013))) as N).r, streak: N = (texture(noise, vec2(metres.x.mul(0.33), metres.y.mul(0.018))) as N).g, spots: N = (texture(noise, metres.mul(0.13)) as N).r
+  const metres: N = vec2(t.dot(P), P.y).add(vec2(seed.mul(0.37), 0)), s = surface('walls', layer, metres), grain: N = mellow(s.colour.div(s.mean.max(0.02))), broad: N = (texture(noise, metres.mul(vec2(0.021, 0.013))) as N).r, streak: N = (texture(noise, vec2(metres.x.mul(0.33), metres.y.mul(0.018))) as N).g, spots: N = (texture(noise, metres.mul(0.13)) as N).r
   const under: N = smoothstep(0, 0.12, sill.sub(y)).mul(smoothstep(1.6, 0, sill.sub(y))).mul(smoothstep(half.add(0.25), half.sub(0.1), x.abs())).mul(there).mul(near), foot: N = smoothstep(1.1, 0, at.y.add(spots.mul(0.5))).mul(low)
   const dirt: N = broad.mul(0.62).add(0.68).mul(spots.mul(0.3).add(0.85)).mul(float(1).sub(under.mul(streak.mul(0.62)))).mul(float(1).sub(foot.mul(0.42))).mul(smoothstep(0.28, 0.62, streak).mul(0.16).add(0.88))
   const wall: N = tint.mul(mix(vec3(1), grain, 0.92)).mul(mix(dirt, float(1), curtain.mul(0.7)))
@@ -190,20 +192,20 @@ export function wallMaterial(afar = false): THREE.Material {
   const picture: N = back.mul(step(hx.sub(pick(8).sub(0.5).mul(1.4)).abs(), 0.38)).mul(step(hy.sub(1.55).abs(), 0.32)), inRoom: N = mix(mix(mix(paper, vec3(0.8), level.mul(ceiling)), vec3(0.3, 0.2, 0.13), level.mul(float(1).sub(ceiling))), vec3(0.24, 0.2, 0.18), picture), seen: N = mix(inRoom, mix(inRoom, goods, float(1).sub(level)), shop).mul(float(1).div(z.mul(0.55).add(1)))
   // Blinds come down from the top, curtains stand at the sides, just behind the glass.
   const bx: N = gx.add(kx.mul(0.07)), by: N = v.add(ky.mul(0.07)).div(high), kind: N = pick(3), cloth: N = mix(vec3(0.74, 0.7, 0.62), mix(vec3(0.5, 0.47, 0.42), vec3(0.62, 0.66, 0.68), pick(9)), step(0.45, pick(2))), blind: N = step(kind, 0.52).mul(step(pick(5).pow(1.7).oneMinus().mul(0.98), by)), slats: N = mix(float(1), fract(by.mul(high).div(0.05)).mul(0.4).add(0.7), step(0.24, kind).mul(near).mul(smoothstep(0.03, 0.008, fy)))
-  const drapes: N = step(0.52, kind).mul(step(kind, 0.84)).mul(step(half.mul(pick(5).mul(0.55).add(0.35)), bx.abs())), folds: N = bx.mul(46).add(bx.mul(17).sin().mul(2)).sin().mul(0.16).mul(near).add(0.84), dressed: N = sash.max(curtain.mul(step(0.35, pick(10)))), hung: N = blind.mul(slats).max(drapes.mul(folds)).mul(dressed), hangs: N = blind.max(drapes).mul(dressed), indoors: N = mix(mix(seen, vec3(0.2, 0.19, 0.17), far), cloth.mul(hung), hangs.mul(mix(float(1), float(0.45), far)))
+  const drapes: N = step(0.52, kind).mul(step(kind, 0.84)).mul(step(half.mul(pick(5).mul(0.55).add(0.35)), bx.abs())), folds: N = bx.mul(46).add(bx.mul(17).sin().mul(2)).sin().mul(0.16).mul(near).add(0.84), dressed: N = sash.max(curtain.mul(step(0.35, pick(10)))), hung: N = blind.mul(slats).max(drapes.mul(folds)).mul(dressed), hangs: N = blind.max(drapes).mul(dressed), indoors: N = mix(mix(seen, vec3(0.2, 0.19, 0.17), far), cloth.mul(hung).mul(2.4), hangs.mul(mix(float(1), float(0.45), far)))
   // Old panes are not quite flat, and no two lie quite the same way: each shows a piece of sky of its own.
-  const bent: N = (texture(noise, vec2(gx, v).mul(0.16).add(pick(6))) as N).rg.sub(0.5), tilt: N = vec2(pick(6), hash(j.mul(7).add(i.mul(13)).add(step(0.5, g2).mul(29)).add(seed))).sub(0.5).mul(0.035).add(bent.mul(0.03)).mul(near), glassy: N = n.add(t.mul(tilt.x)).add(up.mul(tilt.y)).normalize(), back2: N = way.reflect(glassy)
+  const bent: N = (texture(noise, vec2(gx, v).mul(0.16).add(pick(6))) as N).rg.sub(0.5), tilt: N = vec2(pick(6), hash(j.mul(7).add(i.mul(13)).add(step(0.5, g2).mul(29)).add(seed))).sub(0.5).mul(0.014).add(bent.mul(0.01)).mul(near), glassy: N = n.add(t.mul(tilt.x)).add(up.mul(tilt.y)).normalize(), back2: N = way.reflect(glassy)
   // The houses over the way stand in the glass too: their roofs end somewhere, and over them is the sky. They are not the real ones.
   const over2: N = float(19).div(back2.dot(n).max(0.05)), hit: N = metres.x.add(back2.dot(t).mul(over2)), climb: N = at.y.add(float(1).sub(low).mul(4)).add(back2.y.mul(over2)), roofs: N = hash(floor(hit.div(7.3)).add(400)).mul(9).add(11), sky: N = smoothstep(-0.5, 0.5, climb.sub(roofs)), slant: N = float(1).sub(way.dot(glassy).abs()).clamp(0, 1), fresnel: N = slant.pow(5).mul(0.9).add(0.1)
   const others: N = mix(vec3(0.3, 0.2, 0.155), vec3(0.42, 0.38, 0.31), hash(floor(hit.div(7.3)).add(77))).mul(mix(float(1), float(0.35), step(0.62, fract(hit.div(2.4))).mul(step(0.45, fract(climb.div(3.3)))).mul(near))).mul(mix(float(0.75), float(1.1), pick(6)))
   // ---- All together.
   const day: N = float(1).sub(air.night.mul(0.86)), lit: N = step(pick(7), mix(mix(float(0.44), float(0.9), shop), float(0.5), curtain)).mul(smoothstep(0.1, 0.9, air.night)), warm: N = mix(vec3(1, 0.66, 0.34), vec3(1, 0.86, 0.66), pick(11)), sideColour: N = mix(face, trim, is(round, 3)).mul(mix(float(0.92), mix(float(0.8), float(0.5), step(0, ky)), float(1).sub(side)))
-  m.colorNode = mix(mix(mix(face, sideColour, reveal), wood, painted), indoors.mul(0.62), glass)
+  m.colorNode = mix(mix(mix(face, sideColour, reveal), wood, painted), indoors.mul(0.2), glass)
   m.roughnessNode = mix(mix(mix(s.rough, float(0.32), curtain), float(0.42), painted), float(0.045), glass)
   m.specularIntensityNode = mix(float(0.35), sky, glass); m.iorNode = mix(float(1.5), float(2.05), glass); m.metalnessNode = float(0)
-  const wallNormal: N = lean(s.lean, n, t, up, 1), sideNormal: N = mix(up.mul(sign(ky).negate()), t.mul(sign(kx).negate()), side)
+  const wallNormal: N = lean(s.lean, n, t, up, mix(float(0.3), float(0.75), smoothstep(0.03, 0.004, fy)) as N), sideNormal: N = mix(up.mul(sign(ky).negate()), t.mul(sign(kx).negate()), side)
   m.normalNode = (mix(mix(mix(wallNormal, sideNormal, reveal.mul(near)), n, painted), glassy, glass) as N).normalize().transformDirection(cameraViewMatrix)
-  m.emissiveNode = others.mul(fresnel).mul(float(1).sub(sky)).mul(day).mul(glass).mul(0.8).add(mix(indoors, seen.mul(0.4), 0.15).mul(warm).mul(lit).mul(glass).mul(mix(float(1.15), float(1.9), shop))).add(seen.mul(shop).mul(glass).mul(0.16).mul(day))
+  m.emissiveNode = others.mul(fresnel).mul(float(1).sub(sky)).mul(day).mul(glass).mul(0.8).add(indoors.min(1).mul(0.8).mul(warm).mul(lit).mul(glass).mul(mix(float(1.15), float(1.9), shop))).add(seen.mul(shop).mul(glass).mul(0.16).mul(day))
   m.receivedShadowNode = ((shadow: N) => shadow.mul(sunny)) as never
   if (afar) hazy(m)
   return m
@@ -214,7 +216,7 @@ export function solidMaterial(afar = false): THREE.Material {
   const flat: N = step(0.72, n.y.abs()), t: N = select(flat.greaterThan(0.5), vec3(1, 0, 0), (vec3(n.z.add(1e-5), 0, n.x.negate()) as N).normalize()), up: N = select(flat.greaterThan(0.5), vec3(0, 0, -1), t.cross(n).negate()), metres: N = vec2(t.dot(P), select(flat.greaterThan(0.5), P.z.negate(), up.dot(P)))
   const roof = is(MORE.roof), plain = is(MORE.paint).max(is(MORE.iron)).max(is(MORE.lamp)), s = surface('walls', mix(select(layer.greaterThan(Object.keys(LAYERS.walls).length - 0.5), float(wallLayer('stucco')), layer), float(wallLayer('stucco')), roof), metres), broad: N = (texture(noise, metres.mul(0.017)) as N).r, spots: N = (texture(noise, metres.mul(0.11)) as N).r, streak: N = (texture(noise, vec2(metres.x.mul(0.37), metres.y.mul(0.03))) as N).g
   const patches: N = step(0.52, hash(floor(metres.x.div(7.1)).add(floor(metres.y.div(9.3)).mul(31)))).mul(0.16).add(0.86), seams: N = mix(float(0.86), float(1), smoothstep(0.02, 0.06, fract(metres.x.div(0.95)).sub(0.5).abs())), weather: N = mix(broad.mul(0.5).add(0.74).mul(spots.mul(0.3).add(0.85)).mul(streak.mul(0.3).add(0.85)), broad.mul(1.1).add(0.42).mul(spots.mul(0.5).add(0.74)).mul(patches).mul(seams), roof)
-  m.colorNode = tint.mul(mix(s.colour.div(s.mean.max(0.02)), vec3(1), plain)).mul(weather)
+  m.colorNode = tint.mul(mix(mellow(s.colour.div(s.mean.max(0.02))), vec3(1), plain)).mul(weather)
   m.roughnessNode = mix(mix(s.rough, float(0.55), plain), float(0.42), is(MORE.iron)); m.metalnessNode = is(MORE.iron).mul(0.35)
   m.normalNode = lean(s.lean.mul(float(1).sub(plain)), n, t, up, 1).transformDirection(cameraViewMatrix)
   m.emissiveNode = tint.mul(is(MORE.lamp)).mul(air.night.mul(2.4).add(0.05))

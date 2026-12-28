@@ -6,10 +6,10 @@ import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js'
 
 type N = any // a node of three's shading language; its types say less than they cost
 export type Stack = 'ground' | 'walls'
-/** Layers in the order pipeline/stock/steps/surfaces.ts writes them, each with the metres one picture covers and its mean colour. */
+/** Layers in the order pipeline/stock/steps/surfaces.ts writes them, each with the metres one picture covers and its mean colour. Those of the bricks are set so that a course is as high as a real one, about 7 cm. */
 export const LAYERS = {
   ground: { asphalt: [3, '#5c5c5c'], asphaltOld: [3, '#6a6967'], asphaltCracked: [3, '#5a5a5a'], walk: [3, '#a09b92'], concrete: [2.5, '#a5a19a'], grass: [2.2, '#5d6b35'], soil: [2.2, '#6b5643'], gravel: [1.8, '#8d877d'], leaves: [1.6, '#8a6a3c'], cobbles: [2.5, '#7d7871'], pavers: [2, '#938d84'], hexPavers: [2.4, '#8f8b85'] },
-  walls: { brickRed: [1.6, '#8a4a38'], brickOld: [2, '#8c5644'], brickDark: [1.6, '#6a4338'], brickTan: [2, '#9c7a5e'], brickPainted: [2, '#c9c2b6'], stone: [2.4, '#b8a88e'], brownstone: [2.4, '#8d8780'], plaster: [2.5, '#cfc8bb'], stucco: [2.5, '#b9b5ad'], concrete: [3, '#9f9b94'], siding: [2.4, '#c8c4bb'], wood: [1.5, '#c5c0b5'], shingles: [2, '#5d5a57'], metal: [1.5, '#8f9496'], marble: [2, '#cfcac3'] },
+  walls: { brickRed: [1, '#8a4a38'], brickOld: [0.95, '#8c5644'], brickDark: [1.15, '#6a4338'], brickTan: [2, '#9c7a5e'], brickPainted: [2, '#c9c2b6'], stone: [2.4, '#b8a88e'], brownstone: [2.4, '#8d8780'], plaster: [2.5, '#cfc8bb'], stucco: [2.5, '#b9b5ad'], concrete: [3, '#9f9b94'], siding: [2.4, '#c8c4bb'], wood: [1.5, '#c5c0b5'], shingles: [2, '#5d5a57'], metal: [1.5, '#8f9496'], marble: [2, '#cfcac3'] },
 } as const satisfies Record<Stack, Record<string, readonly [number, string]>>
 export type GroundName = keyof (typeof LAYERS)['ground']
 export type WallName = keyof (typeof LAYERS)['walls']
