@@ -35,7 +35,7 @@ async function pull(city: string, name: string, url: string): Promise<{ data: Bu
     const data = Buffer.from(await r.arrayBuffer()), now = JSON.parse(existsSync(list) ? readFileSync(list, 'utf8') : '{}'); if (data.length < 5000) throw new Error(`only ${data.length} bytes`)
     writeFileSync(at, data); now[name] = { url, taken: new Date().toISOString().slice(0, 10), sha256: sha(data) }; writeFileSync(list, JSON.stringify(now, null, 1)); console.log(`got  overview/${city}/${name}  ${(data.length / 1e6).toFixed(1)} MB`)
     return { data, taken: now[name].taken }
-  } catch (e) { if (i > 3) throw e; await new Promise((ok) => setTimeout(ok, 3000 * 2 ** i)) }
+  } catch (e) { if (i > 5) throw e; await new Promise((ok) => setTimeout(ok, 3000 * 2 ** i)) }
 }
 /** Red, green, blue and near infrared, a byte each, rows from north to south. */
 interface Picture { w: number; h: number; px: Uint8Array }
@@ -64,7 +64,7 @@ export async function overview(id: string) {
   }
   /** A picture of a box, put together from as many pieces as the server needs. */
   async function picture(name: string, box: Box, w: number, h: number): Promise<Picture> {
-    const MOST = 2000, nx = Math.ceil(w / MOST), ny = Math.ceil(h / MOST), px = new Uint8Array(w * h * 4)
+    const MOST = how.item ? 2000 : 1100, nx = Math.ceil(w / MOST), ny = Math.ceil(h / MOST), px = new Uint8Array(w * h * 4)
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
       const c0 = Math.floor((w * i) / nx), c1 = Math.floor((w * (i + 1)) / nx), r0 = Math.floor((h * j) / ny), r1 = Math.floor((h * (j + 1)) / ny), X = (c: number) => box[0] + ((box[2] - box[0]) * c) / w, Y = (r: number) => box[3] - ((box[3] - box[1]) * r) / h
       const p = await piece(`${name}-${i}-${j}.tif`, [X(c0), Y(r1), X(c1), Y(r0)], c1 - c0, r1 - r0)

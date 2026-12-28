@@ -1,6 +1,6 @@
 // Makes the shapes of the city from above, away from the page: walls and roofs of every building, the ground, crowns of trees, and how high the shadow stands over every place.
 // @ts-expect-error three ships it without types
-import Earcut from 'three/src/extras/lib/earcut.js'
+import earcut from 'three/src/extras/lib/earcut.js'
 import { FROM_FINE, FROM_TENTH, openOverview, type Overview, type OverviewData } from '../world/overview.ts'
 
 /** Heights on a regular net. */
@@ -59,7 +59,7 @@ function build(): Chunk[] {
       }
       tall = Math.max(tall, z1)
       const k = v; for (let i = 0; i < m; i++) put(flat[i * 2], flat[i * 2 + 1], z1, top, lid, 0, z1, b)
-      for (const t of Earcut.triangulate(flat, [], 2)) ids[n++] = k + t
+      for (const t of earcut(flat, [], 2)) ids[n++] = k + t
     }
     return { pos: pos.slice(0, v * 3), paint: paint.slice(0, v * 4), own: own.slice(0, v * 4), ids: ids.slice(0, n), box: [west, south, east, north, tall] as Chunk['box'], walls: edges }
   })

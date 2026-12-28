@@ -5,6 +5,7 @@ Explore a real city by bike and find your own lower-stress routes. Cities: San F
 ## Commands
 - `npm run check`: types, layers, harness and tests, about a minute. Run after every change.
 - `npm run data:get`, then `npm run data:build`: download the public data, then build the city pack. Rebuild after any change in `pipeline/`. Both do every city, or one with `-- --city saskatoon`, `new-york` or `baku`. `play:shots`, `data:audit` and the `perf` commands take `--city` too.
+- `npm run data:overview`: the city from above for the map one flies over, from a built pack and pictures from the air. `data:build` does it too. Takes `--city`.
 - `npm run dev`: play at http://localhost:5173. `npm run build` makes the version to publish.
 - `npm run play:shots -- --tour`: pictures of every screen and hard place. The `run-game` skill has the rest.
 - `npm run perf`: time per frame without the screen's limit, on fixed scenes of the built game, or some with `-- --only valencia,market`. `perf`, `perf:load` and `traffic:report` take `--city`. See the `perf-check` skill.

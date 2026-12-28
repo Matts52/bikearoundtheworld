@@ -653,4 +653,6 @@ if (import.meta.main) {
   console.log(JSON.stringify(report, null, 2))
   if (process.argv.includes('--joins')) joins()
   console.log(summary)
+  // The city from above is made from the finished pack and from pictures it fetches itself. A pack without it still plays.
+  await import('./overview.ts').then((m) => m.overview(AREA.id)).catch((e: Error) => console.warn(`No city from above for ${AREA.id}: ${e.message}`))
 }
