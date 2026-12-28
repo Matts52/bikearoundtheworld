@@ -12,7 +12,7 @@ type N = any // a node of three's shading language; its types say less than they
 const LOCAL: Record<string, Partial<Record<SurfaceName, Partial<Surface>>>> = {
   // Paths in the city's parks are mostly six-sided asphalt blocks. Between the buildings lies paving, not lawn.
   'new-york': { slab: { photo: 'hexPavers', tint: '#76726c', other: '#6a665f' }, yard: { photo: 'concrete', tint: '#77736b', other: '#5f5a50' }, sidewalk: { tint: '#aaa59b', other: '#918c83' } },
-  saskatoon: { yard: { tint: '#46542b', other: '#625f35' }, sidewalk: { tint: '#aca79d', other: '#969086' }, asphaltOld: { tint: '#575758', other: '#656463' }, alley: { photo: 'gravel', tint: '#7d766a', other: '#6b645a' } },
+  saskatoon: { yard: { tint: '#46542b', other: '#625f35' }, sidewalk: { tint: '#aca79d', other: '#969086' }, asphaltOld: { tint: '#565553', other: '#5d5c5a' }, alley: { photo: 'gravel', tint: '#7d766a', other: '#6b645a' } },
   'sf-wiggle': { sidewalk: { tint: '#aba497', other: '#938c81' } },
   baku: { sidewalk: { photo: 'pavers', tint: '#a09784', other: '#8f8674' }, slab: { photo: 'pavers', tint: '#a89e8a', other: '#978d7a' }, yard: { photo: 'soil', tint: '#948a77', other: '#a39a88' } },
 }
@@ -28,15 +28,20 @@ export function dressGround(city: string) {
 }
 dressGround('')
 
-/** A photograph of the ground at a place in metres. It never repeats where the eye can find it: two copies laid askew take turns by a soft noise. Asphalt cracks where the noise says so. */
+/** A photograph of the ground at a place in metres. It never repeats where the eye can find it: two copies laid askew take turns by a soft noise. Asphalt keeps its own photograph everywhere, for a second one with another tone reads as spilled paint: where the noise says so only the dark lines of a cracked one are laid over it, fading in. */
 export function photo(layer: N, metres: N, dx: N, dy: N, tar: N = float(0)): { colour: N; slope: N } {
   const { colour, slope, metres: sizes, mean } = stacks.ground, turn: N = texture(noise, metres.mul(0.0137)).r.mul(11), a: N = floor(turn), f: N = fract(turn), weight: N = smoothstep(0.25, 0.75, f)
   const one = (n: N) => {
-    const cracked: N = fract(n.mul(0.618)).lessThan(0.17).and(tar.greaterThan(0.5)), k: N = int(cracked.select(float(groundLayer('asphaltCracked')), layer)).toVar(), size: N = sizes.element(k), at: N = metres.div(size).add(vec2(n.mul(0.713), n.mul(0.297))), gx: N = dx.div(size), gy: N = dy.div(size)
+    const k: N = int(layer).toVar(), size: N = sizes.element(k), at: N = metres.div(size).add(vec2(n.mul(0.713), n.mul(0.297))), gx: N = dx.div(size), gy: N = dy.div(size)
     return { c: (texture(colour, at) as N).depth(k).grad(gx, gy).rgb.div(mean.element(k)), s: (texture(slope, at) as N).depth(k).grad(gx, gy) }
   }
   const p = one(a), q = one(a.add(1))
-  return { colour: mix(p.c, q.c, weight), slope: mix(p.s, q.s, weight) }
+  const c: N = mix(p.c, q.c, weight).toVar()
+  If(tar.greaterThan(0.5), () => {
+    const k = int(groundLayer('asphaltCracked')), size: N = sizes.element(k), lines: N = (texture(colour, metres.div(size)) as N).depth(k).grad(dx.div(size), dy.div(size)).rgb.div(mean.element(k)).dot(vec3(0.3, 0.6, 0.1))
+    c.mulAssign(mix(float(1), smoothstep(0.3, 0.75, lines).mul(0.5).add(0.5), smoothstep(0.52, 0.7, texture(noise, metres.mul(0.031)).g)))
+  })
+  return { colour: c, slope: mix(p.s, q.s, weight) }
 }
 /** Open water: small waves on larger ones, by the way they lean. `at` in metres. Far off they blur into a rougher sheet, as real ones do. */
 export const waves = Fn(([at, off]: N[]) => {
@@ -77,9 +82,9 @@ export function groundMaterial(side: THREE.Side = THREE.FrontSide) {
     for (let i = 0; i < 4; i++) { const sum: N = w.reduce((t, x, j) => (j === i ? t.add(x) : t.add(g[j].equal(g[i]).select(x, float(0)))), float(0)).toVar(); If(sum.greaterThan(best), () => { best.assign(sum); id.assign(g[i]) }) }
     const row: N = int(min(id, COUNT - 1)).toVar(), tint: N = tintOf.element(row).toVar(), other: N = otherOf.element(row).toVar(), feel: N = feelOf.element(row).toVar()
     const drawn = photo(tint.w, metres, mx, my, feel.w.max(0)), plain: N = vec3(drawn.colour.dot(vec3(0.3, 0.6, 0.1))), light: N = mix(vec3(1), mix(drawn.colour, plain, feel.w.max(0).mul(0.7)), other.w).max(0.05) // the tint gives asphalt its colour, the photograph only its light and dark
-    const colour: N = mix(tint.rgb, other.rgb, smoothstep(0.38, 0.62, broad.r.mul(0.6).add(wide.mul(0.4)))).mul(light).toVar(), rough: N = drawn.slope.b.add(feel.x).toVar(), lean: N = drawn.slope.rg.mul(2).sub(1).mul(feel.y).toVar(), high: N = drawn.slope.a
+    const colour: N = mix(tint.rgb, other.rgb, smoothstep(0.2, 0.8, broad.r.mul(0.6).add(wide.mul(0.4)))).mul(light).toVar(), rough: N = drawn.slope.b.add(feel.x).toVar(), lean: N = drawn.slope.rg.mul(2).sub(1).mul(feel.y).toVar(), high: N = drawn.slope.a
     // Broad stains and bleaching: no street is one colour.
-    colour.mulAssign(float(0.84).add(broad.g.mul(0.16)).add(wide.mul(0.18)))
+    colour.mulAssign(float(0.9).add(broad.g.mul(0.1)).add(wide.mul(0.1)))
     // Grass and earth are uneven to the eye from any distance, when single blades no longer show.
     const tuft: N = texture(noise, metres.mul(0.23)).g.sub(0.5).mul(1.5).add(fine.r.sub(0.5).mul(0.7)); colour.mulAssign(feel.w.lessThan(-0.5).select(tuft.add(0.95).clamp(0.4, 1.5), float(1))); rough.assign(feel.w.lessThan(-0.5).select(float(1), rough))
     // Dirt that the painter put down: oil in the lanes, gutters, the foot of walls.
