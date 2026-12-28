@@ -551,7 +551,7 @@ export async function build(AREA: Area, city: (frame: Frame) => Promise<Records>
   if (planted) { data.treeShapes = treeShapes(parkTrees); data.dates.parkTrees = planted.observed }
 
   // ---------- Places (OpenStreetMap only), each with a spot on a street a rider can reach
-  const { places, left: placesLeft } = readPlaces([...fetched('places'), ...fetched('buildings', parts.slice(1)).filter((o) => kindOfPlace(o.tags ?? {})?.what === 'tower').map((o) => ({ ...o, timestamp: records.sources.streets.taken }))], pt, (p) => inArea(p, 0), records.searched, records.quarters)
+  const { places, left: placesLeft } = readPlaces([...fetched('places'), ...fetched('buildings', parts.slice(1)).filter((o) => kindOfPlace(o.tags ?? {})?.what === 'tower').map((o) => ({ ...o, timestamp: records.sources.streets.taken }))], pt, (p) => inArea(p, 0), records.searched, records.quarters, records.halls)
   // Nobody gets off a bridge at what lies under it.
   const reachable = openStreets(graph, boxes)
   for (const id of Object.keys(data.decks ?? {})) reachable.delete(Number(id))

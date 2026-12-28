@@ -24,10 +24,14 @@ test('a road crossed on a path at lights: its lanes counted once each, those for
   assert.ok(said(avenue({ name: '', busF: 0 }), [0, -150], [0, 150], at).some((t) => t.startsWith('Cross the street at the lights. Five lanes. Wait'))); assert.ok(said(avenue({ lanesKnown: false }), [0, -150], [0, 150], at).some((t) => /at the lights\. The map does not say how many lanes\. Wait/.test(t)))
   assert.ok(!said(avenue(), [0, -150], [0, 150]).some((t) => /at the lights/.test(t)), 'no signal on the map, no lights in the words'); assert.ok(!said(avenue().map((s) => ({ ...s, crosses: undefined })), [0, -150], [0, 150], at).some((t) => /at the lights/.test(t)), 'the pack must say that the path crosses')
 })
-test('along the sea is said where nothing but a park lies between, and once', () => {
-  const list = [path([[0, 0], [150, 0]]), path([[150, 0], [400, 0]])], shore = (y: number): Vec[][] => [[[-900, y], [900, y], [900, y - 900], [-900, y - 900]]], line = 'Bike path along the sea. People may be walking on it: give them room', go = (l: Street[], sea?: Vec[][]) => said(l, [5, 0], [395, 0], { sea })
+test('the seafront park is named where nothing but a park lies between it and the sea, and once, and the water where it is near', () => {
+  const list = [path([[0, 0], [150, 0]]), path([[150, 0], [400, 0]])], shore = (y: number): Vec[][] => [[[-900, y], [900, y], [900, y - 900], [-900, y - 900]]], line = 'Bike path through the seafront park. People may be walking on it: give them room', go = (l: Street[], sea?: Vec[][]) => said(l, [5, 0], [395, 0], { sea })
   assert.deepEqual(go(list, shore(-170)), [line]); assert.deepEqual(go(list, shore(-260)), []); assert.deepEqual(go(list), []); assert.deepEqual(go([...list, { pts: [[-50, -60], [450, -60]], kmh: 60 }], shore(-170)), [], 'a street lies between'); assert.deepEqual(go([...list, { pts: [[-50, 60], [450, 60]], kmh: 60 }], shore(-170)), [line], 'a street behind does not matter')
   assert.equal(words(list, [5, 0], [395, 0], { sea: shore(-170) })[0].at, 0)
+  assert.deepEqual(go(list, shore(-30)), [line.replace('park.', 'park, by the water.')])
+  // One long piece: the water is within 40 m for its first 226 m only, whichever way the piece was drawn and wherever the ride begins on it.
+  const step: Vec[][] = [[[-900, -30], [200, -30], [200, -150], [900, -150], [900, -900], [-900, -900]]], near = (m: number) => line.replace('park.', `park, by the water for the first ${m} m.`)
+  for (const pts of [[[0, 0], [400, 0]], [[400, 0], [0, 0]]] as Vec[][]) { assert.deepEqual(go([path(pts)], step), [near(230)]); assert.deepEqual(said([path(pts)], [105, 0], [395, 0], { sea: step }), [near(130)]); assert.deepEqual(said([path(pts)], [395, 0], [5, 0], { sea: step }), [line], 'far at first') }
 })
 test('a bikeway painted on a street closed to cars is Calm, and says what it is and how it climbs', () => {
   const list = [path([[0, 0], [300, 0]])], bike = { carfree: true as const }, all = words(list, [5, 0], [295, 0], { bike }, (x) => x * 0.08); assert.ok(!all.some((w) => w.kind === 'stress'))

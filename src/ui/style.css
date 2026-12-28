@@ -41,13 +41,17 @@ h1, h2, h3, p { margin: 0 } h2 { font-size: 1.3rem; line-height: 1.2 } h3 { font
 .badge { flex: none; display: grid; place-items: center; min-width: 2.2rem; height: 2.2rem; padding: 0 .3rem; color: #fff; font-weight: 700; font-size: 1.15rem; border-radius: 50% }
 .badge.l1 { background: var(--l1) } .badge.l2 { background: #4f7f22; border-radius: .7rem } .badge.l3 { background: #a85f06; border-radius: .2rem } .badge.l4 { background: var(--l4); border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); padding-top: .7rem; min-width: 2.7rem; height: 2.5rem }
 .badge.open { background: #fff; color: var(--ink); border: 3px dotted var(--ink) }
-.blade .name small { display: block; font-size: .8rem; font-weight: 500; letter-spacing: 0 } .turn .rest { color: var(--ink); margin: .1rem 0 } .turn .second { font-size: .85rem; color: var(--soft) }
+.blade .name small { display: block; font-size: .8rem; font-weight: 500; letter-spacing: 0 } .turn .rest { color: var(--ink); margin: .1rem 0 } .turn .second { font-size: .85rem; color: var(--soft) } .turn .press { margin-top: .25rem; font-weight: 700 }
 .stress b { display: block; line-height: 1.15 }
 .turn { top: 1.2rem; left: 50%; transform: translateX(-50%); display: flex; gap: .9rem; align-items: center; padding: .6rem 1.2rem .6rem .8rem; min-width: 15rem; max-width: calc(34vw - 1rem) }
 .turn svg { width: 2.6rem; height: 2.6rem; flex: none } .turn .far { font-size: 1.5rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums }
 .signal { top: 6.6rem; left: 50%; transform: translateX(-50%); padding: .35rem 1rem; font-weight: 700; display: flex; gap: .55rem; align-items: center }
-@media (min-width: 901px) { .two .signal { top: max(6.6rem, var(--turn, 0px)) } }
+@media (min-width: 901px) { .two .signal { top: max(6.6rem, var(--turn, 0px)) }
+  /* Beside the rider, not over them: seated or pushing, they take up to a seventh of the window's height to the left of the middle. */
+  .two .notes { left: 1.2rem; transform: none; bottom: calc(8.2rem + var(--lift)); width: min(24rem, calc(50vw - 15vh - 1.6rem)); justify-items: start } }
 .signal i { width: 1rem; height: 1rem; border-radius: 50%; border: 2px solid #111 } .signal.red i { background: #e33124; border-radius: 0 } .signal.yellow i { background: #f2b51c; transform: rotate(45deg); border-radius: 0 } .signal.green i { background: #1faa66 }
+/* Nobody drew a light for bikes there, so this is not one: two bars to wait, an arrow to go. */
+.signal.cars i { width: .85rem; border: solid var(--ink); border-width: 0 .3rem; border-radius: 0 } .signal.cars.held i { width: 0; height: 0; border: .5rem solid transparent; border-left: .85rem solid var(--ink); border-right: 0 }
 .missing { margin-top: .5rem; width: fit-content; padding: .4rem .8rem; font-size: .9rem; max-width: 22rem }
 .dials { left: 1.2rem; bottom: calc(1.2rem + var(--lift)); padding: .8rem 1.1rem; display: grid; grid-template-columns: auto auto; gap: .1rem 1.4rem; align-items: end; min-width: 15rem }
 .dials .big { font-size: 2.9rem; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.03em } .dials .big small { font-size: 1rem; font-weight: 600; letter-spacing: 0; margin-left: .25rem }
@@ -124,5 +128,6 @@ summary { cursor: pointer; font-weight: 600; border-radius: .3rem }
   .map .credit { bottom: calc(52% + .3rem) }
   .blade { max-width: calc(100vw - 12rem) !important } .signal { left: auto; right: 1.2rem; top: 1.2rem; transform: none } .notes { bottom: auto; top: 12.5rem; width: min(33rem, calc(100vw - 2rem)) } .behind { bottom: calc(8.3rem + var(--lift)) }
 }
-@media (max-width: 800px) { .two .signal { max-width: 9.2rem } .two .notes { top: max(12.5rem, var(--blade, 0px)) } }
-@media (max-width: 480px) { .notes { top: 15.5rem } .two .notes { top: max(15.5rem, var(--blade, 0px)) } .two .blade .name { font-size: 1.05rem } .two .turn { width: calc(100vw - 2.4rem) } .two .turn .second { display: none } .body { padding: 1rem } .foot { padding: .7rem 1rem } .title { padding: 1.2rem } .dials { min-width: 0; padding: .5rem .9rem; column-gap: .5rem; max-width: calc(100vw - 9.2rem) } .dials .grade { font-size: 1.2rem } .dials .grade svg { width: 1.9rem } .legs { margin-top: .2rem } .mini { width: 6rem; height: 6rem } .behind { bottom: calc(7rem + var(--lift)) } .turn { bottom: calc(9.6rem + var(--lift)) } .slide input { width: 8rem } }
+@media (max-width: 900px) { .two .notes { bottom: auto; top: max(12.5rem, var(--blade, 0px)); width: min(33rem, calc(100vw - 2rem)) } }
+@media (max-width: 800px) { .two .signal { max-width: 9.2rem } }
+@media (max-width: 480px) { .notes { top: 15.5rem } .two .notes { top: max(15.5rem, var(--blade, 0px)) } .two .blade .name { font-size: 1.05rem } .two .turn { width: calc(100vw - 2.4rem) } .two .turn .second { display: none } .two .missing { width: calc(100vw - 2.4rem); max-width: none; font-size: .8rem } .two .note { padding: .5rem .8rem; font-size: .92rem; line-height: 1.3 } .body { padding: 1rem } .foot { padding: .7rem 1rem } .title { padding: 1.2rem } .dials { min-width: 0; padding: .5rem .9rem; column-gap: .5rem; max-width: calc(100vw - 9.2rem) } .dials .grade { font-size: 1.2rem } .dials .grade svg { width: 1.9rem } .legs { margin-top: .2rem } .mini { width: 6rem; height: 6rem } .behind { bottom: calc(7rem + var(--lift)) } .turn { bottom: calc(9.6rem + var(--lift)) } .slide input { width: 8rem } }

@@ -6,7 +6,7 @@ import { CITIES, cityOf, HOME, listed } from '../world/cities.ts'
 import { type Kind, KINDS } from '../world/places.ts'
 import type { NamesShown } from './names.ts'
 
-export type Action = 'pedal' | 'brake' | 'left' | 'right' | 'push' | 'look' | 'camera' | 'map' | 'like' | 'dislike' | 'info' | 'rewind' | 'pause' | 'mute' | 'cars' | 'bikes' | 'people'
+export type Action = 'pedal' | 'brake' | 'left' | 'right' | 'push' | 'look' | 'camera' | 'map' | 'like' | 'dislike' | 'info' | 'rewind' | 'pause' | 'mute' | 'cars' | 'bikes' | 'people' | 'foot'
 export const ACTIONS: Record<Action, { name: string; keys: string[]; pad: string }> = {
   pedal: { name: 'Pedal', keys: ['KeyW', 'ArrowUp'], pad: 'Right trigger' }, brake: { name: 'Brake, or walk back', keys: ['KeyS', 'ArrowDown'], pad: 'Left trigger' },
   left: { name: 'Steer left', keys: ['KeyA', 'ArrowLeft'], pad: 'Left stick' }, right: { name: 'Steer right', keys: ['KeyD', 'ArrowRight'], pad: 'Left stick' },
@@ -16,6 +16,8 @@ export const ACTIONS: Record<Action, { name: string; keys: string[]; pad: string
   info: { name: 'About this street', keys: ['KeyI'], pad: 'Y' }, rewind: { name: 'Go back 5 seconds', keys: ['KeyR'], pad: 'B' },
   pause: { name: 'Pause', keys: ['Escape', 'KeyP'], pad: 'Start' }, mute: { name: 'Sound on or off', keys: ['KeyN'], pad: '' },
   cars: { name: 'Less motor traffic, then off', keys: ['KeyT'], pad: 'D-pad left' }, bikes: { name: 'Fewer cyclists, then off', keys: ['KeyY'], pad: 'D-pad right' }, people: { name: 'Fewer people on foot, then off', keys: ['KeyU'], pad: 'Right shoulder' },
+  // Last, so that a key someone gave to another action before there was this one stays with that. Only in a city whose law asks for pushing.
+  foot: { name: 'Get off, or back on', keys: ['KeyF'], pad: 'Press the right stick' },
 }
 export type Amount = 'off' | 'light' | 'normal' | 'heavy'
 export const AMOUNTS: Amount[] = ['off', 'light', 'normal', 'heavy']
@@ -35,7 +37,7 @@ export const LIGHTS = AIRS.map((a): [Air, string] => [a, SKIES[a].name])
 export const DEFAULTS: Settings = { units: 'mph', bike: 'electric', effort: 'steady', cars: 'normal', bikes: 'normal', people: 'normal', camera: 'behind', fov: 62, calm: false, assist: true, quality: 'auto', light: 'day', volume: 0.6, bigText: false, way: 'calm', labels: true, kinds: ['sight', 'park', 'food', 'bike', 'water'], unitsIn: {}, names: 'both', keys: {} }
 export interface SavedRoute { id: string; name: string; mode: Mode; stops: [number, number][]; made: string; /** The place it goes to, by record. */ to?: string; /** The pack it was made in. Left out in San Francisco, as in every save from before there was a second city. */ city?: string }
 export interface Pin { at: [number, number]; kind: 'liked' | 'disliked'; street: string; made: string; city?: string }
-export interface Ride { id: string; name: string; made: string; metres: number; climb: number; seconds: number; byLevel: [number, number, number, number]; /** Metres where some fact behind the level is missing. */ unknown?: number; /** Metres whose level is not known, and so in none of the four. Missing in older rides, which had none. */ open?: number; path: [number, number][]; notes: string[]; done: boolean; /** The route it followed. Missing when wandering, and in rides saved before 2026-12-27. */ route?: Pick<SavedRoute, 'mode' | 'stops' | 'to'>; city?: string }
+export interface Ride { id: string; name: string; made: string; metres: number; climb: number; seconds: number; byLevel: [number, number, number, number]; /** Metres where some fact behind the level is missing. */ unknown?: number; /** Metres whose level is not known, and so in none of the four. Missing in older rides, which had none. */ open?: number; /** Metres on foot beside the bike: part of `metres`, and in no level. */ pushed?: number; path: [number, number][]; notes: string[]; done: boolean; /** The route it followed. Missing when wandering, and in rides saved before 2026-12-27. */ route?: Pick<SavedRoute, 'mode' | 'stops' | 'to'>; city?: string }
 export interface Saved { version: 1; settings: Settings; routes: SavedRoute[]; pins: Pin[]; rides: Ride[]; /** Places ridden, by longitude and latitude, whatever the city. */ ridden: string[]; /** Places found, by map record, whatever the city; by name in saves from before. */ found: string[]; rodeBefore: boolean; /** The player has been told what dots mean. */ dots?: true; /** The city last played. */ city: string; /** Routes thrown away, so another tab does not bring them back. */ gone: string[] }
 
 const KEY = 'bike-game'
@@ -67,6 +69,7 @@ function tidy(d: Saved): Saved {
   for (const r of d.rides) if (r.route) { if (way(r.route)) r.route = known(r.route); else delete r.route }
   for (const x of [...d.routes, ...d.pins, ...d.rides]) if (typeof x.city !== 'string') delete x.city
   for (const r of d.rides) if (r.open !== undefined && !Number.isFinite(r.open)) delete r.open
+  for (const r of d.rides) if (r.pushed !== undefined && !Number.isFinite(r.pushed)) delete r.pushed
   if (d.dots !== true) delete d.dots
   // A hidden city opens from the address bar only. What was saved there stays, under its own mark.
   if (!listed().some((c) => c.id === d.city)) d.city = HOME

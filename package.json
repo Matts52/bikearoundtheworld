@@ -14,6 +14,7 @@
     "preview": "vite preview --port 4173",
     "data:get": "node --use-bundled-ca pipeline/download.ts",
     "data:build": "node pipeline/build.ts",
+    "data:changes": "node --use-bundled-ca pipeline/changes.ts",
     "play:shots": "node scripts/play.ts",
     "perf": "node scripts/perf.ts",
     "perf:tiles": "node scripts/perf-tiles.ts",

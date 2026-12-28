@@ -103,6 +103,13 @@ async function fits(p: Page, where: string) {
     } else if (game.state === 'riding') {
       const all = [...document.querySelectorAll<HTMLElement>('.blade > *, .turn, .signal, .dials, .mini, .keys, .behind, .note')].filter((e) => e.offsetParent).map((e) => ({ c: e.className, r: e.getBoundingClientRect() }))
       all.forEach((a, i) => all.slice(i + 1).forEach((b) => { if (a.r.left < b.r.right - 1 && b.r.left < a.r.right - 1 && a.r.top < b.r.bottom - 1 && b.r.top < a.r.bottom - 1) bad.push(`${a.c} and ${b.c} overlap`) }))
+      if (game.city.graph.rules.facts?.signs.silence === 'unknown') { // where there is much to say: one note at a time, and none over the rider, seated or on foot
+        const notes = [...document.querySelectorAll<HTMLElement>('.note')], cam = game.view.camera, b = game.bike, V = cam.position.constructor, cos = Math.cos(b.heading), sin = Math.sin(b.heading), at: [number, number][] = []
+        for (const side of [-0.35, b.walking ? 0.8 : 0.35]) for (const up of [0, 1.75]) for (const f of [-0.9, 0.3]) { const v = new V(b.p[0] + cos * f - sin * side, b.z + up, -(b.p[1] + sin * f + cos * side)).project(cam); at.push([((v.x + 1) / 2) * W, ((1 - v.y) / 2) * H]) }
+        const [x0, x1, y0, y1] = [Math.min(...at.map((q) => q[0])), Math.max(...at.map((q) => q[0])), Math.min(...at.map((q) => q[1])), Math.max(...at.map((q) => q[1]))]
+        if (notes.length > 1) bad.push(`${notes.length} notes at once`)
+        for (const n of notes) { const r = n.getBoundingClientRect(); if (r.left < x1 && x0 < r.right && r.top < y1 && y0 < r.bottom) bad.push(`a note lies over the rider: ${n.textContent!.slice(0, 40)}`) }
+      }
       // The line of credits too, and none of it outside the window. In a wide one, a single line may lie on the lowest 4 px of a card, which are its border.
       { const c = document.querySelector('#ui > .credit')!.getBoundingClientRect(); if (c.left < 0 || c.right > W || c.bottom > H || c.height < 5) bad.push('the credits are cut off'); for (const { c: name, r } of all) if (r.left < c.right && c.left < r.right && r.top < c.bottom && c.top < r.bottom - (W > 900 ? 4 : 0)) bad.push(`the credits cover ${name}`) }
     }
@@ -113,7 +120,8 @@ async function fits(p: Page, where: string) {
 async function look(w: number, hgt: number, big = false, city = '') {
   const save = city === 'baku' ? BAKU : city ? SASKATOON : SAVE, p = await open([w, hgt], { ...save, settings: { ...SAVE.settings, ...(city ? { units: undefined } : {}), bigText: big, traffic: 'none' } }, undefined, undefined, city && `&city=${city}`), at = `${city && `${city}-`}${w}x${hgt}${big ? '-big' : ''}`
   const shot = async (name: string) => { await p.waitForTimeout(150); await fits(p, `${at} ${name}`); await p.screenshot({ path: `${out}/${at}-${name}.png` }) }, press = (name: string | RegExp) => p.getByRole('button', { name, exact: typeof name === 'string' }).first().click()
-  await p.waitForTimeout(700); await shot('1-title'); await press(/^Your routes/); await shot('2-library'); await press('Done')
+  await p.waitForTimeout(700); if (city === 'baku') assert.match(await p.locator('.title .unchecked').innerText(), /The map is from \d+ \p{L}+ \d{4}\./u, `${at}: how old the map is`)
+  await shot('1-title'); await press(/^Your routes/); await shot('2-library'); await press('Done')
   await press('Settings'); await shot('3-settings'); await press('Done'); await press('Controls'); await shot('4-controls'); await press('Done')
   await press(/^Plan a route/); await p.locator('#from').fill(city === 'baku' ? 'nizami' : city ? 'broadway' : 'church'); await shot('5-search'); await p.keyboard.press('Escape')
   await p.evaluate((far) => { const { scout, game } = window as any, r = game.route; scout.open(far ? far.map((q) => game.local(q)) : [r.stops[0], r.stops.at(-1)]) }, city ? save.routes[0].stops : null); await shot('6-compare')
@@ -122,6 +130,13 @@ async function look(w: number, hgt: number, big = false, city = '') {
   // The fullest the ride screen gets: a light, a car behind and a long note at once.
   await p.evaluate(() => { const g = (window as any).game; g.notes = []; g.say('That light was red. Wait behind the line: drivers with a green are not expecting you.', 'teach', 'x', 0); const on = (c: string, t: string) => { const e = document.querySelector<HTMLElement>(c)!; e.hidden = false; if (!e.textContent) e.append(t) }; on('.signal', 'Yellow light'); on('.behind', 'Car behind, 12 m') }); await shot('7-riding')
   if (city === 'baku') {
+    // The longest there is to say at a crossing, with both names, while something else wants to be said: seated, then on foot.
+    const said = await p.evaluate(async () => { const g = (window as any).game, { aloud, inUnits } = await import('/src/app/game.ts' as string); document.querySelector<HTMLElement>('.signal')!.hidden = document.querySelector<HTMLElement>('.behind')!.hidden = true
+      const { crossingStress } = await import('/src/route/stress.ts' as string), all = g.city.graph.edges.flatMap((e: any) => [1, -1].map((d) => crossingStress(g.city.graph, e, d))).filter((x: any) => x?.short).map((x: any) => aloud({ kind: 'crossing', text: x.reason, short: x.short, once: x.once })) as string[]
+      const long = all.map((t) => `Ahead: ${inUnits(t, g.units)}`).sort((a, b) => g.names.line(b).length + b.length - g.names.line(a).length - a.length)[0]; g.bike.v = 0; g.notes = []; g.locate = () => {}; g.told.clear(); g.say(long, 'watch', 'long', 0); g.holding = g.noteId; g.say('Found: a place nearby', 'found', 'y', 0); return long })
+    assert.ok(said.split(' ').length < 46, `too long to read on the way: ${said}`)
+    for (const walk of [false, true]) { await p.evaluate((w) => { (window as any).game.bike.walking = w }, walk); await p.waitForTimeout(700); assert.match(await p.locator('.notes').innerText(), /^Ahead: /, `${at}: the crossing comes first`); await shot(`7e-crossing${walk ? '-on-foot' : ''}`) }
+    await p.evaluate(() => { const g = (window as any).game; g.bike.walking = false; g.holding = null })
     // The most words the street and turn cards get: both names, the longest there are, on a street nobody can score.
     await p.evaluate(() => { const g = (window as any).game, long = Object.keys(g.city.streets.names).filter((n) => g.names.under(n) && g.city.graph.edges.some((e: any) => e.src.name === n)).sort((a, b) => b.length - a.length)[0]; g.notes = []; g.locate = () => {}; g.progress = () => {}; Object.assign(g.hud, { street: long, grade: 0.02, gradeKnown: { how: 'estimate', band: 0.04 }, next: { text: `Turn left on ${long}. If ${long} has two lanes your way, get off and push across: the law bans that left from the saddle`, turn: 'left', metres: 120, street: long }, stress: { level: 4, low: 2, atLeast: true, reason: 'No speed limit on the map. Easy at 30 km/h, Hard at 60. No bike lane on the map: you share with cars. 2 lanes' } }) })
     await shot('7b-longest')

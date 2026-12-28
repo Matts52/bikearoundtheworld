@@ -6,6 +6,7 @@ import { rng } from '../src/geo/random.ts'
 import { fromGpx, toGpx } from '../src/route/gpx.ts'
 import { Router } from '../src/route/router.ts'
 import { crossingStress, isOpen, lanesAcross, nobodyKnows, type Stress, streetStress, stressName, unsaid, usualLimits } from '../src/route/stress.ts'
+import type { CityLaw } from '../src/world/cities.ts'
 import type { City } from '../src/world/city.ts'
 import { evidence } from '../src/world/evidence.ts'
 import { type Dir, type Edge, LaneGraph } from '../src/world/graph.ts'
@@ -64,6 +65,11 @@ test('the words say what is not known, and what it would be', () => {
 
 /** What a second of riding on a street is weighed at, for the choice of route. */
 const weight = (c: City, id: number) => { const r = new Router(c) as unknown as { effort(e: Edge, d: Dir): number; ride(e: Edge, d: Dir): number }, e = c.graph.edges[id]; return r.effort(e, 1) / r.ride(e, 1) }
+test('a living street without a limit is never called easy: the law has 20 km/h only where the zone\'s sign stands', () => {
+  const zone = { speed: 20 / KM, article: '50', since: '2010-07-02' }, list: Street[] = [...usual, { pts: [[0, 0], [100, 0]], cls: 'living_street' }, { pts: [[0, 50], [100, 50]], cls: 'living_street', kmh: 20 }], n = usual.length, say = (law?: CityLaw) => { const { graph: g } = made(list, { law }), s = streetStress(g, g.edges[n], 1); return `${stressName(s)}. ${s.reason}` }
+  assert.match(say({ name: '', asOf: '', rules: {}, zone }), /^Not known: Easy to Hard\. The map calls this a living street: 20 km\/h by law where the zone's sign stands, 60 where it does not\. No bike lane/)
+  assert.match(say(), /^Not known: Easy to Hard\. No speed limit on the map\. /, 'no such law, no word of it')
+})
 test('a street without a limit costs the average of its class, no more and no less', () => {
   const n = usual.length, c = made([...usual, ...['residential', 'trunk', 'living_street'].map((cls, i): Street => ({ cls, pts: [[0, 50 * i], [100, 50 * i]] }))]), mean = (cls: string) => { const own = MAPPED.map((m, i) => ({ m, w: weight(c, i) })).filter(({ m }) => m[0] === cls); return own.reduce((s, { m, w }) => s + m[2] * w, 0) / own.reduce((s, { m }) => s + m[2], 0) }
   // The lengths above are rounded to 0.1 km, the ruling's were not.

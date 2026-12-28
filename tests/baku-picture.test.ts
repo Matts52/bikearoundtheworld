@@ -19,7 +19,7 @@ import { roofOf } from '../src/world/fronts.ts'
 import { type City, openCity } from '../src/world/city.ts'
 import { PACK_VERSION, type PackCity, packHeights, type PackInfo, type PackStreets } from '../src/world/pack.ts'
 import { bakuCase, bakuOsm } from './baku-fixture.ts'
-import { load, pack, saskatoon, skip } from './load.ts'
+import { load, newYork, pack, saskatoon, skip } from './load.ts'
 
 const LEVEL = -28, FAR = { x: -3000, y: -3000, stepX: 60, stepY: 60, nx: 101, ny: 101 }, NEAR = { x: -256, y: -256, step: 2, nx: 257, ny: 257 }
 /** Water east of a line through x = 41, past the far land, with an island in it near the shore. */
@@ -206,4 +206,20 @@ test('the sights are built in small pieces, so the page can answer in between', 
   assert.ok(pieces > 25, `${pieces}`); assert.deepEqual(s.value.meshes.map((m) => [m.name, m.geometry.index!.count]), whole.meshes.map((m) => [m.name, m.geometry.index!.count])); assert.deepEqual(s.value.skip, whole.skip)
   // The ball round each mesh decides when it is left out of the picture.
   for (const m of s.value.meshes) { const own = m.geometry.boundingSphere!.clone(); m.geometry.computeBoundingSphere(); assert.ok(own.center.distanceTo(m.geometry.boundingSphere!.center) < 0.01); assert.ok(Math.abs(own.radius - m.geometry.boundingSphere!.radius) < 0.01) }
+})
+const painters = new Map<City, Painter>()
+/** The colours of the bands and broken lines painted along a street, and how many bicycles. */
+const inks = (city: City, e: City['graph']['edges'][number]) => {
+  const p = painters.get(city) ?? new Painter(city), bands: unknown[] = [], dashes: unknown[] = []; let bikes = 0; painters.set(city, p)
+  Object.assign(p, { band: (...a: unknown[]) => bands.push(a[6]), dash: (...a: unknown[]) => dashes.push(a[6]), quad() {}, word() {}, arrow() {}, rider: () => bikes++ }); (p as unknown as { lanes(...a: unknown[]): void }).lanes({}, e, true, 8); return { bands, dashes, bikes }
+}
+const lanesOf = (city: City) => city.graph.edges.filter((e) => e.src.kind === 'street' && !e.inner && e.line.length - e.trimA - e.trimB > 40 && e.section.strips.some((s) => s.kind === 'bike')), isGreen = (c: unknown) => c === COLOUR.bike || c === COLOUR.separated
+test('a painted lane on a street in Baku is lines and bicycles, not green, which no photo shows there; other cities keep theirs', { skip: baku.skip || skip || saskatoon.skip || newYork.skip }, () => {
+  const own = lanesOf(baku.load()); assert.ok(own.length > 30)
+  for (const e of own) { const { bands, bikes } = inks(baku.load(), e); assert.ok(!bands.some(isGreen), `green on ${e.src.name}`); assert.ok(bands.includes(COLOUR.white) && bikes > 0, `nothing shows the lane on ${e.src.name}`) }
+  for (const c of [load(), saskatoon.load(), newYork.load()]) for (const e of lanesOf(c)) assert.ok(inks(c, e).bands.some(isGreen), `no green on ${e.src.name}`)
+})
+test('the line between the two ways of a bikeway is yellow in every city but Baku', { skip: baku.skip || newYork.skip }, () => {
+  const two = (city: City) => lanesOf(city).filter((e) => e.section.strips.some((s, i, all) => s.kind === 'bike' && all[i + 1]?.kind === 'bike')), ny = two(newYork.load()), own = two(baku.load())
+  assert.ok(ny.length > 5 && own.length > 0); for (const e of ny) assert.ok(inks(newYork.load(), e).dashes.includes(COLOUR.yellow), `${e.src.name}`); for (const e of own) assert.ok(!inks(baku.load(), e).dashes.includes(COLOUR.yellow), `${e.src.name}`)
 })

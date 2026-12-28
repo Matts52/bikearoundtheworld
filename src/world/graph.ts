@@ -21,7 +21,7 @@ export type Control = 'signal' | 'stop' | 'yield' | 'none'
 /** `button`: a signal stands there that only turns red when someone presses a button. The game does not run it. */
 /** `unsure`: nobody knows whether there is a sign, because the pack lists this end or because the city's settings say so of every end without one. It is driven like 'none' and never shown as one. */
 export interface Approach { edge: number; dir: Dir; heading: number; control: Control; unsure: boolean; button: boolean; group: number; junction: number }
-export type Rules = Pick<CitySettings, 'units' | 'speed'> & Partial<Pick<CitySettings, 'facts' | 'law'>>
+export type Rules = Pick<CitySettings, 'units' | 'speed'> & Partial<Pick<CitySettings, 'facts' | 'law' | 'crossHeld'>>
 /** A bikeway of its own: a path, a track or a lane, not a mark on the lane of the cars. */
 export const ownBikeway = (b: PackBike | null) => b !== null && b.type !== 'shared' && b.type !== 'none'
 export interface Junction { id: number; nodes: number[]; p: Vec; radius: number; signal: boolean; groups: number; approaches: Approach[]; marked: boolean }

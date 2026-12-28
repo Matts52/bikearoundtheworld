@@ -1,6 +1,6 @@
 // What the air and the light do, shared by every material: time of day, wind, haze, reflections, and seeing past what hides the rider.
 import * as THREE from 'three/webgpu'
-import { attribute, cameraPosition, clamp, color, dot, float, Fn, fract, mix, normalWorld, positionLocal, positionWorld, screenCoordinate, smoothstep, texture, time, uniform, vec2, vec3 } from 'three/tsl'
+import { abs, attribute, cameraPosition, clamp, color, dot, float, Fn, fract, mix, normalWorld, positionLocal, positionWorld, screenCoordinate, smoothstep, texture, time, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { rng } from '../geo/random.ts'
 import type { Sky } from './presets.ts'
 
@@ -11,7 +11,11 @@ export const PART = { matt: 0, lamp: 1, leaf: 3 } as const
 export const air = {
   night: uniform(0), sway: uniform(1), rider: uniform(new THREE.Vector3()), top: uniform(new THREE.Color()), middle: uniform(new THREE.Color()), haze: uniform(new THREE.Color()),
   cloud: uniform(new THREE.Color()), cover: uniform(0.4), sun: uniform(new THREE.Vector3(0, 1, 0)), sunColour: uniform(new THREE.Color()), drift: uniform(1), bank: uniform(1), clear: uniform(260), hidden: uniform(3800),
+  /** Takes a place in the world to a box from -1 to 1 round the vehicle the camera is inside, or to nowhere. */
+  inside: uniform(new THREE.Matrix4()),
 }
+/** Nothing is inside this one. */
+export const NOWHERE = new THREE.Matrix4().makeScale(0, 0, 0).setPosition(9, 9, 9); air.inside.value.copy(NOWHERE)
 export function setAir(s: Sky) {
   air.night.value = s.night; air.top.value.set(s.top); air.middle.value.set(s.middle); air.haze.value.set(s.haze); air.cloud.value.set(s.cloud); air.cover.value = s.cover; air.clear.value = s.clear; air.hidden.value = s.hidden
   air.sun.value.set(...s.sun).normalize(); air.sunColour.value.set(s.sunColour)
@@ -45,6 +49,9 @@ export const clearOfRider = (least: number) => Fn(() => {
   const keep = beside.max(beyond).min(lens).max(least), speck = fract(fract(dot(screenCoordinate, vec2(0.06711056, 0.00583715))).mul(52.9829189))
   return keep.greaterThan(speck)
 })()
+
+/** True for all of a vehicle but the one the camera is inside: from in there its half-faded walls are a grey veil over everything. */
+export const outOfView = Fn(() => { const p = abs(air.inside.mul(vec4(positionWorld, 1)).xyz); return p.x.max(p.y).max(p.z).greaterThan(1) })
 
 /** The one material for small models: colour by corner, with lamps that light up. */
 export function modelMaterial(o: { least?: number; leaves?: boolean; /** Seen only from afar: no broken edges, no wind and nothing to see past, which costs far less to draw. */ far?: boolean } = {}) {

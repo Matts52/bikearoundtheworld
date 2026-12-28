@@ -195,16 +195,21 @@ it('names keep their own letters, with the English beside them, and the Old City
   const { streets } = baku.load(), find = (q: string) => findPlaces(streets.places, q, [0, 0]).map((p) => p.name)
   assert.equal(streets.names!['Nizami küçəsi'].en, 'Nizami Street'); assert.match(streets.names!['Nizami küçəsi'].alt!, /Torgovaya/); assert.equal(streets.names!['İçəri Şəhər'].en, 'Old City')
   assert.ok(find('icerisheher').includes('İçərişəhər')); assert.equal(find('old city')[0], 'İçəri Şəhər', 'before the hotels named after it'); assert.ok(find('iceri seher').includes('İçəri Şəhər'))
+  // The map's town halls: three seats of government, one of them the House of Government. The companies it tags the same way are no places.
+  assert.deepEqual(streets.places.filter((p) => p.what === 'government building').map((p) => p.name).sort(), ['Bakı Şəhəri İcra Hakimiyyəti', 'Hökumət Evi', 'Səbail Rayon İcra Hakimiyyəti'].sort()); assert.ok(!streets.places.some((p) => p.what === 'town hall' || p.name === 'BP Azerbaijan'))
   // The map draws its squares for walking without a name: the one square with a name is a place.
   assert.ok(find('azadliq meydani').includes('Azadlıq Meydanı')); assert.ok(streets.walks.some((w) => w.shape === 'square') && streets.walks.some((w) => w.shape === 'street' && w.name) && streets.walks.some((w) => w.bikes === 'unsaid'))
 })
-it('the first ride is about 1.5 km on joined cycleways, all of it Calm, the same way however it is asked for, over Neftçilər at the signals', () => {
+it('the first ride is about 2.2 km on joined cycleways, all of it Calm, the same way however it is asked for, by the water only at its start, over Neftçilər at the signals', () => {
   const city = baku.load(), { graph: g } = city, at = projection(city.info.origin).toLocal, router = new Router(city), stops = city.settings.ride.stops.map((p) => at(...p)), ride = router.find(stops, 'calm')!
-  assert.ok(ride.length > 1450 && ride.length < 1550, `${ride.length}`); assert.ok(Math.abs(ride.byLevel[1] - ride.length) < 1, JSON.stringify(ride.byLevel)); assert.equal(ride.missing.open, 0)
+  assert.ok(ride.length > 2180 && ride.length < 2280, `${ride.length}`); assert.ok(Math.abs(ride.byLevel[1] - ride.length) < 1, JSON.stringify(ride.byLevel)); assert.equal(ride.missing.open, 0)
   for (const mode of ['direct', 'shortest'] as const) assert.deepEqual(router.find(stops, mode)!.runs.map((r) => r.edge), ride.runs.map((r) => r.edge), mode)
   for (const { edge, s0, s1 } of ride.runs) if (Math.abs(s1 - s0) > 5) assert.equal(g.edges[edge].src.cls, 'cycleway')
   const over = ride.runs.flatMap(({ edge, dir }) => { const own = g.approachOf(edge, dir), j = own && g.junctions[own.junction]; return j && j.approaches.some((a) => g.edges[a.edge].src.name === 'Neftçilər prospekti') ? [j] : [] })
   assert.ok(over.length && over.every((j) => j.signal))
+  // The words promise water at the start and nowhere else: a harbour basin, then a park.
+  const shore = city.streets.sea!.map((r) => new Line([...r, r[0]])), line = new Line(ride.pts), water = (s: number) => Math.min(...shore.map((l) => l.nearest(line.place(s).p).d)); for (let s = 5; s < 180; s += 25) assert.ok(water(s) < 40, `${s} m: ${water(s)}`); for (let s = 300; s < line.length; s += 25) assert.ok(water(s) > 80, `${s} m: ${water(s)}`)
+  const { ride: words, wander, start } = city.settings; assert.match(start, /by the water/); for (const s of [words.name, words.detail(''), wander.detail]) assert.doesNotMatch(s, /along the sea|Caspian|by the sea/)
   // One line, without a jump.
   for (let i = 1; i < ride.pts.length; i++) assert.ok(dist(ride.pts[i], ride.pts[i - 1]) < 120); assert.ok(Math.abs(new Line(ride.pts).length - ride.length) < 5)
 })

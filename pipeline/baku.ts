@@ -179,7 +179,7 @@ export function missingLanes(roads: Osm[], lanesOf: (t: Record<string, string>) 
 const TURNED: ReadonlyMap<number, number> = new Map([[439575238, 2019], [1574938348, 2019], [493137435, 2019], [399167862, 2019]])
 
 /** What the build is asked to leave out or to mark, whatever the map holds. Kept apart so that a test on a few blocks asks for the same. */
-export const RULES = { noTunnels: 'paths too', stone: true, slabs: true, shared: true, crosses: true, underpasses: true, quarters: true, parkBeside: true } as const
+export const RULES = { noTunnels: 'paths too', stone: true, slabs: true, shared: true, crosses: true, underpasses: true, quarters: true, parkBeside: true, halls: 'government building' } as const
 
 /** ASSUMED, metres. The map gives a bridge no height: enough above a street for lorries, and above a path for people; and how far the way up to it is drawn out. */
 const CLEAR = { street: 4.5, path: 3 }, RAMP = 60

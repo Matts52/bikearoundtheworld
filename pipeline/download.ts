@@ -9,6 +9,7 @@ import { cutWindow } from './canada.ts'
 import { toNewYorkFeet } from './lambert.ts'
 import { type Area, AREAS, BAKU, type Box, chosen, DOWNTOWN, NEW_YORK, NEW_YORK_SURVEY, ORIGIN, PART, PILOT, SASKATOON, SURVEY, WEST } from './pilot-area.ts'
 import { type Box as Corners, parkBoxes, ROOFS as DEEP_ENOUGH, surveyCanopy, SURVEY as LASER } from './canopy.ts'
+import { BAKU_ALSO, mark, streetsQuery } from './map-query.ts'
 import { onBridge } from './new-york.ts'
 import { parksQuery } from './parks.ts'
 import { placesQuery } from './places.ts'
@@ -48,18 +49,8 @@ function folder(P: Area): { save: Save; tidy: () => void } {
 /** Streets, parks and places. `also` asks for more in cities whose own records have less, `more` for files of their own, `sights` for more places. `part` marks the files of a second box. A question in `more` that names its own box keeps it. */
 async function openStreetMap(P: Box, save: Save, also: string[] = [], natural = 'wood|scrub|grassland', part = '', more: Record<string, string[]> = {}, sights: string[] = []) {
   const area = `(${P.south},${P.west},${P.north},${P.east})`
-  const query = `[out:json][timeout:120];(
-way[highway]${area};
-relation[type~"^restriction"]${area};
-way[railway~"^(tram|light_rail)$"]${area};
-way[leisure~"^(park|playground|pitch|garden|dog_park)$"]${area};
-relation[leisure=park]${area};
-way[landuse~"^(grass|cemetery)$"]${area};
-way[natural~"^(${natural})$"]${area};
-${also.map((q) => `${q}${area};\n`).join('')});out body geom;>;out skel qt;`
   const overpass = (name: string, query: string) => {
-    const asked = createHash('sha256').update(query).digest('hex').slice(0, 8) // a changed question is a new download
-    return save(name, `https://overpass-api.de/api/interpreter#${asked}`, async () => {
+    return save(name, `https://overpass-api.de/api/interpreter#${mark(query)}`, async () => {
       let last: unknown
       for (const host of ['https://overpass-api.de', 'https://overpass.private.coffee']) {
         try {
@@ -72,7 +63,7 @@ ${also.map((q) => `${q}${area};\n`).join('')});out body geom;>;out skel qt;`
       throw last
     })
   }
-  await overpass(`osm${part}.json`, query)
+  await overpass(`osm${part}.json`, streetsQuery(P, also, natural))
   await overpass(`places${part}.json`, placesQuery(area, sights))
   await overpass(`parks${part}.json`, parksQuery(area))
   for (const [name, wanted] of Object.entries(more)) await overpass(`${name}${part}.json`, `[out:json][timeout:120];(${wanted.map((q) => `${q}${q.endsWith(')') ? '' : area};`).join('')});out body geom;`)
@@ -199,7 +190,7 @@ async function baku(P: Area, write: Save) {
   })
   // The shore and its piers, far enough out to close it beyond the land that can be seen.
   const wide = `(${[P.south - 0.06, P.west - 0.08, P.north + 0.06, P.east + 0.08].map((v) => v.toFixed(4)).join(',')})`
-  await openStreetMap(P, save, ['way[building]', 'relation[building]', 'way["building:part"]', 'way[natural=water]', /* The Caspian is one of these too: its shore is the coastline. */ 'relation[natural=water]["gns:dsg"!="SEA"]', 'way[natural=tree_row]', 'way[railway=funicular]', 'nwr[place~"^(neighbourhood|square)$"]', 'nwr[barrier=city_wall]', 'nwr[historic~"^(castle|citywalls|city_gate)$"]', 'node[highway~"^(crossing|stop|give_way|traffic_signals)$"]'], undefined, '', { coast: [`way[natural=coastline]${wide}`, `way[man_made=pier]${wide}`] }, ['nwr[name][place~"^(neighbourhood|quarter|square)$"]'])
+  await openStreetMap(P, save, BAKU_ALSO, undefined, '', { coast: [`way[natural=coastline]${wide}`, `way[man_made=pier]${wide}`] }, ['nwr[name][place~"^(neighbourhood|quarter|square)$"]'])
   const far: [number, number, number, number] = [P.west - 0.062, P.south - 0.047, P.east + 0.062, P.north + 0.047]
   // The whole file once, to be sure that it is the one the fit was tried on. We keep our window of it.
   await save(HEIGHTS.file, `${HEIGHTS.url}#${HEIGHTS.sha256.slice(0, 8)}`, async () => {

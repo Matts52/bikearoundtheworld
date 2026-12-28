@@ -15,8 +15,8 @@ import type { Screens } from './shell.ts'
 function rideFacts({ game }: Screens) {
   const r = game.ride, u = game.units
   if (!r || r.metres < 5) return null
-  const total = Math.max(1, r.metres), open = r.open ?? 0, by = Object.fromEntries(r.byLevel.map((m, i) => [i + 1, m])) as Record<Level, number>
-  return h('div.stack', {}, h('div.facts', {}, ...[[metres(r.metres, u), 'ridden'], [climbed(r.climb, u, estimated(game.city)), 'climbed'], [minutes(r.seconds), 'riding'], [`${Math.round(((by[1] + by[2]) / total) * 100)}%`, 'calm or easy, by what is known'], ...(open > 0 ? [[`${Math.round((open / total) * 100)}%`, 'not known']] : [])].map(([v, l]) => h('span.small', {}, h('b', {}, v), l))), levels({ byLevel: by, length: total, open }),
+  const pushed = r.pushed ?? 0, total = Math.max(1, r.metres - pushed), open = r.open ?? 0, by = Object.fromEntries(r.byLevel.map((m, i) => [i + 1, m])) as Record<Level, number>
+  return h('div.stack', {}, h('div.facts', {}, ...[[metres(r.metres - pushed, u), 'ridden'], ...(pushed >= 1 ? [[metres(pushed, u), 'pushed']] : []), [climbed(r.climb, u, estimated(game.city)), 'climbed'], [minutes(r.seconds), 'riding'], [`${Math.round(((by[1] + by[2]) / total) * 100)}%`, 'calm or easy, by what is known'], ...(open > 0 ? [[`${Math.round((open / total) * 100)}%`, 'not known']] : [])].map(([v, l]) => h('span.small', {}, h('b', {}, v), l))), levels({ byLevel: by, length: total, open }),
     (r.unknown ?? 0) > 30 ? h('div.small', {}, `On ${metres(r.unknown!, u)} of it some facts are missing, so stress may be higher than shown.`) : null)
 }
 export function pause(s: Screens) {

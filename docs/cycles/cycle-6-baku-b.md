@@ -17,11 +17,11 @@ Stage B of [the Baku lifecycle](baku-lifecycle.md), which holds the items, their
 | Item | Result and evidence |
 |---|---|
 | B-1 The pack | Built by the same two commands, the same bytes twice. San Francisco, Saskatoon and New York are byte for byte main's, 1,182 files |
-| B-2 The ground | Copernicus radar heights fitted to the streets, every grade an estimate with a band. The band holds at 19 of 20 blocks against a source kept out of it. After the critique more streets on a hillside say "not known" ([research 7, heights](../research/07-baku-heights.md)) |
+| B-2 The ground | Copernicus radar heights fitted to the streets, every grade an estimate with a band. In the trial the band held at 19 of 20 blocks against a source kept out of it. **On the built pack it holds at 15 and 14 of 17 blocks** against two such sources, and the plain number is within 1 point at 9 and 11 of 20: right about half the time. It was set to hold at 9 in 10. With 17 blocks the difference may be chance, so nothing was tuned; a city with no hills would pass 11 of the trial's 20 After the critique more streets on a hillside say "not known" ([research 7, heights](../research/07-baku-heights.md)) |
 | B-3 Bikeways | As the map has them, by direction and side. What parts a cycleway from the cars is not known for much of their length, and is scored so by [the ruling](../design/baku-safety-ruling.md) |
 | B-4 Unknowns | A range and dots where no limit is known. At a junction the game says that nobody knows who must stop |
 | B-5 Settings and the ride | The rules point to articles of the law. The first suggested ride was too busy, the second had no sea in sight; the third starts at the harbour |
-| B-6 The date | A download in the race window of September 2027 stops with a message. The map's date is on the scout map and beside each fact; the title screen does not say it yet |
+| B-6 The date | A download in the race window of September 2027 stops with a message. `npm run data:changes` downloaded the map again after nine hours: 17 of 17 counts the same, no street, bikeway, signal or sign changed ([what to watch, and when](../chores/chore-8-map-date-and-refresh.md#to-watch)). The map's date is on the scout map and beside each fact; the title screen does not say it yet |
 | B-7 Names | Azerbaijani with English beside it, or either, by a setting |
 | B-8 Buildings and trees | 31 of 1,653 buildings have a mapped height; the rest are guesses and the game says so. Trees only where the map has them |
 

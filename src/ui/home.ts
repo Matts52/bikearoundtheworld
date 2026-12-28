@@ -1,6 +1,6 @@
 import type { Game } from '../app/game.ts'
 import { madeIn, type Ride } from '../app/save.ts'
-import { unchecked } from './facts.ts'
+import { mapDate, unchecked } from './facts.ts'
 import { gaps, isOpen } from '../route/stress.ts'
 import { HOME, listed } from '../world/cities.ts'
 import type { City } from '../world/city.ts'
@@ -44,7 +44,7 @@ export function home(s: Screens) {
       choose('Plan a route', 'Search or click, and compare three ways by stress', () => s.map()), choose('Wander', city.wander.detail, () => s.wander())),
     h('div.row', {}, shell.button('Settings', () => s.settings()), shell.button('Controls', () => s.controls())),
     game.store.problem || game.store.notice ? h('p.small', { role: 'alert' }, [game.store.problem, game.store.notice].filter(Boolean).join(' ')) : null,
-    unchecked(game.city),
+    unchecked(game.city, `The map is from ${mapDate(game.city)}.`),
     h('p.small', {}, `${origins(game.city)}${unscored(game)} Traffic, people, light timings, house fronts${game.city.settings.id === HOME ? ", street furniture and the mural's picture" : ' and street furniture'} are invented, ${game.city.info.sources.parkTrees ? 'kinds of park tree and heights of fences' : 'heights of fences'} are assumed, and drivers here are more careful than real ones.`)))
   shell.focus()
 }

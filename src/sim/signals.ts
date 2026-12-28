@@ -12,3 +12,9 @@ export function light(j: Junction, group: number, t: number): { light: Light; le
   if (into < TIMING.green + TIMING.yellow) return { light: 'yellow', left: TIMING.green + TIMING.yellow - into }
   return { light: 'red', left: cycle - into }
 }
+/** Cars are held once all these phases have had red for long enough to clear the junction. `left`: seconds until the first of them gets green again. */
+export function held(j: Junction, groups: number[], t: number): { held: boolean; left: number } {
+  let left = Infinity
+  for (const g of groups) { const l = light(j, g, t); if (l.light !== 'red' || PHASE * (j.groups - 1) + TIMING.clear - l.left < TIMING.clear) return { held: false, left: 0 }; left = Math.min(left, l.left) }
+  return { held: true, left }
+}

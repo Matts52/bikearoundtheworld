@@ -252,8 +252,21 @@ export class Scout {
     this.about.hidden = false; this.put(x, y)
   }
   private option(mode: Mode, r: Route) {
-    const w = r.worst, u = this.game.units, map = gaps(this.game.city.graph), about = map && mode === 'calm' ? 'Prefers paths, bikeways and quieter streets, by what is known' : WAYS[mode].about, open = openPart(this.game, r), over = r.missing.crossing, harder = over && over.level > (w?.level ?? 1) ? over : null, { names } = this.game, same = mode !== 'calm' && this.found.calm && alike(r, this.found.calm), busy = r.byLevel[3] + r.byLevel[4]
-    return h('button.option', { 'data-k': mode, 'aria-pressed': this.mode === mode, onclick: () => { this.mode = mode; this.game.settings.way = mode; this.game.store.write(); this.render() } }, h('b', {}, `${WAYS[mode].name}${r.stops.length > 2 ? ', by your stops' : ''}`), ...(same ? [h('span.small', {}, 'The same way as Lower stress here')] : [h('span.small', {}, about), this.figures(r), this.bar(r), h('span.small', {}, ...spoken(names.pieces(`${busy > 15 ? `${metres(busy, u)} on busy or hard streets` : w && w.level > 2 ? 'Only a few steps of busy street' : 'No busy streets, by what is known'}${open ? `. ${open}` : ''}${harder ? `. Crossing ${harder.where} could be ${LEVELS[harder.level].name}` : ''}${w ? `. Hardest ${map ? 'known ' : ''}part: ${w.where}, ${levelName(w).toLowerCase()}` : ''}`))), unknowns(this.game, r) ? h('span.small', {}, unknowns(this.game, r)) : null, unknownGrade(vague(this.game.city, r), u) ? h('span.small', {}, unknownGrade(vague(this.game.city, r), u)) : null]), r.atLeast && !same && !map ? h('span.small', {}, 'Some facts are missing: may be busier') : null)
+    const map = gaps(this.game.city.graph), about = map && mode === 'calm' ? 'Prefers paths, bikeways and quieter streets, by what is known' : WAYS[mode].about, same = mode !== 'calm' && this.found.calm && alike(r, this.found.calm)
+    return h('button.option', { 'data-k': mode, 'aria-pressed': this.mode === mode, onclick: () => { this.mode = mode; this.game.settings.way = mode; this.game.store.write(); this.render() } }, h('b', {}, `${WAYS[mode].name}${r.stops.length > 2 ? ', by your stops' : ''}`), ...(same ? [h('span.small', {}, `The same way as Lower stress here${map ? this.sameWhy(r) : ''}`)] : [h('span.small', {}, about), ...this.facts(r)]), r.atLeast && !same && !map ? h('span.small', {}, 'Some facts are missing: may be busier') : null)
+  }
+  /** Why two kinds of route came out as one, as far as the shortest way shows it. */
+  private sameWhy(r: Route): string {
+    const short = this.found.shortest, u = this.game.units; if (!short) return ''
+    if (alike(r, short)) return ': the shortest way too, and no way round is calmer for its length'
+    const less = r.length - short.length, busy = (x: Route) => x.byLevel[3] + x.byLevel[4], hard = busy(short) - busy(r), open = short.missing.open - r.missing.open
+    const more = [hard > 15 ? `${metres(hard, u)} more on busy or hard streets` : '', open > 15 ? `${metres(open, u)} more that nobody can score` : ''].filter(Boolean).join(' and ')
+    return less > 15 && more ? `. The shortest saves ${metres(less, u)}, with ${more}` : '. No way between it and the shortest was found'
+  }
+  /** What one has to know of a way before riding it, whether it was planned here or came in a file: its figures, how much is busy, its hardest part, and what nobody knows. */
+  private facts(r: Route) {
+    const w = r.worst, { game } = this, u = game.units, map = gaps(game.city.graph), open = openPart(game, r), over = r.missing.crossing, harder = over && over.level > (w?.level ?? 1) ? over : null, busy = r.byLevel[3] + r.byLevel[4], missing = unknowns(game, r), grade = unknownGrade(vague(game.city, r), u)
+    return [this.figures(r), this.bar(r), h('span.small', {}, ...spoken(game.names.pieces(`${busy > 15 ? `${metres(busy, u)} on busy or hard streets` : w && w.level > 2 ? 'Only a few steps of busy street' : 'No busy streets, by what is known'}${open ? `. ${open}` : ''}${harder ? `. Crossing ${harder.where} could be ${LEVELS[harder.level].name}` : ''}${w ? `. Hardest ${map ? 'known ' : ''}part: ${w.where}, ${levelName(w).toLowerCase()}` : ''}`))), missing ? h('span.small', {}, missing) : null, grade ? h('span.small', {}, grade) : null]
   }
   /** The bar of levels, and what of it is not known. */
   private bar(r: Route) { return levels({ byLevel: r.byLevel, length: r.length, open: r.missing.open }) }
@@ -308,7 +321,7 @@ export class Scout {
       !r && !this.message ? h('p.small', {}, 'Type a cafe, a park, a crossing or a street, or click the map: each street says how stressful it is and why, and lets you start or go there.') : null,
       this.message ? h('p', { role: 'status' }, this.message) : null,
       this.fix ? h('div.row', {}, button('fix', `Use the nearest place that works, on ${g.names.line(this.fix.name)}`, () => { const f = this.fix!, all = this.stops; all[f.stop] = f.p; this.stops = all; this.search(); this.render(); this.keepSeen() }, 'main')) : null,
-      this.imported ? h('div.option', {}, h('b', {}, 'This ride'), this.figures(this.imported), this.bar(this.imported), ...(gaps(g.city.graph) ? [openPart(g, this.imported) ? h('span.small', {}, openPart(g, this.imported)) : null, unknowns(g, this.imported) ? h('span.small', {}, unknowns(g, this.imported)) : null, unknownGrade(vague(g.city, this.imported), u) ? h('span.small', {}, unknownGrade(vague(g.city, this.imported), u)) : null] : [])) : null,
+      this.imported ? h('div.option', {}, h('b', {}, 'This ride: ', ...spoken(g.names.pieces(this.name(this.imported)))), ...this.facts(this.imported), this.imported.atLeast && !gaps(g.city.graph) ? h('span.small', {}, 'Some facts are missing: may be busier') : null) : null,
       ...MODES.map((m) => (this.found[m] ? this.option(m, this.found[m]) : null)),
       r ? unchecked(g.city) : null,
       r && gaps(g.city.graph) ? h('p.small', {}, `Map of ${mapDate(g.city)}.${estimated(g.city) ? ' Hills are estimates: no street here was surveyed.' : ''}`) : null,

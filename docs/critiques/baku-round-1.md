@@ -115,7 +115,7 @@ Code of 714d570, Baku pack 61583c564a01, by the `qa-engineer` agent, in the runn
 | Medium | Every city, on main too: a stop in mid-block or an imported ride announces the next crossing far too early: 107 false notes in 40 imported Baku rides | open |
 | Low | Vehicles overlap near 49.8600, 40.3746; file messages: a file cut off says "Matched"; notes that begin in lower case | open |
 
-Not met: gradients shown at 10 blocks and not 20 (FRQ-10); where Lower stress and Direct are the same, nothing says why (FRQ-13); Matt has not ridden (FRQ-11). Many criteria could not be told: its table is in the agent's report, not here.
+Not met then: gradients shown at 10 blocks and not 20 (FRQ-10; 20 are in [the heights record](../research/07-baku-heights.md) since); where Lower stress and Direct are the same, nothing says why (FRQ-13); Matt has not ridden (FRQ-11). Many criteria could not be told: its table is in the agent's report, not here.
 
 Held up: no trace of Baku in the other cities, broken and foreign files and saves, reloading and changing city in mid-ride, the park bridge, the map's edge on three sides, no "safe", "undefined" or "NaN" on screen.
 

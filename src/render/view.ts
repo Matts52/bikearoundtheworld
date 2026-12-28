@@ -10,6 +10,7 @@ import type { Parked, Solid } from '../world/solid.ts'
 import { pavementOf } from '../world/pavement.ts'
 import type { Route } from '../route/router.ts'
 import { bridges, viaducts } from './bridges.ts'
+import { ASIDE } from './cyclists.ts'
 import { materials, raise } from './buildings.ts'
 import { air, setAir, skyDome } from './air.ts'
 import { shineAt } from './finish.ts'
@@ -229,14 +230,14 @@ export class View {
     const h = (eyes ? b.heading : this.aim) + (look.back ? Math.PI : 0), cos = Math.cos(h), sin = Math.sin(h)
     const slope = clamp(g.grade(b.p[0], b.p[1], h, 14, b.z), -0.3, 0.3)
     if (eyes) {
-      this.camera.position.set(b.p[0] - Math.cos(b.heading) * 0.12, this.height + 1.68, -(b.p[1] - Math.sin(b.heading) * 0.12))
+      const back = 0.12 - 0.2 * this.rider.beside, left = ASIDE * this.rider.beside; this.camera.position.set(b.p[0] - Math.cos(b.heading) * back - Math.sin(b.heading) * left, this.height + 1.68, -(b.p[1] - Math.sin(b.heading) * back + Math.cos(b.heading) * left))
       this.at.set(b.p[0] + cos * 12, this.height + 1.25 + slope * 12, -(b.p[1] + sin * 12))
     } else {
       const far = look.camera === 'near' ? 3.6 : 5.6, up = look.camera === 'near' ? 1.95 : 2.55, x = b.p[0] - cos * far, y = b.p[1] - sin * far
       this.camera.position.set(x, Math.max(this.height + up - slope * far * 0.8, g.height(x, y, b.z) + 1.2), -y)
       this.at.set(b.p[0] + cos * 7, this.height + 1.15 + slope * 6, -(b.p[1] + sin * 7))
     }
-    this.camera.lookAt(this.at)
+    this.camera.lookAt(this.at); this.movers.lookFrom(this.camera.position); this.still.parked.lookFrom(this.camera.position)
     // In the rider's own eyes nothing can stand in the way, so nothing is faded.
     if (eyes) air.rider.value.copy(this.camera.position); else air.rider.value.set(b.p[0], this.height + 1.15, -b.p[1])
     if (this.lamp.visible) { const lx = Math.cos(b.heading), ly = Math.sin(b.heading); this.lamp.position.set(b.p[0] + lx * 0.6, ground + 1.05, -(b.p[1] + ly * 0.6)); this.lamp.target.position.set(b.p[0] + lx * 13, g.height(b.p[0] + lx * 13, b.p[1] + ly * 13), -(b.p[1] + ly * 13)) }

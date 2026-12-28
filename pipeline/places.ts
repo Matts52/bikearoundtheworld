@@ -27,7 +27,7 @@ const SAID: Record<string, string> = { yes: 'shop', books: 'bookshop', shoes: 's
 /** A named building of 100 m or more is something people ride by. */
 const TALL = (t: Record<string, string>) => !!t.building && !!t.name && parseFloat(t.height ?? '') >= 100
 /** Which kind a record is, and its own word for itself. Null for what is no place to ride to, or is gone. */
-export function kindOf(t: Record<string, string>, quarters = false): { kind: Kind; what: string } | null {
+export function kindOf(t: Record<string, string>, quarters = false, halls = 'town hall'): { kind: Kind; what: string } | null {
   const is = (kind: Kind, what: string) => ({ kind, what: what.replaceAll('_', ' ').replaceAll(';', ', ') })
   if (/^(vacant|no)$/.test(t.shop ?? '') || t.opening_hours === 'closed' || t.disused === 'yes' || t.abandoned === 'yes' || t.barrier) return null
   if (t.railway) return is('stop', t.railway)
@@ -46,7 +46,7 @@ export function kindOf(t: Record<string, string>, quarters = false): { kind: Kin
   if (/^(fitness_centre|sports_centre|dance|sauna|amusement_arcade|escape_game|hackerspace|tanning_salon)$/.test(t.leisure ?? '')) return is('service', t.leisure)
   if (/^(hotel|hostel|motel|guest_house)$/.test(t.tourism ?? '')) return is('service', t.tourism)
   if (quarters && /^(neighbourhood|quarter|square)$/.test(t.place ?? '')) return is('sight', t.place)
-  if (t.amenity === 'townhall' && t.building) return is('sight', 'town hall')
+  if (t.amenity === 'townhall' && t.building) return is('sight', halls)
   if (t.leisure === 'stadium' || TALL(t)) return is('sight', t.leisure === 'stadium' ? 'stadium' : 'tower')
   return null
 }
@@ -54,11 +54,11 @@ const mean = (pts: Vec[]): Vec => pts.reduce((a, p) => [a[0] + p[0] / pts.length
 /** Worth finding: sights, named parks, and whatever has a story. Shops never are. */
 const worthIt = (t: Record<string, string>, id: string) => !NOT_WORTH_FINDING.test(t.name) && !NOT_WORTH_FINDING.test(id) && (id in STORIES || t.name in STORIES_BY_NAME || (/^(attraction|museum|viewpoint|artwork)$/.test(t.tourism ?? '') || (!!t.historic && t.historic !== 'district') || /^(park|garden)$/.test(t.leisure ?? '') || t.amenity === 'grave_yard' || t.place === 'neighbourhood'))
 
-/** `more`: tags whose names are searched too, beside the alternative, old, short and English ones. `quarters`: this city's quarters and squares are places to ride to. */
-export function readPlaces(records: PlaceRecord[], pt: (c: number[]) => Vec, inArea: (p: Vec) => boolean, more: string[] = [], quarters = false) {
+/** `more`: tags whose names are searched too, beside the alternative, old, short and English ones. `quarters`: this city's quarters and squares are places to ride to. `halls`: what a town hall of the map is called here. */
+export function readPlaces(records: PlaceRecord[], pt: (c: number[]) => Vec, inArea: (p: Vec) => boolean, more: string[] = [], quarters = false, halls?: string) {
   const out: (Place & { ring: Vec[] })[] = [], left: Record<string, number> = { 'no position': 0, 'outside the area': 0, 'not a place to ride to': 0, 'the same place twice': 0 }
   for (const o of [...records].sort((a, b) => a.type.localeCompare(b.type) || a.id - b.id)) {
-    const t = o.tags ?? {}, sort = kindOf(t, quarters), name = (t.name ?? NAMELESS[t.amenity] ?? '').trim()
+    const t = o.tags ?? {}, sort = kindOf(t, quarters, halls), name = (t.name ?? NAMELESS[t.amenity] ?? '').trim()
     if (!sort || !name) { left['not a place to ride to']++; continue }
     const line = (g?: (LonLat | null)[]) => (g ?? []).filter((q): q is LonLat => q !== null && Number.isFinite(q.lat) && Number.isFinite(q.lon)).map((q) => pt([q.lon, q.lat]))
     const ring = o.type === 'relation' ? (o.members ?? []).filter((m) => m.role !== 'inner').flatMap((m) => (m.geometry ? line(m.geometry) : line([m as LonLat]))) : line(o.geometry)

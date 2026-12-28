@@ -3,11 +3,12 @@
 import type { Vec } from '../geo/coords.ts'
 import { angleDiff, clamp, dist, Line } from '../geo/polyline.ts'
 import { type Rng, rng } from '../geo/random.ts'
-import type { Approach, Dir, Edge, LaneGraph } from '../world/graph.ts'
+import type { Approach, Dir, Edge, Junction, LaneGraph } from '../world/graph.ts'
 import { apart, type Ground } from '../world/ground.ts'
+import { corner, exits, type Mouth, type Mouths, mouthsOf, noLight } from '../world/mouths.ts'
 import { walksOf } from '../world/walks.ts'
 import { type Coming, FADE, gapTo, People } from './people.ts'
-import { light, TIMING } from './signals.ts'
+import { held, light, TIMING } from './signals.ts'
 
 export type Kind = 'car' | 'van' | 'bus' | 'bike'
 /** Who asks where they may go: some streets take buses and no cars. */
@@ -34,8 +35,17 @@ export interface Vehicle {
   balked?: number; full?: number
 }
 /** A crosswalk on a vehicle's way: `to` from its front to the near side, `at` where its path crosses. */
-interface Meet extends Coming { key: string; at: Vec; half: number; entry: boolean }
-export interface Rider { p: Vec; heading: number; v: number; z?: number }
+interface Meet extends Coming { key: string; at: Vec; half: number; entry: boolean; lit: boolean }
+export interface Rider { p: Vec; heading: number; v: number; z?: number; /** Off the bike and pushing it: drivers treat them as a person on foot, where the city's setting `crossHeld` is on. */ walking?: boolean }
+/** The next stretch of road that a rider crosses from a bikeway at lights. The map gives such a crossing no light, so what counts is whether the cars it crosses are held: the light is that of their street. */
+export interface Crossing {
+  id: string
+  /** The cars have red, and nobody is still driving over. `left`: for how many seconds more. `need`: how many this rider needs to be over, from where they are. Go only if there is time enough. */
+  held: boolean; left: number; need: number
+  street: string; lanes: number
+  /** Metres to the place to wait. `on`: on the road already. */
+  to: number; on: boolean
+}
 
 export const SIZE: Record<Kind, [number, number]> = { car: [4.6, 1.8], van: [5.5, 2], bus: [12, 2.55], bike: [1.8, 0.6] }
 /** How busy each class of street is, for each metre of lane. ASSUMED in every city: no count by class of street was found for San Francisco, Saskatoon or Baku. */
@@ -58,6 +68,10 @@ export const EASE = { line: 6, brake: 1.5 }
 export const TOGETHER = 1
 /** Whoever has to give way goes if nobody is nearer than this, seconds: the same as at signs elsewhere. The longer a driver stands, the shorter a gap will do, down to the second number. */
 const GAP = 5, SHORT_GAP = 3
+/** How a slow rider gets over a street: seconds to set off, then metres a second, riding and pushing the bike. ASSUMED. */
+export const SLOW = { start: 2, ride: 2, walk: 1.2 }
+/** Someone who stands in the road for longer than this, seconds, is waving the drivers on. ASSUMED. */
+const WAVE = 20
 /** How many of those in a roundabout take the next way out. ASSUMED. */
 const LEAVE = 0.4
 /** Seconds at the line, about a whole turn of the lights, after which others let someone go first. ASSUMED. */
@@ -105,6 +119,12 @@ export class Traffic {
   private me: { inside: Set<number>; arms: { ap: Approach; at: number; eta: number }[] } = { inside: new Set(), arms: [] }
   /** Since when: at the line of an arm, by its street and direction, and standing at all. */
   private stood = new Map<string, number>()
+  /** Where bikes cross cars at lights without a light of their own, the arms whose cars wait for somebody on the road, and the last such junction the rider came to by bikeway. */
+  private readonly mouths: Mouths
+  private road = new Set<Approach>()
+  private readonly onFoot: boolean
+  private came = -1
+  private overs = new Map<string, { list: Mouth[]; tail: number }>()
   private player: Rider = { p: [Infinity, Infinity], heading: 0, v: 0 }
   /** How many there should be. These may change during a ride; the streets then fill or empty out of sight. */
   cars: number
@@ -113,7 +133,7 @@ export class Traffic {
 
   private ground: Ground | null
   constructor(graph: LaneGraph, seed: number, cars: number, bikes: number, people = 0, ground?: Ground) { this.ground = ground?.decks.size ? ground : null; this.graph = graph; this.chance = rng(seed); this.cars = cars; this.bikes = bikes; this.people = new People(graph, seed, people, this.ground)
-    this.silent = graph.rules.facts?.signs.silence === 'unknown'; this.rightFirst = !!graph.rules.law?.rules.rightFirst
+    this.mouths = mouthsOf(graph); this.onFoot = !!graph.rules.crossHeld; this.silent = graph.rules.facts?.signs.silence === 'unknown'; this.rightFirst = !!graph.rules.law?.rules.rightFirst
     if (this.silent) for (const j of graph.junctions) if (j.signal && j.approaches.length > 2) this.lit.add(j.id)
     if (this.silent) for (const j of graph.junctions) if (j.approaches.length > 2 && j.approaches.some((a) => a.unsure)) {
       this.open.add(j.id)
@@ -165,6 +185,7 @@ export class Traffic {
   }
   /** Metres before the end of a lane at which to wait. Where streets meet at a sharp angle, that is before the lanes of the other one begin to overlap this one. */
   private clearLine(line: Line, back: number, ap: Approach | undefined): number {
+    if (ap && this.mouths.at.length && this.graph.junctions[ap.junction].signal && this.graph.edges[ap.edge].src.kind === 'street') back = Math.max(back, this.mouths.back(this.graph.junctions[ap.junction], line))
     if (!ap || !this.open.has(ap.junction) || this.round(this.graph.edges[ap.edge])) return back
     const others: Line[] = []
     for (const o of this.graph.junctions[ap.junction].approaches) if (o.edge !== ap.edge) { const e = this.graph.edges[o.edge]; for (const l of this.graph.lanes(e, 1).concat(e.src.oneway ? [] : this.graph.lanes(e, -1))) others.push(new Line(e.line.offset((l.from + l.to) / 2, e.trimA, Math.max(e.trimA + 0.5, e.line.length - e.trimB)))) }
@@ -175,12 +196,8 @@ export class Traffic {
     const key = `${from.key}>${to.key}`
     let leg = this.legs.get(key)
     if (!leg) {
-      const a = from.line.place(from.line.length), b = to.line.place(0), d = dist(a.p, b.p), pts: Vec[] = []
-      const bend = Math.abs(angleDiff(b.heading, a.heading)), k = d * (bend > 0.6 ? 0.42 : 0.33)
-      const c1: Vec = [a.p[0] + Math.cos(a.heading) * k, a.p[1] + Math.sin(a.heading) * k], c2: Vec = [b.p[0] - Math.cos(b.heading) * k, b.p[1] - Math.sin(b.heading) * k]
-      const n = Math.max(2, Math.ceil(d / 1.5))
-      for (let i = 0; i <= n; i++) { const t = i / n, u = 1 - t, f = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t]; pts.push([f[0] * a.p[0] + f[1] * c1[0] + f[2] * c2[0] + f[3] * b.p[0], f[0] * a.p[1] + f[1] * c1[1] + f[2] * c2[1] + f[3] * b.p[1]]) }
-      const line = new Line(pts)
+      const a = from.line.place(from.line.length), b = to.line.place(0), d = dist(a.p, b.p), bend = Math.abs(angleDiff(b.heading, a.heading))
+      const line = new Line(corner(a, b))
       leg = { key, line, run: null, stopAt: Infinity, limit: bend < 0.35 ? Math.min(from.limit, to.limit) : clamp(Math.sqrt(2.2 * (d / Math.max(0.5, bend))), 2.8, 8), approach: from.approach, to: turn }
       this.legs.set(key, leg)
     }
@@ -191,21 +208,9 @@ export class Traffic {
     const key = `${who}${run.edge.id}:${run.dir}`, bike = who === 'bike'
     let out = this.exits.get(key)
     if (out) return out
-    out = []
-    const g = this.graph, end = g.end(run.edge, run.dir), into = g.leaving(run.edge, end) + Math.PI
-    const may = (e: Edge, d: Dir) => (bike ? g.bikeMay(e, d) : who === 'bus' ? g.carMay(e, d) : g.privateMay(e, d))
-    const seen = new Set<number>([run.edge.id]), stack = [{ node: end, depth: 0, by: run.edge.id }]
-    while (stack.length) {
-      const { node, depth, by } = stack.pop()!
-      for (const id of g.at[node]) {
-        const e = g.edges[id], dir: Dir = e.a === node ? 1 : -1
-        if (seen.has(id) || !may(e, dir) || g.banned(node, by, id, bike)) continue
-        seen.add(id)
-        if (e.inner && depth < 4) { stack.push({ node: g.end(e, dir), depth: depth + 1, by: id }); continue }
-        const turn = angleDiff(g.leaving(e, node), into)
-        if (Math.abs(turn) < 2.5) out.push({ edge: e, dir, turn })
-      }
-    }
+    const g = this.graph
+    out = exits(g, run.edge, run.dir, (e, d) => (bike ? g.bikeMay(e, d) : who === 'bus' ? g.carMay(e, d) : g.privateMay(e, d)), bike)
+    if (bike && this.mouths.at.length) out = out.filter((t) => !this.never(run, t))
     this.exits.set(key, out)
     return out
   }
@@ -309,8 +314,8 @@ export class Traffic {
   }
 
   /** A copy of the traffic for rewinding after a crash. */
-  save() { return { time: this.time, vehicles: this.vehicles.map((v) => ({ ...v })), people: this.people.save(), ...(this.silent ? { stood: [...this.stood] } : {}) } }
-  restore(was: ReturnType<Traffic['save']>) { this.time = was.time; this.vehicles.splice(0, this.vehicles.length, ...was.vehicles.map((v) => ({ ...v }))); this.people.restore(was.people); this.stood = new Map(was.stood) }
+  save() { return { time: this.time, vehicles: this.vehicles.map((v) => ({ ...v })), people: this.people.save(), ...(this.silent ? { stood: [...this.stood], came: this.came } : {}) } }
+  restore(was: ReturnType<Traffic['save']>) { this.time = was.time; this.vehicles.splice(0, this.vehicles.length, ...was.vehicles.map((v) => ({ ...v }))); this.people.restore(was.people); this.stood = new Map(was.stood); this.came = was.came ?? -1 }
 
   remove(id: number) { const i = this.vehicles.findIndex((v) => v.id === id); if (i >= 0) this.vehicles.splice(i, 1) }
 
@@ -330,7 +335,7 @@ export class Traffic {
       if (link) put(this.into, link.key.split('>')[1], v)
       if (!v.leg.run) { put(this.leaving, v.leg.key.split('>')[0], v); if (v.leg.approach) put(this.inside, v.leg.approach.junction, v) }
     }
-    if (this.silent) { this.find(rider); this.queue() }
+    if (this.silent) { this.find(rider); this.queue(); this.cross(rider) }
     const seen = (p: Vec) => ahead(rider, p)
     this.meet()
     this.people.step(dt, this.time, rider, this.coming(), this.vehicles)
@@ -366,7 +371,7 @@ export class Traffic {
         if (!over) this.crosswalks.set(leg.key, (over = walksOf(this.graph).over(leg.line)))
         for (const { cross, s, at, square } of over) { // a slanting path is over the crosswalk for longer
           const half = Math.min(6, (cross.half + (v.width / 2) * Math.sqrt(1 - square * square)) / Math.max(0.2, square)), to = before + s - half - v.s - v.len / 2
-          if (to < 60 && to + 2 * half + v.len > 0 && !list.some((m) => m.key === cross.key)) list.push({ key: cross.key, at, to, half, entry: leg.run !== null && before === 0, p: v.p, heading: v.heading, v: v.v, len: v.len, width: v.width })
+          if (to < 60 && to + 2 * half + v.len > 0 && !list.some((m) => m.key === cross.key)) list.push({ key: cross.key, at, to, half, lit: !!cross.signal, entry: leg.run !== null && before === 0, p: v.p, heading: v.heading, v: v.v, len: v.len, width: v.width })
         }
       }
       add(v.leg, 0)
@@ -382,9 +387,28 @@ export class Traffic {
     return out
   }
   private walked(v: Vehicle, m: Meet) { const pace = Math.max(v.v, 2.5); return this.people.inWay(m.key, m.at, v.width / 2 + 0.9, Math.max(0, m.to) / pace, (m.to + 2 * m.half + v.len) / pace) }
+  /** Metres from this driver's front to where the player, pushing the bike, is in the way or will be by the time they get there; null if nowhere. At a crosswalk without lights those who wait at the side count too, for a while: the same as for anyone on foot. */
+  private pushed(v: Vehicle): number | null {
+    const r = this.player, reach = dist(r.p, v.p)
+    if (!r.walking || !this.onFoot || reach > 50 || apart(r.z, v.z)) return null
+    const waits = r.v < 0.3 && this.time - (this.stood.get('still') ?? this.time) < 8 && (this.meets.get(v.id) ?? []).some((m) => { const dx = m.at[0] - r.p[0], dy = m.at[1] - r.p[1], fore = dx * Math.cos(r.heading) + dy * Math.sin(r.heading); return !m.lit && fore > 0 && fore < 9 && Math.abs(-dx * Math.sin(r.heading) + dy * Math.cos(r.heading)) < 2 })
+    const pace = r.v < 0.3 ? (waits ? SLOW.walk : 0) : Math.max(r.v, 0.8), clear = v.width / 2 + 0.9
+    for (let d = 0; d <= Math.min(45, reach + 4); d += 0.75) {
+      const q = this.lookahead(v, d + v.len / 2)
+      if (!q) break
+      const dx = r.p[0] - q.p[0], dy = r.p[1] - q.p[1], x = dx * Math.cos(q.heading) + dy * Math.sin(q.heading), y = -dx * Math.sin(q.heading) + dy * Math.cos(q.heading), off = angleDiff(r.heading, q.heading)
+      if (Math.abs(x) > 1.2 || Math.abs(off) < 0.5) continue // along the street, the same way: passed with room, like anyone on a bike
+      if (Math.abs(y) < clear) return d
+      const go = -Math.sign(y) * Math.sin(off) * pace, car = Math.max(v.v, 2.5) // towards this driver's path, metres a second
+      if (go > 0.3 && (Math.abs(y) - clear) / go < Math.min(4, (d + v.len) / car + 0.6) && (Math.abs(y) + clear) / go > d / car - 0.3) return d
+    }
+    return null
+  }
   /** Stop before a crosswalk while someone is in the way, and never drive at anyone. */
   private footRule(v: Vehicle, top: number): number {
     let a = 9
+    const by = this.pushed(v)
+    if (by !== null) a = by < 1 ? -7 : idm(v.v, top, Math.max(0.05, by - 0.6), 0, false)
     for (const m of this.meets.get(v.id) ?? []) {
       const near = this.people.on.get(m.key)
       if (!near) continue
@@ -427,6 +451,7 @@ export class Traffic {
         if (l === 'red' || (l === 'yellow' && to > (v.v * v.v) / 6.4)) a = Math.min(a, idm(v.v, top, Math.max(0.05, to + 1.6), 0, bike))
       }
     }
+    if (bike && link && this.mouths.at.length) a = Math.min(a, this.crossRule(v, link, top))
     if (!bike) a = Math.min(a, this.riderRule(v, riders, top))
     else if (dist(v.p, player.p) < 25) a = Math.min(a, this.riderRule(v, [player], top))
     a = Math.min(a, this.footRule(v, top))
@@ -478,9 +503,12 @@ export class Traffic {
     if (!ap) return true
     const j = this.graph.junctions[ap.junction]
     if (j.approaches.length <= 2) return true
+    if (to < 12) { const by = this.pushed(v); if (by !== null && by > to) return false } // wait at the line, not half way round
     if (to > 1.5 && v.arrived === 0) { /* still coming */ } else if (v.arrived === 0) v.arrived = this.time
     const brake = (v.v * v.v) / (2 * 3.2)
-    if (ap.control === 'signal') {
+    const free = v.kind === 'bike' && noLight(this.graph, ap) // goes by the cars it crosses: see crossRule
+    if (ap.control === 'signal' && !free) {
+      if (this.road.has(ap) || (to < 12 && this.crossed(v))) return false
       const l = light(j, ap.group, this.time)
       if (l.light === 'red') return false
       if (l.light === 'yellow' && to > brake) return false
@@ -492,14 +520,14 @@ export class Traffic {
       if (v.waited < 0.7) return false
     }
     if (this.open.has(j.id)) return this.myTurn(v, ap, to)
-    if (this.silent && ap.control === 'signal' && to < 12 && this.givesWay(v, ap)) return false
+    if (this.silent && ap.control === 'signal' && !free && to < 12 && this.givesWay(v, ap)) return false
     // Do not enter unless there is room to leave.
     const outKey = next.key.split('>')[1]
     for (const o of this.byLeg.get(outKey) ?? []) if (o.s - o.len / 2 < v.len + 1.5 && o.v < 1.5) return false
-    for (const o of this.inside.get(j.id) ?? []) if (o !== v && this.clash(next, o.leg) && !(this.silent && this.zips(v, o))) return false
+    for (const o of this.inside.get(j.id) ?? []) if (o !== v && !(v.kind !== 'bike' && this.byMouths(o)) && this.clash(next, o.leg) && !(this.silent && this.zips(v, o))) return false
     // Wait here, not half way round the corner, while people cross the street this one turns into.
     if (to < 12) for (const m of this.meets.get(v.id) ?? []) if (!m.entry && m.to > to && this.walked(v, m)) return false
-    if (to > Math.max(12, brake + 4)) return true
+    if (free || to > Math.max(12, brake + 4)) return true
     const mine = { rank: this.rank(ap), at: v.arrived || this.time + to / Math.max(1, v.v) }
     for (const b of j.approaches) {
       if (b.edge === ap.edge && b.dir === ap.dir) continue
@@ -521,7 +549,7 @@ export class Traffic {
    * of two alike, whoever rides a bike, then of two lanes of one street the one nearer to the line, then the one from the right, where that is the rule. Cycleways of their own are streets of their own here, so this is also how a turning driver waits for whoever rides on beside the street. */
   private givesWay(v: Vehicle, ap: Approach): boolean {
     const next = v.next!, rank = (x: Vehicle) => { const t = x.next!.to!.turn; return (x.arrived && this.time - x.arrived > PATIENCE ? -9 : 0) + (Math.abs(t) < 0.6 ? 0 : t < 0 ? 2 : 4) + (x.kind === 'bike' ? 0 : 1) }
-    if ((this.inside.get(ap.junction) ?? []).some((o) => o !== v && this.touch(v, next, o, o.leg) && !this.zips(v, o))) return true
+    if ((this.inside.get(ap.junction) ?? []).some((o) => o !== v && !this.byMouths(o) && this.touch(v, next, o, o.leg) && !this.zips(v, o))) return true
     for (const o of this.vehicles) {
       const b = o.leg.approach
       if (o === v || !o.leg.run || !o.next || b?.junction !== ap.junction || b.group !== ap.group || o.leg === v.leg) continue
@@ -679,6 +707,87 @@ export class Traffic {
       this.order.set(j, out)
     }
   }
+  // ---------- Bikeways that cross at lights, in a city where riders go while the cars are held
+  /** On its way over from such a bikeway, perhaps waiting half way. */
+  private byMouths(o: Vehicle) { return o.kind === 'bike' && !o.leg.run && !!o.leg.approach && noLight(this.graph, o.leg.approach) }
+  /** The road that a way out of a bikeway goes over, measured from `tail` metres before its end. */
+  private over(from: Leg, link: Leg): { list: Mouth[]; tail: number } {
+    let o = this.overs.get(link.key)
+    if (!o) {
+      const to = this.legs.get(link.key.split('>')[1])!, tail = Math.min(12, from.line.length), pts: Vec[] = []
+      for (let s = from.line.length - tail; s < from.line.length - 0.3; s += 1) pts.push(from.line.place(s).p)
+      pts.push(...link.line.pts); for (let s = 1; s < Math.min(14, to.line.length); s += 1) pts.push(to.line.place(s).p)
+      this.overs.set(link.key, (o = { list: this.mouths.cut(new Line(pts), this.graph.junctions[from.approach!.junction], 0), tail }))
+    }
+    return o
+  }
+  /** Does this way out go over cars that are never held together? Nobody can wait for that to end. */
+  private never(run: Run, t: Turn) {
+    const ap = this.graph.approachOf(run.edge.id, run.dir)
+    if (!ap || !noLight(this.graph, ap)) return false
+    const from = this.lane(run, true, 0)
+    return this.over(from, this.link(from, this.lane(t, true, 0), t)).list.some((m) => m.groups.length > 1)
+  }
+  /** Whose cars wait because somebody is on the road in front of them, whether or not they should be. */
+  private cross(rider: Rider) {
+    this.road.clear()
+    if (!this.mouths.at.length) return
+    const near = this.mouths.at.find((j) => dist(j.p, rider.p) < j.radius + 24)
+    if (!near) this.came = -1
+    else for (const a of near.approaches) { const e = this.graph.edges[a.edge], h = e.line.nearest(rider.p); if (h.d < e.section.left + 0.5 && Math.cos(h.heading - rider.heading) * a.dir > 0.5 && (a.dir === 1 ? h.s < e.line.length - e.trimB : h.s > e.trimA)) { this.came = noLight(this.graph, a) ? near.id : -1; if (this.came >= 0) break } }
+    if (rider.v > 0.5 || this.time - (this.stood.get('still') ?? this.time) < WAVE) for (const a of this.mouths.over(rider.p, rider.heading, 1.9)) this.road.add(a)
+    for (const v of this.vehicles) if (v.kind === 'bike' && v.v > 0.3 && (this.byMouths(v) || (v.leg.run && v.s < 14))) for (const a of this.mouths.over(v.p, v.heading, 1.9)) this.road.add(a)
+  }
+  /** Is the player on foot or on such a crossing, and about to be where this driver wants to turn? */
+  private crossed(v: Vehicle) {
+    const r = this.player, turn = Math.abs(v.next!.to!.turn) >= 0.6
+    if (!turn || this.came !== v.leg.approach!.junction || r.v < 0.5) return false
+    for (let d = 0; d <= Math.max(4, r.v * 3); d += 1) if (v.next!.line.nearest([r.p[0] + Math.cos(r.heading) * d, r.p[1] + Math.sin(r.heading) * d]).d < v.width / 2 + 0.9) return true
+    return false
+  }
+  /** Someone on a bike waits at the side, or half way, until the cars are held for long enough. */
+  private crossRule(v: Vehicle, link: Leg, top: number): number {
+    const from = v.leg.run ? v.leg : this.legs.get(link.key.split('>')[0])!, ap = from.approach
+    if (!ap || !noLight(this.graph, ap) || (v.leg.run && v.leg.line.length - v.s > 45)) return 9
+    const { list, tail } = this.over(from, link), at = tail + (v.leg.run ? v.s - v.leg.line.length : v.s) + v.len / 2, pace = Math.max(SLOW.ride, v.v)
+    for (const m of list) {
+      const gap = m.from - at
+      if (gap < -0.4) continue
+      const h = held(m.junction, m.groups, this.time)
+      if (!h.held || h.left < (v.v < 1 ? SLOW.start : 0) + (gap + m.to - m.from + v.len) / pace) return idm(v.v, top, Math.max(0.05, gap + 1.4), 0, true)
+    }
+    return 9
+  }
+  /** The road that this rider crosses next, or null: in a city without the setting always null. With a route, give its line and how far along it they are. */
+  crossing(rider: Rider, line?: Line, s?: number): Crossing | null { return this.crossings(rider, line, s)[0] ?? null }
+  /** All of them within 70 m, in order: the second may begin where there is little room to stop. */
+  crossings(rider: Rider, line?: Line, s?: number): Crossing[] {
+    if (!this.mouths.at.length) return []
+    let list: Mouth[] = [], at = 0, way = line
+    if (line) { const h = line.nearest(rider.p, s === undefined ? 0 : s - 15, s === undefined ? Infinity : s + 25); if (h.d < 6) { list = this.mouths.on(line); at = h.s } else way = undefined }
+    if (!way) { const f = this.free(rider); if (!f) return []; way = f.line; list = this.mouths.cut(way, f.j, 0) }
+    const half = SIZE.bike[0] / 2, pace = rider.walking ? SLOW.walk : SLOW.ride
+    return list.filter((m) => m.to + half > at && m.from - at < 70).map((m) => {
+      const to = m.from - half - at, on = to < -0.6, h = held(m.junction, m.groups, this.time), mid = way!.place((m.from + m.to) / 2).p
+      // Someone may still be driving over, or stand there and be about to go on.
+      const clear = !h.held || !this.vehicles.some((v) => v.kind !== 'bike' && v.v > 0.5 && (!v.leg.run || v.cleared) && v.leg.approach && m.arms.includes(v.leg.approach) && (mid[0] - v.p[0]) * Math.cos(v.heading) + (mid[1] - v.p[1]) * Math.sin(v.heading) > -v.len / 2 - 1)
+      return { id: m.id, held: h.held && clear, left: h.left, need: on ? (m.to + half - at) / pace : Math.max(0, to) / Math.max(pace, rider.v) + (rider.v < 1 || to > 1 ? SLOW.start : 0) + (m.to - m.from + 2 * half) / pace, street: m.street, lanes: m.lanes, to, on }
+    })
+  }
+  /** Without a route: along the bikeway to its end and straight on, or, once there, the way the bike points. */
+  private free(rider: Rider): { line: Line; j: Junction } | null {
+    const reach = 40, on = this.graph.locate(rider.p, rider.heading, (e) => e.src.kind === 'path' && e.src.bikeOk)
+    if (on && on.d < on.edge.section.left + 1) {
+      const e = on.edge, dir: Dir = Math.cos(on.heading - rider.heading) > 0 ? 1 : -1, ap = this.graph.approachOf(e.id, dir), end = dir === 1 ? e.line.length - e.trimB : e.trimA
+      if (ap && noLight(this.graph, ap) && (end - on.s) * dir > 1 && (end - on.s) * dir < 70) {
+        const pts = e.line.offset(0, Math.min(on.s, end), Math.max(on.s, end)); if (dir === -1) pts.reverse()
+        const z = pts[pts.length - 1], y = pts[pts.length - 2], l = dist(z, y); pts.push([z[0] + ((z[0] - y[0]) / l) * reach, z[1] + ((z[1] - y[1]) / l) * reach])
+        return { line: new Line(pts), j: this.graph.junctions[ap.junction] }
+      }
+    }
+    return this.came < 0 ? null : { line: new Line([rider.p, [rider.p[0] + Math.cos(rider.heading) * reach, rider.p[1] + Math.sin(rider.heading) * reach]]), j: this.graph.junctions[this.came] }
+  }
+
   /** Finds the rider at the junctions close by, and remembers when they got there. */
   private find(rider: Rider) {
     const inside = new Set<number>(), arms: Traffic['me']['arms'] = [], here = new Set<string>()
@@ -701,6 +810,7 @@ export class Traffic {
     }
     if (rider.v < 0.5) { here.add('still'); if (!this.stood.has('still')) this.stood.set('still', this.time) }
     for (const k of this.stood.keys()) if (!here.has(k)) this.stood.delete(k)
+    if (rider.walking && this.onFoot) arms.length = 0 // somebody on foot is in no queue of vehicles
     this.me = { inside, arms }; this.player = rider
   }
   /** Has the rider the right to go before this driver? Always when they are in the junction, whichever side they came from. */
@@ -761,7 +871,7 @@ export class Traffic {
       if (dx * dx + dy * dy > 45 * 45) continue
       const cos = Math.cos(v.heading), sin = Math.sin(v.heading), fore = dx * cos + dy * sin
       if (fore < -v.len / 2 - 3) continue
-      const tight = this.time < v.creep && r.v < 0.5
+      const foot = !!r.walking && this.onFoot, tight = this.time < v.creep && r.v < 0.5 && !foot
       if (hook && r.v > 1 && Math.abs(angleDiff(r.heading, v.heading)) < 0.6 && fore > -v.len / 2 && fore < 25) {
         const right = dx * sin - dy * cos
         if (right > 0.5 && right < 6) a = Math.min(a, fore > v.len / 2 ? idm(v.v, top, Math.max(0.1, fore - v.len / 2 - 0.5), r.v, false) : v.v > r.v - 1 ? -2.5 : 0)
@@ -770,7 +880,7 @@ export class Traffic {
         const left = -dx * sin + dy * cos, along = Math.cos(angleDiff(r.heading, v.heading)) > 0
         if (left > 0.5 && left < 7 && (along ? fore > -v.len / 2 - r.v * 2.5 && fore < 25 : fore > -2 && fore < 8 + r.v * 4)) a = Math.min(a, idm(v.v, top, Math.max(0.1, v.leg.stopAt - v.s - v.len / 2 + 1.6), 0, false))
       }
-      const same = Math.abs(angleDiff(r.heading, v.heading)) < 0.7 || r.v < 0.4
+      const same = Math.abs(angleDiff(r.heading, v.heading)) < 0.7 || (r.v < 0.4 && !foot)
       // Whatever the rules above allow, a slow vehicle stops before its body reaches someone: long ones swing wide as they turn.
       if (v.kind !== 'bike' && v.v < 3.5 && r.v < 2 && dx * dx + dy * dy < (v.len / 2 + 3) ** 2) {
         const q = this.lookahead(v, 0.15 + v.v * 0.5), now = gapTo(r.p, v.p, v.heading, v.len, v.width)

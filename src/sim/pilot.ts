@@ -3,6 +3,7 @@ import type { Vec } from '../geo/coords.ts'
 import { angleDiff, clamp, Line } from '../geo/polyline.ts'
 import { apart } from '../world/ground.ts'
 import type { Approach, Junction, LaneGraph } from '../world/graph.ts'
+import { mouthsOf, noLight } from '../world/mouths.ts'
 import { type Bike, type Input, turnRate } from './bike.ts'
 import { light } from './signals.ts'
 import type { Traffic } from './traffic.ts'
@@ -15,6 +16,8 @@ export class Pilot {
   s = 0
   /** As fast as it rides on a clear street, m/s. */
   top = 6.8
+  /** Where it gets off and pushes, in metres along its line. */
+  pushes: { from: number; to: number }[] = []
   private still = 0
   /** Metres left of the line, to get round someone who will not move. */
   private dodge = 0
@@ -34,10 +37,13 @@ export class Pilot {
       if (!on || on.d > on.edge.section.left) continue
       const cos = Math.cos(angleDiff(on.heading, q.heading)), dir = cos > 0 ? 1 : -1, ap = graph.approachOf(on.edge.id, dir), j = ap && graph.junctions[ap.junction]
       const left = dir === 1 ? on.edge.line.length - on.edge.trimB - on.s : on.s - on.edge.trimA
-      if (!ap || !j || j.approaches.length <= 2 || free(ap) || Math.abs(cos) < 0.8 || left < -0.5 || left > 40) continue
+      if (!ap || !j || j.approaches.length <= 2 || free(ap) || noLight(graph, ap) || Math.abs(cos) < 0.8 || left < -0.5 || left > 40) continue
       const at = Math.max(0, s + left - (j.marked ? 5 : 2)), known = seen.get(ap)
       if (known === undefined) { seen.set(ap, this.lines.length); this.lines.push({ at, ap, j, waited: 0 }) } else if (at - this.lines[known].at < 60) this.lines[known].at = at
     }
+    // Who comes to a junction by its bikeway goes by the cars they cross there, not by the light of a street whose line they pass on the way over.
+    const mouths = mouthsOf(graph).on(this.line)
+    if (mouths.length) this.lines = this.lines.filter((x) => !mouths.some((m) => m.junction === x.j && x.at > m.from - 12 && x.at < m.to + 12))
   }
   private paved(p: Vec) { return [...this.graph.around(p, 0)].some((e) => e.src.kind !== 'freeway' && e.line.nearest(p).d < e.section.left) }
   get done() { return this.s > this.line.length - 3 }
@@ -57,6 +63,10 @@ export class Pilot {
       if (x.ap.control === 'signal') { const l = light(x.j, x.ap.group, traffic.time).light; if (l === 'red' || (l === 'yellow' && to > (b.v * b.v) / 5)) stop = Math.min(stop, to) }
       if (x.ap.control === 'stop' && x.waited < 1) { stop = Math.min(stop, to + 0.3); if (b.v < 0.6 && to < 2.5) x.waited += dt }
     }
+    // Over a street from a bikeway at lights: while its cars are held, for long enough.
+    const over = traffic.crossings(b, this.line, this.s).find((x) => !x.on && !(x.held && x.left >= x.need))
+    // Round a bend the straight way there is shorter than the line.
+    if (over && over.to < 40) { const at = this.line.place(this.s + over.to).p; stop = Math.min(stop, Math.max(0, Math.min(over.to, Math.hypot(at[0] - b.p[0], at[1] - b.p[1])) - 1.5)) }
     // Ready to give way: slow enough to stop when someone comes.
     for (const x of this.lines) { const to = x.at - this.s; if ((x.ap.control === 'yield' || x.ap.control === 'none') && to > -1.5 && to < 40) top = Math.min(top, Math.sqrt(2.6 ** 2 + 2 * 1.5 * Math.max(0, to))) }
     // People on a crossing go first: stop short of where they will be.
@@ -114,7 +124,9 @@ export class Pilot {
       const dx = v.p[0] - b.p[0], dy = v.p[1] - b.p[1], fore = dx * Math.cos(here) + dy * Math.sin(here), side = Math.abs(-dx * Math.sin(here) + dy * Math.cos(here)), gap = fore - v.len / 2 - 0.9
       if (fore > 0.5 && gap < 26 && side < v.width / 2 + 0.6 && Math.cos(angleDiff(v.heading, here)) > 0.5) { const room = gap - 1.5 - v.v * 0.8; top = Math.min(top, Math.max(0, v.v + room * 0.7), Math.sqrt(v.v * v.v + 2 * 1.8 * Math.max(0, room))) }
     }
+    const push = this.pushes.find((p) => this.s < p.to && this.s > p.from - 30), walk = !!push && this.s > push.from - 1.5
+    if (push && !b.walking) top = Math.min(top, Math.sqrt(1.2 ** 2 + 2 * 1.5 * Math.max(0, push.from - 1.5 - this.s)))
     top = Math.min(top, Math.sqrt(2 * 1.8 * Math.max(0, stop)))
-    return { steer: (clamp(off * 2.2, -1, 1) * turnRate(b.v, GENTLE)) / turnRate(b.v), pedal: b.v < top && stop > 0.4 ? 1 : 0, brake: stop < 0.4 && b.v > 0.05 ? clamp(0.45 + b.v * 0.35, 0, 1) : b.v > top + 0.5 ? clamp((b.v - top) * 0.6, 0.15, 1) : 0, push: false }
+    return { steer: (clamp(off * 2.2, -1, 1) * turnRate(b.v, GENTLE)) / turnRate(b.v), pedal: b.v < top && stop > 0.4 ? 1 : 0, brake: stop < 0.4 && b.v > 0.05 ? clamp(0.45 + b.v * 0.35, 0, 1) : b.v > top + 0.5 ? clamp((b.v - top) * 0.6, 0.15, 1) : 0, push: false, ...(walk ? { walk } : {}) }
   }
 }

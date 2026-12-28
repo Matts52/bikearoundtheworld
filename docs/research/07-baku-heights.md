@@ -113,6 +113,44 @@ Drawn with seed 20261227 from 742 blocks of 60 m or more, and written down befor
 
 **This is an easy test.** The band is wide: calling every block flat, with the band of Copernicus, would pass 11 of the 20. NASADEM passes more because its band is wider. And the checks are estimates too, not the truth.
 
+### The 20 blocks of the built pack
+
+FRQ-10 asks for this. Read on 2026-12-27 from pack `86f7dfcef831`, so these are the game's own grades and not the trial's. Blocks 1 to 10 were drawn by the fidelity critic (seed 20261228). Blocks 11 to 20 were drawn by the agent that built the ground (seed 20261229), from the 588 other pieces of street of 60 m or more, and written down before any grade was read. All 20 were read by the critic's script, unchanged: the lowest cell nearby, smoothed, and a straight line through the heights along the block. So the second sources are **not** fitted to the streets here, as they were in the trial.
+
+Grades in percent. Up is the way the game's block climbs; a minus means that the other source falls there. Where the game has 0.0, the signs show only whether the two others agree on the direction.
+
+| Block | Street | Metres | The game | Band, ± | AW3D30 | SRTM |
+|--:|---|--:|--:|--:|--:|--:|
+| 1 | Zeynalabdin Tağıyev küçəsi, way 484443537 | 101 | 0.5 | not known | 2.5 | -0.5 |
+| 2 | Bülbül prospekti, way 1415078484 | 150 | 0.0 | 2.6 | 0.4 | 0.2 |
+| 3 | Abdulla Şaiq küçəsi, way 25406575 | 103 | 4.6 | 4.1 | 3.2 | 0.4, outside |
+| 4 | Süleyman Tağızadə küçəsi, way 25451699 | 95 | 8.9 | 3.4 | 12.2 | 7.9 |
+| 5 | 1-ci Qəsr döngəsi, way 1219531609 | 68 | 0.1 | 2.7 | -3.0, outside | -2.0 |
+| 6 | Süleyman Rəhimov küçəsi, way 116321417 | 76 | 7.0 | 3.0 | 7.2 | 8.1 |
+| 7 | no name, way 379524477 | 51 | 0.9 | 3.5 | 1.8 | 3.3 |
+| 8 | Həqiqət Rzayeva, way 1069055131 | 104 | 0.4 | 4.6 | 1.5 | 0.8 |
+| 9 | Əli bəy Hüseynzadə küçəsi, way 95198268 | 91 | 0.1 | 2.0 | -1.5 | -0.8 |
+| 10 | Zeynalabdin Tağıyev küçəsi, way 25405514 | 65 | 0.4 | not known | -0.7 | 0.5 |
+| 11 | Asəf Zeynallı küçəsi, way 531563047 | 147 | 0.0 | 2.6 | -1.2 | 0.7 |
+| 12 | Nizami küçəsi, way 682987771 | 279 | 0.9 | 1.5 | 0.4 | 1.2 |
+| 13 | Bəşir Səfəroğlu küçəsi, way 667702403 | 107 | 7.7 | 3.0 | 8.6 | 3.9, outside |
+| 14 | Bəşir Səfəroğlu küçəsi, way 25451799 | 67 | 9.7 | not known | 10.8 | 8.9 |
+| 15 | Zərgərpalan küçəsi, way 25449011 | 72 | 1.1 | 3.2 | -2.1, outside | -2.8, outside |
+| 16 | no name, way 372026062 | 82 | 9.7 | 3.6 | 9.4 | 7.5 |
+| 17 | Arif Məlikov küçəsi, way 150100225 | 91 | 2.7 | 2.9 | 2.9 | 1.8 |
+| 18 | Əhməd Cavad küçəsi, way 183158720 | 84 | 2.5 | 4.9 | -0.8 | -0.2 |
+| 19 | Salatın Əsgərova küçəsi, way 52870850 | 69 | 0.5 | 3.2 | 1.0 | 1.6 |
+| 20 | Mirzə Fətəli Axundzadə küçəsi, way 742097206 | 237 | 3.0 | 2.6 | 2.9 | 3.7 |
+
+- **Within 1 point: 9 of 20 by AW3D30, 11 by SRTM.** So the plain number is right about half the time, no more.
+- **Inside our band: 15 of 17 by AW3D30, 14 of 17 by SRTM.** At the other 3 the game says that the grade is not known. The band was set to hold at 9 blocks in 10: here it holds at fewer, by cruder readings than the trial's.
+- **Outside by both: 1**, Zərgərpalan Street. The game has it about flat, and both others have it climb 2 to 3% the other way.
+- An easy test here too: a game that called every block flat, with the same bands, would pass 11 of the 17 by AW3D30.
+- Over all 535 pieces of 60 m or more with a band, by the same script: within 1 point at 41% (AW3D30) and 35% (SRTM), inside the band at 79% for both.
+- Block 7 was 83 m when the critic drew it. The street is cut there now, and what is left is 51 m.
+
+**Not checked:** any of the 20 by a level, a photo or a ride. Two estimates that agree are still estimates.
+
 ## The checks
 
 | Check | Result |
@@ -127,7 +165,7 @@ The laser spots came from OpenAltimetry's public service, without an account. [C
 ## Not checked
 
 - **Any street by eye, photo or ride.** Whether a rider likes these hills.
-- The build. These numbers are the trial's, on its own pieces of street. They must be taken again on the pack.
+- The build. These numbers are the trial's, on its own pieces of street, except [the 20 blocks of the built pack](#the-20-blocks-of-the-built-pack).
 - Whether the checks are fully independent. The makers of [NASADEM](https://portal.opentopography.org/raster?opentopoID=OTSDEM.032021.4326.2) and of Copernicus say that gaps were filled from other models, that of AW3D30's satellite among them. Which cells over Baku were filled was not looked up.
 - Terraces and walls: a smooth ground has none. On a few hill streets smoothing moves the height by 6 to 8 m.
 - Whether constants set on San Francisco's low, even roofs hold among Baku's towers, beyond the checks above.

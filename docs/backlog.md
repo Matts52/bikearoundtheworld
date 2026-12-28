@@ -71,6 +71,7 @@ Ordered. The `game-director` agent moves items into a cycle.
 67. Baku, the first ride: an optional stop on the quay, 430 m on foot there and back, for the open sea. The map does not say whether a bike may be ridden on the promenade (about 7,660 m of paths near the water), so nobody is sent to ride there
 68. Baku, traffic at the Bülbül lights: in 14 of 40 runs of four minutes a bike rides through a car, nearly always a standing one; 11 of 40 before the merge with New York, in the same places. Two causes seen: a car waits on a piece of street shorter than itself (4.5 m, Üzeyir Hacıbəyli, 49.84464, 40.37224) with its tail on the cycleway, and the drawn lane of Zərifə Əliyeva overlaps the cycleway beside it. Not looked for in the other cities
 69. Baku, for the safety critic: main's count of lanes on one-way streets ([BUG-12](bugs/bug-12-one-way-lanes.md)) makes 1.8 km harder and nothing easier. To Hard, at least: Mirzəağa Əliyev (610 m), Süleyman Rəhimov (345), Bülbül (319), 28 May (168). Busy to Hard: Səməd Vurğun (115). "Easy to Hard" to "Busy or Hard": Xaqani (144) and two lanes without a name (121)
+70. Baku, what to watch, with dates in [chore 8](chores/chore-8-map-date-and-refresh.md#to-watch): the draft law for 50 km/h on 30 December 2026; the map and the agency's bikeways on 31 March 2027, then every three months; the Grand Prix window on 1 September 2027
 
 ## Answered by the user, 2026-12-26
 

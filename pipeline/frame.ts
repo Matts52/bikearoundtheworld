@@ -72,6 +72,8 @@ export interface Records {
   parkBeside?: true
   /** Quarters and squares are places to ride to here. */
   quarters?: true
+  /** What a building the map tags as a town hall is called here. Left out: a town hall. */
+  halls?: string
   /** Sights to draw from far away. `kept` are the buildings of the pack, in the order of their numbers. */
   landmarks?: (kept: { ring: Vec[] }[], streets: PackStreets) => Landmark[]
   /** Where hills are estimated: how sure the grade of each street piece is. */

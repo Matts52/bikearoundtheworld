@@ -14,6 +14,8 @@ const LONG: Record<string, string> = { st: 'street', ave: 'avenue', av: 'avenue'
 const words = (text: string) => plain(text).split(' ').filter(Boolean)
 const way = (text: string) => ({ words: words(text), heard: spelled(text) ? words(sound(text)) : null })
 const SMALL = new Set(['and', 'at', 'the', 'near'])
+/** What people call a station that the map calls only "station". */
+const TRAINS = new Set(['train', 'trains', 'rail', 'railway', 'metro', 'subway', 'underground', 'tube'])
 
 export class Search {
   private entries: Entry[] = []
@@ -51,6 +53,15 @@ export class Search {
   }
   /** Best first: places whose name begins like this, then crossings, then other places. With nothing typed, the places worth finding, nearest first, so there is something to pick without a keyboard. */
   find(text: string, near: Vec = [0, 0]): Named[] {
+    const found = this.named(text, near), kind = words(text)
+    // Nothing is called "train station" here: then any station will do, those one can ride to first.
+    if (found.length || !kind.some((w) => TRAINS.has(w)) || !kind.every((w) => TRAINS.has(w) || SMALL.has(w) || /^stations?$/.test(w))) return found
+    // Who asks for a train wants the stop by the railway station, which may have no street of its own to ride to.
+    const rail = kind.some((w) => /^(train|rail)/.test(w)) ? findPlaces(this.places, 'railway station', near, 1)[0] : undefined; if (rail) near = rail.p
+    const stops = this.places.filter((p) => p.kind === 'stop' && /station/.test(p.what)).sort((a, b) => Number(!a.door) - Number(!b.door) || dist(a.p, near) - dist(b.p, near) || a.name.localeCompare(b.name))
+    return stops.slice(0, 12).map(asNamed)
+  }
+  private named(text: string, near: Vec): Named[] {
     const all = words(text), want = all.filter((w) => !SMALL.has(w))
     if (!want.length) return all.length ? [] : this.places.filter((p) => p.find && p.door).sort((a, b) => dist(a.p, near) - dist(b.p, near) || a.name.localeCompare(b.name)).map(asNamed).concat(this.parks)
     const hits = findPlaces(this.places, text, near, 24), called = (p: Place) => [p.name, ...(p.alt?.split(/[,;]/) ?? [])].map((n) => begins(n, text)), starts = hits.filter((p) => called(p).some(Boolean)), exact = (p: Place) => called(p).includes('whole'), long = plain(text).split(' ').length + 1

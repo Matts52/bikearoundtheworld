@@ -15,6 +15,7 @@ Explore a real city by bike and find your own lower-stress routes. Cities: San F
 - `npm run design:deal -- "topic"`: deals six hands of idea cards for the `creative-design` skill; the same topic gives the same hands.
 - `npm run check:places`: 20 random places beside the city's own records, San Francisco only, live, for you to judge.
 - `npm run data:audit`: counts what public data holds for each pilot area, live. Add `-- --write` to save it.
+- `npm run data:changes`: what changed on Baku's map since the pinned download, live. Builds nothing.
 
 Add new commands here when they exist, not before.
 

@@ -24,6 +24,8 @@ export interface CityLaw {
   asOf: string
   /** Each rule with its article, and since when it holds in these words. */
   rules: Partial<Record<LawRule, { article: string; since: string }>>
+  /** The limit the law sets in a zone of homes, mph, and only where the zone's sign stands. The map's living streets may be such zones, and it does not say whether the sign is there. Left out: nothing is said of them. */
+  zone?: { speed: number; article: string; since: string }
 }
 export interface Suggested { name: string; button: string; detail: (length: string) => string; stops: [number, number][]; /** Said on arrival, where the place asks for a word. */ arrive?: string }
 export interface CitySettings {
@@ -56,6 +58,8 @@ export interface CitySettings {
   speed: number
   /** What the traffic law asks of a cyclist here that the game must follow. Left out where nobody has put it in. */
   law?: CityLaw
+  /** A bikeway of its own has no light of its own at a junction with lights: riders cross while the cars they cross are held. ASSUMED, by the safety critic's ruling: the map does not say. Left out: it takes the light of the street beside it. */
+  crossHeld?: true
   /** The trees in the pack include those in parks, so none are invented there. */
   allTrees: boolean
   tagline: string
@@ -128,8 +132,8 @@ export const CITIES: CitySettings[] = [
     id: 'baku', name: 'Baku', hidden: true, language: 'az', units: 'km/h', speed: 60 / 1.609344, allTrees: true,
     // White on the two-way bikeway of Əziz Əliyev Street in a photo of 2025-03-14. ASSUMED for the line between cars going opposite ways: no photo seen, and the law's rule not read.
     // Stone fronts: docs/research/07-baku-photos.md, Buildings. No wires: none in the few photos looked at, which is no proof.
-    centreLine: 'white', walls: 'stone', bare: true, cycleMarks: true, wires: false,
-    drawn: 'Building heights come mostly from floors or neighbours: the map gives few. The heights and thickness of the Old City walls, the low wall beside the Maiden Tower, lane arrows, centre lines and green paint are our own drawing, not a record.',
+    centreLine: 'white', walls: 'stone', bare: true, cycleMarks: true, wires: false, crossHeld: true,
+    drawn: 'Building heights come mostly from floors or neighbours: the map gives few. The heights and thickness of the Old City walls, the low wall beside the Maiden Tower, lane arrows and centre lines are our own drawing, not a record. Green paint is drawn only where a photo shows it.',
     unchecked: 'Not checked on the street. Baku here is what the map says; almost none of it could be compared with recent photos. Do not plan a real ride on it alone.',
     // No record of the city's may be used, and there is no survey of the ground (docs/adr/0004-cities-without-official-records.md).
     facts: { ground: { name: 'Copernicus GLO-30', kind: 'model', date: '2011 to 2015', silence: 'unknown' }, bikeways: osm, speeds: osm, usual: { name: LAW_517.name, kind: 'law', date: LAW_517.asOf, silence: 'unknown' }, signals: osm, signs: osm, buildings: osm, trees: osm },
@@ -144,15 +148,18 @@ export const CITIES: CitySettings[] = [
         // Law 307-VIIQD of 2025-12-09 took mopeds out of it. Nothing marks a later change for bicycles, so 1998 is our reading, as for `pushLeft`.
         bikewayYields: { article: 'Article 46, part III', since: '1998' },
       },
+      // Signs 5.51 and 5.52 mark the zone (Article 1, point 50). A street of homes without them has the town's limit.
+      zone: { speed: 20 / 1.609344, article: 'Article 50, part II, point 1', since: '2010-07-02' },
     },
     tagline: 'Ride the real streets of Baku, as far as the map knows them. Find your own lower-stress way to the Caspian.',
     // Articles 1 (points 16 and 36) and 46. The room for doors is ASSUMED: the law gives none.
     sidewalk: 'In Baku the law gives no permission to ride on the sidewalk. Pushing the bike, you count as a person on foot.', doors: 'about a metre and a half',
-    // The seafront from near Azadlıq Avenue, over Neftçilər Avenue at the lights, and the painted bikeway of Əziz Əliyev Street, which is closed to cars, to the Old City. It ends where that street does: above, cars turn in a loop. Not from the station: that way has Bülbül Avenue, which is Busy. docs/design/baku-safety-ruling.md, Amendment 3.
-    ride: { name: 'The sea and the Old City', button: 'Ride to the Old City', detail: (l) => `The seafront from near Azadlıq Avenue to the Old City, ${l}`, stops: [[49.85062, 40.37161], [49.84331, 40.36931], [49.83636, 40.36883]], arrive: 'The Old City. The map says no bikes on the lane through the wall: get off and push' },
+    // The harbour by the ferry terminal, the cycleway of the seafront park, over Neftçilər Avenue at the lights, and the painted bikeway of Əziz Əliyev Street, which is closed to cars, to the Old City. It ends where that street does: above, cars turn in a loop. Not from the station: that way has Bülbül Avenue, which is Busy. docs/design/baku-safety-ruling.md, Amendment 3.
+    // The water is within 40 m on the first 186 m only, and is a harbour basin there. After that it is 155 m off or more, beyond the lawns: no words here may promise the sea along the way.
+    ride: { name: 'From the harbour to the Old City', button: 'Ride to the Old City', detail: (l) => `The water by the ferry terminal, the seafront park and the Old City, ${l}`, stops: [[49.85797, 40.3729], [49.84331, 40.36931], [49.83636, 40.36883]], arrive: 'The Old City. The map says no bikes on the lane through the wall: get off and push' },
     scene: [[49.8417, 40.36877], [49.83491, 40.36915]], fogBank: false,
-    wander: { at: [49.84331, 40.36931], look: -149, detail: 'Start by the Caspian, go anywhere, find places' },
-    start: 'on the seafront, near Azadlıq Avenue', covers: 'the centre, from 28 May station to the Old City and the Flame Towers', crossing: 'nizami azerbaycan',
+    wander: { at: [49.84331, 40.36931], look: -149, detail: 'Start in the seafront park, go anywhere, find places' },
+    start: 'by the water, at the ferry terminal', covers: 'the centre, from 28 May station to the Old City and the Flame Towers', crossing: 'nizami azerbaycan',
   },
 ]
 /** The cities to offer: all but the hidden ones, and the one that is open. */

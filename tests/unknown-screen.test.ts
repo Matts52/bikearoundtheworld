@@ -1,19 +1,25 @@
 // What the player sees and hears of what nobody knows: dots, "about", "not known", names in two languages and streets for walking (docs/design/baku-unknown-and-estimated.md, "Tests").
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { Game, inUnits } from '../src/app/game.ts'
+import { aloud, Game, inUnits, upFor } from '../src/app/game.ts'
 import { Names } from '../src/app/names.ts'
 import { DEFAULTS, Store } from '../src/app/save.ts'
 import { goesRound, goesUnder, walkingOf } from '../src/app/walking.ts'
 import type { Vec } from '../src/geo/coords.ts'
-import { dist, Line } from '../src/geo/polyline.ts'
+import { angleDiff, dist, Line } from '../src/geo/polyline.ts'
 import { rng } from '../src/geo/random.ts'
-import { fromGpx } from '../src/route/gpx.ts'
+import { fromGpx, toGpx } from '../src/route/gpx.ts'
+import { Search } from '../src/route/search.ts'
 import { MODES, type Route, Router } from '../src/route/router.ts'
-import { isOpen } from '../src/route/stress.ts'
+import { crossingStress, isOpen } from '../src/route/stress.ts'
+import { type Bike, type Input, REST } from '../src/sim/bike.ts'
+import { light } from '../src/sim/signals.ts'
 import type { City } from '../src/world/city.ts'
 import type { GradeKnown } from '../src/world/evidence.ts'
 import type { Dir, Edge } from '../src/world/graph.ts'
+import { gatePlan, gatesOf, masonryOf } from '../src/world/masonry.ts'
+import { mouthsOn } from '../src/world/mouths.ts'
+import { Solid } from '../src/world/solid.ts'
 import * as home from './load.ts'
 import { pack, saskatoon } from './load.ts'
 import { made, type Street } from './made-city.ts'
@@ -23,6 +29,7 @@ const ink = (): CanvasRenderingContext2D => new Proxy({} as Record<string, unkno
 class El {
   tag: string; kids: (El | string)[] = []; className = ''; at: Record<string, string> = {}; style = {}; dataset = {}; scrollTop = 0; clientWidth = 1280; clientHeight = 800; offsetWidth = 300; offsetHeight = 300; value = ''; [k: string]: unknown
   constructor(tag: string) { this.tag = tag }
+  classList = { add: (...c: string[]) => { this.className = [this.className, ...c].join(' ') }, toggle() {} }
   setAttribute(k: string, v: string) { this.at[k] = v } removeAttribute(k: string) { delete this.at[k] }
   append(...kids: (El | string)[]) { this.kids.push(...kids) } replaceChildren(...kids: (El | string)[]) { this.kids = kids }
   get children() { return this.kids.filter((k): k is El => typeof k !== 'string') } get firstElementChild() { return this.children[0] ?? null }
@@ -33,8 +40,9 @@ class El {
   getContext() { return ink() } querySelector(q: string) { return this.all().find((e) => e.tag === q) ?? null } contains() { return false } focus() {} matches() { return false } addEventListener() {}
   getBoundingClientRect() { return { left: 0, right: 300, top: 0, bottom: 0, width: 300, height: 0 } }
 }
-Object.assign(globalThis, { document: { createElement: (t: string) => new El(t), createElementNS: (_: string, t: string) => new El(t), activeElement: null }, addEventListener() {}, window: { addEventListener() {} }, devicePixelRatio: 1 })
+Object.assign(globalThis, { ResizeObserver: class { observe() {} }, document: { createElement: (t: string) => new El(t), createElementNS: (_: string, t: string) => new El(t), activeElement: null }, addEventListener() {}, window: { addEventListener() {} }, devicePixelRatio: 1 })
 const { Scout, partly } = await import('../src/ui/scout.ts'), { badge, credit, levelName, levels, notices, unchecked, unknowns } = await import('../src/ui/facts.ts'), { drawMap, OPEN } = await import('../src/ui/map.ts'), { blockGrade, climbed, slope, Steady, steepest } = await import('../src/ui/grade.ts'), { toldAtEnd } = await import('../src/ui/ride.ts'), { home: title } = await import('../src/ui/home.ts'), { settingsPanel } = await import('../src/ui/settings.ts').then((m) => ({ settingsPanel: (m as Record<string, unknown>).settings as (s: unknown) => void }))
+const { HudView } = await import('../src/ui/hud.ts'), { controls } = await import('../src/ui/controls.ts')
 const say = (e: unknown) => (e as El).words()
 
 const box = (was: Record<string, string> = {}) => ({ getItem: (k: string) => was[k] ?? null, setItem: (k: string, v: string) => { was[k] = v } }) as unknown as Storage
@@ -177,7 +185,7 @@ test('how we know: Baku says what of its drawing is our own, and the other citie
 test('a city nobody could check says so on the title and beside how we know, and no other city does', { skip: baku.skip || home.skip || saskatoon.skip }, () => {
   const words = 'Not checked on the street. Baku here is what the map says; almost none of it could be compared with recent photos. Do not plan a real ride on it alone.'
   const page = (g: Game) => { let out: El | null = null; title({ game: g, suggested: g.plan(g.city.settings.ride.stops.map((p) => g.local(p)), 'calm')!, shell: { put: (_: string, e: El) => { out = e }, button: (t: string) => { const b = new El('button'); b.append(t); return b }, focus() {} } } as never); return out! as El }
-  const p = page(open(baku)), note = p.one('unchecked')!; assert.equal(note.words(), words); assert.ok(!note.className.includes('small')); assert.equal(note.at['aria-hidden'], undefined); assert.match(p.words(), /% of the streets cannot be scored/)
+  const p = page(open(baku)), note = p.one('unchecked')!; assert.ok(note.words().startsWith(`${words} The map is from `), note.words()); assert.ok(!note.className.includes('small')); assert.equal(note.at['aria-hidden'], undefined); assert.match(p.words(), /% of the streets cannot be scored/)
   const g = open(baku), s = new Scout(g) as unknown as { pick(p: Vec, x: number, y: number): void; about: El }, e = g.city.graph.edges.find((x) => x.src.bikeOk && x.line.length > 60)!; s.pick(e.line.place(30).p, 0, 0)
   const how = s.about.all().find((b) => b.tag === 'button' && b.words() === 'How do we know?')!; (how.onclick as (e: unknown) => void)({ target: { remove() {} } }); assert.ok(say(s.about).includes(words))
   for (const c of [home as unknown as typeof baku, saskatoon]) { assert.equal(unchecked(c.load()), null); assert.equal(page(open(c)).one('unchecked'), undefined) }
@@ -227,15 +235,15 @@ test('two notes of one kind at one place are both told, before it, and the way o
   const p = g.city.info.bounds, chance = rng(11); let pairs = 0
   for (let i = 0; i < 240 && pairs < 3; i++) { const r = g.plan([0, 1].map(() => [p[0] + chance() * (p[2] - p[0]), p[1] + chance() * (p[3] - p[1])] as Vec), MODES[i % 3]); if (!r) continue
     const two = r.watch.filter((w) => w.at > 150 && w.kind !== 'stress' && r.watch.some((o) => o !== w && o.at === w.at && o.kind === w.kind)); if (!two.length) continue
-    pairs++; const heard = await ridden(g, r); for (const w of two) assert.ok(heard.some((x) => x.text === inUnits(w.text, g.units) || x.text === w.short), `never told: ${w.text}`) }
+    pairs++; const heard = await ridden(g, r); for (const w of two) assert.ok(heard.some((x) => x.text === inUnits(aloud(w), g.units) || x.text === w.short), `never told: ${w.text}`) }
   assert.ok(pairs > 2, `${pairs} rides have such a place`)
 })
 test('no note comes up once its place is behind, at three speeds, and one that matters is always told', { skip: baku.skip }, async () => {
   const g = open(baku), [w0, s0, e0, n0] = g.city.info.bounds, chance = rng(5); let notes = 0
   for (let i = 0; i < 40; i++) { const r = g.plan([0, 1].map(() => [w0 + chance() * (e0 - w0), s0 + chance() * (n0 - s0)] as Vec), 'calm'); if (!r) continue
     const v = [4, 6, 8][i % 3], said = await ridden(g, r, v)
-    for (const x of said) { notes++; assert.ok(r.watch.some((w) => (inUnits(w.text, g.units) === x.text || w.short === x.text) && (w.at >= x.from - 1 || (w.at < 5 && w.kind !== 'crossing' && x.from < 30)) && w.at < x.from + Math.max(60, v * 20) + 1), `at ${x.from.toFixed(0)} m, behind its place or far too early: ${x.text}`) }
-    for (const w of r.watch) if ((w.kind === 'law' || w.kind === 'crossing') && w.at > 100 && !nobody(w) && !w.once) assert.ok(said.some((x) => (inUnits(w.text, g.units) === x.text || w.short === x.text) && x.from <= w.at - v * 2), `not told in time: ${w.at.toFixed(0)} ${w.text}`) }
+    for (const x of said) { notes++; assert.ok(r.watch.some((w) => (inUnits(aloud(w), g.units) === x.text || w.short === x.text) && (w.at >= x.from - 1 || (w.at < 5 && w.kind !== 'crossing' && x.from < 30)) && w.at < x.from + Math.max(60, v * 20) + 1), `at ${x.from.toFixed(0)} m, behind its place or far too early: ${x.text}`) }
+    for (const w of r.watch) if ((w.kind === 'law' || w.kind === 'crossing') && w.at > 100 && !nobody(w) && !w.once) assert.ok(said.some((x) => (inUnits(aloud(w), g.units) === x.text || w.short === x.text) && x.from <= w.at - v * 2), `not told in time: ${w.at.toFixed(0)} ${w.text}`) }
   assert.ok(notes > 60, `${notes} notes`)
 })
 test('in Saskatoon too: of two notes at one place the second is told when the first has been read, and nothing else is new', { skip: saskatoon.skip }, async () => {
@@ -244,7 +252,7 @@ test('in Saskatoon too: of two notes at one place the second is told when the fi
     const two = r.watch.filter((w, k) => r.watch.findIndex((o) => o.at === w.at && o.kind === w.kind) < k), line = new Line(r.pts), z = g.city.ground.follow(Array.from({ length: Math.ceil(r.length / 4) + 1 }, (_, k) => line.place(Math.min(k * 4, line.length)).p), r.z0), said = new Map<string, number>()
     await g.begin(r, 'x'); const begun = inside.traffic.time
     for (let s = 0; s < r.length; s += 0.6) { const at = line.place(s); Object.assign(g.bike, { p: at.p, heading: at.heading, v: 6, z: z[Math.min(z.length - 1, Math.round(s / 4))] }); inside.traffic.time += 0.1; inside.locate(); for (const n of g.notes) if (n.kind === 'watch' && !said.has(n.text)) said.set(n.text, inside.traffic.time - begun) }
-    for (const w of two) { pairs++; const when = said.get(`Ahead: ${inUnits(w.text, g.units)}`); assert.ok(when !== undefined, `never told: ${w.text}`); assert.ok(when > 5, `after ${when.toFixed(1)} s, on top of the first`) }
+    for (const w of two) { pairs++; const when = said.get(`Ahead: ${inUnits(aloud(w), g.units)}`); assert.ok(when !== undefined, `never told: ${w.text}`); assert.ok(when > 5, `after ${when.toFixed(1)} s, on top of the first`) }
     assert.ok(said.size <= r.watch.length) }
   assert.ok(pairs > 0, 'the case is there')
 })
@@ -273,9 +281,9 @@ test('a stress level is told when it changes, not again when the next street has
   assert.deepEqual(await ride([stress(100, 'A easy to hard', 4, 1), lane, stress(500, 'C easy to hard', 4, 1)]), ['A easy to hard', 'The bikeway on B is on the left'], 'a note that says more than its level is always told')
   assert.deepEqual(await ride([lane, stress(500, 'C easy to hard', 4, 1), stress(700, 'D hard', 4)]), ['The bikeway on B is on the left', 'D hard'], 'and its level counts as told')
   assert.deepEqual(await ride([stress(100, 'A hard', 4), stress(140, 'B hard', 4), stress(150, 'C busy', 3)]), ['A hard', 'C busy'], 'one passed over does not come up later')
-  const twice = [stress(100, 'A hard', 4), stress(680, 'B hard', 4)], long = own.runs.map((r) => Math.abs(r.s1 - r.s0)); assert.ok(long.some((l) => l > 250 && l < 350) && long.some((l) => l > 2 && l < 10), 'the ride has a stretch of each length')
-  assert.deepEqual(await ride(twice, (from, long) => from > 101 && from < 600 && long > 250 && long < 350), ['A hard', 'B hard'], 'after a long calm stretch the same level is news again')
-  assert.deepEqual(await ride(twice, (from, long) => from > 101 && from < 600 && long < 10), ['A hard'], 'after a short one it is not')
+  // One stretch of the ride is calm, a long one and then a short one, and the next street after it is as hard as the first.
+  let from = 0; const all = own.runs.map((r) => { const long = Math.abs(r.s1 - r.s0), x = { from, long, once: own.runs.filter((o) => o.edge === r.edge).length === 1 }; from += long; return x }), calm = (ok: (long: number) => boolean) => all.find((x) => x.once && x.from > 110 && ok(x.long) && x.from + x.long < own.length - 60)!
+  for (const [x, told] of [[calm((l) => l > 130), ['A hard', 'B hard']], [calm((l) => l > 2 && l < 90), ['A hard']]] as const) { assert.ok(x, 'the ride has such a stretch'); assert.deepEqual(await ride([stress(100, 'A hard', 4), stress(x.from + x.long + 5, 'B hard', 4)], (at) => at === x.from), told, `after ${x.long.toFixed(0)} m of calm`) }
   const road = (at: number, n: number, more: object) => ({ at, p: [0, 0] as Vec, kind: 'crossing' as const, text: `Crossing ${n}. All of it`, short: `Crossing ${n}. Not known who must stop`, ...more })
   assert.deepEqual(await ride([1, 2, 3, 4, 5].map((n) => road(n * 200, n, n === 4 ? {} : { once: true }))), ['Crossing 1. All of it', 'Crossing 2. All of it', 'Crossing 4. Not known who must stop'])
 })
@@ -306,15 +314,15 @@ test('a ride on paths alone gets no word about speed limits, and no way is prais
   const g = open(baku), { s, r } = planned(g); assert.ok(r.missing.noLimit < 5, 'the suggested ride has no street without a limit'); assert.doesNotMatch(unknowns(g, r), /speed limit|It is known|[Ee]very street|every junction/); assert.doesNotMatch(say(s.side), /has a known speed limit|It is known who/)
 })
 test('on Baku\'s own ride the note about crossing at the lights stays until the rider is over, and every note gets its time', { skip: baku.skip }, async () => {
-  const g = open(baku), r = g.plan(g.city.settings.ride.stops.map((p) => g.local(p)), 'calm')!, cross = r.watch.find((w) => w.kind === 'crossing' && /at the lights/.test(w.text))!; assert.ok(cross, 'the ride crosses a road at a signal')
+  const g = open(baku), r = g.plan(g.city.settings.ride.stops.map((p) => g.local(p)), 'calm')!, cross = r.watch.find((w) => w.kind === 'crossing' && w.held && w.at > 60)!; assert.ok(cross, 'the ride crosses a road at a signal')
   await g.begin(r, 'x'); const seen = new Map<string, [number, number]>(), inside = g as unknown as { tell(r: Route, s: number): void; traffic: { time: number } }
   // Along the line at 26 km/h, ten times a second.
   for (let s = 0; s < r.length; s += 0.72) { inside.traffic.time += 0.1; inside.tell(r, s); const n = g.notes.find((x) => x.kind === 'watch'); if (n) seen.set(n.text, [seen.get(n.text)?.[0] ?? s, s])
-    if (s > cross.at - 40 && s < cross.at) assert.equal(g.notes.find((x) => x.id === g.holding)?.text, `Ahead: ${cross.text}`, 'held on screen, however long the light is red')
+    if (s > cross.at - 40 && s < cross.at) assert.ok([cross.text, cross.short].some((x) => g.notes.find((o) => o.id === g.holding)?.text === `Ahead: ${x}`), 'held on screen, however long the light is red')
   }
   assert.equal(g.holding, null, 'and let go')
-  const [from, to] = seen.get(`Ahead: ${cross.text}`)!; assert.ok(from <= cross.at - 40 && to >= cross.at, `shown from ${from.toFixed(0)} to ${to.toFixed(0)} m, crossing at ${cross.at.toFixed(0)}`)
-  for (const w of r.watch) if (!/does not say who must stop/.test(w.text)) assert.ok([...seen.keys()].some((t) => t.endsWith(w.text)), `never said: ${w.text}`)
+  const [from, to] = (seen.get(`Ahead: ${cross.text}`) ?? seen.get(`Ahead: ${cross.short}`))!; assert.ok(from <= cross.at - 40 && to >= cross.at, `shown from ${from.toFixed(0)} to ${to.toFixed(0)} m, crossing at ${cross.at.toFixed(0)}`)
+  for (const w of r.watch) if (!/does not say who must stop/.test(w.text)) assert.ok([...seen.keys()].some((t) => t.endsWith(aloud(w)) || (w.held && t.endsWith(w.short!))), `never said: ${w.text}`)
 })
 test('the city\'s words on arrival come after its own ride and after no other', () => {
   const stops: Vec[] = [[0, 0], [900, 0]], city = { settings: { ride: { arrive: 'Get off and push.', name: 'The sea', stops } } } as unknown as City, end = (name: string, done: boolean, last: Vec) => toldAtEnd({ city, ride: { name, done } as Game['ride'], planned: { stops: [[0, 0], last] } as Route, local: (p) => p as Vec })
@@ -335,4 +343,192 @@ test('a rider who gets off and pushes at a turn, or where it may be right to, is
     assert.equal(g.route, r, `${mark}: the same route`); assert.equal(g.hud.offRoute, false); assert.ok(inside.guide.s > at, `${mark}: the line went on, ${inside.guide.s.toFixed(0)} of ${at.toFixed(0)} m`)
     assert.deepEqual(g.notes.filter((x) => x.kind === 'teach' || /New line/.test(x.text)).map((x) => x.text), [])
   }
+})
+
+// ---------- Getting off and pushing
+type Inside = { step(i: Input): void; guide: { line: Line; s: number }; pilot: { input(b: Bike, t: unknown, dt: number): Input } | null; act(a: 'foot'): void }
+/** Steers along the route by the player's own controls, and lets `each` press keys, until `to` metres or for ten minutes. */
+const steered = (g: Game, to: number, each: (s: number) => void = () => {}, top = 5) => {
+  const inside = g as unknown as Inside
+  for (let i = 0; i < 36000 && g.state === 'riding' && inside.guide.s < to; i++) {
+    const b = g.bike, q = inside.guide.line.place(Math.min(inside.guide.line.length, inside.guide.s + 2.5 + b.v * 0.7)).p, off = angleDiff(Math.atan2(q[1] - b.p[1], q[0] - b.p[0]), b.heading)
+    each(inside.guide.s); inside.step(inside.pilot?.input(b, g.traffic, 1 / 60) ?? { pedal: b.v > top || (Math.abs(off) > 0.6 && b.v > 2) ? 0 : 1, brake: 0, steer: Math.max(-1, Math.min(1, off * 2)), push: false })
+  }
+}
+/** A route with a place to push, clear of others, and that place. */
+const pushed = (g: Game, seed = 4) => {
+  const chance = rng(seed), [w, s, e, n] = g.city.info.bounds
+  for (let i = 0; i < 300; i++) { const r = g.plan([0, 1].map(() => [w + chance() * (e - w), s + chance() * (n - s)] as Vec), 'calm'), p = r?.steps.find((x) => x.push === 'yes'); if (r && p?.over && p.at > 60 && p.at < 400 && p.over.to < r.length - 60 && !r.steps.some((x) => x !== p && (x.push || x.walk) && Math.abs(x.at - p.at) < 90) && !r.watch.some((w) => w.over && w.over.from < p.over!.to + 60)) return { r, p, over: p.over } }
+  throw new Error('no such route')
+}
+const calmly = (g: Game) => Object.assign(g.settings, { cars: 'off', bikes: 'off', people: 'off' })
+test('a push: the card asks for it, the key gets the rider off and on, on foot at walking pace and without the legs', { skip: baku.skip }, async () => {
+  const g = open(baku); calmly(g); const { r, over } = pushed(g), hud = new HudView(g) as unknown as { update(t: number): void; turn: El }; await g.begin(r, 'x'); const seen: string[] = []; let fastest = 0, asked = 0
+  g.bike.legs = 0.5
+  steered(g, over.to + 25, (s) => {
+    if (g.hud.foot && seen.at(-1) !== g.hud.foot) { seen.push(g.hud.foot); hud.update(s * 1000); assert.match(say(hud.turn), g.hud.foot === 'off' ? /Press F to get off/ : /Press F to get back on/); if (g.hud.foot === 'off') asked = over.from - s }
+    if (s > over.from - 10 && s < over.from && !g.bike.walking && !(g as unknown as { asks: boolean }).asks) g.act('foot')
+    if (g.bike.walking) { fastest = Math.max(fastest, s > over.from + 2 ? g.bike.v : 0); assert.equal(g.bike.watts, 0) }
+    if (g.bike.walking && g.hud.foot === 'on') g.act('foot')
+  })
+  assert.deepEqual(seen, ['off', 'on']); assert.ok(asked > 15 && asked < 31, `asked ${asked.toFixed(0)} m before`); assert.ok(fastest > 0.8 && fastest < 1.45, `${fastest.toFixed(2)} m/s on foot`); assert.ok(!g.bike.walking); assert.equal(g.route, r)
+  assert.ok(Math.abs(g.ride!.pushed! - (over.to - over.from)) < 14, `${g.ride!.pushed!.toFixed(0)} m pushed of ${(over.to - over.from).toFixed(0)}`); assert.ok(!g.notes.some((n) => /get off and push the bike|sidewalk/.test(n.text)))
+  const sum = g.ride!.byLevel.reduce((a, b) => a + b) + (g.ride!.open ?? 0) + g.ride!.pushed!; assert.ok(Math.abs(sum - g.ride!.metres) < 3, 'metres on foot are in no level')
+  // Back in time, the rider is as they were.
+  await g.begin(r, 'x'); steered(g, over.from - 6); g.act('foot'); steered(g, over.from + 5); assert.ok(g.bike.walking); g.rewind(1); assert.ok(g.bike.walking); g.rewind(12); assert.ok(!g.bike.walking); assert.equal(g.ride!.pushed, undefined)
+})
+test('a note that has the rider push along a street asks on the card too, with the length, and once where a step asks already', { skip: baku.skip }, async () => {
+  const g = open(baku); calmly(g); const chance = rng(77), [w, s, e, n] = g.city.info.bounds; let found: { r: Route; over: { from: number; to: number } } | null = null
+  for (let i = 0; i < 500 && !found; i++) { const r = g.plan([0, 1].map(() => [w + chance() * (e - w), s + chance() * (n - s)] as Vec), 'calm'), over = r?.watch.find((x) => x.over)?.over; if (r && over && over.from > 80 && over.from < 700 && !r.steps.some((x) => x.over && x.over.to > over.from - 60 && x.over.from < over.to + 60)) found = { r, over } }
+  assert.ok(found, 'a ride with such a note'); const { r, over } = found, inside = g as unknown as Inside, hud = new HudView(g) as unknown as { update(t: number): void; turn: El }; await g.begin(r, 'x'); steered(g, over.from - 100); while (!g.hud.foot && inside.guide.s < over.from) steered(g, inside.guide.s + 1); hud.update(0)
+  assert.equal(g.hud.foot, 'off'); assert.match(say(hud.turn), /Press F to get off and push \d+ m/); assert.ok(Math.abs(g.hud.pushFor! - (over.to - over.from)) < 1); g.act('foot'); steered(g, over.from + 6); assert.ok(g.bike.walking)
+  const list = (g as unknown as { pushes: { from: number; to: number }[] }).pushes; assert.ok(list.every((p, i) => !i || p.from >= list[i - 1].from)); assert.equal(new Set(list.map((p) => `${p.from} ${p.to}`)).size, list.length)
+})
+test('who rides where the bike is to be pushed is told once, without blame, and loses nothing', { skip: baku.skip }, async () => {
+  const g = open(baku); calmly(g); const { r, over } = pushed(g); await g.begin(r, 'x'); let told = 0, last = 0
+  steered(g, over.to + 25, () => { for (const n of g.notes) if (n.id > last) { last = n.id; if (/get off and push the bike/.test(n.text)) { told++; assert.equal(n.kind, 'info'); assert.doesNotMatch(n.text, /should|must|wrong|not allowed|law/i) } } })
+  assert.equal(told, 1); assert.equal(g.route, r); assert.deepEqual(g.ride!.notes.filter((n) => /push/.test(n)), []); assert.equal(g.ride!.pushed, undefined)
+})
+test('the pilot pushes where the route says so and rides on', { skip: baku.skip }, async () => {
+  const g = open(baku); calmly(g); const { r, over } = pushed(g); await g.begin(r, 'x'); g.ridePilot(); const at: number[] = []; steered(g, over.to + 25, (s) => { if (g.bike.walking) at.push(s) })
+  assert.ok(at[0] > over.from - 5 && at[0] < over.from + 3 && at.at(-1)! < over.to + 3, `on foot from ${at[0]} to ${at.at(-1)}, to push ${over.from} to ${over.to}`)
+})
+test('on a sidewalk in Baku the rider gets off alone, and back on when they pedal on the road; no other city has the key', { skip: baku.skip || saskatoon.skip }, async () => {
+  const g = open(baku); calmly(g); const { r } = pushed(g), inside = g as unknown as Inside & { surface(p: Vec): string }; await g.begin(r, 'x'); let on = 'off'; inside.surface = () => on
+  const go = (seconds: number, pedal: number) => { for (let i = 0; i < seconds * 60; i++) inside.step({ pedal, brake: 0, steer: 0, push: false }) }
+  go(4, 1); assert.ok(g.bike.walking); assert.ok(g.notes.some((n) => /Off the road you walk the bike/.test(n.text))); g.act('foot'); assert.ok(g.bike.walking, 'not back on there'); on = 'road'; go(1, 0); assert.ok(g.bike.walking, 'not before they pedal'); go(2, 1); assert.ok(!g.bike.walking)
+  g.act('foot'); go(0.6, 0); g.bike.v = 0; go(0.1, 0); if (!g.bike.walking) g.act('foot'); assert.ok(g.bike.walking); go(2, 1); assert.ok(g.bike.walking, 'who got off by the key gets on by the key')
+  const other = open(saskatoon as unknown as typeof baku), names = (x: Game) => { let all = ''; controls({ game: x, shell: { panel: (_: string, __: string, kids: unknown[]) => { all = kids.map((k) => (k ? say(k) : '')).join(' ') }, button: (s: string) => s } } as never); return all }
+  assert.match(names(g), /Get off, or back on/); assert.doesNotMatch(names(other), /Get off/); await other.begin(other.plan(other.city.settings.ride.stops.map((p) => other.local(p)), 'calm')!, 'x'); other.act('foot' as never); assert.ok(!other.bike.walking); assert.equal(other.hud.foot, null)
+})
+
+// ---------- A bikeway's green that is also the green of the cars it crosses
+test('where a bikeway crosses at lights the card tells of the cars, never of a light for bikes, and nobody is told that it was red', { skip: baku.skip }, async () => {
+  const g = open(baku); calmly(g); const chance = rng(2), [w, s, e, n] = g.city.info.bounds, inside = g as unknown as Inside & { locate(): void; traffic: { time: number } }, hud = new HudView(g) as unknown as { update(t: number): void; signal: El }
+  let r: Route | null = null, m: ReturnType<typeof mouthsOn>[number] | undefined
+  for (let i = 0; i < 200 && !m; i++) { r = g.plan([0, 1].map(() => [w + chance() * (e - w), s + chance() * (n - s)] as Vec), 'calm'); m = r ? mouthsOn(g.city.graph, r.pts).find((x) => x.groups.length === 1 && x.from > 30 && x.to < r!.length - 30) : undefined }
+  assert.ok(r && m, 'a way over such a crossing'); await g.begin(r, 'x')
+  const line = inside.guide.line, put = (at: number, v = 0) => { const q = line.place(at); Object.assign(g.bike, { p: [...q.p], heading: q.heading, v }); inside.guide.s = at }, seen = new Map<string, string>()
+  put(m.from - 3); for (let t = 0; t < 1200; t++) {
+    inside.traffic.time += 0.1; inside.locate(); const cars = g.hud.cars; assert.ok(cars, 'told all the time'); assert.equal(g.hud.signal, null, 'no light of its own')
+    const red: boolean = m.arms.every((a) => light(m!.junction, a.group, inside.traffic.time).light === 'red'); if (cars !== 'go') assert.ok(red, 'held only while they have red')
+    hud.update(t * 100); seen.set(cars, say(hud.signal))
+  }
+  assert.deepEqual(Object.fromEntries(seen), { go: 'Wait: cars have green', soon: 'Wait: cars go soon', held: 'Cars held: look, then cross' })
+  // Over it while they have green: no word about a red light, before or after.
+  for (let k = 0; k < 40; k++) { inside.traffic.time += 3.1; for (let at = m.from - 6; at < m.to + 6; at += 0.5) { put(at, 5); inside.locate(); if (at < m.from - 2) assert.ok(g.hud.cars) } }
+  assert.ok(!g.ride!.notes.some((x) => /light was red/.test(x)))
+  assert.equal(open(saskatoon as unknown as typeof baku).hud.cars, null)
+})
+
+// ---------- One note at a time
+test('in Baku one note shows at a time: a mistake first, then the crossing, and what waits comes after it or not at all', { skip: baku.skip || saskatoon.skip }, async () => {
+  const g = open(baku), r = g.plan(g.city.settings.ride.stops.map((p) => g.local(p)), 'calm')!; await g.begin(r, 'x')
+  const hud = new HudView(g) as unknown as { update(t: number): void; notes: El }, shows = (t: number) => { hud.update(t); return hud.notes.children.map(say) }, inside = g as unknown as { noteId: number }
+  g.notes = []; g.holding = null; g.say('Cross here', 'watch', 'a', 0); g.holding = inside.noteId; g.say('Found: a park', 'found', 'b', 0); assert.deepEqual(shows(0), ['Cross here']); assert.deepEqual(shows(9000), ['Cross here'], 'for as long as it takes')
+  g.say('You touched', 'teach', 'c', 0); assert.deepEqual(shows(9100), ['You touched']); assert.deepEqual(shows(9100 + upFor('You touched') + 1), ['Cross here']); g.holding = null; assert.deepEqual(shows(20_000), [], 'news of a place long passed is not told')
+  g.notes = []; g.say('Cross there', 'watch', 'd', 0); g.holding = inside.noteId; g.say('Off the road', 'info', 'e', 0); shows(30_000); g.holding = null; const after = 30_000 + upFor('Cross there') + 1; assert.deepEqual(shows(after), ['Off the road']); assert.deepEqual(shows(after + upFor('Off the road') - 50), ['Off the road'], 'with all its time')
+  g.notes = []; g.say('The water', 'info', 'f', 0); assert.deepEqual(shows(60_000), ['The water']); g.say('Off the road', 'info', 'g', 0); assert.deepEqual(shows(60_700), ['The water'], 'read to its end'); assert.deepEqual(shows(60_000 + upFor('The water') + 1), ['Off the road'])
+  const other = open(saskatoon as unknown as typeof baku); await other.begin(other.plan(other.city.settings.ride.stops.map((p) => other.local(p)), 'calm')!, 'x'); other.notes = []; other.say('One', 'watch', 'a', 0); other.say('Two', 'info', 'b', 0); const theirs = new HudView(other) as unknown as typeof hud; theirs.update(0); assert.equal(theirs.notes.children.length, 2, 'elsewhere as before')
+})
+test('what is said at a crossing is short, and leaves out no word on what to do', { skip: baku.skip }, () => {
+  const g = baku.load().graph; let n = 0
+  for (const e of g.edges) for (const d of [1, -1] as Dir[]) { const x = crossingStress(g, e, d); if (!x?.short) continue; n++
+    const said = aloud({ kind: 'crossing', text: x.reason, short: x.short, once: x.once }), words = said.replace(new RegExp(x.street.replace(/[.()]/g, '.'), 'g'), 'X').split(' ').length; assert.ok(words <= 40, `${words} words: ${said}`); assert.ok(said.includes(x.street)); assert.match(said, /ready to stop|look both ways/); assert.ok(said.length < x.reason.length) }
+  assert.ok(n > 100); assert.equal(aloud({ kind: 'law', text: 'A, with no signal on the map. B' }), 'A, with no signal on the map. B')
+})
+
+// ---------- The sea
+test('in Baku nobody rides into the sea, the game says why, and a saved stop out on the water starts on land', { skip: baku.skip }, async () => {
+  const g = open(baku), { ground } = g.city, wet = () => ground.sea(g.bike.p[0], g.bike.p[1], g.bike.z) !== false
+  Object.assign(g.store.data.settings, { cars: 'off', bikes: 'off', people: 'off' })
+  // From dry ground twelve metres inside the mapped shore, all along it, straight at the water on the pedals.
+  const { shore } = ground; assert.ok(shore && 'rings' in shore); const [west, south, east, north] = g.city.info.bounds, by: { p: Vec; a: number }[] = []
+  for (const r of shore.rings) { const l = new Line(r); for (let s = 0; s < l.length; s += 40) { const q = l.place(s); for (const side of [1, -1]) { const at = (d: number): Vec => [q.p[0] - Math.sin(q.heading) * side * d, q.p[1] + Math.cos(q.heading) * side * d], p = at(12); if (p[0] > west + 60 && p[0] < east - 60 && p[1] > south + 60 && p[1] < north - 60 && !ground.isSea(...p) && ground.isSea(...at(-6))) by.push({ p, a: q.heading - (side * Math.PI) / 2 }) } } }
+  assert.ok(by.length > 40, `${by.length} places by the water`); let told = 0, n = 0
+  await g.begin(g.local(g.city.settings.ride.stops[0]), 'x')
+  for (const { p, a } of by.filter((_, i) => i % Math.ceil(by.length / 30) === 0)) {
+    n++; g.bike = { ...g.bike, p: [...p] as Vec, z: ground.height(...p), heading: a, v: 4 }; g.notes = []; (g as unknown as { told: Map<string, number> }).told.clear(); let said = false
+    for (let i = 0; i < 600; i++) { g.bike.heading = a; g.bike.v = Math.max(g.bike.v, 4); g.step({ ...REST, pedal: 1 }); assert.equal(wet(), false, `in the sea at ${g.bike.p.map(Math.round)}`); said ||= g.notes.some((x) => /That is the water/.test(x.text)) }
+    if (said) told++
+  }
+  assert.ok(told > n / 2, `${told} of ${n} riders were told about the water`)
+  // A save holds no place of the rider, only the stops of routes. One out on the water leads to a street on land, or to no route where none is near, as anywhere on the map.
+  const goal = g.local(g.city.settings.ride.stops[1]); let near = 0, none = 0
+  for (const e of g.city.graph.edges) for (let s = 0; s < e.line.length; s += 20) for (const side of [1, -1]) for (const d of [10, 30, 60]) {
+    const q = e.line.place(s), out: Vec = [q.p[0] - Math.sin(q.heading) * side * d, q.p[1] + Math.cos(q.heading) * side * d]; if (near > 4 || none > 25 || !ground.isSea(...out)) continue
+    const r = g.again({ id: 'a', name: 'Old', mode: 'calm', stops: [g.world(out), g.world(goal)], made: '2026-12-20T10:00:00Z', city: 'baku' }); if (!r) { none++; assert.ok(g.router.trouble([out, goal]), 'and the planner can say why'); continue }
+    near++; await g.begin(r, 'x'); assert.equal(wet(), false)
+  }
+  assert.ok(near > 0, `${near} routes, ${none} without`)
+})
+
+// ---------- Small things a playtest found
+test('a route that comes in a file says as much as one planned here: its ends, how much is busy, its hardest part', { skip: baku.skip || saskatoon.skip }, async () => {
+  for (const from of [baku, saskatoon as unknown as typeof baku]) {
+    const g = open(from), [w, s, e, n] = g.city.info.bounds, chance = rng(3); let r: Route | null = null
+    for (let i = 0; i < 80 && !r; i++) { const x = g.plan([0, 1].map(() => [w + chance() * (e - w), s + chance() * (n - s)] as Vec), 'shortest'); if (x && x.worst && x.byLevel[3] + x.byLevel[4] > 200) r = x }
+    assert.ok(r); const scout = new Scout(g) as unknown as { read(f: { name: string; text(): Promise<string> }): Promise<void>; side: El; option(m: string, r: Route): El; imported: Route }
+    await scout.read({ name: 'a.gpx', text: async () => toGpx(g.city, r!, 'x') }); const card = say(scout.side), own = scout.imported
+    assert.match(card, /This ride: /); assert.ok(card.includes(g.names.line(own.steps[0].street))); assert.match(card, /on busy or hard streets/); assert.match(card, /Hardest (known )?part: /)
+    const facts = say(scout.option('shortest', own)); assert.ok(facts.includes(card.match(/Hardest (known )?part: .*?, (busy|hard)/)![0]), 'word for word as on a planned one')
+  }
+})
+test('the names people use find the place itself, and "train station" finds stations one can ride to', { skip: baku.skip }, () => {
+  const g = open(baku), s = new Search(g.city, g.router), first = (q: string) => s.find(q)[0]
+  assert.equal(first('old city').place?.what, 'neighbourhood'); assert.equal(first('maiden tower').name, 'Qız Qalası')
+  for (const q of ['train station', 'the metro station', 'subway stations']) { const all = s.find(q); assert.ok(all.slice(0, 6).some((x) => x.name === '28 May'), q); assert.ok(all[0].place!.door, q) }
+  assert.ok(s.find('train station').slice(0, 2).some((x) => x.name === '28 May'), 'beside the railway station'); assert.deepEqual(s.find('train set'), []); assert.match(first('railway station').name, /Dəmiryol/)
+})
+test('the first place to find is not behind the rider where another is near, and far from the end nothing says that one has arrived', { skip: baku.skip }, async () => {
+  const g = open(baku); calmly(g); const inside = g as unknown as { wander(): void; progress(): void; target: unknown; guide: { s: number; lost: number }; on: unknown; places: { p: Vec; door?: Vec }[] }
+  const from = g.local(g.city.settings.ride.stops[0]); await g.begin(from, 'Wander'); let other = 0
+  for (let a = 0; a < 6.28; a += 0.5) { inside.target = null; g.bike.heading = a; inside.wander(); if (!/behind you/.test(g.hud.next?.text ?? '')) other++ } assert.ok(other >= 10, `${other} of 13 headings`)
+  const r = g.plan(g.city.settings.ride.stops.map((p) => g.local(p)), 'calm')!; await g.begin(r, 'x'); const l = new Line(r.pts), at = (back: number) => { const q = l.place(l.length - back); g.bike.p = [...q.p] as Vec; g.bike.heading = q.heading; inside.guide.s = l.length - back; inside.progress(); return g.hud.next?.text }
+  const last = r.steps.filter((x) => x.turn !== 'end').at(-1)!; const far = Math.min(200, l.length - last.at - 5); if (far > 30) assert.equal(at(far), 'Ride on to the end of your route'); assert.equal(at(12), 'You have arrived')
+})
+test('off the line and off the streets the card asks for a street, and promises no new line that cannot come', { skip: baku.skip }, async () => {
+  const g = open(baku); calmly(g); const r = g.plan(g.city.settings.ride.stops.map((p) => g.local(p)), 'calm')!, inside = g as unknown as { progress(): void; on: unknown; guide: { lost: number } }; await g.begin(r, 'x')
+  const hud = new HudView(g) as unknown as { update(t: number): void; turn: El }, spot = g.bike.p; g.bike.p = [spot[0] + 60, spot[1] + 60]; inside.guide.lost = 3
+  const kept = inside.on; inside.on = null; inside.progress(); hud.update(0); assert.match(say(hud.turn), /Ride to a street/); inside.on = kept
+  g.router.find = () => null; inside.guide.lost = 6; inside.progress(); inside.progress(); hud.update(1); assert.match(say(hud.turn), /No way back to it from here/); assert.ok(g.hud.offRoute, 'and it does not blink')
+})
+test('a rider across the street or at a corner is not said to ride against the traffic', { skip: baku.skip }, () => {
+  const g = open(baku), e = g.city.graph.edges.find((x) => x.src.kind === 'street' && x.src.oneway && !x.inner && !g.city.graph.bikeMay(x, -1) && x.line.length > 120)!; assert.ok(e); const q = e.line.place(e.line.length / 2), hit = (turn: number) => {
+    g.notes = []; g.bike = { ...g.bike, p: [...q.p] as Vec, z: g.city.ground.on(e.id, q.p), heading: q.heading + turn, v: 3, walking: false }; const inside = g as unknown as { on: unknown; dir: Dir; cool: number; meet(): boolean; rewind(s: number): void; lastHit: number }; inside.rewind = () => {}; inside.cool = 0; inside.lastHit = -99; inside.on = { edge: e, s: e.line.length / 2 }; inside.dir = Math.cos(turn) > 0 ? 1 : -1
+    Object.assign(g.traffic, { vehicles: [{ id: 1, kind: 'car', p: [...q.p], heading: q.heading, z: g.bike.z, len: 4.4, width: 1.8, v: 6, lat: 0, blink: 0, passing: null, leg: {} }] }); inside.meet(); return g.notes.map((n) => n.text).join(' ') }
+  assert.match(hit(Math.PI), /against the traffic/); assert.match(hit(Math.PI * 0.56), /touched/); assert.doesNotMatch(hit(Math.PI * 0.56), /against the traffic/)
+})
+test('the title screen says how old the map of Baku is, by the day in the pack, and says nothing of it where the city was checked', { skip: baku.skip || saskatoon.skip }, () => {
+  const front = (from: typeof baku, taken?: string) => { const g = open(from), r = g.plan(g.city.settings.ride.stops.map((p) => g.local(p)), 'calm')!; if (taken) g.city.info.sources.streets.taken = taken; let page = ''; title({ game: g, suggested: r, shell: { put: (_: string, e: unknown) => { page = say(e) }, focus() {}, button: (s: string) => s } } as never); return page }
+  const { taken } = baku.load().info.sources.streets; assert.match(front(baku), /The map is from \d+ [A-Z][a-z]+ \d{4}\./); assert.match(front(baku, '2027-03-05'), /Do not plan a real ride on it alone\. The map is from 5 March 2027\./); baku.load().info.sources.streets.taken = taken; assert.doesNotMatch(front(saskatoon as unknown as typeof baku), /The map is from/)
+})
+test('where Direct is the same way as Lower stress, the card of Baku says why, from the shortest way beside them', { skip: baku.skip || saskatoon.skip }, () => {
+  const seen = new Set<string>(); for (const from of [baku, saskatoon as unknown as typeof baku]) { const g = open(from), [w, s, e, n] = g.city.info.bounds, chance = rng(8), mine = from === baku; let same = 0
+    for (let i = 0; i < 60 && same < 12; i++) { const pts = [0, 1].map(() => [w + chance() * (e - w), s + chance() * (n - s)] as Vec), scout = new Scout(g) as unknown as { stops: Vec[]; search(): void; found: Partial<Record<string, Route>>; option(m: string, r: Route): El }; scout.stops = pts; scout.search(); const { direct, shortest } = scout.found; if (!direct || !shortest) continue
+      const text = say(scout.option('direct', direct)); if (!text.includes('The same way as Lower stress here')) continue; same++; if (!mine) { assert.ok(!/the shortest/i.test(text)); continue }
+      const kind = text.match(/the shortest way too|The shortest saves|No way between/)?.[0]; assert.ok(kind, text); seen.add(kind); if (kind === 'The shortest saves') assert.ok(shortest.length < direct.length) }
+    assert.ok(same > 2, `${same} the same`) }
+  assert.ok(seen.size > 1, [...seen].join())
+})
+test('whoever pushes a bike stays out of the walls too, and gets through every gate of the Old City both ways, as a rider does', { skip: baku.skip }, async () => {
+  const g = open(baku); calmly(g); const { city } = g, solid = new Solid(city.graph, city.info.tiles.size, 0, city.ground, city.streets.areas, masonryOf(city)); for (const key of city.info.tiles.have) solid.open(key, baku.tile(key))
+  await g.begin(g.local(city.settings.ride.stops[1]), 'x'); g.route = null; Object.assign(g, { solid, watch() {}, meet: () => false }); const inside = g as unknown as Inside & { aside: boolean }; let ways = 0, most = 0
+  /** Steers from a to b by the player's own controls. How far from b they end, and how deep the walker was ever in a wall. */
+  const through = (line: Vec[], walking: boolean) => { const l = new Line(line), q = l.place(0); g.bike = { ...g.bike, p: [...q.p] as Vec, z: city.ground.height(...q.p), heading: l.place(0.5).heading, v: 1, yaw: 0, walking }; let s = 0
+    for (let i = 0; i < 60 * 25 && s < l.length - 0.4; i++) { inside.aside = false; const b = g.bike; s = Math.max(s, l.nearest(b.p).s); const to = l.place(Math.min(l.length, s + 1.2)).p, off = angleDiff(Math.atan2(to[1] - b.p[1], to[0] - b.p[0]), b.heading)
+      inside.step({ pedal: b.v < 1.3 ? 1 : 0, brake: 0, steer: Math.max(-1, Math.min(1, off * 2)), push: false }); g.bike.walking = walking
+      if (walking) { const at: Vec = [g.bike.p[0] - Math.sin(g.bike.heading) * 0.42, g.bike.p[1] + Math.cos(g.bike.heading) * 0.42], hit = solid.push(at, 0.25, g.bike.z); if (hit) most = Math.max(most, dist(hit.p, at)) } }
+    ways++; return dist(g.bike.p, l.place(l.length).p) }
+  for (const gate of gatesOf(city)) { const { doors, put, back } = gatePlan(city, gate), lines: Vec[][] = doors.map((x) => [put(x, -back - 1.5), put(x, gate.deep - back + 1.5)]), mid = put(doors[0], 0), across = (p: Vec) => (gate.to[0] - gate.from[0]) * (p[1] - gate.from[1]) - (gate.to[1] - gate.from[1]) * (p[0] - gate.from[0])
+    // And whatever the map leads through it, six metres to each side.
+    for (const l of [...city.streets.walks.filter((w) => !w.shape).map((w) => new Line(w.pts)), ...city.graph.edges.map((e) => e.line)]) { const h = l.nearest(mid); if (h.d > gate.half + 0.5) continue; const at = Array.from({ length: 25 }, (_, k) => Math.max(0, Math.min(l.length, h.s - 6 + k / 2))).filter((s, k, all) => !k || s > all[k - 1]).map((s) => l.place(s).p); if (at.length > 4 && across(at[0]) * across(at.at(-1)!) < 0) lines.push(at) }
+    for (const line of lines.flatMap((l) => [l, [...l].reverse()])) for (const walking of [false, true]) { const left = through(line, walking); assert.ok(left < 0.8, `${walking ? 'pushing' : 'riding'} through the gate at ${gate.from.map(Math.round)}, from ${line[0].map(Math.round)}: stopped ${left.toFixed(1)} m short`) } }
+  assert.ok(ways >= 20, `${ways} ways`); assert.ok(most < 0.05, `the walker was ${most.toFixed(2)} m inside a wall`)
+  // Close along a wall on their left: the bike has room, the walker would not.
+  const walker = (b: Bike) => { const at: Vec = [b.p[0] - Math.sin(b.heading) * 0.42, b.p[1] + Math.cos(b.heading) * 0.42], hit = solid.push(at, 0.25, b.z); return hit ? dist(hit.p, at) : 0 }; let tried = 0
+  for (const gate of gatesOf(city)) for (let i = 0; i < 400 && tried < 40; i++) { const turn = i * 0.7, p: Vec = [gate.from[0] + Math.cos(i * 2.4) * (i % 20) * 0.4, gate.from[1] + Math.sin(i * 2.4) * (i % 20) * 0.4], b = { ...g.bike, p, z: city.ground.height(...p), heading: turn, v: 1, yaw: 0, walking: true }
+    if ([0.45, -0.45].some((r) => solid.push([p[0] + Math.cos(turn) * r, p[1] + Math.sin(turn) * r], 0.32, b.z)) || walker(b) < 0.15) continue; tried++; g.bike = b
+    for (let k = 0; k < 30; k++) { inside.aside = false; inside.step({ ...REST, pedal: 0.2 }); g.bike.walking = true } assert.ok(walker(g.bike) < 0.1, `${walker(g.bike).toFixed(2)} m inside a wall at ${p.map((v) => v.toFixed(1))}`) }
+  assert.ok(tried > 5, `${tried} places along a wall`)
 })

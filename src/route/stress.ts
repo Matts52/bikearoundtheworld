@@ -127,7 +127,8 @@ function scored(g: LaneGraph, e: Edge, dir: Dir, bike = g.bike(e, dir)): Stress 
   const usual = usualLimits(g, e), top = stressAt(g, e, dir, usual.high, '', bike)
   if (!top.unknown.includes('speed limit')) return top // a path or a separated bikeway: the limit plays no part
   const low = stressAt(g, e, dir, usual.low, '', bike).level, name = (l: Level) => LEVELS[l].name, at = (mph: number) => posted(mph, g.rules.units)
-  const why = low < top.level ? `No speed limit on the map. ${name(low)} at ${at(usual.low)}, ${name(top.level)} at ${parseInt(at(usual.high))}` : usual.enough ? `No limit on the map; ${name(low)} at every usual limit here` : `No limit on the map; ${name(low)} at ${at(usual.high)}, which is assumed`
+  const zone = e.src.cls === 'living_street' ? g.rules.law?.zone : undefined
+  const why = zone && low < top.level ? `The map calls this a living street: ${at(zone.speed)} by law where the zone's sign stands, ${parseInt(at(g.rules.speed))} where it does not` : low < top.level ? `No speed limit on the map. ${name(low)} at ${at(usual.low)}, ${name(top.level)} at ${parseInt(at(usual.high))}` : usual.enough ? `No limit on the map; ${name(low)} at every usual limit here` : `No limit on the map; ${name(low)} at ${at(usual.high)}, which is assumed`
   return { ...top, low, reason: `${why}. ${top.reason}` }
 }
 function stressAt(g: LaneGraph, e: Edge, dir: Dir, mph: number, speed: string, bike: PackBike | null): Stress {

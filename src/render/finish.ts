@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu'
 import { attribute, float } from 'three/tsl'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { air, clearOfRider } from './air.ts'
+import { air, clearOfRider, outOfView } from './air.ts'
 
 export type P3 = [number, number, number]
 /** Roughness and metalness: how each stuff catches the light. */
@@ -62,14 +62,14 @@ function surroundings(): THREE.Texture {
   return t
 }
 const made = new Map<string, THREE.MeshStandardNodeMaterial>()
-/** `leaving`: dissolving, by a `fade` that each instance brings. `parked`: nobody is in it, so its lamps stay dark. `moving`: half of it fades where it stands between the camera and the rider, and half stays, so nobody forgets that it is there. */
+/** `leaving`: dissolving, by a `fade` that each instance brings. `parked`: nobody is in it, so its lamps stay dark. `moving`: half of it fades where it stands between the camera and the rider, and half stays, so nobody forgets that it is there. Only a vehicle that the camera is inside goes altogether. */
 export function finish(use: 'rider' | 'parked' | 'moving' | 'leaving' = 'rider'): THREE.MeshStandardNodeMaterial {
   let m = made.get(use)
   if (m) return m
   m = new THREE.MeshStandardNodeMaterial({ vertexColors: true, color: '#c4c4c4', side: THREE.DoubleSide, envMap: (around ??= surroundings()), envMapIntensity: SHINE })
   const f = attribute<'vec2'>('finish', 'vec2'); m.roughnessNode = f.x; m.metalnessNode = f.y
   if (use !== 'parked') m.emissiveNode = attribute<'vec3'>('color', 'vec3').mul(f.x.sub(STUFF.lamp[0]).abs().lessThan(0.004).select(float(1), float(0))).mul(air.night.mul(1.5))
-  if (use === 'moving') { m.maskNode = clearOfRider(0.5); m.maskShadowNode = float(1).greaterThan(0) }
+  if (use === 'moving') { m.maskNode = clearOfRider(0.5).and(outOfView()); m.maskShadowNode = float(1).greaterThan(0) }
   if (use === 'leaving') { m.opacityNode = attribute('fade', 'float'); m.alphaHash = true }
   made.set(use, m)
   return m
