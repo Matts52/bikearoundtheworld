@@ -1,7 +1,7 @@
 // Vehicles: twelve bodies by other people (pipeline/stock/steps/vehicles.ts), the paint, glass and lamps they are drawn with, and which of them stands for what.
 // x forward, y up, z to the right. Until the files have arrived, plain shapes made from a few numbers stand in, so the ride never waits.
 import * as THREE from 'three/webgpu'
-import { attribute, cameraPosition, cameraViewMatrix, dot, faceDirection, float, Fn, fract, mix, normalGeometry, normalWorld, positionGeometry, positionWorld, screenCoordinate, smoothstep, step, texture, varying, vec2, vec3, vec4 } from 'three/tsl'
+import { attribute, cameraPosition, cameraViewMatrix, dot, faceDirection, float, Fn, fract, mix, normalGeometry, normalWorld, positionGeometry, positionPrevious, positionWorld, screenCoordinate, smoothstep, step, texture, varying, vec2, vec3, vec4 } from 'three/tsl'
 import { clamp } from '../geo/polyline.ts'
 import { air, clearOfRider, noise, outOfView } from './air.ts'
 import { blob, coat, join, type P3, sheet, STUFF, type Stuff, turned } from './finish.ts'
@@ -63,8 +63,8 @@ export function paintOf(model: number, tint: number, city = ''): Paint {
 }
 
 // ---- Many of one shape in one draw. ----
-const WIDE = 20
-/** A list of the same thing, filled again when it changes. Each copy brings where it stands (twelve numbers), its paint, and its state: braking, blinking (-1 left, 1 right), lamps on, and how much of it is there. All in one buffer, of which only the part in use is sent. */
+const WIDE = 24
+/** A list of the same thing, filled again when it changes. Each copy brings where it stands (twelve numbers), its paint, and its state: braking, blinking (-1 left, 1 right), lamps on, and how much of it is there; last, how far it has come since the frame before, for the smoothing of edges over time. All in one buffer, of which only the part in use is sent. */
 export class Herd {
   readonly mesh: THREE.Mesh
   size = 0
@@ -75,20 +75,20 @@ export class Herd {
   constructor(group: THREE.Group, g: BufferGeometry, material: THREE.Material, room: number, shadow: boolean) {
     this.room = room; const own = (this.shape = new THREE.InstancedBufferGeometry()), data = (this.data = new THREE.InstancedInterleavedBuffer(new Float32Array(room * WIDE), WIDE, 1))
     for (const [k, a] of Object.entries(g.attributes)) own.setAttribute(k, a)
-    own.setIndex(g.index); ['row0', 'row1', 'row2', 'paint', 'state'].forEach((k, i) => own.setAttribute(k, new THREE.InterleavedBufferAttribute(data, 4, i * 4))); own.instanceCount = 0; own.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Infinity)
+    own.setIndex(g.index); ['row0', 'row1', 'row2', 'paint', 'state', 'came'].forEach((k, i) => own.setAttribute(k, new THREE.InterleavedBufferAttribute(data, 4, i * 4))); own.instanceCount = 0; own.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Infinity)
     const m = (this.mesh = new THREE.Mesh(own, material)); m.frustumCulled = false; m.matrixAutoUpdate = false; m.castShadow = shadow; m.receiveShadow = true; m.visible = false; group.add(m)
   }
   begin() { this.size = 0 }
-  add(m: THREE.Matrix4, c: Paint, brake = 0, blink = 0, on = 0, there = 1) {
+  add(m: THREE.Matrix4, c: Paint, brake = 0, blink = 0, on = 0, there = 1, came: THREE.Vector3 | null = null) {
     if (this.size >= this.room) return
     const a = this.data.array as Float32Array, e = m.elements; let o = this.size++ * WIDE
     for (let r = 0; r < 3; r++) { a[o++] = e[r]; a[o++] = e[r + 4]; a[o++] = e[r + 8]; a[o++] = e[r + 12] }
-    a[o++] = c[0]; a[o++] = c[1]; a[o++] = c[2]; a[o++] = c[3] * 2 + c[4]; a[o++] = brake; a[o++] = blink; a[o++] = on; a[o] = there
+    a[o++] = c[0]; a[o++] = c[1]; a[o++] = c[2]; a[o++] = c[3] * 2 + c[4]; a[o++] = brake; a[o++] = blink; a[o++] = on; a[o++] = there; a[o++] = came ? came.x : 0; a[o++] = came ? came.y : 0; a[o] = came ? came.z : 0
   }
   /** Hides one that is there already, or shows it again. */
   show(i: number, yes: boolean) { const o = i * WIDE + 19, a = this.data.array as Float32Array; if (i < this.size && a[o] !== +yes) { a[o] = +yes; this.send() } }
   /** Whether the copy with this number is shown, and where it stands. */
-  look(i: number) { const a = this.data.array as Float32Array, o = i * WIDE; return { x: a[o + 3], y: a[o + 7], z: a[o + 11], there: a[o + 19], brake: a[o + 16], blink: a[o + 17], row0: a.slice(o, o + 4), row1: a.slice(o + 4, o + 8) } }
+  look(i: number) { const a = this.data.array as Float32Array, o = i * WIDE; return { x: a[o + 3], y: a[o + 7], z: a[o + 11], there: a[o + 19], brake: a[o + 16], blink: a[o + 17], came: a.slice(o + 20, o + 23), row0: a.slice(o, o + 4), row1: a.slice(o + 4, o + 8) } }
   end() { this.shape.instanceCount = this.size; this.mesh.visible = this.size > 0; if (this.size) this.send() }
   private send() { this.sent.start = 0; this.sent.count = this.size * WIDE; const l = this.data.updateRanges; l.length = 0; l.push(this.sent); this.data.needsUpdate = true }
 }
@@ -99,13 +99,15 @@ const blank = () => { const d = new Uint8Array(4 * 4 * 4 * layers).fill(0); for 
 /** r how light, g whether painted, b how rough, a whether metal. */
 const skin = blank()
 const speck = (): N => fract(fract(dot(screenCoordinate, vec2(0.06711056, 0.00583715))).mul(52.9829189))
+/** Tells the renderer where a corner is now and where it was a frame ago. Without the second it takes the corner for one that came from the middle of the map, and edges cannot be smoothed over time. */
+const stand = (now: N): N => (Fn as N)((_: unknown, builder: { needsPreviousData(): boolean }) => { const p = now.toVar(); if (builder.needsPreviousData()) (positionPrevious as N).assign(p.sub((attribute('came', 'vec4') as N).xyz)); return p })()
 export type Use = 'close' | 'glass' | 'plain'
 const made = new Map<string, THREE.MeshStandardNodeMaterial>()
 /** `close` has a clear coat over the paint; `glass` lets the seats be seen; `plain` is for whatever is further off. `moving` ones make way when they hide the rider. */
 export function vehicleMaterial(use: Use, moving: boolean): THREE.MeshStandardNodeMaterial {
   const key = `${use}${moving}`; let m = made.get(key); if (m) return m
   const coated = use === 'close', p = (m = coated ? new THREE.MeshPhysicalNodeMaterial() : new THREE.MeshStandardNodeMaterial()), a = (n: string): N => attribute(n, 'vec4'), rows = [a('row0'), a('row1'), a('row2')], turn = (v: N): N => vec3(dot(rows[0].xyz, v), dot(rows[1].xyz, v), dot(rows[2].xyz, v))
-  p.positionNode = turn(positionGeometry).add(vec3(rows[0].w, rows[1].w, rows[2].w)); const upright: N = varying(turn(normalGeometry)); p.normalNode = upright.normalize().mul(faceDirection).transformDirection(cameraViewMatrix); p.side = THREE.DoubleSide
+  p.positionNode = stand(vec3(rows[0].w, rows[1].w, rows[2].w).add(turn(positionGeometry))); const upright: N = varying(turn(normalGeometry)); p.normalNode = upright.normalize().mul(faceDirection).transformDirection(cameraViewMatrix); p.side = THREE.DoubleSide
   const what: N = varying(attribute('what', 'vec2')), uv: N = varying(attribute('uv', 'vec2')), paint: N = varying(a('paint')), state: N = varying(a('state')), spot: N = varying(positionGeometry)
   const is = (k: number): N => step(what.y.sub(k).abs(), 0.5), plain = is(KIND.plain), glass = is(KIND.glass), dots: N = (texture(skin, uv) as N).depth(what.x.add(0.5).toInt())
   const light: N = mix(dots.r, uv.x, plain), painted: N = mix(dots.g, uv.y, plain).mul(glass.oneMinus()), metal: N = dots.a.mul(plain.oneMinus()), flakes = step(1.5, paint.w), dirt = paint.w.sub(flakes.mul(2))
@@ -118,7 +120,8 @@ export function vehicleMaterial(use: Use, moving: boolean): THREE.MeshStandardNo
   const flake = painted.mul(flakes)
   p.metalnessNode = mix(mix(metal, 0.5, flake), 0.9, glass).mul(low.oneMinus()).mul(lamp.oneMinus())
   p.roughnessNode = mix(mix(mix(mix(dots.b, 0.55, plain), coated ? mix(0.45, 0.36, flakes) : 0.16, painted), 0.03, glass), 0.06, lamp).max(low.mul(0.95))
-  if (coated) { const q = p as THREE.MeshPhysicalNodeMaterial; q.clearcoatNode = painted.mul(low.mul(1.15).clamp(0, 1).oneMinus()); q.clearcoatRoughnessNode = float(0.045) }
+  if (coated) { const q = p as THREE.MeshPhysicalNodeMaterial; // The coat has a normal of its own, which knows nothing of how each car is turned: left alone it takes whole panels for edge-on, and these mirror the sky and hide the paint.
+    q.clearcoatNormalNode = p.normalNode; q.clearcoatNode = painted.mul(0.55).mul(low.mul(1.15).clamp(0, 1).oneMinus()); q.clearcoatRoughnessNode = float(0.045) }
   // Lamps. A whole cluster flashes amber at the corner it stands at, as many cars do, so that it reads from as far as the old blocks did.
   const way = smoothstep(0.25, 0.35, spot.z.mul(state.y)), flash = lamp.mul(way), stop = tail.mul(step(0.5, state.x)), glow = lin.mul(0.75).add(0.4)
   p.emissiveNode = mix(vec3(1, 0.035, 0.02).mul(tail.mul(state.z).mul(air.night).mul(0.22).add(stop.mul(4))).add(vec3(1, 0.93, 0.8).mul(lens.mul(is(KIND.head)).mul(state.z).mul(air.night.mul(5).add(0.35)))), vec3(1, 0.36, 0.02).mul(5), flash).mul(glow).mul(lamp)
@@ -136,7 +139,7 @@ let blot: THREE.MeshBasicNodeMaterial | null = null
 export const shade = { shape: (() => { const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2); return g })(), material: () => {
   if (blot) return blot
   const m = (blot = new THREE.MeshBasicNodeMaterial({ color: '#000000', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })), a = (n: string): N => attribute(n, 'vec4'), rows = [a('row0'), a('row1'), a('row2')], q: N = vec4(positionGeometry, 1)
-  m.positionNode = vec3(dot(rows[0], q), dot(rows[1], q), dot(rows[2], q))
+  m.positionNode = stand(vec3(dot(rows[0], q), dot(rows[1], q), dot(rows[2], q)))
   const s: N = varying(positionGeometry), state: N = varying(a('state')), half: N = (varying(a('paint')) as N).xy
   // How far from the edge of the car's own outline, in metres: dark within, gone 35 cm further out.
   m.opacityNode = Fn(() => { const d = vec2(s.x, s.z).abs().mul(half.mul(2)).sub(half.sub(0.55)).max(0).length(); return smoothstep(0.02, 0.62, d).oneMinus().mul(0.88).mul(state.w) })()
