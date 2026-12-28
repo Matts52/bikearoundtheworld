@@ -6,7 +6,7 @@ import type { Body, Crew, Figure } from './crew.ts'
 
 /** Where the bike has what a rider touches. `steered` turns a point with the bars. */
 export interface Touch { hub: THREE.Vector3; crank: number; pedal: number; hip: THREE.Vector3; grip: THREE.Vector3; steered: (p: THREE.Vector3) => THREE.Vector3; bars: THREE.Quaternion }
-export interface Sitting { crank: number; /** 1 with a foot on the ground. */ down: number; /** Radians the head is turned, left more than 0. */ look: number; steer: number; /** 1 standing on the pedals. */ stand: number; /** 1 hands off the bars. */ hands: number; /** 1 on foot, to the left of the bike; `steps` is then a row of a walk. */ beside: number; aside: number }
+export interface Sitting { crank: number; /** 1 with a foot on the ground. */ down: number; /** Radians the head is turned, left more than 0. */ look: number; steer: number; /** 1 standing on the pedals. */ stand: number; /** 1 hands off the bars. */ hands: number; /** 1 on foot, to the left of the bike; `steps` is then a row of a walk. */ beside: number; aside: number; /** Seen from the rider's own eyes: the body keeps low and back, so that the arms come up from below the picture. */ eyes?: boolean }
 
 const V = () => new THREE.Vector3(), A = V(), B = V(), C = V(), D = V(), E1 = V(), F = V(), G = V(), H = V(), I = V(), J = V(), AHEAD = new THREE.Vector3(1, 0, 0), SIDE = new THREE.Vector3(0, 0, 1)
 const M1 = new THREE.Matrix4(), M2 = new THREE.Matrix4(), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion(), E = new THREE.Euler()
@@ -27,7 +27,7 @@ interface Names { pelvis: number; spine: number[]; neck: number; head: number; s
 const known = new WeakMap<Crew, Names>()
 const namesOf = (crew: Crew) => { let n = known.get(crew); if (!n) { const i = (k: string) => crew.index.get(k)!; known.set(crew, (n = { pelvis: i('Pelvis'), spine: ['Spine', 'Spine1', 'Spine2'].map(i), neck: i('Neck'), head: i('Head'), phone: i('Phone'), sides: ['R', 'L'].map((s) => ({ thigh: i(`${s}_Thigh`), calf: i(`${s}_Calf`), foot: i(`${s}_Foot`), toe: i(`${s}_Toe0`), clavicle: i(`${s}_Clavicle`), upper: i(`${s}_UpperArm`), fore: i(`${s}_Forearm`), hand: i(`${s}_Hand`), fingers: [0, 1, 2, 3, 4].map((f) => [i(`${s}_Finger${f}`), i(`${s}_Finger${f}1`), i(`${s}_Finger${f}2`)]) })) })) } return n }
 
-const lengthOf = (f: Figure, a: number, b: number) => f.rest[a].distanceTo(f.rest[b]), HOLD = [0.42, 1.0, 0.75], THUMB = [0.25, 0.3, 0.45]
+const lengthOf = (f: Figure, a: number, b: number) => f.rest[a].distanceTo(f.rest[b]), HOLD = [0.72, 1.25, 0.85], THUMB = [0.25, 0.3, 0.45]
 const wrist = [V(), V()], handTurn = [new THREE.Quaternion(), new THREE.Quaternion()]
 /** Where a wrist must be, and how the hand is turned, to hold a grip. */
 function hold(f: Figure, n: Names['sides'][number], w: number, t: Touch, out: THREE.Vector3, turn: THREE.Quaternion, down: number) {
@@ -49,7 +49,7 @@ function arm(crew: Crew, f: Figure, b: Body, n: Names['sides'][number], w: numbe
   // Fingers close towards the palm, about the line of the knuckles.
   A.copy(f.rest[n.fingers[2][0]]).sub(f.rest[n.hand]).normalize(); B.copy(f.rest[n.fingers[1][0]]).sub(f.rest[n.fingers[4][0]]).normalize(); const across = C.copy(B).addScaledVector(A, -B.dot(A)).normalize(), axis = across.multiplyScalar(w)
   for (let k = 1; k < 5; k++) { let sum = 0; for (let j = 0; j < 3; j++) { sum += HOLD[j] * curl; const x = n.fingers[k][j]; crew.hang(f, b, x); b.turn[x].copy(turn).multiply(Q1.setFromAxisAngle(axis, sum)) } }
-  let sum = 0; for (let j = 0; j < 3; j++) { sum += THUMB[j] * curl; const x = n.fingers[0][j]; crew.hang(f, b, x); b.turn[x].copy(turn).multiply(Q1.setFromAxisAngle(axis, sum * 0.7)).multiply(Q2.setFromAxisAngle(A, -w * sum * 0.55)) }
+  let sum = 0; for (let j = 0; j < 3; j++) { sum += THUMB[j] * curl; const x = n.fingers[0][j]; crew.hang(f, b, x); b.turn[x].copy(turn).multiply(Q1.setFromAxisAngle(axis, sum * 0.4)) }
 }
 function leg(crew: Crew, f: Figure, b: Body, n: Names['sides'][number], ankle: THREE.Vector3, toe: number, ahead: THREE.Vector3) {
   crew.hang(f, b, n.thigh)
@@ -62,11 +62,12 @@ const ankles = [V(), V()], hip = V(), out = V(), ahead = V()
 
 /** Sits a figure on the bike, or stands it beside, and leaves the pose in `b`. With `beside` the body must hold a step of a walk already. */
 export function sit(crew: Crew, f: Figure, s: Sitting, t: Touch, b: Body) {
-  const n = namesOf(crew), low = s.down * s.down * (3 - 2 * s.down), off = s.beside, seated = 1 - Math.max(s.stand, off)
+  const n = namesOf(crew), low = s.eyes ? 0 : s.down * s.down * (3 - 2 * s.down), off = s.beside, seated = 1 - Math.max(s.stand, off)
   for (const [i, w] of [[0, 1], [1, -1]] as const) hold(f, n.sides[i], w, t, wrist[i], handTurn[i], 0.42)
   if (off < 0.5) {
-    const rock = Math.sin(s.crank) * 0.035 * (1 - low)
+    const rock = s.eyes ? 0 : Math.sin(s.crank) * 0.035 * (1 - low)
     hip.copy(t.hip); hip.x += 0.2 * low + 0.2 * s.stand; hip.y += -0.09 * low + 0.09 * s.stand + Math.abs(Math.sin(s.crank)) * 0.02 * s.stand; hip.z += 0.03 * low + Math.sin(s.crank) * 0.03 * s.stand
+    if (s.eyes) { hip.x = t.hip.x - 0.12; hip.y = t.hip.y - 0.25 + 0.05 * s.stand; hip.z = 0 }
     // Lean just as far as the arms ask for. With the hands off, sit up.
     const bend = (lean: number) => {
       E.set(rock, 0, -lean * 0.45, 'YXZ'); b.turn[n.pelvis].setFromEuler(E); b.at[n.pelvis].copy(hip)
@@ -94,7 +95,7 @@ export function sit(crew: Crew, f: Figure, s: Sitting, t: Touch, b: Body) {
     if (off >= 0.5 && i === 0) { // one hand by the saddle side of the bars, the other on its grip
       A.set(t.grip.x + 0.05, t.grip.y - 0.01, 0.05); B.copy(t.steered(A)).sub(t.steered(C.set(t.grip.x, t.grip.y, t.grip.z))); wrist[i].add(B)
     }
-    arm(crew, f, b, side, w, wrist[i], handTurn[i], 1 - 0.75 * s.hands, out.set(-0.35, -0.8, w * (0.6 * seated + 0.75 * (1 - seated))))
+    arm(crew, f, b, side, w, wrist[i], handTurn[i], 1 - 0.75 * s.hands, s.eyes ? out.set(-0.5, -1, w * 0.3) : out.set(-0.35, -0.8, w * (0.6 * seated + 0.75 * (1 - seated))))
   }
   crew.hang(f, b, n.phone); b.turn[n.phone].copy(b.turn[n.sides[0].hand])
 }

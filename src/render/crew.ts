@@ -3,7 +3,7 @@
 // different people in different steps, and moving a person costs the script sixteen numbers.
 import * as THREE from 'three/webgpu'
 import { attribute, cameraViewMatrix, cross, dFdx, dFdy, dot, float, Fn, fract, int, ivec2, mix, positionWorld, screenCoordinate, smoothstep, texture, textureLoad, varyingProperty, vec2, vec3, vec4, vertexIndex } from 'three/tsl'
-import { away, stockUrl } from './stock.ts'
+import { stockUrl } from './stock.ts'
 
 type N = any // a node of three's shading language; its types say less than they cost
 export type MoveName = 'walk' | 'stroll' | 'stand' | 'wait' | 'phone'
@@ -114,7 +114,7 @@ export function crewMaterial(crew: Crew, poses: THREE.Texture, own?: { colour: T
     for (let j = 0; j < 4; j++) {
       const bone: N = bones.shiftRight(j * 6).bitAnd(63).mul(3).toVar(), share: N = j < 3 ? float(shares.shiftRight(j * 8).bitAnd(255)).div(255).toVar() : left, row = (r: number): N => mix(textureLoad(poses, ivec2(bone.add(r), int(play.x))), textureLoad(poses, ivec2(bone.add(r), int(play.y))), play.z)
       r0.addAssign((row(0) as N).mul(share)); r1.addAssign((row(1) as N).mul(share)); r2.addAssign((row(2) as N).mul(share)); if (j < 3) left.subAssign(share)
-      if (own) { const q: N = bones.shiftRight(j * 6).bitAnd(63).sub(6), inside: N = q.greaterThanEqual(int(0)).and(q.lessThan(int(46))), of: N = q.mod(int(23)); part.addAssign(vec2(inside.and(of.greaterThanEqual(int(5))).select(share, float(0)), inside.and(of.greaterThanEqual(int(7))).select(share, float(0)))) }
+      if (own) { const q: N = bones.shiftRight(j * 6).bitAnd(63).sub(6), inside: N = q.greaterThanEqual(int(0)).and(q.lessThan(int(46))), of: N = q.mod(int(23)); part.addAssign(vec2(inside.and(of.greaterThanEqual(int(6))).select(share, float(0)), inside.and(of.greaterThanEqual(int(7))).select(share, float(0)))) }
     }
     const oct: N = vec2(int(b.x).bitAnd(255), int(b.x).shiftRight(8)).div(255).mul(2).sub(1).toVar(), up: N = float(1).sub(oct.x.abs()).sub(oct.y.abs()).toVar(), fold: N = up.negate().max(0).toVar(), n: N = vec3(oct.x.sub(oct.x.sign().mul(fold)), up, oct.y.sub(oct.y.sign().mul(fold))).normalize().toVar(), p: N = vec4(own ? a.xyz.add(n.mul(smoothstep(0.3, 0.6, part.y).mul(own.gloves).mul(0.0028))) : a.xyz, 1)
     if (own) vPart.assign(part)
@@ -124,13 +124,15 @@ export function crewMaterial(crew: Crew, poses: THREE.Texture, own?: { colour: T
   const skin: N = own ? texture(own.colour, vUv) : (texture(crew.skins, vUv) as N).depth(int(vMore.x.add(0.5))), head: N = smoothstep(0.558, 0.567, vUv.y)
   // Nobody has the only coat of its kind: bodies are a little lighter, darker, warmer or colder than the picture.
   const other: N = vec3(vMore.y.mul(0.09), 0, vMore.y.mul(-0.09)).add(fract(vMore.y.mul(7.31)).mul(0.42).add(0.74)); m.colorNode = skin.rgb.mul(mix(other, vec3(1), head))
-  m.roughnessNode = mix(float(0.88), float(0.58), head); m.metalnessNode = float(0)
+  m.roughnessNode = mix(float(0.88), float(0.58), head); 
+  // Black in the picture means deep shade, as under hair. A black metal gives nothing back, not even sky.
+  m.metalnessNode = smoothstep(0.02, 0.004, skin.r.add(skin.g).add(skin.b))
   const speck = fract(fract(dot(screenCoordinate, vec2(0.06711056, 0.00583715))).mul(52.9829189)); m.maskNode = skin.a.greaterThan(0.45).and(vMore.z.greaterThan(speck)); m.maskShadowNode = vMore.z.greaterThan(0.3).and(skin.a.greaterThan(0.45))
   if (own) {
-    // Gloves are painted on: black leather with a seam at the wrist and a grain. From the rider's own eyes only the arms are seen, but the shadow keeps the rest.
+    // Gloves are painted on: black leather with a seam at the wrist and a grain. From the rider's own eyes only the forearms are seen, but the shadow keeps the rest.
     const glove: N = smoothstep(0.46, 0.5, vPart.y).mul(own.gloves), grain: N = fract(vUv.x.mul(900).sin().mul(43.7).add(vUv.y.mul(1100).sin().mul(17.3))), hem: N = smoothstep(0.46, 0.5, vPart.y).mul(smoothstep(0.66, 0.6, vPart.y))
     m.colorNode = mix(skin.rgb, vec3(0.022, 0.02, 0.019).mul(grain.mul(0.5).add(0.75)).add(hem.mul(0.02)), glove); m.roughnessNode = mix(mix(float(0.88), float(0.58), head), float(0.52), glove)
-    m.maskNode = skin.a.greaterThan(0.45).and(own.eyes.lessThan(0.5).or(vPart.x.greaterThan(0.6).and(away.greaterThan(0.2)))); m.maskShadowNode = skin.a.greaterThan(0.45)
+    m.maskNode = skin.a.greaterThan(0.45).and(own.eyes.lessThan(0.5).or(vPart.x.greaterThan(0.5))); m.maskShadowNode = skin.a.greaterThan(0.45)
     // Folds and seams, from the slope of the picture along the surface.
     const lean: N = (texture(own.slope, vUv) as N).xy.mul(2).sub(1), px: N = dFdx(positionWorld), py: N = dFdy(positionWorld), ux: N = dFdx(vUv), uy: N = dFdy(vUv), n: N = vNormal.normalize(), r1: N = cross(py, n), r2: N = cross(n, px)
     const t: N = r1.mul(ux.x).add(r2.mul(uy.x)), b: N = r1.mul(ux.y).add(r2.mul(uy.y)), big: N = t.dot(t).max(b.dot(b)).max(1e-20).inverseSqrt()
@@ -158,6 +160,7 @@ export class Crowd {
       return { mesh, data, n: 0 }
     })
   }
+  dispose() { for (const s of this.sets) { s.mesh.geometry.dispose(); (s.mesh.material as THREE.Material).dispose() } }
   begin(eye = eyeAt) { this.eye.copy(eye); for (const s of this.sets) s.n = 0 }
   /** Rows `a` and `b` of the poses, and how far from one to the other. `shade` is from 0 to 1 and changes the clothes a little. */
   add(figure: number, x: number, y: number, z: number, turn: THREE.Quaternion, scale: number, a: number, b: number, t: number, fade = 1, shade = 0.5) {
