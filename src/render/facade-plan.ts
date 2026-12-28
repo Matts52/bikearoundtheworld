@@ -18,7 +18,7 @@ interface Side extends Frame {
   /** Heights of the ground at its foot, low and high, and of the first floor line over it. */ foot: number; ground: number; floor: number
 }
 /** A row of openings that are really there, for whoever adds sills to them. */
-interface Row { side: Side; s0: number; from: number; n: number; z0: number; floors: number; pane: Pane }
+interface Row { side: Side; s0: number; from: number; n: number; z0: number; floors: number; pane: Pane; /** Its cell is so much taller than the wall, so that the last line of dots does not begin a new one. */ over?: number }
 interface Unit { side: Side; s0: number; s1: number; closed: boolean; colour: THREE.Color }
 interface Door { side: Side; s: number; wide: number; high: number; z: number; ground: number; glass: boolean }
 export interface Plan { b: Building; style: Style; seed: number; low: number; top: number; base: number; sides: Side[]; rows: Row[]; units: Unit[]; doors: Door[]; tint: THREE.Color; trim: THREE.Color; dark: THREE.Color; main: Side | null; floors: number; tall: number; bays: { side: Side; s: number; wide: number; deep: number; z0: number; z1: number }[] }
@@ -38,7 +38,9 @@ const BUSY: Record<string, number> = { primary: 0.62, secondary: 0.62, tertiary:
 
 /** `named`: walls with a shop on record. `afar`: the height of the roof over the sea, for the skyline: then no wall is asked which street it looks onto. */
 export function planOf(city: City, b: Building, named: Set<string>, afar?: number): Plan {
-  const { id } = b, chance = rng(id * 2654435761), ring = outline(b.ring), { low, top } = afar === undefined ? roofOf(city.ground, ring, b.h) : { low: afar - b.h, top: afar }, base = b.lift ? low + b.lift : low - 1, facts = b.facts ?? {}, stone = city.settings.walls === 'stone', highest = Math.max(b.h, ...(b.tiers ?? []).map((t) => t.h))
+  const { id } = b, chance = rng(id * 2654435761), ring = outline(b.ring), { low, top } = afar === undefined ? roofOf(city.ground, ring, b.h) : { low: afar - b.h, top: afar }, base = b.lift ? low + b.lift : low - 1, said = b.facts ?? {}, stone = city.settings.walls === 'stone', highest = Math.max(b.h, ...(b.tiers ?? []).map((t) => t.h))
+  // A count of floors that cannot be true of this height, as where a lot has two houses, says nothing.
+  const storey = b.h / (said.floors ?? 1), facts = said.floors && (storey < 2.3 || storey > 6.5) ? { ...said, floors: undefined } : said
   const sides = ring.map((a, i): Side => {
     const c = ring[(i + 1) % ring.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1e-6, u: Vec = [(c[0] - a[0]) / L, (c[1] - a[1]) / L], n: Vec = [u[1], -u[0]], street = afar === undefined && L > 0.9 && b.h > 2.6 && !b.lift ? facing(city.graph, [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], Math.atan2(n[1], n[0])) : null
     const g = groundFloor(city.ground, a, c, top), za = city.ground.height(a[0], a[1]), zc = city.ground.height(c[0], c[1])
@@ -84,7 +86,7 @@ export function planOf(city: City, b: Building, named: Set<string>, afar?: numbe
 }
 /** The ground floor of a front without a shop. */
 function ground(plan: Plan, s: Side, grand: boolean, step: number, line: number, windows: (s: Side, s0: number, s1: number, z0: number, z1: number, floors: number, more?: Partial<Pane>) => void, chance: () => number) {
-  const { style, seed } = plan, { L } = s, z = s.ground, wide = style.base === 'lobby' ? Math.min(2.1, L * 0.4) : style.base === 'gates' ? 1.0 : 1.05, frame = wide + 0.5, put = (d: Partial<Pane>, s0: number, s1: number, z0: number) => plan.rows.push({ side: s, s0, from: 0, n: 1, z0, floors: 1, pane: { datum: z0, pitch: s1 - s0, tall: line - z0 + 0.02, wide: s1 - s0 - 0.5, high: 2.2, sill: 0, round: 'none', ...d } })
+  const { style, seed } = plan, { L } = s, z = s.ground, wide = style.base === 'lobby' ? Math.min(2.1, L * 0.4) : style.base === 'gates' ? 1.0 : 1.05, frame = wide + 0.5, put = (d: Partial<Pane>, s0: number, s1: number, z0: number) => plan.rows.push({ side: s, s0, from: 0, n: 1, z0, floors: 1, over: 0.02, pane: { datum: z0, pitch: s1 - s0, tall: line - z0 + 0.02, wide: s1 - s0 - 0.5, high: 2.2, sill: 0, round: 'none', ...d } })
   const under = (s0: number, s1: number) => { if (step > 1 && s1 - s0 > 0.9) windows(s, s0, s1, z, z + step, 1, { high: 0.62, sill: 0.3, round: 'none', rise: 0, wide: 0.9, panes: 'single', low: true }) }, row = (s0: number, s1: number) => { if (s1 - s0 < 0.05) return; under(s0, s1); windows(s, s0, s1, z + (step > 1 ? step : 0), line, 1, step > 1 ? { low: false } : { low: true, sill: Math.min(style.win[2] + step, 1.05) }) }
   if (!grand || line - z < 2.3) { row(0, L); return }
   const door = (at: number) => { const high = Math.min(2.75, line - z - step - 0.3); put({ fill: 'door', wide, high, sill: step, low: true }, at, at + frame, z); plan.doors.push({ side: s, s: at + frame / 2, wide, high, z: z + step, ground: z, glass: style.base === 'lobby' }) }
@@ -106,11 +108,11 @@ function ground(plan: Plan, s: Side, grand: boolean, step: number, line: number,
   const n = Math.max(1, Math.round(L / style.pitch)), pitch = L / n, k = L < 9.5 ? (seed % 3 ? 0 : n - 1) : Math.floor(n / 2), mid = (k + 0.5) * pitch, s0 = clamp(mid - frame / 2, 0, L - frame)
   if (s0 > 0.05) (s0 > 1.3 ? row(0, s0) : blank(plan, s, 0, s0, z, line)); door(s0); const s1 = s0 + frame; if (L - s1 > 0.05) (L - s1 > 1.3 ? row(s1, L) : blank(plan, s, s1, L, z, line))
 }
-const blank = (plan: Plan, s: Side, s0: number, s1: number, z0: number, z1: number) => plan.rows.push({ side: s, s0, from: 0, n: 1, z0, floors: 1, pane: { datum: z0, pitch: s1 - s0, tall: z1 - z0 + 0.02, wide: 0, high: 0, sill: 0, share: 0, low: true } })
+const blank = (plan: Plan, s: Side, s0: number, s1: number, z0: number, z1: number) => plan.rows.push({ side: s, s0, from: 0, n: 1, z0, floors: 1, over: 0.02, pane: { datum: z0, pitch: s1 - s0, tall: z1 - z0 + 0.02, wide: 0, high: 0, sill: 0, share: 0, low: true } })
 /** Shops: glass between piers, a door beside it, and a band over it for a name (names.ts). The house's own door is at one end. */
 function shopfront(plan: Plan, s: Side, chance: () => number, top: number) {
   const { L } = s, z = s.ground, line = s.floor, room = line - z, sign = Math.min(1.05, room * 0.3), high = Math.max(1.4, room - sign - 0.1); let at = 0
-  const put = (d: Partial<Pane>, w: number) => { plan.rows.push({ side: s, s0: at, from: 0, n: 1, z0: z, floors: 1, pane: { datum: z, pitch: w, tall: room + 0.02, wide: w - 0.3, high, sill: 0, round: 'none', low: true, frame: 1, ...d } }); at += w }
+  const put = (d: Partial<Pane>, w: number) => { plan.rows.push({ side: s, s0: at, from: 0, n: 1, z0: z, floors: 1, over: 0.02, pane: { datum: z, pitch: w, tall: room + 0.02, wide: w - 0.3, high, sill: 0, round: 'none', low: true, frame: 1, ...d } }); at += w }
   const home = s.main && top - line > 2 && L > 5.5, doorway = 1.35
   if (home) { plan.doors.push({ side: s, s: doorway / 2, wide: 0.95, high: Math.min(2.35, high), z: z + 0.08, ground: z, glass: false }); put({ fill: 'door', wide: 0.95, high: Math.min(2.35, high), sill: 0.08 }, doorway) }
   const n = Math.max(1, Math.round((L - at) / 6)), w = (L - at) / n
@@ -128,8 +130,8 @@ export function shape(city: City, plan: Plan, { walls, solid }: Out) {
   const { b, style, sides, top, base, tint, trim, seed } = plan, ring = sides.map((s) => s.a), chance = rng(b.id * 2654435761 + 3), holes = (b.holes ?? []).map((h) => (area(h) > 0 ? h.slice().reverse() : h)), pitched = roofed(plan, chance), roofTint = b.facts?.roof ? new THREE.Color(b.facts.roof) : of(style.roofs ?? ['#5b5853'], chance), size = Math.abs(area(ring))
   const flank = style.flank && { stuff: style.flank[0], tint: of(style.flank[1], chance) }, foot = style.foot && { stuff: style.foot[0], tint: of(style.foot[1], chance) }, doors = of(style.doors, chance), shutter = of(['#8d9094', '#6c6f70', '#a9a7a1', '#4c5a52', '#5b6a78'], chance), shopWall = of(['#2f3133', '#4a4038', '#6b665c', '#3a4640', '#8a8478'], chance)
   const door = new THREE.Color(), gate = trim.clone().lerp(WHITE, 0.2)
-  for (const { side: s, s0, n, z0, floors, pane } of plan.rows) {
-    const back = !s.street, low = z0 <= s.ground + 0.01, last = floors > 1 || z0 > s.ground + 1.5 || back, w = n * pane.pitch, begin = back ? base : low ? s.foot - 0.6 : z0, end = back || pane.share === 0 && !low ? top : z0 + floors * pane.tall - (pane.low && floors === 1 ? 0.02 : 0)
+  for (const { side: s, s0, n, z0, floors, pane, over = 0 } of plan.rows) {
+    const back = !s.street, low = z0 <= s.ground + 0.01, last = floors > 1 || z0 > s.ground + 1.5 || back, w = n * pane.pitch, begin = back ? base : low ? s.foot - 0.6 : z0, end = back || pane.share === 0 && !low ? top : z0 + floors * pane.tall - over
     const skin: { stuff: Stuff; tint: THREE.Color } = s.shop && low ? { stuff: 'plaster', tint: shopWall } : back && flank ? flank : low && foot && s.street ? foot : { stuff: style.wall, tint }
     walls.quad(at2(s, s0, 0), at2(s, s0 + w, 0), begin, last ? Math.max(end, back ? top : end) : end, pane, skin.tint, skin.stuff, pane.fill === 'door' ? door.copy(doors) : pane.fill === 'garage' ? gate : pane.fill === 'shutter' ? shutter : trim, seed)
   }

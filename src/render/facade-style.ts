@@ -22,7 +22,7 @@ export interface Style {
   /** Shares of houses that have them. */ escape?: number; cool?: number; bay?: number; tank?: number; balcony?: number; gable?: number; hip?: number; roofs?: string[]
   weight: (a: About) => number
 }
-const between = (v: number, a: number, b: number) => (v >= a && v <= b ? 1 : 0), old = (a: About, from: number, to: number) => (a.facts.year ? between(a.facts.year, from, to) * 4 + 0.05 : 1), used = (a: About, ...k: NonNullable<Facts['use']>[]) => (a.facts.use ? (k.includes(a.facts.use) ? 3 : 0.25) : 1)
+const between = (v: number, a: number, b: number) => (v >= a && v <= b ? 1 : 0), old = (a: About, from: number, to: number) => (a.facts.year ? between(a.facts.year, from, to) * 4 + 0.01 : 1), used = (a: About, ...k: NonNullable<Facts['use']>[]) => (a.facts.use ? (k.includes(a.facts.use) ? 3 : 0.25) : 1)
 const COMMON: [WallName, string[]] = ['brickOld', ['#7a4a3c', '#8a5a48', '#6b4a40', '#95705a', '#a08a76', '#8d8378']]
 const DOORS = ['#1d2a24', '#2a1c17', '#4b2a1d', '#16191d', '#5a1f1c', '#22324a', '#3a3a38'], STONE = ['#c4b08c', '#b8a486', '#a9927a', '#cfc2a8', '#8a6a55'], TAR = ['#4a4845', '#5b5853', '#6c6963', '#8f8c86', '#a9a7a1', '#3f3d3c']
 
@@ -93,6 +93,8 @@ export const SASKATOON: Style[] = [
     weight: (a) => (a.size < 330 && a.high < 8 ? 3 : 0) * used(a, 'house') },
   { name: 'brick house', of: 'brick', wall: 'brickOld', tints: ['#8a5342', '#7a4a3c', '#9c6c54'], trims: WHITE, frames: [0, 5], pitch: 2.9, tall: 2.9, win: [1.1, 1.5, 0.85], panes: ['one', 'six'], round: 'stone', top: 'eaves', base: 'door', doors: ['#5a1f1c', '#22324a', '#1d2a24'], gable: 0.4, hip: 0.6, roofs: SHINGLE,
     weight: (a) => (a.size < 330 && a.high < 11 ? 0.8 : 0) * used(a, 'house') },
+  { name: 'garage in a yard', of: 'wood', wall: 'siding', tints: PRAIRIE, trims: WHITE, frames: [0, 0], pitch: 3.2, tall: 2.6, win: [0.8, 0.7, 1.2], panes: ['single'], round: 'none', top: 'eaves', base: 'gates', doors: ['#d8d3c6', '#8d9094', '#e0dccf'], gable: 0.8, hip: 0.1, roofs: SHINGLE,
+    weight: (a) => (a.facts.use === 'garage' && a.size < 160 ? 200 : 0) },
   { name: 'brick commercial block', of: 'brick', wall: 'brickRed', tints: ['#87503f', '#946450', '#a5795f', '#7a5142', '#b09070'], trims: ['#c9bda4', '#b3a58c'], frames: [1, 0, 2], pitch: 2.8, tall: 3.4, win: [1.4, 1.85, 0.8], rise: 0.12, panes: ['one', 'leaves'], round: 'arch', top: 'plain', base: 'lobby', flank: COMMON, doors: DOORS, roofs: TAR,
     weight: (a) => (a.shop ? 5 : 0.25) * (a.high < 18 ? 1 : 0.4) * old(a, 1900, 1950) },
   { name: 'plain apartment block', of: 'brick', wall: 'brickTan', tints: ['#a98a6c', '#8f6450', '#b8a68a', '#9a5a47', '#c2b8a4'], trims: ['#c9c3b6', '#b9b2a4'], frames: [4, 0, 5], pitch: 3.6, tall: 2.75, win: [1.9, 1.25, 0.95], panes: ['leaves', 'three'], round: 'none', top: 'parapet', base: 'lobby', doors: ['#2c3032', '#4b2a1d'], balcony: 0.55, roofs: TAR,
