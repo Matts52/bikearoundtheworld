@@ -21,7 +21,7 @@ Stage B of [the Baku lifecycle](baku-lifecycle.md), which holds the items, their
 | B-3 Bikeways | As the map has them, by direction and side. What parts a cycleway from the cars is not known for much of their length, and is scored so by [the ruling](../design/baku-safety-ruling.md) |
 | B-4 Unknowns | A range and dots where no limit is known. At a junction the game says that nobody knows who must stop |
 | B-5 Settings and the ride | The rules point to articles of the law. The first suggested ride was too busy, the second had no sea in sight; the third starts at the harbour |
-| B-6 The date | A download in the race window of September 2027 stops with a message. The map's date is on screen |
+| B-6 The date | A download in the race window of September 2027 stops with a message. The map's date is on the scout map and beside each fact; the title screen does not say it yet |
 | B-7 Names | Azerbaijani with English beside it, or either, by a setting |
 | B-8 Buildings and trees | 31 of 1,653 buildings have a mapped height; the rest are guesses and the game says so. Trees only where the map has them |
 
