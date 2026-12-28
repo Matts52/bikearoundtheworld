@@ -52,6 +52,7 @@ export const stockUrl = (name: string) => `${base}stock/${name}`
 
 /** Fetches the photographs and puts them in place of the flat colours. Rejects only if there are none. */
 export async function openSurfaces() {
+  const about = await (await pull('surfaces/surfaces.json')).json() as Record<Stack, { mean: [number, number, number] }[]>
   const dots = async (name: string) => { const b = await createImageBitmap(await (await pull(name)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), c = new OffscreenCanvas(b.width, b.height), g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(b, 0, 0); b.close(); return g.getImageData(0, 0, c.width, c.height).data }
   for (const stack of ['ground', 'walls'] as const) {
     const n = Object.keys(LAYERS[stack]).length, colour = new Uint8Array(SIZE * SIZE * 4 * n), slope = new Uint8Array(SIZE * SIZE * 4 * n)
@@ -60,6 +61,8 @@ export async function openSurfaces() {
       colour.set(c, from); for (let i = 0; i < s.length; i += 4) s[i + 3] = h[i]; slope.set(s, from)
     }))
     for (const [t, data] of [[stacks[stack].colour, colour], [stacks[stack].slope, slope]] as const) { t.dispose(); t.image = { data, width: SIZE, height: SIZE, depth: n } as never; t.needsUpdate = true }
+    // What a building's own colour is divided by must be the mean of what was photographed, not of our stand-in.
+    about[stack].forEach(({ mean: [r, g, b] }, k) => (stacks[stack].mean.array[k] as THREE.Color).setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace))
   }
 }
 export async function openSky(name: string): Promise<THREE.DataTexture> {

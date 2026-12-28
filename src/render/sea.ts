@@ -4,7 +4,7 @@ import { cameraPosition, float, Fn, mix, positionWorld, smoothstep, texture, tim
 import type { City } from '../world/city.ts'
 import { outline } from '../world/fronts.ts'
 import { air, mirrored, noise } from './air.ts'
-import { Mesher } from './buildings.ts'
+import { solidMaterial, Solids } from './facade.ts'
 
 /** Height of the water, metres above sea level: under anything a rider can stand on (SEA in world/ground.ts), over the bed. */
 const LEVEL = 0.4
@@ -21,13 +21,13 @@ export function sea(city: City): THREE.Mesh {
 }
 /** Piers as solid blocks: the ground's own net is too coarse for their straight edges from afar. Their tops lie just under the painted ground. */
 export function piers(city: City): THREE.Mesh | null {
-  const m = new Mesher(), top = new THREE.Color('#9b978d'), side = new THREE.Color('#77736a'), { ground } = city
+  const m = new Solids(), top = new THREE.Color('#9b978d'), side = new THREE.Color('#77736a'), { ground } = city
   for (const a of city.streets.areas) if (a.kind === 'pier') {
     const ring = outline(a.ring), heights = ring.map((p, i) => { const q = ring[(i + 1) % ring.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, x = (p[0] + q[0]) / 2 - ((q[1] - p[1]) / L) * 3, y = (p[1] + q[1]) / 2 + ((q[0] - p[0]) / L) * 3; return ground.height(x, y) }).sort((x, y) => x - y), z = heights[heights.length >> 1] - 0.06
     if (z < 1.5) continue
-    m.flat(ring, [], z, top); ring.forEach((p, i) => m.quad(p, ring[(i + 1) % ring.length], -0.5, z, side, 1, 1))
+    m.flat(ring, [], z, top, 'concrete'); ring.forEach((p, i) => m.wall(p, ring[(i + 1) % ring.length], -0.5, z, side, 'concrete'))
   }
-  if (!m.pos.length) return null
-  const mesh = new THREE.Mesh(m.geometry(), new THREE.MeshStandardNodeMaterial({ vertexColors: true })); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.name = 'piers'
+  if (!m.count) return null
+  const mesh = new THREE.Mesh(m.geometry(), solidMaterial()); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.name = 'piers'
   return mesh
 }
