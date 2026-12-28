@@ -7,7 +7,7 @@ import type { Ground } from '../world/ground.ts'
 /** steer: 1 is full left, -1 full right. */
 export interface Input { pedal: number; brake: number; steer: number; push: boolean }
 export const REST: Input = { pedal: 0, brake: 0, steer: 0, push: false }
-export interface Bike { p: Vec; heading: number; v: number; yaw: number; lean: number; legs: number; watts: number; crank: number; grade: number; odometer: number; climb: number; /** Height of the wheels; on a bridge that is not the ground. NaN before the first step. */ z: number }
+export interface Bike { p: Vec; heading: number; v: number; yaw: number; lean: number; legs: number; watts: number; crank: number; grade: number; odometer: number; climb: number; /** Height of the wheels; on a bridge that is not the ground. NaN before the first step. */ z: number; /** On foot, pushing the bike. Missing means riding. */ walking?: boolean }
 export type Surface = 'road' | 'off'
 
 /** Power levels in watts, from relaxed to fit. `push` multiplies them while the legs last. */

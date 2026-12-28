@@ -5,7 +5,7 @@ import type { Vec } from '../geo/coords.ts'
 import type { City } from '../world/city.ts'
 import type { Edge } from '../world/graph.ts'
 import { Shell, type P3 } from './shell.ts'
-import { shareOf } from './stretch.ts'
+import { shareOf } from '../world/masonry.ts'
 
 /** Metres from the middle: the edge lines, the end of the asphalt, and the outer line of a buffer. */
 export const TRACK_LINE = 1.2, TRACK_EDGE = 1.4, BUFFER = 1.8

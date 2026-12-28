@@ -84,9 +84,17 @@ test('a bikeway beside a street is opened where a way with a crossing or a lower
   const drive = way(3, 'service', [11, 31, 32], [[200, 0], [200, 5], [200, 14]])
   assert.equal(town([drive]).list.length, 0, 'the map says nothing of a way across'); assert.equal(town([point(12, { highway: 'crossing' })]).list.length, 0, 'a crossing that leads nowhere near')
   assert.equal(town([drive, point(31, { kerb: 'raised' })]).list.length, 0); assert.equal(town([{ ...drive, tags: { highway: 'service', access: 'private' } }, point(31, { kerb: 'lowered' })]).list.length, 0)
-  const one = town([drive, point(31, { kerb: 'lowered' })]); assert.deepEqual(one.list.map((o) => [o.crossing, o.street, o.cycleway, o.p]), [[11, 1, 2, [200, 10]]]); assert.deepEqual([...one.cuts].sort((a, b) => a - b), [-1, 11], 'both are cut, the bikeway at a new point')
-  const foot = [way(4, 'footway', [12, 41], [[300, 0], [300, 8]]), point(12, { highway: 'crossing' })]; assert.equal(town(foot).list.length, 1, 'a way that nearly reaches it')
-  assert.equal(town([way(5, 'footway', [10, 50], [[0, 0], [0, 10]]), point(10, { highway: 'crossing' })]).list.length, 0, 'there is a way on already')
+  const one = town([drive, point(31, { kerb: 'lowered' })]); assert.deepEqual(one.list.map((o) => [o.from, o.street, o.cycleway, o.p]), [[11, 1, 2, [200, 10]]]); assert.deepEqual([one.list[0].by, one.list[0].reaches, one.list[0].crossing, one.list[0].kerb], ['driveway', true, undefined, 'lowered'], 'a kerb is not called a crossing'); assert.deepEqual([...one.cuts].sort((a, b) => a - b), [-1, 11], 'both are cut, the bikeway at a new point')
+  const foot = [way(4, 'footway', [12, 41], [[300, 0], [300, 8]]), point(12, { highway: 'crossing' })]; const near = town(foot).list; assert.deepEqual(near.map((o) => [o.by, o.reaches, o.crossing, o.kerb]), [['foot', false, 'street', undefined]], 'a way that nearly reaches it, and says so')
+  // What it claims: a crossing on a driveway is not one over the street, and a raised kerb is told before a lowered one.
+  assert.deepEqual(town([drive, point(31, { highway: 'crossing' })]).list.map((o) => [o.crossing, o.kerb]), [['driveway', undefined]])
+  assert.deepEqual(town([way(6, 'footway', [12, 61, 62], [[300, 0], [300, 5], [300, 10]]), point(12, { highway: 'crossing', kerb: 'lowered' }), point(61, { kerb: 'raised' })]).list.map((o) => [o.reaches, o.crossing, o.kerb]), [[true, 'street', 'raised']])
+  // A bikeway on each side of one crossing: two ways on. A street that lies between is not walked over, and where bikeway and street share a point there is a way on already.
+  const across = way(7, 'footway', [71, 12, 72], [[300, 10], [300, 0], [300, -10]]), south = way(8, 'cycleway', [80, 81], [[0, -10], [400, -10]]), mark = point(12, { highway: 'crossing' })
+  assert.deepEqual(town([across, south, mark]).list.map((o) => [o.from, o.cycleway]), [[12, 2], [12, 8]])
+  assert.equal(town([way(9, 'residential', [90, 91, 92], [[0, 5], [300, 5], [400, 5]]), way(7, 'footway', [12, 91, 71], [[300, 0], [300, 5], [300, 10]]), mark]).list.length, 0, 'the crossing is over the first street, and the second lies between')
+  const beyond = (first: number, y: number) => town([way(10, 'primary', [13, 14, 15], [[400, 0], [420, 0], [430, 0]]), way(11, 'cycleway', [first, 95], [[420, y], [420, 60]]), way(12, 'footway', [15, 96], [[430, 0], [420, 10]]), point(15, { highway: 'crossing' })]).list.length
+  assert.deepEqual([beyond(14, 0), beyond(94, 4)], [0, 1], 'shut only where the two share a point')
 })
 test('a bridge is a straight line that clears the street under it, its way up rises no more than that, and the street stays', () => {
   const edge = (a: number, b: number, pts: Vec[], more: Partial<PackEdge>): PackEdge => ({ a, b, way: a, name: '', kind: 'path', cls: 'cycleway', pts, fwd: 1, back: 1, mid: 0, busF: 0, busB: 0, lanesKnown: true, oneway: false, bikeBack: false, bikeOk: true, bikeLeft: false, parkL: false, parkR: false, roomL: 30, roomR: 30, bridge: false, crossF: false, crossB: false, ...more })
@@ -218,6 +226,18 @@ it('a street says on which hand a bikeway of its own runs, and has none of its o
   assert.ok(on('Azərbaycan prospekti').every((e) => e.src.bikewayOn === 'right')); assert.ok(on('Bülbül prospekti').filter((e) => e.line.length > 40).every((e) => e.src.bikewayOn === 'left'))
   for (const e of g.edges) if (e.src.bikewayOn) { const q = e.line.place(e.line.length / 2).p; assert.ok(e.src.kind === 'street' && [...g.around(q, 40)].some((o) => o.src.cls === 'cycleway'), `way ${e.src.way}`) }
 })
+it('every way onto a bikeway that the pack tells of is on the map, and tells no more than the map does', () => {
+  const { graph: g, data, info } = baku.load(), osm: Osm[] = JSON.parse(readFileSync(RAW, 'utf8')).elements, { toLocal } = projection(info.origin), marks = osm.filter((o) => o.type === 'node' && (o.tags?.highway === 'crossing' || o.tags?.kerb)).map((o) => ({ tags: o.tags!, p: toLocal((o as unknown as { lon: number }).lon, (o as unknown as { lat: number }).lat) }))
+  assert.ok(data.onto!.length > 60, `${data.onto!.length}`); assert.equal(new Set(data.onto!.map((o) => `${o.street} ${o.bikeway}`)).size, data.onto!.length)
+  for (const o of data.onto!) {
+    const [a, b] = [g.nodes[o.street], g.nodes[o.bikeway]], on = new Line([a, b]), between = marks.filter((m) => on.nearest(m.p).d < 6), here = `${a} to ${b}`
+    assert.ok(g.at[o.street].some((i) => g.edges[i].src.kind === 'street') && g.at[o.bikeway].some((i) => g.edges[i].src.cls === 'cycleway') && dist(a, b) <= 25, here)
+    assert.ok(o.crossing || o.kerb, here); if (o.crossing) assert.ok(between.some((m) => m.tags.highway === 'crossing'), here); assert.equal(between.some((m) => m.tags.kerb), !!o.kerb, here); if (o.kerb) assert.ok(between.some((m) => m.tags.kerb === o.kerb), here)
+  }
+  // The three stretches the safety critic found beside a bikeway: at the end of each the map shows a crossing over the street that leads to it.
+  for (const [lon, lat, way] of [[49.85417, 40.37517, 1337157216], [49.85018, 40.37413, 1337157218], [49.84793, 40.37228, 1337157220]]) assert.ok(data.onto!.some((o) => o.crossing === 'street' && dist(g.nodes[o.street], toLocal(lon, lat)) < 12 && g.at[o.bikeway].some((i) => g.edges[i].src.way === way)), `${way}`)
+})
+
 it('the bikeway beside İstiqlaliyyət Street can be reached at the lowered kerb below the Flame Towers, and a tunnel left out says where it began', () => {
   const { graph: g, info, streets } = baku.load(), at = projection(info.origin).toLocal(49.83125, 40.36652), ends = g.edges.filter((e) => e.src.way === 1447551310).flatMap((e) => [e.a, e.b]).filter((n) => dist(g.nodes[n], at) < 3); assert.ok(ends.length === 2, 'the bikeway is cut there')
   assert.ok(g.nodes.some((p, n) => dist(p, at) < 20 && g.at[n].some((i) => g.edges[i].src.name === 'İstiqlaliyyət küçəsi' && g.edges[i].src.kind === 'street')))

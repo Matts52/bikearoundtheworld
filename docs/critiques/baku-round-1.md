@@ -1,6 +1,6 @@
 # Critique, Baku, round 1 (unfinished)
 
-Build: commit fbd39f4, Baku pack 97b1e923bdf6, 2026-12-27. Critics back: `cycling-safety-expert`, `code-reviewer`, `fidelity-auditor`, `playtester`. At work: `qa-engineer`. Not started: `performance-engineer` (needs a quiet machine). No human verdict is recorded. **Decision so far: not ready.**
+Build: commit fbd39f4, Baku pack 97b1e923bdf6, 2026-12-27. Critics back: `cycling-safety-expert`, `code-reviewer`, `fidelity-auditor`, `playtester`, `qa-engineer`. Not started: `performance-engineer` (needs a quiet machine). No human verdict is recorded. **Decision so far: not ready.**
 
 "Fixed" means committed with a test, and not yet judged again by the critic who found it.
 
@@ -35,10 +35,14 @@ Cost of the first two: up to 5 pushes in a ride, from 3. The critic has not seen
 
 | Severity | Finding | Outcome |
 |---|---|---|
-| High | Left forks off wide streets where cars go on to the rider's right, with no push: 50 on 160 rides, 14 of them told "Continue" | open |
+| High | Left forks off wide streets where cars go on to the rider's right, with no push: 50 on 160 rides, 14 of them told "Continue" | built by the critic's rule: 182 places on the present pack, 2 of them not told because the ride starts 3 m before; to be judged again |
 | Medium | A level is not told again after more than 100 m of another: about 160 times | open |
 | Medium | Never told: 9 notes on car doors, 4 on a bikeway on the left, 2 on a steep way down, 1 on which way a bikeway runs | open |
-| Medium | Three Hard stretches of 214, 271 and 260 m beside a cycleway | open |
+| Medium | Three Hard stretches of 214, 271 and 260 m beside a cycleway | 271 and 214 m solved in pack 0d81ebb2e4b6; 260 m waits for a push from one bikeway to another |
+
+**A correction to 714d570.** Its message says the 26 joins were made only where the map shows a crossing or a lowered kerb. Checked again: 9 have a crossing over the street, 15 only one over a driveway (2 of these also a lowered kerb), and 2 had nothing on the way itself and are withdrawn. Pack 0d81ebb2e4b6 says for each of its 82 joins what the map shows.
+
+Ruled after the third look: living streets keep their range (Easy would turn unknown into calm); pushes up to 200 m apart become one walk where that costs at most 30 seconds.
 
 Ruled acceptable: 71 m and 147 m beside a bikeway, where the map shows no link.
 
@@ -89,11 +93,32 @@ Best moments: round the Old City wall to the gate, and the Flame Towers filling 
 |---|---|---|
 | High | "Get off and push" cannot be done: no control, the rider stays seated, riding the turn goes unnoticed | open |
 | High | A rider can go over 100 m out on the Caspian without a word | open |
-| High | 28 May to the Old City, first crossing: the line cuts a sidewalk corner into a parked van, about 90 words on screen; with larger text the notes cover the rider | open |
-| High | The lower-stress route ends with 370 m on six-lane Neftçilər (Hard) beside a Calm path, and nothing says why | open |
+| High | 28 May to the Old City, first crossing: the line cuts a sidewalk corner into a parked van, about 90 words on screen; with larger text the notes cover the rider | the line goes straight over since; the words on screen open |
+| High | The lower-stress route ends with 370 m on six-lane Neftçilər (Hard) beside a Calm path, and nothing says why | the route is right: the Calm path is across six lanes and the map shows no crossing at its end. The sentence that says so waits for the merge |
 | Medium | Əziz Əliyev: "Calm, painted bikeway" on the card, "street for walking" in a note | open |
 | Medium | An imported route loses its warnings and names | open |
 | Medium | Some places have no English; "old city" and "maiden tower" find hotels first; "train station" finds nothing | open |
-| Medium | The seafront hardly shows the sea; a grey veil at a red light near the towers; the place to find is behind you | open |
-| Medium | Bülbül crossing: hit by a car on green and told "riding against the traffic", once in five | open |
+| Medium | The seafront hardly shows the sea: looked at again after the quay was drawn, the water is 157 m from the path of the suggested ride | decided, to build after the merge: start by the ferry terminal (49.85797, 40.37290), 2,230 m, all Calm, the first 186 m within 40 m of the water, which is a harbour basin and not the open sea. "Bike path along the sea", "Start by the Caspian" and "The sea and the Old City" claim too much and change with it |
+| Medium | A grey veil at a red light near the towers. Every city, on main too: the camera ends up inside a van that waits behind and fades to half only | a fix is staged, for after the merge |
+| Medium | The place to find is behind you | open |
+| **Blocker**, by the safety critic; medium at first | Bülbül crossing: hit by a car on green, once in five. The cause is the light and not the driver: a bikeway beside a street takes that street's green, and the line crosses in front of cars with the same green | open. Ruling: go only while the crossed cars are held, say so, and draw no bicycle light the map does not have. Counted: 30 such ways in Baku, on 50 of 160 rides. The rule covers 17; at the other 13 the cars are never all held at once, so the line has to move. **San Francisco has 59 and Saskatoon 38**, not changed here |
 | Low | "You have arrived" from 280 m; Escape closes the whole map | open |
+
+## Hunting for bugs
+
+Code of 714d570, Baku pack 61583c564a01, by the `qa-engineer` agent, in the running game.
+
+| Severity | Finding | Outcome |
+|---|---|---|
+| High | Both arches of Qoşa Qala and the single north gate look open and stop the rider, where the suggested ride says to push through | open |
+| Medium | The Old City's west and south walls, the pillars of three gates and the quay's railing let a rider through, into the sea too | open |
+| Medium | Every city, on main too: a stop in mid-block or an imported ride announces the next crossing far too early: 107 false notes in 40 imported Baku rides | open |
+| Low | Vehicles overlap near 49.8600, 40.3746; file messages: a file cut off says "Matched"; notes that begin in lower case | open |
+
+Not met: gradients shown at 10 blocks and not 20 (FRQ-10); where Lower stress and Direct are the same, nothing says why (FRQ-13); Matt has not ridden (FRQ-11). Many criteria could not be told: its table is in the agent's report, not here.
+
+Held up: no trace of Baku in the other cities, broken and foreign files and saves, reloading and changing city in mid-ride, the park bridge, the map's edge on three sides, no "safe", "undefined" or "NaN" on screen.
+
+Not tested: 30 minutes of riding (memory rose from 37 to 63 MB in 46 simulated minutes, cause unknown), the east edge, piers, other browsers, a real gamepad.
+
+**Round 1 is complete but for the speed test.** Main has moved by 34 commits, so what is open here is built after the merge.
