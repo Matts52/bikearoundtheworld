@@ -103,7 +103,7 @@ export class Heavens {
     air.haze.value.setRGB(...(sums.haze as [number, number, number])); air.middle.value.setRGB(...(sums.middle as [number, number, number])); air.top.value.setRGB(...(sums.top as [number, number, number]))
     // What falls on the road and the walls: the sky, and the sun on the half of the street it reaches.
     const sun = [this.sun.colour.r, this.sun.colour.g, this.sun.colour.b].map((x) => (x * power) / Math.PI), sky = [0, 1, 2].map((c) => (sums.haze[c] + sums.middle[c] + sums.top[c]) / 3)
-    const road = ROAD.map((k, c) => k * (sky[c] * 0.8 + sun[c] * Math.max(0, this.sun.way.y) * 0.5)), wall = FRONTS.map((k, c) => k * (sky[c] * 0.7 + sun[c] * 0.35)), glow = GLOW.map((x) => x * s.night)
+    const road = ROAD.map((k, c) => k * (sky[c] * 0.8 + sun[c] * Math.max(0, this.sun.way.y) * 0.3)), wall = FRONTS.map((k, c) => k * (sky[c] * 0.6 + sun[c] * 0.2)), glow = GLOW.map((x) => x * s.night)
     for (let y = 0; y < H; y++) { const up = ((y + 0.5) / H) * 2 - 1; for (let x = 0; x < W; x++) {
       const o = (y * W + x) * 4, u = (x + 0.5) / W, roof = 0.17 + 0.05 * Math.sin(u * 44) * Math.sin(u * 19 + 1) + 0.03 * Math.sign(Math.sin(u * 120))
       // Under so blue a sky a camera turns its white towards blue: the light keeps half of the colour that the picture shows.

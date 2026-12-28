@@ -7,18 +7,24 @@ export interface Ring { /** Metres from the middle to the edge. */ half: number;
 class Lamp extends THREE.Object3D { target = new THREE.Object3D(); castShadow = true; shadow!: THREE.DirectionalLightShadow }
 const spin = new THREE.Matrix4(), right = new THREE.Vector3(), up = new THREE.Vector3(), ZERO = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0)
 
+const sizeOf = (g: THREE.BufferGeometry) => { if (!g.boundingSphere) g.computeBoundingSphere(); return g.boundingSphere!.radius }
+
 export class Shade extends THREE.ShadowBaseNode {
   private rings: (Ring & { lamp: Lamp; node: N; mid: N })[]
   private x = uniform(new THREE.Vector3(1, 0, 0)); private y = uniform(new THREE.Vector3(0, 0, 1))
   private beat = 0
   constructor(light: THREE.DirectionalLight, list: Ring[]) {
     super(light)
-    this.rings = list.map((r) => {
+    this.rings = list.map((r, i) => {
       const lamp = new Lamp(), s = light.shadow.clone(), c = s.camera, dot = (r.half * 2) / r.dots
       s.shadowNode = undefined as never
       c.left = c.bottom = -r.half; c.right = c.top = r.half; c.near = -500; c.far = 700; c.updateProjectionMatrix() // a tower behind the sun's own place still throws its shadow here
       s.mapSize.set(r.dots, r.dots); s.bias = -0.00006 - dot * 0.0006; s.normalBias = 0.015 + dot * 0.9; s.autoUpdate = false; s.needsUpdate = true; lamp.shadow = s
-      return { ...r, lamp, node: shadow(lamp as never, s), mid: uniform(new THREE.Vector2()) }
+      const node: N = shadow(lamp as never, s), plain = node.getShadowRenderObjectFunction.bind(node), draws = new WeakMap<object, unknown>()
+      // What is too small to throw a shadow that anybody could see from this far is left out: cars and railings in the widest ring.
+      const least = dot * 12
+      if (i > 0) node.getShadowRenderObjectFunction = (...a: unknown[]) => { const f = plain(...a) as (...b: unknown[]) => void; let mine = draws.get(f); if (!mine) draws.set(f, mine = (o: THREE.Mesh, ...rest: unknown[]) => { if (o.name === 'railings' || (o as THREE.InstancedMesh).isInstancedMesh && sizeOf(o.geometry) < least) return; f(o, ...rest) }); return mine }
+      return { ...r, lamp, node, mid: uniform(new THREE.Vector2()) }
     })
   }
   override setup(): N {
