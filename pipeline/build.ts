@@ -15,6 +15,7 @@ import { areaKind, type ParkRecord, readParks, treeShapes } from './parks.ts'
 import { giveDoors, kindOf as kindOfPlace, openStreets, readPlaces } from './places.ts'
 import { sanFrancisco } from './san-francisco.ts'
 import { saskatoon } from './saskatoon.ts'
+import { findSpots } from './spots.ts'
 import { type Bounds, onMap } from '../src/world/area.ts'
 import { projection, type Vec } from '../src/geo/coords.ts'
 import { sectionOf } from '../src/world/section.ts'
@@ -553,8 +554,10 @@ export async function build(AREA: Area, city: (frame: Frame) => Promise<Records>
 
   // ---------- Places (OpenStreetMap only), each with a spot on a street a rider can reach
   const { places, left: placesLeft } = readPlaces([...fetched('places'), ...fetched('buildings', parts.slice(1)).filter((o) => kindOfPlace(o.tags ?? {})?.what === 'tower').map((o) => ({ ...o, timestamp: records.sources.streets.taken }))], pt, (p) => inArea(p, 0), records.searched, records.quarters, records.halls)
+  const reachable = openStreets(graph, boxes), fly = findSpots(AREA.id, graph, reachable, toLocal)
+  streets.spots = fly.spots
+  report['places to fly to'] = { found: fly.spots.length, 'not on this map': fly.lost.join(', '), 'looking against a one-way street': fly.against.join(', ') } as unknown as Report[string]
   // Nobody gets off a bridge at what lies under it.
-  const reachable = openStreets(graph, boxes)
   for (const id of Object.keys(data.decks ?? {})) reachable.delete(Number(id))
   giveDoors(places, graph, reachable)
   streets.places = places.map(({ ring: _, ...p }) => p)
