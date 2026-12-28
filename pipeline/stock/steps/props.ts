@@ -1,4 +1,5 @@
 // Things that stand on the sidewalk, made by others: thinned to a near and a far shape each, their lettering and marks taken off, their pictures joined into one stack.
+// @ts-expect-error three.js ships it without types
 import { MeshoptSimplifier } from 'three/examples/jsm/libs/meshopt_simplifier.module.js'
 import sharp from 'sharp'
 import type { Row } from '../ledger.ts'
@@ -48,7 +49,7 @@ function open(row: string) {
   let j: Json, bin: Buffer
   if (row.startsWith('sketchfab_')) { const b = raw(row, 'model.glb'), n = b.readUInt32LE(12); j = JSON.parse(b.toString('utf8', 20, 20 + n)); bin = b.subarray(28 + n) } else { j = JSON.parse(raw(row, 'model.gltf').toString()); bin = raw(row, j.buffers[0].uri) }
   const read = (i: number): Float64Array => {
-    const a = j.accessors[i], v = j.bufferViews[a.bufferView], n = ({ SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 } as Record<string, number>)[a.type], [size, get] = ({ 5121: [1, 'readUInt8'], 5123: [2, 'readUInt16LE'], 5125: [4, 'readUInt32LE'], 5126: [4, 'readFloatLE'] } as Record<number, [number, 'readUInt8']>)[a.componentType], step = v.byteStride ?? size * n, out = new Float64Array(a.count * n), at = (v.byteOffset ?? 0) + (a.byteOffset ?? 0)
+    const a = j.accessors[i], v = j.bufferViews[a.bufferView], n = ({ SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 } as Record<string, number>)[a.type], [size, get] = ({ 5121: [1, 'readUInt8'], 5123: [2, 'readUInt16LE'], 5125: [4, 'readUInt32LE'], 5126: [4, 'readFloatLE'] } as unknown as Record<number, [number, 'readUInt8']>)[a.componentType], step = v.byteStride ?? size * n, out = new Float64Array(a.count * n), at = (v.byteOffset ?? 0) + (a.byteOffset ?? 0)
     for (let k = 0; k < a.count; k++) for (let c = 0; c < n; c++) out[k * n + c] = bin[get](at + k * step + c * size)
     return out
   }
