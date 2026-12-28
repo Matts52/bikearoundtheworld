@@ -1,6 +1,6 @@
 # BUG-19: Riding makes 102 MB of garbage a second
 
-Status: open, found by measurement 2026-12-27 ([research 9, finding 4](../research/09-performance-investigation.md#4-garbage)). Severity: medium. Owner: one slice per owner, below. Size: medium, in slices. Part of [FRQ-24](../frq/frq-24-world-class-speed.md).
+Status: better in [cycle 9](../cycles/cycle-9-photoreal.md): a traffic step makes half to a quarter of the garbage; the whole frame not re-measured. Before: open, found by measurement 2026-12-27 ([research 9, finding 4](../research/09-performance-investigation.md#4-garbage)). Severity: medium. Owner: one slice per owner, below. Size: medium, in slices. Part of [FRQ-24](../frq/frq-24-world-class-speed.md).
 
 ## What happens
 

@@ -22,42 +22,45 @@ Written 2026-12-26, then revised against the first playable version (pull reques
 | [FRQ-14](frq-14-names-in-two-languages.md) | Names in two languages | CITY-2, EXPL-1 | Medium | No | [built](../cycles/cycle-8-baku-d.md), but for signs in Baku's style |
 | [FRQ-15](frq-15-streets-for-walking.md) | Streets for walking | RIDE-1 | A: small. B: large | No | part A [built](../cycles/cycle-8-baku-d.md), and walking the bike |
 | [FRQ-16](frq-16-buildings-and-trees-without-a-survey.md) | Buildings and trees where nobody surveyed them | CITY-1 | Medium | No | parts A and B [built](../cycles/cycle-8-baku-d.md) |
-| [FRQ-17](frq-17-first-two-minutes.md) | A first two minutes that teach by doing | RIDE-1, RIDE-2, EXPL-1 | Medium | 15, "a livelier first two minutes" | requested, from the design audit |
-| [FRQ-18](frq-18-lighter-hud.md) | Less on the screen while riding | RIDE-2, ROUTE-1 | Medium | No | requested, from the design audit |
-| [FRQ-19](frq-19-hills-you-can-feel.md) | Hills and speed you can feel | RIDE-1 | Medium, in slices | No | requested, from the design audit |
-| [FRQ-20](frq-20-arrival.md) | Arrival as the reason for the ride | ROUTE-2, ROUTE-3, ROUTE-4, EXPL-1 | Medium | 19, "arrival's many buttons" | requested, from the design audit |
-| [FRQ-21](frq-21-route-on-the-map.md) | A route that shows its stress and its climb on the map | ROUTE-1 to ROUTE-4 | Medium | No | requested, from the design audit |
-| [FRQ-22](frq-22-sound.md) | Sound that carries the ride | RIDE-1, LIFE-1 | Medium, in slices | 9, sound unheard | requested, from the design audit; Matt listens first |
-| [FRQ-23](frq-23-text-and-contrast.md) | Text you can read: sizes and contrast | RIDE-2 | Small to medium | 15, "larger small print" | requested, from the design audit |
-| [FRQ-24](frq-24-world-class-speed.md) | World-class speed: the map of the work | RIDE-1, RIDE-2, CITY-1 | Very large; 32 tasks | 45, as one line; takes in parts of 22, 23, 25 and 38 | requested; budgets proposed, not agreed |
-| [FRQ-25](frq-25-instant-start.md) | An instant start | RIDE-1 | Large, in parts | Partly: [BUG-1](../bugs/bug-1-slow-first-load.md) | requested; parts A and B can start |
-| [FRQ-26](frq-26-a-lighter-scene.md) | A lighter scene: fewer objects and draws | CITY-1 | Large, in parts | No | requested; five parts can start, three wait for research |
-| [FRQ-27](frq-27-detail-by-distance.md) | Detail by distance, and the far city | CITY-1 | Large | No; takes over FRQ-9 part B | requested; after FRQ-26 part A |
-| [FRQ-28](frq-28-work-off-the-pages-thread.md) | Work off the page's thread | RIDE-1, CITY-1 | Large | No | requested; waits for a decision record |
-| [FRQ-29](frq-29-a-binary-city-pack.md) | A binary city pack | CITY-1, CITY-3 | Large, in parts | No; builds FRQ-9 part A | requested; waits for two research answers |
-| [FRQ-30](frq-30-ground-without-big-pictures.md) | Ground without big pictures | CITY-1 | Large | No | requested; waits for research |
-| [FRQ-31](frq-31-steady-frames-on-any-machine.md) | Steady frames on any machine | RIDE-2 | Medium | Partly: frame times on a base laptop | requested; two parts wait for a way to time the graphics card |
+| [FRQ-17](frq-17-first-two-minutes.md) | A first two minutes that teach by doing | RIDE-1, RIDE-2, EXPL-1 | Medium | 15, "a livelier first two minutes" | partly in [cycle 9](../cycles/cycle-9-photoreal.md): keys shown on the first ride, no tutorial |
+| [FRQ-18](frq-18-lighter-hud.md) | Less on the screen while riding | RIDE-2, ROUTE-1 | Medium | No | built in [cycle 9](../cycles/cycle-9-photoreal.md), waiting for the player's verdict |
+| [FRQ-19](frq-19-hills-you-can-feel.md) | Hills and speed you can feel | RIDE-1 | Medium, in slices | No | partly in [cycle 9](../cycles/cycle-9-photoreal.md): camera, standing, tricks |
+| [FRQ-20](frq-20-arrival.md) | Arrival as the reason for the ride | ROUTE-2, ROUTE-3, ROUTE-4, EXPL-1 | Medium | 19, "arrival's many buttons" | withdrawn 2026-12-28: the player took route planning out |
+| [FRQ-21](frq-21-route-on-the-map.md) | A route that shows its stress and its climb on the map | ROUTE-1 to ROUTE-4 | Medium | No | withdrawn 2026-12-28: the player took route planning out |
+| [FRQ-22](frq-22-sound.md) | Sound that carries the ride | RIDE-1, LIFE-1 | Medium, in slices | 9, sound unheard | built in [cycle 9](../cycles/cycle-9-photoreal.md); nobody has listened to it yet |
+| [FRQ-23](frq-23-text-and-contrast.md) | Text you can read: sizes and contrast | RIDE-2 | Small to medium | 15, "larger small print" | built in [cycle 9](../cycles/cycle-9-photoreal.md) with the new screens; contrast not measured |
+| [FRQ-24](frq-24-world-class-speed.md) | World-class speed: the map of the work | RIDE-1, RIDE-2, CITY-1 | Very large; 32 tasks | 45, as one line; takes in parts of 22, 23, 25 and 38 | about half in [cycle 9](../cycles/cycle-9-photoreal.md); frame, start and memory budgets not proven on a quiet machine |
+| [FRQ-25](frq-25-instant-start.md) | An instant start | RIDE-1 | Large, in parts | Partly: [BUG-1](../bugs/bug-1-slow-first-load.md) | the first screen is instant since [cycle 9](../cycles/cycle-9-photoreal.md); the city behind it is not |
+| [FRQ-26](frq-26-a-lighter-scene.md) | A lighter scene: fewer objects and draws | CITY-1 | Large, in parts | No | partly in [cycle 9](../cycles/cycle-9-photoreal.md): pools and fewer draws, but more triangles |
+| [FRQ-27](frq-27-detail-by-distance.md) | Detail by distance, and the far city | CITY-1 | Large | No; takes over FRQ-9 part B | built for trees, vehicles, people, fronts and the far city in [cycle 9](../cycles/cycle-9-photoreal.md) |
+| [FRQ-28](frq-28-work-off-the-pages-thread.md) | Work off the page's thread | RIDE-1, CITY-1 | Large | No | partly in [cycle 9](../cycles/cycle-9-photoreal.md): ground, the world map and picture files; measured, a worker for tiles gains nothing before FRQ-29 |
+| [FRQ-29](frq-29-a-binary-city-pack.md) | A binary city pack | CITY-1, CITY-3 | Large, in parts | No; builds FRQ-9 part A | partly in [cycle 9](../cycles/cycle-9-photoreal.md): streets, records and heights packed smaller; tiles are still text |
+| [FRQ-30](frq-30-ground-without-big-pictures.md) | Ground without big pictures | CITY-1 | Large | No | built in [cycle 9](../cycles/cycle-9-photoreal.md): one material on small squares |
+| [FRQ-31](frq-31-steady-frames-on-any-machine.md) | Steady frames on any machine | RIDE-2 | Medium | Partly: frame times on a base laptop | partly in [cycle 9](../cycles/cycle-9-photoreal.md): resolution follows the frame time |
 | [FRQ-32](frq-32-new-york.md) | A map of New York | CITY-3 | Large | No | built in [cycle 3, New York](../cycles/cycle-3-new-york.md), waiting for the player to ride it |
-| [FRQ-34](frq-34-photoreal-city.md) | A photoreal city: the map of the work | CITY-1, CITY-3, RIDE-2 | Very large; 30 tasks | 49 | requested; direction and budgets proposed, not agreed |
-| [FRQ-35](frq-35-light-and-sky.md) | Light and sky like a photograph | CITY-1 | Medium, in parts | No | requested; tone mapping can start |
-| [FRQ-36](frq-36-photographed-surfaces.md) | Photographed surfaces: road, walls, roofs, ground | CITY-1 | Large | No | requested; waits for the asset step and two research answers |
-| [FRQ-37](frq-37-each-citys-own-buildings.md) | Each city's own buildings | CITY-1, CITY-2, CITY-3 | Large | No | requested; part A can start after BUG-24 |
-| [FRQ-38](frq-38-rooms-and-shop-fronts.md) | Rooms behind windows, and real shop fronts | CITY-1, EXPL-1 | Medium | No | requested; after FRQ-37 |
-| [FRQ-39](frq-39-trees-with-branches-and-leaves.md) | Trees with branches and leaves | CITY-1 | Large | No | requested |
-| [FRQ-40](frq-40-vehicles-from-real-models.md) | Vehicles from real models | CITY-1, LIFE-1 | Medium | No; follows FRQ-7 | requested |
-| [FRQ-41](frq-41-people-and-rider.md) | People, and a rider, who look like people | CITY-1, LIFE-1 | Large | Partly: 23, a choice of rider | requested |
-| [FRQ-42](frq-42-between-kerb-and-wall.md) | What stands between the kerb and the wall | CITY-1, EXPL-1 | Medium | Partly: 30, street-name signs | requested |
-| [FRQ-43](frq-43-the-city-from-far-and-above.md) | The city from far and above | CITY-1, CITY-3 | Large | No; builds on FRQ-27 part D | requested |
-| [FRQ-44](frq-44-handlebars-view.md) | A view over the handlebars | RIDE-1, RIDE-2 | Medium | No | requested |
-| [FRQ-45](frq-45-time-of-day.md) | Time of day | CITY-1 | Medium | No | requested; after FRQ-35 |
-| [FRQ-46](frq-46-photo-mode.md) | Photo mode, and a clean screen | EXPL-1, RIDE-2 | Small | No | requested |
-| [FRQ-47](frq-47-picture-levels.md) | Picture levels a player can trust | RIDE-2 | Small | No; beside FRQ-31 | requested |
-| [FRQ-48](frq-48-more-to-do-on-the-bike.md) | More to do on the bike | RIDE-1, RIDE-2 | Medium | No | requested; Matt chooses, the safety expert rules on tricks |
+| [FRQ-34](frq-34-photoreal-city.md) | A photoreal city: the map of the work | CITY-1, CITY-3, RIDE-2 | Very large; 30 tasks | 49 | built in [cycle 9](../cycles/cycle-9-photoreal.md), waiting for the player's verdict |
+| [FRQ-35](frq-35-light-and-sky.md) | Light and sky like a photograph | CITY-1 | Medium, in parts | No | built in [cycle 9](../cycles/cycle-9-photoreal.md), waiting for the player's verdict |
+| [FRQ-36](frq-36-photographed-surfaces.md) | Photographed surfaces: road, walls, roofs, ground | CITY-1 | Large | No | built in [cycle 9](../cycles/cycle-9-photoreal.md), waiting for the player's verdict |
+| [FRQ-37](frq-37-each-citys-own-buildings.md) | Each city's own buildings | CITY-1, CITY-2, CITY-3 | Large | No | built in [cycle 9](../cycles/cycle-9-photoreal.md), waiting for the player's verdict |
+| [FRQ-38](frq-38-rooms-and-shop-fronts.md) | Rooms behind windows, and real shop fronts | CITY-1, EXPL-1 | Medium | No | built in [cycle 9](../cycles/cycle-9-photoreal.md), waiting for the player's verdict |
+| [FRQ-39](frq-39-trees-with-branches-and-leaves.md) | Trees with branches and leaves | CITY-1 | Large | No | built in [cycle 9](../cycles/cycle-9-photoreal.md), waiting for the player's verdict |
+| [FRQ-40](frq-40-vehicles-from-real-models.md) | Vehicles from real models | CITY-1, LIFE-1 | Medium | No; follows FRQ-7 | built in [cycle 9](../cycles/cycle-9-photoreal.md), waiting for the player's verdict |
+| [FRQ-41](frq-41-people-and-rider.md) | People, and a rider, who look like people | CITY-1, LIFE-1 | Large | Partly: 23, a choice of rider | built in [cycle 9](../cycles/cycle-9-photoreal.md), waiting for the player's verdict |
+| [FRQ-42](frq-42-between-kerb-and-wall.md) | What stands between the kerb and the wall | CITY-1, EXPL-1 | Medium | Partly: 30, street-name signs | built in [cycle 9](../cycles/cycle-9-photoreal.md), waiting for the player's verdict |
+| [FRQ-43](frq-43-the-city-from-far-and-above.md) | The city from far and above | CITY-1, CITY-3 | Large | No; builds on FRQ-27 part D | built in [cycle 9](../cycles/cycle-9-photoreal.md), waiting for the player's verdict |
+| [FRQ-44](frq-44-handlebars-view.md) | A view over the handlebars | RIDE-1, RIDE-2 | Medium | No | built in [cycle 9](../cycles/cycle-9-photoreal.md), waiting for the player's verdict |
+| [FRQ-45](frq-45-time-of-day.md) | Time of day | CITY-1 | Medium | No | built in [cycle 9](../cycles/cycle-9-photoreal.md), waiting for the player's verdict |
+| [FRQ-46](frq-46-photo-mode.md) | Photo mode, and a clean screen | EXPL-1, RIDE-2 | Small | No | built in [cycle 9](../cycles/cycle-9-photoreal.md), waiting for the player's verdict |
+| [FRQ-47](frq-47-picture-levels.md) | Picture levels a player can trust | RIDE-2 | Small | No; beside FRQ-31 | built in [cycle 9](../cycles/cycle-9-photoreal.md): low, medium, high, film |
+| [FRQ-48](frq-48-more-to-do-on-the-bike.md) | More to do on the bike | RIDE-1, RIDE-2 | Medium | No | partly in [cycle 9](../cycles/cycle-9-photoreal.md): wheelie, hop, skid, stand, no hands |
 | [FRQ-49](frq-49-the-card-chooses-what-to-draw.md) | The graphics card chooses what to draw | CITY-1 | Large | No; after FRQ-26 | requested; waits for research |
 | [FRQ-50](frq-50-downtown-and-the-embarcadero.md) | Downtown San Francisco and the Embarcadero | CITY-1, RIDE-1, ROUTE-1, EXPL-1 | Large | 37, as one line | built in [cycle 3, downtown](../cycles/cycle-3-downtown.md), waiting for the player to ride it |
 | [FRQ-51](frq-51-towers.md) | Buildings as tall, and as shaped, as the real ones | CITY-1, CITY-2 | Large | No | built in [cycle 3, downtown](../cycles/cycle-3-downtown.md), waiting for the player to ride it |
 | [FRQ-52](frq-52-the-bay-shore.md) | The bay shore: water, piers, bridges and freeways | CITY-1, RIDE-1 | Medium | No | built in [cycle 3, downtown](../cycles/cycle-3-downtown.md), waiting for the player to ride it |
-| [FRQ-53](frq-53-world-map-menu.md) | A world map to choose a city from, and a side menu that folds away | RIDE-2, CITY-3 | Medium | 56 | requested by the player |
+| [FRQ-53](frq-53-world-map-menu.md) | A world map to choose a city from, and a side menu that folds away | RIDE-2, CITY-3 | Medium | 56 | built in [cycle 9](../cycles/cycle-9-photoreal.md), waiting for the player's verdict |
+| [FRQ-54](frq-54-more-of-new-york.md) | More of New York: west to the Hudson and north past 60th Street | CITY-3 | Large | No | requested |
+| [FRQ-55](frq-55-pictures-packed-on-the-card.md) | Photographs that stay packed on the graphics card | RIDE-2 | Medium | No | requested |
+| [FRQ-56](frq-56-more-life-on-the-street.md) | More life on the street | LIFE-1 | Medium, in parts | No | requested |
 
 Sizes are guesses. Requirements are in [the product PRD](../prd/01-product.md).
 

@@ -1,6 +1,6 @@
 # CHORE-23: A ledger of borrowed things, and a credits page
 
-Status: open. For [FRQ-34](../frq/frq-34-photoreal-city.md), wave 0: **before the first borrowed file.** Owners: `architect` agent for the ledger, `gameplay-engineer` agent for the page. Size: small. Shares the credits line with [CHORE-9](chore-9-credits-and-documents.md).
+Status: done in [cycle 9](../cycles/cycle-9-photoreal.md): `pipeline/stock/ledger`, and Credits in the game. Before: open. For [FRQ-34](../frq/frq-34-photoreal-city.md), wave 0: **before the first borrowed file.** Owners: `architect` agent for the ledger, `gameplay-engineer` agent for the page. Size: small. Shares the credits line with [CHORE-9](chore-9-credits-and-documents.md).
 
 ## Why
 

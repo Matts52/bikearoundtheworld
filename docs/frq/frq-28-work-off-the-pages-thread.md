@@ -1,6 +1,6 @@
 # FRQ-28: Work off the page's thread
 
-Status: requested, 2026-12-27, as part of [FRQ-24](frq-24-world-class-speed.md). Requirements: RIDE-1, CITY-1. Evidence: [research 9, findings 3 and 7](../research/09-performance-investigation.md#3-the-frames-that-stall). Lead: `architect` agent. **Waits for the decision record from [RQ-2](../research/10-performance-open-questions.md#rq-2-bake-it-build-it-in-a-worker-or-leave-it).**
+Status: partly in [cycle 9](../cycles/cycle-9-photoreal.md): ground, the world map and picture files; measured, a worker for tiles gains nothing before FRQ-29. Before: requested, 2026-12-27, as part of [FRQ-24](frq-24-world-class-speed.md). Requirements: RIDE-1, CITY-1. Evidence: [research 9, findings 3 and 7](../research/09-performance-investigation.md#3-the-frames-that-stall). Lead: `architect` agent. **Waits for the decision record from [RQ-2](../research/10-performance-open-questions.md#rq-2-bake-it-build-it-in-a-worker-or-leave-it).**
 
 ## Request
 

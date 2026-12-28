@@ -1,6 +1,6 @@
 # FRQ-44: A view over the handlebars
 
-Status: requested, 2026-12-27, as part of [FRQ-34](frq-34-photoreal-city.md), from the player's screenshot of another game's settings. Requirements: RIDE-1, RIDE-2. Owners: `gameplay-engineer` agent, with the `game-designer` agent. Size: medium.
+Status: built in [cycle 9](../cycles/cycle-9-photoreal.md), waiting for the player's verdict. Before: requested, 2026-12-27, as part of [FRQ-34](frq-34-photoreal-city.md), from the player's screenshot of another game's settings. Requirements: RIDE-1, RIDE-2. Owners: `gameplay-engineer` agent, with the `game-designer` agent. Size: medium.
 
 ## Request
 

@@ -28,20 +28,21 @@ Measuring and hosting for world-class speed. From the [performance investigation
 |---|---|---|---|---|---|
 | [CHORE-14](chore-14-time-the-graphics-card.md) | Time the graphics card, and a sharp screen | 0 | `performance-engineer` agent | FRQ-26, FRQ-27, FRQ-31, RQ-4, RQ-5 | open |
 | [CHORE-15](chore-15-measure-the-start-the-player-gets.md) | Measure the start the player gets | 0 | `performance-engineer` agent | BUG-1, FRQ-25 | open |
-| [CHORE-16](chore-16-a-memory-command.md) | A memory command | 0 | `performance-engineer` agent | BUG-17, BUG-19, BUG-21 | open |
-| [CHORE-17](chore-17-a-simulation-benchmark.md) | A simulation benchmark | 0 | `traffic-engineer` agent | BUG-23 | open |
-| [CHORE-18](chore-18-a-gate-on-counts.md) | A gate on counts: draw calls, triangles, bytes | 3 | `performance-engineer` agent | Everything after the first fixes | open |
+| [CHORE-16](chore-16-a-memory-command.md) | A memory command | 0 | `performance-engineer` agent | BUG-17, BUG-19, BUG-21 | done in [cycle 9](../cycles/cycle-9-photoreal.md): `npm run perf:memory` |
+| [CHORE-17](chore-17-a-simulation-benchmark.md) | A simulation benchmark | 0 | `traffic-engineer` agent | BUG-23 | done in [cycle 9](../cycles/cycle-9-photoreal.md): `npm run perf:sim` |
+| [CHORE-18](chore-18-a-gate-on-counts.md) | A gate on counts: draw calls, triangles, bytes | 3 | `performance-engineer` agent | Everything after the first fixes | done in [cycle 9](../cycles/cycle-9-photoreal.md): `npm run perf:counts` |
 | [CHORE-19](chore-19-name-the-machines.md) | Name the machines, and a quiet baseline | 0 | `performance-engineer` agent, with Matt | Agreeing the budgets in FRQ-24 | open |
 | [CHORE-20](chore-20-frame-parts-without-wrapping.md) | Frame parts without wrapping | 0 | `gameplay-engineer` agent | CHORE-18 | open |
 | [CHORE-21](chore-21-choose-a-host.md) | Choose a host | 3 | `architect` agent | FRQ-25 part D, FRQ-29 | open |
+| [CHORE-29](chore-29-measure-on-a-quiet-machine.md) | Measure cycle 9 on a quiet machine | 0 | `performance-engineer` agent | Agreeing the budgets | open |
 
 Preparing for a photoreal city. The first two must exist before the first borrowed file comes in; the last needs Matt.
 
 | ID | Chore | Wave of FRQ-34 | Owner | Needed before | Status |
 |---|---|---|---|---|---|
-| [CHORE-22](chore-22-asset-pipeline.md) | From raw files to small game files | 0 | `architect` agent, `rendering-engineer` agent | FRQ-35, FRQ-36, FRQ-38 to FRQ-42 | open |
-| [CHORE-23](chore-23-asset-ledger-and-credits.md) | A ledger of borrowed things, and a credits page | 0 | `architect` agent, `gameplay-engineer` agent | CHORE-22 | open |
-| [CHORE-24](chore-24-what-records-say-about-buildings.md) | What the records say about each building | 0 | `geospatial-engineer` agent | FRQ-37 part B, FRQ-43 part A | open |
+| [CHORE-22](chore-22-asset-pipeline.md) | From raw files to small game files | 0 | `architect` agent, `rendering-engineer` agent | FRQ-35, FRQ-36, FRQ-38 to FRQ-42 | done in [cycle 9](../cycles/cycle-9-photoreal.md): `npm run stock` |
+| [CHORE-23](chore-23-asset-ledger-and-credits.md) | A ledger of borrowed things, and a credits page | 0 | `architect` agent, `gameplay-engineer` agent | CHORE-22 | done in [cycle 9](../cycles/cycle-9-photoreal.md): `pipeline/stock/ledger`, and Credits in the game |
+| [CHORE-24](chore-24-what-records-say-about-buildings.md) | What the records say about each building | 0 | `geospatial-engineer` agent | FRQ-37 part B, FRQ-43 part A | records joined in [cycle 9](../cycles/cycle-9-photoreal.md); the check of 50 buildings by eye is open |
 | [CHORE-25](chore-25-a-test-of-realism.md) | A test of "looks real" and "looks like this city" | 0 | `fidelity-auditor` agent | Gate G1 | open |
 | [CHORE-26](chore-26-agree-direction-and-budgets.md) | Agree the direction and the budgets, and say so in the documents | 0 | `game-director` agent, with Matt | Waves 3 to 5 | open, waiting for Matt |
 

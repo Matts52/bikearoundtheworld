@@ -1,6 +1,6 @@
 # BUG-25: A garage and a front door every three metres
 
-Status: open, found 2026-12-27 by looking at pictures, then in the code, then counted. Severity: medium: nearly every home, in San Francisco and Saskatoon. New York has no garages (`walkUps`); whether its ground floors have front doors was not looked at. Owner: `rendering-engineer` agent. Size: small.
+Status: fixed in [cycle 9](../cycles/cycle-9-photoreal.md), `tests/fronts.test.ts`. Before: open, found 2026-12-27 by looking at pictures, then in the code, then counted. Severity: medium: nearly every home, in San Francisco and Saskatoon. New York has no garages (`walkUps`); whether its ground floors have front doors was not looked at. Owner: `rendering-engineer` agent. Size: small.
 
 ## What happens
 

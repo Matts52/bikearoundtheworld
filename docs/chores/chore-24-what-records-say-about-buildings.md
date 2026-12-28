@@ -1,6 +1,6 @@
 # CHORE-24: What the records say about each building
 
-Status: open. For [FRQ-34](../frq/frq-34-photoreal-city.md), wave 0. Owner: `geospatial-engineer` agent. Size: medium. Needed before [FRQ-37](../frq/frq-37-each-citys-own-buildings.md) parts B and D and [FRQ-43](../frq/frq-43-the-city-from-far-and-above.md) part A. Method: the `data-audit` skill.
+Status: records joined in [cycle 9](../cycles/cycle-9-photoreal.md); the check of 50 buildings by eye is open. Before: open. For [FRQ-34](../frq/frq-34-photoreal-city.md), wave 0. Owner: `geospatial-engineer` agent. Size: medium. Needed before [FRQ-37](../frq/frq-37-each-citys-own-buildings.md) parts B and D and [FRQ-43](../frq/frq-43-the-city-from-far-and-above.md) part A. Method: the `data-audit` skill.
 
 ## Why
 

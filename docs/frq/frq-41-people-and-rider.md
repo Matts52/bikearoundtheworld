@@ -1,6 +1,6 @@
 # FRQ-41: People, and a rider, who look like people
 
-Status: requested, 2026-12-27, as part of [FRQ-34](frq-34-photoreal-city.md). Requirements: CITY-1, LIFE-1. Owner: `rendering-engineer` agent. Size: large. In wave 5: good people are the hardest thing here, and poor ones look worse than plain ones.
+Status: built in [cycle 9](../cycles/cycle-9-photoreal.md), waiting for the player's verdict. Before: requested, 2026-12-27, as part of [FRQ-34](frq-34-photoreal-city.md). Requirements: CITY-1, LIFE-1. Owner: `rendering-engineer` agent. Size: large. In wave 5: good people are the hardest thing here, and poor ones look worse than plain ones.
 
 ## Request
 
