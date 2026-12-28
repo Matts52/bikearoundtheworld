@@ -10,7 +10,8 @@ npx vite build --minify false --outDir artifacts/dist-profile
 
 | Probe | Question | Needs | About |
 |---|---|---|---|
-| `node scripts/probes/first-visit.ts [--city saskatoon]` | How long from opening the page to the title screen, and from the press to riding? And on a second visit? | `dist/` | 1 min |
+| `node scripts/probes/first-visit.ts [--city saskatoon]` | How long from opening the page to the title screen, and from the press to riding? And on a second visit? **Predates the world map: it waits for a screen that no longer exists. Use `player-start.ts`** | `dist/` | 1 min |
+| `node scripts/probes/player-start.ts [--city new-york]` | The start as the player meets it since the world map: page to map, press to riding, pressed at once and after the idle prefetch. For [research 14](../../docs/research/14-the-start-after-photoreal.md) and [CHORE-15](../../docs/chores/chore-15-measure-the-start-the-player-gets.md) | `dist/` | 3 min |
 | `node --expose-gc scripts/probes/start.ts [city]` | Which part of start-up is large, outside the browser? | the pack | 5 s |
 | `node scripts/probes/profile.ts --dist artifacts/dist-profile` | Which functions take the time and make the garbage, loading and riding? What does the scene hold? | the second build | 1 min |
 | `node scripts/probes/callers.mjs <file.cpuprofile> <function>...` | Who calls a function that the profile names? | a profile from the probe above | 1 s |
