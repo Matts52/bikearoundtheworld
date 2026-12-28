@@ -76,9 +76,9 @@ export class Still {
     this.kinds = {
       posts: pool([{ geometry: merge([rod([0, 0, 0], [0, 0.95, 0], 0.045, '#f3f1ea'), rod([0, 0.62, 0], [0, 0.72, 0], 0.048, '#c9ccd0')]), material: matt }], still),
       poles: pool(mine(signPost()), still), glow: pool([{ geometry: new THREE.PlaneGeometry(15, 15).rotateX(-Math.PI / 2), material: shine }], { reach: 200, shadow: false }),
-      lamps: pool(mine(lampPost()), { reach: 420 }), wood: pool(mine(utilityPole()), { reach: 420 }), sheds: pool(mine(shedBay()), { reach: 260 }),
+      lamps: pool(mine(lampPost()), { reach: 340 }), wood: pool(mine(utilityPole()), { reach: 420 }), sheds: pool(mine(shedBay()), { reach: 260 }),
       racks: pool(mine(id === 'new-york' ? roundRack() : hoopRack()), close), news: pool(mine(newsBox(), true), close), benches: pool(mine(slatBench()), close), guards: pool(mine(treeGuard()), { reach: 70, shadow: false }), fruit: pool(mine(fruit(), true), { reach: 60, shadow: false }),
-      signalPosts: pool(mine(signalPost(look.steel)), { reach: 320 }), heads: pool(mine(signalHead(look.head)), { reach: 420 }), walks: pool(mine(walkHead(look.head)), { reach: 160 }),
+      signalPosts: pool(mine(signalPost(look.steel)), { reach: 320 }), heads: pool(mine(signalHead(look.head)), { reach: 420, shadow: false }), walks: pool(mine(walkHead(look.head)), { reach: 160, shadow: false }),
       bins: pool([{ geometry: bin(), material: thin }], { reach: 160 }), hydrants: pool([{ geometry: hydrant(dye), material: thin }], { reach: 120 }),
     }
     ARMS.forEach((l, i) => { if (look.arms) this.kinds[`mast${i}`] = pool(mine(signalMast(look.steel, l)), { reach: 420 }) })
@@ -89,8 +89,8 @@ export class Still {
     for (const [k] of wanted) this.held.set(k, new Map())
     openProps().then(({ material, shapes }) => {
       for (const [k, name, reach, tinted] of wanted) {
-        const was = this.kinds[k], [fine, plain] = shapes[name], held = this.held.get(k)!, far = reach > 100
-        this.kinds[k] = pool([{ geometry: fine, material, tinted }], { reach, shadow: true, ...(far ? { far: [{ geometry: plain, material, tinted }], farShadow: false, detail: 0.6 } : {}) })
+        const was = this.kinds[k], [fine, plain] = shapes[name], held = this.held.get(k)!
+        this.kinds[k] = pool([{ geometry: fine, material, tinted }], { reach, shadow: true, far: [{ geometry: plain, material, tinted }], farShadow: false, detail: 0.3 })
         for (const [key, items] of held) { was?.drop(key); this.pools.put(this.kinds[k], key, items) } was?.fill([0, 0], { reach: 0, fine: 0 } as never)
       }
     }, (e) => console.warn('No borrowed models', e))

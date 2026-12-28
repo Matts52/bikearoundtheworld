@@ -53,7 +53,7 @@ function figures(): THREE.Texture {
   g.fillStyle = g.strokeStyle = '#0f0'; g.beginPath(); g.arc(54, 15, 9, 0, 7); g.fill(); g.lineWidth = 12; g.stroke(new Path2D('M52 32L48 58')); g.lineWidth = 10; g.stroke(new Path2D('M48 58L62 74L66 92M48 58L40 76L26 90')); g.lineWidth = 8; g.stroke(new Path2D('M52 34L64 48L77 52M52 34L36 42L30 56'))
   const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t
 }
-const LIT = { red: '#ff2d1c', yellow: '#ffb912', green: '#19e08a' }, DARK = { red: '#2c0d0a', yellow: '#2c2109', green: '#0a2318' }, ORDER = ['red', 'yellow', 'green'] as const
+const LIT = { red: '#ff1206', yellow: '#ffab00', green: '#00e07c' }, DARK = { red: '#1d0705', yellow: '#1c1405', green: '#05120c' }, ORDER = ['red', 'yellow', 'green'] as const
 const HAND = new THREE.Color(1, 0, 0), WALK = new THREE.Color(0, 1, 0), NONE = new THREE.Color(0, 0, 0)
 /** Seconds of red left at which people on foot are told not to start any more. */
 const LATE = 9

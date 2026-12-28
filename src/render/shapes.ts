@@ -41,7 +41,7 @@ export const bent = (pts: P3[], r: number, colour: string, sides = 6, steps = pt
 export const lampPost = (steel = '#a9adac', high = 8.6) => merge([
   rod([0, 0, 0], [0, 0.06, 0], 0.22, steel, 8, 0.22, CEMENT), rod([0, 0.05, 0], [0, 0.75, 0], 0.15, steel, 8, 0.125, STEEL), rod([0, 0.75, 0], [0, high, 0], 0.105, steel, 8, 0.055, STEEL), ball(0.06, 0, high, 0, steel, 1, 0.7, 1, 1, STEEL),
   bent([[0, high - 0.55, 0], [0.5, high - 0.12, 0], [1.2, high + 0.18, 0], [1.95, high + 0.26, 0]], 0.035, steel, 6, 9, STEEL), rod([0, high - 0.1, 0], [0.75, high + 0.02, 0], 0.014, steel, 4, 0.014, STEEL), box(0.1, 0.24, 0.16, 0.04, high - 0.55, 0, steel, STEEL),
-  ball(0.2, 2.28, high + 0.25, 0, '#8d9190', 1.75, 0.42, 0.85, 2, STEEL), ball(0.14, 2.38, high + 0.2, 0, '#ffe0a6', 1.5, 0.52, 0.95, 2, PART.lamp), rod([2.06, high + 0.3, 0], [2.06, high + 0.4, 0], 0.045, '#4a4d50', 6, 0.04)])
+  ball(0.2, 2.28, high + 0.25, 0, '#8d9190', 1.75, 0.42, 0.85, 1, STEEL), ball(0.14, 2.38, high + 0.2, 0, '#ffe0a6', 1.5, 0.52, 0.95, 1, PART.lamp), rod([2.06, high + 0.3, 0], [2.06, high + 0.4, 0], 0.045, '#4a4d50', 6, 0.04)])
 export const utilityPole = () => merge([
   rod([0, 0, 0], [0, 9.6, 0], 0.16, '#7a6552', 9, 0.11, WOOD), box(0.1, 0.12, 2.2, 0.06, 8.7, 0, '#77634f', WOOD), box(0.1, 0.12, 1.5, 0.06, 7.7, 0, '#77634f', WOOD), ...[-1, 1].map((z) => rod([0.05, 8.2, 0], [0.05, 8.65, z * 0.7], 0.018, '#6d7072', 4, 0.018, STEEL)),
   ...[-0.95, 0, 0.95].flatMap((z) => [rod([0.06, 8.76, z], [0.06, 8.86, z], 0.028, '#4b3a30', 6), ball(0.05, 0.06, 8.9, z, '#6b3b2a', 1, 0.9, 1, 1)]),
