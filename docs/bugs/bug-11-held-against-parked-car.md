@@ -1,6 +1,6 @@
 # BUG-11: Held against a parked car, the bike crawls and nothing says why
 
-Status: open, found by playtest 2026-12-27 ([critique](../critiques/cycle-3-design-and-feel.md)), not reported by the player. Severity: low to medium. A new player who stops here may think the game has frozen. Owner: `gameplay-engineer` agent.
+Status: fixed in [cycle 9](../cycles/cycle-9-photoreal.md): the bike slides along cars and walls. Before: open, found by playtest 2026-12-27 ([critique](../critiques/cycle-3-design-and-feel.md)), not reported by the player. Severity: low to medium. A new player who stops here may think the game has frozen. Owner: `gameplay-engineer` agent.
 
 ## What happens
 

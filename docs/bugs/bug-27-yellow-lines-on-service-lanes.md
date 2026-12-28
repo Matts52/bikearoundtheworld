@@ -1,6 +1,6 @@
 # BUG-27: A double yellow line down service lanes
 
-Status: open, found 2026-12-27 by looking at a picture, then in the code, then counted. Severity: medium: the game paints a road marking that no record holds. Owner: `rendering-engineer` agent; the `cycling-safety-expert` agent checks the wording. Size: small.
+Status: fixed in [cycle 9](../cycles/cycle-9-photoreal.md), no test of its own. Before: open, found 2026-12-27 by looking at a picture, then in the code, then counted. Severity: medium: the game paints a road marking that no record holds. Owner: `rendering-engineer` agent; the `cycling-safety-expert` agent checks the wording. Size: small.
 
 ## What happens
 

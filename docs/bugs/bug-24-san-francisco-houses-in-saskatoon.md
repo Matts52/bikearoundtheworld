@@ -1,6 +1,6 @@
 # BUG-24: San Francisco's houses in Saskatoon
 
-Status: open, reported by Matt 2026-12-27 ("every city looks the exact same"), cause found by reading the code. Severity: **high**: it is the first thing the player said about the second city. Owner: `rendering-engineer` agent. Size: small for the bug; the full answer is [FRQ-37](../frq/frq-37-each-citys-own-buildings.md).
+Status: fixed in [cycle 9](../cycles/cycle-9-photoreal.md), `tests/fronts.test.ts`. Before: open, reported by Matt 2026-12-27 ("every city looks the exact same"), cause found by reading the code. Severity: **high**: it is the first thing the player said about the second city. Owner: `rendering-engineer` agent. Size: small for the bug; the full answer is [FRQ-37](../frq/frq-37-each-citys-own-buildings.md).
 
 ## What happens
 

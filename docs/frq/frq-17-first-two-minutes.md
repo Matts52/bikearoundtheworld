@@ -1,6 +1,6 @@
 # FRQ-17: A first two minutes that teach by doing
 
-Status: requested 2026-12-27. From the player's ask for "a better designed experience"; the parts below are a playtest's reading, to be confirmed ([critique](../critiques/cycle-3-design-and-feel.md), [direction](../design/experience-direction.md)). Requirements: RIDE-1, RIDE-2, EXPL-1. Size: medium. Continues backlog item 15, "a livelier first two minutes". Owners: `game-designer` agent to design, `gameplay-engineer` and `rendering-engineer` agents to build.
+Status: partly in [cycle 9](../cycles/cycle-9-photoreal.md): keys shown on the first ride, no tutorial. Before: requested 2026-12-27. From the player's ask for "a better designed experience"; the parts below are a playtest's reading, to be confirmed ([critique](../critiques/cycle-3-design-and-feel.md), [direction](../design/experience-direction.md)). Requirements: RIDE-1, RIDE-2, EXPL-1. Size: medium. Continues backlog item 15, "a livelier first two minutes". Owners: `game-designer` agent to design, `gameplay-engineer` and `rendering-engineer` agents to build.
 
 ## Request
 

@@ -1,6 +1,6 @@
 # BUG-18: Painting the ground stalls frames
 
-Status: open, found by measurement 2026-12-27 ([research 9, finding 3](../research/09-performance-investigation.md#3-the-frames-that-stall)). Severity: medium: the frame budget still holds, the stalls can be felt. Owner: `rendering-engineer` agent. Size: medium. Part of [FRQ-24](../frq/frq-24-world-class-speed.md).
+Status: better in [cycle 9](../cycles/cycle-9-photoreal.md): worst paint 11.8 ms, was 21; still over 8 ms at times. Before: open, found by measurement 2026-12-27 ([research 9, finding 3](../research/09-performance-investigation.md#3-the-frames-that-stall)). Severity: medium: the frame budget still holds, the stalls can be felt. Owner: `rendering-engineer` agent. Size: medium. Part of [FRQ-24](../frq/frq-24-world-class-speed.md).
 
 ## What happens
 

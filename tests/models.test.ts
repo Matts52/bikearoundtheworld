@@ -55,6 +55,11 @@ test('FRQ-7: wheels of every size turn smoothly, and stand still when the game d
     v.p = v.was = [v.p[0] - 0.05, 0]; movers.update(traffic, 0, [0, 0], 0); assert.ok(Math.abs(angleDiff(angle(), was)) < 1e-6, `${kind}: turned while paused`)
   }
 })
+test('a moving car says how far it came since the last frame, and one that has just appeared or stands still says nothing', () => {
+  const flat = { ground: { height: () => 0, grade: () => 0 } } as unknown as City, movers = new Movers(flat, 4), v = { id: 9, kind: 'car', tint: 0.3, p: [0, 0], was: [0, 0], heading: 0, wasHeading: 0, v: 6, braking: false, blink: 0, len: 4.6, width: 1.8 } as unknown as Vehicle
+  const traffic = { time: 0, vehicles: [v] } as unknown as Traffic, came = () => { movers.update(traffic, 1, [0, 0], 1 / 60); return [...herds(movers).find((h) => h.size === 1)!.look(0).came].map((x) => +x.toFixed(3) + 0) }
+  assert.deepEqual(came(), [0, 0, 0]); v.p = v.was = [0.1, 0.2]; assert.deepEqual(came(), [0.1, 0, -0.2]); assert.deepEqual(came(), [0, 0, 0])
+})
 test('FRQ-7: braking and signalling reach the picture, each on its own side', () => {
   const flat = { ground: { height: () => 0, grade: () => 0 } } as unknown as City, movers = new Movers(flat, 4)
   for (const [blink, side] of [[1, -1], [2, 1], [0, 0]]) {

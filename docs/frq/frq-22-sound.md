@@ -1,6 +1,6 @@
 # FRQ-22: Sound that carries the ride
 
-Status: requested 2026-12-27. From the player's ask for "a better designed experience"; the parts below come from reading the code, to be confirmed by ear ([critique](../critiques/cycle-3-design-and-feel.md), [direction](../design/experience-direction.md)). Requirements: RIDE-1, LIFE-1, and "captions or signs for sounds that matter" in [the quality PRD](../prd/02-quality.md). Size: medium, in slices. Owners: `game-designer` agent to choose, `gameplay-engineer` agent for `src/audio`. **First step: Matt listens. Nobody has judged the game's sound by ear** (backlog item 9).
+Status: built in [cycle 9](../cycles/cycle-9-photoreal.md); nobody has listened to it yet. Before: requested 2026-12-27. From the player's ask for "a better designed experience"; the parts below come from reading the code, to be confirmed by ear ([critique](../critiques/cycle-3-design-and-feel.md), [direction](../design/experience-direction.md)). Requirements: RIDE-1, LIFE-1, and "captions or signs for sounds that matter" in [the quality PRD](../prd/02-quality.md). Size: medium, in slices. Owners: `game-designer` agent to choose, `gameplay-engineer` agent for `src/audio`. **First step: Matt listens. Nobody has judged the game's sound by ear** (backlog item 9).
 
 ## Request
 

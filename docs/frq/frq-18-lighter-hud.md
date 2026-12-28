@@ -1,6 +1,6 @@
 # FRQ-18: Less on the screen while riding
 
-Status: requested 2026-12-27. From the player's ask for "a better designed experience"; the parts below are a playtest's reading, to be confirmed ([critique](../critiques/cycle-3-design-and-feel.md), [direction](../design/experience-direction.md)). Requirements: RIDE-2, ROUTE-1. Size: medium. Owners: `game-designer` agent to design, `gameplay-engineer` agent for `src/ui/hud.ts`, `rendering-engineer` agent for the line on the road. Design it together with [FRQ-17](frq-17-first-two-minutes.md): both decide what is on screen in the first minute.
+Status: built in [cycle 9](../cycles/cycle-9-photoreal.md), waiting for the player's verdict. Before: requested 2026-12-27. From the player's ask for "a better designed experience"; the parts below are a playtest's reading, to be confirmed ([critique](../critiques/cycle-3-design-and-feel.md), [direction](../design/experience-direction.md)). Requirements: RIDE-2, ROUTE-1. Size: medium. Owners: `game-designer` agent to design, `gameplay-engineer` agent for `src/ui/hud.ts`, `rendering-engineer` agent for the line on the road. Design it together with [FRQ-17](frq-17-first-two-minutes.md): both decide what is on screen in the first minute.
 
 ## Request
 

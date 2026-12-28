@@ -1,6 +1,6 @@
 # FRQ-36: Photographed surfaces
 
-Status: requested, 2026-12-27, as part of [FRQ-34](frq-34-photoreal-city.md). Requirement: CITY-1. Owner: `rendering-engineer` agent. Size: large. Waits for [CHORE-22](../chores/chore-22-asset-pipeline.md), [CHORE-23](../chores/chore-23-asset-ledger-and-credits.md), [RQ-11](../research/13-realism-resource-library.md#rq-11-which-form-should-textures-ship-in) and [RQ-12](../research/13-realism-resource-library.md#rq-12-how-do-walls-stop-repeating).
+Status: built in [cycle 9](../cycles/cycle-9-photoreal.md), waiting for the player's verdict. Before: requested, 2026-12-27, as part of [FRQ-34](frq-34-photoreal-city.md). Requirement: CITY-1. Owner: `rendering-engineer` agent. Size: large. Waits for [CHORE-22](../chores/chore-22-asset-pipeline.md), [CHORE-23](../chores/chore-23-asset-ledger-and-credits.md), [RQ-11](../research/13-realism-resource-library.md#rq-11-which-form-should-textures-ship-in) and [RQ-12](../research/13-realism-resource-library.md#rq-12-how-do-walls-stop-repeating).
 
 ## Request
 

@@ -2,6 +2,16 @@
 
 Ordered. The `game-director` agent moves items into a cycle.
 
+**After [cycle 9](cycles/cycle-9-photoreal.md), first:**
+
+- A. Matt rides it and says what does not look real
+- B. Measure on a quiet machine, and agree the budgets ([CHORE-29](chores/chore-29-measure-on-a-quiet-machine.md)); then the freeze after the start ([BUG-42](bugs/bug-42-freezes-just-after-the-start.md)) and things that appear late ([BUG-45](bugs/bug-45-things-appear-late.md))
+- C. [More of New York](frq/frq-54-more-of-new-york.md)
+- D. Street things that stop a bike ([BUG-43](bugs/bug-43-street-things-are-not-solid.md)), and shop floors of the right height ([BUG-44](bugs/bug-44-shop-floors-are-too-low.md))
+- E. [Packed pictures](frq/frq-55-pictures-packed-on-the-card.md), then [more life on the street](frq/frq-56-more-life-on-the-street.md)
+
+Route planning, stress scores and GPX files left the game in cycle 9 at the player's wish. Items below that are only about them (14, 16, 28, 52, 53, 65, 66, 69, 71, and parts of 5, 15, 29, 42, 43, 54) are void.
+
 1. Matt keeps playing and says what is wrong. First answer: "make the bike faster", done
 2. People on foot, and yielding to them at crosswalks: done in [cycle 2](cycles/cycle-2-traffic-and-people.md). Left: an independent look, people at stops and in groups, and whether parked cars get a switch
 3. Kerb lines and street widths from the city's own kerb data, instead of inferred ones. It would also bring back the median trees of Octavia, Guerrero, Divisadero and Market

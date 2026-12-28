@@ -1,6 +1,6 @@
 # BUG-9: After a missed turn, the new line needs a turn-around and says "Turn left"
 
-Status: open, found by playtest 2026-12-27 ([critique](../critiques/cycle-3-design-and-feel.md)), not reported by the player. Severity: high. It is on the first turn of the suggested first ride, and it gives a wrong instruction on a busy street. Owners: `gameplay-engineer` agent for the ride, `cycling-safety-expert` agent for the wording. Related: backlog item 16, reversals on divided streets told as a plain left.
+Status: closed: no routes since [cycle 9](../cycles/cycle-9-photoreal.md). Before: open, found by playtest 2026-12-27 ([critique](../critiques/cycle-3-design-and-feel.md)), not reported by the player. Severity: high. It is on the first turn of the suggested first ride, and it gives a wrong instruction on a busy street. Owners: `gameplay-engineer` agent for the ride, `cycling-safety-expert` agent for the wording. Related: backlog item 16, reversals on divided streets told as a plain left.
 
 ## What happens
 

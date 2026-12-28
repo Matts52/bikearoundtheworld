@@ -1,6 +1,6 @@
 # BUG-37: In Baku, the badge says "No bike lane on the map" where the map has one
 
-Status: open. Found 2026-12-28 by the `fidelity-auditor` agent in [round 2](../critiques/baku-round-2.md); cause found by the `geospatial-engineer` agent, read in the code. Severity: medium. Owner: `src/route/stress.ts`.
+Status: closed: the badge is gone since [cycle 9](../cycles/cycle-9-photoreal.md). Before: open. Found 2026-12-28 by the `fidelity-auditor` agent in [round 2](../critiques/baku-round-2.md); cause found by the `geospatial-engineer` agent, read in the code. Severity: medium. Owner: `src/route/stress.ts`.
 
 ## What happens
 

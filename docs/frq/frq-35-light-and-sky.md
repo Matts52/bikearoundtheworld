@@ -1,6 +1,6 @@
 # FRQ-35: Light and sky like a photograph
 
-Status: requested, 2026-12-27, as part of [FRQ-34](frq-34-photoreal-city.md). Requirement: CITY-1. Owner: `rendering-engineer` agent. Size: A small, the rest medium. Part A's tone mapping can start now; its photographed sky is a borrowed file and waits for [CHORE-23](../chores/chore-23-asset-ledger-and-credits.md).
+Status: built in [cycle 9](../cycles/cycle-9-photoreal.md), waiting for the player's verdict. Before: requested, 2026-12-27, as part of [FRQ-34](frq-34-photoreal-city.md). Requirement: CITY-1. Owner: `rendering-engineer` agent. Size: A small, the rest medium. Part A's tone mapping can start now; its photographed sky is a borrowed file and waits for [CHORE-23](../chores/chore-23-asset-ledger-and-credits.md).
 
 ## Request
 

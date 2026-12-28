@@ -1,6 +1,6 @@
 # BUG-14: The ride's cards show behind and beside open panels
 
-Status: open, found by playtest 2026-12-27 ([critique](../critiques/cycle-3-design-and-feel.md)), not reported by the player. Severity: low. Owner: `gameplay-engineer` agent, for `src/ui`.
+Status: closed: new screens in [cycle 9](../cycles/cycle-9-photoreal.md). Before: open, found by playtest 2026-12-27 ([critique](../critiques/cycle-3-design-and-feel.md)), not reported by the player. Severity: low. Owner: `gameplay-engineer` agent, for `src/ui`.
 
 ## What happens
 

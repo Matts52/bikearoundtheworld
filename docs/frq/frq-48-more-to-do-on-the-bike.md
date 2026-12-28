@@ -1,6 +1,6 @@
 # FRQ-48: More to do on the bike
 
-Status: requested, 2026-12-27, as part of [FRQ-34](frq-34-photoreal-city.md), from the player's screenshot of another game's controls. Requirements: RIDE-1, RIDE-2. Owners: `game-designer` agent to choose, `gameplay-engineer` agent; `cycling-safety-expert` agent rules on part C. Size: medium.
+Status: partly in [cycle 9](../cycles/cycle-9-photoreal.md): wheelie, hop, skid, stand, no hands. Before: requested, 2026-12-27, as part of [FRQ-34](frq-34-photoreal-city.md), from the player's screenshot of another game's controls. Requirements: RIDE-1, RIDE-2. Owners: `game-designer` agent to choose, `gameplay-engineer` agent; `cycling-safety-expert` agent rules on part C. Size: medium.
 
 ## Request
 

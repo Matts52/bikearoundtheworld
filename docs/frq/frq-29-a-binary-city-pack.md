@@ -1,6 +1,6 @@
 # FRQ-29: A binary city pack
 
-Status: requested, 2026-12-27, as part of [FRQ-24](frq-24-world-class-speed.md). Requirements: CITY-1, CITY-3. Evidence: [research 9, finding 8](../research/09-performance-investigation.md#8-the-pack). Builds part A of [FRQ-9](frq-9-load-as-you-ride.md) and [ADR 0003](../adr/0003-load-the-city-in-tiles.md). Owner: `geospatial-engineer` agent; the format by the `architect` agent.
+Status: partly in [cycle 9](../cycles/cycle-9-photoreal.md): streets, records and heights packed smaller; tiles are still text. Before: requested, 2026-12-27, as part of [FRQ-24](frq-24-world-class-speed.md). Requirements: CITY-1, CITY-3. Evidence: [research 9, finding 8](../research/09-performance-investigation.md#8-the-pack). Builds part A of [FRQ-9](frq-9-load-as-you-ride.md) and [ADR 0003](../adr/0003-load-the-city-in-tiles.md). Owner: `geospatial-engineer` agent; the format by the `architect` agent.
 
 ## Request
 

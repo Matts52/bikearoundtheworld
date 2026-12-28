@@ -1,6 +1,6 @@
 # FRQ-25: An instant start
 
-Status: requested, 2026-12-27, as part of [FRQ-24](frq-24-world-class-speed.md). Requirement: RIDE-1. Evidence: [research 9, finding 7](../research/09-performance-investigation.md#7-the-start). Closes [BUG-1](../bugs/bug-1-slow-first-load.md) and is part C of [FRQ-9](frq-9-load-as-you-ride.md). Lead: `gameplay-engineer` agent.
+Status: the first screen is instant since [cycle 9](../cycles/cycle-9-photoreal.md); the city behind it is not. Before: requested, 2026-12-27, as part of [FRQ-24](frq-24-world-class-speed.md). Requirement: RIDE-1. Evidence: [research 9, finding 7](../research/09-performance-investigation.md#7-the-start). Closes [BUG-1](../bugs/bug-1-slow-first-load.md) and is part C of [FRQ-9](frq-9-load-as-you-ride.md). Lead: `gameplay-engineer` agent.
 
 ## Request
 

@@ -1,6 +1,6 @@
 # BUG-20: People on foot cost a twentieth of every frame
 
-Status: open, found by measurement 2026-12-27 ([research 9, finding 11](../research/09-performance-investigation.md#11-smaller-things-done-every-frame)). Severity: low. Owner: `rendering-engineer` agent. Size: small. Part of [FRQ-24](../frq/frq-24-world-class-speed.md).
+Status: better in [cycle 9](../cycles/cycle-9-photoreal.md): 0.70 to 0.30 ms of script for drawing them. Before: open, found by measurement 2026-12-27 ([research 9, finding 11](../research/09-performance-investigation.md#11-smaller-things-done-every-frame)). Severity: low. Owner: `rendering-engineer` agent. Size: small. Part of [FRQ-24](../frq/frq-24-world-class-speed.md).
 
 ## What happens
 

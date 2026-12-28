@@ -1,6 +1,6 @@
 # CHORE-22: From raw files to small game files
 
-Status: open. For [FRQ-34](../frq/frq-34-photoreal-city.md), wave 0. Owners: `architect` agent for the design, `rendering-engineer` agent to build. Size: medium. After [CHORE-23](chore-23-asset-ledger-and-credits.md)'s ledger and [RQ-11](../research/13-realism-resource-library.md#rq-11-which-form-should-textures-ship-in).
+Status: done in [cycle 9](../cycles/cycle-9-photoreal.md): `npm run stock`. Before: open. For [FRQ-34](../frq/frq-34-photoreal-city.md), wave 0. Owners: `architect` agent for the design, `rendering-engineer` agent to build. Size: medium. After [CHORE-23](chore-23-asset-ledger-and-credits.md)'s ledger and [RQ-11](../research/13-realism-resource-library.md#rq-11-which-form-should-textures-ship-in).
 
 ## Why
 

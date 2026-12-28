@@ -1,6 +1,6 @@
 # FRQ-53: A world map to choose a city from
 
-Status: requested by the player, 2026-12-28. Requirements: RIDE-2, CITY-3. Size: medium. Follows [FRQ-6](frq-6-better-menus.md). Owners: `game-designer` agent to design, `gameplay-engineer` agent to build.
+Status: built in [cycle 9](../cycles/cycle-9-photoreal.md), waiting for the player's verdict. Before: requested by the player, 2026-12-28. Requirements: RIDE-2, CITY-3. Size: medium. Follows [FRQ-6](frq-6-better-menus.md). Owners: `game-designer` agent to design, `gameplay-engineer` agent to build.
 
 ## Request
 

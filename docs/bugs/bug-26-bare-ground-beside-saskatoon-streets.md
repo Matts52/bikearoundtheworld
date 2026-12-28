@@ -1,6 +1,6 @@
 # BUG-26: Lawns drawn as concrete, up to 6.5 m wide
 
-Status: open, found 2026-12-27 by looking at pictures, then in the code, then counted. Severity: medium; worst in Saskatoon. Owner: `rendering-engineer` agent for the picture, `geospatial-engineer` agent for the width. Size: small.
+Status: fixed in [cycle 9](../cycles/cycle-9-photoreal.md), no test of its own. Before: open, found 2026-12-27 by looking at pictures, then in the code, then counted. Severity: medium; worst in Saskatoon. Owner: `rendering-engineer` agent for the picture, `geospatial-engineer` agent for the width. Size: small.
 
 ## What happens
 
