@@ -1,6 +1,6 @@
 # Critique, Baku, round 1 (unfinished)
 
-Build: commit fbd39f4, Baku pack 97b1e923bdf6, 2026-12-27. Critics back: `cycling-safety-expert`, `code-reviewer`, `fidelity-auditor`, `playtester`. At work: `qa-engineer`. Not started: `performance-engineer` (needs a quiet machine). No human verdict is recorded. **Decision so far: not ready.**
+Build: commit fbd39f4, Baku pack 97b1e923bdf6, 2026-12-27. Critics back: `cycling-safety-expert`, `code-reviewer`, `fidelity-auditor`, `playtester`, `qa-engineer`. Not started: `performance-engineer` (needs a quiet machine). No human verdict is recorded. **Decision so far: not ready.**
 
 "Fixed" means committed with a test, and not yet judged again by the critic who found it.
 
@@ -97,3 +97,22 @@ Best moments: round the Old City wall to the gate, and the Flame Towers filling 
 | Medium | The seafront hardly shows the sea; a grey veil at a red light near the towers; the place to find is behind you | open |
 | Medium | Bülbül crossing: hit by a car on green and told "riding against the traffic", once in five | open |
 | Low | "You have arrived" from 280 m; Escape closes the whole map | open |
+
+## Hunting for bugs
+
+Code of 714d570, Baku pack 61583c564a01, by the `qa-engineer` agent, in the running game.
+
+| Severity | Finding | Outcome |
+|---|---|---|
+| High | Both arches of Qoşa Qala and the single north gate look open and stop the rider, where the suggested ride says to push through | open |
+| Medium | The Old City's west and south walls, the pillars of three gates and the quay's railing let a rider through, into the sea too | open |
+| Medium | Every city, on main too: a stop in mid-block or an imported ride announces the next crossing far too early: 107 false notes in 40 imported Baku rides | open |
+| Low | Vehicles overlap near 49.8600, 40.3746; file messages: a file cut off says "Matched"; notes that begin in lower case | open |
+
+Not met: gradients shown at 10 blocks and not 20 (FRQ-10); where Lower stress and Direct are the same, nothing says why (FRQ-13); Matt has not ridden (FRQ-11). Many criteria could not be told: its table is in the agent's report, not here.
+
+Held up: no trace of Baku in the other cities, broken and foreign files and saves, reloading and changing city in mid-ride, the park bridge, the map's edge on three sides, no "safe", "undefined" or "NaN" on screen.
+
+Not tested: 30 minutes of riding (memory rose from 37 to 63 MB in 46 simulated minutes, cause unknown), the east edge, piers, other browsers, a real gamepad.
+
+**Round 1 is complete but for the speed test.** Main has moved by 34 commits, so what is open here is built after the merge.
