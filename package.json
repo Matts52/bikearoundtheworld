@@ -15,6 +15,7 @@
     "data:get": "node --use-bundled-ca pipeline/download.ts",
     "data:build": "node pipeline/build.ts",
     "data:changes": "node --use-bundled-ca pipeline/changes.ts",
+    "stock": "node --use-bundled-ca pipeline/stock/build.ts",
     "play:shots": "node scripts/play.ts",
     "perf": "node scripts/perf.ts",
     "perf:tiles": "node scripts/perf-tiles.ts",
@@ -39,6 +40,7 @@
     "geotiff": "3.0.5",
     "laz-perf": "0.0.7",
     "playwright-core": "1.66.1",
+    "sharp": "^0.35.6",
     "typescript": "7.1.2",
     "vite": "8.4.6"
   }

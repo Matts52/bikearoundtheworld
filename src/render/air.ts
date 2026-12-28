@@ -55,7 +55,7 @@ export const outOfView = Fn(() => { const p = abs(air.inside.mul(vec4(positionWo
 
 /** The one material for small models: colour by corner, with lamps that light up. */
 export function modelMaterial(o: { least?: number; leaves?: boolean; /** Seen only from afar: no broken edges, no wind and nothing to see past, which costs far less to draw. */ far?: boolean } = {}) {
-  const m = new THREE.MeshLambertNodeMaterial({ vertexColors: true, side: o.leaves ? THREE.DoubleSide : THREE.FrontSide }), part = attribute<'float'>('part', 'float'), own = attribute<'vec3'>('color', 'vec3')
+  const m = new THREE.MeshStandardNodeMaterial({ vertexColors: true, side: o.leaves ? THREE.DoubleSide : THREE.FrontSide }), part = attribute<'float'>('part', 'float'), own = attribute<'vec3'>('color', 'vec3')
   const is = (k: number) => part.sub(k).abs().lessThan(0.5).select(float(1), float(0))
   if (o.leaves && o.far) {
     m.colorNode = vec3(mix(float(1), smoothstep(0.3, 0.7, texture(noise, vec2(positionWorld.x.add(positionWorld.z), positionWorld.y).mul(0.3)).g).mul(0.5).add(0.74), is(PART.leaf)))

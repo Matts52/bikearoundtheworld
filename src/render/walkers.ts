@@ -9,7 +9,7 @@ import { HIP, SHOULDER, walker } from './shapes.ts'
 
 const C = new THREE.Color()
 /** Each instance has its own `fade`: people come and go by dissolving. */
-const fading = () => { const m = new THREE.MeshLambertNodeMaterial({ vertexColors: true }); m.opacityNode = attribute('fade', 'float'); m.alphaHash = true; return m }
+const fading = () => { const m = new THREE.MeshStandardNodeMaterial({ vertexColors: true }); m.opacityNode = attribute('fade', 'float'); m.alphaHash = true; return m }
 const fades = (g: THREE.BufferGeometry, max: number) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(max).fill(1), 1); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute('fade', a) }
 const SKIN = ['#f0cdb0', '#dfae86', '#c68e63', '#9c6a45', '#70482f', '#4d3123'], HAIR = ['#1f1a18', '#3a2a20', '#6b4a2f', '#a98352', '#8d8a86', '#c9c5bd'], SHIRTS = ['#b8443a', '#2f5d8a', '#e0dcd0', '#33373d', '#6f8f5a', '#d09a3c', '#7b5a86', '#4b7f86', '#8c8f94', '#c9786a'], TROUSERS = ['#2b3442', '#4a5568', '#6b6152', '#22252a', '#8a8273']
 const from = (list: string[], t: number) => list[Math.floor(t * list.length) % list.length]

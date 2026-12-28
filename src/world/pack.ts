@@ -119,6 +119,8 @@ export interface PackStreets {
   /** Streets and bikeways that go on under the ground and are left out here. `ends`: where a street or path that is kept meets them, one or two places. */
   underpasses?: { name: string; kind: 'street' | 'path'; ends: Vec[] }[]
   places: Place[]
+  /** Neighbourhoods and well-known places to fly to, as names over the city. `rank` 1 is seen from highest. `look`: the way to face on landing, radians, 0 east. */
+  spots?: { name: string; p: Vec; rank: 1 | 2 | 3; look?: number }[]
 }
 /** `disputed`: the records contradict each other. With `unsaid` nothing contradicts: the map draws a path beside the cars and does not say what parts the two. `carfree`: painted on a street the map closes to cars, so there is nobody to part it from. */
 export interface PackBike { type: Bikeway; parkingBarrier: boolean; barrier: string; year: number; disputed: boolean; unsaid?: true; carfree?: true; beside?: BesideRoad[]; date: string }
@@ -175,10 +177,12 @@ export interface Landmark { id: string; name: string; kind: 'tower' | 'wall' | '
 export interface Tier { ring: Vec[]; h: number }
 /** Everything tall, for seeing it from across the city before its tile is open: the outline, heights above sea level of its foot and its roofs, and the tile it stands on. */
 export interface Tall { id: number; tile: string; ring: Vec[]; foot: number; top: number; tiers?: { ring: Vec[]; top: number }[]; look?: string }
+/** What records say of a building, each absent where nobody says. The look of a front is chosen from these and is otherwise INVENTED. `from`: the source, by its name in `PackInfo.sources`. */
+export interface Facts { year?: number; floors?: number; /** What it is for. */ use?: 'house' | 'walkup' | 'elevator' | 'mixed' | 'office' | 'shop' | 'factory' | 'garage' | 'civic' | 'church' | 'school' | 'hotel' | 'other'; /** What its walls are made of, on the map or on record. */ walls?: 'brick' | 'brownstone' | 'stone' | 'concrete' | 'glass' | 'wood' | 'plaster' | 'metal' | 'iron'; /** Colour of the walls and of the roof, as #rrggbb. */ colour?: string; roof?: string; roofShape?: 'flat' | 'gabled' | 'hipped' | 'mansard'; from?: string }
 /** One square of the city: what stands on it. A building belongs to the square its first corner is in. */
 export interface PackTile {
   /** Outline, courtyards, and height of the lowest roof above ground (m). `id` is the same whatever else is loaded. Without `how`, all heights come from the source the city's settings name. `tiers` stand on that roof, lowest first. `lift`: a street runs under it, and it begins this far up, but for the walls in `legs`. */
-  buildings: { id: number; ring: Vec[]; holes?: Vec[][]; h: number; how?: HeightHow; tiers?: Tier[]; lift?: number; legs?: [Vec, Vec][]; /** The map says it is old or a landmark, or gives its colour: then it is stone and not glass. 'stone', or that colour. 'glass' where the map says glass. */ look?: string }[]
+  buildings: { id: number; ring: Vec[]; holes?: Vec[][]; h: number; facts?: Facts; how?: HeightHow; tiers?: Tier[]; lift?: number; legs?: [Vec, Vec][]; /** The map says it is old or a landmark, or gives its colour: then it is stone and not glass. 'stone', or that colour. 'glass' where the map says glass. */ look?: string }[]
   /** Trees, those in parks too in a city without `parkTrees`: x, y, trunk diameter as recorded (inches, 0 unknown), or with `treeHeights` the measured height in metres; then the species by its number in `species`, and metres to the nearest wall when it is close */
   trees: [x: number, y: number, size: number, species: number, wall?: number][]
   /** What stands in the parks. A barrier belongs to the square its middle is in. */

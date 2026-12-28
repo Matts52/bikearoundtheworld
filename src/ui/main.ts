@@ -30,7 +30,7 @@ const move = (id: string) => { store.data.city = id; store.write(); const to = n
 
 async function start() {
   const game = await Game.load(import.meta.env.BASE_URL, CITY.id, store, tell, Number(ask.get('seed') ?? 1))
-  await game.show(canvas, ask.has('webgl'), tell)
+  await game.show(canvas, ask.has('webgl'), import.meta.env.BASE_URL, tell)
   document.title = `Wiggle: ride ${CITY.name}`
   if (store.data.city !== CITY.id) { store.data.city = CITY.id; store.write() }
   const stops = CITY.ride.stops.map((p) => game.local(p)), suggested = game.plan(stops, 'calm')!

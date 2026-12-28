@@ -9,7 +9,7 @@ import { Mesher } from './buildings.ts'
 /** Height of the water, metres above sea level: under anything a rider can stand on (SEA in world/ground.ts), over the bed. */
 const LEVEL = 0.4
 export function sea(city: City): THREE.Mesh {
-  const { x, y, stepX, stepY, nx, ny } = city.info.far, m = new THREE.MeshLambertNodeMaterial(), p = positionWorld
+  const { x, y, stepX, stepY, nx, ny } = city.info.far, m = new THREE.MeshStandardNodeMaterial(), p = positionWorld
   const drift = time.mul(0.35).mul(air.sway.min(1)), a = texture(noise, vec2(p.x.mul(0.021).add(drift.mul(0.03)), p.z.mul(0.034))), b = texture(noise, vec2(p.x.mul(0.0043), p.z.mul(0.0061).sub(drift.mul(0.004))))
   // Ripples fade with distance, where they would only shimmer.
   const near = float(1).sub(smoothstep(60, 700, p.sub(cameraPosition).length()))
@@ -28,6 +28,6 @@ export function piers(city: City): THREE.Mesh | null {
     m.flat(ring, [], z, top); ring.forEach((p, i) => m.quad(p, ring[(i + 1) % ring.length], -0.5, z, side, 1, 1))
   }
   if (!m.pos.length) return null
-  const mesh = new THREE.Mesh(m.geometry(), new THREE.MeshLambertNodeMaterial({ vertexColors: true })); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.name = 'piers'
+  const mesh = new THREE.Mesh(m.geometry(), new THREE.MeshStandardNodeMaterial({ vertexColors: true })); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.name = 'piers'
   return mesh
 }

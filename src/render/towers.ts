@@ -51,7 +51,7 @@ export function wall(m: Meshers, tint: THREE.Color, a: Vec, c: Vec, L: number, z
 
 /** Window fronts, worked out for every dot and not kept as pictures: they stay clean from the kerb to the far side of the bay. */
 export function frontMaterial(afar = false): THREE.Material {
-  const m = new THREE.MeshLambertNodeMaterial(), mark = attribute<'float'>('own', 'float').add(0.5).floor(), kind = floor(mark.div(1000)), own = mark.sub(kind.mul(1000)), at = uv(), wide = fwidth(at).max(0.0001), paint = attribute<'vec3'>('color', 'vec3')
+  const m = new THREE.MeshStandardNodeMaterial(), mark = attribute<'float'>('own', 'float').add(0.5).floor(), kind = floor(mark.div(1000)), own = mark.sub(kind.mul(1000)), at = uv(), wide = fwidth(at).max(0.0001), paint = attribute<'vec3'>('color', 'vec3')
   const cell = floor(at.add(0.0005)).max(0), pick = (k: number) => hash(cell.x.add(cell.y.mul(61)).add(own.mul(17)).add(k * 7919)), of = (a: number, b: number, c: number) => select(kind.lessThan(0.5), float(a), select(kind.lessThan(1.5), float(b), float(c)))
   type F = THREE.Node<'float'>
   /** The share of a dot that lies between two lines of each cell. */
@@ -66,7 +66,7 @@ export function frontMaterial(afar = false): THREE.Material {
   return m
 }
 /** Towers rise out of the haze that hides the streets in front of them, so theirs is thinner. */
-export function hazy(m: THREE.MeshLambertNodeMaterial) {
+export function hazy(m: THREE.MeshStandardNodeMaterial) {
   m.fog = false
   m.outputNode = Fn(() => vec4(mix(output.rgb, air.haze, smoothstep(air.clear, air.hidden.mul(3), positionWorld.sub(cameraPosition).length())), 1))()
 }
@@ -79,7 +79,7 @@ export class Skyline {
   static *build(tall: Tall[]): Generator<void, Skyline> { const s = new Skyline(); yield* s.raise(tall); return s }
   private *raise(tall: Tall[]): Generator<void> {
     let n = 0
-    const plain = new THREE.MeshLambertNodeMaterial({ vertexColors: true }); hazy(plain)
+    const plain = new THREE.MeshStandardNodeMaterial({ vertexColors: true }); hazy(plain)
     const looks = { tower: frontMaterial(true), plain }, kinds = ['tower', 'plain'] as const, m = Object.fromEntries(kinds.map((k) => [k, new Mesher()])) as Meshers, runs = Object.fromEntries(kinds.map((k) => [k, new Map<string, [number, number][]>()])) as Record<'tower' | 'plain', Map<string, [number, number][]>>
     // Landmarks with a model of their own have the survey's shape while they are far away.
     for (const b of tall) {

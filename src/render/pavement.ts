@@ -14,7 +14,7 @@ const TINT = Object.fromEntries(Object.entries(STONE).map(([k, v]) => [k, rgb(v)
 
 /** One material for all of it. `look` is metres from the kerb, and 1 for scored concrete, 0 for plain, -1 for the bumps of a tactile pad. */
 function stone() {
-  const m = new THREE.MeshLambertNodeMaterial(), a = attribute<'vec2'>('uvA', 'vec2'), b = attribute<'vec2'>('uvB', 'vec2'), look = attribute<'vec2'>('look', 'vec2'), tint = attribute<'vec3'>('color', 'vec3')
+  const m = new THREE.MeshStandardNodeMaterial(), a = attribute<'vec2'>('uvA', 'vec2'), b = attribute<'vec2'>('uvB', 'vec2'), look = attribute<'vec2'>('look', 'vec2'), tint = attribute<'vec3'>('color', 'vec3')
   const away = positionView.z.negate(), fade = float(1).sub(smoothstep(18, 45, away))
   // A joint is never thinner than a pixel: it gets paler instead, so it cannot shimmer.
   const joint = (at: THREE.Node<'float'>, blur: THREE.Node<'float'>) => { const half = max(float(0.01), blur.mul(0.75)); return float(0.01).div(half).mul(float(1).sub(smoothstep(half.mul(0.6), half.mul(1.4), at))) }

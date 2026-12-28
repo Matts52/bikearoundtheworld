@@ -63,13 +63,13 @@ export class Still {
     const plate = new THREE.CircleGeometry(0.4, 8, Math.PI / 8).rotateY(-Math.PI / 2).translate(-0.05, 2.5, 0), back = new THREE.CircleGeometry(0.4, 8, Math.PI / 8).rotateY(Math.PI / 2).translate(-0.04, 2.5, 0)
     const shine = new THREE.MeshBasicNodeMaterial({ color: '#ffcf8a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 })
     shine.opacityNode = smoothstep(0.5, 0, spot().sub(0.5).length()).mul(air.night).mul(0.34)
-    const matt = modelMaterial(), down = (r: number, x: number) => new THREE.CircleGeometry(r, 3, -Math.PI / 2).rotateY(-Math.PI / 2).translate(x, 2.45, 0), flat = (color: string) => new THREE.MeshLambertNodeMaterial({ color, emissive: color, emissiveIntensity: 0.12, side: THREE.DoubleSide })
+    const matt = modelMaterial(), down = (r: number, x: number) => new THREE.CircleGeometry(r, 3, -Math.PI / 2).rotateY(-Math.PI / 2).translate(x, 2.45, 0), flat = (color: string) => new THREE.MeshStandardNodeMaterial({ color, emissive: color, emissiveIntensity: 0.12, side: THREE.DoubleSide })
     this.trees = new StreetPools({ height: (x, y) => city.ground.height(x, y) + pavementOf(city).lift(x, y) }, pool, { leafy, farLeafy, wood: thin, farWood: matt })
     const stand = standing(city.graph, city.streets, []); this.parkTrees = new ParkTrees(city, pool, leafy, farLeafy, matt); this.parks = new ParkThings(city, pool, stand); this.meadow = new Meadow(city, pool, this.pools, stand)
     this.kinds = {
       posts: pool([{ geometry: merge([rod([0, 0, 0], [0, 0.95, 0], 0.045, '#f3f1ea'), rod([0, 0.62, 0], [0, 0.72, 0], 0.048, '#c9ccd0')]), material: matt }], still),
       poles: pool([{ geometry: rod([0, 0, 0], [0, 2.75, 0], 0.035, '#9a9da0'), material: thin }], still),
-      signs: pool([{ geometry: plate, material: new THREE.MeshLambertNodeMaterial({ map, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: 0.12 }) }, { geometry: back, material: new THREE.MeshLambertNodeMaterial({ color: '#8f9396' }) }], still),
+      signs: pool([{ geometry: plate, material: new THREE.MeshStandardNodeMaterial({ map, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: 0.12 }) }, { geometry: back, material: new THREE.MeshStandardNodeMaterial({ color: '#8f9396' }) }], still),
       yields: pool([{ geometry: down(0.5, -0.04), material: flat('#c0271d') }, { geometry: down(0.3, -0.055), material: flat('#ffffff') }], still), // white with a red edge, point down
       lamps: pool([{ geometry: lampPost(), material: thin }], { reach: 420 }), wood: pool([{ geometry: utilityPole(), material: thin }], { reach: 420 }),
       bins: pool([{ geometry: bin(), material: thin }], { reach: 160 }), hydrants: pool([{ geometry: hydrant(), material: thin }], { reach: 120 }),
@@ -158,7 +158,7 @@ export function nameSheet(city: City, anisotropy: number) {
   }
   write((n) => n)
   map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = anisotropy
-  return { at: new Map(all.map((n, i) => [n, i])), write, material: new THREE.MeshLambertNodeMaterial({ map, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: 0.12 }) }
+  return { at: new Map(all.map((n, i) => [n, i])), write, material: new THREE.MeshStandardNodeMaterial({ map, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: 0.12 }) }
 }
 
 const hood = (y: number) => [box(0.17, 0.02, 0.25, -0.2, y + 0.135, 0, '#1b1d1f'), box(0.13, 0.16, 0.02, -0.18, y + 0.05, 0.125, '#1b1d1f'), box(0.13, 0.16, 0.02, -0.18, y + 0.05, -0.125, '#1b1d1f')]

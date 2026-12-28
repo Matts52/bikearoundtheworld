@@ -8,6 +8,7 @@ import type { City } from '../world/city.ts'
 import { facing, groundFloor, muralWall, outline, roofOf, type Wall, wallKey } from '../world/fronts.ts'
 import type { PackTile } from '../world/pack.ts'
 import { air, mirrored, noise } from './air.ts'
+import { leaning, surface } from './stock.ts'
 import { inCore } from '../world/area.ts'
 import { paintMural } from './mural.ts'
 import { frontMaterial, type Mass, tower, TOWER, wall } from './towers.ts'
@@ -161,7 +162,7 @@ function muralMesh(city: City, { a, b, top }: Wall, anisotropy: number) {
   const c = document.createElement('canvas'), k = 4096 / L; c.width = 4096; c.height = Math.round(tall * k)
   paintMural(c.getContext('2d')!, L, tall, k)
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = anisotropy
-  const own = new THREE.MeshLambertNodeMaterial({ map }), mesh = new THREE.Mesh(m.geometry(), own); mesh.receiveShadow = true; mesh.userData.own = own // goes with its tile
+  const own = new THREE.MeshStandardNodeMaterial({ map }), mesh = new THREE.Mesh(m.geometry(), own); mesh.receiveShadow = true; mesh.userData.own = own // goes with its tile
   return mesh
 }
 
@@ -177,11 +178,12 @@ export function materials(anisotropy: number, built?: City['settings']['walls'])
     return walls(map(wall, true), map(where, false), share, lit)
   }
   const walls = (map: THREE.Texture, where: THREE.Texture, share: number, lit: number) => {
-    const m = new THREE.MeshLambertNodeMaterial(), own = attribute<'float'>('own', 'float').add(0.5).floor(), at = uv(), cell = floor(at.add(0.0005)).max(0), pick = (k: number) => hash(cell.x.add(cell.y.mul(61)).add(own.mul(17)).add(k * 7919)), paint = attribute<'vec3'>('color', 'vec3')
+    const m = new THREE.MeshStandardNodeMaterial(), own = attribute<'float'>('own', 'float').add(0.5).floor(), at = uv(), cell = floor(at.add(0.0005)).max(0), pick = (k: number) => hash(cell.x.add(cell.y.mul(61)).add(own.mul(17)).add(k * 7919)), paint = attribute<'vec3'>('color', 'vec3')
     const mask = texture(where, at), there = step(pick(1), share), glass = mask.r.mul(there), dirt = texture(noise, vec2(positionWorld.x.add(positionWorld.z).mul(0.031), positionWorld.y.mul(0.017))).r.mul(0.22).add(0.89)
     // Behind the glass: a dark room, or a blind or curtain drawn part of the way, different in every window.
     const cloth = mix(vec3(0.62, 0.58, 0.5), vec3(0.42, 0.47, 0.5), pick(2)).mul(0.72), drawn = step(pick(3).mul(1.6).add(0.42), fract(at.y)), room = mix(vec3(0.035, 0.045, 0.055), vec3(0.09, 0.08, 0.07), pick(4)), pane = mix(room, cloth, drawn)
-    m.colorNode = Fn(() => { const wall = mix(vec3(0.97), texture(map, at).rgb, mix(float(1), there, mask.g)); return mix(wall.mul(paint).mul(dirt), pane, glass) })()
+    const metres = vec2(at.x.mul(3), at.y.mul(STOREY)), s = surface('walls', own.mod(4).add(0.5).floor(), metres); m.roughnessNode = mix(s.rough, float(0.12), glass); m.normalNode = leaning(s.lean, metres, float(1).sub(mask.g))
+    m.colorNode = Fn(() => { const wall = mix(vec3(0.97), texture(map, at).rgb, mix(float(1), there, mask.g)); return mix(wall.mul(mix(paint, s.colour, 0.85)).mul(dirt), pane, glass) })()
     const slant = float(1).sub(dot(normalWorld, cameraPosition.sub(positionWorld).normalize()).abs()), shown = mirrored().mul(slant.mul(slant).mul(0.34).add(0.055)), on = step(pick(5), lit)
     m.emissiveNode = shown.mul(glass).mul(float(1).sub(air.night.mul(0.5))).add(mix(vec3(1, 0.72, 0.38), vec3(1, 0.86, 0.62), pick(6)).mul(mix(float(0.75), float(0.5), drawn)).mul(glass).mul(on).mul(smoothstep(0.05, 0.9, air.night)))
     return m
@@ -231,6 +233,6 @@ export function materials(anisotropy: number, built?: City['settings']['walls'])
     side: limestone.side ?? make(0.24, 0.35, (g, w) => { boards(g, 16, 0.085); window(g, w, 96, 78, 62, 92, [[1, 0.5]], 5) }),
     bulk: make(0.5, 0.3, (g, w) => { shade(g, 0.13, 0, 0, 3, N); shade(g, 0.12, 0, 250, N, 4); shade(g, -0.3, 3, 0, 2, N); window(g, w, 72, 76, 112, 96, [[0.5, 1]], 4) }),
     tower: frontMaterial(),
-    plain: (() => { const m = new THREE.MeshLambertNodeMaterial(), p = positionWorld; m.colorNode = attribute<'vec3'>('color', 'vec3').mul(texture(noise, vec2(p.x.mul(0.045).add(p.y.mul(0.03)), p.z.mul(0.045).add(p.y.mul(0.021)))).r.mul(0.34).add(0.83)).mul(texture(noise, vec2(p.x.add(p.y), p.z.add(p.y)).mul(0.4)).g.mul(0.16).add(0.92)); return m })(),
+    plain: (() => { const m = new THREE.MeshStandardNodeMaterial(), p = positionWorld; m.colorNode = attribute<'vec3'>('color', 'vec3').mul(texture(noise, vec2(p.x.mul(0.045).add(p.y.mul(0.03)), p.z.mul(0.045).add(p.y.mul(0.021)))).r.mul(0.34).add(0.83)).mul(texture(noise, vec2(p.x.add(p.y), p.z.add(p.y)).mul(0.4)).g.mul(0.16).add(0.92)); return m })(),
   }
 }

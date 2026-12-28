@@ -26,7 +26,7 @@ export function shopBoards(signs: NonNullable<PackTile['signs']>, anisotropy: nu
   const close = () => {
     if (!page) return
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(page.pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(page.nor, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(page.uv, 2)); geo.computeBoundingSphere()
-    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertNodeMaterial({ map: texture(page.g.canvas, anisotropy) })); mesh.matrixAutoUpdate = false; mesh.receiveShadow = true; mesh.userData.own = mesh.material; out.push(mesh); page = null
+    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardNodeMaterial({ map: texture(page.g.canvas, anisotropy) })); mesh.matrixAutoUpdate = false; mesh.receiveShadow = true; mesh.userData.own = mesh.material; out.push(mesh); page = null
   }
   for (const s of signs) {
     const w = widthOf(s)

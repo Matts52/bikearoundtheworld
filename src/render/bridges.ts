@@ -18,7 +18,7 @@ class Shape {
   }
   mesh(colour: string) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3)); g.setIndex(this.ids)
-    const m = new THREE.Mesh(g, new THREE.MeshLambertNodeMaterial({ color: colour, side: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false
+    const m = new THREE.Mesh(g, new THREE.MeshStandardNodeMaterial({ color: colour, side: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false
     return m
   }
 }
@@ -45,7 +45,7 @@ export function viaducts(city: City): THREE.Group {
       ring.forEach((p, i) => { const e = ring[(i + 1) % 4]; quad(BELOW, [p, land - 1], [e, land - 1], [e, z], [p, z]) })
     }
   }
-  const material = new THREE.MeshLambertNodeMaterial({ vertexColors: true, side: THREE.DoubleSide })
+  const material = new THREE.MeshStandardNodeMaterial({ vertexColors: true, side: THREE.DoubleSide })
   for (const { pos, nor, col } of pieces.values()) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeBoundingSphere()
     const m = new THREE.Mesh(g, material); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; group.add(m)

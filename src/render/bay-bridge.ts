@@ -30,7 +30,7 @@ export function bayBridge(city: City): THREE.Mesh | null {
   for (const s of [0, MAIN, middle + SIDE, middle + SIDE + MAIN]) tower(s)
   parts.push(box(28, deck + 14, W + 12, middle, (deck + 14) / 2 - 2, 0, '#b9b4a8'))
   cable(-SIDE, deck + 1, 0, TOWER, 22); cable(0, TOWER, MAIN, TOWER, TOWER - deck - 5); cable(MAIN, TOWER, middle, deck + 10, 22); cable(middle, deck + 10, middle + SIDE, TOWER, 22); cable(middle + SIDE, TOWER, middle + SIDE + MAIN, TOWER, TOWER - deck - 5); cable(middle + SIDE + MAIN, TOWER, Math.min(L, 2 * middle + SIDE), deck + 1, 22)
-  const material = new THREE.MeshLambertNodeMaterial({ vertexColors: true }); hazy(material)
+  const material = new THREE.MeshStandardNodeMaterial({ vertexColors: true }); hazy(material)
   const mesh = new THREE.Mesh(merge(parts), material)
   mesh.applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3(ux, 0, -uy), new THREE.Vector3(0, 1, 0), new THREE.Vector3(uy, 0, ux)).setPosition(a[0], 0, -a[1])); mesh.matrixAutoUpdate = false; mesh.name = 'Bay Bridge'
   return mesh

@@ -1,6 +1,7 @@
 // Ground near and far. Near ground is a tree of square tiles, each with its own painted picture, finer close to the rider.
 import * as THREE from 'three/webgpu'
-import { texture as sample } from 'three/tsl'
+import { mix, positionWorld, texture as sample, vec3 } from 'three/tsl'
+import { groundLayer, leaning, surface } from './stock.ts'
 import { inCore } from '../world/area.ts'
 import type { City } from '../world/city.ts'
 import type { Vec } from '../geo/coords.ts'
@@ -20,7 +21,9 @@ interface Tile { x: number; y: number; size: number; mesh: THREE.Mesh; texture: 
 
 /** Road paint throws light back at dusk, as the real thing does, so lanes stay plain to see. Dark asphalt hardly changes. */
 export function roadMaterial(map: THREE.Texture, side: THREE.Side = THREE.FrontSide) {
-  const m = new THREE.MeshLambertNodeMaterial({ map, side }), own = sample(map)
+  const m = new THREE.MeshStandardNodeMaterial({ map, side }), own = sample(map)
+  const at = positionWorld.xz, s = surface('ground', groundLayer('asphalt'), at), o = surface('ground', groundLayer('asphaltOld'), at.mul(0.31))
+  m.colorNode = own.rgb.mul(s.colour.div(s.mean)).mul(mix(vec3(1), o.colour.div(o.mean), 0.5)); m.roughnessNode = s.rough; m.normalNode = leaning(s.lean, at)
   m.emissiveNode = own.rgb.mul(own.r).mul(air.night).mul(0.42)
   return m
 }
@@ -123,7 +126,7 @@ export class Land {
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3))
     return new THREE.Mesh(geo, this.tint)
   }
-  private tint = new THREE.MeshLambertNodeMaterial({ vertexColors: true })
+  private tint = new THREE.MeshStandardNodeMaterial({ vertexColors: true })
   private geometry(x0: number, y0: number, size: number) {
     const n = size === LEAF ? 16 : 32, step = size / n, w = n + 3, g = this.city.ground, level = levelOf(g), near = level === undefined || !this.shore ? [] : [...this.shore.near(x0, y0, x0 + size, y0 + size)], wet = level === undefined ? null : new Uint8Array(w * w)
     let pos = new Float32Array(w * w * 3), nor = new Float32Array(w * w * 3), uv = new Float32Array(w * w * 2)
@@ -237,5 +240,5 @@ function farLand(city: City, fine: (x: number, y: number) => boolean) {
   }
   const geo = new THREE.BufferGeometry()
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setIndex(ids); geo.computeVertexNormals()
-  return new THREE.Mesh(geo, new THREE.MeshLambertNodeMaterial({ vertexColors: true }))
+  return new THREE.Mesh(geo, new THREE.MeshStandardNodeMaterial({ vertexColors: true }))
 }

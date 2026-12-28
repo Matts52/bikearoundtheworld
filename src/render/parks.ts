@@ -50,7 +50,7 @@ export class ParkThings {
   private walks = new Grid<Line>(30)
   private things: Partial<Record<Thing, Pool>> = {}
   private nets: Pool; private hoops: Pool; private rocks: Pool[]; private bushes: Pool
-  private solid = new THREE.MeshLambertNodeMaterial({ vertexColors: true, side: THREE.DoubleSide })
+  private solid = new THREE.MeshStandardNodeMaterial({ vertexColors: true, side: THREE.DoubleSide })
   private mesh = wire()
   constructor(city: City, pool: AddPool, stand: Standing) {
     this.city = city; this.stand = stand
@@ -115,7 +115,7 @@ export class Meadow {
   private job: { key: string; work: Generator<void, void> } | null = null
   constructor(city: City, pool: AddPool, pools: Pools, stand: Standing) {
     this.city = city; this.stand = stand; this.pools = pools
-    const blades = new THREE.MeshLambertNodeMaterial({ vertexColors: true, side: THREE.DoubleSide })
+    const blades = new THREE.MeshStandardNodeMaterial({ vertexColors: true, side: THREE.DoubleSide })
     city.streets.areas.forEach((a, i) => {
       this.areas.add({ a, i }, ...boxOf(a.ring))
       const colour = lookOf(a).tuft?.[0]
@@ -200,5 +200,5 @@ function wire() {
   const c = document.createElement('canvas'); c.width = c.height = 64
   const x = c.getContext('2d')!; x.strokeStyle = 'rgba(78,94,84,.85)'; x.lineWidth = 3; for (const s of [-64, 0, 64]) for (const t of [0, 32]) { x.beginPath(); x.moveTo(s + t, 0); x.lineTo(s + t + 64, 64); x.moveTo(s + t + 64, 0); x.lineTo(s + t, 64); x.stroke() }
   const map = new THREE.CanvasTexture(c); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(3, 3); map.colorSpace = THREE.SRGBColorSpace
-  return new THREE.MeshLambertNodeMaterial({ map, transparent: true, side: THREE.DoubleSide, depthWrite: false })
+  return new THREE.MeshStandardNodeMaterial({ map, transparent: true, side: THREE.DoubleSide, depthWrite: false })
 }

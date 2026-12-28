@@ -13,6 +13,7 @@ import { bridges, viaducts } from './bridges.ts'
 import { ASIDE } from './cyclists.ts'
 import { materials, raise } from './buildings.ts'
 import { air, setAir, skyDome } from './air.ts'
+import { openSky, openSurfaces, setBase } from './stock.ts'
 import { shineAt } from './finish.ts'
 import { Land } from './land.ts'
 import { landmarks } from './landmarks.ts'
@@ -28,7 +29,13 @@ import { Slabs } from './pavement.ts'
 import { type Block, Signals, Still } from './things.ts'
 import { Walkers } from './walkers.ts'
 
-export interface Look { camera: 'behind' | 'near' | 'eyes'; back: boolean; fov: number; calm: boolean; motor: boolean; quality: Quality; air: Air }
+export interface Look { camera: 'behind' | 'near' | 'eyes'; back: boolean; fov: number; calm: boolean; motor: boolean; quality: Quality; air: Air
+  /** Time of day, 0 to 24. When given it wins over `air`. */ hour?: number
+  /** The player drags to look round: radians left, radians up, and how much nearer (1 is the usual distance). */ orbit?: { yaw: number; pitch: number; near: number }
+  /** What the rider is doing with the bike. */ pose?: Pose
+  /** The camera is somewhere of its own, as east, north, up: over the city, or in photo mode. The rider is still drawn. */ above?: { eye: [number, number, number]; at: [number, number, number]; fov: number } }
+/** Each 0 when nothing is done. `hop`: metres off the ground. `wheelie`: radians the front wheel is up, less than 0 for the back wheel. `skid`: radians the bike slides sideways. `stand`, `hands`: 0 to 1, standing on the pedals and letting go of the bars. */
+export interface Pose { hop: number; wheelie: number; skid: number; stand: number; hands: number; /** Radians the bars are turned, left more than 0. */ steer: number }
 export interface Marker { p: Vec; kind: 'liked' | 'disliked' | 'end' }
 /** Script time for building new tiles in one frame, milliseconds. */
 const BUILD = 3, GROW = 1
@@ -76,12 +83,14 @@ export class View {
   private end: number | null = null
   private fresh = true
   private world = 0
-  constructor(city: City, canvas: HTMLCanvasElement, webgl: boolean) {
+  constructor(city: City, canvas: HTMLCanvasElement, webgl: boolean, base = '') {
+    setBase(base)
     this.city = city; air.bank.value = city.settings.fogBank ? 1 : 0
     this.renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: webgl, powerPreference: 'high-performance' })
     const lost = this.renderer.onDeviceLost.bind(this.renderer)
     this.renderer.onDeviceLost = (why) => { lost(why); this.onLost() }
     this.scene.fog = this.haze
+    this.renderer.toneMapping = THREE.AgXToneMapping; this.renderer.toneMappingExposure = 0.95
     this.scene.add(this.dome, this.sun, this.sun.target, this.rider.group, this.markers, this.labels.group, this.lamp, this.lamp.target)
     this.sun.shadow.bias = -0.00023; this.sun.shadow.normalBias = 0.05
     const c = this.sun.shadow.camera; c.left = c.bottom = -75; c.right = c.top = 75; c.near = -300; c.far = 420 // a tower behind the sun's own place still throws its shadow here
@@ -91,6 +100,8 @@ export class View {
   /** Builds the city. `tell` is called between steps so a loading bar can move. */
   async open(tell: (part: number, what: string) => Promise<void>, rails: Solid['rails'] = []) {
     await this.renderer.init()
+    // Photographs come when they come: the ride starts in plain colours and sharpens.
+    openSurfaces().catch((e) => console.warn('No photographed surfaces', e)); openSky('kloofendal_48d_partly_cloudy_puresky').then((t) => { this.scene.environment = t; this.scene.environmentIntensity = 0.55 }, (e) => console.warn('No photographed sky', e))
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap
     const a = Math.min(16, this.renderer.getMaxAnisotropy())
     await tell(0.45, 'Laying out the streets'); this.land = new Land(this.city, a); this.slabs = new Slabs(this.city); this.scene.add(this.land.group, this.slabs.group)
@@ -165,7 +176,7 @@ export class View {
       this.shown.air = a
       const s = SKIES[a]; setAir(s); shineAt(s.night)
       this.haze.color.set(s.haze); this.haze.near = s.clear; this.haze.far = s.hidden
-      this.sun.color.set(s.sunColour); this.sun.intensity = s.sunPower; this.dome.color.set(s.above); this.dome.groundColor.set(s.below); this.dome.intensity = s.ambient
+      this.sun.color.set(s.sunColour); this.sun.intensity = s.sunPower * 1.5; this.dome.color.set(s.above); this.dome.groundColor.set(s.below); this.dome.intensity = s.ambient * 0.1 // the photographed sky does the rest
       this.lamp.visible = s.night > 0.3; this.lamp.intensity = s.night * 26
     }
   }
@@ -200,9 +211,9 @@ export class View {
     this.markers.clear()
     for (const m of list) {
       const on = m.kind === 'end' && this.end !== null ? this.end : this.city.ground.height(m.p[0], m.p[1], Infinity), z = on + pavementOf(this.city).lift(m.p[0], m.p[1], on), tint = { liked: '#2f9e5b', disliked: '#d1493b', end: '#1f6fe5' }[m.kind]
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, m.kind === 'end' ? 7 : 3.4), new THREE.MeshLambertNodeMaterial({ color: '#f5f3ec' })); pole.position.set(m.p[0], z + (m.kind === 'end' ? 3.5 : 1.7), -m.p[1])
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, m.kind === 'end' ? 7 : 3.4), new THREE.MeshStandardNodeMaterial({ color: '#f5f3ec' })); pole.position.set(m.p[0], z + (m.kind === 'end' ? 3.5 : 1.7), -m.p[1])
       // Shape as well as colour: a ball for liked, a cube for disliked, a flag for the finish.
-      const head = new THREE.Mesh(m.kind === 'liked' ? new THREE.SphereGeometry(0.4, 12, 8) : m.kind === 'disliked' ? new THREE.BoxGeometry(0.62, 0.62, 0.62) : new THREE.BoxGeometry(2, 1.2, 0.06).translate(1, 0, 0), new THREE.MeshLambertNodeMaterial({ color: tint })); head.position.set(m.p[0], z + (m.kind === 'end' ? 6.3 : 3.7), -m.p[1])
+      const head = new THREE.Mesh(m.kind === 'liked' ? new THREE.SphereGeometry(0.4, 12, 8) : m.kind === 'disliked' ? new THREE.BoxGeometry(0.62, 0.62, 0.62) : new THREE.BoxGeometry(2, 1.2, 0.06).translate(1, 0, 0), new THREE.MeshStandardNodeMaterial({ color: tint })); head.position.set(m.p[0], z + (m.kind === 'end' ? 6.3 : 3.7), -m.p[1])
       this.markers.add(pole, head)
     }
   }
