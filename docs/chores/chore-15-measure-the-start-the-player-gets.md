@@ -8,7 +8,9 @@ Status: open, 2026-12-27. Wave 0 of [FRQ-24](../frq/frq-24-world-class-speed.md)
 
 ## Scope
 
-Make `scripts/probes/first-visit.ts` part of `perf:load`: opening to title screen, press to riding, longest block in each, megabytes and requests before each, for both cities, on a first and a second visit. Judge them against the budgets in the PRD once [FRQ-24](../frq/frq-24-world-class-speed.md) has them.
+Make the player-path probe part of `perf:load`: opening to the first screen, press to riding, longest block in each, megabytes and requests before each, for every city, on a first and a second visit. Judge them against the budgets in the PRD once [FRQ-24](../frq/frq-24-world-class-speed.md) has them.
+
+**2026-12-28:** the first screen is the world map now, and `first-visit.ts` waits for a screen that no longer exists. `scripts/probes/player-start.ts` measures the new path (and a press before against after the idle prefetch); fold that one in, and delete both probes. The gate on what it measures is [CHORE-30](chore-30-a-gate-on-the-start.md).
 
 ## Done when
 

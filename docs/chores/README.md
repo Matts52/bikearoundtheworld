@@ -35,6 +35,7 @@ Measuring and hosting for world-class speed. From the [performance investigation
 | [CHORE-20](chore-20-frame-parts-without-wrapping.md) | Frame parts without wrapping | 0 | `gameplay-engineer` agent | CHORE-18 | open |
 | [CHORE-21](chore-21-choose-a-host.md) | Choose a host | 3 | `architect` agent | FRQ-25 part D, FRQ-29 | open |
 | [CHORE-29](chore-29-measure-on-a-quiet-machine.md) | Measure cycle 9 on a quiet machine | 0 | `performance-engineer` agent | Agreeing the budgets | open |
+| [CHORE-30](chore-30-a-gate-on-the-start.md) | A gate on the start: bytes and requests before the first pedal | 0 | `performance-engineer` agent | Holding what FRQ-25 wins | open |
 
 Preparing for a photoreal city. The first two must exist before the first borrowed file comes in; the last needs Matt.
 

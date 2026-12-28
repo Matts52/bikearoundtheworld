@@ -45,12 +45,14 @@ Something the game does wrong today. A bug says what happens, what should happen
 | [BUG-39](bug-39-raised-sidewalk-beside-baku-track.md) | A raised sidewalk drawn between cars and cycle track on Azərbaycan Avenue | An agent, beside a photo | Medium | open |
 | [BUG-40](bug-40-small-north-gate-may-be-shut.md) | The Old City's small north gate is drawn open and may be shut | An agent, beside a photo | Medium | open |
 | [BUG-41](bug-41-cutting-a-bend-takes-you-off-the-bike.md) | In Baku, cutting a bend of a path takes you off the bike | An agent, in the running game | Medium | fixed in [cycle 9](../cycles/cycle-9-photoreal.md): nothing takes the rider off the bike |
-| [BUG-42](bug-42-freezes-just-after-the-start.md) | The game freezes for seconds just after a ride starts | Measurement | High | open |
+| [BUG-42](bug-42-freezes-just-after-the-start.md) | The game freezes for seconds just after a ride starts | Measurement | High | open; the cold-driver case pinned to pipeline compilation in [research 14](../research/14-the-start-after-photoreal.md) |
 | [BUG-43](bug-43-street-things-are-not-solid.md) | The bike rides through mailboxes, sheds, steps and planters | Reading the code | Medium | open |
 | [BUG-44](bug-44-shop-floors-are-too-low.md) | Shop floors are 3 m high in New York, and long fronts on a slope get a tall blank base | Pictures | Medium | open |
 | [BUG-46](bug-46-memory-over-budget.md) | At high, New York holds 1.5 GB on the graphics card | Measurement | High | open |
 | [BUG-45](bug-45-things-appear-late.md) | Trees, cars and the rider show as plain shapes until their files arrive | Pictures | Medium | open |
 | [BUG-47](bug-47-flame-towers-wrong-shape.md) | The Flame Towers do not look like the ones in Baku | Matt, in play | High | fixed, `tests/baku-picture.test.ts` and pictures beside dated photos |
+| [BUG-48](bug-48-starting-a-city-blocks-six-seconds.md) | Starting a city does about six seconds of work on the page's thread | Measurement | High | open |
+| [BUG-49](bug-49-the-cast-downloads-before-the-first-pedal.md) | The whole cast downloads, and its sheets are built on the thread, before the first pedal | Measurement | Medium; high within BUG-1 | open |
 | [BUG-50](bug-50-sights-as-plain-blocks.md) | The sights of San Francisco, New York and Saskatoon are plain blocks | Matt, in play | High | fixed for 28 sights, `tests/sights.test.ts`; others are still blocks |
 
 **Latent** means the fault is in the code and cannot be met in San Francisco or Saskatoon as they are built today. Each of these would show in Baku. BUG-2 to BUG-7 belong to [the Baku lifecycle](../cycles/baku-lifecycle.md), stage A. BUG-6 left that list on 2026-12-27: the Broadway and Stockton tunnels are downtown.
@@ -58,6 +60,8 @@ Something the game does wrong today. A bug says what happens, what should happen
 BUG-8 to BUG-16 come from the [design and feel critique](../critiques/cycle-3-design-and-feel.md) of 2026-12-27, commit `de14df6`. They can be met in San Francisco today. A program played, not a person.
 
 BUG-17 to BUG-23 were found by measuring the game as built, commit `de14df6` ([research 9](../research/09-performance-investigation.md)). They happen today in San Francisco. They belong to [FRQ-24](../frq/frq-24-world-class-speed.md), world-class speed, which has the order to take them in.
+
+BUG-48 and BUG-49 were found by measuring commit `cc9c5ec`, after the photoreal cycle ([research 14](../research/14-the-start-after-photoreal.md)). With BUG-42 they are the three causes of the slow start the player reported as [BUG-1](bug-1-slow-first-load.md); [FRQ-25](../frq/frq-25-instant-start.md) holds the plan around them.
 
 BUG-24 to BUG-27 are why "every city looks the exact same", in the player's words of 2026-12-27, commit `8ec54dc`. They can be met today, mostly in Saskatoon, and can be mended without any photograph. They belong to [FRQ-34](../frq/frq-34-photoreal-city.md), wave 1.
 
