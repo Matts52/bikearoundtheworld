@@ -140,11 +140,11 @@ async function sanFrancisco(P: Area, save: Save) {
     ...SURVEY.map((t) => () => dem(t.name, t.west, t.south, t.east, t.north, size(t.east - t.west, t.north - t.south))),
     () => dem('ground-far.tif', P.west - 0.06, P.south - 0.045, P.east + 0.06, P.north + 0.045, '500,340'),
   ]
-  const wet = ['relation[natural~"^(water|beach)$"]'], shown = 'wood|scrub|grassland|water|beach|sand'
+  const wet = ['relation[natural~"^(water|beach)$"]'], shown = 'wood|scrub|grassland|water|beach|sand', signs = { signs: ['node[highway=stop]'] }
   await Promise.all([
     together([...records(WEST, ''), ...records(DOWNTOWN, PART)]), together(heights, 2),
     // One after the other: the map's servers let one address ask one thing at a time.
-    openStreetMap(WEST, save, wet, shown).then(() => openStreetMap(DOWNTOWN, save, wet, shown, PART, { buildings: ['way[building]', 'relation[building]'], shore: ['way[natural=coastline]', 'way[man_made=pier]', 'relation[man_made=pier]'] })),
+    openStreetMap(WEST, save, wet, shown, '', signs).then(() => openStreetMap(DOWNTOWN, save, wet, shown, PART, { ...signs, buildings: ['way[building]', 'relation[building]'], shore: ['way[natural=coastline]', 'way[man_made=pier]', 'relation[man_made=pier]'] })),
   ])
   await canopy(WEST, ''); await Promise.all([canopy(DOWNTOWN, PART), roofs()])
 }

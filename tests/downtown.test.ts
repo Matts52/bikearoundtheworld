@@ -154,3 +154,25 @@ test('T-8: the Embarcadero ride is planned, stays by the bay, and the pilot can 
   assert.ok(crawl < 60, `${crawl.toFixed(0)} s at walking pace behind people`); assert.ok(touched < 7, `touched ${touched} times`) // the game goes back five seconds, so one person can count more than once
   assert.equal(g.state, 'arrived', `stopped after ${Math.round(g.ride!.metres)} of ${Math.round(r.length)} m`); assert.equal(g.ride!.done, true)
 })
+test('a kerbside bikeway is drawn once: no bike path lies in a car lane beside it', { skip }, () => {
+  const g = load().graph, bad: string[] = []; let all = 0
+  for (const e of g.edges) if (e.src.kind === 'path' && e.src.cls === 'cycleway' && e.src.bikeOk) {
+    let m = 0
+    for (let s = 1; s < e.line.length; s += 2) {
+      const q = e.line.place(s)
+      if ([...g.around(q.p, 0)].some((o) => {
+        if (o.src.kind !== 'street' || o.src.bridge !== e.src.bridge || !o.section.strips.some((x) => x.kind === 'bike')) return false
+        const h = o.line.nearest(q.p), on = o.section.strips.find((x) => h.side > x.from && h.side < x.to)
+        return h.s > Math.max(1, o.trimA) && h.s < o.line.length - Math.max(1, o.trimB) && Math.abs(Math.cos(h.heading - q.heading)) > 0.9 && on !== undefined && ['drive', 'turn', 'park', 'bus'].includes(on.kind)
+      })) m += 2
+    }
+    all += m; if (m > 14) bad.push(`way ${e.src.way}: ${m} m`)
+  }
+  assert.deepEqual(bad, []); assert.ok(all < 80, `${all} m in all`)
+  const beale = g.edges.filter((e) => e.src.name === 'Beale Street' && e.src.bikeLeft); assert.ok(beale.length > 3, 'on Beale it is along the left kerb')
+})
+test('where the map has a stop sign and the city has none, the game says it does not know', { skip }, () => {
+  const g = load().graph, p = place(-122.4131, 37.8003), j = g.junctions.filter((j) => { const names = j.approaches.map((a) => g.edges[a.edge].src.name); return names.includes('Union Street') && names.includes('Taylor Street') }).sort((a, b) => dist(a.p, p) - dist(b.p, p))[0]
+  assert.ok(j.approaches.some((a) => a.unsure), 'Union and Taylor'); assert.ok(j.approaches.every((a) => a.control !== 'stop' || !a.unsure))
+  const unsure = g.junctions.flatMap((j) => j.approaches).filter((a) => a.unsure).length; assert.ok(unsure > 200 && unsure < 400, `${unsure} street ends not known`)
+})

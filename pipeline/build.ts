@@ -376,6 +376,57 @@ if (records.sides) data.sideUnsure = edges.flatMap((e, i) => { const b = data.bi
   })
   report['street sides with no parked cars drawn, because a bike path runs there'] = count
 }
+// A copy of a kerbside bikeway that had to stay, because other paths are joined to it, is laid on the bikeway the city records: one bikeway, where it is, and not a second one in a car lane.
+{
+  const near = new Grid<{ line: Line; e: PackEdge; bikes: { mid: number }[]; left: number; right: number }>(40), only = nodes.map(() => true), STEP = 4; let moved = 0, paths = 0
+  // The city's record has no side for a one-way street. Where the map draws that bikeway along the left kerb, it is on the left.
+  const drawn = new Grid<Line>(40), sided: string[] = []
+  for (const e of edges) if (e.kind === 'path' && e.cls === 'cycleway' && e.bikeOk) { const [w, so, ea, n] = boxOf(e.pts); drawn.add(new Line(e.pts), w, so, ea, n) }
+  if (!records.sides) edges.forEach((e, id) => {
+    if (e.kind !== 'street' || !e.oneway || e.bikeLeft || e.bikeBoth || e.bridge || data.bike[id]?.f?.type !== 'separated' || data.bike[id]?.b) return
+    const line = new Line(e.pts), half = sectionOf(e, data.bike[id]!.f, null).left; let left = 0, right = 0, n = 0
+    for (let d = Math.min(3, line.length / 2); d < line.length; d += 5) {
+      const q = line.place(d); let l = false, r = false; n++
+      for (const o of drawn.around(q.p, 14)) { const h = o.nearest(q.p), x = Math.cos(q.heading) * (h.p[1] - q.p[1]) - Math.sin(q.heading) * (h.p[0] - q.p[0]); if (h.s < 0.5 || h.s > o.length - 0.5 || Math.abs(Math.cos(h.heading - q.heading)) < 0.9 || Math.abs(x) < half - 4 || Math.abs(x) > half + 5) continue; if (x > 0) l = true; else r = true }
+      if (l) left++; if (r) right++
+    }
+    if (left > n * 0.6 && right < n * 0.2) { e.bikeLeft = true; sided.push(e.name) }
+  })
+  report['one-way streets whose bikeway the map draws on the left'] = count(sided, (n) => n)
+  edges.forEach((e, id) => {
+    if (e.kind !== 'path') only[e.a] = only[e.b] = false
+    if (e.kind !== 'street') return
+    const bike = data.bike[id], x = sectionOf(e, bike?.f ?? null, bike?.b ?? null), groups: { from: number; to: number }[] = []
+    for (const s of x.strips) if (s.kind === 'bike') { const l = groups[groups.length - 1]; if (l && Math.abs(l.to - s.from) < 0.05) l.to = s.to; else if (l && Math.abs(l.from - s.to) < 0.05) l.from = s.from; else groups.push({ from: s.from, to: s.to }) }
+    if (groups.length) { const [w, so, ea, n] = boxOf(e.pts); near.add({ line: new Line(e.pts), e, bikes: groups.map((g) => ({ mid: (g.from + g.to) / 2 })), left: x.left, right: x.right }, w - 16, so - 16, ea + 16, n + 16) }
+  })
+  const ends = new Map<number, Vec[]>()
+  const laid = edges.filter((e) => e.kind === 'path' && e.cls === 'cycleway' && e.bikeOk).map((e) => {
+    const line = new Line(e.pts), n = Math.max(2, Math.ceil(line.length / STEP)), at = Array.from({ length: n + 1 }, (_, i) => line.place((line.length * i) / n))
+    const to = at.map((q): Vec | null => {
+      let best = Infinity, by: Vec | null = null
+      for (const o of near.near(q.p[0], q.p[1], q.p[0], q.p[1])) {
+        const h = o.line.nearest(q.p)
+        if (o.e.bridge !== e.bridge || h.s < 1 || h.s > o.line.length - 1 || Math.abs(Math.cos(h.heading - q.heading)) < 0.9 || h.side > o.left - 0.5 || h.side < 0.5 - o.right) continue
+        for (const { mid } of o.bikes) { const d = mid - h.side; if (Math.abs(d) < best) { best = Math.abs(d); by = [-Math.sin(h.heading) * d, Math.cos(h.heading) * d] } }
+      }
+      return by
+    })
+    return { e, at, to, inside: to.filter((d) => d && Math.hypot(...d) > 1).length * STEP }
+  }).filter((x) => x.inside > 14)
+  for (const { e, at, to } of laid) {
+    // The move grows and fades over a few steps, so the path has no corner in it.
+    const by = to.map((_, i): Vec => { let x = 0, y = 0, n = 0; for (let k = Math.max(0, i - 2); k <= Math.min(to.length - 1, i + 2); k++) { x += to[k]?.[0] ?? 0; y += to[k]?.[1] ?? 0; n++ } return [x / n, y / n] })
+    const first = only[e.a] ? by[0] : [0, 0] as Vec, last = only[e.b] ? by[by.length - 1] : [0, 0] as Vec
+    for (const [id, d] of [[e.a, first], [e.b, last]] as const) if (only[id]) ends.set(id, [...(ends.get(id) ?? []), d])
+    const pts = at.map((q, i): Vec => { const d = i === 0 ? first : i === at.length - 1 ? last : by[i]; return [cm(q.p[0] + d[0]), cm(q.p[1] + d[1])] })
+    e.pts = simplify(pts, 0.1); moved += to.filter((d) => d && Math.hypot(...d) > 1).length * STEP; paths++
+  }
+  // Paths that meet stay joined.
+  for (const [id, ds] of ends) nodes[id] = [cm(nodes[id][0] + ds.reduce((t, d) => t + d[0], 0) / ds.length), cm(nodes[id][1] + ds.reduce((t, d) => t + d[1], 0) / ds.length)]
+  for (const e of edges) for (const [id, i] of [[e.a, 0], [e.b, e.pts.length - 1]] as const) if (ends.has(id)) e.pts[i] = [...nodes[id]] as Vec
+  report['copies of a kerbside bikeway laid on it'] = { paths, metres: moved }
+}
 {
   const g = new LaneGraph(streets, data)
   // Turn signs, back from headings to street pieces.

@@ -80,6 +80,7 @@ export async function sanFrancisco({ raw, taken, pt, toLonLat, inArea, osm }: Fr
 
   // ---------- City records joined to streets by name, position and direction
   let placed = 0, stopsShared = 0, stopsMoved = 0, unmatched = 0
+  const signs = [...new Map([...JSON.parse(raw('signs.json').toString()).elements, ...JSON.parse(raw(`signs${PART}.json`).toString()).elements].map((o: Osm) => [o.id, o])).values()] as Osm[], mapSigns = { 'on the map and on record': 0, 'on the map only, now not known': 0, 'at a light, or fits no street end': 0 }
   const fit: Records['fit'] = (streets, data) => {
     const { edges, nodes } = streets, turnedRound = new Set<number>()
     edges.forEach((edge, id) => {
@@ -193,8 +194,20 @@ export async function sanFrancisco({ raw, taken, pt, toLonLat, inArea, osm }: Fr
       for (const j of g.junctions) for (const a of j.approaches) if (edges[a.edge].kind === 'path' && j.approaches.some((o) => stopKeys.has(`${o.edge}:${g.end(g.edges[o.edge], o.dir)}`) && Math.cos(angleDiff(o.heading, a.heading)) > 0.85)) stopKeys.add(`${a.edge}:${g.end(g.edges[a.edge], a.dir)}`)
       data.stops = [...stopKeys].map((k) => { const [edge, node] = k.split(':').map(Number); return { node, edge } }).sort((a, b) => a.edge - b.edge || a.node - b.node); placed = data.stops.length
       // Near a record that found no street, nobody may say that there is no sign.
+      // Signs on the map are only compared with the city's, never used in their place. Where the map has one and the city's list does not, nobody can tell which is right.
+      const doubt = new Set<string>()
+      for (const o of signs) {
+        const p = pt([o.lon!, o.lat!])
+        let best = 30, key = ''
+        for (const e of g.near(p[0], p[1], p[0], p[1])) { const h = e.line.nearest(p); if (e.src.kind === 'street' && h.d < 3) for (const dir of [1, -1] as const) {
+          const a = g.approachOf(e.id, dir), left = dir === 1 ? e.line.length - h.s : h.s
+          if (a && g.carMay(e, dir) && left < best && g.junctions[a.junction].approaches.length > 2 && !g.junctions[a.junction].signal) { best = left; key = `${e.id}:${g.end(e, dir)}` }
+        } }
+        if (!key) mapSigns['at a light, or fits no street end']++; else if (stopKeys.has(key)) mapSigns['on the map and on record']++; else { mapSigns['on the map only, now not known']++; doubt.add(key) }
+      }
       const lost = stopsLostAt.map((p) => g.junctions.filter((j) => !j.signal && dist(j.p, p) < 40).sort((a, b) => dist(a.p, p) - dist(b.p, p))[0]).filter((j) => j !== undefined)
-      data.unsure = [...new Set(lost)].flatMap((j) => j.approaches.filter((a) => edges[a.edge].kind === 'street' && !stopKeys.has(`${a.edge}:${g.end(g.edges[a.edge], a.dir)}`)).map((a) => ({ node: g.end(g.edges[a.edge], a.dir), edge: a.edge }))).sort((a, b) => a.edge - b.edge || a.node - b.node); data.partial = true
+      for (const j of new Set(lost)) for (const a of j.approaches) { const key = `${a.edge}:${g.end(g.edges[a.edge], a.dir)}`; if (edges[a.edge].kind === 'street' && !stopKeys.has(key)) doubt.add(key) }
+      data.unsure = [...doubt].map((k) => { const [edge, node] = k.split(':').map(Number); return { node, edge } }).sort((a, b) => a.edge - b.edge || a.node - b.node); data.partial = true
     }
     data.crosswalks = features('crosswalks').filter((f) => f.properties.continental === 'YES').map((f) => pt(f.geometry.coordinates))
   }
@@ -225,7 +238,7 @@ export async function sanFrancisco({ raw, taken, pt, toLonLat, inArea, osm }: Fr
   }
   const tally: Records['tally'] = {
     get bikeways() { return { 'bikeway records': { joined: usedBike.size, 'not joined': bikeRows.length - usedBike.size }, 'city path records beside a road, left to the map': offRoad.size, 'streets beside a bikeway record that was not matched, shown as unknown': unmatched } },
-    get joins() { return { 'building heights downtown from': heightsFrom, 'parts of towers left out as cranes': cranes.left, 'bikeway records dropped': dropped, 'bikeway disputes': disputes.length, 'stop signs': { records: stopRows.length, approaches: placed, 'not placed': stopsLost.length, 'shared with a roadway beside': stopsShared, 'moved to before the first of two roadways': stopsMoved } } },
+    get joins() { return { 'building heights downtown from': heightsFrom, 'parts of towers left out as cranes': cranes.left, 'bikeway records dropped': dropped, 'bikeway disputes': disputes.length, 'stop signs': { records: stopRows.length, approaches: placed, 'not placed': stopsLost.length, 'compared with the map': mapSigns, 'shared with a roadway beside': stopsShared, 'moved to before the first of two roadways': stopsMoved } } },
     get trees() { return { 'left out': treesLeft, 'trunk size unknown': unsized } },
   }
   const layers = new Map(osm.filter((o) => o.type === 'way' && o.tags?.bridge).map((o) => [o.id, Number(o.tags!.layer) || 1]))
