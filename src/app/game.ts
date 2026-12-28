@@ -76,6 +76,7 @@ export class Game {
   dir: Dir = 1
   /** Share of each street ridden, by edge. */
   readonly ridden = new Map<number, number>()
+  /** Milliseconds of script in each of the last frames, for the measuring scripts. */
   frames: number[] = []
   /** The state changed, or a street became known. */
   onChange: () => void = () => {}
@@ -271,7 +272,7 @@ export class Game {
 
   // ---------- Every frame
   frame(now: number) {
-    const dt = Math.min(0.1, (now - this.last) / 1000 || STEP)
+    const began = performance.now(), dt = Math.min(0.1, (now - this.last) / 1000 || STEP)
     // The pick is only made easier behind the title screen, where a change of picture surprises nobody.
     if (this.state === 'title' && this.settings.quality === 'auto') this.tuner.add(now - this.last)
     this.last = now
@@ -289,6 +290,7 @@ export class Game {
     // In the same turn as the drawing: afterwards the canvas may be empty.
     if (this.picture) { this.picture = false; this.savePicture() }
     if (this.state === 'riding') { this.sound.volume = this.settings.volume; this.sound.update(this.bike, input, this.traffic, dt) }
+    this.frames.push(performance.now() - began); if (this.frames.length > 4000) this.frames.splice(0, 2000)
   }
   private look(): Look {
     const s = this.settings, b = this.bike, { orbit } = this.controls, title = this.state === 'title' && !this.choosing

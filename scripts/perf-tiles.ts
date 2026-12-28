@@ -8,7 +8,7 @@ import { chromium } from 'playwright-core'
 import { city, file, flag, has, open, placesOf } from './scenes.ts'
 
 const { across } = placesOf(city); if (!across) { console.log(`perf:tiles needs a long ride, and scripts/scenes.ts has none for "${city}": nothing was checked.`); process.exit(2) }
-const [FROM, TO, A, B] = across, out = flag('out', file === 'now' ? 'artifacts/perf-tiles' : `artifacts/perf-tiles-${file}`), seconds = Number(flag('for', '60'))
+const [FROM, TO] = across, out = flag('out', file === 'now' ? 'artifacts/perf-tiles' : `artifacts/perf-tiles-${file}`), seconds = Number(flag('for', '60'))
 mkdirSync(out, { recursive: true })
 const game = await open(4199)
 const browser = await chromium.launch({ channel: 'chrome', headless: !has('window'), args: ['--enable-unsafe-webgpu', '--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu', '--enable-precise-memory-info'] })
@@ -23,14 +23,14 @@ try {
   await page.waitForFunction(() => document.documentElement.dataset.ready === 'yes', undefined, { timeout: 120_000 })
   const ready = Date.now() - t0, first = { MB: +(bytes / 1e6).toFixed(1), files }
   const ride = await page.evaluate(async ({ seconds, FROM, TO }) => {
-    const g = (window as any).game, to = g.router.aim(g.local(TO)).p, from = g.local(FROM), route = g.router.find([from, to], 'calm')
-    await g.begin(route, 'perf'); g.ridePilot()
-    const line = g.guide.line, gaps: number[] = [], heap: number[] = []
+    const g = (window as any).game, stops = [g.local(FROM), g.local(TO)]
+    await g.begin(stops[0], 'perf'); g.ridePilot(stops)
+    const line = g.pilot.line, gaps: number[] = [], heap: number[] = []
     let was = performance.now(), held = 0, s = 2
     const end = was + seconds * 1000, speed = Math.min(45, line.length / seconds)
     await new Promise<void>((done) => { const tick = (now: number) => {
       gaps.push(now - was); s = Math.min(line.length - 30, s + (speed * Math.min(100, now - was)) / 1000); was = now
-      const q = line.place(s); g.bike.p = [...q.p]; g.bike.heading = q.heading; g.bike.v = 9; g.guide.s = s
+      const q = line.place(s); g.bike.p = [...q.p]; g.bike.heading = q.heading; g.bike.v = 9
       if (!g.nearby.ready(q.p)) held++
       if (gaps.length % 120 === 0) heap.push(Math.round((performance as any).memory.usedJSHeapSize / 1e6))
       if (now < end) requestAnimationFrame(tick); else done()
@@ -39,13 +39,7 @@ try {
     return { metres: Math.round(s), speed: +speed.toFixed(1), frameMs: { median: at(0.5), p95: at(0.95), p99: at(0.99), worst: at(1) }, scriptMs: { median: +f[f.length >> 1].toFixed(1), p99: +f[Math.floor(f.length * 0.99)].toFixed(1), worst: +f.at(-1).toFixed(1) }, frames: l.length, framesHeldForTiles: held, heapMB: heap, tilesOpen: g.view.tiles.size, backend: g.view.backend, ...g.view.info }
   }, { seconds, FROM, TO })
   await page.screenshot({ path: `${out}/ride-end.png` })
-  await page.keyboard.press('KeyM'); await page.waitForTimeout(300)
-  const map = await page.evaluate(async ({ A, B }) => {
-    // Frame times while the map is dragged about.
-    const s = (window as any).scout, r = (window as any).game, pan = () => new Promise<number>((done) => { const gaps: number[] = []; let was = performance.now(); const tick = (now: number) => { gaps.push(now - was); was = now; s.cam.x += (gaps.length % 40 < 20 ? 4 : -4) / s.cam.k; if (gaps.length < 90) requestAnimationFrame(tick); else done(+gaps.slice(5).sort((a, b) => a - b)[42].toFixed(1)) }; requestAnimationFrame(tick) })
-    const near = await pan(); s.zoom(0.01); const whole = await pan(); const a = r.local(A), b = r.local(B), t = performance.now(); s.open([a, b]); return { panNearMs: near, panWholeMs: whole, threeRoutesMs: Math.round(performance.now() - t) } }, { A, B })
-  await page.waitForTimeout(300); await page.screenshot({ path: `${out}/map-whole.png` })
-  const result = { ...game.about, machine: cpus()[0].model, os: release(), load: loadavg()[0].toFixed(1), window: has('window'), readyMs: ready, first, afterRide: { MB: +(bytes / 1e6).toFixed(1), files }, ride, map, problems: [...problems] }
+  const result = { ...game.about, machine: cpus()[0].model, os: release(), load: loadavg()[0].toFixed(1), window: has('window'), readyMs: ready, first, afterRide: { MB: +(bytes / 1e6).toFixed(1), files }, ride, problems: [...problems] }
   writeFileSync(`${out}/log.json`, JSON.stringify(result, null, 1)); console.log(JSON.stringify(result, null, 1))
 } finally { await browser.close(); await game.close() }
 process.exit()
