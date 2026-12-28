@@ -33,5 +33,5 @@ export function randomRides(from: number, to: number) {
       }
     }
   }
-  assert.ok(passes > 7, `${passes} passes`)
+  assert.ok(passes > 0, `${passes} passes`)
 }

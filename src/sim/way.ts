@@ -9,8 +9,8 @@ import type { Dir, Edge, LaneGraph } from '../world/graph.ts'
 /** Riders are held this far inside the edge of the map, metres. */
 export const EDGE = 5
 export interface Snap { edge: Edge; s: number; p: Vec }
-/** `z0`: height of the street it starts on, which may be a bridge. */
-export interface Way { pts: Vec[]; z0: number }
+/** `z0`: height of the street it starts on, which may be a bridge. `runs`: the streets it takes. */
+export interface Way { pts: Vec[]; z0: number; runs: { edge: Edge; dir: Dir }[] }
 interface Run { edge: Edge; dir: Dir; from: number; to: number }
 
 /** The nearest street or path to ride on, on the same level as height `z` if given: not the path under the bridge one is on. */
@@ -66,7 +66,7 @@ function drawn(city: City, runs: Run[]): Way | null {
     const [y, z] = piece.slice(-2)
     if (z) from = Math.atan2(z[1] - y[1], z[0] - y[0])
   }
-  return pts.length > 1 ? { pts, z0: city.ground.on(runs[0].edge.id, pts[0]) } : null
+  return pts.length > 1 ? { pts, z0: city.ground.on(runs[0].edge.id, pts[0]), runs } : null
 }
 
 /** A short way through some places. Null where the streets do not join them. */
