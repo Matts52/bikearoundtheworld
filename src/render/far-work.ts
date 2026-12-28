@@ -82,7 +82,7 @@ function crowns() { const { x, y, high, wide: broad } = city.trees, out = new Fl
 
 // ---------- Shadow without a shadow picture: over every cell, how high up one must be to see the sun.
 function raster() {
-  const [w, s, e, n] = city.head.wide, step = Math.max(3, Math.max(e - w, n - s) / 3600), nx = Math.ceil((e - w) / step), ny = Math.ceil((n - s) / step), z = new Float32Array(nx * ny)
+  const [w, s, e, n] = city.head.wide, step = Math.max(3, Math.max(e - w, n - s) / 2400), nx = Math.ceil((e - w) / step), ny = Math.ceil((n - s) / step), z = new Float32Array(nx * ny)
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const px = w + (i + 0.5) * step, py = s + (j + 0.5) * step; z[j * nx + i] = read(holds(near, px, py) ? near : wide, px, py) }
   let from = 0
   const cross: number[] = []

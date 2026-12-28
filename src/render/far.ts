@@ -6,6 +6,7 @@ import type { City } from '../world/city.ts'
 import type { Overview } from '../world/overview.ts'
 import { air, noise } from './air.ts'
 import { veil } from './sky.ts'
+import type { Sheet } from './stock-worker.ts'
 import type { Ask, Chunk, Ground, Net, Shade, Told } from './far-work.ts'
 
 type N = any // a node of three's shading language
@@ -14,6 +15,15 @@ export interface FarFiles { data: ArrayBuffer; near: ImageBitmap; wide: ImageBit
 /** From this far above the street only the city from above is drawn; below it the streets are there too. */
 export const ALOFT = 330
 const dotted = (image: ImageBitmap, colour: boolean) => { const t = new THREE.Texture(image as never); t.flipY = false; t.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t }
+
+/** The same, packed eight to one where the graphics card reads that: these are large, and are held through every ride. */
+async function packed(image: ImageBitmap): Promise<THREE.Texture> {
+  const worker = new Worker(new URL('./stock-worker.ts', import.meta.url), { type: 'module' })
+  try {
+    const { levels } = await new Promise<Sheet>((ok, no) => { worker.onmessage = (e: MessageEvent<Sheet>) => ok(e.data); worker.onerror = () => no(new Error('the worker for the city from above stopped')); worker.postMessage(image, [image]) })
+    const t = new THREE.CompressedTexture(levels as never, levels[0].width, levels[0].height, THREE.RGB_S3TC_DXT1_Format); t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; t.needsUpdate = true; return t
+  } finally { worker.terminate() }
+}
 
 export class Far {
   readonly group = new THREE.Group()
@@ -34,14 +44,14 @@ export class Far {
   private edge = uniform(new THREE.Vector4())
   private readonly level: number
 
-  static async make(city: City, files: FarFiles): Promise<Far> { const f = new Far(city); await f.open_(city, files); return f }
+  static async make(city: City, files: FarFiles, pack = false): Promise<Far> { const f = new Far(city); await f.open_(city, files, pack); return f }
   private constructor(city: City) {
     const sea = city.info.sea; this.level = typeof sea === 'object' ? sea.level : city.info.base ? -Infinity : 0.3
     this.worker = new Worker(new URL('./far-work.ts', import.meta.url), { type: 'module' })
     const t = new THREE.DataTexture(new Uint16Array([half0, half0]), 1, 1, THREE.RGFormat, THREE.HalfFloatType); t.needsUpdate = true; this.shade = { t, at: uniform(new THREE.Vector4(0, 0, 1, 1)) as never }
     this.group.name = 'far'; this.group.matrixAutoUpdate = false
   }
-  private async open_(city: City, files: FarFiles) {
+  private async open_(city: City, files: FarFiles, pack: boolean) {
     const { info, ground } = city, [w, s, e, n] = info.bounds, f = info.far, step = Math.max(14, Math.max(e - w, n - s) / 460), M = 180, near: Net = { x: w - M, y: s - M, step, nx: Math.ceil((e - w + 2 * M) / step) + 1, ny: Math.ceil((n - s + 2 * M) / step) + 1, z: new Float32Array(0) }
     near.z = new Float32Array(near.nx * near.ny)
     for (let j = 0, since = performance.now(); j < near.ny; j++) { for (let i = 0; i < near.nx; i++) near.z[j * near.nx + i] = ground.height(near.x + i * step, near.y + j * step); if (performance.now() - since > 6) { await new Promise((ok) => setTimeout(ok)); since = performance.now() } }
@@ -53,7 +63,7 @@ export class Far {
     this.head = head; head.tiles.forEach((k, i) => this.index.set(k, i + 1)); this.stats.buildings = count
     this.state = new THREE.DataTexture(new Uint8Array(head.tiles.length + 1), head.tiles.length + 1, 1, THREE.RedFormat); this.state.needsUpdate = true
     this.edge.value.set(...head.wide)
-    const pictures = { near: dotted(files.near, true), wide: dotted(files.wide, true), wet: dotted(files.wet, false) }
+    const pictures = { near: pack ? await packed(files.near) : dotted(files.near, true), wide: pack ? await packed(files.wide) : dotted(files.wide, true), wet: dotted(files.wet, false) }
     const look = this.houses(pictures, head)
     for (const c of chunks) { this.group.add(this.chunk(c, look)); this.stats.triangles += c.ids.length / 3; this.stats.bytes += c.pos.byteLength + c.paint.byteLength + c.own.byteLength + c.ids.byteLength; await new Promise((ok) => setTimeout(ok)) }
     this.group.add((this.ground = this.land(land, pictures, head)), (this.trees = this.wood(trees, pictures, head)))

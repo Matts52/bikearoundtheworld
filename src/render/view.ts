@@ -99,7 +99,7 @@ export class View {
   async open(tell: (part: number, what: string) => Promise<void>, rails: Solid['rails'] = []) {
     await this.renderer.init()
     // Photographs come when they come: the ride starts in plain colours and sharpens.
-    openSurfaces(this.backend === 'WebGPU' && this.renderer.hasFeature('texture-compression-bc')).catch((e) => console.warn('No photographed surfaces', e));
+    openSurfaces(this.packs).catch((e) => console.warn('No photographed surfaces', e));
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap
     const a = Math.min(16, this.renderer.getMaxAnisotropy())
     await tell(0.45, 'Laying out the streets'); this.land = new Land(this.city, a); this.slabs = new Slabs(this.city); this.scene.add(this.land.group, this.slabs.group)
@@ -120,7 +120,9 @@ export class View {
   /** Where the rider's own camera stands, also while the picture is taken from somewhere else. */
   home: NonNullable<Look['above']> = { eye: [0, 0, 0], at: [1, 0, 0], fov: 62 }
   private way = new THREE.Vector3()
-  async overlook(files: FarFiles) { const far = await Far.make(this.city, files); if (this.skyline) { this.scene.remove(this.skyline.group); this.skyline = null } this.rising = null; for (const key of this.tiles.keys()) far.hide(key, true); this.far = far; this.scene.add(far.group) }
+  /** The graphics card reads colours packed eight to one. */
+  private get packs() { return this.backend === 'WebGPU' && this.renderer.hasFeature('texture-compression-bc') }
+  async overlook(files: FarFiles) { const far = await Far.make(this.city, files, this.packs); if (this.skyline) { this.scene.remove(this.skyline.group); this.skyline = null } this.rising = null; for (const key of this.tiles.keys()) far.hide(key, true); this.far = far; this.scene.add(far.group) }
   /** With the camera up over the city, leaves out what cannot be seen from there and reaches further. */
   private lift(above: Look['above'], dt: number) {
     const c = this.camera, up = above ? above.eye[2] - this.city.ground.height(above.eye[0], above.eye[1]) : null, aloft = this.far?.show(up, dt, above?.whole) ?? false, near = up !== null && up > 60 ? 3 : 0.15, far = up !== null && up > 60 ? 40000 : 7000

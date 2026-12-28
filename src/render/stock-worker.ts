@@ -3,6 +3,8 @@
 export interface Ask { base: string; stack: string; layers: number; size: number; few: number; pack: boolean }
 export interface Told { colour: Uint8Array<ArrayBuffer>[]; slope: Uint8Array<ArrayBuffer>; packed: boolean }
 
+export interface Sheet { levels: { data: Uint8Array<ArrayBuffer>; width: number; height: number }[] }
+
 async function dots(url: string) {
   const r = await fetch(url); if (!r.ok || /html/.test(r.headers.get('content-type') ?? '')) throw new Error(`no ${url}`)
   const b = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), c = new OffscreenCanvas(b.width, b.height), g = c.getContext('2d', { willReadFrequently: true })!
@@ -30,6 +32,14 @@ export function pack(rgba: Uint8Array, w: number, h: number): Uint8Array<ArrayBu
   }
   return out
 }
+/** One picture, packed, with its smaller copies. Its sides are first brought to whole 64s, so that five smaller copies come out in whole squares. */
+async function sheet(image: ImageBitmap) {
+  const w0 = image.width & ~63, h0 = image.height & ~63, c = new OffscreenCanvas(w0, h0), g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(image, 0, 0, w0, h0); image.close()
+  let w = w0, h = h0, d: Uint8Array = new Uint8Array(g.getImageData(0, 0, w, h).data.buffer); const levels: Sheet['levels'] = [{ data: pack(d, w, h), width: w, height: h }]
+  // The card reads the smaller copies in whole fours too, so go on only while both sides halve into fours.
+  while (w % 8 === 0 && h % 8 === 0 && w > 8 && h > 8) { d = halved(d, w, h); w /= 2; h /= 2; levels.push({ data: pack(d, w, h), width: w, height: h }) }
+  return { levels }
+}
 /** Half as wide and half as high. */
 function halved(d: Uint8Array, w: number, h: number) {
   const out = new Uint8Array(w * h)
@@ -46,4 +56,4 @@ async function open({ base, stack, layers, size, few, pack: small }: Ask): Promi
   }
   return { colour, slope, packed: small }
 }
-if (typeof document === 'undefined' && typeof self !== 'undefined') self.onmessage = (e: MessageEvent<Ask>) => { open(e.data).then((t) => (self as unknown as Worker).postMessage(t, [t.slope.buffer, ...t.colour.map((c) => c.buffer)]), (x) => (self as unknown as Worker).postMessage({ error: String(x) })) }
+if (typeof document === 'undefined' && typeof self !== 'undefined') self.onmessage = (e: MessageEvent<Ask | ImageBitmap>) => { if (e.data instanceof ImageBitmap) { void sheet(e.data).then((s) => (self as unknown as Worker).postMessage(s, s.levels.map((l) => l.data.buffer))); return } open(e.data).then((t) => (self as unknown as Worker).postMessage(t, [t.slope.buffer, ...t.colour.map((c) => c.buffer)]), (x) => (self as unknown as Worker).postMessage({ error: String(x) })) }
