@@ -94,7 +94,7 @@ test('on the scout map low land is land and the bay is sea, by the mapped shore 
     const wet: [number, number, number, number][] = [], filled: Vec[][] = [], none = () => {}; let rings: Vec[][] = []
     const ctx = { canvas: { width: 400 }, fillStyle: '', setTransform: none, translate: none, rotate: none, scale: none, fillRect(x: number, y: number, w: number, h: number) { if (this.fillStyle === '#b5cfdc') wet.push([x, y, w, h]) },
       beginPath() { rings = [] }, moveTo(x: number, y: number) { rings.push([[x, y]]) }, lineTo(x: number, y: number) { rings.at(-1)!.push([x, y]) }, closePath: none, fill(rule: string) { if (this.fillStyle === '#b5cfdc') { assert.equal(rule, 'evenodd'); filled.push(...rings) } } }
-    const city = { info: { bounds: [-200, -200, 200, 200] }, streets: { areas: [], tracks: [] }, graph: { near: () => [] }, ground: new Ground(new Int16Array(G.nx * G.ny).fill(z * 100), G, 0, [], sea) }
+    const city = { info: { bounds: [-200, -200, 200, 200], boxes: [[-200, -200, 200, 200]] }, streets: { areas: [], tracks: [] }, graph: { near: () => [] }, ground: new Ground([{ z: new Int16Array(G.nx * G.ny).fill(z * 100), g: G }], 0, [], undefined, sea) }
     drawMap(ctx as unknown as CanvasRenderingContext2D, { city, router: {}, store: { data: { pins: [] } }, auto: true, ride: null } as unknown as Game, 400, 400, { x: 0, y: 0, k: 1, turn: 0 })
     return (x: number, y: number) => wet.some(([l, b, w, h]) => x >= l && x < l + w && y >= b && y < b + h) || filled.filter((r) => inside([x, y], r)).length % 2 === 1
   }

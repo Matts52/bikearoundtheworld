@@ -8,6 +8,7 @@
 // The settings were chosen on San Francisco, where the laser survey knows the answer. Nothing about Baku chose them.
 import type { Vec } from '../src/geo/coords.ts'
 import { Grid, type Line } from '../src/geo/polyline.ts'
+import type { Edge, LaneGraph } from '../src/world/graph.ts'
 import type { PackInfo } from '../src/world/pack.ts'
 import { openHeights } from './canada.ts'
 import type { Height, Records, Report } from './frame.ts'
@@ -242,7 +243,7 @@ export interface City {
   /** The map's streets and paths between junctions, before the build joins or drops any. */
   pieces: Piece[]; junctions: number
 }
-export interface Fitted extends Pick<Records, 'road' | 'grades'> { surface: Height; far: Height; sea: NonNullable<PackInfo['sea']>; report: Report }
+export interface Fitted extends Pick<Records, 'grades'> { road: (graph: LaneGraph) => (edge: Edge, s: number) => number; surface: Height; far: Height; sea: Exclude<PackInfo['sea'], true | undefined>; report: Report }
 /** How far past the area the ground is fitted, metres. The build's own ground goes 200 m past it. */
 const PAD = 250
 export function fitGround(file: Buffer, { toLocal, isSea, bounds: [w, s, e, n], roofs, pieces, junctions }: City): Fitted {

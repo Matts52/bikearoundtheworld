@@ -32,7 +32,7 @@ export function facing(graph: LaneGraph, p: Vec, out: number): string | null {
 }
 
 export interface Sign { place: Place; wall: string; /** Middle of the board, on the wall. */ p: Vec; heading: number; z: number; width: number; height: number }
-const NARROW = 1.7, WIDE = 4.6, REACH = 9
+const FAR = 44, NARROW = 1.7, WIDE = 4.6, REACH = 9
 /** Names for shop fronts. A place gets one only when a wall that looks onto a street is near its point, and there is room for it. */
 export function shopSigns(graph: LaneGraph, ground: Ground, places: Place[], standing: PackTile['buildings']): { signs: Sign[]; walls: Set<string>; left: { 'no street wall near': number; 'no room': number } } {
   const buildings = new Map(standing.map((b) => [b.id, b])), grid = new Grid<number>(25), left = { 'no street wall near': 0, 'no room': 0 }
@@ -72,7 +72,8 @@ export function shopSigns(graph: LaneGraph, ground: Ground, places: Place[], sta
     const { floor, foot } = groundFloor(ground, a, c, roofOf(ground, buildings.get(id)!.ring, buildings.get(id)!.h).top), tall = floor - foot + 0.6
     const ux = (c[0] - a[0]) / L, uy = (c[1] - a[1]) / L
     // The painted front in buildings.ts leaves a band for a name between 9% and 27% of the way down.
-    kept.forEach(({ place }, i) => signs.push({ place, wall, p: [a[0] + ux * spot[i], a[1] + uy * spot[i]], heading: Math.atan2(uy, ux) - Math.PI / 2, z: floor - tall * 0.18, width, height: Math.min(0.8, tall * 0.165) }))
+    // A sign pushed so far along by its neighbours that nobody would look for the shop there is left out.
+    kept.forEach(({ place }, i) => { const p: Vec = [a[0] + ux * spot[i], a[1] + uy * spot[i]]; if (Math.hypot(p[0] - place.p[0], p[1] - place.p[1]) > FAR) { left['no room']++; return } signs.push({ place, wall, p, heading: Math.atan2(uy, ux) - Math.PI / 2, z: floor - tall * 0.18, width, height: Math.min(0.8, tall * 0.165) }) })
   }
   return { signs, walls: new Set(on.keys()), left }
 }

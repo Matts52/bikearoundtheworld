@@ -12,11 +12,11 @@ import { Traffic } from '../src/sim/traffic.ts'
 import { HOME } from '../src/world/cities.ts'
 import type { City } from '../src/world/city.ts'
 import { outOfBox } from '../src/world/solid.ts'
-import { load, pack as packOf, saskatoon } from '../tests/load.ts'
+import { load, newYork, pack as packOf, saskatoon } from '../tests/load.ts'
 import { city, flag, placesOf } from './scenes.ts'
 
 /** The packs traffic can be tried in. A city also needs its hard junctions in scripts/scenes.ts. */
-const PACKS: Record<string, () => City> = { [HOME]: load, saskatoon: saskatoon.load, baku: packOf('baku').load }
+const PACKS: Record<string, () => City> = { [HOME]: load, saskatoon: saskatoon.load, 'new-york': newYork.load, baku: packOf('baku').load }
 const { junctions } = placesOf(city), pack = PACKS[city]
 if (!pack) { console.log(`tests/load.ts opens no pack for "${city}" yet, so its traffic cannot be tried.`); process.exit(1) }
 const cars = Number(flag('cars', '80')), bikes = Number(flag('bikes', '14')), people = Number(flag('people', '90')), minutes = Number(flag('minutes', '8')), seeds = flag('seeds', '1,2').split(',').map(Number)

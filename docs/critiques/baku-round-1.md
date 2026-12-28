@@ -48,9 +48,9 @@ Ruled acceptable: 71 m and 147 m beside a bikeway, where the map shows no link.
 |---|---|---|
 | High | `router.ts` 329: a track with no street near throws "Reduce of empty array", in every city. Return null when `chain` is empty | fixed in 714d570, to be judged again |
 | Medium | Baku's one mapped bridge (edge 535, way 702044119) follows the ground below: a 50% slope under the wheel. Straight deck, grade unknown | fixed in 714d570, to be judged again |
-| Medium | BUG-9 is only partly fixed: there-and-back rides and laps still come back short (15 of 64 in San Francisco, 14 of 72, 4 of 16). Report track against route length; test such a ride | fixed in 714d570: 0 of 291 off with the critic's scripts, was 69; no real recorded ride tried |
+| Medium | BUG-33 is only partly fixed: there-and-back rides and laps still come back short (15 of 64 in San Francisco, 14 of 72, 4 of 16). Report track against route length; test such a ride | fixed in 714d570: 0 of 291 off with the critic's scripts, was 69; no real recorded ride tried |
 | Medium | Matching a long file freezes the page: 2 to 11 s for 50 km, was under 0.5 s | fixed in 714d570: 0.1 to 0.3 s for 50 km |
-| Low | No test where signs are drawn (BUG-5) or for the park card (BUG-8) | fixed in 714d570, to be judged again |
+| Low | No test where signs are drawn (BUG-5) or for the park card (BUG-32) | fixed in 714d570, to be judged again |
 | Low | Roundabouts found by shape and by the pack's field: keep one. Walls tied to outline piece numbers. ADR 0004 lines 98 to 100 out of date. `isSea` twice, `VEHICLE_KINDS` unused | fixed in 714d570, to be judged again |
 
 | Low | The message about a file that runs off the map has no test where it reaches the screen (`scout.ts` 292) | fixed in 714d570, to be judged again |

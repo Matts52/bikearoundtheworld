@@ -37,7 +37,7 @@ export function furniture(city: City, tile: PackTile, edges: Edge[], place: Plac
     // Lamps on both sides in turn, their arms over the street.
     for (let s = s0 + 4, side = chance() < 0.5 ? 1 : -1; s < s1; s += busy ? 24 : 31, side = -side) { const q = e.line.place(s, kerb(side, 0.62)); put(out.lamps, q.p, q.heading + (side > 0 ? -Math.PI / 2 : Math.PI / 2), e) }
     // About half of the smaller streets still have their wires overhead, and hydrants stand here and there: both only where the city has them.
-    if (american && !busy && hash(`wires${e.src.name}`) % 100 < 50) {
+    if (american && !city.settings.walkUps && !busy && hash(`wires${e.src.name}`) % 100 < 50) {
       const side = hash(`side${e.src.name}`) % 2 ? 1 : -1, n = Math.max(1, Math.round((s1 - s0) / 33))
       let last: [Vec, number, number] | null = null
       for (let i = 0; i <= n; i++) {

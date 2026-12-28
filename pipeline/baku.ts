@@ -179,7 +179,7 @@ export function missingLanes(roads: Osm[], lanesOf: (t: Record<string, string>) 
 const TURNED: ReadonlyMap<number, number> = new Map([[439575238, 2019], [1574938348, 2019], [493137435, 2019], [399167862, 2019]])
 
 /** What the build is asked to leave out or to mark, whatever the map holds. Kept apart so that a test on a few blocks asks for the same. */
-export const RULES = { noTunnels: 'paths too', stone: true, slabs: true, shared: true, crosses: true, underpasses: true } as const
+export const RULES = { noTunnels: 'paths too', stone: true, slabs: true, shared: true, crosses: true, underpasses: true, quarters: true, parkBeside: true } as const
 
 /** ASSUMED, metres. The map gives a bridge no height: enough above a street for lorries, and above a path for people; and how far the way up to it is drawn out. */
 const CLEAR = { street: 4.5, path: 3 }, RAMP = 60
@@ -337,10 +337,10 @@ export async function baku({ raw, taken, pt, toLonLat, inArea, osm }: Frame): Pr
   Object.assign(more, ground.report)
 
   // ---------- Bridges. Nobody measured one, and the heights are of the ground beside it: a deck is a straight line between its ends, clear of what it crosses. Its grade is not known.
-  const beds: Records['road'] = (graph) => { const h = ground.road!(graph), up = ramps(graph, h); return (e, s) => h(e, s) + up(e, s) }
+  const beds: Records['road'] = (graph) => { const h = ground.road(graph), up = ramps(graph, h); return (e, s) => h(e, s) + up(e, s) }
   const decks: Records['decks'] = (graph, land) => Object.fromEntries(graph.edges.filter((e) => e.src.bridge && e.src.kind !== 'freeway').map((e) => { const n = Math.max(2, Math.round(e.line.length / 4) + 1), [a, b] = [e.src.a, e.src.b].map((k) => land(...graph.nodes[k])); more['bridges, metres'] = Math.round(e.line.length + Number(more['bridges, metres'] ?? 0)); return [e.id, Array.from({ length: n }, (_, i) => cm(a + ((b - a) * i) / (n - 1)))] }))
   // The way up to a bridge is as steep as we drew it, so its band is wider by that much.
-  const grades: Records['grades'] = (graph, land) => { const known = ground.grades!(graph, land)!, up = ramps(graph, ground.road!(graph)); return Object.fromEntries(Object.entries(known).flatMap(([id, half]) => { const e = graph.edges[Number(id)], more = Math.abs(up(e, 0) - up(e, e.line.length)) / e.line.length, all = Math.round((half + more) * 1000) / 1000; return all * 100 > LOST ? [] : [[id, all]] })) }
+  const grades: Records['grades'] = (graph, land) => { const known = ground.grades!(graph, land)!, up = ramps(graph, ground.road(graph)); return Object.fromEntries(Object.entries(known).flatMap(([id, half]) => { const e = graph.edges[Number(id)], more = Math.abs(up(e, 0) - up(e, e.line.length)) / e.line.length, all = Math.round((half + more) * 1000) / 1000; return all * 100 > LOST ? [] : [[id, all]] })) }
   // A footbridge over a street would be painted across it. The game has no height for one, so it is left out.
   const above = new Set<number>(), rideable = pieces.filter((p) => !p.off)
   for (const o of osm) if (o.type === 'way' && o.geometry && ['footway', 'path', 'pedestrian', 'steps'].includes(o.tags?.highway ?? '') && !roads.includes(o) && ((o.tags!.bridge ?? 'no') !== 'no' || Number(o.tags!.layer) > 0)) { const pts = line(o.geometry); if (rideable.some((p) => crossings(p.line.pts, pts).length)) above.add(o.id) }

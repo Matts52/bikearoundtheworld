@@ -99,7 +99,7 @@ export class People {
   /** Metres left of a stretch's line at which someone walks. Each has a side of their own. */
   private keep(way: Way, s: number, side: number) { const [aside, spread] = this.aside(way, s); return -side * way.room * spread + aside }
   /** The sidewalk's line lies a fixed way from the kerb, and can fall on a cycleway that the map draws as a line of its own. There people walk beyond it, in single file where that is narrow, or between it and the kerb.
-   * Only in a city known from the map alone: San Francisco and Saskatoon have such places too (0.3% and 2.4% of their sidewalks), and are as they were. */
+   * Only in a city known from the map alone. In every city `Walks.aside` has already moved the line to the edge of such a path, which leaves people on it where they spread: this clears it. */
   private aside(way: Way, s: number): [number, number] {
     if (way.kind !== 'walk' || this.graph.rules.facts?.signs.silence !== 'unknown') return USUAL
     let list = this.beside.get(way.key)

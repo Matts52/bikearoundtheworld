@@ -1,9 +1,10 @@
 // Ground near and far. Near ground is a tree of square tiles, each with its own painted picture, finer close to the rider.
 import * as THREE from 'three/webgpu'
 import { texture as sample } from 'three/tsl'
+import { inCore } from '../world/area.ts'
 import type { City } from '../world/city.ts'
 import type { Vec } from '../geo/coords.ts'
-import { Grid, inside } from '../geo/polyline.ts'
+import { boxOf, Grid, within } from '../geo/polyline.ts'
 import type { Ground } from '../world/ground.ts'
 import type { PackTile } from '../world/pack.ts'
 import { air } from './air.ts'
@@ -28,18 +29,23 @@ export class Land {
   private city: City
   readonly painter: Painter
   private tiles = new Map<string, Tile>()
-  private roots: { x: number; y: number; plain: THREE.Mesh }[] = []
+  /** Squares of the lattice where the pack has fine heights. The one at `x0`, `y0` fixes the lattice. */
+  private roots: { x: number; y: number; plain: THREE.Mesh | null }[] = []
+  private x0 = 0
+  private y0 = 0
   private frame = 0
+  private unmade = true
   private grids = new Map<number, THREE.BufferAttribute>()
   /** The pieces of a mapped shore whose sea has a level, by place. */
   private shore: Grid<[Vec, Vec]> | null = null
   painted = 0
   constructor(city: City, anisotropy: number) {
     this.city = city; this.painter = new Painter(city); this.anisotropy = anisotropy
-    const { x, y, step, nx, ny } = city.info.ground, { sea } = city.ground
-    if (sea && 'rings' in sea && sea.level !== undefined) { this.shore = new Grid(64); for (const ring of sea.rings) ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length], box = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])]; if (box[0] < x + nx * step && box[2] > x && box[1] < y + ny * step && box[3] > y) this.shore!.add([a, b], box[0], box[1], box[2], box[3]) }) }
-    for (let i = x; i < x + nx * step; i += TOP) for (let j = y; j < y + ny * step; j += TOP) this.roots.push({ x: i, y: j, plain: this.plain(i, j) })
-    this.group.add(farLand(city), ...this.roots.map((r) => r.plain))
+    const grids = city.info.ground, x = (this.x0 = Math.min(...grids.map((g) => g.x))), y = (this.y0 = Math.min(...grids.map((g) => g.y))), sea = city.ground.shore
+    if (sea && 'rings' in sea && sea.level !== undefined) { this.shore = new Grid(64); for (const ring of sea.rings) ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length], box = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])]; if (grids.some((g) => box[0] < g.x + g.nx * g.step && box[2] > g.x && box[1] < g.y + g.ny * g.step && box[3] > g.y)) this.shore!.add([a, b], box[0], box[1], box[2], box[3]) }) }
+    for (let i = x; i < Math.max(...grids.map((g) => g.x + g.nx * g.step)); i += TOP) for (let j = y; j < Math.max(...grids.map((g) => g.y + g.ny * g.step)); j += TOP) if (grids.some((g) => i < g.x + g.nx * g.step && i + TOP > g.x && j < g.y + g.ny * g.step && j + TOP > g.y)) this.roots.push({ x: i, y: j, plain: null })
+    const have = new Set(this.roots.map((r) => `${Math.floor((r.x - x) / TOP)},${Math.floor((r.y - y) / TOP)}`))
+    this.group.add(farLand(city, (px, py) => have.has(`${Math.floor((px - x) / TOP)},${Math.floor((py - y) / TOP)}`)))
   }
   private anisotropy: number
   /** Something now stands here: ground already painted finely enough to show it is painted again, when there is time. */
@@ -67,15 +73,21 @@ export class Land {
         if (budget > 0) { budget--; t = this.make(x, y, size) } else {
           missing++
           // Until it is painted, keep whatever already covers this place: a larger tile, or smaller ones.
-          for (let s = size * 2; s <= TOP && !t; s *= 2) { const r = this.roots[0], bx = r.x + Math.floor((x - r.x) / s) * s, by = r.y + Math.floor((y - r.y) / s) * s; t = this.tiles.get(`${bx},${by},${s}`) }
-          if (!t) { const r = this.roots[0]; bare.add(`${Math.floor((x - r.x) / TOP)},${Math.floor((y - r.y) / TOP)}`) }
+          for (let s = size * 2; s <= TOP && !t; s *= 2) { const bx = this.x0 + Math.floor((x - this.x0) / s) * s, by = this.y0 + Math.floor((y - this.y0) / s) * s; t = this.tiles.get(`${bx},${by},${s}`) }
+          if (!t) bare.add(`${Math.floor((x - this.x0) / TOP)},${Math.floor((y - this.y0) / TOP)}`)
           if (!t) for (const o of this.tiles.values()) if (o.size < size && o.x >= x && o.y >= y && o.x < x + size && o.y < y + size) show.add(o)
         }
       }
       if (t) show.add(t)
     }
     // Plain ground stands in where nothing is painted yet, a little lower so that painted tiles beside it win.
-    for (const r of this.roots) { const o = this.roots[0], gap = bare.has(`${(r.x - o.x) / TOP},${(r.y - o.y) / TOP}`); r.plain.visible = !close.has(r) || gap; r.plain.position.y = close.has(r) ? -0.6 : 0 }
+    // Its squares are made as they are needed, the nearest first: all of them at once held up the start for most of a second.
+    if (this.unmade) {
+      const far = (r: { x: number; y: number }) => Math.hypot(r.x + TOP / 2 - px, r.y + TOP / 2 - py), todo = this.roots.filter((r) => !r.plain).sort((a, b) => far(a) - far(b))
+      for (const r of todo.slice(0, 1)) { r.plain = this.plain(r.x, r.y); this.group.add(r.plain) }
+      this.unmade = todo.length > 1; if (todo.length > 1 && far(todo[1]) < REACH + TOP * 2) missing++
+    }
+    for (const r of this.roots) { if (!r.plain) continue; const gap = bare.has(`${(r.x - this.x0) / TOP},${(r.y - this.y0) / TOP}`); r.plain.visible = !close.has(r) || gap; r.plain.position.y = close.has(r) ? -0.6 : 0 }
     for (const t of this.tiles.values()) { t.mesh.visible = show.has(t); if (t.mesh.visible) t.used = this.frame; t.mesh.position.y = 0 }
     // Where a stand-in larger tile overlaps finer ones, sink it a little so the finer picture wins.
     if (missing) for (const t of show) if (t.size > LEAF) t.mesh.position.y = -0.02 * Math.log2(t.size / LEAF)
@@ -100,12 +112,13 @@ export class Land {
     this.painter.paint((t.texture.image as HTMLCanvasElement).getContext('2d')!, t.x, t.y, t.size, dots(t.size)); t.texture.needsUpdate = true; t.stale = false; this.painted++
   }
   /** A square of ground without a picture: parks, water and town in one colour each. */
+  private boxed: { a: City['streets']['areas'][number]; box: [number, number, number, number] }[] | null = null
   private plain(x0: number, y0: number): THREE.Mesh {
-    const geo = this.geometry(x0, y0, TOP), p = geo.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color(), near = this.city.streets.areas.filter((a) => a.kind !== 'pitch' && a.kind !== 'playground').filter((a) => { let [w, s, e, n] = [Infinity, Infinity, -Infinity, -Infinity]; for (const [x, y] of a.ring) { w = Math.min(w, x); s = Math.min(s, y); e = Math.max(e, x); n = Math.max(n, y) } return w < x0 + TOP && e > x0 && s < y0 + TOP && n > y0 })
+    const geo = this.geometry(x0, y0, TOP), p = geo.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color(), near = (this.boxed ??= this.city.streets.areas.filter((a) => a.kind !== 'pitch' && a.kind !== 'playground').map((a) => ({ a, box: boxOf(a.ring) }))).filter(({ box: [w, s, e, n] }) => w < x0 + TOP && e > x0 && s < y0 + TOP && n > y0)
     for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), y = -p.getZ(i), over = near.findLast((a) => inside([x, y], a.ring))
+      const x = p.getX(i), y = -p.getZ(i), over = near.findLast(({ a, box: [w, s, e, n] }) => x >= w && x <= e && y >= s && y <= n && within([x, y], a.ring))?.a
       const wet = geo.userData.wet as Uint8Array | undefined
-      c.set(wet?.[i] ? COLOUR.water : over ? lookOf(over).base : !wet && this.city.ground.isSea(x, y) ? COLOUR.water : '#a8a595'); col.set([c.r, c.g, c.b], i * 3)
+      c.set(wet?.[i] ? COLOUR.water : over ? lookOf(over).base : !wet && this.city.ground.isSea(x, y) ? COLOUR.water : inCore(this.city.info, [x, y]) ? COLOUR.paved : '#a8a595'); col.set([c.r, c.g, c.b], i * 3)
     }
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3))
     return new THREE.Mesh(geo, this.tint)
@@ -149,7 +162,7 @@ export class Land {
 
 const UP = [0, 0, 1]
 /** How high the sea stands, where the pack says so. Elsewhere water lies as high as the ground says, as in San Francisco. */
-const levelOf = ({ sea }: Ground) => (sea && 'rings' in sea ? sea.level : undefined)
+const levelOf = ({ shore }: Ground) => (shore && 'rings' in shore ? shore.level : undefined)
 type Corner = [number, number, number]
 /** The part of a flat piece on one hand of the line through a and b: 1 left, -1 right. */
 function half(piece: Corner[], a: Vec, b: Vec, hand: 1 | -1): Corner[] {
@@ -207,13 +220,13 @@ function brink(g: Ground, near: [Vec, Vec][], x0: number, y0: number, step: numb
 }
 
 /** The hills beyond the pack: real heights, plain colour. */
-function farLand(city: City) {
-  const { x, y, stepX, stepY, nx, ny } = city.info.far, z = city.far, near = city.info.ground, base = city.info.base ?? 0, level = levelOf(city.ground), water = city.streets.areas.filter((a) => a.kind === 'water' && a.ring.length > 40), pos = new Float32Array(nx * ny * 3), col = new Float32Array(nx * ny * 3), c = new THREE.Color()
-  const covered = (px: number, py: number, pad: number) => px > near.x + pad && px < near.x + near.nx * near.step - pad && py > near.y + pad && py < near.y + near.ny * near.step - pad
+function farLand(city: City, fine: (x: number, y: number) => boolean) {
+  const { x, y, stepX, stepY, nx, ny } = city.info.far, z = city.far, base = city.info.base ?? 0, level = levelOf(city.ground), water = city.streets.areas.filter((a) => a.kind === 'water' && a.ring.length > 40), pos = new Float32Array(nx * ny * 3), col = new Float32Array(nx * ny * 3), c = new THREE.Color()
+  const covered = (px: number, py: number, pad: number) => (pad ? [[pad, pad], [pad, -pad], [-pad, pad], [-pad, -pad]].every(([a, b]) => fine(px + a, py + b)) : fine(px, py))
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const k = j * nx + i, px = x + i * stepX, py = y + j * stepY, own = z[k] / 100 + base, sea = city.ground.isSea(px, py, own), h = sea ? level ?? own : own, up = (z[Math.min(k + 1, j * nx + nx - 1)] - z[k]) / 100 / stepX, side = j + 1 < ny ? (z[k + nx] - z[k]) / 100 / stepY : 0
     pos.set([px, covered(px, py, 0) ? h - 25 : h - 1.5, -py], k * 3)
-    if (sea || water.some((a) => inside([px, py], a.ring))) c.set(sea && level !== undefined ? COLOUR.water : '#86a9bd'); else if (Math.hypot(up, side) > 0.17) c.set(city.settings.bare ? '#a59f90' : '#8b9a68'); else c.set('#b7b3a6')
+    if (sea || water.some((a) => within([px, py], a.ring))) c.set(sea && level !== undefined ? COLOUR.water : '#86a9bd'); else if (Math.hypot(up, side) > 0.17) c.set(city.settings.bare ? '#a59f90' : '#8b9a68'); else c.set('#b7b3a6')
     col.set([c.r, c.g, c.b], k * 3)
   }
   const ids: number[] = []

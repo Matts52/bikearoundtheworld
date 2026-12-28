@@ -21,19 +21,24 @@ const three: PackStreets = { nodes: [[0, 0], [100, 0], [-100, 0], [0, 100]], edg
 const none: PackCity = { bike: {}, speed: {}, signals: [], stops: [], bans: [], crosswalks: [], treeShapes: {}, species: [], dates: { parkTrees: '', bikeways: '', speeds: '', stops: '', signals: '', buildings: '' } }
 
 test('without a mapped shore the sea is the ground lower than the city says, and a city with neither has no sea', () => {
-  const at = (z: number, sea?: Sea) => new Ground(flat(z), G, 0, [], sea).isSea(0, 0)
-  assert.ok(at(0.5, { below: 0.7 })); assert.ok(!at(0.7, { below: 0.7 })); assert.ok(!at(-20)); assert.equal(CITIES[0].sea?.below, 0.7); assert.equal(CITIES[1].sea, undefined)
+  const at = (z: number, sea?: Sea) => new Ground([{ z: flat(z), g: G }], 0, [], undefined, sea).isSea(0, 0)
+  assert.ok(at(0.5, { below: 0.7 })); assert.ok(!at(0.7, { below: 0.7 })); assert.ok(!at(-20))
+  // What an opened pack makes of it: at sea level low ground is drawn as the sea, and stops a rider only where the pack says so.
+  const open = (more: Partial<PackInfo>, height = 0.5) => openCity({ version: PACK_VERSION, id: HOME, ground: [G], ...more } as PackInfo, three, none, packHeights(flat(height), G.nx).buffer as ArrayBuffer, new ArrayBuffer(0)).ground
+  assert.ok(open({ sea: true }).isSea(0, 0)); assert.equal(open({ sea: true }).sea(0, 0), null); assert.ok(open({}).isSea(0, 0)); assert.equal(open({}).sea(0, 0), false); assert.ok(!open({ base: 450 }).isSea(0, 0)); assert.equal(open({ sea: true }, 0.8).sea(0, 0), false)
 })
 test('with a mapped shore the sea is what lies inside it, whatever the height', () => {
-  const low = new Ground(flat(-20), G, 0, [], { rings: [square(1000, 0, 900), square(1000, 0, 100)], level: -28 })
+  const low = new Ground([{ z: flat(-20), g: G }], 0, [], undefined, { rings: [square(1000, 0, 900), square(1000, 0, 100)], level: -28 })
   assert.ok(!low.isSea(0, 0), 'land at -20 m is land'); assert.ok(low.isSea(150, 10), 'the bay is sea'); assert.ok(!low.isSea(1000, 0), 'an island is land'); assert.ok(low.isSea(1500, -700))
   for (const z of [-28, 0, 40]) { assert.ok(low.isSea(1500, 0, z), 'beyond the grid too'); assert.ok(!low.isSea(3000, 0, z)) }
   assert.ok(!low.isSea(0, 0, NaN))
 })
 test('an opened pack takes its mapped shore over the height rule of the settings', () => {
-  const info = { version: PACK_VERSION, id: HOME, ground: G, sea: { level: -28, source: 'made up', date: '2015' } } as PackInfo, open = (s: PackStreets) => openCity(info, s, none, packHeights(flat(-20), G.nx).buffer as ArrayBuffer, new ArrayBuffer(0)).ground
+  const info = { version: PACK_VERSION, id: HOME, ground: [G], far: { x: -3000, y: -3000, stepX: 60, stepY: 60, nx: 101, ny: 101 }, sea: { level: -28, source: 'made up', date: '2015' } } as PackInfo, open = (s: PackStreets) => openCity(info, s, none, packHeights(flat(-20), G.nx).buffer as ArrayBuffer, new Int16Array(101 * 101).fill(-2000).buffer as ArrayBuffer).ground
   assert.ok(open(three).isSea(0, 0), 'the height rule'); const g = open({ ...three, sea: [square(1000, 0, 900)] })
-  assert.ok(!g.isSea(0, 0)); assert.ok(g.isSea(500, 0)); assert.deepEqual(g.sea && 'level' in g.sea && g.sea.level, -28)
+  assert.ok(!g.isSea(0, 0)); assert.ok(g.isSea(500, 0)); assert.deepEqual(g.shore && 'level' in g.shore && g.shore.level, -28)
+  // Nobody rides into it: near the shore there is a dry place to go back to, farther out there is none, and a pier or a bridge above the water is not in it.
+  assert.equal(g.sea(0, 0), false); const dry = g.sea(102, 0) as Vec; assert.ok(Math.abs(dry[0] - 99.9) < 0.01 && !g.isSea(...dry), `${dry}`); assert.equal(g.sea(500, 0), null)
 })
 test('a grade is measured, an estimate with a band, or not known, and a gap in the list is never taken for measured', () => {
   const rough = settings({ facts: { ...CITIES[0].facts, ground: { name: 'x', kind: 'model', date: '2015', silence: 'unknown' } } }), city = (s: CitySettings, grades?: PackCity['grades']) => ({ settings: s, data: { ...none, grades } }) as City
@@ -60,7 +65,7 @@ test('both cities name a source and a date for every kind of fact, and say what 
   }
 })
 test('a hidden city is not offered, unless it is the one that is open', () => {
-  assert.deepEqual(listed().map((c) => c.id), ['sf-wiggle', 'saskatoon'], 'Baku is hidden')
+  assert.deepEqual(listed().map((c) => c.id), ['sf-wiggle', 'saskatoon', 'new-york'], 'Baku is hidden')
   CITIES.push(settings({ id: 'hidden', hidden: true }))
   try { assert.ok(!listed(HOME).some((c) => c.id === 'hidden')); assert.ok(listed('hidden').some((c) => c.id === 'hidden')) } finally { CITIES.pop() }
 })

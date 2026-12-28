@@ -1,7 +1,5 @@
 // What differs from one city to the next and is not in its pack: the words, the law, the units, where to start.
 // The id is the pack's folder. Everything saved before there was a second city belongs to HOME.
-import { SEA } from './ground.ts'
-
 /** What a fact can be about. `usual`: the limit where none is posted. `signs`: who must stop or yield. */
 export type FactKind = 'ground' | 'bikeways' | 'speeds' | 'usual' | 'signals' | 'signs' | 'buildings' | 'trees'
 /** What it means that a source says nothing about a place. `none`: it lists every place, so there is none. `unlisted`: none is listed, which is said and proves nothing. `unknown`: nobody knows, and the game says so. */
@@ -27,6 +25,7 @@ export interface CityLaw {
   /** Each rule with its article, and since when it holds in these words. */
   rules: Partial<Record<LawRule, { article: string; since: string }>>
 }
+export interface Suggested { name: string; button: string; detail: (length: string) => string; stops: [number, number][]; /** Said on arrival, where the place asks for a word. */ arrive?: string }
 export interface CitySettings {
   id: string; name: string
   /** Not ready to show: absent from the title screen, open from the address bar with ?city= and its id. */
@@ -35,8 +34,6 @@ export interface CitySettings {
   unchecked?: string
   /** Who says what, one source for each kind of fact. */
   facts: Record<FactKind, FactSource>
-  /** Where no source draws the shore: ground lower than this, metres, is the sea. A mapped shore is in the pack and goes first. */
-  sea?: { below: number }
   /** What the signs show, and what the player sees until they choose otherwise. */
   units: 'mph' | 'km/h'
   /** The language of the street names, as in `lang`: it decides their capitals. Left out: plain capitals. */
@@ -45,13 +42,15 @@ export interface CitySettings {
   centreLine?: 'white'
   /** What house fronts are drawn as, all INVENTED. Left out: painted wood and stucco with garages, as in San Francisco. */
   walls?: 'stone'
+  /** ASSUMED of streets no record describes: small buildings stand wall to wall with a front door and flat roofs, not garages, bays and gables, and wires run below ground. */
+  walkUps?: true
   /** What ground the map says nothing about is drawn as. `bare`: plain and dusty, which claims neither grass nor paving. Left out: rough grass, as in San Francisco. */
   bare?: true
   /** Bikeways of their own carry white edge lines, bicycles and arrows, as in dated photos. Left out: a path without marks. */
   cycleMarks?: true
   /** What of the drawing no source gives, said where the game tells how it knows. Left out: nothing is said. */
   drawn?: string
-  /** No wooden poles or overhead wires are invented on the smaller streets. */
+  /** No wooden poles, overhead wires or hydrants are invented on the smaller streets. */
   wires?: false
   /** ASSUMED where the city has no record: what the law says where nothing is posted, mph. */
   speed: number
@@ -64,7 +63,9 @@ export interface CitySettings {
   sidewalk: string
   doors: string
   /** Suggested rides: name, what it is, and the places it goes through, as longitude and latitude. */
-  ride: { name: string; button: string; detail: (length: string) => string; stops: [number, number][]; /** Said on arrival, where the place asks for a word. */ arrive?: string }
+  ride: Suggested
+  /** More of them. The key is what the address calls it. */
+  more?: Record<string, Suggested>
   /** The ride behind the title, where another one looks better than the suggested one. */
   scene?: [number, number][]
   /** A bank of fog waits to the west on a clear day. */
@@ -74,23 +75,25 @@ export interface CitySettings {
   start: string; covers: string; crossing: string
 }
 export const HOME = 'sf-wiggle'
-const datasf: FactSource = { name: 'DataSF', kind: 'city record', silence: 'unlisted' }, yxe: FactSource = { name: 'City of Saskatoon', kind: 'city record', silence: 'none' }, canada: FactSource = { name: 'Natural Resources Canada', kind: 'survey', date: '2021', silence: 'unknown' }
+const datasf: FactSource = { name: 'DataSF', kind: 'city record', silence: 'unlisted' }, nyc: FactSource = { name: 'NYC Open Data', kind: 'city record', silence: 'unlisted' }, usgs: FactSource = { name: 'USGS', kind: 'survey', silence: 'unknown' }, yxe: FactSource = { name: 'City of Saskatoon', kind: 'city record', silence: 'none' }, canada: FactSource = { name: 'Natural Resources Canada', kind: 'survey', date: '2021', silence: 'unknown' }
 /** A map lists what its mappers saw, so what it leaves out is not known. The dates are in the pack. */
 const osm: FactSource = { name: 'OpenStreetMap', kind: 'map', silence: 'unknown' }
 /** Read at its source in the state's joined-up text, docs/research/07-baku-data.md. A new law may start on 1 July 2027. */
 const LAW_517 = { name: 'Law on Road Traffic, No. 517-IQ', asOf: '2026-10-26' }
 export const CITIES: CitySettings[] = [
   {
-    id: HOME, name: 'San Francisco', units: 'mph', speed: 25, allTrees: false, sea: { below: SEA },
+    id: HOME, name: 'San Francisco', units: 'mph', speed: 25, allTrees: false,
+    // Downtown the buildings are the map's outlines with heights from a laser survey: the pack's sources say so.
     // The city's speed record writes 0 for its usual 25 mph (docs/research/03-san-francisco-data.md).
-    facts: { ground: { name: 'USGS', kind: 'survey', silence: 'unknown' }, bikeways: datasf, speeds: { ...datasf, silence: 'unknown' }, usual: { ...datasf, silence: 'unknown' }, signals: datasf, signs: datasf, buildings: datasf, trees: datasf },
+    facts: { ground: usgs, bikeways: datasf, speeds: { ...datasf, silence: 'unknown' }, usual: { ...datasf, silence: 'unknown' }, signals: datasf, signs: datasf, buildings: datasf, trees: datasf },
     tagline: 'Ride the real streets of San Francisco. Find your own calmer way across town.',
     sidewalk: 'In San Francisco nobody over 12 may ride on the sidewalk.', doors: 'four to five feet',
     // Duboce path by Market; the signed Wiggle uses Haight between Pierce and Scott; the Panhandle path near Lyon.
     ride: { name: 'The Wiggle', button: 'Ride the Wiggle', detail: (l) => `Market Street to the Panhandle, ${l}`, stops: [[-122.42723, 37.76935], [-122.4344, 37.772], [-122.4425, 37.773]] },
+    more: { embarcadero: { name: 'The Embarcadero', button: 'Ride the Embarcadero', detail: (l) => `The bay shore from the ballpark to Pier 39, mostly on a promenade shared with people walking, ${l}`, stops: [[-122.38775, 37.7788], [-122.41, 37.8086]] } },
     scene: [[-122.43215, 37.77085], [-122.4344, 37.772], [-122.4425, 37.773]], fogBank: true, // the middle of the Wiggle
     wander: { at: [-122.4331, 37.76935], look: 0, detail: 'Start by Duboce Park, go anywhere, find places' },
-    start: 'where the Wiggle does, by Market Street', covers: 'the Mission to Ocean Beach, and leaves out downtown', crossing: 'haight scott',
+    start: 'where the Wiggle does, by Market Street', covers: 'downtown, and the Mission to Ocean Beach', crossing: 'haight scott',
   },
   {
     // 50 km/h where nothing else is posted: City of Saskatoon, residential speed limit review, June 2021. No record needs it today, except where the map and the city differ.
@@ -105,6 +108,20 @@ export const CITIES: CitySettings[] = [
     fogBank: false,
     wander: { at: [-106.65737, 52.12594], look: 50, detail: 'Start by the river downtown, go anywhere, find places' },
     start: 'by the river, below the Bessborough', covers: 'downtown, the river and the streets around Broadway', crossing: 'broadway main',
+  },
+  {
+    // 25 mph unless signed since 7 November 2014: the city's own note on its list of speed limits (NYC Open Data, 5mad-ntua).
+    id: 'new-york', name: 'New York', units: 'mph', speed: 25, allTrees: true, walkUps: true,
+    // The city lists no traffic lights: those are the map's. What neither has is said as not listed, which proves nothing.
+    facts: { ground: usgs, bikeways: nyc, speeds: { ...nyc, silence: 'unknown' }, usual: { ...nyc, silence: 'unknown' }, signals: { ...osm, silence: 'unlisted' }, signs: nyc, buildings: nyc, trees: nyc },
+    tagline: 'Ride the real streets of New York. Find your own calmer way over the East River.',
+    // Administrative Code 19-176 and traffic rule 34 RCNY 4-07(c): not on sidewalks unless a sign allows it; riders of 12 and under on small wheels are exempt. From memory: both sites refused to be read, so somebody has to check it.
+    sidewalk: 'In New York nobody over 12 may ride on the sidewalk, unless a sign allows it.', doors: 'four to five feet',
+    // Chrystie Street by Sara D. Roosevelt Park; the foot of the Manhattan Bridge path at Jay and Sands; the water at Dumbo.
+    ride: { name: 'Over the East River', button: 'Ride over the Manhattan Bridge', detail: (l) => `Chrystie Street to the water in Dumbo, ${l}`, stops: [[-73.99335, 40.71985], [-73.98665, 40.69965], [-73.9897, 40.70345]] },
+    fogBank: false,
+    wander: { at: [-73.99335, 40.71985], look: 250, detail: 'Start by Sara D. Roosevelt Park, go anywhere, find places' },
+    start: 'on Chrystie Street, on the way to the Manhattan Bridge', covers: 'the Lower East Side, the East Village, Dumbo and Williamsburg, with the three bridges between them', crossing: 'bedford grand',
   },
   {
     // 60 km/h in a town where nothing is posted: Article 50, part II, point 1. A new law may make it 50.

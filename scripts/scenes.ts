@@ -11,17 +11,27 @@ export interface Places {
   scenes: [string, string, number][]
   /** For `npm run traffic:report`: hard junctions, as a name, a longitude and a latitude. */
   junctions: [string, number, number][]
+  /** For `npm run perf:tiles`: from end to end of the city, then two far places for the map. Left out where the city is too small for a fast ride. */
+  across?: [from: [number, number], to: [number, number], a: [number, number], b: [number, number]]
 }
 export const PLACES: Record<string, Places> = {
   [HOME]: {
-    scenes: [['valencia', 'ride=-122.42178,37.7646&look=265', 4], ['market', 'ride=-122.4238,37.7715&look=40', 4], ['scott', 'ride=-122.4354,37.7731&look=85', 4], ['wiggle', 'ride=wiggle&auto', 10]],
+    scenes: [['valencia', 'ride=-122.42178,37.7646&look=265', 4], ['market', 'ride=-122.4238,37.7715&look=40', 4], ['scott', 'ride=-122.4354,37.7731&look=85', 4], ['wiggle', 'ride=wiggle&auto', 10],
+      ['montgomery', 'ride=-122.4022,37.7887&look=40', 4], ['embarcadero', 'ride=-122.38791,37.78459&look=95', 4], ['chinatown', 'ride=-122.4061,37.7942&look=90', 4], ['bayside', 'ride=embarcadero&auto', 10]],
     junctions: [['Duboce and Church', -122.42945, 37.76937], ['Market and Octavia', -122.4238, 37.7715], ['Valencia and 16th', -122.42178, 37.7646], ['Market and Church', -122.4288, 37.7675], ['Fell and Divisadero', -122.4368, 37.77405], ['Castro and 18th', -122.4349, 37.761]],
+    across: [[-122.4425, 37.773], [-122.5085, 37.7655], [-122.42723, 37.76935], [-122.505, 37.765]],
   },
   saskatoon: {
     // Shops and street trees; the towers; the riverbank with most of the trees; the ride over Broadway Bridge.
     scenes: [['broadway', 'ride=-106.6566,52.1193&look=90', 4], ['downtown', 'ride=-106.66,52.1296&look=180', 4], ['trail', 'ride=-106.65737,52.12594&look=50', 4], ['river', 'ride=wiggle&auto', 10]],
     // From the hard places of the fidelity-check skill, at the junctions of the built pack.
     junctions: [['Broadway and 12th, Five Corners', -106.65671, 52.11984], ['Broadway and 8th', -106.65676, 52.11463], ['University Bridge, west end', -106.65336, 52.13029], ['University Bridge, east end', -106.6435, 52.12891], ['19th under the freeway', -106.66814, 52.12438], ['3rd and Spadina, the roundabout', -106.66397, 52.12471]],
+  },
+  'new-york': {
+    scenes: [['chrystie', 'ride=-73.9934,40.7199&look=240', 4], ['2nd-av', 'ride=-73.9907,40.7235&look=60', 4], ['bridge', 'ride=-73.9720,40.7135&look=160', 4], ['own-ride', 'ride=wiggle&auto', 10]],
+    // The hard places of scripts/play.ts that are junctions.
+    junctions: [['Chrystie and Delancey', -73.9934, 40.7199], ['1st Avenue and St Marks', -73.9845, 40.7272], ['2nd Avenue and Houston', -73.9907, 40.7235], ['Allen and Delancey', -73.99, 40.7186], ['Mott and Canal', -73.9983, 40.7167], ['Bedford and Grand', -73.9612, 40.7149]],
+    across: [[-74.005, 40.733], [-73.957, 40.7], [-74.005, 40.71], [-73.957, 40.715]],
   },
   baku: {
     // The Old City's lanes and walls; the densest shops; the long view of the seafront and the Flame Towers; the ride by the sea.

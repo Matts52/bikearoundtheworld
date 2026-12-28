@@ -62,7 +62,7 @@ const fewest = (e: Edge) => (!e.src.lanesKnown && isMain(e) ? 2 : 1)
 const FOLLOW = 150 // metres along the same street: a choice, not measured
 /** The pieces of this one-way street that carry the same lane on the left: touching, and with its direction left out too. One lane does not turn round in mid-block. */
 function sameLane(g: LaneGraph, e: Edge): Edge[] {
-  const run = [e], left = (o: Edge) => o.src.oneway && o.src.bikeLeft && !o.src.bikeTogether && g.unstated.has(o.id) && ownBikeway(o.bikeF)
+  const run = [e], left = (o: Edge) => o.src.oneway && o.src.bikeLeft && !o.src.bikeBoth && g.unstated.has(o.id) && ownBikeway(o.bikeF)
   for (const x of run) for (const n of [x.a, x.b]) for (const id of g.at[n]) { const o = g.edges[id]; if (!run.includes(o) && e.src.name && o.src.name === e.src.name && left(o)) run.push(o) }
   return run
 }
@@ -73,7 +73,7 @@ function turned(g: LaneGraph, run: Edge[]): boolean {
     const o = g.edges[id]
     if (seen.has(id) || !o.src.oneway || !name || o.src.name !== name) continue
     seen.add(id)
-    if (ownBikeway(o.bikeB) && !o.src.bikeTogether && !o.src.bikeLeft) return true
+    if (ownBikeway(o.bikeB) && !o.src.bikeBoth && !o.src.bikeLeft) return true
     if (metres + o.line.length < FOLLOW) queue.push([o.a === n ? o.b : o.a, metres + o.line.length])
   }
   return false
@@ -83,8 +83,8 @@ export type Unstated = 'left' | 'against' | 'open'
 /** Where the map leaves out which way your bikeway runs, and it matters. `left`: on the left of a one-way street, read as going with the cars. `against`: ridden against the cars. `open`: like `left`, but near by the same street marks that side as running the other way, so nobody can say. */
 export function unstated(g: LaneGraph, e: Edge, dir: Dir): Unstated | null {
   if (!e.src.oneway || !g.unstated.has(e.id) || !ownBikeway(g.bike(e, dir))) return null
-  if (dir === -1) return e.src.bikeTogether ? 'against' : null
-  if (!e.src.bikeLeft || e.src.bikeTogether) return null
+  if (dir === -1) return e.src.bikeBoth ? 'against' : null
+  if (!e.src.bikeLeft || e.src.bikeBoth) return null
   if (!directions.has(e)) { const run = sameLane(g, e), how = turned(g, run) ? 'open' : 'left'; for (const o of run) directions.set(o, how) }
   return directions.get(e)!
 }
@@ -136,7 +136,7 @@ function stressAt(g: LaneGraph, e: Edge, dir: Dir, mph: number, speed: string, b
   // The road itself is judged where the path meets it. Here only: this is not away from traffic.
   if (e.src.kind === 'path' && e.src.crosses) return { level: 1, atLeast: true, reason: 'The bikeway crosses a road here. Look for cars coming through and cars turning', unknown: ['how cars meet the bikeway'] }
   if (e.src.kind === 'path' && bike?.type === 'separated') return { level: 1, atLeast: false, reason: 'Separated bikeway. Junctions and driveways still need care', unknown }
-  if (e.src.kind === 'path') return { level: 1, atLeast: false, reason: 'Path away from traffic', unknown }
+  if (e.src.kind === 'path') return { level: 1, atLeast: false, reason: e.src.shared ? 'Path away from traffic, shared with people on foot' : 'Path away from traffic', unknown }
   const disputed = bike?.disputed ?? false
   if (disputed) unknown.push('bikeway type')
   if ((bike?.type === 'separated' || bike?.type === 'path') && (dir === 1 ? e.src.crossF : e.src.crossB)) return { level: 1, atLeast: true, reason: 'Separated bikeway, but a turn lane runs beside it: turning cars cross or share it before the junction', unknown: [...unknown, 'how the bikeway meets turning cars'] }
@@ -153,21 +153,32 @@ function stressAt(g: LaneGraph, e: Edge, dir: Dir, mph: number, speed: string, b
     const kind = bike.type === 'buffered' ? 'Buffered bike lane' : 'Painted bike lane'
     if (parked) {
       const level = besideParked(lanes, mph)
-      return { level, atLeast: true, unknown, reason: `${kind} beside parked cars${parking === null ? ' (assumed)' : ''}, ${inWords(drawn.yours, lanes, besideParked, ' your way')}${speed}` }
+      return { level, atLeast: true, unknown, reason: `${kind}${parking === null && e.src.noCars ? ', parking not known' : ` beside parked cars${parking === null ? ' (assumed)' : ''}`}, ${inWords(drawn.yours, lanes, besideParked, ' your way')}${speed}` }
     }
     const by = (n: number, mph: number) => worst(n > 1 ? 3 : 1, mph >= 40 ? 4 : mph >= 35 ? 3 : 1), level = by(lanes, mph)
     return { level, atLeast: true, unknown, reason: `${kind}, no parking beside it, ${inWords(drawn.yours, lanes, by, ' your way')}${speed}` }
   }
   // Mixed traffic. The lower value needs a count of at most 3,000 vehicles a day, and there are no counts here, so it is never given.
   unknown.push('traffic volume')
-  const lanes = Math.max(drawn.whole, 2 * fewest(e)), by = (n: number, mph: number): Level => (mph >= 35 ? 4 : mph >= 30 ? (n <= 3 ? 3 : 4) : n <= 3 ? 2 : n <= 5 ? 3 : 4), level = by(lanes, mph), beside = bikewayOn(e, dir)
-  const shared = bike?.type === 'shared' ? 'Marked bike route, but no lane of your own' : beside ? `Bikeway beside the street, ${beside}. On the street you share with cars` : g.rules.facts?.bikeways.kind === 'map' ? 'No bike lane on the map: you share with cars' : 'No bike lane: you share with cars'
-  return { level, atLeast: disputed || !limit || !e.src.lanesKnown, unknown, reason: `${shared}. ${inWords(drawn.whole, lanes, by, e.divided ? ' in all, divided' : '')}${speed}` }
+  const untold = !bike && g.bikeUntold(e)
+  if (untold) unknown.push('bikeway')
+  // "Number of lanes should be doubled, and the street treated as though it has a median" for a one-way street: https://peterfurth.sites.northeastern.edu/level-of-traffic-stress/ (docs/bugs/bug-12-one-way-lanes.md)
+  const alone = e.src.oneway && !e.divided, count = Math.max(drawn.whole, (alone ? 1 : 2) * fewest(e)), lanes = alone ? Math.max(drawn.whole, 2 * Math.max(fewest(e), e.src.fwd + e.src.busF)) : count
+  const by = (n: number, mph: number): Level => (mph >= 35 ? 4 : mph >= 30 ? (n <= 3 ? 3 : 4) : n <= 3 ? 2 : n <= 5 ? 3 : 4), level = by(lanes, mph), beside = bikewayOn(e, dir)
+  // The words count the lanes there are, not the doubled ones.
+  const wide = `${inWords(drawn.whole, count, (n, mph) => by(alone ? 2 * n : n, mph), e.divided ? ' in all, divided' : alone && (gaps(g) ? drawn.whole : count) > 1 ? ', all one way' : '')}${speed}`, atLeast = disputed || !limit || !e.src.lanesKnown
+  if (e.src.noCars) {
+    const who = `losed to private cars: you share with buses${e.src.hail ? ', taxis and some ride-hail cars' : ' and taxis'}. `
+    return { level, atLeast, unknown, reason: untold ? `C${who}Whether there is a bike lane is not known. ${wide}` : `${bike?.type === 'shared' ? 'Marked bike route' : 'No bike lane'}, c${who}${wide}` }
+  }
+  const shared = bike?.type === 'shared' ? 'Marked bike route, but no lane of your own' : beside ? `Bikeway beside the street, ${beside}. On the street you share with cars` : untold ? 'Whether there is a bike lane here is not known: expect to share with cars' : !bike && g.beside.has(e.id) ? 'No bike lane on the road, but the city lists a path beside it. Here you share with cars' : g.rules.facts?.bikeways.kind === 'map' ? 'No bike lane on the map: you share with cars' : 'No bike lane: you share with cars'
+  return { level, atLeast, unknown, reason: `${shared}. ${wide}` }
 }
 /** Parking on the bikeway's side, as the map has it: null where nobody mapped it. Never read from the drawn section, which drops parking to fit. */
 export function parkingBeside(e: Edge, dir: Dir): boolean | null {
   if (e.src.cls === 'service') return false
-  const own = dir === 1 || !!e.src.bikeTogether, right = e.src.oneway && e.src.bikeLeft ? !own : own // side by side, both bikeways have the same kerb
+  // Side by side, both bikeways have the same kerb.
+  const right = e.src.bikeBoth && e.bikeF && e.bikeB ? e.src.bikeBoth === 'right' : e.src.oneway && e.src.bikeLeft ? dir === -1 : dir === 1
   return right ? e.src.parkR : e.src.parkL
 }
 

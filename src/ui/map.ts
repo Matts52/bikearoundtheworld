@@ -64,18 +64,28 @@ function walkMarks(ctx: CanvasRenderingContext2D, { all }: Walking, { k, w, hgt,
 }
 
 const GROUND: Partial<Record<City['streets']['areas'][number]['kind'], string>> = {
-  park: '#cfe0bb', garden: '#cfe0bb', dog: '#cfe0bb', grass: '#cfe0bb', cemetery: '#cfe0bb', scrub: '#cfe0bb', shrubs: '#cfe0bb', wood: '#bfd6a8', rock: '#dcc6ae', water: '#b5cfdc', beach: '#efe3bf',
+  park: '#cfe0bb', garden: '#cfe0bb', dog: '#cfe0bb', grass: '#cfe0bb', cemetery: '#cfe0bb', scrub: '#cfe0bb', shrubs: '#cfe0bb', wood: '#bfd6a8', rock: '#dcc6ae', water: '#b5cfdc', beach: '#efe3bf', pier: '#d3cfc4',
 }
-const ROW = 25, seas = new WeakMap<City, [number, number, number][]>()
-/** The sea as strips, where no source draws its shore: where each starts, and how wide it is. */
+const ROW = 25, seas = new WeakMap<City, { strips: [number, number, number][]; shore: Vec[][] }>()
+/** The sea where no source draws its shore: strips of open water, where each starts and how wide it is, and pieces along the shore, whose edge is found to about 2 m. */
 function seaOf(city: City) {
   let out = seas.get(city)
   if (out) return out
-  seas.set(city, (out = []))
-  const [w, s, e, n] = city.info.bounds
-  for (let y = s; y < n; y += ROW) for (let x = w, from: number | null = null; x <= e + ROW; x += ROW) {
-    const wet = x <= e && city.ground.isSea(x, y + ROW / 2)
-    if (wet) from ??= x; else if (from !== null) { out.push([from, y, x - from]); from = null }
+  seas.set(city, (out = { strips: [], shore: [] }))
+  const [w, s, e, n] = city.info.bounds, wet = (x: number, y: number) => city.ground.isSea(x, y), nx = Math.ceil((e - w) / ROW)
+  const turn = (a: Vec, b: Vec): Vec => { let p = a, q = b; for (let i = 0; i < 4; i++) { const m: Vec = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; if (wet(...m)) p = m; else q = m } return q }
+  let low = Array.from({ length: nx + 1 }, (_, i) => wet(w + i * ROW, s))
+  for (let y = s; y < n; y += ROW) {
+    const high = low.map((_, i) => wet(w + i * ROW, y + ROW))
+    for (let i = 0, from: number | null = null; i <= nx; i++) {
+      const corners = i < nx ? [low[i], low[i + 1], high[i + 1], high[i]] : [false], all = corners.every(Boolean), x = w + i * ROW
+      if (all) { from ??= x; continue }
+      if (from !== null) { out.strips.push([from, y, x - from]); from = null }
+      if (!corners.some(Boolean)) continue
+      const at: Vec[] = [[x, y], [x + ROW, y], [x + ROW, y + ROW], [x, y + ROW]]
+      out.shore.push(at.flatMap((p, k) => { const m = (k + 1) % 4, q = at[m]; return [...(corners[k] ? [p] : []), ...(corners[k] !== corners[m] ? [corners[k] ? turn(p, q) : turn(q, p)] : [])] }))
+    }
+    low = high
   }
   return out
 }
@@ -87,18 +97,25 @@ const gradeOf = (game: Game, e: Edge) => { let g = steep.get(e); if (g === undef
 
 export function drawMap(ctx: CanvasRenderingContext2D, game: Game, w: number, hgt: number, cam: Camera, extra: Partial<Extras> = {}) {
   const { city, router } = game, g = city.graph, dpr = ctx.canvas.width / w, k = cam.k
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#eceae2'; ctx.fillRect(0, 0, w, hgt)
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#d9d6cb'; ctx.fillRect(0, 0, w, hgt)
   ctx.translate(w / 2, hgt / 2); ctx.rotate(cam.turn); ctx.scale(k, -k); ctx.translate(-cam.x, -cam.y)
   const reach = Math.hypot(w, hgt) / 2 / k + 20
   const path = (pts: Vec[]) => { ctx.beginPath(); for (const p of pts) ctx.lineTo(p[0], p[1]) }
   const [x0, y0, x1, y1] = [cam.x - reach, cam.y - reach, cam.x + reach, cam.y + reach], seen = (pts: Vec[]) => { const b = boxOf(pts); return b[0] < x1 && b[2] > x0 && b[1] < y1 && b[3] > y0 }
+  // Darker where the map ends.
+  ctx.fillStyle = '#eceae2'; for (const [bw, bs, be, bn] of city.info.boxes) ctx.fillRect(bw, bs, be - bw, bn - bs)
   for (const a of city.streets.areas) if (GROUND[a.kind] && seen(a.ring)) { path(a.ring); ctx.fillStyle = GROUND[a.kind]!; ctx.fill() }
   // The city's own look for what its map does not say. The other cities draw as they always did.
   const bare = !g.edges?.length, map = !bare && gaps(g), foot = bare ? null : walkingOf(city), guess = !bare && estimated(city), more = (pts: Vec[]) => pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])))
   ctx.fillStyle = GROUND.water!
   // A mapped shore as it is drawn; a ring inside a ring is an island.
-  if (city.ground.sea && 'rings' in city.ground.sea) { ctx.beginPath(); for (const r of city.ground.sea.rings) if (seen(r)) { more(r); ctx.closePath() } ctx.fill('evenodd') }
-  else for (const [x, y, wide] of seaOf(city)) if (y < y1 && y + ROW > y0) ctx.fillRect(x, y, wide, ROW + 1)
+  const { shore } = city.ground
+  if (shore && 'rings' in shore) { ctx.beginPath(); for (const r of shore.rings) if (seen(r)) { more(r); ctx.closePath() } ctx.fill('evenodd') }
+  else {
+    const water = seaOf(city)
+    for (const [x, y, wide] of water.strips) if (y < y1 && y + ROW > y0) ctx.fillRect(x - 0.5, y - 0.5, wide + 1, ROW + 1)
+    for (const ring of water.shore) if (seen(ring)) { path(ring); ctx.fill() }
+  }
   ctx.lineJoin = 'round'; ctx.lineCap = 'butt'
   const edges = [...g.near(cam.x - reach, cam.y - reach, cam.x + reach, cam.y + reach)]
   for (const e of edges) if (e.src.kind !== 'path') { path(e.src.pts); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(e.section.left * 2, 7 / k); ctx.stroke() }

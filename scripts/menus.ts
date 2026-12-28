@@ -167,7 +167,11 @@ async function cities() {
   await p.getByRole('button', { name: 'Save', exact: true }).click(); await p.getByRole('button', { name: 'Close' }).click()
   await p.getByRole('button', { name: 'Settings' }).click(); assert.ok(await p.locator('input[name=units]').nth(1).isChecked(), 'kilometres in Saskatoon'); await p.getByRole('button', { name: 'Done' }).click()
   await p.getByRole('button', { name: /^Your routes/ }).click(); assert.equal(await p.getByRole('button', { name: /^Delete/ }).count(), 1); assert.match(await p.locator('.panel').innerText(), /Remai Modern/); await p.getByRole('button', { name: 'Done' }).click()
-  await p.reload(); await ready('saskatoon'); await p.getByRole('button', { name: 'San Francisco', exact: true }).click(); await ready('sf-wiggle')
+  await p.getByRole('button', { name: 'New York', exact: true }).click(); await ready('new-york'); await p.waitForTimeout(500); await p.screenshot({ path: `${out}/new-york-title.png` })
+  assert.match(await title(), /Ride over the Manhattan Bridge[\s\S]* mi\b/); assert.doesNotMatch(await title(), /Your routes|Ride again|Wiggle does| km\b/, 'nothing of the other cities here')
+  await p.getByRole('button', { name: /^Plan/ }).click(); await p.locator('#to').fill('bedford grand'); await p.keyboard.press('Enter'); await p.waitForSelector('.option')
+  assert.match(await p.locator('.credit').first().innerText(), /OpenStreetMap[\s\S]*NYC Open Data/); await p.screenshot({ path: `${out}/new-york-map.png` }); await p.getByRole('button', { name: 'Close' }).click()
+  await p.reload(); await ready('new-york'); await p.getByRole('button', { name: 'San Francisco', exact: true }).click(); await ready('sf-wiggle')
   assert.match(await title(), /Ride again: To the Panhandle[\s\S]* mi/); await p.getByRole('button', { name: /^Your routes/ }).click(); const list = await p.locator('.panel').innerText(); assert.match(list, /Haight Street to Fell Street/); assert.doesNotMatch(list, /Remai/)
   await p.context().close(); console.log('ok   another city and back, each with its own routes, units and credits')
 }
@@ -176,11 +180,11 @@ async function hidden() {
   let marked = true, found = 0
   const p = await open([1280, 720], { ...SAVE, city: 'saskatoon' }, undefined, (page) => page.route('**/src/world/cities.ts*', async (r) => { const was = await r.fetch(), text = await was.text(), now = marked ? text.replace(/id: (["'])saskatoon\1,/, (m) => { found++; return `${m} hidden: true,` }) : text; await r.fulfill({ response: was, body: now, headers: { ...was.headers(), 'cache-control': 'no-store' } }) }))
   const ready = async (id: string) => { await p.waitForFunction((x) => document.documentElement.dataset.ready === 'yes' && (window as any).game?.id === x, id, { timeout: 25_000 }); await p.waitForSelector('.title') }, names = () => p.locator('.cities button').allInnerTexts(), on = () => p.locator('.cities button[aria-pressed=true]').innerText()
-  await ready('sf-wiggle'); assert.equal(found, 1, 'the mark was put on'); assert.deepEqual(await names(), ['San Francisco'], 'the plain address opens a city on offer'); await p.waitForTimeout(500); await p.screenshot({ path: `${out}/hidden-title.png` })
-  await p.goto(`${base}&city=saskatoon`); await ready('saskatoon'); assert.equal(await on(), 'Saskatoon'); assert.deepEqual(await names(), ['San Francisco', 'Saskatoon']); await p.waitForTimeout(500); await p.screenshot({ path: `${out}/hidden-open.png` })
+  await ready('sf-wiggle'); assert.equal(found, 1, 'the mark was put on'); assert.deepEqual(await names(), ['San Francisco', 'New York'], 'the plain address opens a city on offer'); await p.waitForTimeout(500); await p.screenshot({ path: `${out}/hidden-title.png` })
+  await p.goto(`${base}&city=saskatoon`); await ready('saskatoon'); assert.equal(await on(), 'Saskatoon'); assert.deepEqual(await names(), ['San Francisco', 'Saskatoon', 'New York']); await p.waitForTimeout(500); await p.screenshot({ path: `${out}/hidden-open.png` })
   await p.getByRole('button', { name: /^Plan/ }).click(); await p.locator('#to').fill('remai modern'); await p.keyboard.press('Enter'); await p.waitForSelector('.option'); await p.getByRole('button', { name: 'Save', exact: true }).click()
   await p.reload(); await ready('saskatoon'); await p.getByRole('button', { name: /^Your routes/ }).click(); await p.getByRole('button', { name: /Remai Modern/ }).first().click(); await until(p, 'riding')
-  marked = false; await p.goto(`${base}&city=sf-wiggle`); await ready('sf-wiggle'); assert.deepEqual(await names(), ['San Francisco', 'Saskatoon'], 'without the mark the button is back')
+  marked = false; await p.goto(`${base}&city=sf-wiggle`); await ready('sf-wiggle'); assert.deepEqual(await names(), ['San Francisco', 'Saskatoon', 'New York'], 'without the mark the button is back')
   await p.context().close(); console.log('ok   a hidden city: no button, open by its address with its saves, and back without the mark')
 }
 /** Baku by keys or by gamepad: what nobody knows is said, the names change everywhere at once and stay, and a street for walking tells what the map says. */

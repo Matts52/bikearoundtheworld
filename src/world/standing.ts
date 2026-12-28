@@ -1,6 +1,6 @@
 // Where something may stand without getting in anyone's way.
 import type { Vec } from '../geo/coords.ts'
-import { Grid, inside, Line } from '../geo/polyline.ts'
+import { boxOf, Grid, inside, Line } from '../geo/polyline.ts'
 import type { LaneGraph } from './graph.ts'
 import type { PackStreets } from './pack.ts'
 
@@ -18,8 +18,8 @@ export function standing(graph: LaneGraph, streets: Pick<PackStreets, 'walks' | 
   for (const a of streets.areas) if (a.kind === 'pitch' || a.kind === 'playground') add(courts, a.ring, a.ring)
   // A river's outline is long, so remember which squares of 16 m its edge does not touch: those are all wet or all dry.
   // Water comes last in the list and its islands after it, so the last outline around a place says which it is.
-  const first = streets.areas.findIndex((a) => a.kind === 'water'), water = (first < 0 ? [] : streets.areas.slice(first)).map((a) => ({ wet: a.kind === 'water', ring: a.ring, edge: new Line([...a.ring, a.ring[0]]) })), known = new Map<number, boolean | null>()
-  const inWater = (p: Vec) => water.findLast((w) => inside(p, w.ring))?.wet ?? false
+  const first = streets.areas.findIndex((a) => a.kind === 'water'), water = (first < 0 ? [] : streets.areas.slice(first)).map((a) => ({ wet: a.kind === 'water', ring: a.ring, edge: new Line([...a.ring, a.ring[0]]), box: boxOf(a.ring) })), known = new Map<number, boolean | null>()
+  const inWater = (p: Vec) => water.findLast((w) => p[0] >= w.box[0] && p[1] >= w.box[1] && p[0] <= w.box[2] && p[1] <= w.box[3] && inside(p, w.ring))?.wet ?? false
   const wet = (p: Vec) => {
     if (!water.length) return false
     const i = Math.floor(p[0] / 16), j = Math.floor(p[1] / 16), key = (i + 5000) * 10007 + j + 5000, sure = known.get(key)

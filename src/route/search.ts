@@ -1,6 +1,7 @@
 // Finds a street, a crossing or a named place from what someone types, using only the city pack.
 import type { Vec } from '../geo/coords.ts'
 import { dist } from '../geo/polyline.ts'
+import { onMap } from '../world/area.ts'
 import type { City } from '../world/city.ts'
 import { begins, findPlaces, type Place, plain, sound, spelled } from '../world/places.ts'
 import type { Router } from './router.ts'
@@ -24,9 +25,9 @@ export class Search {
   constructor(city: City, router: Router) {
     this.router = router; this.places = city.streets.places
     const g = city.graph
-    const named = new Set(this.places.map((p) => p.name)), [w, s, e, n] = city.info.bounds
+    const named = new Set(this.places.map((p) => p.name))
     for (const a of city.streets.areas) if (a.name && a.kind === 'park' && !named.has(a.name)) {
-      const on = a.ring.filter((p) => p[0] > w && p[0] < e && p[1] > s && p[1] < n), mid: Vec = [on.reduce((t, p) => t + p[0], 0) / on.length, on.reduce((t, p) => t + p[1], 0) / on.length]
+      const on = a.ring.filter((p) => onMap(city.info, p)), mid: Vec = [on.reduce((t, p) => t + p[0], 0) / on.length, on.reduce((t, p) => t + p[1], 0) / on.length]
       const at = on.map((p) => router.snap(p)?.p).filter((p) => p !== undefined).sort((x, y) => dist(x, mid) - dist(y, mid))[0]
       if (at) { named.add(a.name); this.parks.push({ name: a.name, detail: 'Park, partly off this map', p: at, ways: [way(a.name)] }) }
     }
@@ -52,9 +53,9 @@ export class Search {
   find(text: string, near: Vec = [0, 0]): Named[] {
     const all = words(text), want = all.filter((w) => !SMALL.has(w))
     if (!want.length) return all.length ? [] : this.places.filter((p) => p.find && p.door).sort((a, b) => dist(a.p, near) - dist(b.p, near) || a.name.localeCompare(b.name)).map(asNamed).concat(this.parks)
-    const hits = findPlaces(this.places, text, near, 24), starts = hits.filter((p) => begins(p.name, text)), exact = (p: Place) => begins(p.name, text) === 'whole'
-    // The park before the cafe that is named after it.
-    const first = [...starts.filter(exact), ...starts.filter((p) => !exact(p) && p.find), ...starts.filter((p) => !exact(p) && !p.find)].slice(0, 6)
+    const hits = findPlaces(this.places, text, near, 24), called = (p: Place) => [p.name, ...(p.alt?.split(/[,;]/) ?? [])].map((n) => begins(n, text)), starts = hits.filter((p) => called(p).some(Boolean)), exact = (p: Place) => called(p).includes('whole'), long = plain(text).split(' ').length + 1
+    // The park before the cafe that is named after it, and before the car rental that has half its name.
+    const first = [...starts.filter((p) => exact(p) && p.find), ...(starts.some((p) => exact(p) && p.find) ? [] : starts.filter((p) => !exact(p) && p.find && plain(p.name).split(' ').length <= long)), ...starts.filter((p) => exact(p) && !p.find), ...starts.filter((p) => !exact(p) && p.find), ...starts.filter((p) => !exact(p) && !p.find)].filter((p, i, l) => l.indexOf(p) === i).slice(0, 6)
     return [...this.parks.filter(({ ways: [p] }) => want.every((w) => p.words.some((x) => x.startsWith(w)) || p.heard?.some((x) => x.startsWith(sound(w))))), ...first.map(asNamed), ...this.crossing(want).slice(0, 24), ...hits.filter((p) => !first.includes(p)).slice(0, 12).map(asNamed)]
   }
   private crossing(want: string[]): Named[] {

@@ -1,6 +1,7 @@
 // OpenStreetMap records of shops, sights and useful things, made into places a rider can search for, reach and find.
 import type { Vec } from '../src/geo/coords.ts'
 import { clamp, dist, inside, Line } from '../src/geo/polyline.ts'
+import { type Bounds, onMap } from '../src/world/area.ts'
 import type { Dir, Edge, LaneGraph } from '../src/world/graph.ts'
 import type { Kind, Place } from '../src/world/places.ts'
 import { NOT_WORTH_FINDING, STORIES, STORIES_BY_NAME } from './stories.ts'
@@ -23,8 +24,10 @@ const AMENITY: [Kind, RegExp][] = [
   ['service', /^(clinic|doctors|dentist|pharmacy|hospital|veterinary|bank|post_office|police|fire_station|social_facility|fuel|car_wash|car_rental|coworking_space|karaoke_box|dojo|animal_shelter|animal_boarding|bureau_de_change)$/],
 ]
 const SAID: Record<string, string> = { yes: 'shop', books: 'bookshop', shoes: 'shoe shop', watches: 'watch shop', copyshop: 'copy shop', doityourself: 'hardware shop', alcohol: 'liquor store', convenience: 'corner shop', clothes: 'clothes shop', medical_supply: 'medical supplies', storage_rental: 'storage', car: 'car dealer', car_repair: 'car repair', motorcycle_repair: 'motorcycle repair', rental: 'rental', massage: 'massage', dry_cleaning: 'dry cleaner', second_hand: 'second-hand shop', tattoo: 'tattoo studio' }
+/** A named building of 100 m or more is something people ride by. */
+const TALL = (t: Record<string, string>) => !!t.building && !!t.name && parseFloat(t.height ?? '') >= 100
 /** Which kind a record is, and its own word for itself. Null for what is no place to ride to, or is gone. */
-export function kindOf(t: Record<string, string>): { kind: Kind; what: string } | null {
+export function kindOf(t: Record<string, string>, quarters = false): { kind: Kind; what: string } | null {
   const is = (kind: Kind, what: string) => ({ kind, what: what.replaceAll('_', ' ').replaceAll(';', ', ') })
   if (/^(vacant|no)$/.test(t.shop ?? '') || t.opening_hours === 'closed' || t.disused === 'yes' || t.abandoned === 'yes' || t.barrier) return null
   if (t.railway) return is('stop', t.railway)
@@ -42,19 +45,20 @@ export function kindOf(t: Record<string, string>): { kind: Kind; what: string } 
   if (t.craft) return is('service', t.craft)
   if (/^(fitness_centre|sports_centre|dance|sauna|amusement_arcade|escape_game|hackerspace|tanning_salon)$/.test(t.leisure ?? '')) return is('service', t.leisure)
   if (/^(hotel|hostel|motel|guest_house)$/.test(t.tourism ?? '')) return is('service', t.tourism)
-  // Asked for only where a city's quarters and squares are places to ride to.
-  if (/^(neighbourhood|quarter|square)$/.test(t.place ?? '')) return is('sight', t.place)
+  if (quarters && /^(neighbourhood|quarter|square)$/.test(t.place ?? '')) return is('sight', t.place)
+  if (t.amenity === 'townhall' && t.building) return is('sight', 'town hall')
+  if (t.leisure === 'stadium' || TALL(t)) return is('sight', t.leisure === 'stadium' ? 'stadium' : 'tower')
   return null
 }
 const mean = (pts: Vec[]): Vec => pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length], [0, 0] as Vec)
 /** Worth finding: sights, named parks, and whatever has a story. Shops never are. */
 const worthIt = (t: Record<string, string>, id: string) => !NOT_WORTH_FINDING.test(t.name) && !NOT_WORTH_FINDING.test(id) && (id in STORIES || t.name in STORIES_BY_NAME || (/^(attraction|museum|viewpoint|artwork)$/.test(t.tourism ?? '') || (!!t.historic && t.historic !== 'district') || /^(park|garden)$/.test(t.leisure ?? '') || t.amenity === 'grave_yard' || t.place === 'neighbourhood'))
 
-/** `more`: tags whose names are searched too, beside the alternative, old, short and English ones. */
-export function readPlaces(records: PlaceRecord[], pt: (c: number[]) => Vec, inArea: (p: Vec) => boolean, more: string[] = []) {
+/** `more`: tags whose names are searched too, beside the alternative, old, short and English ones. `quarters`: this city's quarters and squares are places to ride to. */
+export function readPlaces(records: PlaceRecord[], pt: (c: number[]) => Vec, inArea: (p: Vec) => boolean, more: string[] = [], quarters = false) {
   const out: (Place & { ring: Vec[] })[] = [], left: Record<string, number> = { 'no position': 0, 'outside the area': 0, 'not a place to ride to': 0, 'the same place twice': 0 }
   for (const o of [...records].sort((a, b) => a.type.localeCompare(b.type) || a.id - b.id)) {
-    const t = o.tags ?? {}, sort = kindOf(t), name = (t.name ?? NAMELESS[t.amenity] ?? '').trim()
+    const t = o.tags ?? {}, sort = kindOf(t, quarters), name = (t.name ?? NAMELESS[t.amenity] ?? '').trim()
     if (!sort || !name) { left['not a place to ride to']++; continue }
     const line = (g?: (LonLat | null)[]) => (g ?? []).filter((q): q is LonLat => q !== null && Number.isFinite(q.lat) && Number.isFinite(q.lon)).map((q) => pt([q.lon, q.lat]))
     const ring = o.type === 'relation' ? (o.members ?? []).filter((m) => m.role !== 'inner').flatMap((m) => (m.geometry ? line(m.geometry) : line([m as LonLat]))) : line(o.geometry)
@@ -64,17 +68,17 @@ export function readPlaces(records: PlaceRecord[], pt: (c: number[]) => Vec, inA
     const id = `${o.type[0]}${o.id}`
     // A shop mapped as a point and again as its building, or a park as an outline and again as a point.
     const twin = t.name ? out.find((x) => x.name === name && x.kind === sort.kind && (dist(x.p, p) < (worthIt(t, id) ? 80 : 25) || (x.ring.length > 2 && inside(p, x.ring)) || (ring.length > 2 && inside(x.p, ring)))) : undefined
-    if (twin && sort.kind !== 'stop') { left['the same place twice']++; if (worthIt(t, id)) twin.find = true; continue }
+    if (twin && sort.kind !== 'stop') { left['the same place twice']++; if (worthIt(t, id) && !['food', 'shop', 'service'].includes(sort.kind)) twin.find = true; continue }
     const checked = (t.check_date ?? '').match(/^\d{4}-\d{2}-\d{2}$/)?.[0] ?? '', date = [checked, (o.timestamp ?? '').slice(0, 10)].sort().at(-1)!, why = STORIES[id] ?? STORIES_BY_NAME[t.name]
-    const alt = [t.alt_name, t.old_name, t.short_name, t['name:en'], ...more.map((k) => t[k])].filter((x, i, all) => x && x !== name && (!more.length || all.indexOf(x) === i)).join(', ')
-    out.push({ id, name, ...(alt ? { alt } : {}), ...sort, p: [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100], door: null, street: '', ...(t['addr:housenumber'] && t['addr:street'] ? { address: `${t['addr:housenumber']} ${t['addr:street']}` } : {}), date, ...(worthIt(t, id) && t.name ? { find: true as const } : {}), ...(why ? { why } : {}), ring })
+    const alt = [name.replace(/^San Francisco (?=\S+ \S)/, ''), t.alt_name, t.old_name, t.short_name, t['name:en'], ...more.map((k) => t[k])].filter((x, i, all) => x && x !== name && (!more.length || all.indexOf(x) === i)).join(', ')
+    out.push({ id, name, ...(alt ? { alt } : {}), ...sort, p: [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100], door: null, street: '', ...(t['addr:housenumber'] && t['addr:street'] ? { address: `${t['addr:housenumber']} ${t['addr:street']}` } : {}), date, ...(worthIt(t, id) && t.name && (why || !['food', 'shop', 'service'].includes(sort.kind)) ? { find: true as const } : {}), ...(why ? { why } : {}), ring })
   }
   return { places: out, left }
 }
 
 /** Streets that can be both reached and left by bike without leaving the map: the largest group joined both ways. */
-export function openStreets(g: LaneGraph, bounds: [number, number, number, number], inset = 6): Set<number> {
-  const within = (p: Vec) => p[0] > bounds[0] + inset && p[0] < bounds[2] - inset && p[1] > bounds[1] + inset && p[1] < bounds[3] - inset
+export function openStreets(g: LaneGraph, boxes: Bounds[], inset = 6): Set<number> {
+  const within = (p: Vec) => onMap({ boxes }, p, inset)
   const use = g.edges.filter((e) => { if (!e.src.bikeOk) return false; for (let s = 0; s < e.line.length + 4; s += 4) for (const d of [1, -1] as Dir[]) if (!within(e.line.place(Math.min(s, e.line.length), g.rideSide(e, d)).p)) return false; return true })
   // Riding along a street one way is one state, so forbidden turns count. Turning round in the street does not.
   const ok = new Set(use.map((e) => e.id)), key = (id: number, d: Dir) => id * 2 + (d === 1 ? 0 : 1), next = new Map<number, number[]>(), back = new Map<number, number[]>(), put = (m: Map<number, number[]>, a: number, b: number) => { const l = m.get(a); if (l) l.push(b); else m.set(a, [b]) }

@@ -29,13 +29,13 @@ const SHORE: Vec[][] = [[[41, -4000], [4000, -4000], [4000, 4000], [41, 4000]], 
 const height = (x: number, y: number) => (x < 41 || (x > 150 && x < 230 && Math.abs(y) < 40) ? -20 : LEVEL + Math.sin(x * 0.7) * Math.cos(y * 0.9))
 const heights = (g: { x: number; y: number; nx: number; ny: number }, sx: number, sy: number) => Int16Array.from({ length: g.nx * g.ny }, (_, k) => Math.round(height(g.x + (k % g.nx) * sx, g.y + Math.floor(k / g.nx) * sy) * 100))
 const none: PackCity = { bike: {}, speed: {}, signals: [], stops: [], bans: [], crosswalks: [], treeShapes: {}, species: [], dates: { parkTrees: '', bikeways: '', speeds: '', stops: '', signals: '', buildings: '' } }
-const made = (sea?: Vec[][]) => openCity({ version: PACK_VERSION, id: 'sf-wiggle', ground: NEAR, far: FAR, tiles: { size: 256, have: [] }, sea: { level: LEVEL, source: 'made up', date: '2026' } } as unknown as PackInfo, { nodes: [], edges: [], tracks: [], areas: [], walks: [], places: [], sea } as PackStreets, none, packHeights(heights(NEAR, 2, 2), NEAR.nx).buffer as ArrayBuffer, heights(FAR, 60, 60).buffer as ArrayBuffer)
+const made = (sea?: Vec[][]) => openCity({ version: PACK_VERSION, id: 'sf-wiggle', ground: [NEAR], far: FAR, tiles: { size: 256, have: [] }, sea: { level: LEVEL, source: 'made up', date: '2026' } } as unknown as PackInfo, { nodes: [], edges: [], tracks: [], areas: [], walks: [], places: [], sea } as PackStreets, none, packHeights(heights(NEAR, 2, 2), NEAR.nx).buffer as ArrayBuffer, heights(FAR, 60, 60).buffer as ArrayBuffer)
 const low = made(SHORE), wet = (x: number, y: number) => x > 41 && !(x > 150 && x < 230 && Math.abs(y) < 40)
 /** Each corner of a shape: where it is, how high, and its colour. */
 const corners = (m: { geometry: THREE.BufferGeometry }) => { const { position: p, color: c } = m.geometry.attributes; return Array.from({ length: p.count }, (_, i) => ({ x: p.getX(i), y: -p.getZ(i), z: p.getY(i), look: c ? `#${new THREE.Color(c.getX(i), c.getY(i), c.getZ(i)).getHexString()}` : '' })) }
 
 test('BUG-3: in the far land and on ground without a picture, land at -20 m is land and the bay is water at its own level', () => {
-  const [far, ...plain] = new Land(low, 1).group.children as THREE.Mesh[], beyond = corners(far).filter((c) => Math.abs(c.x) > 300 || Math.abs(c.y) > 300)
+  const [far, ...plain] = new Land(low, 1).group.children as THREE.Mesh[], beyond = corners(far).filter((c) => Math.abs(c.x) > 800 || Math.abs(c.y) > 800) // beyond the squares of plain ground, which reach to 768 m and hide the far land under them
   assert.ok(beyond.some((c) => wet(c.x, c.y)) && beyond.some((c) => !wet(c.x, c.y)))
   for (const c of beyond) { assert.equal(c.look === COLOUR.water, wet(c.x, c.y), `${c.x}, ${c.y}`); assert.ok(Math.abs(c.z - ((wet(c.x, c.y) ? LEVEL : -20) - 1.5)) < 0.01, `${c.x}, ${c.y}: ${c.z}`) }
   // A corner on the line itself belongs to both.

@@ -1,6 +1,6 @@
 // The words about facts, for a city with official records and for one without any, and names typed on an English keyboard.
-// What San Francisco and Saskatoon said before every fact named its own source is kept in fixtures/words.json, letter for letter.
-// Recorded again only when a pack or a sentence is meant to change, and then read by a person: WORDS=write node --test tests/baku-words.test.ts
+// What San Francisco, Saskatoon and New York said before every fact named its own source is kept in fixtures/words.json, letter for letter.
+// Recorded on 2026-12-27 from main at 47a62ca, by its own code and packs, before the two were merged. Recorded again only when a pack or a sentence is meant to change, and then read by a person: WORDS=write node --test tests/baku-words.test.ts
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -20,7 +20,7 @@ import { PACK_VERSION, type PackCity, type PackEdge, packHeights, type PackInfo,
 import { findPlaces, type Place } from '../src/world/places.ts'
 import { bakuJunction, bakuOsm, JUNCTIONS } from './baku-fixture.ts'
 import * as home from './load.ts'
-import { saskatoon } from './load.ts'
+import { newYork, saskatoon } from './load.ts'
 
 // Just enough of a page to read the words off: text of its own for each cell, one line for each row.
 class Node_ {
@@ -44,6 +44,7 @@ const FILE = new URL('fixtures/words.json', import.meta.url)
 const SEARCHES: Record<string, string[]> = {
   'sf-wiggle': ['', 'haight scott', 'scott st & haight st', 'market', 'duboce park', 'cafe', 'church', 'church church', '19th ave', 'golden gate park', 'bike shop', 'lycee francais', 'taqueria', 'suppenkuche', "patricia's green", 'the mill', 'toilets', '三藩市', 'pho phu quoc', 'xq'],
   saskatoon: ['', 'broadway main', 'main & broadway', 'broadway', 'bessborough', 'victoria park', 'cafe', '20th', '2nd ave s', 'five corners', 'oskayak', 'pawatetan', 'thai express', 'mac', 'library', 'bus', 'college dr', 'shop', 'kiwanis', 'xq'],
+  'new-york': ['', 'broadway canal', 'canal & broadway', 'broadway', 'delancey', 'brooklyn bridge', 'washington square park', 'cafe', '1st ave', 'e houston st', 'jay st', 'katz', 'tompkins square', 'navy yard', 'pizza', 'bike shop', 'library', 'subway', 'toilets', 'xq'],
 }
 const said = (city: City, streets: number[]): Said => {
   const start: Vec = projection(city.info.origin).toLocal(...city.settings.ride.stops[0]), search = new Search(city, new Router(city)), whole = createHash('sha256')
@@ -59,12 +60,12 @@ const twenty = (city: City): number[] => {
   while (out.length < 20) { const news = (l: (typeof lines)[number]) => [...l.say].filter((s) => !heard.has(s)).length, best = lines.filter((l) => !out.includes(l.id)).map((l) => ({ l, n: news(l) })).sort((a, b) => b.n - a.n || a.l.id - b.l.id)[0].l; out.push(best.id); for (const s of best.say) heard.add(s) }
   return out
 }
-const packs = { skip: home.skip || saskatoon.skip }
-if (process.env.WORDS === 'write') writeFileSync(FILE, `${JSON.stringify(Object.fromEntries([home.load(), saskatoon.load()].map((c) => [c.info.id, said(c, twenty(c))])), null, 1)}\n`)
+const packs = { skip: home.skip || saskatoon.skip || newYork.skip }
+if (process.env.WORDS === 'write') writeFileSync(FILE, `${JSON.stringify(Object.fromEntries([home.load(), saskatoon.load(), newYork.load()].map((c) => [c.info.id, said(c, twenty(c))])), null, 1)}\n`)
 
-test('San Francisco and Saskatoon say what they said before, letter for letter', packs, () => {
+test('San Francisco, Saskatoon and New York say what they said before, letter for letter', packs, () => {
   const was: Record<string, Said> = JSON.parse(readFileSync(FILE, 'utf8'))
-  for (const city of [home.load(), saskatoon.load()]) {
+  for (const city of [home.load(), saskatoon.load(), newYork.load()]) {
     const before = was[city.info.id], ids = Object.keys(before.streets).map(Number), now = said(city, ids); assert.equal(ids.length, 20); assert.equal(Object.keys(before.searches).length, 20)
     assert.deepEqual(now.streets, before.streets); assert.deepEqual(now.notes, before.notes); assert.equal(now.credits, before.credits); assert.deepEqual(now.searches, before.searches)
     assert.equal(now.every, before.every, 'a street outside the twenty reads differently')
@@ -91,10 +92,10 @@ function baku(more: Partial<CitySettings> = {}, names?: Record<string, StreetNam
   }
   const signal = bakuJunction('signal').lonLat, stop = at.get(JUNCTIONS.stop)!, xs = nodes.map((p) => p[0]), ys = nodes.map((p) => p[1]), bounds: PackInfo['bounds'] = [Math.min(...xs) - 50, Math.min(...ys) - 50, Math.max(...xs) + 50, Math.max(...ys) + 50]
   const ground = { x: bounds[0], y: bounds[1], step: 50, nx: Math.ceil((bounds[2] - bounds[0]) / 50) + 2, ny: Math.ceil((bounds[3] - bounds[1]) / 50) + 2 }
-  const info = { version: PACK_VERSION, id: 'baku-words', origin: { lon: 49.845, lat: 40.374 }, bounds, ground, tiles: { size: 200, have: [] }, sources: { streets: { name: 'OpenStreetMap', licence: 'ODbL 1.0', taken: TAKEN, url: '' }, ground: { name: 'a radar model', licence: '', taken: TAKEN, url: '' } } } as unknown as PackInfo
+  const info = { version: PACK_VERSION, id: 'baku-words', origin: { lon: 49.845, lat: 40.374 }, bounds, boxes: [bounds], ground: [ground], tiles: { size: 200, have: [] }, sources: { streets: { name: 'OpenStreetMap', licence: 'ODbL 1.0', taken: TAKEN, url: '' }, ground: { name: 'a radar model', licence: '', taken: TAKEN, url: '' } } } as unknown as PackInfo
   const data: PackCity = { bike, speed, signals: [toLocal(...signal)], stops: [{ node: stop, edge: edges.findIndex((e) => e.b === stop) }], bans: [], crosswalks: [], treeShapes: {}, species: [], dates: { parkTrees: '', bikeways: '', speeds: '', stops: '', signals: '', buildings: '' } }
   const streets: PackStreets = { nodes, edges, ...(names ? { names } : {}), tracks: [], areas: [], walks: [], places }
-  CITIES.push({ ...CITIES[0], id: 'baku-words', name: 'Baku', units: 'km/h', speed: 60 / 1.609344, facts: FACTS, sea: undefined, ...more })
+  CITIES.push({ ...CITIES[0], id: 'baku-words', name: 'Baku', units: 'km/h', speed: 60 / 1.609344, facts: FACTS, ...more })
   try { return openCity(info, streets, data, packHeights(new Int16Array(ground.nx * ground.ny).fill(-2000), ground.nx).buffer as ArrayBuffer, new ArrayBuffer(0)) } finally { CITIES.pop() }
 }
 const facts = (city: City) => city.graph.edges.filter((e) => e.src.kind !== 'freeway').flatMap((e) => ([1, -1] as Dir[]).flatMap((dir) => evidence(city, e, dir).map((f) => ({ ...f, on: `${city.info.id} ${e.id} ${dir}: ${f.what}`, dir, e }))))

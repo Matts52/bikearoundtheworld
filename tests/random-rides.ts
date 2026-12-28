@@ -1,6 +1,5 @@
 // Whole rides by the pilot between random places, in traffic and among people. Three test files share the seven rides, so they run at the same time.
 import assert from 'node:assert/strict'
-import type { Vec } from '../src/geo/coords.ts'
 import { angleDiff } from '../src/geo/polyline.ts'
 import { rng } from '../src/geo/random.ts'
 import { Router } from '../src/route/router.ts'
@@ -8,14 +7,14 @@ import { newBike, stepBike } from '../src/sim/bike.ts'
 import { Pilot } from '../src/sim/pilot.ts'
 import { Traffic } from '../src/sim/traffic.ts'
 import { outOfBox } from '../src/world/solid.ts'
-import { load } from './load.ts'
+import { load, somewhere } from './load.ts'
 
 /** Rides `from` to `to` of the seven, counting from 1. */
 export function randomRides(from: number, to: number) {
-  const c = load(), router = new Router(c), chance = rng(77), [w, s, e, n] = c.info.bounds
+  const c = load(), router = new Router(c), chance = rng(77)
   let rides = 0, passes = 0
   for (let i = 0; rides < to; i++) {
-    const p = (): Vec => [w + chance() * (e - w), s + chance() * (n - s)], r = router.find([p(), p()], 'calm')
+    const p = () => somewhere(chance), r = router.find([p(), p()], 'calm')
     if (!r || r.length < 600 || r.length > 2200) continue
     if (++rides < from) continue
     const electric = rides % 2 === 0, pilot = new Pilot(c.graph, r.pts), q = pilot.line.place(2), b = newBike(q.p, q.heading), t = new Traffic(c.graph, i + 1, 80, 14, 90); t.fill(b); if (electric) pilot.top = 8.9

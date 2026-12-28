@@ -12,9 +12,12 @@ import { Router } from '../src/route/router.ts'
 import { streetStress } from '../src/route/stress.ts'
 import { CITIES } from '../src/world/cities.ts'
 import { LaneGraph } from '../src/world/graph.ts'
-import type { PackCity, PackEdge, PackStreets } from '../src/world/pack.ts'
+import type { PackCity, PackEdge, PackInfo, PackStreets } from '../src/world/pack.ts'
 import { findPlaces } from '../src/world/places.ts'
 import { pack } from './load.ts'
+
+/** How high the sea stands, in a pack with a mapped shore. */
+const seaOf = ({ sea }: PackInfo) => { assert.ok(typeof sea === 'object'); return sea }
 
 // ---------- The rules, on made-up shapes
 test('a map taken while the streets are closed for the race is refused, and on no other day', () => {
@@ -162,7 +165,7 @@ it('a street through a building has a way cut for it, and piers are land', () =>
   assert.ok(!ground.isSea(...at(49.8522, 40.3653))); assert.ok(ground.isSea(...at(49.855, 40.362))); assert.equal((info.report.piers as Record<string, number>)['taken out of the sea'] > 10, true)
 })
 it('the Caspian is one level sea far below zero, no street lies in it, and it is no lake', () => {
-  const { info, ground, graph, streets } = baku.load(), { level, source, date } = info.sea!, at = projection(info.origin).toLocal
+  const { info, ground, graph, streets } = baku.load(), { level, source, date } = seaOf(info), at = projection(info.origin).toLocal
   assert.ok(level < -26 && level > -30 && source && date); assert.ok(ground.isSea(...at(49.855, 40.362))); assert.ok(!ground.isSea(...at(49.8372, 40.366)), 'the Maiden Tower'); assert.equal(ground.height(...at(49.855, 40.362)), level)
   for (const e of graph.edges) for (let s = 0; s < e.line.length; s += 5) { const { p } = e.line.place(s); assert.ok(!ground.isSea(...p), `way ${e.src.way}`); assert.ok(ground.on(e.id, p) >= level, `way ${e.src.way} lies below the sea`) }
   assert.ok(streets.areas.every((a) => a.kind !== 'water' || Math.abs(area(a.ring)) < 50_000))
@@ -227,7 +230,7 @@ it('the halves of a road leave each other room, but for the last metres where th
   assert.ok(over < 200, `${over} m`)
 })
 it('no promenade lies in the water, and paving stones are marked', () => {
-  const { graph: g, ground, info } = baku.load(), sea = info.sea!.level; for (const e of g.edges) if (e.src.way === 1447551318) for (let s = 0; s < e.line.length; s += 10) assert.ok(ground.on(e.id, e.line.place(s).p) > sea + 1, `${s} m`)
+  const { graph: g, ground, info } = baku.load(), sea = seaOf(info).level; for (const e of g.edges) if (e.src.way === 1447551318) for (let s = 0; s < e.line.length; s += 10) assert.ok(ground.on(e.id, e.line.place(s).p) > sea + 1, `${s} m`)
   for (const e of g.edges) assert.equal(!!e.src.slabs, e.src.kind === 'street' && said(e.src.way).surface === 'paving_stones', `way ${e.src.way}`)
 })
 it('a path that crosses a road says so, and a doubted one-way keeps its direction and carries the year of the doubt', () => {
@@ -245,6 +248,6 @@ test('the pack names its sources and its licences', { skip: baku.skip }, () => {
   for (const words of ['produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved', 'The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.', 'Distributed by OpenTopography. https://doi.org/10.5069/G9028PQB.']) { assert.ok(text.includes(words), words); assert.ok(info.sources.ground.notice!.includes(words), words) }
   const heights = text.split('\n').find((l) => l.includes('hold ground heights'))!; for (const file of ['ground.bin', 'far.bin', 'city.json', 'tiles', 'pack.json']) assert.ok(heights.includes(file), file)
   // One choice of source: what the game says of it, the pack and the pipeline agree.
-  const said = CITIES.find((c) => c.id === 'baku')!.facts.ground; assert.deepEqual([said.name, said.date], [HEIGHTS.name, HEIGHTS.date]); assert.deepEqual([info.sources.ground.name, info.sea!.source, info.sea!.date], [HEIGHTS.name, HEIGHTS.name, HEIGHTS.date])
+  const said = CITIES.find((c) => c.id === 'baku')!.facts.ground; assert.deepEqual([said.name, said.date], [HEIGHTS.name, HEIGHTS.date]); assert.deepEqual([info.sources.ground.name, seaOf(info).source, seaOf(info).date], [HEIGHTS.name, HEIGHTS.name, HEIGHTS.date])
   assert.match(info.sources.streets.taken, /^\d{4}-\d\d-\d\d$/); assert.equal(info.sources.streets.licence, 'ODbL 1.0')
 })

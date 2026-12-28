@@ -1,6 +1,6 @@
 # BUG-6: A street in a tunnel is drawn on the surface
 
-Status: fixed in cycle 5 for a city that asks (`noTunnels` in `pipeline/frame.ts`), 2026-12-27, not yet reviewed. **Open and live in Saskatoon, not latent:** its pack holds one, the parking ramp "Access to underground parking" (way 23495583), kept so that the pack does not change. San Francisco has none on streets. Tests: "BUG-6" in `tests/baku-pipeline.test.ts`, seen to fail without the fix. Found by reading the code for [the Baku lifecycle](../cycles/baku-lifecycle.md), 2026-12-27; nobody has looked at the ramp in the game. Severity: low. Owner: the `geospatial-engineer` agent.
+Status: fixed in [cycle 3, downtown](../cycles/cycle-3-downtown.md), 2026-12-27, in every city: a street tagged `tunnel=yes` is left out and named in the build report. With downtown it is no longer latent: the Broadway Tunnel (585 m, on Broadway between Hyde and Powell) and the Stockton Tunnel (277 m, between Bush and Sacramento) are in the new area. It was live in Saskatoon too: a parking ramp, "Access to underground parking" (way 23495583), which is no longer in the pack. A city can also ask to leave out its other tunnels, and those of paths (`noTunnels` in `pipeline/frame.ts`, [cycle 5](../cycles/cycle-5-baku-a.md)). Tests: "BUG-6" in `tests/baku-pipeline.test.ts`. Found by reading the code for [the Baku lifecycle](../cycles/baku-lifecycle.md), 2026-12-27. **Nobody has seen it happen.** Severity: low. Owner: the `geospatial-engineer` agent.
 
 ## What happens
 

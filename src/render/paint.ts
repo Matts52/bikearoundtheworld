@@ -16,7 +16,7 @@ const boxOf = (pts: Vec[]): Box => [Math.min(...pts.map((p) => p[0])), Math.min(
 /** Dots to the metre from which the feet of buildings and the pits of trees are painted. */
 const SHADE = 1.2
 export const COLOUR = {
-  yard: '#8f9a70', bare: '#a29d90', water: '#7f9fb0', brink: '#aaa290', sidewalk: '#a29e93', kerb: '#b5b0a4', pathside: '#a5a196',
+  yard: '#8f9a70', bare: '#a29d90', paved: '#96938b', water: '#7f9fb0', brink: '#aaa290', seawall: '#a39c8f', sidewalk: '#a29e93', kerb: '#b5b0a4', pathside: '#a5a196',
   asphalt: '#5b5d62', alley: '#66686b', stone: '#85817a', slabs: '#8f8b83', parking: 'rgba(150,152,158,.13)', path: '#6d6f70', bike: '#4a7c62', separated: '#3a8a5f', track: '#38876b', white: '#eceae2', yellow: '#e0b03a', bus: 'rgba(30,32,42,.16)', rail: '#8d9196', railbed: '#51535a',
 }
 export class Painter {
@@ -74,17 +74,26 @@ export class Painter {
     const hits = (b: [number, number, number, number], pad = 4) => b[0] < x1 + pad && b[2] > x0 - pad && b[1] < y1 + pad && b[3] > y0 - pad
     // Patterns are fixed to the ground, not to the tile, so neighbouring tiles agree.
     ctx.fillStyle = wear.ground; ctx.fillRect(x0, y0, size, size)
+    // Between the buildings downtown nobody mapped the ground: paving is a better guess there than a yard with grass. ASSUMED.
+    const { core } = this.city.info
+    if (core && hits(core, 0)) for (const c of [COLOUR.paved, wear.asphalt]) { ctx.fillStyle = c; ctx.fillRect(Math.max(x0, core[0]), Math.max(y0, core[1]), Math.min(x1, core[2]) - Math.max(x0, core[0]), Math.min(y1, core[3]) - Math.max(y0, core[1])) }
     // The sea. A mapped shore is one shape, drawn sharp by the rule of `Ground.isSea`. Where only the height tells, it goes by squares: water runs a little under the beach, so there is no gap.
-    const cell = size / 32, { ground } = this.city, { sea } = ground
+    const cell = size / 32, low = this.city.ground, sea = low.shore, edge: [number, number][] = []
     ctx.fillStyle = COLOUR.water
     if (sea && 'rings' in sea) { ctx.beginPath(); for (const ring of sea.rings) { ring.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath() } ctx.fill('evenodd') }
-    else if (sea) for (let j = 0; j < 32; j++) for (let i = 0; i < 32; i++) if (ground.isSea(x0 + (i + 0.5) * cell, y0 + (j + 0.5) * cell)) ctx.fillRect(x0 + i * cell, y0 + j * cell, cell * 1.02, cell * 1.02)
+    else if (sea) for (let j = 0; j < 32; j++) for (let i = 0; i < 32; i++) {
+      const x = x0 + (i + 0.5) * cell, y = y0 + (j + 0.5) * cell, z = low.height(x, y)
+      if (low.isSea(x, y, z)) ctx.fillRect(x0 + i * cell, y0 + j * cell, cell * 1.02, cell * 1.02)
+      if (core && size <= 64 && z > 0.35 && z < 3 && [[3, 0], [-3, 0], [0, 3], [0, -3]].some(([u, v]) => low.isSea(x + u, y + v))) edge.push([x, y])
+    }
     this.parks.paint(ctx, x0, y0, size, k)
     // The brink of a mapped shore: a plain edge of 40 cm, on the land only, which also colours the drop to the water (land.ts).
     if (sea && 'rings' in sea && k > 1) {
       const shore = () => { for (const ring of sea.rings) { ring.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath() } }
       ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, size, size); shore(); ctx.clip('evenodd'); ctx.beginPath(); shore(); ctx.strokeStyle = COLOUR.brink; ctx.lineWidth = 0.8; ctx.stroke(); ctx.restore()
     }
+    // Downtown the shore is a seawall, not a lawn that runs into the bay. ASSUMED: what it looks like.
+    ctx.fillStyle = COLOUR.seawall; for (const [x, y] of edge) ctx.fillRect(x - cell * 0.51, y - cell * 0.51, cell * 1.02, cell * 1.02)
     ctx.lineCap = 'round'
     // A bridge is painted on its own deck; the ground below keeps what lies there. Where bridges stand at their height, so do freeways, and their parts on the ground are painted too.
     const { decks } = this.city.ground, edges = [...this.city.graph.near(x0 - 12, y0 - 12, x1 + 12, y1 + 12)].filter((e) => !decks.has(e.id) && (e.src.kind !== 'freeway' || (decks.size > 0 && !e.src.bridge))).sort((a, b) => a.id - b.id)
@@ -149,7 +158,7 @@ export class Painter {
       if (s.kind === 'park') this.band(ctx, e, s.from, s.to, a, b, COLOUR.parking)
       if (s.kind === 'bus') this.band(ctx, e, s.from, s.to, a, b, COLOUR.bus)
       if (s.kind === 'bike') {
-        const colour = s.to - s.from > 1.7 ? COLOUR.separated : COLOUR.bike, guarded = sec.strips.some((x) => x.guard && (Math.abs(x.to - s.from) < 0.05 || Math.abs(x.from - s.to) < 0.05))
+        const touch = (x: typeof s, y: typeof s) => Math.abs(x.to - y.from) < 0.05 || Math.abs(x.from - y.to) < 0.05, guarded = sec.strips.some((x) => x.guard && (touch(x, s) || sec.strips.some((y) => y !== s && y.kind === 'bike' && touch(y, s) && touch(x, y)))), colour = guarded || s.to - s.from > 1.7 ? COLOUR.separated : COLOUR.bike
         // A separated bikeway opens up before a marked junction: broken green says cars may cross here.
         const g = this.city.graph, a2 = guarded ? trimA + g.mixing(e, -1, (s.dir || 1) as Dir) : a, b2 = guarded ? line.length - trimB - g.mixing(e, 1, (s.dir || 1) as Dir) : b
         this.band(ctx, e, s.from, s.to, a2, b2, colour)
@@ -177,6 +186,7 @@ export class Painter {
       else if ((pair === 'drive/bus' || pair === 'bus/drive') && s.dir !== n.dir) for (const o of [-0.13, 0.13]) this.band(ctx, e, at + o - thin / 2, at + o + thin / 2, a1, b1, this.middle)
       else if (pair === 'drive/bus' || pair === 'bus/drive') this.band(ctx, e, at - thin / 2, at + thin / 2, a1, b1, COLOUR.white)
       else if (pair === 'drive/turn' || pair === 'turn/drive') this.band(ctx, e, at - thin / 2, at + thin / 2, a1, b1, this.middle)
+      else if (pair === 'bike/bike') this.dash(ctx, e, at, thin, 1, 2, this.middle, a1, b1)
       else if ((s.kind === 'bike') !== (n.kind === 'bike') && s.kind !== 'buffer' && n.kind !== 'buffer') this.band(ctx, e, at - thin / 2, at + thin / 2, a1, b1, COLOUR.white)
       else if (fine && (s.kind === 'park' || n.kind === 'park') && s.kind !== 'buffer' && n.kind !== 'buffer') this.dash(ctx, e, at, 0.08, 0.5, 5.4, COLOUR.white, a1, b1)
     }

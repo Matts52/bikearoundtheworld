@@ -3,18 +3,19 @@ import type { Vec } from '../geo/coords.ts'
 import { Grid } from '../geo/polyline.ts'
 import { hash, rng } from '../geo/random.ts'
 import type { LaneGraph } from './graph.ts'
-import { apart, type Ground } from './ground.ts'
+import { apart, type Ground, RIM } from './ground.ts'
 import { type PackStreets, type PackTile, tileOf } from './pack.ts'
 
 export interface Parked { p: Vec; heading: number; len: number; width: number; tint: number; shape: 0 | 1 | 2 }
 /** Length and width of a parked car by shape, metres. */
 export const PARKED_SIZE: [number, number][] = [[4.5, 1.78], [4.7, 1.85], [5.4, 1.95]]
-/** z: a railing or a river bank, only for those at that height. Without it, a wall for everyone. */
-interface Wall { a: Vec; b: Vec; nx: number; ny: number; z?: number }
+/** z: a railing or a river bank, only for those at that height. rail: only for those within reach of its foot. top: a building's roof, no matter to someone on a bridge above it. Without either, a wall for everyone. */
+interface Wall { a: Vec; b: Vec; nx: number; ny: number; z?: number; top?: number; rail?: true }
 
 /** Holds what stands in the tiles that are open. What a tile holds never depends on which others are open. */
 export class Solid {
   private graph: LaneGraph
+  private ground?: Ground
   private size: number
   private share: number
   private tiles = new Map<string, { parked: Parked[]; walls: Wall[] }>()
@@ -24,6 +25,7 @@ export class Solid {
   readonly rails: { a: Vec; b: Vec; za: number; zb: number }[] = []
   constructor(graph: LaneGraph, size: number, share = 0.82, ground?: Ground, areas: PackStreets['areas'] = []) {
     this.graph = graph; this.size = size; this.share = share
+    this.ground = ground
     if (ground) this.edges(graph, ground, areas)
   }
   /** Every parked car in the open tiles. */
@@ -33,10 +35,10 @@ export class Solid {
     this.close(key)
     const parked = this.park(key), walls: Wall[] = []
     for (const c of parked) this.cars.add(c, ...carBox(c))
-    for (const b of tile.buildings) for (let i = 0; i < b.ring.length; i++) {
-      const a = b.ring[i], c = b.ring[(i + 1) % b.ring.length], L = Math.hypot(c[0] - a[0], c[1] - a[1])
-      if (L > 0.1) { const w = { a, b: c, nx: -(c[1] - a[1]) / L, ny: (c[0] - a[0]) / L }; walls.push(w); this.walls.add(w, ...wallBox(w)) }
-    }
+    for (const b of tile.buildings) { const top = this.ground?.decks.size ? Math.max(...b.ring.map((p) => this.ground!.height(...p))) + b.h : undefined; for (const [a, c] of b.lift ? b.legs ?? [] : b.ring.map((p, i): [Vec, Vec] => [p, b.ring[(i + 1) % b.ring.length]])) {
+      const L = Math.hypot(c[0] - a[0], c[1] - a[1])
+      if (L > 0.1) { const w = { a, b: c, nx: -(c[1] - a[1]) / L, ny: (c[0] - a[0]) / L, top }; walls.push(w); this.walls.add(w, ...wallBox(w)) }
+    } }
     this.tiles.set(key, { parked, walls })
     return parked
   }
@@ -68,17 +70,23 @@ export class Solid {
     }
     return out
   }
-  private wall(a: Vec, c: Vec, z: number) { const L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L > 0.1) this.walls.add({ a, b: c, nx: -(c[1] - a[1]) / L, ny: (c[0] - a[0]) / L, z }, Math.min(a[0], c[0]), Math.min(a[1], c[1]), Math.max(a[0], c[0]), Math.max(a[1], c[1])) }
+  private wall(a: Vec, c: Vec, z: number, rail?: true) { const L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L > 0.1) this.walls.add({ a, b: c, nx: -(c[1] - a[1]) / L, ny: (c[0] - a[0]) / L, z, rail }, Math.min(a[0], c[0]), Math.min(a[1], c[1]), Math.max(a[0], c[0]), Math.max(a[1], c[1])) }
   /** What keeps a rider on a bridge and out of the river. */
   private edges(graph: LaneGraph, ground: Ground, areas: PackStreets['areas']) {
     for (const d of ground.decks.values()) {
       if (graph.edges[d.edge].src.kind === 'freeway') continue
       const n = Math.max(1, Math.round(d.line.length / 4)), step = d.line.length / n
       for (const side of [1, -1]) for (let i = 0; i < n; i++) {
-        const at = (s: number, out = 0) => d.line.place(s, side * ((side > 0 ? d.left : d.right) + out)).p, a = at(i * step), b = at((i + 1) * step), beyond = at((i + 0.5) * step, 0.8), za = ground.on(d.edge, a), zb = ground.on(d.edge, b), z = (za + zb) / 2
-        // Open where another bridge lies alongside, and where the ground does.
-        if (Math.abs(ground.height(beyond[0], beyond[1], z) - z) < 0.7) continue
-        this.wall(a, b, z); this.rails.push({ a, b, za, zb })
+        const at = (s: number, out = 0) => d.line.place(s, side * ((side > 0 ? d.left : d.right) + out)).p, a = at(i * step), b = at((i + 1) * step), za = ground.on(d.edge, a), zb = ground.on(d.edge, b), z = (za + zb) / 2
+        // Open only where a rider can roll off onto something all along the piece: the ground, or another bridge with no gap before it. One that is higher or lower has a railing, or they would fall between the two; it stops nobody on the other.
+        if ([0, 0.25, 0.5, 0.75, 1].every((k) => { const from = za + (zb - za) * k; return [RIM + 0.02, RIM + 0.15, 0.65, 0.8].every((out) => { const p = at((i + k) * step, out); return Math.abs(ground.height(p[0], p[1], from) - from) < 0.7 }) })) continue
+        this.wall(a, b, z, true); this.rails.push({ a, b, za, zb })
+      }
+      // And across an end that leads nowhere.
+      const src = graph.edges[d.edge]
+      for (const [node, s] of [[src.a, 0], [src.b, d.line.length]] as const) if (graph.at[node].length === 1) {
+        const a = d.line.place(s, d.left).p, b = d.line.place(s, -d.right).p, z = ground.on(d.edge, graph.nodes[node])
+        if (z - ground.height(...graph.nodes[node]) > 1) { this.wall(a, b, z, true); this.rails.push({ a, b, za: z, zb: z }) }
       }
     }
     for (const w of areas) if (w.kind === 'water') w.ring.forEach((a, i) => { const b = w.ring[(i + 1) % w.ring.length], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 20)), at = (k: number): Vec => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]; for (let k = 0; k < n; k++) {
@@ -98,7 +106,7 @@ export class Solid {
     }
     if (best) return best
     for (const w of this.walls.around(p, r)) {
-      if (apart(w.z, z)) continue
+      if (apart(w.z, z) || (w.rail && z !== undefined && Math.abs(z - w.z!) > 0.6) || (w.top !== undefined && z !== undefined && z > w.top)) continue
       const ex = w.b[0] - w.a[0], ey = w.b[1] - w.a[1], t = Math.max(0, Math.min(1, ((p[0] - w.a[0]) * ex + (p[1] - w.a[1]) * ey) / (ex * ex + ey * ey)))
       const dx = p[0] - w.a[0] - ex * t, dy = p[1] - w.a[1] - ey * t, d = Math.hypot(dx, dy)
       if (d < r && d > 1e-6) take('wall', { p: [p[0] + (dx / d) * (r - d), p[1] + (dy / d) * (r - d)], nx: dx / d, ny: dy / d })

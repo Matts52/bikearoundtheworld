@@ -13,7 +13,7 @@ import { RULES } from '../pipeline/baku.ts'
 import { build } from '../pipeline/build.ts'
 import { cutWindow, openHeights, packWindow } from '../pipeline/canada.ts'
 import type { Frame, Osm, Records } from '../pipeline/frame.ts'
-import type { Area } from '../pipeline/pilot-area.ts'
+import type { Area, Box } from '../pipeline/pilot-area.ts'
 import { projection, type Vec } from '../src/geo/coords.ts'
 import { Line } from '../src/geo/polyline.ts'
 import { streetStress } from '../src/route/stress.ts'
@@ -36,8 +36,8 @@ const city = (more: (frame: Frame) => Partial<Records> = () => ({})) => async (f
     dates: { parkTrees: '', bikeways: DAY, speeds: '', stops: '', signals: '', buildings: '' }, ...more(frame),
   }
 }
-const CENTRE: Area = { id: 'baku-blocks', raw: '', name: 'Blocks of Baku', south: 40.3635, west: 49.827, north: 40.3798, east: 49.8495 }
-const NORTH: Area = { ...CENTRE, south: 40.3872, west: 49.8635, north: 40.3907, east: 49.8685 }
+const blocks = (box: Box): Area => ({ id: 'baku-blocks', raw: '', name: 'Blocks of Baku', ...box, boxes: [box] })
+const CENTRE = blocks({ south: 40.3635, west: 49.827, north: 40.3798, east: 49.8495 }), NORTH = blocks({ south: 40.3872, west: 49.8635, north: 40.3907, east: 49.8685 })
 /** The pack as the game opens it. Its graph has the words of a city whose bikeways come from the map. */
 async function packOf(area: Area, osm: Osm[], records = city()) {
   const dir = mkdtempSync(join(tmpdir(), 'blocks-'))
@@ -117,8 +117,8 @@ const plainStreet: PackEdge = { a: 0, b: 1, way: 1, name: 'S', kind: 'street', c
 test('BUG-7: bikeways for both directions are drawn together on their side, each rider on the right of the other', () => {
   const row = (more: Partial<PackEdge>, type: PackBike['type'] = 'lane') => sectionOf({ ...plainStreet, ...more }, { ...LANE, type }, { ...LANE, type }).strips.map((s) => `${s.kind}${s.kind === 'bike' ? s.dir : ''}`).join(' ')
   assert.equal(row({}), 'park bike-1 drive drive bike1 park', 'one on each side, as before')
-  assert.equal(row({ bikeTogether: true }), 'park drive drive bike-1 bike1 park'); assert.equal(row({ bikeTogether: true, bikeLeft: true }), 'park bike-1 bike1 drive drive park')
-  assert.equal(row({ bikeTogether: true }, 'separated'), 'park drive drive buffer bike-1 bike1'); assert.equal(row({ bikeTogether: true, bikeLeft: true }, 'separated'), 'bike-1 bike1 buffer drive drive park')
+  assert.equal(row({ bikeBoth: 'right' }), 'park drive drive bike-1 bike1 park'); assert.equal(row({ bikeBoth: 'left', bikeLeft: true }), 'park bike-1 bike1 drive drive park')
+  assert.equal(row({ bikeBoth: 'right' }, 'separated'), 'park drive drive buffer bike-1 bike1'); assert.equal(row({ bikeBoth: 'left', bikeLeft: true }, 'separated'), 'bike-1 bike1 buffer drive drive park')
 })
 test('BUG-7: in a built pack each direction names its own bikeway and is scored by it', async () => {
   const { graph, report } = await centre
@@ -142,7 +142,7 @@ test('BUG-7: joining pieces of a street keeps its bikeways, and never spreads on
   const cut = (n: number, tags = way.tags!): Osm => ({ ...way, id: id + n, tags, nodes: [n, n + 1], geometry: [at(n / 3), at((n + 1) / 3)] })
   const { 'cycleway:left': _, 'cycleway:left:oneway': __, ...bare } = way.tags!
   const whole = await packOf(CENTRE, [cut(0), cut(1, { ...way.tags!, maxspeed: '60' }), cut(2)]), ends = await packOf(CENTRE, [cut(0), cut(1), cut(2, bare)])
-  assert.equal(whole.graph.edges.length, 1); assert.deepEqual([whole.graph.edges[0].src.bikeTogether, whole.graph.edges[0].src.bikeLeft], [true, true]); assert.deepEqual(across(whole.graph.edges[0]), [-1, 1, 0])
+  assert.equal(whole.graph.edges.length, 1); assert.deepEqual([whole.graph.edges[0].src.bikeBoth, whole.graph.edges[0].src.bikeLeft], ['left', true]); assert.deepEqual(across(whole.graph.edges[0]), [-1, 1, 0])
   assert.deepEqual(ends.graph.edges.map(across).sort((a, b) => a.length - b.length), [[0], [-1, 1, 0]])
   // Two halves of a two-way street, drawn towards each other, each with a lane on its own right: they lie on different sides.
   const half = { highway: 'residential', name: 'X', 'cycleway:right': 'lane' }, facing = await packOf(CENTRE, [cut(0, half), { ...cut(1, half), nodes: [2, 1], geometry: [at(2 / 3), at(1 / 3)] }])
@@ -151,14 +151,15 @@ test('BUG-7: joining pieces of a street keeps its bikeways, and never spreads on
 })
 
 // ---------- BUG-6
-test('BUG-6: a city that asks leaves out streets in a tunnel and names them; another keeps them', async () => {
-  // Asked for as Baku asks: without `noTunnels` in its rules this fails, and no pack needs to be built to see it.
-  const asked = await packOf(NORTH, bakuOsm(), city(() => RULES)), kept = await packOf(NORTH, bakuOsm()), KEY = 'streets in a tunnel, left out, metres'
+test('BUG-6: every city leaves out a street in a tunnel and names it; one that asks counts its metres and leaves out paths too', async () => {
+  // Asked for as Baku asks: without `noTunnels` in its rules this fails, and no pack needs to be built to see it. The same tunnel as a cycleway stays in a city that does not ask.
+  const cycleway = () => bakuOsm().map((o) => (o.id === CASES.tunnel ? { ...o, tags: { ...o.tags, highway: 'cycleway' } } : o)), asked = await packOf(NORTH, bakuOsm(), city(() => RULES)), other = await packOf(NORTH, bakuOsm()), kept = await packOf(NORTH, cycleway()), gone = await packOf(NORTH, cycleway(), city(() => RULES)), KEY = 'streets in a tunnel, left out, metres'
   // The build joins the tunnel to the street before it, so look at the ground where it runs and not at its number.
   const { toLocal } = projection(asked.info.origin), line = (name: 'tunnel' | 'aboveTunnel') => new Line(bakuCase(name).geometry!.map((g) => toLocal(g.lon, g.lat))), above = line('aboveTunnel'), tunnel = line('tunnel')
   const inside = Array.from({ length: Math.floor(tunnel.length) - 4 }, (_, s) => tunnel.place(s + 2).p), under = inside.filter((p) => above.nearest(p).d < 2)
   const at = ({ graph }: { graph: LaneGraph }, p: Vec) => [...graph.around(p, 0)].filter((e) => e.line.nearest(p).d < 0.5).map((e) => e.src.name)
-  assert.ok(inside.every((p) => at(kept, p).includes('Babək prospekti')), 'without the switch the tunnel lies on the ground'); assert.equal(kept.report[KEY], undefined)
+  assert.ok(inside.every((p) => at(kept, p).includes('Babək prospekti')), 'without the switch a path in a tunnel lies on the ground'); assert.ok(inside.every((p) => !at(gone, p).includes('Babək prospekti')), 'and with it, not'); assert.equal(kept.report[KEY], undefined)
+  assert.ok(inside.every((p) => !at(other, p).includes('Babək prospekti')), 'a street in a tunnel goes in every city'); assert.deepEqual(other.report['streets in tunnels, left out'], { [`Babək prospekti (way ${CASES.tunnel})`]: 1 })
   assert.ok(inside.every((p) => !at(asked, p).includes('Babək prospekti'))); assert.ok(asked.streets.edges.some((e) => e.name === 'Babək prospekti'), 'its open ends stay')
   assert.ok(under.length > 0); assert.ok(under.every((p) => asked.graph.locate(p)?.edge.src.way === CASES.aboveTunnel), 'whoever crosses there is on the road above')
   const left = asked.report[KEY] as Record<string, number>; assert.deepEqual(Object.keys(left), ['Babək prospekti']); assert.ok(Math.abs(left['Babək prospekti'] - tunnel.length) <= 1, `${left['Babək prospekti']} m`)

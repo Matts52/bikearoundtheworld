@@ -25,7 +25,7 @@ const toLocal = projection({ lon: 49.844, lat: 40.369 }).toLocal, NAMES = ['twoW
 const real = NAMES.map((name): Street => {
   const w = bakuCase(name), t = w.tags!, side = (s: string) => ({ track: 'separated', lane: 'lane' } as Record<string, Bikeway>)[t[`cycleway:${s}`] ?? t['cycleway:both'] ?? t.cycleway] ?? null, oneway = t.oneway === 'yes', both = t['oneway:bicycle'] === 'no', own = side('right') ?? side('left'), lanes = Number(t.lanes ?? 0), bus = oneway ? Number(t['lanes:bus'] ?? 0) : 0
   const park = (s: string) => { const v = t[`parking:${s}`] ?? t['parking:both']; return v === undefined ? null : !/^no/.test(v) }
-  return { pts: w.geometry!.map((g) => toLocal(g.lon, g.lat)), way: w.id, name: t.name ?? '', cls: t.highway, kmh: Number(t.maxspeed) || undefined, oneway, bikeBack: both, fwd: oneway ? Math.max(1, (lanes || 1) - bus) : Math.max(1, lanes / 2), back: oneway ? 0 : Math.max(1, lanes / 2), busF: bus, lanesKnown: lanes > 0, bikeLeft: oneway && !side('right') && !!side('left'), ...(both && own ? { bikeTogether: true as const } : {}), parkL: park('left'), parkR: park('right'), bike: [own, oneway ? (both ? own : null) : side('left')] }
+  return { pts: w.geometry!.map((g) => toLocal(g.lon, g.lat)), way: w.id, name: t.name ?? '', cls: t.highway, kmh: Number(t.maxspeed) || undefined, oneway, bikeBack: both, fwd: oneway ? Math.max(1, (lanes || 1) - bus) : Math.max(1, lanes / 2), back: oneway ? 0 : Math.max(1, lanes / 2), busF: bus, lanesKnown: lanes > 0, bikeLeft: oneway && !side('right') && !!side('left'), ...(both && own ? { bikeBoth: 'right' as const } : {}), parkL: park('left'), parkR: park('right'), bike: [own, oneway ? (both ? own : null) : side('left')] }
 })
 const baku = (kmh = DEFAULT) => made([...real, ...usual], { kmh }), piece = (c: City, name: (typeof NAMES)[number]) => c.graph.edges.find((e) => e.src.way === CASES[name])!
 
@@ -115,7 +115,7 @@ test('hills that are estimates: only the certain part of a climb counts, and a w
   const per = (band: number | undefined) => { const r = hill(band, 0.1); return cost(r) / ride(r) }
   assert.ok(Math.abs(per(0) - per(0.03) - 0.18) < 0.01, 'three points less'); assert.ok(Math.abs(per(0) - per(undefined) - 0.3) < 0.01, 'no known grade, no surcharge'); assert.equal(per(0.05), per(0.08))
   const down = (band: number | undefined, grade: number) => { const r = hill(band, grade).find([[199, 0], [1, 0]], 'shortest')!; return { m: r.missing, text: r.watch.find((w) => w.kind === 'hill')?.text } }
-  assert.equal(down(0.03, 0.06).text, 'May be a steep way down, up to 10%. Brake before it, not on it'); assert.equal(down(0.01, 0.06).text, undefined); assert.equal(down(undefined, 0.1).text, 'May be a steep way down: how steep is not known. Brake before it, not on it')
+  assert.equal(down(0.03, 0.06).text, 'May be a steep way down, up to 10%. Slow down before it'); assert.equal(down(0.01, 0.06).text, undefined); assert.equal(down(undefined, 0.1).text, 'May be a steep way down: how steep is not known. Slow down before it')
   assert.ok(Math.abs(down(0.03, 0.06).m.climbBand - 198 * 0.03) < 0.1); assert.ok(down(undefined, 0.06).m.noGrade > 190); assert.match(hill(0.02, 0.1).find([[1, 0], [199, 0]], 'shortest')!.watch.find((w) => w.kind === 'hill')!.text, /^Steepest climb: about 10%$/)
 })
 test('where hills are estimates the steepest is the steepest known', () => {
@@ -131,7 +131,7 @@ test('a ride exported over a street of unknown grade leaves its heights out, say
   const back = fromGpx(c, router, text), streets = (q: typeof r) => q.runs.map((u) => `${u.edge}:${u.dir}`).filter((k, i, all) => k !== all[i - 1]); assert.deepEqual(streets(back.route), streets(r)); assert.ok(back.missed < 10)
 })
 test('a two-way bikeway beside a one-way street: its own score, kerb and warnings in each direction', () => {
-  const west: Street = { pts: [[0, 0], [100, 0]], name: 'Two', oneway: true, bikeBack: true, bikeTogether: true, bikeLeft: true, bike: ['lane', 'lane'], kmh: 30, parkL: true, parkR: false }, side: Street[] = [0, 100, 200, 300].map((x) => ({ pts: [[x, 0], [x, 80]], kmh: 30 }))
+  const west: Street = { pts: [[0, 0], [100, 0]], name: 'Two', oneway: true, bikeBack: true, bikeBoth: 'left', bikeLeft: true, bike: ['lane', 'lane'], kmh: 30, parkL: true, parkR: false }, side: Street[] = [0, 100, 200, 300].map((x) => ({ pts: [[x, 0], [x, 80]], kmh: 30 }))
   const c = made([...[0, 100, 200].map((x): Street => ({ ...west, pts: [[x, 0], [x + 100, 0]] })), ...side]), g = c.graph
   for (const dir of [1, -1] as Dir[]) assert.match(streetStress(g, g.edges[0], dir).reason, /beside parked cars, 1 lane your way/); const free = made([{ ...west, parkL: false, parkR: true }]).graph; assert.match(streetStress(free, free.edges[0], -1).reason, /no parking beside it/)
   const against = new Router(c).find([[295, 0], [5, 0]], 'shortest')!.watch.map((w) => w.text), along = new Router(c).find([[5, 0], [295, 0]], 'shortest')!.watch.map((w) => w.text)
@@ -140,7 +140,7 @@ test('a two-way bikeway beside a one-way street: its own score, kerb and warning
   const track = made([{ ...west, bike: ['separated', 'separated'], kmh: undefined }]).graph; for (const dir of [1, -1] as Dir[]) assert.equal(at(streetStress(track, track.edges[0], dir)), '1')
 })
 test('the lanes in the words are those of the table and of the drawing, and say so where nobody counted them', () => {
-  const words = (c: City, e: Edge, dir: Dir) => { const s = streetStress(c.graph, e, dir).reason, m = s.match(/(\d+) lanes?( your way)?( in all, divided)?( \(assumed)?/); return m && { n: Number(m[1]), yours: !!m[2], assumed: !!m[4], text: s } }
+  const words = (c: City, e: Edge, dir: Dir) => { const s = streetStress(c.graph, e, dir).reason, m = s.match(/(\d+) lanes?( your way)?( in all, divided|, all one way)?( \(assumed)?/); return m && { n: Number(m[1]), yours: !!m[2], assumed: !!m[4], text: s } }
   const check = (c: City) => {
     let n = 0
     for (const e of c.graph.edges) for (const dir of [1, -1] as Dir[]) {
@@ -154,9 +154,9 @@ test('the lanes in the words are those of the table and of the drawing, and say 
     return n
   }
   const one = { oneway: true, back: 0, lanesKnown: false }, c = dated([...usual, { pts: [[0, 0], [200, 0]], ...one, cls: 'primary', kmh: 30 }, { pts: [[0, 50], [200, 50]], ...one, kmh: 30 }, { pts: [[0, 90], [200, 90]], ...one, lanesKnown: true, kmh: 30 }, { pts: [[0, 130], [200, 130]], ...one, cls: 'primary', kmh: 60 }, { pts: [[0, 170], [200, 170]], ...one, cls: 'primary', kmh: 30, bike: ['lane', null] }]), n = usual.length, say = (i: number) => streetStress(c.graph, c.graph.edges[n + i], 1)
-  assert.match(say(0).reason, /cars\. 1 lane \(assumed, and scored as 4: a main road may have more\), 30 km\/h$/); assert.equal(say(0).level, 3, 'the score stays that of a wide road')
+  assert.match(say(0).reason, /cars\. 1 lane \(assumed, and scored as 2: a main road may have more\), 30 km\/h$/); assert.equal(say(0).level, 3, 'the score stays that of a wide road')
   assert.match(say(1).reason, /cars\. 1 lane \(assumed\), 30 km\/h$/); assert.match(say(2).reason, /cars\. 1 lane, 30 km\/h$/); assert.match(say(3).reason, /cars\. 1 lane \(assumed\), 60 km\/h$/, 'Hard with one lane too')
-  const open = made([...usual, { pts: [[0, 0], [200, 0]], ...one, cls: 'secondary' }]).graph; assert.match(streetStress(open, open.edges[n], 1).reason, /1 lane \(assumed, and scored as 4/, 'it decides at the lowest usual limit')
+  const open = made([...usual, { pts: [[0, 0], [200, 0]], ...one, cls: 'secondary' }]).graph; assert.match(streetStress(open, open.edges[n], 1).reason, /1 lane \(assumed, and scored as 2/, 'it decides at the lowest usual limit')
   assert.match(say(4).reason, /, 1 lane your way \(assumed, and scored as 2: a main road may have more\), 30 km\/h$/)
   assert.equal(check(c), 2 * usual.length + 5)
   if (!bakuPack.skip) assert.ok(check(bakuPack.load()) > 900)

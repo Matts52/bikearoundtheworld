@@ -21,7 +21,7 @@ From new pictures of every screen and hard place (`npm run play:shots -- --tour`
 
 ## Direction
 
-**Clear and handsome, not photoreal.** Photoreal facades are out of scope in [the product PRD](../prd/01-product.md). The street must stay easy to read: lanes, kerbs, signals and hazards come before decoration.
+**Clear and handsome, not photoreal.** (The player has since asked for photoreal: [FRQ-34](frq-34-photoreal-city.md), proposed, not agreed.) Photoreal facades are out of scope in [the product PRD](../prd/01-product.md). The street must stay easy to read: lanes, kerbs, signals and hazards come before decoration.
 
 ## Scope, in slices that can ship alone
 

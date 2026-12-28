@@ -73,7 +73,7 @@ Written 2026-12-27 by the main session. **Gate GA was not held on its own.** Sta
 | A-7 | Done, 350cf97 |
 | A-8 | Done, 6f57859 |
 
-Two bugs that were not in the plan, both in every city, came out of the work: [BUG-8](../bugs/bug-8-route-cards-in-feet.md), feet on metric route cards, and [BUG-9](../bugs/bug-9-exported-ride-comes-back-short.md), exported rides that come back short. BUG-9 was called fixed twice before it was: the first fix held for rides with two stops only, and the critic found the rest with rides there and back.
+Two bugs that were not in the plan, both in every city, came out of the work: [BUG-32](../bugs/bug-32-route-cards-in-feet.md), feet on metric route cards, and [BUG-33](../bugs/bug-33-exported-ride-comes-back-short.md), exported rides that come back short. BUG-33 was called fixed twice before it was: the first fix held for rides with two stops only, and the critic found the rest with rides there and back.
 
 San Francisco's and Saskatoon's packs are byte for byte the baseline's, 660 files.
 

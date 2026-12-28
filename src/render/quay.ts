@@ -21,7 +21,7 @@ export interface Front { quay: Quay; /** The water's edge, the way that has the 
 const known = new WeakMap<City, Front[]>()
 export function frontsOf(city: City): Front[] {
   let out = known.get(city); if (out) return out
-  const { sea } = city.ground; known.set(city, (out = []))
+  const { shore: sea } = city.ground; known.set(city, (out = []))
   if (sea && 'rings' in sea) for (const ring of sea.rings) {
     const shore = new Line([...ring, ring[0]])
     for (const quay of QUAYS) { const at = shareOf(shore, quay.from, quay.to, 0.2); if (at) { const s0 = Math.min(...at), s1 = Math.max(...at); if (s1 - s0 < 2 * dist(quay.from, quay.to)) out.push({ quay, shore, s0, s1, side: city.ground.isSea(...shore.place((s0 + s1) / 2, 0.5).p) ? -1 : 1 }) } }

@@ -2,7 +2,7 @@
 
 Work nobody plays: reading a licence or a law, a tool, a test fixture, a document, a letter. A chore has an owner and an end, and leaves something behind that the next person can check. What the player would notice is a [feature request](../frq/README.md). What the game does wrong is a [bug](../bugs/README.md).
 
-Started 2026-12-27 for [the Baku lifecycle](../cycles/baku-lifecycle.md), which all twelve below belong to.
+Started 2026-12-27 for [the Baku lifecycle](../cycles/baku-lifecycle.md), which CHORE-1 to CHORE-12 belong to. CHORE-13 comes from the [design and feel critique](../critiques/cycle-3-design-and-feel.md). CHORE-14 to CHORE-28, in the second table, belong to [FRQ-24](../frq/frq-24-world-class-speed.md), world-class speed. CHORE-22 to CHORE-26, in the third, belong to [FRQ-34](../frq/frq-34-photoreal-city.md), a photoreal city. CHORE-27 and CHORE-28 are for [downtown San Francisco](../cycles/cycle-3-downtown.md).
 
 | ID | Chore | Stage | Owner | Status |
 |---|---|---|---|---|
@@ -18,6 +18,32 @@ Started 2026-12-27 for [the Baku lifecycle](../cycles/baku-lifecycle.md), which 
 | [CHORE-10](chore-10-errors-back-to-the-map.md) | Send map errors back to OpenStreetMap | D | Listed by the `fidelity-auditor` agent, sent by Matt | open |
 | [CHORE-11](chore-11-city-researcher-agent.md) | A researcher for a city's own sources | 0 | The main session | open, a suggestion |
 | [CHORE-12](chore-12-release-checklist.md) | The release checklist for a new city | D | `release-critic` agent | open |
+| [CHORE-13](chore-13-checks-for-design.md) | Checks for what the design audit found by eye | Not Baku | `qa-engineer` agent | open |
+| [CHORE-27](chore-27-areas-of-several-boxes.md) | A map area made of several boxes | Downtown | `geospatial-engineer` agent | done in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
+| [CHORE-28](chore-28-a-source-for-tall-buildings.md) | Choose and check a source for tall buildings | Downtown | `geospatial-engineer` agent | done in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
+
+Measuring and hosting for world-class speed. From the [performance investigation](../research/09-performance-investigation.md): two of the six budgets in [the quality PRD](../prd/02-quality.md) have no command at all, and the two frame budgets are read without the graphics card. CHORE-14 to CHORE-17 come first, since every fix needs a before and an after. A chore that adds a command also adds it to `CLAUDE.md` and the `perf-check` skill, and deletes the probe it replaces from [`scripts/probes`](../../scripts/probes/README.md).
+
+| ID | Chore | Wave of FRQ-24 | Owner | Needed before | Status |
+|---|---|---|---|---|---|
+| [CHORE-14](chore-14-time-the-graphics-card.md) | Time the graphics card, and a sharp screen | 0 | `performance-engineer` agent | FRQ-26, FRQ-27, FRQ-31, RQ-4, RQ-5 | open |
+| [CHORE-15](chore-15-measure-the-start-the-player-gets.md) | Measure the start the player gets | 0 | `performance-engineer` agent | BUG-1, FRQ-25 | open |
+| [CHORE-16](chore-16-a-memory-command.md) | A memory command | 0 | `performance-engineer` agent | BUG-17, BUG-19, BUG-21 | open |
+| [CHORE-17](chore-17-a-simulation-benchmark.md) | A simulation benchmark | 0 | `traffic-engineer` agent | BUG-23 | open |
+| [CHORE-18](chore-18-a-gate-on-counts.md) | A gate on counts: draw calls, triangles, bytes | 3 | `performance-engineer` agent | Everything after the first fixes | open |
+| [CHORE-19](chore-19-name-the-machines.md) | Name the machines, and a quiet baseline | 0 | `performance-engineer` agent, with Matt | Agreeing the budgets in FRQ-24 | open |
+| [CHORE-20](chore-20-frame-parts-without-wrapping.md) | Frame parts without wrapping | 0 | `gameplay-engineer` agent | CHORE-18 | open |
+| [CHORE-21](chore-21-choose-a-host.md) | Choose a host | 3 | `architect` agent | FRQ-25 part D, FRQ-29 | open |
+
+Preparing for a photoreal city. The first two must exist before the first borrowed file comes in; the last needs Matt.
+
+| ID | Chore | Wave of FRQ-34 | Owner | Needed before | Status |
+|---|---|---|---|---|---|
+| [CHORE-22](chore-22-asset-pipeline.md) | From raw files to small game files | 0 | `architect` agent, `rendering-engineer` agent | FRQ-35, FRQ-36, FRQ-38 to FRQ-42 | open |
+| [CHORE-23](chore-23-asset-ledger-and-credits.md) | A ledger of borrowed things, and a credits page | 0 | `architect` agent, `gameplay-engineer` agent | CHORE-22 | open |
+| [CHORE-24](chore-24-what-records-say-about-buildings.md) | What the records say about each building | 0 | `geospatial-engineer` agent | FRQ-37 part B, FRQ-43 part A | open |
+| [CHORE-25](chore-25-a-test-of-realism.md) | A test of "looks real" and "looks like this city" | 0 | `fidelity-auditor` agent | Gate G1 | open |
+| [CHORE-26](chore-26-agree-direction-and-budgets.md) | Agree the direction and the budgets, and say so in the documents | 0 | `game-director` agent, with Matt | Waves 3 to 5 | open, waiting for Matt |
 
 ## Life of a chore
 

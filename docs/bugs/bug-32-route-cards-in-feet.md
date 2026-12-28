@@ -1,4 +1,4 @@
-# BUG-8: Route cards in a metric city say feet
+# BUG-32: Route cards in a metric city say feet
 
 Status: fixed in `src/ui`, in [cycle 5](../cycles/cycle-5-baku-a.md), `tests/unknown-screen.test.ts`. Found by the `gameplay-engineer` agent in the running game, 2026-12-27, while building [cycle 5](../cycles/cycle-5-baku-a.md). Severity: medium. Owner: the `gameplay-engineer` agent.
 

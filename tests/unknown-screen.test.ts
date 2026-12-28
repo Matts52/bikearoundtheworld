@@ -60,7 +60,7 @@ test('a mapped shore is drawn along its own line with its islands left out, and 
   /** What the sea's colour fills: how, and the points of the path. */
   const drawn = (g: Game, cam: { x: number; y: number }) => { const out: { how: string; pts: Vec[] }[] = []; let pts: Vec[] = []; const ctx = new Proxy({} as Record<string, unknown>, { set: (o, k: string, v) => { o[k] = v; return true }, get: (o, k: string) => k === 'beginPath' ? () => { pts = [] } : k === 'moveTo' || k === 'lineTo' ? (x: number, y: number) => pts.push([x, y]) : k === 'fill' ? (rule = 'nonzero') => o.fillStyle === '#b5cfdc' && out.push({ how: rule as string, pts }) : k === 'fillRect' ? (x: number, y: number) => o.fillStyle === '#b5cfdc' && out.push({ how: 'square', pts: [[x, y]] }) : o[k] ?? (() => ({ width: 0 })) }); ctx.canvas = { width: 400 }
     drawMap(ctx as unknown as CanvasRenderingContext2D, g, 400, 400, { ...cam, k: 1, turn: 0 }); return out }
-  const c = made([{ pts: [[0, 0], [300, 0]] }]), shore: Vec[] = [[0, -50], [300, -73], [300, -400], [0, -400]], island: Vec[] = [[100, -200], [150, -210], [120, -260]]; Object.assign(c.ground, { sea: { rings: [shore, island] } })
+  const c = made([{ pts: [[0, 0], [300, 0]] }]), shore: Vec[] = [[0, -50], [300, -73], [300, -400], [0, -400]], island: Vec[] = [[100, -200], [150, -210], [120, -260]]; Object.assign(c.ground, { shore: { rings: [shore, island] } })
   assert.deepEqual(drawn(play(c), { x: 150, y: 0 }), [{ how: 'evenodd', pts: [...shore, ...island] }])
   const sf = open(home as unknown as typeof baku), [w, s, , n] = sf.city.info.bounds, seen = drawn(sf, { x: w + 100, y: (s + n) / 2 }).filter((x) => x.how !== 'nonzero'); assert.ok(seen.length > 5); assert.ok(seen.every((x) => x.how === 'square'))
 })
@@ -127,7 +127,7 @@ test('13: the other cities have no dots, no marks, no "about" and no names to ch
     assert.equal(walkingOf(g.city), null); assert.equal(g.names.two, false); assert.equal(g.names.line('Haight Street'), 'Haight Street'); assert.equal(r.missing.open, 0)
   }
 })
-test('BUG-8: a card in Saskatoon says metres before anything was chosen, in San Francisco feet', { skip: home.skip || saskatoon.skip }, () => {
+test('BUG-32: a card in Saskatoon says metres before anything was chosen, in San Francisco feet', { skip: home.skip || saskatoon.skip }, () => {
   const g = open(saskatoon), stops = [[-106.670, 52.1335], [-106.655, 52.118]].map((p) => g.local(p as [number, number])), s = new Scout(g) as unknown as { option(m: string, r: Route): El }
   for (const m of MODES) { const t = say(s.option(m, g.plan(stops, m)!)); assert.doesNotMatch(t, /\d (ft|mi)\b/); assert.match(t, /\d k?m\b/) }
   assert.match(say(planned(open(home as unknown as typeof baku)).s.side), /\d ft\b/)

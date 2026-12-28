@@ -1,5 +1,5 @@
 // Measures the real time per frame, with the 60 Hz limit of the screen lifted, on fixed places and one fixed ride. About 35 seconds.
-// Usage: npm run perf -- [--city saskatoon] [--dist artifacts/baseline/dist] [--url http://...] [--quality low|medium|high] [--light day|golden|fog|dusk] [--webgl] [--window] [--label name]
+// Usage: npm run perf -- [--only valencia,market] [--city saskatoon] [--dist artifacts/baseline/dist] [--url http://...] [--quality low|medium|high] [--light day|golden|fog|dusk] [--webgl] [--window] [--label name]
 // Measures the production build in dist/ (run npm run build first), or the one in the folder after --dist, or the one at --url, for comparing two builds.
 // The places are in scripts/scenes.ts, a list for each city.
 // Numbers from one run move with whatever else the machine is doing: alternate the two builds and repeat before comparing.
@@ -16,7 +16,8 @@ const quality = flag('quality', 'high'), light = flag('light', 'day')
 await page.addInitScript((s) => localStorage.setItem('bike-game', JSON.stringify({ version: 1, settings: s })), { quality, light })
 const rows: Record<string, unknown>[] = []
 let backend = ''
-for (const [name, query, seconds] of scenes) {
+const only = flag('only').split(',').filter(Boolean)
+for (const [name, query, seconds] of scenes.filter(([n]) => !only.length || only.includes(n))) {
   await page.goto(game.at(query))
   await page.waitForFunction(() => document.documentElement.dataset.ready === 'yes', undefined, { timeout: 90_000 })
   await inCity(page)

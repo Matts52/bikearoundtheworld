@@ -24,5 +24,5 @@ export function made(list: Street[], { kmh = DEFAULT, stops = [], signals = [], 
   data.stops = stops.map(([edge, at]) => ({ edge, node: node(at) }))
   const xs = nodes.map((p) => p[0]), ys = nodes.map((p) => p[1]), [w, s, e, n] = [Math.min(...xs) - 100, Math.min(...ys) - 100, Math.max(...xs) + 100, Math.max(...ys) + 100], step = Math.max(5, (e - w) / 400), nx = Math.ceil((e - w) / step) + 2, ny = Math.ceil((n - s) / step) + 2
   const heights = new Int16Array(nx * ny).map((_, k) => Math.round(z(w + (k % nx) * step, s + Math.floor(k / nx) * step) * 100)), own = settings(kmh, law), streets: PackStreets = { nodes, edges, tracks: [], areas: [], walks: [], places: [] }
-  return { settings: own, info: { bounds: [w, s, e, n] }, streets, data, ground: new Ground(heights, { x: w, y: s, step, nx, ny }), graph: new LaneGraph(streets, data, own) } as unknown as City
+  return { settings: own, info: { bounds: [w, s, e, n], boxes: [[w, s, e, n]] }, streets, data, ground: new Ground([{ z: heights, g: { x: w, y: s, step, nx, ny } }]), graph: new LaneGraph(streets, data, own) } as unknown as City
 }

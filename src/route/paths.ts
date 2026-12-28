@@ -68,12 +68,14 @@ function stretches(runs: Ridden[], fits: (r: Ridden) => boolean, least: number):
   for (const r of runs) if (fits(r)) { const s = out.at(-1); if (s && r.from - s.to < APART) { s.to = r.to; s.metres += r.to - r.from } else out.push({ from: r.from, to: r.to, metres: r.to - r.from }) }
   return out.filter((s) => s.metres >= least)
 }
+/** A cycleway by the sea in a city read from a map: `pathWords` has words of its own for it, about people walking there too. */
+export const byWater = (city: City, e: Edge) => gaps(city.graph) && e.src.cls === 'cycleway' && bySea(city, e)
 /** `climb`: the steepest climb known between two distances along the route, rise over run. */
 export function pathWords(city: City, runs: Ridden[], climb: (from: number, to: number) => number): Said[] {
   const g = city.graph
   if (!gaps(g)) return [] // cities with records of their own keep their words
   const bike = (r: Ridden) => (r.edge.src.kind === 'path' ? g.bike(r.edge, r.dir) : null), out = lights(g, runs), heard = new Set<string>()
-  for (const s of stretches(runs, (r) => r.edge.src.cls === 'cycleway' && !bike(r) && bySea(city, r.edge), LONG)) out.push({ at: s.from, kind: 'bikeway', text: 'Bike path along the sea. People may be walking on it: give them room' })
+  for (const s of stretches(runs, (r) => !bike(r) && byWater(city, r.edge), LONG)) out.push({ at: s.from, kind: 'bikeway', text: 'Bike path along the sea. People may be walking on it: give them room' })
   for (const s of stretches(runs, (r) => !!bike(r)?.carfree, SOME)) { const steep = climb(s.from, s.to); out.push({ at: s.from, kind: 'bikeway', text: `A painted bikeway on a street closed to cars, says the map. People may be walking in it${steep >= CLIMB ? `. It climbs, about ${2 * Math.round(steep * 50)}% at the steepest` : ''}` }) }
   for (const r of runs) {
     if (!bike(r)?.disputed || r.edge.src.crosses || r.to - r.from <= SOME) continue

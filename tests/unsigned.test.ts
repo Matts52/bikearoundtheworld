@@ -37,7 +37,7 @@ const overlap = (a: Vehicle, b: Vehicle) => [a.heading, a.heading + Math.PI / 2,
 const touching = (t: Traffic) => t.vehicles.flatMap((a, i) => t.vehicles.slice(i + 1).filter((b) => Math.abs(a.p[0] - b.p[0]) < 13 && Math.abs(a.p[1] - b.p[1]) < 13 && overlap(a, b)).map((b) => `${a.kind} ${a.leg.key} and ${b.kind} ${b.leg.key} at ${t.time.toFixed(1)} s`))
 /** Puts one vehicle on its way to the junction: `to` metres before the line, bound for another street. */
 const send = (t: Traffic, edge: number, out: number, to: number, v: number, kind: Vehicle['kind'] = 'car'): Vehicle => {
-  const T = t as any, g = T.graph as LaneGraph, run = { edge: g.edges[edge], dir: 1 as Dir }, bike = kind === 'bike', turn = T.exitsOf(run, bike).find((x: any) => x.edge.id === out), leg = T.lane(run, bike, 0), [len, width] = SIZE[kind], s = leg.stopAt - to - len / 2, q = leg.line.place(s)
+  const T = t as any, g = T.graph as LaneGraph, run = { edge: g.edges[edge], dir: 1 as Dir }, bike = kind === 'bike', turn = T.exitsOf(run, bike ? 'bike' : 'car').find((x: any) => x.edge.id === out), leg = T.lane(run, bike, 0), [len, width] = SIZE[kind], s = leg.stopAt - to - len / 2, q = leg.line.place(s)
   const car: Vehicle = { id: ++T.ids, kind, len, width, tint: 0.5, bold: 1, leg, next: T.link(leg, T.lane(turn, bike, 0), turn), s, v, lat: 0, latGoal: 0, waited: 0, arrived: 0, cleared: false, stuck: 0, creep: -1, held: 0, byRider: false, p: q.p, heading: q.heading, was: q.p, wasHeading: q.heading, braking: false, blink: 0, passing: false, fade: 1, going: false }
   t.vehicles.push(car); t.cars = t.vehicles.filter((x) => x.kind !== 'bike').length; t.bikes = t.vehicles.length - t.cars
   return car
@@ -152,7 +152,7 @@ const lane = (type: PackBike['type']): PackBike => ({ type, parkingBarrier: fals
 test('only buses drive in a bus lane, and nobody drives or stops in a bikeway', () => {
   const nodes: Vec[] = [[0, 0], [-300, 0], [300, 0], [0, -300], [0, 300]], one = { oneway: true, back: 0, cls: 'primary' }
   // An avenue with a bus lane; a side street with a two-way track on the left, then a lane on the right.
-  const g = new LaneGraph(streets(nodes, [[1, 0, { ...one, fwd: 2, busF: 1 }], [0, 2, { ...one, fwd: 2, busF: 1 }], [3, 0, { ...one, bikeLeft: true, bikeTogether: true, bikeBack: true }], [0, 4, one]]), { ...none, bike: { 2: { f: lane('separated'), b: lane('separated') }, 3: { f: lane('lane'), b: null } } }, rules())
+  const g = new LaneGraph(streets(nodes, [[1, 0, { ...one, fwd: 2, busF: 1 }], [0, 2, { ...one, fwd: 2, busF: 1 }], [3, 0, { ...one, bikeLeft: true, bikeBoth: 'left', bikeBack: true }], [0, 4, one]]), { ...none, bike: { 2: { f: lane('separated'), b: lane('separated') }, 3: { f: lane('lane'), b: null } } }, rules())
   let buses = 0, riders = 0
   for (const seed of [1, 2, 3]) {
     const r = long(g, seed, 8, 24, 10, (t) => { for (const v of t.vehicles) {
@@ -189,7 +189,7 @@ test('the same seed gives the same traffic, and a rewind goes on the same way', 
   assert.equal(run(false), run(false)); assert.equal(run(false), run(true))
 })
 test('the rider that rides by itself comes to such a junction ready to stop, and gets across town untouched', () => {
-  const g = town(), flat = new Ground(new Int16Array(301 * 301), { x: -300, y: -300, step: 2, nx: 301, ny: 301 })
+  const g = town(), flat = new Ground([{ z: new Int16Array(301 * 301), g: { x: -300, y: -300, step: 2, nx: 301, ny: 301 } }])
   for (const seed of [1, 2, 3]) {
     const y = -200 + 80 + 0.01, line: Vec[] = [[-215, y - 1.3], [215, y - 1.3]], pilot = new Pilot(g, line), b = newBike([-214, y - 1.3], 0), t = new Traffic(g, seed, 30, 4, 10); t.fill(b)
     let time = 0, slow = Infinity
@@ -208,7 +208,7 @@ test('people on foot keep to the sidewalk where a cycleway of its own lies on th
     for (let i = 0; i < 3000; i++) { p.step(STEP, i * STEP, me, new Map(), []); for (const w of p.list) { jump = Math.max(jump, Math.hypot(w.p[0] - w.was[0], w.p[1] - w.was[1])); assert.ok(w.p[1] < roomL); if (w.p[1] > 2) { all++; if (Math.abs(w.p[1] - 8.7) < 1.6) on++ } } }
     assert.ok(jump < 0.2, `moved ${jump.toFixed(2)} m in one step`); assert.ok(all > 1000); return on / all
   }
-  assert.ok(looks(20) < 0.02, `${looks(20)}`); assert.ok(looks(10.96) < 0.02, 'in single file by the wall'); assert.ok(looks(20, 'unlisted') > 0.3, 'a city with records is as it was')
+  assert.ok(looks(20) < 0.02, `${looks(20)}`); assert.ok(looks(10.96) < 0.02, 'in single file by the wall'); assert.ok(looks(20, 'unlisted') > 0.1, 'a city with records keeps to the rule for every city: at the edge of the path, not clear of it')
 })
 test('at the lights by the Bülbül cycleway nobody turns into anyone on a bike, and next to nobody drives inside the walls', { skip: baku.skip }, () => {
   const { graph: g, info, ground } = baku.load(), at = projection(info.origin).toLocal, look = (lon: number, lat: number, minutes: number, each: (t: Traffic) => void) => {

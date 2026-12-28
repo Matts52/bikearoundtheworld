@@ -15,23 +15,23 @@ The game knew one owner of records for each city and took ground from a laser su
 | 1 | **Copernicus 30 m gives the ground and, with the map, its own band. NASADEM and AW3D30 only check**, and shape nothing we ship | The most accurate of the files tried, and Matt's choice, [below](#the-height-source). A check that also set the band would pass itself | NASADEM as the value: no restrictions, less accurate. It is the fallback. A second source in the band: it changed little and brings its own terms. A band from AW3D30: JAXA wants to hear of commercial use first, which MIT cannot pass on. Averaging: against ADR 0002 points 2 and 4 |
 | 2 | **One source for each kind of fact**, in the city's settings (`facts`): name, kind, date where the pack has none, and what silence means | The words follow from the kind. Changing a source is one line | One name for each city, as before. A source on every street piece: the same words thousands of times, and a changed pack for the other cities |
 | 3 | **Silence has three meanings.** `none`: the list is complete. `unlisted`: none is listed, which proves nothing. `unknown`: said as not known | San Francisco lists stop signs but not street ends without one. Saskatoon lists both. A map promises nothing | Two meanings: San Francisco would have to claim more, or say less, than it does today |
-| 4 | **The sea is inside the mapped coastline.** The pack carries its outline and one level with a source and a date. San Francisco keeps "lower than 0.7 m" as its own setting. `Ground.isSea` is the only answer | 69% of central Baku's street length lies below 0 m | A lower number for Baku: a dry hollow lower than the shore would flood, and the Caspian is falling. A mapped coast for San Francisco now: it would change that pack |
+| 4 | **The sea is inside the mapped coastline.** The pack carries its outline and one level with a source and a date. San Francisco keeps "lower than 0.7 m", and says so in its pack (`sea: true`), because its survey was looked at along the shore. In a pack that says nothing, low ground at sea level is drawn as water and stops nobody: New York. `Ground.isSea` is the only answer to what is drawn, `Ground.sea` to where a rider is kept out | 69% of central Baku's street length lies below 0 m | A lower number for Baku: a dry hollow lower than the shore would flood, and the Caspian is falling. A mapped coast for San Francisco now: it would change that pack |
 | 5 | **A grade is measured, an estimate with a band, or not known.** The pack keeps only the band, for each street piece. In a pack that has bands, a piece without one is not known | The number is the ground's, so the two cannot disagree. A forgotten piece reads as a gap, not as a survey | Storing the grade too. A band for a whole city: a seafront and a hill of towers are not equally sure |
 | 6 | **A street's other names are one table by name**, only as the map has them | Names repeat over many pieces, and joining pieces is untouched | A field on every piece. Translating names ourselves |
 | 7 | **A building may say how its height is known**: mapped, from floors, inferred, unknown | Half of central Baku's buildings have nothing to go by | One storey where nothing is known: it looks like a fact |
 | 8 | **Ways on foot may say why no bike goes there**: the map says no, or does not say | The two are different answers to a rider | Adding them to the lane graph as closed streets: routing, traffic and scores would each have to leave them out |
 | 9 | **A city can be hidden** by one mark. `?city=` and its id opens it. Its pack is still published | The address already chose a city, so this is a filter and not a feature | A second switch. Keeping hidden packs out of the published build: nothing in them is secret |
-| 10 | **A street in a tunnel is left out where a city asks for it**, in the pipeline's `Records` | Saskatoon's pack holds one, a parking ramp (way 23495583). A rule for all would change that pack | A setting in `src/world`: the game never needs to know |
+| 10 | **A street in a tunnel is left out in every city.** Paths in tunnels, and tunnels tagged another way, only where a city asks (`noTunnels` in the pipeline's `Records`) | The rule for all came with downtown San Francisco ([cycle 3](../cycles/cycle-3-downtown.md)). Tunnels on paths there are real underpasses | A setting in `src/world`: the game never needs to know. Leaving streets in to spare Saskatoon's pack, as this record first said: downtown needed the rule |
 | 11 | **OpenStreetMap's shoreline is used, though its mappers traced it from Bing's pictures** (`source=Bing` on all six pieces) | Microsoft's terms [allow tracing into OpenStreetMap](https://wiki.openstreetmap.org/wiki/Bing_Maps), and what we take is OpenStreetMap's record, under its licence. ADR 0002 point 1 bars us from tracing Bing ourselves, and still does. Both present packs already rest on such records: 24 in San Francisco's download, 32 in Saskatoon's, counted 2026-12-27 | Drawing a shore from heights: the Caspian is falling, and low land would flood |
 | 12 | **The traffic law is a list of dated rules in the city's settings** (`law`): each with its article and since when, and the day the text was read. A rule left out does nothing | A new law may start in Baku on 1 July 2027. Then it is a change of settings | Rules by the city's name. A clock that switches them: the same ride would differ by day, and nobody would have read the new text |
 
 ## The pack format
 
-All new fields are optional, and **the version stays 7**. A version bump would change the other two packs, and there is nothing in them to read differently. This is allowed only because each field's absence has one stated meaning: what the game did before.
+All new fields are optional, and none of them needed a new version: each field's absence has one stated meaning, what the game did before. **The packs are version 8**, for the boxes, bridges and skyline of [downtown and New York](../cycles/cycle-3-downtown.md). The two sets met on 2026-12-27. Where both had a field for one thing, one stayed: `bikeBoth`, which says the side, and not `bikeTogether`; `sea` in `pack.json`, which is `true` or a level; `shared`, which every city now has.
 
 | Field | File | Absent means |
 |---|---|---|
-| `sea` (rings) | `streets.json` | The settings' rule, or no sea |
+| `sea` (rings) | `streets.json` | What `sea` in `pack.json` says, or no sea |
 | `names` | `streets.json` | One name |
 | `walks[].name`, `walks[].bikes` | `streets.json` | The pack does not say |
 | `walks[].shape` | `streets.json` | A path, steps, or a road the game leaves out |
@@ -42,19 +42,19 @@ All new fields are optional, and **the version stays 7**. A version bump would c
 | `edges[].fits` | `streets.json` | No other half of the road within our assumed widths. Where present, it is INFERRED from how far apart the map draws the two halves |
 | `edges[].bikewayOn` | `streets.json` | The map draws no bikeway of its own beside the street |
 | `underpasses` | `streets.json` | Nothing is said of tunnels that are left out |
-| `edges[].shared` | `streets.json` | The map does not say that people on foot share the path |
+| `edges[].shared` | `streets.json` | People on foot do not share the path, or the map does not say. Where a city asks (`shared` in `Records`), only the map's own word sets it; elsewhere every path but a cycleway has it until the map says no |
 | `edges[].crosses` | `streets.json` | The map does not say that this piece of path crosses a road |
 | `bike[].f/b.unsaid`, `.carfree` | `city.json` | Nothing special about what parts a path from the cars |
 | `bike[].f/b.beside` | `city.json` | What runs beside a disputed cycleway is not known: it scores Busy |
 | `edges[].roundabout` | `streets.json` | The map does not say that it is part of a roundabout |
 | `edges[].walled` | `streets.json` | Outside the outline of a walled old town, or the city has none |
 | `edges[].turned` | `streets.json` | No recorded drive speaks against the one-way direction |
-| `edges[].bikeTogether` | `streets.json` | Bikeways of a one-way street lie one on each side |
+| `edges[].bikeBoth` | `streets.json` | Bikeways of a one-way street lie one on each side |
 | `grades` | `city.json` | Measured where the ground is a survey, else not known |
-| `sea` (level, source, date) | `pack.json` | Level not known |
+| `sea` (`true`, or level, source, date) | `pack.json` | No sea stops a rider, or its level is not known |
 | `buildings[].how` | `tiles` | As the settings say for buildings |
 
-A game older than these fields would open such a pack and miss them. Game and packs are published together, so we accept that. The next change that alters the meaning of an existing field takes version 8.
+A game older than these fields would open such a pack and miss them. Game and packs are published together, so we accept that. The next change that alters the meaning of an existing field takes version 9.
 
 ## Sources
 

@@ -3,7 +3,7 @@ import type { Vec } from '../src/geo/coords.ts'
 import { Line } from '../src/geo/polyline.ts'
 import type { Edge, LaneGraph } from '../src/world/graph.ts'
 import type { Ground } from '../src/world/ground.ts'
-import type { Area, HeightHow, Landmark, PackCity, PackEdge, PackInfo, PackStreets, PackTile, ParkTree, StreetName, Walk } from '../src/world/pack.ts'
+import type { Area, HeightHow, Landmark, PackCity, PackEdge, PackInfo, PackStreets, PackTile, ParkTree, StreetName, Tier, Walk } from '../src/world/pack.ts'
 import type { Standing } from '../src/world/standing.ts'
 import type { MapBikeways } from './bikeways.ts'
 import type { ParkRecord } from './parks.ts'
@@ -21,20 +21,26 @@ export interface Frame {
   inArea: (p: Vec, pad?: number) => boolean
   osm: Osm[]
 }
-export interface Building { ring: Vec[]; holes: Vec[][]; h: number; how?: HeightHow }
+export interface Building { ring: Vec[]; holes: Vec[][]; h: number; how?: HeightHow; tiers?: Tier[]; lift?: number; legs?: [Vec, Vec][]; look?: string }
 /** One city's own records, ready to be fitted to the streets. */
 export interface Records {
   surface: Height; far: Height
   /** Heights are stored in centimetres above this many metres. Left out at sea level. */
   base?: number
+  /** Streets that run through buildings: a building over one of them is kept, and begins above it. */
+  passages?: Line[]
+  /** Piers to stand on, and the height of each. */
+  piers?: { ring: Vec[]; z: number }[]
   buildings: Building[]; dates: PackCity['dates']
   /** Bikeways the city's own record already draws beside the kerb. */
-  kerbside: { line: Line; name: string }[]
+  kerbside: { line: Line; name: string; /** Both directions are on this one line. */ both?: boolean }[]
+  /** Work out from the next pieces of a one-way street which side its bikeway is on, where the map does not say. */
+  sides?: true
   /** A street's name without its 'Street' or 'Ave', so that two spellings match. */
   plain: (name: string) => string
   /** Where bikeways come from the map: how to read them from a street's tags. */
   bikeways?: (tags: Record<string, string>) => MapBikeways
-  /** Leave out streets in a tunnel and name them in the report. A city without this keeps them, on the ground above. Tunnels on paths are real underpasses and stay, unless the city asks for `'paths too'`: they would be drawn across the street they pass under. */
+  /** Streets tagged `tunnel=yes` are left out everywhere. This leaves out any other kind of tunnel as well, and counts the metres. Tunnels on paths are real underpasses and stay, unless the city asks for `'paths too'`: they would be drawn across the street they pass under. */
   noTunnels?: true | 'paths too'
   /** Mark streets the map says are paved in stone blocks. */
   stone?: true
@@ -44,7 +50,7 @@ export interface Records {
   underpasses?: true
   /** Ways on foot to leave out: footbridges over a street, which would be painted across it. */
   above?: ReadonlySet<number>
-  /** Mark the paths where the map says that people on foot use them too. Silence is not marked. */
+  /** Call a path shared with people on foot only where the map says so, by `segregated=no` or by who may walk there, and never join it to one that is not. Otherwise every path but a cycleway counts as shared until the map says it is not. */
   shared?: true
   /** Mark pieces of path the map says cross a road. */
   crosses?: true
@@ -54,14 +60,18 @@ export interface Records {
   cuts?: ReadonlySet<number>
   /** Lanes INFERRED for ways nobody counted. They are drawn and driven on, and stay marked as not known. */
   lanes?: ReadonlyMap<number, number>
-  /** The sea inside a mapped shore, in rings, and how high it stands where a source says. */
-  sea?: { rings: Vec[][]; level?: PackInfo['sea'] }
+  /** `true`: the ground under `SEA` (src/world/ground.ts) is the sea here, by the city's own survey, and somebody looked at the shore. Otherwise the sea inside a mapped shore, in rings, and how high it stands where a source says. */
+  sea?: true | { rings: Vec[][]; level?: Exclude<PackInfo['sea'], true> }
   /** Other names, by the map's own name. Those of no street or way on foot here are left out. */
   names?: Record<string, StreetName>
   /** What to say of a way on foot, from its tags: its name, why no bike goes there, unless one may, and whether it is a street or a square. */
   walk?: (tags: Record<string, string>) => Pick<Walk, 'name' | 'bikes' | 'shape'>
   /** Tags whose names a search for places should know, beside the alternative, old, short and English ones. */
   searched?: string[]
+  /** Assumed parking stays on the street where a bike path runs, in the drawing only: no car is ever put on the path. Without it the street is narrower and its lanes move, in Baku by a metre, on to 780 m of cycleway. */
+  parkBeside?: true
+  /** Quarters and squares are places to ride to here. */
+  quarters?: true
   /** Sights to draw from far away. `kept` are the buildings of the pack, in the order of their numbers. */
   landmarks?: (kept: { ring: Vec[] }[], streets: PackStreets) => Landmark[]
   /** Where hills are estimated: how sure the grade of each street piece is. */
@@ -70,7 +80,7 @@ export interface Records {
   tell?: (edge: PackEdge) => string
   fit: (streets: PackStreets, data: PackCity) => void
   /** Height of a street or path, metres along it. Left out: the ground there. */
-  road?: (graph: LaneGraph) => (edge: Edge, s: number) => number
+  road?: (graph: LaneGraph) => (edge: Edge, s: number) => number | { z: number; mended: boolean }
   /** Heights of bridge decks, once the streets' own heights are settled. */
   decks?: (graph: LaneGraph, land: Height) => PackCity['decks']
   /** Where the records or the survey put them: the build moves them off the road. */

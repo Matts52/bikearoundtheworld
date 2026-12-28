@@ -1,6 +1,7 @@
 import type { Vec } from '../geo/coords.ts'
 import { projection } from '../geo/coords.ts'
 import { dist } from '../geo/polyline.ts'
+import { onMap } from '../world/area.ts'
 import type { FactKind } from '../world/cities.ts'
 import type { City } from '../world/city.ts'
 import { lawful, sourceOf } from '../world/evidence.ts'
@@ -17,8 +18,8 @@ function said(city: City): string {
   const word = { bikeways: 'bikeways', speeds: 'speeds', signals: 'signals', signs: city.data.yields ? 'stop and yield signs' : 'stop signs' }, kinds = Object.keys(word) as (keyof typeof word & FactKind)[], from = new Map<string, typeof kinds>()
   for (const k of kinds) { const { name } = sourceOf(city, k); from.set(name, [...(from.get(name) ?? []), k]) }
   const parts = [...from].map(([name, all]) => {
-    const { kind, date } = sourceOf(city, all[0]), words = list(all.map((k) => word[k]))
-    if (kind === 'map') return all.every((k) => k === 'bikeways') ? '' : `${words} from ${name} too, which does not show them all`
+    const { kind, date, silence } = sourceOf(city, all[0]), words = list(all.map((k) => word[k]))
+    if (kind === 'map') return silence === 'unlisted' || all.every((k) => k === 'bikeways') ? '' : `${words} from ${name} too, which does not show them all`
     return `${words} from ${name}, ${all[0] === 'bikeways' ? `most bikeway records dated ${date}` : `records of ${date}`}`
   }), law = lawful(city), ground = sourceOf(city, 'ground')
   return `${['', ...parts.filter(Boolean)].join('; ')}.${law ? ` Speed limit: ${law}.` : ''}${ground.kind === 'survey' ? '' : ` Heights are estimates, fitted to the streets from measurements made from orbit. Do not plan a hard climb on them.`}`
@@ -71,7 +72,7 @@ export function fromGpx(city: City, router: Router, text: string): Match & { out
     if (Math.abs(lat) <= 90 && Math.abs(lon) <= 180) pts.push(toLocal(lon, lat))
   }
   if (pts.length < 2) throw new Error('This file has no track or route points.')
-  const [w, s, e, n] = city.info.bounds, inside = (p: Vec) => p[0] > w && p[0] < e && p[1] > s && p[1] < n, here = pts.filter(inside)
+  const inside = (p: Vec) => onMap(city.info, p), here = pts.filter(inside)
   if (here.length < 2) throw new Error('This ride is outside the area the game covers.')
   const found = router.match(here.filter((p, i) => i === 0 || dist(p, here[i - 1]) > 0.5))
   if (!found) throw new Error('No rideable line was found near this track.')

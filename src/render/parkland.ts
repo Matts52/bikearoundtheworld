@@ -24,6 +24,7 @@ const LOOKS: Record<AreaKind, Look> = {
   pitch: LAWN, playground: { base: '#c3ac80', patches: ['#cdb88d', '#b69f76'], grain: 'floor' },
   rock: { base: '#a2653f', patches: ['#8b4c31', '#bb855a', '#7a4a36', '#b0744a'], grain: 'stone' },
   water: { base: '#6f93a3', patches: [], grain: 'none' }, beach: { base: '#d9cba6', patches: ['#e0d4b2', '#cdbd96'], grain: 'floor' },
+  pier: { base: '#9b978d', patches: ['#a5a197', '#908c83'], grain: 'none' },
   shrubs: { base: '#66713f', patches: ['#5a6638', '#75663f'], grain: 'floor' },
 }
 /** Parks that do not look like a plain lawn or a plain wood. */

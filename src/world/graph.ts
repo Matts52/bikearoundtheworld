@@ -43,9 +43,12 @@ export class LaneGraph {
   readonly complete: boolean
   /** Streets whose bikeway the map shows without saying which way it runs. */
   readonly unstated: ReadonlySet<number>
+  private untold: Set<number>
+  /** Streets where the city lists a path beside the road. */
+  readonly beside: Set<number>
   constructor(streets: PackStreets, city: PackCity, rules: Rules = { units: 'mph', speed: 25 }) {
     this.unstated = new Set(city.bikeInferred)
-    this.rules = rules; this.complete = city.unsure !== undefined
+    this.rules = rules; this.complete = city.unsure !== undefined && !city.partial; this.untold = new Set(city.bikeUnsure); this.beside = new Set(city.beside)
     this.nodes = streets.nodes
     for (const b of city.bans) { const k = `${b.node}:${b.from}>${b.to}`; this.bans.set(k, b.bikes || !!this.bans.get(k)) }
     this.at = streets.nodes.map(() => [])
@@ -188,6 +191,8 @@ export class LaneGraph {
   around(p: Vec, r: number) { return this.grid.around(p, r) }
 
   carMay(e: Edge, dir: Dir) { return e.src.kind === 'street' && (dir === 1 ? e.src.fwd > 0 : e.src.back > 0) }
+  /** Private cars, that is: `carMay` answers for anything with an engine, buses and taxis too. */
+  privateMay(e: Edge, dir: Dir) { return !e.src.noCars && this.carMay(e, dir) }
   /** Not the wrong way, and not where the only lane that way is for buses, unless the city records a bikeway there. The law of a city can ask for a bikeway on every way against the cars. */
   bikeMay(e: Edge, dir: Dir) { return e.src.bikeOk && (dir === 1 ? e.src.fwd > 0 || e.bikeF !== null || e.src.kind !== 'street' : !e.src.oneway ? e.src.back > 0 || e.bikeB !== null || e.src.kind !== 'street' : e.src.bikeBack && (!e.src.busB || e.bikeB !== null) && (!this.rules.law?.rules.againstByBikeway || ownBikeway(e.bikeB))) }
   /** The posted limit, mph, or a guess that never makes a main road look calm: most streets have the city's usual limit, but unposted main roads run faster. */
@@ -211,6 +216,8 @@ export class LaneGraph {
     return wrong
   }
   lanes(e: Edge, dir: Dir, kind: Strip['kind'] = 'drive') { return e.section.strips.filter((s) => s.kind === kind && s.dir === dir) }
+  /** No record could be looked up for this street, so nobody may say that it has no bikeway. */
+  bikeUntold(e: Edge) { return this.rules.facts?.bikeways.kind !== 'map' && (!e.src.name || e.src.cls === 'service' || this.untold.has(e.id)) }
   bike(e: Edge, dir: Dir) { return dir === 1 ? e.bikeF : e.bikeB }
 
   /** How far before the end of a street its bikeway loses its posts. ASSUMED at marked junctions, where turning cars usually cross or share the bikeway: no record says how each one is built. */
