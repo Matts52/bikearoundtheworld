@@ -12,16 +12,17 @@ import type { Route } from '../route/router.ts'
 import { bridges, viaducts } from './bridges.ts'
 import { ASIDE } from './cyclists.ts'
 import { materials, raise } from './buildings.ts'
-import { air, setAir, skyDome } from './air.ts'
-import { openSky, openSurfaces, setBase } from './stock.ts'
-import { shineAt } from './finish.ts'
+import { air, lightOf } from './air.ts'
+import { openSurfaces, setBase } from './stock.ts'
+import { Heavens } from './sky.ts'
+import { Shade } from './shade.ts'
 import { Land } from './land.ts'
 import { landmarks } from './landmarks.ts'
 import { bayBridge } from './bay-bridge.ts'
 import { piers, sea } from './sea.ts'
 import { Skyline } from './towers.ts'
 import { type Label, Labels, shopBoards } from './names.ts'
-import { type Air, type Level, LEVELS, type Quality, SKIES } from './presets.ts'
+import { type Air, type Level, LEVELS, named, type Quality, type Sky, skyAt } from './presets.ts'
 import { Rider } from './rider.ts'
 import { sights, type Sights } from './monuments.ts'
 import { Movers } from './movers.ts'
@@ -66,11 +67,12 @@ export class View {
   private work = new Map<string, Generator<void, Standing>>()
   /** How sharp pictures stay at a slant. */
   private slant = 1
-  private sky: THREE.Mesh
-  private dome = new THREE.HemisphereLight()
+  private heavens = new Heavens()
+  private shade: Shade | null = null
+  /** The light that is shown. */
+  sky!: Sky
   private lamp = new THREE.SpotLight('#fff0cf', 0, 34, 0.5, 0.7, 1)
-  private haze = new THREE.Fog('#ffffff')
-  private shown: { quality: Quality | null; air: Air | null } = { quality: null, air: null }
+  private shown: { quality: Quality | null; air: Air | null; hour: number } = { quality: null, air: null, hour: -1 }
   private size: [number, number] = [1, 1]
   private line: THREE.Mesh | null = null
   private arrow: THREE.Mesh
@@ -79,6 +81,7 @@ export class View {
   private aim = 0
   private height = 0
   private at = new THREE.Vector3()
+  private ahead = new THREE.Vector3()
   /** Height at the end of the route, which may be on a bridge. */
   private end: number | null = null
   private fresh = true
@@ -89,19 +92,16 @@ export class View {
     this.renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: webgl, powerPreference: 'high-performance' })
     const lost = this.renderer.onDeviceLost.bind(this.renderer)
     this.renderer.onDeviceLost = (why) => { lost(why); this.onLost() }
-    this.scene.fog = this.haze
-    this.renderer.toneMapping = THREE.AgXToneMapping; this.renderer.toneMappingExposure = 0.95
-    this.scene.add(this.dome, this.sun, this.sun.target, this.rider.group, this.markers, this.labels.group, this.lamp, this.lamp.target)
-    this.sun.shadow.bias = -0.00023; this.sun.shadow.normalBias = 0.05
-    const c = this.sun.shadow.camera; c.left = c.bottom = -75; c.right = c.top = 75; c.near = -300; c.far = 420 // a tower behind the sun's own place still throws its shadow here
-    this.sky = skyDome(); this.scene.add(this.sky)
+    this.scene.fogNode = this.heavens.fog; this.scene.environment = lightOf.value
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping
+    this.scene.add(this.heavens.dome, this.sun, this.sun.target, this.rider.group, this.markers, this.labels.group, this.lamp, this.lamp.target)
     this.arrow = new THREE.Mesh(new THREE.ConeGeometry(0.75, 1.5, 4).rotateX(Math.PI), new THREE.MeshBasicNodeMaterial({ color: '#1f6fe5' })); this.arrow.visible = false; this.scene.add(this.arrow)
   }
   /** Builds the city. `tell` is called between steps so a loading bar can move. */
   async open(tell: (part: number, what: string) => Promise<void>, rails: Solid['rails'] = []) {
     await this.renderer.init()
     // Photographs come when they come: the ride starts in plain colours and sharpens.
-    openSurfaces().catch((e) => console.warn('No photographed surfaces', e)); openSky('kloofendal_48d_partly_cloudy_puresky').then((t) => { this.scene.environment = t; this.scene.environmentIntensity = 0.55 }, (e) => console.warn('No photographed sky', e))
+    openSurfaces().catch((e) => console.warn('No photographed surfaces', e));
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap
     const a = Math.min(16, this.renderer.getMaxAnisotropy())
     await tell(0.45, 'Laying out the streets'); this.land = new Land(this.city, a); this.slabs = new Slabs(this.city); this.scene.add(this.land.group, this.slabs.group)
@@ -166,19 +166,21 @@ export class View {
   resize(w: number, h: number) { this.size = [w, h]; this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.sharpen(this.shown.quality ?? 'high') }
   private sharpen(q: Quality) { this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * LEVELS[q].sharpness); this.renderer.setSize(...this.size, false) }
   /** Changes how much is drawn and in what light. Costs nothing when neither has changed. */
-  private dress(q: Quality, a: Air) {
+  private dress(q: Quality, a: Air, hour?: number) {
     if (q !== this.shown.quality) {
       this.shown.quality = q; this.sharpen(q)
-      const n = LEVELS[q].shadow; this.sun.castShadow = n > 0
-      if (n && this.sun.shadow.mapSize.x !== n) { this.sun.shadow.mapSize.set(n, n); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null }
+      this.shade?.dispose(); this.shade = null; const rings = LEVELS[q].rings; this.sun.castShadow = rings.length > 0
+      if (rings.length) { this.shade = new Shade(this.sun, rings); (this.sun.shadow as unknown as { shadowNode: Shade }).shadowNode = this.shade }
     }
-    if (a !== this.shown.air) {
-      this.shown.air = a
-      const s = SKIES[a]; setAir(s); shineAt(s.night)
-      this.haze.color.set(s.haze); this.haze.near = s.clear; this.haze.far = s.hidden
-      this.sun.color.set(s.sunColour); this.sun.intensity = s.sunPower * 1.5; this.dome.color.set(s.above); this.dome.groundColor.set(s.below); this.dome.intensity = s.ambient * 0.1 // the photographed sky does the rest
+    const h = hour ?? -1, first = this.sky === undefined
+    if (a !== this.shown.air || Math.abs(h - this.shown.hour) > 0.004) {
+      this.shown.air = a; this.shown.hour = h
+      const s = this.sky = hour === undefined ? named(a, this.city.info.origin.lat) : skyAt(((hour % 24) + 24) % 24, this.city.info.origin.lat); this.heavens.set(s)
+      this.renderer.toneMappingExposure = s.exposure; if (first) this.fresh = true
+      this.sun.color.copy(this.heavens.sun.colour)
       this.lamp.visible = s.night > 0.3; this.lamp.intensity = s.night * 26
     }
+    this.sun.intensity = this.heavens.sun.power; this.sun.color.copy(this.heavens.sun.colour)
   }
   /** Builds and paints everything asked for around a place at once, for the start of a ride. */
   async settle(p: Vec) { while (!this.toil(40) || !this.still.tend(p, 1, 40)) await new Promise((ok) => setTimeout(ok)); while (this.land.update(p[0], p[1], 6) + this.slabs.update(p[0], p[1], within(40))) await new Promise((ok) => setTimeout(ok)); this.fresh = true }
@@ -226,8 +228,8 @@ export class View {
 
   draw(b: Bike, traffic: Traffic, alpha: number, look: Look, dt: number, turn: Vec | null, clock: number) {
     const g = this.city.ground, eyes = look.camera === 'eyes', calm = look.calm
-    this.dress(look.quality, look.air)
-    const level = LEVELS[look.quality], sky = SKIES[look.air]
+    this.dress(look.quality, look.air, look.hour)
+    const level = LEVELS[look.quality]
     // Bodies and wheels go by the world's own time, so nothing stirs while the game is paused.
     const world = traffic.time + alpha / 30, passed = clamp(world - this.world, 0, 0.1); this.world = world
     const up = pavementOf(this.city).lift(b.p[0], b.p[1], b.z); this.step = this.fresh ? up : this.step + (up - this.step) * (1 - Math.exp(-dt * 12))
@@ -255,12 +257,11 @@ export class View {
     // The view widens a little with speed, so speed can be felt.
     const wide = look.calm ? 0 : Math.min(9, Math.max(0, b.v - 4) * 1.3), fov = Math.round((look.fov + wide) * 10) / 10
     if (this.camera.fov !== fov) { this.camera.fov = fov; this.camera.updateProjectionMatrix() }
-    this.fresh = false
+    const cut = this.fresh; this.fresh = false
     this.land.update(b.p[0], b.p[1], 1); this.slabs.update(b.p[0], b.p[1], within(1.5))
-    // The sun moves in whole shadow texels, so shadow edges do not crawl.
-    const cell = 150 / Math.max(1024, level.shadow) * 8, sx = Math.round((b.p[0] + cos * 35) / cell) * cell, sy = Math.round((b.p[1] + sin * 35) / cell) * cell
-    this.sun.target.position.set(sx, ground, -sy); this.sun.position.set(sx + sky.sun[0], ground + sky.sun[1], -sy + sky.sun[2])
-    this.sky.position.copy(this.camera.position)
+    const way = this.heavens.sun.way; this.sun.target.position.set(b.p[0], ground, -b.p[1]); this.sun.position.copy(this.sun.target.position).addScaledVector(way, 100)
+    if (this.shade && this.heavens.sun.power > 0) { this.camera.getWorldDirection(this.ahead).setY(0).normalize(); this.shade.follow(this.scene, this.sun.target.position, this.ahead, way, cut) }
+    this.heavens.dome.position.copy(this.camera.position)
     this.arrow.visible = turn !== null
     if (turn) this.arrow.position.set(turn[0], g.height(turn[0], turn[1], b.z) + 4.4 + (calm ? 0 : Math.sin(clock * 3) * 0.18), -turn[1])
     this.renderer.render(this.scene, this.camera)

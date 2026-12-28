@@ -2,7 +2,6 @@
 // A material can be made before anything has arrived: until then every layer is one flat colour, and the ride never waits.
 import * as THREE from 'three/webgpu'
 import { cameraPosition, cameraViewMatrix, cross, dFdx, dFdy, float, Fn, mat3, normalWorld, positionWorld, texture, uniformArray, vec3 } from 'three/tsl'
-import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js'
 
 type N = any // a node of three's shading language; its types say less than they cost
 export type Stack = 'ground' | 'walls'
@@ -45,7 +44,8 @@ export const leaning = (lean: N, metres: N, strength: N = float(1)): N => Fn(() 
 export const away: N = positionWorld.sub(cameraPosition).length()
 
 let base = ''
-const pull = async (name: string) => { const r = await fetch(`${base}stock/${name}`); if (!r.ok || /html/.test(r.headers.get('content-type') ?? '')) throw new Error(`no ${name}`); return r }
+/** Fetches a game file made from what others photographed. */
+export const pull = async (name: string) => { const r = await fetch(`${base}stock/${name}`); if (!r.ok || /html/.test(r.headers.get('content-type') ?? '')) throw new Error(`no ${name}`); return r }
 /** The address game files are served from. The view sets it before anything is asked for. */
 export const setBase = (b: string) => { base = b }
 export const stockUrl = (name: string) => `${base}stock/${name}`
@@ -61,9 +61,4 @@ export async function openSurfaces() {
     }))
     for (const [t, data] of [[stacks[stack].colour, colour], [stacks[stack].slope, slope]] as const) { t.dispose(); t.image = { data, width: SIZE, height: SIZE, depth: n } as never; t.needsUpdate = true }
   }
-}
-export async function openSky(name: string): Promise<THREE.DataTexture> {
-  const { data, width, height, type } = new HDRLoader().parse(await (await pull(`skies/${name}.hdr`)).arrayBuffer()) as unknown as { data: Uint16Array; width: number; height: number; type: THREE.TextureDataType }
-  const t = new THREE.DataTexture(data as never, width, height, THREE.RGBAFormat, type); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.LinearSRGBColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.flipY = true; t.needsUpdate = true
-  return t
 }

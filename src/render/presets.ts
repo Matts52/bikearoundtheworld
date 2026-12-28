@@ -1,38 +1,76 @@
 // The choices behind the picture: how much to draw, and what light to draw it in. Plain numbers, so tests can read them.
+import type { Ring } from './shade.ts'
 export type Quality = 'low' | 'medium' | 'high'
-export interface Level { /** Share of the screen's own sharpness. */ sharpness: number; /** Shadow picture size, 0 for none. */ shadow: number; /** Share of the usual distance at which small things are drawn. */ reach: number; /** How far detailed trees and cars go, metres. */ fine: number; sway: boolean }
+export interface Level { /** Share of the screen's own sharpness. */ sharpness: number; /** Maps of the sun's shadow, small and sharp first; none for no shadows. */ rings: Ring[]; /** Share of the usual distance at which small things are drawn. */ reach: number; /** How far detailed trees and cars go, metres. */ fine: number; sway: boolean }
 export const LEVELS: Record<Quality, Level> = {
-  low: { sharpness: 0.6, shadow: 0, reach: 0.6, fine: 0, sway: false },
-  medium: { sharpness: 0.8, shadow: 1024, reach: 0.85, fine: 75, sway: true },
-  high: { sharpness: 1, shadow: 2048, reach: 1, fine: 90, sway: true },
+  low: { sharpness: 0.6, rings: [], reach: 0.6, fine: 0, sway: false },
+  medium: { sharpness: 0.8, rings: [{ half: 32, dots: 2048, every: 1 }, { half: 210, dots: 2048, every: 4 }], reach: 0.85, fine: 75, sway: true },
+  high: { sharpness: 1, rings: [{ half: 16, dots: 2048, every: 1 }, { half: 64, dots: 2048, every: 2 }, { half: 280, dots: 2048, every: 8 }], reach: 1, fine: 90, sway: true },
 }
 export const QUALITIES = Object.keys(LEVELS) as Quality[]
 
 export type Air = 'day' | 'golden' | 'fog' | 'dusk'
+/** The photographed skies, by what they are for. The files are named in air.ts. */
+export type Photo = 'noon' | 'low' | 'grey' | 'dusk' | 'night'
 export interface Sky {
   name: string
-  /** Where the sun stands from the rider: east, up, south. Not worked out from a date: the light is a choice, not a forecast. */
-  sun: [number, number, number]; sunColour: string; sunPower: number
+  /** Hour of the day, 0 to 24. */ hour: number
+  /** The way to the sun, or by night to the moon: east, up, south, one long. */
+  sun: [number, number, number]; sunColour: string
+  /** Brightness of the sun beside what the photograph measured, 0 when it is down. */ sunPower: number
+  /** The two photographs that make the sky, and how much of the second one shows. */
+  photos: [Photo, Photo, number]
+  /** Brightness of the sky, 1 by day, and how far the lens is open. */ gain: number; exposure: number
+  /** Colours to begin with, until the photographs have come. */
   top: string; middle: string; haze: string
-  /** Light from the sky and back from the ground. */
-  above: string; below: string; ambient: number
-  /** Metres at which the air starts to hide things, and at which it hides them. */
+  /** Metres at which the air starts to hide things, and at which nearly nothing is left of them. */
   clear: number; hidden: number
-  /** Share of the sky under cloud, and the colour of its lit side. */
-  cover: number; cloud: string
   /** 0 by day; 1 when lamps and windows are lit. */
   night: number
 }
-export const SKIES: Record<Air, Sky> = {
-  day: { name: 'Clear day', sun: [-105, 150, 105], sunColour: '#ffe6bd', sunPower: 3.1, top: '#3f7fc0', middle: '#8dbde0', haze: '#e4e8e4', above: '#cfe0f2', below: '#c4b698', ambient: 2.05, clear: 260, hidden: 3800, cover: 0.42, cloud: '#ffffff', night: 0 },
-  golden: { name: 'Late afternoon', sun: [-165, 82, 70], sunColour: '#ffc47c', sunPower: 3.5, top: '#4d7fb4', middle: '#b9c4cc', haze: '#f3d9b4', above: '#cdd3e6', below: '#cfa77c', ambient: 1.75, clear: 220, hidden: 3200, cover: 0.45, cloud: '#ffe3bd', night: 0.15 },
-  fog: { name: 'Fog', sun: [-90, 170, 90], sunColour: '#f3f1ea', sunPower: 0.7, top: '#c3ccd0', middle: '#ced5d7', haze: '#d6dbdb', above: '#e6ecef', below: '#bdb8aa', ambient: 2.9, clear: 90, hidden: 950, cover: 1, cloud: '#dfe4e5', night: 0.35 },
-  dusk: { name: 'Dusk', sun: [-170, 70, 40], sunColour: '#ff9f78', sunPower: 1.1, top: '#2c3f6b', middle: '#7d7fa3', haze: '#d99f8a', above: '#9aa6d6', below: '#8a7470', ambient: 2, clear: 200, hidden: 2800, cover: 0.45, cloud: '#e9a49a', night: 1 },
+const rad = Math.PI / 180, mixed = (a: number, b: number, t: number) => a + (b - a) * t, share = (a: number, b: number, x: number) => Math.min(1, Math.max(0, (x - a) / (b - a)))
+/** ASSUMED: one day for every city, early in October, when the sun stands at 45 degrees at midday in New York; summer time, so midday is a little before one. */
+const TILT = -5 * rad, MIDDAY = 12.8
+/** Where the sun stands: radians above the horizon, and the way to it as east, up, south. */
+export function sunAt(hour: number, lat: number): { up: number; way: [number, number, number] } {
+  const h = (hour - MIDDAY) * 15 * rad, l = lat * rad, y = Math.sin(l) * Math.sin(TILT) + Math.cos(l) * Math.cos(TILT) * Math.cos(h)
+  return { up: Math.asin(y), way: [-Math.cos(TILT) * Math.sin(h), y, Math.sin(l) * Math.cos(TILT) * Math.cos(h) - Math.cos(l) * Math.sin(TILT)] }
 }
+/** What goes with a height of the sun in degrees. Between two rows everything is blended. */
+const STEPS: { at: number; photo: Photo; gain: number; exposure: number; clear: number; hidden: number; colours: [string, string, string] }[] = [
+  { at: -13, photo: 'night', gain: 0.012, exposure: 1.5, clear: 60, hidden: 9000, colours: ['#070b18', '#101a33', '#2a3350'] },
+  { at: -6, photo: 'dusk', gain: 0.13, exposure: 1.7, clear: 60, hidden: 8000, colours: ['#2c3f6b', '#5d6791', '#a98a92'] },
+  { at: 0, photo: 'dusk', gain: 0.42, exposure: 1.4, clear: 60, hidden: 8000, colours: ['#4a5f8f', '#8a8cad', '#d9a48f'] },
+  { at: 5, photo: 'low', gain: 0.7, exposure: 0.95, clear: 60, hidden: 9000, colours: ['#4d7fb4', '#a9bccb', '#efd2ae'] },
+  { at: 14, photo: 'noon', gain: 0.85, exposure: 0.76, clear: 80, hidden: 11000, colours: ['#4d82bd', '#a3bfd4', '#e8dcc6'] },
+  { at: 30, photo: 'noon', gain: 1, exposure: 0.63, clear: 100, hidden: 12000, colours: ['#3f7fc0', '#8dbde0', '#dfe6e6'] },
+]
+const hex = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), blend = (a: string, b: string, t: number) => '#' + hex(a).map((x, i) => Math.round(mixed(x, hex(b)[i], t)).toString(16).padStart(2, '0')).join('')
+/** The sky at an hour of the day in a place so far north. The same hour always gives the same sky: it is a choice, not a forecast. */
+export function skyAt(hour: number, lat: number): Sky {
+  const { up, way } = sunAt(hour, lat), deg = up / rad, i = Math.max(1, STEPS.findIndex((s) => s.at > deg)), last = deg >= STEPS[STEPS.length - 1].at, b = STEPS[last ? STEPS.length - 1 : i], a = STEPS[last ? STEPS.length - 1 : i - 1], t = share(a.at, b.at, deg)
+  const down = deg < -6, across = Math.hypot(way[0], way[2]) || 1, red = share(24, 2, deg)
+  return {
+    name: down ? 'Night' : deg < 2 ? (hour < MIDDAY ? 'Dawn' : 'Dusk') : deg < 17 ? (hour < MIDDAY ? 'Early morning' : 'Late afternoon') : 'Clear day', hour,
+    // The moon is INVENTED: always across from the sun, at the height at which it was photographed.
+    sun: down ? [(-way[0] / across) * 0.9, 0.436, (-way[2] / across) * 0.9] : way, sunColour: down ? '#a9c0ff' : blend('#ffffff', '#ff9a55', red), sunPower: down ? 0.4 * share(-6, -12, deg) : share(-1, 5, deg),
+    photos: [a.photo, b.photo, t], gain: a.gain * (b.gain / a.gain) ** t, exposure: mixed(a.exposure, b.exposure, t),
+    top: blend(a.colours[0], b.colours[0], t), middle: blend(a.colours[1], b.colours[1], t), haze: blend(a.colours[2], b.colours[2], t),
+    clear: mixed(a.clear, b.clear, t), hidden: mixed(a.hidden, b.hidden, t), night: share(5, -3, deg),
+  }
+}
+/** The hour that each of the four named lights stands for. */
+export const HOURS: Record<Air, number> = { day: 15, golden: 17, fog: 12, dusk: 18.75 }
+/** One of the four named lights, as it is in a place so far north. */
+export function named(a: Air, lat: number): Sky {
+  const s = skyAt(HOURS[a], lat), name = { day: 'Clear day', golden: 'Late afternoon', fog: 'Fog', dusk: 'Dusk' }[a]
+  return a !== 'fog' ? { ...s, name } : { ...s, name, photos: ['grey', 'grey', 0], sunPower: 0, gain: 0.8, exposure: 0.8, top: '#c3ccd0', middle: '#ced5d7', haze: '#d6dbdb', clear: 100, hidden: 1500, night: 0.3 }
+}
+export const SKIES: Record<Air, Sky> = { day: named('day', 40.7), golden: named('golden', 40.7), fog: named('fog', 40.7), dusk: named('dusk', 40.7) }
 export const AIRS = Object.keys(SKIES) as Air[]
 
-/** How much a thing keeps of its own colour through the air at a distance, 0 to 1. */
-export const seen = (s: Sky, metres: number) => 1 - Math.min(1, Math.max(0, (metres - s.clear) / (s.hidden - s.clear)))
+/** How much a thing keeps of its own colour through the air at a distance, 0 to 1. The same sum as `veil` in air.ts. */
+export const seen = (s: Sky, metres: number) => Math.exp((-3 * Math.max(0, metres - s.clear)) / (s.hidden - s.clear))
 
 /** A first pick for a machine nobody has asked about, from the little a browser tells. */
 export function firstPick(about: { webgpu: boolean; cores: number; software: boolean }): Quality {

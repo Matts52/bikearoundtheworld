@@ -1,7 +1,7 @@
 // Tall buildings. Outlines and the heights of their roofs are the map's and the laser survey's; what the fronts are made of is INVENTED, one of three kinds, by the building's number.
 // The same shapes serve a tile near the rider and the skyline across the city, so nothing changes when one takes over from the other.
 import * as THREE from 'three/webgpu'
-import { attribute, cameraPosition, clamp as limit, dot, float, floor, Fn, fract, fwidth, hash, mix, normalWorld, output, positionWorld, select, smoothstep, step, texture, uv, vec2, vec3, vec4 } from 'three/tsl'
+import { attribute, cameraPosition, clamp as limit, dot, float, floor, Fn, fract, fwidth, hash, mix, normalWorld, positionWorld, select, smoothstep, step, texture, uv, vec2, vec3 } from 'three/tsl'
 import type { Vec } from '../geo/coords.ts'
 import { area, clamp, inside } from '../geo/polyline.ts'
 import { rng } from '../geo/random.ts'
@@ -65,11 +65,8 @@ export function frontMaterial(afar = false): THREE.Material {
   if (afar) hazy(m)
   return m
 }
-/** Towers rise out of the haze that hides the streets in front of them, so theirs is thinner. */
-export function hazy(m: THREE.MeshStandardNodeMaterial) {
-  m.fog = false
-  m.outputNode = Fn(() => vec4(mix(output.rgb, air.haze, smoothstep(air.clear, air.hidden.mul(3), positionWorld.sub(cameraPosition).length())), 1))()
-}
+/** The air is the same for towers as for all else: thinner the higher they stand (sky.ts). Kept because several files ask for it. */
+export function hazy(_m: THREE.MeshStandardNodeMaterial) {}
 /** The tall buildings whose tiles are not open: seen from the hills and across the bay. A few draw calls, whatever the number of buildings. */
 export class Skyline {
   readonly group = new THREE.Group()

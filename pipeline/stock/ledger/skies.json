@@ -7,12 +7,76 @@
   "licence": "CC0-1.0",
   "read": "2026-12-28",
   "files": {
-   "sky.hdr": {
-    "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/kloofendal_48d_partly_cloudy_puresky_2k.hdr",
-    "sha256": "5244534e9cf5b606f2ff513aa00ddb161b0a4826ffd88a0d3bd03ac29247d198"
+   "sky-4k.hdr": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/kloofendal_48d_partly_cloudy_puresky_4k.hdr",
+    "sha256": "3061c00a16ecae748e84fd6c44c04804f539c118bb66325db858bad87b11bf88"
    }
   },
-  "changed": "None",
-  "used": "Sky and light"
+  "changed": "Half above the horizon kept, brightness evened, wide range squeezed into an ordinary picture; the sun measured and taken out of the light",
+  "used": "The sky and its light around noon"
+ },
+ {
+  "id": "table_mountain_1_puresky",
+  "what": "Table Mountain 1 (Pure Sky), a photographed sky",
+  "author": "Greg Zaal, Jarod Guest, Poly Haven",
+  "page": "https://polyhaven.com/a/table_mountain_1_puresky",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "sky-4k.hdr": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/table_mountain_1_puresky_4k.hdr",
+    "sha256": "1b1c70d89fdd257b242c6790d1a3e92bcaa4e72ea5f6644641df29e9efbb8617"
+   }
+  },
+  "changed": "Half above the horizon kept, brightness evened, wide range squeezed into an ordinary picture; the sun measured and taken out of the light",
+  "used": "The sky and its light when the sun is low"
+ },
+ {
+  "id": "kloofendal_overcast_puresky",
+  "what": "Kloofendal Overcast (Pure Sky), a photographed sky",
+  "author": "Greg Zaal, Poly Haven",
+  "page": "https://polyhaven.com/a/kloofendal_overcast_puresky",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "sky-4k.hdr": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/kloofendal_overcast_puresky_4k.hdr",
+    "sha256": "77ade807bd208195073a51b970dea574fa70cd80cf666aeedf5cd416ab5c8abd"
+   }
+  },
+  "changed": "Half above the horizon kept, brightness evened, wide range squeezed into an ordinary picture; the sun measured and taken out of the light",
+  "used": "The sky and its light in fog"
+ },
+ {
+  "id": "qwantani_dusk_2_puresky",
+  "what": "Qwantani Dusk 2 (Pure Sky), a photographed sky",
+  "author": "Greg Zaal, Jarod Guest, Poly Haven",
+  "page": "https://polyhaven.com/a/qwantani_dusk_2_puresky",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "sky-4k.hdr": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/qwantani_dusk_2_puresky_4k.hdr",
+    "sha256": "dbe5f750e4753f51ef8d178553318ad8550035cac0ce5cfab058e76cf8f021d2"
+   }
+  },
+  "changed": "Half above the horizon kept, brightness evened, wide range squeezed into an ordinary picture; the sun measured and taken out of the light",
+  "used": "The sky and its light at dawn and dusk"
+ },
+ {
+  "id": "qwantani_moonrise_puresky",
+  "what": "Qwantani Moonrise (Pure Sky), a photographed sky",
+  "author": "Greg Zaal, Jarod Guest, Poly Haven",
+  "page": "https://polyhaven.com/a/qwantani_moonrise_puresky",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "sky-4k.hdr": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/qwantani_moonrise_puresky_4k.hdr",
+    "sha256": "12d520d2c9bb0a804f2684c2151536c5221dad118fce80915cd280830428d774"
+   }
+  },
+  "changed": "Half above the horizon kept, brightness evened, wide range squeezed into an ordinary picture; the sun measured and taken out of the light",
+  "used": "The sky and its light at night"
  }
 ]
