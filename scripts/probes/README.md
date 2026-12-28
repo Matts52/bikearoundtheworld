@@ -26,5 +26,5 @@ Read them with care:
 
 - **Counts hold on any machine:** draw calls, triangles, objects, megabytes. **Times do not:** every time in the investigation was taken on a busy machine in a hidden window.
 - **None of them sees the graphics card.** See finding 9 of the investigation.
-- `frames.ts` and `memory.ts` carry the bike along a line, as `npm run perf:tiles` does. The pilot is not steering, so nothing here judges the ride itself.
+- `frames.ts` carries the bike along a line, as `npm run perf:tiles` does. The pilot is not steering, so nothing here judges the ride itself.
 - `frames.ts` wraps the game's own functions to time them. Reading the clock that often costs a little: trust the shares and the slowest frames more than the middle one.
