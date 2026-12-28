@@ -1,0 +1,26 @@
+[
+ {
+  "id": "figtree",
+  "what": "Figtree, a typeface",
+  "author": "Erik Kennedy and the Figtree Project Authors",
+  "page": "https://github.com/erikdkennedy/figtree",
+  "licence": "OFL-1.1",
+  "read": "2026-12-28",
+  "files": {
+   "latin.woff2": {
+    "url": "https://cdn.jsdelivr.net/npm/@fontsource-variable/figtree@5.3.1/files/figtree-latin-wght-normal.woff2",
+    "sha256": "4ba7d3d096695818fe0686be4f1e82c6b05134e18a22260336130335027462dd"
+   },
+   "latin-ext.woff2": {
+    "url": "https://cdn.jsdelivr.net/npm/@fontsource-variable/figtree@5.3.1/files/figtree-latin-ext-wght-normal.woff2",
+    "sha256": "bf7828e2c258cffcfa50a048ee388a36b95bc16b452e8d36fa797635dbe15965"
+   },
+   "LICENSE": {
+    "url": "https://cdn.jsdelivr.net/npm/@fontsource-variable/figtree@5.3.1/LICENSE",
+    "sha256": "ee23e6c84000126692e112ff067b456470493349f993ceaa8b4d3766dd6fad5d"
+   }
+  },
+  "changed": "Cut to the letters needed, as packed by Fontsource",
+  "used": "Menus and the display while riding"
+ }
+]

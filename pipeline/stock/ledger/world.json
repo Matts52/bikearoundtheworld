@@ -1,0 +1,114 @@
+[
+ {
+  "id": "nasa-blue-marble",
+  "what": "Blue Marble with shaded relief and sea floor, the earth without clouds",
+  "author": "NASA Earth Observatory, Reto Stöckli; served by NASA GIBS",
+  "page": "https://nasa-gibs.github.io/gibs-api-docs/",
+  "licence": "public-domain",
+  "read": "2026-12-28",
+  "files": {
+   "world.jpg": {
+    "url": "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&CRS=EPSG:4326&FORMAT=image/jpeg&LAYERS=BlueMarble_ShadedRelief_Bathymetry&BBOX=-90,-180,90,180&WIDTH=8192&HEIGHT=4096",
+    "sha256": "dc26b816037021601eeea972c59e264a37fd41cd4062381fdb4d9dc9a6230348"
+   },
+   "sf-wiggle-wide.jpg": {
+    "url": "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&CRS=EPSG:4326&FORMAT=image/jpeg&LAYERS=BlueMarble_ShadedRelief_Bathymetry&BBOX=23.5414,-140.4331,51.9986,-104.4331&WIDTH=2048&HEIGHT=2048",
+    "sha256": "c7774c49b92b2d970b3de10a70711a1801723ae7bd621bc3213a077c5ca85b34"
+   },
+   "sf-wiggle-near.jpg": {
+    "url": "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&CRS=EPSG:4326&FORMAT=image/jpeg&LAYERS=BlueMarble_ShadedRelief_Bathymetry&BBOX=35.3986,-125.4331,40.1414,-119.4331&WIDTH=1536&HEIGHT=1536",
+    "sha256": "ba435717bfc5442234302ddaa5341f21969e248d218830017c68115445455ac8"
+   },
+   "saskatoon-wide.jpg": {
+    "url": "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&CRS=EPSG:4326&FORMAT=image/jpeg&LAYERS=BlueMarble_ShadedRelief_Bathymetry&BBOX=41.0753,-124.657,63.1767,-88.657&WIDTH=2048&HEIGHT=2048",
+    "sha256": "f553183fa83f188cb09cc897a8e9fc128fad75ad0e4a099710bbfcbd68bc0ce8"
+   },
+   "saskatoon-near.jpg": {
+    "url": "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&CRS=EPSG:4326&FORMAT=image/jpeg&LAYERS=BlueMarble_ShadedRelief_Bathymetry&BBOX=50.2842,-109.657,53.9678,-103.657&WIDTH=1536&HEIGHT=1536",
+    "sha256": "e5ecce3b77324986b9f0de9101af0ac0486ece9ce6a3d3f9f096aa33df7330f8"
+   },
+   "new-york-wide.jpg": {
+    "url": "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&CRS=EPSG:4326&FORMAT=image/jpeg&LAYERS=BlueMarble_ShadedRelief_Bathymetry&BBOX=27.0717,-91.985,54.3583,-55.985&WIDTH=2048&HEIGHT=2048",
+    "sha256": "8ec528988b5e6b5f85c32a0bfacc20f64c5888fb0f2aa029b37ca4233013c832"
+   },
+   "new-york-near.jpg": {
+    "url": "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&CRS=EPSG:4326&FORMAT=image/jpeg&LAYERS=BlueMarble_ShadedRelief_Bathymetry&BBOX=38.4411,-76.985,42.9889,-70.985&WIDTH=1536&HEIGHT=1536",
+    "sha256": "11518afa2d78e775b25b64f7f44d7ab11ecffd40ca4248517dcfa4746cb66078"
+   },
+   "baku-wide.jpg": {
+    "url": "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&CRS=EPSG:4326&FORMAT=image/jpeg&LAYERS=BlueMarble_ShadedRelief_Bathymetry&BBOX=26.6622,31.845,54.0878,67.845&WIDTH=2048&HEIGHT=2048",
+    "sha256": "cd6cb774afbca7479c8317d25729bcde0f6f77be33383966a690f20a0a9425b7"
+   },
+   "baku-near.jpg": {
+    "url": "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&CRS=EPSG:4326&FORMAT=image/jpeg&LAYERS=BlueMarble_ShadedRelief_Bathymetry&BBOX=38.0895,46.845,42.6605,52.845&WIDTH=1536&HEIGHT=1536",
+    "sha256": "38773c067947ceec3411c46fcd35359bc55351e564d0af4ca700c3c60b08af76"
+   }
+  },
+  "changed": "Made smaller, brighter and less blue at sea",
+  "used": "World map"
+ },
+ {
+  "id": "nasa-black-marble",
+  "what": "Black Marble 2016, the lights of the earth at night",
+  "author": "NASA Earth Observatory, Joshua Stevens, with Suomi NPP VIIRS data from Miguel Román; served by NASA GIBS",
+  "page": "https://nasa-gibs.github.io/gibs-api-docs/",
+  "licence": "public-domain",
+  "read": "2026-12-28",
+  "files": {
+   "lights.jpg": {
+    "url": "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&CRS=EPSG:4326&FORMAT=image/jpeg&LAYERS=VIIRS_Black_Marble&BBOX=-90,-180,90,180&WIDTH=4096&HEIGHT=2048&TIME=2016-01-01",
+    "sha256": "29588cbd1170ae1f3ee634e9acfd3bb77b0a3a5964d49dc272b3c300506941b2"
+   }
+  },
+  "changed": "Only the brightness of the lights kept, and made smaller",
+  "used": "World map"
+ },
+ {
+  "id": "nasa-viirs-clouds",
+  "what": "The earth on 6 October 2024, photographed from two satellites, for its clouds",
+  "author": "NASA, VIIRS on Suomi NPP and NOAA-20; served by NASA GIBS",
+  "page": "https://nasa-gibs.github.io/gibs-api-docs/",
+  "licence": "public-domain",
+  "read": "2026-12-28",
+  "files": {
+   "snpp.jpg": {
+    "url": "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&CRS=EPSG:4326&FORMAT=image/jpeg&LAYERS=VIIRS_SNPP_CorrectedReflectance_TrueColor&BBOX=-90,-180,90,180&WIDTH=4096&HEIGHT=2048&TIME=2024-10-06",
+    "sha256": "c1d95b02f619e66fcb377084aa33f0b48be3e714cd6f1d644a0e2b1a44cb026a"
+   },
+   "noaa20.jpg": {
+    "url": "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&CRS=EPSG:4326&FORMAT=image/jpeg&LAYERS=VIIRS_NOAA20_CorrectedReflectance_TrueColor&BBOX=-90,-180,90,180&WIDTH=4096&HEIGHT=2048&TIME=2024-10-06",
+    "sha256": "62614b3dfbb3d2574e6371423d33406834f9b19e91af9451db5ddcb76f2afe3c"
+   }
+  },
+  "changed": "Only what is cloud in both pictures kept, and made smaller",
+  "used": "World map"
+ },
+ {
+  "id": "nasa-hls-landsat",
+  "what": "The four cities from orbit on clear autumn days, Harmonized Landsat (HLS L30)",
+  "author": "NASA and USGS, Landsat 8 and 9; served by NASA GIBS",
+  "page": "https://nasa-gibs.github.io/gibs-api-docs/",
+  "licence": "public-domain",
+  "read": "2026-12-28",
+  "files": {
+   "sf-wiggle.jpg": {
+    "url": "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&CRS=EPSG:4326&FORMAT=image/jpeg&LAYERS=HLS_L30_Nadir_BRDF_Adjusted_Reflectance&BBOX=37.4538,-122.8331,38.0862,-122.0331&WIDTH=2048&HEIGHT=2048&TIME=2023-10-05",
+    "sha256": "b3cf9f49ea23c99a6cb08e1a4bd6591cc516f5acf9fc3ed240fd83f932215c8b"
+   },
+   "saskatoon.jpg": {
+    "url": "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&CRS=EPSG:4326&FORMAT=image/jpeg&LAYERS=HLS_L30_Nadir_BRDF_Adjusted_Reflectance&BBOX=51.8804,-107.057,52.3716,-106.257&WIDTH=2048&HEIGHT=2048&TIME=2025-09-23",
+    "sha256": "535827acdee7edf2e712aa09d144611ca4b4bfe4034807dfa611e01e78fa424c"
+   },
+   "new-york.jpg": {
+    "url": "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&CRS=EPSG:4326&FORMAT=image/jpeg&LAYERS=HLS_L30_Nadir_BRDF_Adjusted_Reflectance&BBOX=40.4118,-74.385,41.0182,-73.585&WIDTH=2048&HEIGHT=2048&TIME=2024-10-22",
+    "sha256": "187a065925b8cb64ae6e262076655f3187384380eda62c85a1ec2dc4b2f98984"
+   },
+   "baku.jpg": {
+    "url": "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&CRS=EPSG:4326&FORMAT=image/jpeg&LAYERS=HLS_L30_Nadir_BRDF_Adjusted_Reflectance&BBOX=40.0703,49.445,40.6797,50.245&WIDTH=2048&HEIGHT=2048&TIME=2025-09-23",
+    "sha256": "b74a9c01ed9c11634be94ed4953a0cfebf9a9f6a9345587523268972d962ae7d"
+   }
+  },
+  "changed": "Made smaller, and colours balanced",
+  "used": "World map"
+ }
+]
