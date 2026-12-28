@@ -106,10 +106,20 @@ const plain = (data: Float32Array, width: number, format: THREE.PixelFormat) => 
 export const liveRows = (crew: Crew, rows: number) => plain(new Float32Array(crew.names.length * 12 * rows), crew.names.length * 3, THREE.RGBAFormat)
 
 const load = (t: THREE.Texture, i: N, width = WIDE): N => textureLoad(t, ivec2(i.mod(int(width)), i.div(int(width))))
+/** The rider's jacket, painted over whatever clothes the figure came in. Heights and lengths are of the figure at rest, arms out and down, metres. */
+export interface Jacket { /** Its lower edge. */ hem: number; /** The middle of the band round the chest. */ chest: number; /** Where the elbow and the wrist are, down and out along the arm. */ elbow: number; wrist: number; /** The middle of the helmet. */ crown: THREE.Vector3 }
+/** Where the shirt of a figure ends, above the hips, if not at the usual place. */
+const HEM: Record<string, number> = { 'sports-female-02': 0.055 }
+/** Room for hair in the helmet (cyclists.ts), from its middle: ahead, up and to the side. */
+const ROOMY = new THREE.Vector3(0.15, 0.108, 0.103)
+const outward = (p: THREE.Vector3) => Math.abs(p.z) - p.y
+export const jacketOf = (crew: Crew, f: Figure): Jacket => { const at = (n: string) => f.rest[crew.index.get(n)!]; return { hem: at('Pelvis').y + (HEM[f.id] ?? -0.035), chest: at('Spine2').y - 0.05, elbow: outward(at('R_Forearm')), wrist: outward(at('R_Hand')), crown: at('Head').clone().add(new THREE.Vector3(0.017, 0.122, 0)) } }
+/** The jacket is the yellow of the game's own sign, a little duller, as cloth is. */
+export const LOOK = { jacket: '#dd9a1c', band: '#efe6d0', gloves: '#1c4a4e' }
 /** One material for everybody. `poses` holds the rows that `play` points at. */
-export function crewMaterial(crew: Crew, poses: THREE.Texture, own?: { colour: THREE.Texture; slope: THREE.Texture; /** 1 when the picture is taken from the rider's eyes. */ eyes: N; /** 1 with gloves on. */ gloves: N }): THREE.MeshStandardNodeMaterial {
+export function crewMaterial(crew: Crew, poses: THREE.Texture, own?: { colour: THREE.Texture; slope: THREE.Texture; /** 1 when the picture is taken from the rider's eyes. */ eyes: N; /** 1 with gloves on. */ gloves: N; jacket: Jacket }): THREE.MeshStandardNodeMaterial {
   const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), who = attribute('who', 'vec4') as N, play = attribute('play', 'vec4') as N, place = attribute('place', 'vec4') as N, turn = attribute('turn', 'vec4') as N
-  const vNormal = varyingProperty('vec3', 'crewNormal') as N, vUv = varyingProperty('vec2', 'crewUv') as N, vMore = varyingProperty('vec3', 'crewMore') as N, vPart = varyingProperty('vec2', 'crewPart') as N, spin = (v: N): N => v.add(cross(turn.xyz, cross(turn.xyz, v).add(v.mul(turn.w))).mul(2))
+  const vNormal = varyingProperty('vec3', 'crewNormal') as N, vUv = varyingProperty('vec2', 'crewUv') as N, vMore = varyingProperty('vec3', 'crewMore') as N, vPart = varyingProperty('vec2', 'crewPart') as N, vRest = varyingProperty('vec2', 'crewRest') as N, spin = (v: N): N => v.add(cross(turn.xyz, cross(turn.xyz, v).add(v.mul(turn.w))).mul(2))
   m.positionNode = Fn(() => {
     // Figures have different numbers of triangles: the rest fall together into nothing.
     const i: N = int(vertexIndex), at: N = i.lessThan(int(who.y)).select(i, int(0)), k: N = int(load(crew.ids, int(who.x).add(at)).r).toVar(), a: N = load(crew.corners, k.mul(2)).toVar(), b: N = load(crew.corners, k.mul(2).add(1)).toVar()
@@ -119,8 +129,13 @@ export function crewMaterial(crew: Crew, poses: THREE.Texture, own?: { colour: T
       r0.addAssign((row(0) as N).mul(share)); r1.addAssign((row(1) as N).mul(share)); r2.addAssign((row(2) as N).mul(share)); if (j < 3) left.subAssign(share)
       if (own) { const q: N = bones.shiftRight(j * 6).bitAnd(63).sub(6), inside: N = q.greaterThanEqual(int(0)).and(q.lessThan(int(46))), of: N = q.mod(int(23)); part.addAssign(vec2(inside.and(of.greaterThanEqual(int(5))).select(share, float(0)), inside.and(of.greaterThanEqual(int(7))).select(share, float(0)))) }
     }
-    const oct: N = vec2(int(b.x).bitAnd(255), int(b.x).shiftRight(8)).div(255).mul(2).sub(1).toVar(), up: N = float(1).sub(oct.x.abs()).sub(oct.y.abs()).toVar(), fold: N = up.negate().max(0).toVar(), n: N = vec3(oct.x.sub(oct.x.sign().mul(fold)), up, oct.y.sub(oct.y.sign().mul(fold))).normalize().toVar(), p: N = vec4(own ? a.xyz.add(n.mul(smoothstep(0.3, 0.6, part.y).mul(own.gloves).mul(0.0028))) : a.xyz, 1)
-    if (own) vPart.assign(part)
+    const oct: N = vec2(int(b.x).bitAnd(255), int(b.x).shiftRight(8)).div(255).mul(2).sub(1).toVar(), up: N = float(1).sub(oct.x.abs()).sub(oct.y.abs()).toVar(), fold: N = up.negate().max(0).toVar(), n: N = vec3(oct.x.sub(oct.x.sign().mul(fold)), up, oct.y.sub(oct.y.sign().mul(fold))).normalize().toVar(), hand: N = smoothstep(0.3, 0.6, part.y)
+    // Gloves have a thickness, and so have sleeves: some figures came with bare arms.
+    let spot: N = a.xyz
+    // Hair that would come through the helmet is pressed down under it.
+    if (own) { const c = own.jacket.crown, mid: N = vec3(c.x, c.y, c.z), out: N = a.xyz.sub(mid).toVar(), far: N = out.div(vec3(ROOMY.x, ROOMY.y, ROOMY.z)).length().max(1); spot = mid.add(out.div(mix(float(1), far, smoothstep(c.y - 0.045, c.y - 0.01, a.y)))) }
+    const p: N = vec4(own ? spot.add(n.mul(hand.mul(own.gloves).mul(0.0028).add(smoothstep(0.2, 0.8, part.x).mul(hand.oneMinus()).mul(0.005)))) : a.xyz, 1)
+    if (own) { vPart.assign(part); vRest.assign(vec2(a.y, a.z.abs().sub(a.y))) }
     vNormal.assign(spin(vec3(dot(r0.xyz, n), dot(r1.xyz, n), dot(r2.xyz, n)))); const w: N = int(a.w); vUv.assign(vec2(w.bitAnd(4095), w.shiftRight(12)).add(0.5).div(4096)); vMore.assign(vec3(who.z, who.w, play.w))
     return spin(vec3(dot(r0, p), dot(r1, p), dot(r2, p)).mul(place.w)).add(place.xyz)
   })()
@@ -132,9 +147,14 @@ export function crewMaterial(crew: Crew, poses: THREE.Texture, own?: { colour: T
   m.metalnessNode = smoothstep(0.02, 0.004, skin.r.add(skin.g).add(skin.b))
   const speck = fract(fract(dot(screenCoordinate, vec2(0.06711056, 0.00583715))).mul(52.9829189)); m.maskNode = skin.a.greaterThan(0.45).and(vMore.z.greaterThan(speck)); m.maskShadowNode = vMore.z.greaterThan(0.3).and(skin.a.greaterThan(0.45))
   if (own) {
-    // Gloves are painted on: black leather with a seam at the wrist and a grain. From the rider's own eyes only the arms are seen, but the shadow keeps the rest.
-    const glove: N = smoothstep(0.46, 0.5, vPart.y).mul(own.gloves), grain: N = fract(vUv.x.mul(900).sin().mul(43.7).add(vUv.y.mul(1100).sin().mul(17.3))), hem: N = smoothstep(0.46, 0.5, vPart.y).mul(smoothstep(0.66, 0.6, vPart.y))
-    m.colorNode = mix(skin.rgb, vec3(0.022, 0.02, 0.019).mul(grain.mul(0.5).add(0.75)).add(hem.mul(0.02)), glove); m.roughnessNode = mix(mix(float(0.88), float(0.58), head), float(0.52), glove)
+    // The jacket keeps the folds of the clothes under it and loses their colours: each dot is set against the cloth around it.
+    const { hem, chest, elbow, wrist } = own.jacket, grey = (c: N): N => c.rgb.dot(vec3(0.3, 0.6, 0.1)).add(0.004), fold: N = grey(skin).div(grey((texture(own.colour, vUv) as N).level(5))).clamp(0.45, 1.5).pow(0.7), on: N = smoothstep(hem - 0.003, hem + 0.003, vRest.x).mul(head.oneMinus()).mul(smoothstep(0.5, 0.46, vPart.y))
+    const stripe = (x: N, middle: number, half: number): N => smoothstep(half + 0.002, half - 0.002, x.sub(middle).abs()), band: N = mix(stripe(vRest.x, chest, 0.04), stripe(vRest.y, elbow + (wrist - elbow) * 0.55, 0.03), smoothstep(0.45, 0.55, vPart.x))
+    const paint = (c: string): N => { const { r, g, b } = new THREE.Color(c); return vec3(r, g, b) }, worn: N = mix(skin.rgb, mix(paint(LOOK.jacket), paint(LOOK.band), band).mul(fold), on)
+    // Gloves are painted on: wool with a seam at the wrist and a grain. From the rider's own eyes only the arms are seen, but the shadow keeps the rest.
+    const glove: N = smoothstep(0.46, 0.5, vPart.y).mul(own.gloves), grain: N = fract(vUv.x.mul(900).sin().mul(43.7).add(vUv.y.mul(1100).sin().mul(17.3))), cuff: N = smoothstep(0.46, 0.5, vPart.y).mul(smoothstep(0.66, 0.6, vPart.y))
+    m.colorNode = mix(worn, paint(LOOK.gloves).mul(grain.mul(0.5).add(0.75)).add(cuff.mul(0.02)), glove); m.roughnessNode = mix(mix(mix(float(0.88), float(0.58), head), float(0.66), on), float(0.85), glove)
+    m.metalnessNode = (m.metalnessNode as N).mul(on.oneMinus())
     m.maskNode = skin.a.greaterThan(0.45).and(own.eyes.lessThan(0.5).or(vPart.x.greaterThan(0.5))); m.maskShadowNode = skin.a.greaterThan(0.45)
     // Folds and seams, from the slope of the picture along the surface.
     const lean: N = (texture(own.slope, vUv) as N).xy.mul(2).sub(1), px: N = dFdx(positionWorld), py: N = dFdy(positionWorld), ux: N = dFdx(vUv), uy: N = dFdy(vUv), n: N = vNormal.normalize(), r1: N = cross(py, n), r2: N = cross(n, px)
