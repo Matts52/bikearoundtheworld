@@ -378,27 +378,30 @@ if (records.sides) data.sideUnsure = edges.flatMap((e, i) => { const b = data.bi
 }
 // A copy of a kerbside bikeway that had to stay, because other paths are joined to it, is laid on the bikeway the city records: one bikeway, where it is, and not a second one in a car lane.
 {
-  const near = new Grid<{ line: Line; e: PackEdge; bikes: { mid: number }[]; left: number; right: number }>(40), only = nodes.map(() => true), STEP = 4; let moved = 0, paths = 0
-  // The city's record has no side for a one-way street. Where the map draws that bikeway along the left kerb, it is on the left.
-  const drawn = new Grid<Line>(40), sided: string[] = []
-  for (const e of edges) if (e.kind === 'path' && e.cls === 'cycleway' && e.bikeOk) { const [w, so, ea, n] = boxOf(e.pts); drawn.add(new Line(e.pts), w, so, ea, n) }
+  const near = new Grid<{ line: Line; e: PackEdge; bikes: { mid: number; dirs: number[] }[]; left: number; right: number }>(40), only = nodes.map(() => true), STEP = 4; let moved = 0, paths = 0
+  // The city's record has no side for a one-way street. Where the map draws that bikeway along the left kerb, it is on the left. A path against the cars is another bikeway, and says nothing about this one.
+  const drawn = new Grid<{ line: Line; oneway: boolean }>(40), sided: string[] = []
+  for (const e of edges) if (e.kind === 'path' && e.cls === 'cycleway' && e.bikeOk) { const [w, so, ea, n] = boxOf(e.pts); drawn.add({ line: new Line(e.pts), oneway: e.oneway }, w, so, ea, n) }
+  const open = (e: PackEdge, id: number) => e.kind === 'street' && e.oneway && !e.bikeLeft && !e.bikeBoth && !e.bridge && data.bike[id]?.f?.type === 'separated' && !data.bike[id]?.b, onRight = new Set<PackEdge>()
   if (!records.sides) edges.forEach((e, id) => {
-    if (e.kind !== 'street' || !e.oneway || e.bikeLeft || e.bikeBoth || e.bridge || data.bike[id]?.f?.type !== 'separated' || data.bike[id]?.b) return
+    if (!open(e, id)) return
     const line = new Line(e.pts), half = sectionOf(e, data.bike[id]!.f, null).left; let left = 0, right = 0, n = 0
     for (let d = Math.min(3, line.length / 2); d < line.length; d += 5) {
       const q = line.place(d); let l = false, r = false; n++
-      for (const o of drawn.around(q.p, 14)) { const h = o.nearest(q.p), x = Math.cos(q.heading) * (h.p[1] - q.p[1]) - Math.sin(q.heading) * (h.p[0] - q.p[0]); if (h.s < 0.5 || h.s > o.length - 0.5 || Math.abs(Math.cos(h.heading - q.heading)) < 0.9 || Math.abs(x) < half - 4 || Math.abs(x) > half + 5) continue; if (x > 0) l = true; else r = true }
+      for (const { line: o, oneway } of drawn.around(q.p, 14)) { const h = o.nearest(q.p); if (oneway && Math.cos(h.heading - q.heading) < 0) continue; const x = Math.cos(q.heading) * (h.p[1] - q.p[1]) - Math.sin(q.heading) * (h.p[0] - q.p[0]); if (h.s < 0.5 || h.s > o.length - 0.5 || Math.abs(Math.cos(h.heading - q.heading)) < 0.9 || Math.abs(x) < half - 4 || Math.abs(x) > half + 5) continue; if (x > 0) l = true; else r = true }
       if (l) left++; if (r) right++
     }
-    if (left > n * 0.6 && right < n * 0.2) { e.bikeLeft = true; sided.push(e.name) }
+    if (left > n * 0.6 && right < n * 0.2) { e.bikeLeft = true; sided.push(e.name) } else if (right) onRight.add(e)
   })
+  // A piece between two that are on the left is on the left as well, if the map shows nothing on its right.
+  if (!records.sides) edges.forEach((e, id) => { if (open(e, id) && !onRight.has(e) && [e.a, e.b].every((n) => edges.some((o) => o !== e && (o.a === n || o.b === n) && o.name === e.name && o.oneway && o.bikeLeft && sided.includes(o.name)))) { e.bikeLeft = true; sided.push(e.name) } })
   report['one-way streets whose bikeway the map draws on the left'] = count(sided, (n) => n)
   edges.forEach((e, id) => {
     if (e.kind !== 'path') only[e.a] = only[e.b] = false
     if (e.kind !== 'street') return
-    const bike = data.bike[id], x = sectionOf(e, bike?.f ?? null, bike?.b ?? null), groups: { from: number; to: number }[] = []
-    for (const s of x.strips) if (s.kind === 'bike') { const l = groups[groups.length - 1]; if (l && Math.abs(l.to - s.from) < 0.05) l.to = s.to; else if (l && Math.abs(l.from - s.to) < 0.05) l.from = s.from; else groups.push({ from: s.from, to: s.to }) }
-    if (groups.length) { const [w, so, ea, n] = boxOf(e.pts); near.add({ line: new Line(e.pts), e, bikes: groups.map((g) => ({ mid: (g.from + g.to) / 2 })), left: x.left, right: x.right }, w - 16, so - 16, ea + 16, n + 16) }
+    const bike = data.bike[id], x = sectionOf(e, bike?.f ?? null, bike?.b ?? null), groups: { from: number; to: number; dirs: number[] }[] = []
+    for (const s of x.strips) if (s.kind === 'bike') { const l = groups[groups.length - 1]; if (l && Math.abs(l.to - s.from) < 0.05) { l.to = s.to; l.dirs.push(s.dir) } else if (l && Math.abs(l.from - s.to) < 0.05) { l.from = s.from; l.dirs.push(s.dir) } else groups.push({ from: s.from, to: s.to, dirs: [s.dir] }) }
+    if (groups.length) { const [w, so, ea, n] = boxOf(e.pts); near.add({ line: new Line(e.pts), e, bikes: groups.map((g) => ({ mid: (g.from + g.to) / 2, dirs: g.dirs })), left: x.left, right: x.right }, w - 16, so - 16, ea + 16, n + 16) }
   })
   const ends = new Map<number, Vec[]>()
   const laid = edges.filter((e) => e.kind === 'path' && e.cls === 'cycleway' && e.bikeOk).map((e) => {
@@ -408,7 +411,7 @@ if (records.sides) data.sideUnsure = edges.flatMap((e, i) => { const b = data.bi
       for (const o of near.near(q.p[0], q.p[1], q.p[0], q.p[1])) {
         const h = o.line.nearest(q.p)
         if (o.e.bridge !== e.bridge || h.s < 1 || h.s > o.line.length - 1 || Math.abs(Math.cos(h.heading - q.heading)) < 0.9 || h.side > o.left - 0.5 || h.side < 0.5 - o.right) continue
-        for (const { mid } of o.bikes) { const d = mid - h.side; if (Math.abs(d) < best) { best = Math.abs(d); by = [-Math.sin(h.heading) * d, Math.cos(h.heading) * d] } }
+        for (const { mid, dirs } of o.bikes) { const d = mid - h.side, way = Math.cos(h.heading - q.heading) > 0 ? 1 : -1; if (Math.abs(d) < 5 && (!e.oneway || dirs.includes(way)) && Math.abs(d) < best) { best = Math.abs(d); by = [-Math.sin(h.heading) * d, Math.cos(h.heading) * d] } }
       }
       return by
     })

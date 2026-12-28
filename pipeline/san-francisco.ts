@@ -80,7 +80,7 @@ export async function sanFrancisco({ raw, taken, pt, toLonLat, inArea, osm }: Fr
 
   // ---------- City records joined to streets by name, position and direction
   let placed = 0, stopsShared = 0, stopsMoved = 0, unmatched = 0
-  const signs = [...new Map([...JSON.parse(raw('signs.json').toString()).elements, ...JSON.parse(raw(`signs${PART}.json`).toString()).elements].map((o: Osm) => [o.id, o])).values()] as Osm[], mapSigns = { 'on the map and on record': 0, 'on the map only, now not known': 0, 'at a light, or fits no street end': 0 }
+  const signs = [...new Map([...JSON.parse(raw('signs.json').toString()).elements, ...JSON.parse(raw(`signs${PART}.json`).toString()).elements].map((o: Osm) => [o.id, o])).values()] as Osm[], mapSigns = { 'on the map and on record': 0, 'on the map only, now not known': 0, 'other ways into an all-way stop on the map, now not known': 0, 'at a light, or fits no street end': 0 }
   const fit: Records['fit'] = (streets, data) => {
     const { edges, nodes } = streets, turnedRound = new Set<number>()
     edges.forEach((edge, id) => {
@@ -204,6 +204,8 @@ export async function sanFrancisco({ raw, taken, pt, toLonLat, inArea, osm }: Fr
           if (a && g.carMay(e, dir) && left < best && g.junctions[a.junction].approaches.length > 2 && !g.junctions[a.junction].signal) { best = left; key = `${e.id}:${g.end(e, dir)}` }
         } }
         if (!key) mapSigns['at a light, or fits no street end']++; else if (stopKeys.has(key)) mapSigns['on the map and on record']++; else { mapSigns['on the map only, now not known']++; doubt.add(key) }
+        // An all-way stop on the map is about every street that comes in.
+        if (key && o.tags?.stop === 'all') { const node = Number(key.split(':')[1]), j = g.junctions[g.junctionOf[node]!]; if (j) for (const a of j.approaches) { const k = `${a.edge}:${g.end(g.edges[a.edge], a.dir)}`; if (edges[a.edge].kind === 'street' && g.carMay(g.edges[a.edge], a.dir) && !stopKeys.has(k) && !doubt.has(k)) { mapSigns['other ways into an all-way stop on the map, now not known']++; doubt.add(k) } } }
       }
       const lost = stopsLostAt.map((p) => g.junctions.filter((j) => !j.signal && dist(j.p, p) < 40).sort((a, b) => dist(a.p, p) - dist(b.p, p))[0]).filter((j) => j !== undefined)
       for (const j of new Set(lost)) for (const a of j.approaches) { const key = `${a.edge}:${g.end(g.edges[a.edge], a.dir)}`; if (edges[a.edge].kind === 'street' && !stopKeys.has(key)) doubt.add(key) }

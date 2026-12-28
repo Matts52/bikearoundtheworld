@@ -18,8 +18,8 @@ Builds: first look, commit e94ee3a; second look, commit cab11dd after New York w
 | Major | Market Street: a piece shown as a path; who may still drive there | safety | Fixed. Ride-hail is named only where the map lets it in, test. Streetcars are still not named |
 | Major | Parking nobody recorded was scored as none on two closed streets | safety | Fixed: "parking not known", and the score stays higher. Test |
 | Major | Southbound Embarcadero shows protection the city does not record; 710 m of bikeway missing | fidelity | Fixed: a painted lane, or "not known" where the city's compass letter is wrong |
-| Major | Stop signs lost to street names; Union and Taylor has none | fidelity | Names fixed. 62 stops that only OpenStreetMap has are still missing: backlog 50 |
-| Major | Bike paths drawn a second time inside the car lanes, about 600 m: Beale, 3rd, 7th | fidelity | Open: backlog 50 |
+| Major | Stop signs lost to street names; Union and Taylor has none | fidelity | Fixed: names, and 138 street ends where only OpenStreetMap has a stop now say "not known", all-way stops included. The release gate called this a blocker. Test |
+| Major | Bike paths drawn a second time inside the car lanes, about 600 m: Beale, 3rd, 7th | fidelity | Fixed: one bikeway, on the kerb the map shows; 40 m left where paths meet junctions. The release gate called this a blocker. Test |
 | Major | Private cars on Powell | fidelity | Fixed |
 | Minor | Salesforce Tower as white stone | code | Fixed: glass where the map says glass |
 | Minor | Skyline built in one go, and its shapes changed outside downtown; "Alamo" found car rentals first; parked cars claimed on closed streets | code, safety | Fixed |
@@ -32,7 +32,7 @@ Builds: first look, commit e94ee3a; second look, commit cab11dd after New York w
 | Major | From Twin Peaks the towers float in white haze | playtest | Open: backlog 51 |
 | Major | A ride to the Ferry Building from Powell and Market sets off the wrong way, then turns round behind two buses | playtest | Open: backlog 53 |
 | Major | The map opens on Duboce Park, and nothing on it says that downtown is there | playtest | Open: backlog 54 |
-| Major | A rider can pedal up 35 of 41 freeway ramps from end to end | qa | Fixed: stopped at the foot, with the reason. Test over every ramp that meets a street |
+| Major | A rider can pedal up 35 of 41 freeway ramps from end to end | qa | Fixed: stopped near the foot, with the reason. Test over San Francisco's ramps of 40 m or more; the gate tried New York's |
 | Major | "City Hall" cannot be found, and "Ferry Building" finds two tram stops first | qa | Fixed. Test. Sutro Tower is not in the downloaded data: backlog 54 |
 | Major | The Embarcadero ride passes Pier 39, crosses the road and ends in a car lane facing back | playtest | Fixed: it ends on the promenade at Pier 39, all at level 1. Test |
 | Minor | The survey gives the Aronson Building 132 m for 55 on the map, probably from the tower next door; people on foot still walk inside about 1.5 km of bike path; one 63 m piece of Market still lets cars in | qa | Open: backlog 50 and 51 |
@@ -57,4 +57,20 @@ Seen by the builder and open: the transit terminal covers half of Natoma Street;
 
 Compared with the city's records and OpenStreetMap, not with photos or a visit.
 
-@@SCORES@@
+## Scores
+
+Given by `release-critic` on 252cf4f, before the two blockers below were worked on.
+
+| Criterion | 0-5 | Evidence |
+|---|--:|---|
+| Ride | 0 | Not tested: no human has played |
+| Truth | 2 | 3 of 21 hard places wrong, 2 not verified |
+| Route honesty | 3 | None of 1,698 routes left the map; "Turn left on Howard Street" on a ride along the shore |
+| Street life | 2 | No private cars on the closed part of Market; people stand in the road on Crestline Drive |
+| Comfort and clarity | 3 | The freeway message is clear; on a narrow phone the credits cover part of the speed card |
+| Performance and reliability | 2 | Within the budget for the whole game, over the cycle's own allowance on old scenes; 30 minutes of memory not tested |
+| Engineering | 3 | Tests pass; some proved less than the documents said, now reworded |
+
+**The gate's decision:** another short cycle, for two blockers: stop signs only the map has shown as certainly none, and bike paths drawn inside car lanes. @@RECHECK@@
+
+Three changes that would raise the score most: fix those two; have the player ride the Embarcadero and Market for ten minutes; win back the frame time (backlog 55) and test 30 minutes of memory downtown.

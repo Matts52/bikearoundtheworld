@@ -53,13 +53,13 @@ T-1 to T-8 are built. Main, with New York, was merged in during the cycle. What 
 
 | ID | Result |
 |---|---|
-| T-1 | One map of two boxes, 736 km of street. Nothing rideable outside them, by test |
+| T-1 | One map of two boxes, 736 km of street. The map's edge stops the rider; the test allows streets to run 60 m past it |
 | T-2 | Downtown outlines from OpenStreetMap, heights from the 2023 laser survey, 1,325 buildings in several heights |
 | T-3 | A level bay, piers, and a shore that holds. Only San Francisco's low ground counts as sea |
-| T-4 | No private car starts, turns or parks on the closed part of Market Street, by test |
+| T-4 | No private car starts, turns or parks on the closed part of Market Street, by test. 63 m near 1st Street that the map leaves open is not part of it |
 | T-5 | Tunnels left out and named |
-| T-6 | Decks from the survey; the Bay Bridge is modelled by eye. A rider who pedals at a freeway ramp is stopped at its foot, by test |
-| T-7 | Tower fronts and a skyline from across the city; judged from pictures, no test. The Transamerica Pyramid, City Hall and the Ferry Building have their shape |
+| T-6 | Decks from the survey; the Bay Bridge is modelled by eye. A rider who pedals at a freeway ramp is stopped near its foot: by test for San Francisco's ramps of 40 m or more, along their middle; off the middle a rider got up to 45 m |
+| T-7 | Tower fronts and a skyline from across the city; judged from pictures, no test: they read well from the street, the Embarcadero and Dolores Park, and float in haze from Twin Peaks. The Transamerica Pyramid, City Hall and the Ferry Building have their shape |
 | T-8 | "Ride the Embarcadero", 4.1 km from the ballpark to Pier 39, all of it at level 1. It ends on the promenade |
 
 **Scores changed in every city.** One-way streets with several lanes now count as the method says ([BUG-12](../bugs/bug-12-one-way-lanes.md)): 58 km of San Francisco, 11 km of New York and half a kilometre of Saskatoon score higher than before. Routes there may differ.
@@ -68,18 +68,18 @@ T-1 to T-8 are built. Main, with New York, was merged in during the cycle. What 
 
 ## Speed
 
-Old and new builds in turns, Apple M1 Pro, headless Chrome, 1920x1080, `high`, other work on the machine (load 4 to 5). For comparing, not for what a player sees.
+Old and new builds in turns, Apple M1 Pro, headless Chrome, 1920x1080, `high`, other work on the machine (load 4 to 5). For comparing, not for what a player sees. The first three rows are the final code, four rounds; the rest were timed one to three commits earlier.
 
 | | Before | After | Allowance |
 |---|--:|--:|---|
-| Valencia, median | 9.6 ms | 10.5 ms | +0.5: missed here; +0.5 in the engineer's five rounds |
-| Scott, median | 8.3 ms | 9.3 ms | +0.5: **missed** |
-| Market at Van Ness, median | 8.2 ms | 12.3 ms | +0.5: **missed** |
+| Valencia, median | 9.4 ms | 10.0 ms | +0.5: **missed**, by 0.1 |
+| Scott, median | 7.5 ms | 9.3 ms | +0.5: **missed** |
+| Market at Van Ness, median | 8.8 ms | 12.2 ms | +0.5: **missed** |
 | The Wiggle, 99th percentile | 16.5 and 18.3 ms | 18.4 and 19.7 ms | no higher: **missed**. The engineer saw 34 ms, not seen again |
 | Downtown scenes, median | | 5.1 to 8.6 ms, Valencia 8.2 to 9.6 | within 2 ms of Valencia: met |
 | Downtown scenes, 99th percentile | | 8.7 to 11.4 ms | under 33: met |
 | First download | 6.5 MB | 8.7 MB | 9.2: met |
-| First pedal | 5.2 and 5.4 s | 5.8 and 5.7 s | +0.5 s: met |
+| First pedal | 5.2 and 5.4 s | 5.8 and 5.7 s | +0.5 s: met on average (+0.4), missed in one pair |
 | Longest block at the start | 553 and 649 ms | 484 and 473 ms | no longer: met |
 | Script memory after loading | 94 MB | 120 MB | |
 
