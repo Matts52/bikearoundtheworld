@@ -31,9 +31,11 @@ export const stacks: Record<Stack, { colour: THREE.DataArrayTexture; slope: THRE
 
 /** Every place where a stack is read, so that the photographs can take the place of the flat colours. */
 const readers: N[] = []
+/** Reads a stack's picture. Every read goes through here: one that is not on the list, in a shader built before the photographs came, would show the flat colours for ever, and too bright, for the means are changed under it. */
+export const reading = (t: THREE.Texture, at: N): N => { const own: N = texture(t, at); readers.push(own); return own }
 /** One surface at a place on it, given in metres. `layer` may be a number or a node. `mean` is the layer's own mean colour, to divide by where a building has a colour of its own. */
 export function surface(stack: Stack, layer: N, metres: N, blur?: N): { colour: N; lean: N; rough: N; high: N; mean: N } {
-  const s = stacks[stack], k: N = typeof layer === 'number' ? float(layer) : layer, at = metres.div(s.metres.element(k.toInt())), read = (t: THREE.Texture): N => { const own: N = texture(t, at); readers.push(own); const n = own.depth(k.toInt()); return blur ? n.level(blur) : n }
+  const s = stacks[stack], k: N = typeof layer === 'number' ? float(layer) : layer, at = metres.div(s.metres.element(k.toInt())), read = (t: THREE.Texture): N => { const n = reading(t, at).depth(k.toInt()); return blur ? n.level(blur) : n }
   const c = read(s.colour), o = read(s.slope)
   return { colour: c.rgb, lean: o.xy.mul(2).sub(1), rough: o.b, high: o.a, mean: s.mean.element(k.toInt()) }
 }

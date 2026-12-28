@@ -5,7 +5,7 @@ import type { Landmark } from '../src/world/pack.ts'
 import type { Building } from './frame.ts'
 
 /** `at`: a point inside it, longitude and latitude. */
-interface Sight { id: string; name: string; at: [number, number]; /** A point in a part that the record keeps as a building beside it. */ leg?: [number, number] }
+interface Sight { id: string; name: string; at: [number, number]; /** A point in a part that the record keeps as a building beside it. */ leg?: [number, number]; /** Cranes stood over it when it was surveyed, so its highest point is not a roof. */ cranes?: true }
 const SIGHTS: Record<string, Sight[]> = {
   'sf-wiggle': [
     { id: 'transamerica', name: 'Transamerica Pyramid', at: [-122.40278, 37.79519] }, { id: 'coit', name: 'Coit Tower', at: [-122.40582, 37.80237] }, { id: 'salesforce', name: 'Salesforce Tower', at: [-122.39690, 37.78980] },
@@ -18,7 +18,10 @@ const SIGHTS: Record<string, Sight[]> = {
   'new-york': [
     { id: 'woolworth', name: 'Woolworth Building', at: [-74.00805, 40.71245] }, { id: 'spruce', name: '8 Spruce Street', at: [-74.00555, 40.71085] }, { id: 'arch', name: 'Washington Square Arch', at: [-73.99710, 40.73125] }, { id: 'ny-city-hall', name: 'New York City Hall', at: [-74.00590, 40.71275] },
   ],
-  saskatoon: [{ id: 'bessborough', name: 'Delta Bessborough', at: [-106.65896, 52.12610] }],
+  saskatoon: [
+    { id: 'bessborough', name: 'Delta Bessborough', at: [-106.65896, 52.12610] },
+    { id: 'nutrien', name: 'Nutrien Tower', at: [-106.66558, 52.12362], cranes: true }, { id: 'river-landing-east', name: 'River Landing East Tower', at: [-106.66468, 52.12327], cranes: true },
+  ],
 }
 /** Beyond New York's riding area, seen from its streets and bridges. */
 export const BEYOND: Sight[] = [
@@ -30,10 +33,10 @@ const half = (l: number[]) => Math.round(l.sort((a, b) => a - b)[l.length >> 1] 
 const middle = (rings: Vec[][]): Vec => { const at = rings.map((r): Vec => [0, 1].map((k) => (Math.min(...r.map((p) => p[k])) + Math.max(...r.map((p) => p[k]))) / 2) as Vec); return [half(at.map((p) => p[0])), half(at.map((p) => p[1]))] }
 /** `kept` are the buildings of the pack, in the order of their numbers. `peak`: how high the highest point inside an outline is, where a survey can say. */
 export function sightsOf(city: string, kept: Omit<Building, 'holes'>[], pt: (p: number[]) => Vec, peak?: (ring: Vec[]) => number): Landmark[] {
-  return (SIGHTS[city] ?? []).map(({ id, name, at, leg }): Landmark => {
+  return (SIGHTS[city] ?? []).map(({ id, name, at, leg, cranes }): Landmark => {
     // A record may hold one sight as several outlines, one inside the other: the largest is it, the rest are parts.
     const p = pt(at), q = leg && pt(leg), found = kept.flatMap((b, building) => (inside(p, b.ring) || (q && inside(q, b.ring)) ? [{ building, pts: b.ring }] : [])).sort((a, b) => Math.abs(area(b.pts)) - Math.abs(area(a.pts))); if (!found.length) throw new Error(`no building stands where ${name} should be`)
-    const b = kept[found[0].building], top = peak?.(b.ring) ?? Math.max(b.h, ...(b.tiers ?? []).map((t) => t.h)), also = found.slice(1)
+    const b = kept[found[0].building], top = (cranes ? undefined : peak?.(b.ring)) ?? Math.max(b.h, ...(b.tiers ?? []).map((t) => t.h)), also = found.slice(1)
     return { id, name, kind: 'building', ...found[0], h: b.h, ...(b.how ? { how: b.how } : {}), ...(top > b.h ? { top } : {}), ...(b.tiers?.length ? { hub: middle(b.tiers.map((t) => t.ring)) } : {}), ...(also.length ? { also } : {}) }
   })
 }

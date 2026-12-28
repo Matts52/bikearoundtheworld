@@ -1,4 +1,4 @@
-# BUG-52: Dragging with the mouse is janky
+# BUG-54: Dragging with the mouse is janky
 
 Status: fixed, 2026-12-28, `tests/game.test.ts` and `tests/flight.test.ts`. Reported by Matt the same day: "very janky and awkward". Severity: high, it is how one looks round. Matt has not yet tried the fix.
 

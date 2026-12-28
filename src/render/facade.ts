@@ -29,6 +29,7 @@ export interface Pane {
   /** From the start of the grid to this piece's left end, and the height of the grid's first floor line. */ from?: number; datum: number
   pitch: number; tall: number; wide: number; high: number; sill: number; rise?: number
   fill?: Fill; panes?: Panes_; round?: Round; frame?: number; /** Share of openings that are there, 0 to 1. */ share?: number; /** It stands on the ground, so it is dirty at its foot. */ low?: boolean
+  /** How little the weather shows on it, 0 to 1. */ clean?: number; /** Cut into deep courses with joints between them. */ rustic?: boolean
 }
 const grow = <T extends Float32Array | Uint16Array | Int16Array | Uint8Array | Uint32Array>(old: T): T => { const out = new (old.constructor as new (n: number) => T)(old.length * 2); out.set(old as never); return out }
 /** Colours are kept as square roots, so that eight bits are enough for dark ones. */
@@ -64,7 +65,7 @@ export class Walls extends Quads {
     this.at[k * 2] = s; this.at[k * 2 + 1] = up
     this.cell[k * 4] = sixteen(p.pitch); this.cell[k * 4 + 1] = sixteen(p.tall); this.cell[k * 4 + 2] = sixteen(p.wide); this.cell[k * 4 + 3] = sixteen(p.high)
     this.open[k * 4] = sixteen(p.sill); this.open[k * 4 + 1] = sixteen(p.rise ?? 0); this.open[k * 4 + 2] = seed & 1023; this.open[k * 4 + 3] = code
-    this.trim[k * 4] = eight(trim.r); this.trim[k * 4 + 1] = eight(trim.g); this.trim[k * 4 + 2] = eight(trim.b)
+    this.trim[k * 4] = eight(trim.r); this.trim[k * 4 + 1] = eight(trim.g); this.trim[k * 4 + 2] = eight(trim.b); this.trim[k * 4 + 3] = Math.round(Math.min(1, p.clean ?? 0) * 127) + (p.rustic ? 128 : 0)
   }
   /** From a to b with the outside on the right. */
   quad(a: Vec, b: Vec, z0: number, z1: number, p: Pane, tint: THREE.Color, layer: Stuff, trim: THREE.Color, seed: number) {
@@ -155,7 +156,7 @@ const lean = (l: N, n: N, t: N, up: N, strength: number | N): N => t.mul(l.x.mul
 const mellow = (g: N): N => mix(vec3(g.dot(vec3(0.3, 0.55, 0.15))), g, 0.4)
 /** The walls. `afar`: for the skyline, which rises out of the haze. */
 export function wallMaterial(afar = false): THREE.Material {
-  const m = new THREE.MeshPhysicalNodeMaterial(), at: N = uv(), cell = read('cell').mul(65.535), open = read('open').mul(65535), tinted = read('tint'), tint = colourOf(tinted), layer: N = tinted.a.mul(255).add(0.5).floor(), trim = colourOf(read('trim'))
+  const m = new THREE.MeshPhysicalNodeMaterial(), at: N = uv(), cell = read('cell').mul(65.535), open = read('open').mul(65535), tinted = read('tint'), tint = colourOf(tinted), layer: N = tinted.a.mul(255).add(0.5).floor(), trimmed = read('trim'), trim = colourOf(trimmed), care: N = trimmed.a.mul(255).add(0.5).floor(), rustic: N = step(127.5, care), clean: N = care.sub(rustic.mul(128)).div(127)
   const pitch: N = cell.x, tall: N = cell.y, sill: N = open.x.div(1000), high: N = cell.w, rise: N = open.y.div(1000), seed: N = open.z.add(0.5).floor(), code: N = open.w.add(0.5).floor(), part = (from: number, size: number): N => floor(code.div(from)).mod(size)
   const fill = part(1, 8), panes = part(8, 8), round = part(64, 4), frame = part(256, 8), share = part(2048, 8).div(7), low = part(16384, 2), is = (v: N, k: number): N => select(v.sub(k).abs().lessThan(0.5), float(1), float(0))
   const shop = is(fill, 1), door = is(fill, 2), garage = is(fill, 3), curtain = is(fill, 4), shutter = is(fill, 5), sash = is(fill, 0)
@@ -175,8 +176,12 @@ export function wallMaterial(afar = false): THREE.Material {
   // ---- The wall itself: a photographed surface, in this building's colour, with the weather of a hundred years on it.
   const metres: N = vec2(t.dot(P), P.y).add(vec2(seed.mul(0.37), 0)), s = surface('walls', layer, metres), grain: N = mellow(s.colour.div(s.mean.max(0.02))), broad: N = (texture(noise, metres.mul(vec2(0.021, 0.013))) as N).r, streak: N = (texture(noise, vec2(metres.x.mul(0.33), metres.y.mul(0.018))) as N).g, spots: N = (texture(noise, metres.mul(0.13)) as N).r
   const under: N = smoothstep(0, 0.12, sill.sub(y)).mul(smoothstep(1.6, 0, sill.sub(y))).mul(smoothstep(half.add(0.25), half.sub(0.1), x.abs())).mul(there).mul(near), foot: N = smoothstep(1.1, 0, at.y.add(spots.mul(0.5))).mul(low)
-  const dirt: N = broad.mul(0.62).add(0.68).mul(spots.mul(0.3).add(0.85)).mul(float(1).sub(under.mul(streak.mul(0.62)))).mul(float(1).sub(foot.mul(0.42))).mul(smoothstep(0.28, 0.62, streak).mul(0.16).add(0.88))
-  const wall: N = tint.mul(mix(vec3(1), grain, 0.92)).mul(mix(dirt, float(1), curtain.mul(0.7)))
+  const worn: N = broad.mul(0.62).add(0.68).mul(spots.mul(0.3).add(0.85)).mul(float(1).sub(under.mul(streak.mul(0.62)))).mul(float(1).sub(foot.mul(0.42))).mul(smoothstep(0.28, 0.62, streak).mul(0.16).add(0.88))
+  // Stone that is looked after: the same stains, faint, and no runs of soot.
+  const kept: N = broad.mul(0.2).add(0.9).mul(spots.mul(0.12).add(0.94)).mul(float(1).sub(under.mul(streak).mul(0.2))).mul(float(1).sub(foot.mul(0.22))), dirt: N = mix(worn, kept, clean)
+  // Deep courses, each joint half a stone along from the one under it.
+  const course: N = at.y.div(0.38), stoneAt: N = at.x.div(0.82).add(floor(course).mod(2).mul(0.5)), groove: N = line(fract(course.add(0.5)).sub(0.5).abs().mul(0.38), float(0.01), fy).max(line(fract(stoneAt.add(0.5)).sub(0.5).abs().mul(0.82), float(0.007), fx)).mul(rustic), block: N = mix(float(1), hash(floor(stoneAt).add(floor(course).mul(57)).add(seed)).mul(0.1).add(0.95), rustic)
+  const wall: N = tint.mul(mix(vec3(1), grain, 0.92)).mul(mix(dirt, float(1), curtain.mul(0.7))).mul(block).mul(groove.mul(0.4).oneMinus())
   // What is round the opening.
   const ax: N = x.abs().sub(half), over: N = soft(float(0.13).sub(ax), fx).mul(soft(y.sub(headAt(x)), fy)).mul(soft(headAt(x).add(0.24).sub(y), fy)), sills: N = soft(float(0.11).sub(ax), fx).mul(soft(y.sub(sill.sub(0.13)), fy)).mul(soft(sill.sub(y), fy))
   const boards: N = soft(float(0.13).sub(ax), fx).mul(soft(y.sub(sill.sub(0.13)), fy)).mul(soft(head.add(0.17).sub(y), fy)), about: N = there.mul(near).mul(select(round.lessThan(0.5), float(0), select(round.lessThan(1.5), over.max(sills), select(round.lessThan(2.5), sills, boards))))

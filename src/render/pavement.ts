@@ -22,7 +22,7 @@ const LAID: Record<string, Laid> = {
   // Flags five feet square, granite kerbs, steel at the corners, tree beds five feet by up to ten.
   'new-york': { flag: 1.52, walk: 'walk', tint: '#98948b', other: '#86827a', kerb: '#85837f', length: 2.4, pad: ['#8a3a2c', '#c79a2b'], steel: true, well: [1.35, 0.72] },
   saskatoon: { flag: 1.5, walk: 'walk', tint: '#98948c', other: '#87827a', kerb: '#908b82', length: 3, pad: ['#5d4a3d', '#5d4a3d'], well: [0.7, 0.7] },
-  baku: { flag: 0, walk: 'pavers', tint: '#958c7b', other: '#837a6a', kerb: '#959086', length: 1, pad: ['#c79a2b', '#c79a2b'], well: [0.6, 0.6] },
+  baku: { flag: 0.6, walk: 'walk', tint: '#98938a', other: '#88837a', kerb: '#928e86', length: 1, pad: ['#c79a2b', '#c79a2b'], well: [0.6, 0.6] },
 }
 const USUAL: Laid = { flag: 0.91, walk: 'walk', tint: '#989287', other: '#868076', kerb: '#938e84', length: 2.4, pad: ['#c79a2b', '#c79a2b'], well: [0.6, 0.6] }
 export const laidIn = (city: string) => LAID[city] ?? USUAL

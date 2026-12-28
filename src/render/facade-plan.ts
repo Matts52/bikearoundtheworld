@@ -7,7 +7,7 @@ import { area, clamp, inside } from '../geo/polyline.ts'
 import { rng } from '../geo/random.ts'
 import { inCore } from '../world/area.ts'
 import type { City } from '../world/city.ts'
-import { facing, groundFloor, outline, roofOf, wallKey } from '../world/fronts.ts'
+import { facing, groundFloor, outline, roofOf, strollsOf, wallKey } from '../world/fronts.ts'
 import type { PackTile } from '../world/pack.ts'
 import { type Frame, type Pane, type Solids, type Stuff, type Walls } from './facade.ts'
 import { type About, choose, NEW_YORK, SHEETS, type Style } from './facade-style.ts'
@@ -42,7 +42,7 @@ export function planOf(city: City, b: Building, named: Set<string>, afar?: numbe
   // A count of floors that cannot be true of this height, as where a lot has two houses, says nothing.
   const storey = b.h / (said.floors ?? 1), facts = said.floors && (storey < 2.3 || storey > 6.5) ? { ...said, floors: undefined } : said
   const sides = ring.map((a, i): Side => {
-    const c = ring[(i + 1) % ring.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1e-6, u: Vec = [(c[0] - a[0]) / L, (c[1] - a[1]) / L], n: Vec = [u[1], -u[0]], street = afar === undefined && L > 0.9 && b.h > 2.6 && !b.lift ? facing(city.graph, [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], Math.atan2(n[1], n[0])) : null
+    const c = ring[(i + 1) % ring.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1e-6, u: Vec = [(c[0] - a[0]) / L, (c[1] - a[1]) / L], n: Vec = [u[1], -u[0]], street = afar === undefined && L > 0.9 && b.h > 2.6 && !b.lift ? facing(city.graph, [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], Math.atan2(n[1], n[0]), stone ? strollsOf(city.streets.walks) : undefined) : null
     const g = groundFloor(city.ground, a, c, top), za = city.ground.height(a[0], a[1]), zc = city.ground.height(c[0], c[1])
     return { a, c, L, p: a, u, n, street, named: named.has(wallKey(id, i)), shop: false, main: false, foot: g.foot, ground: Math.max(za, zc), floor: g.floor }
   })
@@ -75,7 +75,7 @@ export function planOf(city: City, b: Building, named: Set<string>, afar?: numbe
     } else if (L >= 2.2 && top - base > 2.8) {
       // Walls that no street looks at: in some kinds the same as the front, in others plain, with a window here and there.
       const datum = s.ground + 0.3, floors = Math.max(1, Math.round((top - datum) / style.tall)), own = !style.flank
-      windows(s, 0, L, datum, top, floors, own ? { share: roof ? 0.45 : 1 } : { pitch: 3.5, wide: Math.min(1, style.win[0]), high: Math.min(1.55, style.win[1]), sill: 0.95, rise: 0, share: 0.29, round: 'none', panes: 'one', fill: 'sash' })
+      windows(s, 0, L, datum, top, floors, own ? { share: roof ? 0.45 : 1 } : style.behind ? { share: style.behind, round: 'none', rise: 0, wide: style.win[0] * 0.92, high: style.win[1] * 0.92 } : { pitch: 3.5, wide: Math.min(1, style.win[0]), high: Math.min(1.55, style.win[1]), sill: 0.95, rise: 0, share: 0.29, round: 'none', panes: 'one', fill: 'sash' })
     } else plan.rows.push({ side: s, s0: 0, from: 0, n: 1, z0: s.ground, floors: 1, pane: { datum: s.ground, pitch: Math.max(1, L), tall: Math.max(1, top - s.ground), wide: 0, high: 0, sill: 0, share: 0, fill: 'sash' } })
   }
   // Bay windows, where the outline is plain: many outlines have the real ones.
@@ -131,6 +131,7 @@ export function shape(city: City, plan: Plan, { walls, solid }: Out) {
   const flank = style.flank && { stuff: style.flank[0], tint: of(style.flank[1], chance) }, foot = style.foot && { stuff: style.foot[0], tint: of(style.foot[1], chance) }, doors = of(style.doors, chance), shutter = of(['#8d9094', '#6c6f70', '#a9a7a1', '#4c5a52', '#5b6a78'], chance), shopWall = of(['#2f3133', '#4a4038', '#6b665c', '#3a4640', '#8a8478'], chance)
   const door = new THREE.Color(), gate = trim.clone().lerp(WHITE, 0.2)
   for (const { side: s, s0, n, z0, floors, pane, over = 0 } of plan.rows) {
+    if (style.clean) pane.clean = style.clean; if (style.rustic && s.street && !s.shop && floors === 1 && z0 <= s.ground + 0.01) pane.rustic = true
     const back = !s.street, low = z0 <= s.ground + 0.01, last = floors > 1 || z0 > s.ground + 1.5 || back, w = n * pane.pitch, begin = back ? base : low ? s.foot - 0.6 : z0, end = back || pane.share === 0 && !low ? top : z0 + floors * pane.tall - over
     const skin: { stuff: Stuff; tint: THREE.Color } = s.shop && low ? { stuff: 'plaster', tint: shopWall } : back && flank ? flank : low && foot && s.street ? foot : { stuff: style.wall, tint }
     walls.quad(at2(s, s0, 0), at2(s, s0 + w, 0), begin, last ? Math.max(end, back ? top : end) : end, pane, skin.tint, skin.stuff, pane.fill === 'door' ? door.copy(doors) : pane.fill === 'garage' ? gate : pane.fill === 'shutter' ? shutter : trim, seed)

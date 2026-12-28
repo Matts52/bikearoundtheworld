@@ -87,6 +87,8 @@ export class Still {
     ARMS.forEach((l, i) => { if (look.arms) this.kinds[`mast${i}`] = pool(mine(signalMast(look.steel, l)), { reach: 420 }) })
     // Models by others come later than the ride begins. They take the place of the plain ones, or appear.
     const american = city.settings.wires !== false, wanted: [string, Prop, number, boolean?][] = [['hydrants', ({ 'new-york': 'hydrantBlack', saskatoon: 'hydrantYellow' } as Record<string, Prop>)[id] ?? 'hydrantWhite', 120], ['bins', 'basket', 170], ['bags', 'bag', 90], ['cans', 'can', 90], ['cartons', 'carton', 80], ['plants', 'plant', 70], ['planters', 'planter', 80], ['bushes', 'bush', 70], ['crates', 'crate', 70, true], ['chalk', 'chalkboard', 80], ['cafes', 'cafe', 90], ['cabinets', 'cabinet', 150]]
+    // Baskets of green wire are New York's. Baku keeps the plain bin.
+    if (!american) wanted.splice(wanted.findIndex(([k]) => k === 'bins'), 1)
     // Blue boxes of the post office stand only where that post office works.
     if (american && id !== 'saskatoon') wanted.push(['mail', 'mailbox', 150])
     for (const [k] of wanted) this.held.set(k, new Map())

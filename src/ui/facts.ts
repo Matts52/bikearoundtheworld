@@ -22,7 +22,7 @@ export const titled = (game: Game, name: string) => { const under = game.names.u
 function makers({ settings, info }: City): string {
   const { usual: _, ground, ...rest } = settings.facts, names = (of: FactSource[]) => [...new Set(of.map((f) => f.name))], cities = names(Object.values(rest).filter((f) => f.kind === 'city record'))
   const others = (['buildings', 'trees'] as const).filter((k) => !['map', 'city record'].includes(rest[k].kind) && rest[k].name !== ground.name).map((k) => ` ${k === 'trees' ? 'Trees' : 'Buildings'}: ${rest[k].name}.`)
-  return `${cities.length ? ` City data: ${cities.join(', ')}.` : ''} ${info.sources.parkTrees ? 'Ground and park trees' : 'Ground'}${ground.kind === 'survey' ? '' : ', estimated'}: ${ground.name}.${others.join('')}`
+  return `${cities.length ? ` City data: ${cities.join(', ')}.` : ''} ${info.sources.parkTrees && !info.sources.parkTrees.notice ? 'Ground and park trees' : 'Ground'}${ground.kind === 'survey' ? '' : ', estimated'}: ${ground.name}.${others.join('')}${info.sources.parkTrees?.notice ? ` Where it is green: ${info.sources.parkTrees.name}.` : ''}`
 }
 /** Words a licence asks to be shown as they stand, from the pack: never write them here. None in a city whose sources ask for none. */
 const noticesOf = ({ info }: City) => Object.values(info.sources).flatMap((s) => (s.notice ? [s.notice] : []))

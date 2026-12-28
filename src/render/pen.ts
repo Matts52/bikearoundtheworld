@@ -4,7 +4,7 @@
 import type { GroundName } from './stock.ts'
 
 /** A surface. `photo` is the layer of photographs it shows, `tint` its mean colour and `other` the one it drifts to in broad patches, `rough` added to the photograph's own, `bump` how strongly it leans, `depth` how much of the photograph's light and dark shows. */
-export interface Surface { ink: string; photo: GroundName; tint: string; other: string; rough: number; bump: number; depth: number }
+export interface Surface { ink: string; photo: GroundName; tint: string; other: string; rough: number; bump: number; depth: number; /** Metres of a slab, where it is laid in slabs with joints. */ joint?: number }
 const s = (ink: string, photo: GroundName, tint: string, other: string, rough = 0, bump = 1, depth = 1): Surface => ({ ink, photo, tint, other, rough, bump, depth })
 /** `ink` is what the painter calls it: the colour it had when the ground was a picture, still used for the map-like ground far away. Tints are JUDGED BY EYE against the usual albedo of each material: asphalt 0.05 to 0.12, concrete 0.25 to 0.4. */
 export const SURFACES = {

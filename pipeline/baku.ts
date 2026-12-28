@@ -10,6 +10,7 @@ import type { BesideRoad, Onto, HeightHow, Landmark, PackBike, PackEdge, PackTil
 import { fitGround, HEIGHTS, LOST, type Piece } from './baku-ground.ts'
 import { isOneway, mapBikeways } from './bikeways.ts'
 import { giveFromMap } from './facts.ts'
+import { dayOf, lineStreets, openGreen, plantGreen } from './green.ts'
 import { type Building, cm, count, type Frame, inTunnel, type Osm, type Records, type Report } from './frame.ts'
 
 /** Days when streets are closed for the Grand Prix and may be mapped as closed, a week before it and a day after: a map taken then would be wrong for the rest of the year. Dates: docs/frq/frq-10-baku.md. Add each year's. */
@@ -180,7 +181,7 @@ export function missingLanes(roads: Osm[], lanesOf: (t: Record<string, string>) 
 const TURNED: ReadonlyMap<number, number> = new Map([[439575238, 2019], [1574938348, 2019], [493137435, 2019], [399167862, 2019]])
 
 /** What the build is asked to leave out or to mark, whatever the map holds. Kept apart so that a test on a few blocks asks for the same. */
-export const RULES = { noTunnels: 'paths too', stone: true, slabs: true, shared: true, crosses: true, underpasses: true, quarters: true, parkBeside: true, halls: 'government building' } as const
+export const RULES = { noTunnels: 'paths too', stone: true, slabs: true, shared: true, crosses: true, underpasses: true, quarters: true, strolls: true, parkBeside: true, halls: 'government building' } as const
 
 /** ASSUMED, metres. The map gives a bridge no height: enough above a street for lorries, and above a path for people; and how far the way up to it is drawn out. */
 const CLEAR = { street: 4.5, path: 3 }, RAMP = 60
@@ -546,11 +547,12 @@ const all = (c: Record<string, number>) => Object.values(c).reduce((x, y) => x +
   }
 
   // ---------- Trees: only the map's own. No kinds, no sizes
-  const SPACING = 8, planted = { 'mapped one by one': 0, 'along a mapped row, 8 m apart by assumption': 0, 'inside a building, left out': 0, 'in the sea, left out': 0, 'on a mapped tree already, left out': 0 }
-  const trees: Records['trees'] = (_, kept) => {
+  const SPACING = 8, planted = { 'mapped one by one': 0, 'along a mapped row, 8 m apart by assumption': 0, 'inside a building, left out': 0, 'in the sea, left out': 0, 'on a mapped tree already, left out': 0, 'at the kerb of a street that is green from orbit, places invented': 0 }
+  const orbit = openGreen(raw('green.bin.gz')), green = (p: Vec) => orbit.at(...toLonLat(...p)), orbitBox = [...pt([orbit.west, orbit.south]), ...pt([orbit.east, orbit.north])] as [number, number, number, number]
+  const trees: Records['trees'] = (graph, kept) => {
     const out: PackTile['trees'] = [], stand = new Grid<Vec>(10), blocks = new Grid<Vec[]>(25)
     for (const { ring } of kept) { const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]); blocks.add(ring, Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)) }
-    const put = (p: Vec, what: 'mapped one by one' | 'along a mapped row, 8 m apart by assumption', apart: number) => {
+    const put = (p: Vec, what: Exclude<keyof typeof planted, `${string}left out`>, apart: number) => {
       if (!inArea(p, 0)) return
       if (isSea(...p)) { planted['in the sea, left out']++; return }
       if ([...blocks.around(p, 0)].some((r) => inside(p, r))) { planted['inside a building, left out']++; return }
@@ -563,7 +565,16 @@ const all = (c: Record<string, number>) => Object.values(c).reduce((x, y) => x +
       const row = new Line(line(o.geometry)), n = Math.max(1, Math.round(row.length / SPACING))
       for (let i = 0; i <= n; i++) { const { p } = row.place((row.length * i) / n); put([cm(p[0]), cm(p[1])], 'along a mapped row, 8 m apart by assumption', SPACING / 2) }
     }
+    for (const p of lineStreets(green, graph)) put(p, 'at the kerb of a street that is green from orbit, places invented', 6)
     return { trees: out, species: ['(none)'] }
+  }
+
+  /** Palms are planted by the water only: so many metres from the sea. */
+  const BY_SEA = 260
+  const parkTrees: Records['parkTrees'] = (_, { trees: street }, stand) => {
+    const near = (p: Vec) => Array.from({ length: 8 }, (_, k) => [p[0] + BY_SEA * Math.cos((k * Math.PI) / 4), p[1] + BY_SEA * Math.sin((k * Math.PI) / 4)] as Vec).some((q) => isSea(...q))
+    const { trees, left } = plantGreen((p) => (inArea(p, 0) ? green(p) : -1), orbitBox, stand, street.map((t) => [t[0], t[1]]), near)
+    return { trees, left, observed: dayOf(orbit.item), unread: trees.length, kinds: 'invented: the picture from orbit shows that something green grows there, not what' }
   }
 
   // ---------- Sights that can be seen from far away
@@ -588,10 +599,11 @@ const all = (c: Record<string, number>) => Object.values(c).reduce((x, y) => x +
   const sources = {
     streets: { name: '© OpenStreetMap contributors', licence: 'ODbL 1.0', taken: taken('osm.json'), url: 'https://www.openstreetmap.org/copyright' },
     ground: { name: HEIGHTS.name, licence: HEIGHTS.licence, taken: taken(HEIGHTS.file), url: HEIGHTS.page, notice: HEIGHTS.notice },
+    parkTrees: { name: `Copernicus Sentinel-2, picture of ${dayOf(orbit.item)}`, licence: 'Copernicus Sentinel data, free, full and open', taken: taken('green.bin.gz'), url: `https://planetarycomputer.microsoft.com/api/stac/v1/collections/sentinel-2-l2a/items/${orbit.item}`, notice: `Contains modified Copernicus Sentinel data ${dayOf(orbit.item).slice(0, 4)}` },
   }
   return {
     surface: ground.surface, far: ground.far, road: beds, decks, grades, sea: { rings, level: ground.sea }, buildings: stands.map(({ ring, holes, h, how, facts }) => ({ ring, holes, h, how, ...(facts ? { facts } : {}) })), kerbside: [], plain: (name) => name.toLowerCase(),
-    ...RULES, above, turned: TURNED, cuts, lanes, names, searched: ['name:az', 'name:ru', 'old_name:en', 'old_name:ru'], landmarks, fit, trees,
+    ...RULES, above, turned: TURNED, cuts, lanes, names, searched: ['name:az', 'name:ru', 'old_name:en', 'old_name:ru'], landmarks, fit, trees, parkTrees,
     walk: (t) => {
       const shut = ['no', 'dismount'].includes(t.bicycle) || (t.highway !== 'service' && ['no', 'private'].includes(t.access) && !t.bicycle), may = ['yes', 'designated', 'permissive'].includes(t.bicycle)
       const shape = t.highway !== 'pedestrian' ? undefined : t.area === 'yes' ? 'square' : 'street'
@@ -599,13 +611,13 @@ const all = (c: Record<string, number>) => Object.values(c).reduce((x, y) => x +
     },
     // Pieces with another limit, or where the map is surer which way a bikeway runs, are not one street.
     bikeways: bikeways.read, tell: (e) => `${bikeways.tell(e)}|${limit(e)}|${inferred(e) ? '?' : ''}`,
-    dates: { parkTrees: '', bikeways: mapped, speeds: mapped, stops: mapped, signals: mapped, buildings: mapped },
+    dates: { parkTrees: dayOf(orbit.item), bikeways: mapped, speeds: mapped, stops: mapped, signals: mapped, buildings: mapped },
     tally: {
       get bikeways() { return { 'which way bikeways on streets run, km': { 'the map says': Math.round(runs.said * 10) / 10, 'inferred, the map does not say': Math.round(runs.inferred * 10) / 10 }, 'cycleways, km': { 'apart from any street': tenth(cycled.away), 'beside a street, a track by its tag': tenth(cycled.track), 'beside a street, a painted lane by its tag': tenth(cycled.both), 'beside a street closed to cars, a painted lane by its tag': tenth(cycled.quiet), 'beside a street, the map does not say what parts them': tenth(cycled.unsaid) } } },
       get joins() { return { 'signs on the map': signs, 'street ends by who must stop': ends } }, get trees() { return planted }, more,
     },
     sources,
-    licence: `streets.json, city.json, ground.bin, far.bin and tiles contain information from OpenStreetMap, © OpenStreetMap contributors, and are available under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).\n\nground.bin and far.bin hold ground heights, city.json holds how sure the grades worked out from them are and how high bridges stand, the files in tiles hold how high each shop sign hangs above zero, and pack.json holds the height of the sea. The heights are estimates: we fitted them to the streets. They stay under the terms of their source (${HEIGHTS.licence}). Whoever passes any of these five on, changed or not, must keep the words below and ask the same of the next.\n${HEIGHTS.notice}\n\nMade by pipeline/build.ts in the project this pack comes with.\n`,
+    licence: `streets.json, city.json, ground.bin, far.bin and tiles contain information from OpenStreetMap, © OpenStreetMap contributors, and are available under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).\n\nground.bin and far.bin hold ground heights, city.json holds how sure the grades worked out from them are and how high bridges stand, the files in tiles hold how high each shop sign hangs above zero, and pack.json holds the height of the sea. The heights are estimates: we fitted them to the streets. They stay under the terms of their source (${HEIGHTS.licence}). Whoever passes any of these five on, changed or not, must keep the words below and ask the same of the next.\n${HEIGHTS.notice}\n\nWhere trees stand that the map does not have, in tiles, follows how green the ground is in a picture of ${dayOf(orbit.item)}. Contains modified Copernicus Sentinel data ${dayOf(orbit.item).slice(0, 4)}.\n\nMade by pipeline/build.ts in the project this pack comes with.\n`,
     joins: () => { for (const o of opened.list) console.log('onto a bikeway', o.cycleway, 'from the point', o.from, 'on', ways.get(o.street)?.tags?.name ?? '', o.street, toLonLat(...o.p).map((v) => v.toFixed(5)).join(', '), o.metres, 'm', o.by, o.reaches ? 'reaches it' : 'comes near', 'crossing:', o.crossing ?? '-', 'kerb:', o.kerb ?? '-'); console.log(count(list, (b) => b.how)) },
   }
 }

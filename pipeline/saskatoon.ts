@@ -1,6 +1,6 @@
 // Saskatoon: the city's road network, Canada's 2021 height survey and more of OpenStreetMap, as the build needs them.
 // Streets, bikeways, building outlines, crosswalks and turn bans: OpenStreetMap. Speed limits, signals, stop and yield signs: the city.
-// Ground, bridge decks, building heights and trees: the survey.
+// Ground, bridge decks, building heights and trees: the survey. A building put up after it has the height the map gives, and says so (`how`).
 import type { Vec } from '../src/geo/coords.ts'
 import { angleDiff, area, clamp, dist, Grid, inside, Line, simplify } from '../src/geo/polyline.ts'
 import { bridges } from './bridges.ts'
@@ -29,15 +29,17 @@ export async function saskatoon({ raw, taken, pt, toLonLat, inArea, osm }: Frame
   const mapped = taken('osm.json').slice(0, 10), listed = new Date(JSON.parse(raw('roads-item.json').toString()).modified).toISOString().slice(0, 10)
 
   // ---------- Buildings: outlines from the map, heights from the survey
-  const heights = { 'surveyed in 2021': 0, 'a tower, surveyed in 2019': 0, 'no height in either survey, one storey assumed': 0 }
+  const heights = { 'surveyed in 2021': 0, 'a tower, surveyed in 2019': 0, 'in neither survey, height on the map': 0, 'no height in either survey, one storey assumed': 0 }
   const rings = (o: Frame['osm'][number]): Vec[][] => (o.type === 'way' && o.geometry ? [o.geometry] : (o.members ?? []).filter((m) => m.geometry && m.role === 'outer').map((m) => m.geometry!)).filter((g) => g[0].lat === g[g.length - 1].lat && g[0].lon === g[g.length - 1].lon).map((g) => simplify(g.slice(0, -1).map((q) => pt([q.lon, q.lat])), 0.2))
   const buildings: Building[] = osm.filter((o) => o.tags?.building && !['no', 'roof'].includes(o.tags.building) && o.tags.location !== 'underground').sort((a, b) => a.id - b.id).flatMap((o) => rings(o).filter((r) => r.length >= 3 && Math.abs(area(r)) > 6 && inArea(r[0], 150)).map((ring) => {
     const holes = o.type === 'way' ? [] : (o.members ?? []).filter((m) => m.role === 'inner' && m.geometry).map((m) => simplify(m.geometry!.slice(0, -1).map((q) => pt([q.lon, q.lat])), 0.2)).filter((h) => h.length >= 3 && Math.abs(area(h)) > 4 && inside(h[0], ring))
-    const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), x1 = Math.max(...xs), y1 = Math.max(...ys), step = Math.max(1, Math.sqrt(((x1 - x0) * (y1 - y0)) / 400)), rise: number[] = [], before: number[] = []
+    const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]), said = Number(o.tags!.height), x0 = Math.min(...xs), y0 = Math.min(...ys), x1 = Math.max(...xs), y1 = Math.max(...ys), step = Math.max(1, Math.sqrt(((x1 - x0) * (y1 - y0)) / 400)), rise: number[] = [], before: number[] = []
     for (let x = x0 + step / 2; x < x1; x += step) for (let y = y0 + step / 2; y < y1; y += step) if (inside([x, y], ring) && !holes.some((h) => inside([x, y], h))) { const land = surface(x, y), h = roof(x, y) - land, was = roof2019(x, y) - land; if (Number.isFinite(h)) rise.push(h); if (Number.isFinite(was)) before.push(was) }
     const middle = (l: number[]) => l.sort((a, b) => a - b)[l.length >> 1] ?? 0, now = middle(rise), was = middle(before), tower = was > 30 && was - now > TOWER, h = tower ? was : now
-    heights[tower ? 'a tower, surveyed in 2019' : h >= 2 ? 'surveyed in 2021' : 'no height in either survey, one storey assumed']++
-    return { ring, holes, h: h >= 2 ? cm(h) : 3.2 }
+    // Nutrien Tower was a pit under cranes in 2019 and is missing in 2021: only the map knows how high it became.
+    const mapped = h < 2 && said >= 2
+    heights[mapped ? 'in neither survey, height on the map' : tower ? 'a tower, surveyed in 2019' : h >= 2 ? 'surveyed in 2021' : 'no height in either survey, one storey assumed']++
+    return mapped ? { ring, holes, h: cm(said), how: 'mapped' as const } : { ring, holes, h: h >= 2 ? cm(h) : 3.2 }
   }))
   /** The highest roof inside an outline, by whichever survey saw it higher: the middle height above is that of a low wing where a building has many. One point in a thousand may be a bird or a mast. */
   const peak = (ring: Vec[]) => {
