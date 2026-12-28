@@ -58,7 +58,7 @@ export class Ground {
     const land = this.land(x, y)
     if (from === undefined || !this.decks.size || Number.isNaN(from)) return land
     let best = land, near = Infinity
-    for (const d of this.over.near(x, y, x, y)) {
+    for (const d of this.over.here(x, y)) {
       if (d.closed && from !== Infinity) continue
       const h = d.line.nearest([x, y])
       if (h.side > d.left + RIM || h.side < -d.right - RIM || h.d > Math.max(d.left, d.right) + RIM) continue
