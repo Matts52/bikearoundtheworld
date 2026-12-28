@@ -12,10 +12,10 @@ Needs a build that runs. If there is none, report "blocked: nothing to play". Do
    - **First two minutes**, no instructions.
    - **The Wiggle**, Market St to the Panhandle, once by the direct hill and once by the bends. Is the difference felt?
    - **In Baku** (`?city=baku`): the suggested ride along the seafront, then 28 May station to the Old City, then up to the Flame Towers. Can the rider tell what is known from what is not?
-   - **Make a route**, change it after riding, export it.
-   - **Something goes wrong**: collision, wrong turn, dead end.
-3. Log: time to first pedal, wrong turns, stops, resets, longest stretch with nothing to decide, and text not understood.
-4. Look at the screenshots in order. Could you tell where to go, who has right of way and why the street is stressful?
+   - **Go somewhere**: from the world map to a city, over it, down to a street, and to another place.
+   - **Something goes wrong**: collision, dead end, the edge of the map.
+3. Log: time to first pedal, stops, resets, longest stretch with nothing to decide, and text not understood.
+4. Look at the screenshots in order. Could you tell where to go, and which city this is?
 5. Report the best moment, the moment each rider would quit, and the top three changes.
 6. Write a five-minute script for **Matt**, the first player and the human tester, covering what you cannot judge: fun, nausea, sense of speed, and "would you ride it again tomorrow?".
 

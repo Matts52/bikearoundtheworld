@@ -3,7 +3,7 @@
 import * as THREE from 'three/webgpu'
 import { clamp } from '../geo/polyline.ts'
 import { type Crew, Crowd, openCrew, TURNS } from './crew.ts'
-import { sit, type Touch } from './seat.ts'
+import { nearArm, sit, type Touch } from './seat.ts'
 import { AXIS, CRANK, CYCLE, DARK, FRONT, GRIP, HEAD, HUB, PEDAL, REAR, WHEEL } from './cycle.ts'
 import { bar, blob, finish, join, type P3, sheet, tube, turned } from './finish.ts'
 
@@ -157,6 +157,8 @@ const parts = () => (shapes ??= new Map(Object.entries(PARTS).map(([n, p]) => [n
 /** From the plain head, for which the helmet was made, to a real one. */
 const FIT = new THREE.Matrix4().makeRotationZ(-0.16).scale(new THREE.Vector3(1.14, 1.12, 1.14)).setPosition(-0.012, -0.098, 0)
 const X4 = new THREE.Matrix4(), AT = new THREE.Vector3(), TURN = new THREE.Quaternion(), SIZE = new THREE.Vector3()
+/** Parts of the plain arms that are put elsewhere for the rider's own eyes. */
+const NEAR = new Set(['forearm', 'sleeve', 'arm']), ELBOW = new THREE.Vector3(), BEHIND = new THREE.Vector3(), UPWARD = new THREE.Vector3(1, 0.6, 0)
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0), W = new THREE.Matrix4(), C = new THREE.Color()
 const known = new Map<string, THREE.Color>(), colourOf = (c: string) => { let k = known.get(c); if (!k) known.set(c, (k = new THREE.Color(c))); return k }
 export class Cyclists {
@@ -184,12 +186,20 @@ export class Cyclists {
       if (low > 0.01) this.crowd.add(figure, AT.x, AT.y, AT.z, TURN, 1, f.ride + (Math.round(turn) % TURNS), f.ride + TURNS, low, 1, shade); else this.crowd.add(figure, AT.x, AT.y, AT.z, TURN, 1, f.ride + (i % TURNS), f.ride + ((i + 1) % TURNS), turn - i, 1, shade)
       if (helmet) this.wear(W.multiplyMatrices(place, crew.heads[figure][low > 0.5 ? TURNS : i % TURNS]), outfit)
     }
-    pose(posture, (name, local) => {
+    const bones = pose(posture, (name, local) => {
+      if (eyes && !real && NEAR.has(name)) return
       if (real && PARTS[name].body && (name === 'helmet' || name === 'vents')) return
       const { tint, body } = PARTS[name], slot = this.meshes.get(name)!, gone = (eyes && body) || (real && (body || name === 'forearm' || name === 'hand')) || (name === 'battery' && !outfit.motor) || ((name === 'bag' || name === 'straps') && !outfit.pack) || (name === 'shorts' && outfit.legs === outfit.shorts)
       slot.mesh.setMatrixAt(slot.used, gone ? HIDDEN : W.multiplyMatrices(place, local))
       slot.mesh.setColorAt(slot.used++, colourOf((tint && outfit[tint]) || '#fff'))
     })
+    // From the saddle the plain arms have long sleeves that go on past the eye.
+    if (eyes && !real) for (const [i, w] of [[0, 1], [1, -1]] as const) {
+      const put = (name: string, colour: string) => { const slot = this.meshes.get(name)!; slot.mesh.setMatrixAt(slot.used, X4.multiplyMatrices(place, W)); slot.mesh.setColorAt(slot.used++, colourOf(colour)) }
+      nearArm(bones.wrists[i], w, BONES.forearm, ELBOW, BEHIND)
+      lay(W, ELBOW, bones.wrists[i], UPWARD); put('forearm', outfit.skin)
+      lay(W, BEHIND, ELBOW, UPWARD).scale(SIZE.set(1, BEHIND.distanceTo(ELBOW) / 0.19, 1)); put('sleeve', outfit.shirt)
+    }
   }
   /** Puts a helmet on a head. */
   wear(head: THREE.Matrix4, outfit: Outfit) {

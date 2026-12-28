@@ -20,6 +20,8 @@ export const TURNS = 24
 export class Body {
   readonly turn: THREE.Quaternion[]
   readonly at: THREE.Vector3[]
+  /** Bones drawn out along a line, as given at rest, by so many times. */
+  readonly pull: { bone: number; along: THREE.Vector3; by: number }[] = []
   constructor(n: number) { this.turn = Array.from({ length: n }, () => new THREE.Quaternion()); this.at = Array.from({ length: n }, () => new THREE.Vector3()) }
 }
 const Q = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1)
@@ -94,6 +96,7 @@ export class Crew {
     for (let k = 0; k < n; k++) {
       const o = (row * n + k) * 12, { x, y, z, w } = b.turn[k], size = k === n - 1 && !phone ? 0 : 1
       const a = [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w), 2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w), 2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)], r = f.rest[k], p = b.at[k]
+      for (const { bone, along, by } of b.pull) if (bone === k) for (let i = 0; i < 9; i += 3) { const d = (a[i] * along.x + a[i + 1] * along.y + a[i + 2] * along.z) * (by - 1); a[i] += d * along.x; a[i + 1] += d * along.y; a[i + 2] += d * along.z }
       for (let i = 0; i < 3; i++) { to[o + i * 4] = a[i * 3] * size; to[o + i * 4 + 1] = a[i * 3 + 1] * size; to[o + i * 4 + 2] = a[i * 3 + 2] * size; to[o + i * 4 + 3] = p.getComponent(i) - (a[i * 3] * r.x + a[i * 3 + 1] * r.y + a[i * 3 + 2] * r.z) * size }
     }
   }
@@ -114,7 +117,7 @@ export function crewMaterial(crew: Crew, poses: THREE.Texture, own?: { colour: T
     for (let j = 0; j < 4; j++) {
       const bone: N = bones.shiftRight(j * 6).bitAnd(63).mul(3).toVar(), share: N = j < 3 ? float(shares.shiftRight(j * 8).bitAnd(255)).div(255).toVar() : left, row = (r: number): N => mix(textureLoad(poses, ivec2(bone.add(r), int(play.x))), textureLoad(poses, ivec2(bone.add(r), int(play.y))), play.z)
       r0.addAssign((row(0) as N).mul(share)); r1.addAssign((row(1) as N).mul(share)); r2.addAssign((row(2) as N).mul(share)); if (j < 3) left.subAssign(share)
-      if (own) { const q: N = bones.shiftRight(j * 6).bitAnd(63).sub(6), inside: N = q.greaterThanEqual(int(0)).and(q.lessThan(int(46))), of: N = q.mod(int(23)); part.addAssign(vec2(inside.and(of.greaterThanEqual(int(6))).select(share, float(0)), inside.and(of.greaterThanEqual(int(7))).select(share, float(0)))) }
+      if (own) { const q: N = bones.shiftRight(j * 6).bitAnd(63).sub(6), inside: N = q.greaterThanEqual(int(0)).and(q.lessThan(int(46))), of: N = q.mod(int(23)); part.addAssign(vec2(inside.and(of.greaterThanEqual(int(5))).select(share, float(0)), inside.and(of.greaterThanEqual(int(7))).select(share, float(0)))) }
     }
     const oct: N = vec2(int(b.x).bitAnd(255), int(b.x).shiftRight(8)).div(255).mul(2).sub(1).toVar(), up: N = float(1).sub(oct.x.abs()).sub(oct.y.abs()).toVar(), fold: N = up.negate().max(0).toVar(), n: N = vec3(oct.x.sub(oct.x.sign().mul(fold)), up, oct.y.sub(oct.y.sign().mul(fold))).normalize().toVar(), p: N = vec4(own ? a.xyz.add(n.mul(smoothstep(0.3, 0.6, part.y).mul(own.gloves).mul(0.0028))) : a.xyz, 1)
     if (own) vPart.assign(part)
@@ -129,7 +132,7 @@ export function crewMaterial(crew: Crew, poses: THREE.Texture, own?: { colour: T
   m.metalnessNode = smoothstep(0.02, 0.004, skin.r.add(skin.g).add(skin.b))
   const speck = fract(fract(dot(screenCoordinate, vec2(0.06711056, 0.00583715))).mul(52.9829189)); m.maskNode = skin.a.greaterThan(0.45).and(vMore.z.greaterThan(speck)); m.maskShadowNode = vMore.z.greaterThan(0.3).and(skin.a.greaterThan(0.45))
   if (own) {
-    // Gloves are painted on: black leather with a seam at the wrist and a grain. From the rider's own eyes only the forearms are seen, but the shadow keeps the rest.
+    // Gloves are painted on: black leather with a seam at the wrist and a grain. From the rider's own eyes only the arms are seen, but the shadow keeps the rest.
     const glove: N = smoothstep(0.46, 0.5, vPart.y).mul(own.gloves), grain: N = fract(vUv.x.mul(900).sin().mul(43.7).add(vUv.y.mul(1100).sin().mul(17.3))), hem: N = smoothstep(0.46, 0.5, vPart.y).mul(smoothstep(0.66, 0.6, vPart.y))
     m.colorNode = mix(skin.rgb, vec3(0.022, 0.02, 0.019).mul(grain.mul(0.5).add(0.75)).add(hem.mul(0.02)), glove); m.roughnessNode = mix(mix(float(0.88), float(0.58), head), float(0.52), glove)
     m.maskNode = skin.a.greaterThan(0.45).and(own.eyes.lessThan(0.5).or(vPart.x.greaterThan(0.5))); m.maskShadowNode = skin.a.greaterThan(0.45)

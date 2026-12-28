@@ -18,7 +18,7 @@ Look at it without playing. This needs Google Chrome; pictures and `log.json` go
 
 - `npm run play:shots -- --tour` takes every screen and the known hard places. Look at them all after a drawing or UI change.
 - Add `--only castro,title` for a few places or screens, `--light fog` (day, golden, fog, dusk) or `--quality low` (medium, high) to see those.
-- `npm run play:shots -- --places` finds a cafe by name, routes to it, arrives, and pictures the landmarks and some shop fronts.
+- `npm run play:shots -- --places` pictures the landmarks and some shop fronts.
 - `npm run play:shots -- --parks` takes every large park without words on the screen, for a blind test, in about half a minute.
 - `npm run play:shots -- --for 540 --every 30` lets the pilot ride the Wiggle, about 8 minutes, and logs street, stress, speed, grade and signals.
 - `npm run play:shots -- --closeup` takes the rider, other cyclists and every vehicle from close by. Use it after a change to a model.
@@ -28,8 +28,8 @@ Look at it without playing. This needs Google Chrome; pictures and `log.json` go
 - `--city saskatoon`, `new-york` or `baku` works with the tour and the rides; the rides of Saskatoon and New York go over a river, Baku's starts at the harbour. `--places`, `--parks`, `--trees` and `--closeup` know San Francisco only.
 - `--window` shows the browser. Only then are `frameMs` a player's frame times. `--webgl` forces the fallback.
 
-`npm run play:menus` goes through every menu, by keys alone and by a simulated gamepad alone, then photographs each screen in six window sizes and fails if something is cut off or covers the route. `-- --only keys` runs one part; the parts are listed at the top of `scripts/menus.ts`.
+`npm run play:menus` goes through every menu, by keys alone and by a simulated gamepad alone, then photographs each screen in six window sizes and fails if something is cut off or covers the ride. `-- --only keys` runs one part; the parts are listed at the top of `scripts/menus.ts`.
 
-In the address bar: `?city=saskatoon`, `new-york` or `baku`, `?ride=wiggle` (or `river`: the city's own ride), `?ride=lon,lat&look=degrees` (0 east, 90 north), `&auto`, `?webgl`, `?seed=2`. In the console, `game` and `scout` are the running game and map.
+In the address bar: `?city=saskatoon`, `new-york` or `baku`, `?ride=wiggle` (or `river`: the city's own ride), `?ride=lon,lat&look=degrees` (0 east, 90 north), `&auto`, `?webgl`, `?seed=2`. In the console, `game` is the running game.
 
 A picture taken is not a picture checked: open it.

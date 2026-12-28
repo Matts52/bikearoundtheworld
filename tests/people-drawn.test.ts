@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import * as THREE from 'three/webgpu'
 import { type Move, during } from '../src/render/crew.ts'
 import { GRIP } from '../src/render/cycle.ts'
+import { nearArm } from '../src/render/seat.ts'
 import { BARS, dressOf, EYE, eyeOf, Rider, STILL } from '../src/render/rider.ts'
 import { newBike } from '../src/sim/bike.ts'
 
@@ -22,4 +23,8 @@ test('FRQ-44: hop, wheelie and skid move the bike as they say, about the wheel t
 test('FRQ-44: the eye is behind the bars and above them, whichever way the bike points; clothes repeat for the same ride', () => {
   assert.ok(EYE.ahead < GRIP[0] && EYE.up > GRIP[1] && BARS > 0); const e = eyeOf([10, 20], Math.PI / 2, 3, new THREE.Vector3()); assert.ok(Math.abs(e.x - 10) < 1e-6 && Math.abs(e.y - 3 - EYE.up) < 1e-6 && Math.abs(-e.z - 20 - EYE.ahead) < 1e-6)
   assert.deepEqual(dressOf(3), dressOf(3)); assert.notDeepEqual(dressOf(3), dressOf(4))
+})
+test('over the bars no end of an arm is in the picture, up to 102 degrees tall and 21:9', () => {
+  const eye = new THREE.PerspectiveCamera(102, 21 / 9, 0.08, 100), elbow = new THREE.Vector3(), end = new THREE.Vector3(); eye.position.set(EYE.ahead, EYE.up, 0); eye.lookAt(EYE.ahead + 1, EYE.up - Math.tan(EYE.down), 0); eye.updateMatrixWorld()
+  for (const w of [1, -1]) { nearArm(new THREE.Vector3(0.15, 1.13, w * 0.3), w, 0.25, elbow, end); assert.ok(end.applyMatrix4(eye.matrixWorldInverse).z > 0.2, 'the shoulder is before the eye'); assert.ok(elbow.y < 1.02) }
 })

@@ -18,6 +18,6 @@ export function about(d: Desk): Page {
   const c = cityOf(d.city()), { real, made } = told(c), list = (all: string[]) => h('ul', {}, ...all.map((t) => h('li', {}, t)))
   return { el: h('div', {}, h('section.group', {}, h('h2', {}, `What is real in ${c.name}`), list(real)), h('section.group', {}, h('h2', {}, 'What is invented'), list(made)),
     h('section.group', {}, h('h2', {}, 'Before you ride for real'), c.unchecked ? h('p', {}, c.unchecked) : null, h('p', {}, 'Records are sometimes old or wrong, and drivers here are kinder than real ones. This is a game, not advice on where to ride.')),
-    h('section.group', {}, h('h2', {}, 'The map you choose from'), h('p', {}, 'Photographs by NASA. The clouds are those of 6 October 2024. Day and night fall as they would at the hour you set, in the city you point at.')),
+    h('section.group', {}, h('h2', {}, 'The map you choose from'), h('p', {}, 'Photographs by NASA. We acknowledge the use of imagery provided by services from NASA’s Global Imagery Browse Services (GIBS), part of NASA’s Earth Science Data and Information System (ESDIS). The clouds are those of 6 October 2024. Day and night fall as they would at the hour you set, in the city you point at.')),
     h('section.group', {}, h('h2', {}, 'Your rides'), h('p', {}, 'Where you ride is kept on this device only.'), h('p', {}, 'Free and open source, under the MIT licence.'))) }
 }

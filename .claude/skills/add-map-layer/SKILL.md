@@ -10,6 +10,6 @@ description: Add a real-world feature (kerbs, trees, signals, streetcar tracks, 
 3. **Type** in `src/world`: value, unit, `source`, `observed` date, and `measured`, `inferred` or `unknown`. Bump the pack version.
 4. **Pipeline** step: download to `data/raw` (cached, hashed), clean, reproject, attach to the lane graph, write. Reject bad records and count them.
 5. **Test** on a small committed fixture of real records whose licence allows it, including one broken record.
-6. **Use** it in `src/sim`, `src/route` or `src/render`.
+6. **Use** it in `src/sim` or `src/render`.
 7. **Look** at it in the game at three places: typical, dense, and on a steep street.
 8. **Record**: attribution, a row in `docs/prd/fidelity-matrix.md`, and a `fidelity-check` skill run on the new layer.

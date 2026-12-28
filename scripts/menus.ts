@@ -28,6 +28,8 @@ async function open([width, height]: [number, number], settings: object = {}): P
   return page
 }
 const state = (p: Page, s: string) => p.waitForFunction((x) => (window as unknown as Live).game?.state === x, s, { timeout: 45_000 })
+/** The world map has faded and is taken away once the ride is there. */
+const gone = (p: Page) => p.locator('.world').waitFor({ state: 'detached' })
 const focus = (p: Page) => p.evaluate(() => { const e = document.activeElement as HTMLElement; return e.getAttribute('aria-label') ?? (e.textContent || e.id) })
 /** Anything that can be pressed and is cut off by the window or lies under something else. */
 async function look(p: Page, name: string) {
@@ -57,7 +59,7 @@ async function byKeys() {
   await p.locator('#menu-about').focus(); await p.keyboard.press('Enter'); assert.match(await p.locator('.menu').innerText(), /What is invented/)
   await p.keyboard.press('Escape'); assert.equal(await p.locator('.menu.open').count(), 0, 'Escape folds the menu')
   await p.locator(`.pin[data-city=${city}]`).focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(1500); await p.screenshot({ path: `${out}/flight.png` }).catch(() => {}) /* the page is busy with the city */
-  await state(p, 'riding'); assert.equal(await p.evaluate(() => (window as unknown as Live).game!.settings.hour), 14.75); await p.waitForTimeout(900); assert.equal(await p.locator('.world').count(), 0, 'the map is gone'); await look(p, 'ride')
+  await state(p, 'riding'); assert.equal(await p.evaluate(() => (window as unknown as Live).game!.settings.hour), 14.75); await gone(p); await look(p, 'ride')
   await p.keyboard.press('h'); await p.waitForTimeout(150); assert.equal(await p.evaluate(() => (window as unknown as Live).game!.settings.labels), false); await p.keyboard.press('h')
   await p.keyboard.press('Escape'); await state(p, 'paused'); assert.equal(await focus(p), 'Ride on'); await look(p, 'paused')
   await p.keyboard.press('Enter'); await state(p, 'riding')
@@ -68,7 +70,7 @@ async function byKeys() {
 async function byPad() {
   const p = await open([1280, 720]); await pad(p, 15, 14)
   await pad(p, 5); assert.equal(await focus(p), 'Menu', 'the shoulder goes to the menu'); await pad(p, 0); assert.equal(await p.locator('.menu.open').count(), 1); await pad(p, 1); assert.equal(await p.locator('.menu.open').count(), 0)
-  await p.locator(`.pin[data-city=${city}]`).focus(); await pad(p, 0); await state(p, 'riding'); await p.waitForTimeout(900)
+  await p.locator(`.pin[data-city=${city}]`).focus(); await pad(p, 0); await state(p, 'riding'); await gone(p)
   await pad(p, 9); await state(p, 'paused'); await p.getByRole('button', { name: 'Menu' }).focus(); await pad(p, 0); await look(p, 'paused-menu'); await pad(p, 1); assert.equal(await p.locator('.menu.open').count(), 0); await pad(p, 1); await state(p, 'riding')
   await pad(p, 9); await state(p, 'paused'); await p.getByRole('button', { name: 'Another city' }).focus(); await pad(p, 0); await p.waitForFunction(() => document.documentElement.dataset.map === 'yes' && !(window as unknown as Live).game)
   await p.context().close(); console.log(`ok   ${PAD}: map, menu, ride, pause, back to the world`)
@@ -76,7 +78,7 @@ async function byPad() {
 async function small() {
   for (const [name, size, more] of [['phone', [390, 844], {}], ['wide-large-text', [1920, 1080], { bigText: true }]] as const) {
     const p = await open([...size], more); await look(p, `${name}-map`); await p.getByRole('button', { name: 'Menu' }).click(); await look(p, `${name}-menu`); await p.keyboard.press('Escape')
-    await p.locator(`.cities [data-city=${city}]`).click(); await state(p, 'riding'); await p.waitForTimeout(900); await look(p, `${name}-ride`); await p.getByRole('button', { name: 'Pause' }).click(); await state(p, 'paused'); await look(p, `${name}-paused`); await p.context().close()
+    await p.locator(`.cities [data-city=${city}]`).click(); await state(p, 'riding'); await gone(p); await look(p, `${name}-ride`); await p.getByRole('button', { name: 'Pause' }).click(); await state(p, 'paused'); await look(p, `${name}-paused`); await p.context().close()
     console.log(`ok   ${name}: nothing cut off`)
   }
 }

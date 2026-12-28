@@ -16,14 +16,13 @@ Status: proposed, 2026-12-26. Accepted when the cycle 1 gates pass. Reasons: [pl
 
 ## Layers
 
-`ui > app > render, audio > sim, route > world > geo`, and `pipeline` (offline) uses only `world` and `geo`. `sim` and `route` do not import each other; nor do `render` and `audio`. `npm run layers` enforces this and bans clocks and unseeded chance below `render`.
+`ui > app > render, audio > sim > world > geo`, and `pipeline` (offline) uses only `world` and `geo`. `render` and `audio` do not import each other. (`src/route`, with stress scores, routing and GPX, was removed on 2026-12-28 with the route planner.) `npm run layers` enforces this and bans clocks and unseeded chance below `render`.
 
 | Layer | Holds |
 |---|---|
 | `src/geo` | Units, coordinates, geometry, seeded chance |
 | `src/world` | City pack types and reader, lane graph, ground height |
 | `src/sim` | Traffic, people, signals, the player's bike |
-| `src/route` | Stress scores, routing, GPX |
 | `src/render`, `src/audio` | What you see and hear |
 | `src/app`, `src/ui` | Input, saving, modes; menus and HUD |
 | `pipeline` | Download, clean, join, build packs |

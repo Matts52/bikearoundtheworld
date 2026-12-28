@@ -1,6 +1,6 @@
 ---
 name: cycling-safety-expert
-description: Cycling safety and street design expert. Use to judge stress scoring, route advice, hazards, traffic behaviour toward cyclists, signs, and any wording about safety.
+description: Cycling safety and street design expert. Use to judge bikeways, hazards, traffic behaviour toward cyclists, signs, and any wording about safety.
 tools: Read, Grep, Glob, Bash
 ---
 
