@@ -53,7 +53,7 @@ async function byKeys() {
   const p = await open([1280, 720]), name = await focus(p); assert.match(name, /^Ride in /, 'the last city has the focus')
   await look(p, 'map')
   await p.keyboard.press('ArrowRight'); assert.notEqual(await focus(p), name, 'an arrow goes to another city')
-  await p.getByRole('button', { name: 'Menu' }).focus(); await p.keyboard.press('Enter'); await p.locator('#hour').focus()
+  await p.getByRole('button', { name: 'Menu' }).focus(); await p.keyboard.press('Enter'); await p.waitForFunction(() => { const e = document.getElementById('hour'); e?.focus(); return e && document.activeElement === e }) /* not before the menu has begun to open */
   const before = await p.locator('output[for=hour]').innerText(); await p.keyboard.press('ArrowRight'); assert.notEqual(await p.locator('output[for=hour]').innerText(), before, 'the clock moves'); await look(p, 'settings')
   await p.locator('#menu-credits').focus(); await p.keyboard.press('Enter'); await p.waitForFunction(() => document.querySelectorAll('.made li').length > 12); assert.match(await p.locator('.menu').innerText(), /Figtree[\s\S]*NASA/); await look(p, 'credits')
   await p.locator('#menu-about').focus(); await p.keyboard.press('Enter'); assert.match(await p.locator('.menu').innerText(), /What is invented/)
