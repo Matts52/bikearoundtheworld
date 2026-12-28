@@ -58,7 +58,7 @@ export class Still {
     const face = document.createElement('canvas'); face.width = face.height = 128
     const f = face.getContext('2d')!; f.fillStyle = '#ffffff'; f.fillRect(0, 0, 128, 128); f.fillStyle = '#c0271d'; f.beginPath(); for (let i = 0; i < 8; i++) { const a = Math.PI / 8 + (i * Math.PI) / 4; f.lineTo(64 + 63 * Math.cos(a), 64 + 63 * Math.sin(a)) } f.fill(); f.fillStyle = '#fff'; f.font = '700 40px sans-serif'; f.textAlign = 'center'; f.fillText('STOP', 64, 78)
     const map = new THREE.CanvasTexture(face); map.colorSpace = THREE.SRGBColorSpace
-    this.sheet = nameSheet(city, anisotropy); this.parked = new ParkedCars(city.ground); this.group.add(this.parked.group)
+    this.sheet = nameSheet(city, anisotropy); this.parked = new ParkedCars(city.ground, city.settings.id); this.group.add(this.parked.group)
     const { thin } = this, pool: AddPool = (parts, o) => this.pools.add(new Pool(this.group, parts, o)), leafy = modelMaterial({ leaves: true }), farLeafy = modelMaterial({ leaves: true, far: true }), still = { reach: 280, shadow: false }
     const plate = new THREE.CircleGeometry(0.4, 8, Math.PI / 8).rotateY(-Math.PI / 2).translate(-0.05, 2.5, 0), back = new THREE.CircleGeometry(0.4, 8, Math.PI / 8).rotateY(Math.PI / 2).translate(-0.04, 2.5, 0)
     const shine = new THREE.MeshBasicNodeMaterial({ color: '#ffcf8a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 })
@@ -78,7 +78,7 @@ export class Still {
   }
   *build(key: string, tile: PackTile, parked: Parked[]): Generator<void, Block> {
     const { city } = this, { graph, ground } = city, near: Block['near'] = [], mid: Block['mid'] = [], edges = this.edges.get(key) ?? []
-    const cars = yield* this.parked.build(parked); near.push(...cars.flatMap((c) => c.meshes))
+    const cars = yield* this.parked.build(parked)
     // Street trees are the city's records. Those in parks come from the laser survey: see trees.ts.
     const planted = this.trees.items(streetTrees(city, tile.trees).map((t) => ({ ...t, p: pavementOf(city).clear(t.p) ?? t.p })))
     yield

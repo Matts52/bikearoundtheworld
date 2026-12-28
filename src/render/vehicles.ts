@@ -1,10 +1,196 @@
-// Cars, a van and a bus, made from a few numbers each. No real make, badge or livery is copied.
-// x forward, y up, z to the right. The body is a skin over cross-sections; lamps, glass and trim are laid on that skin, so they follow its curves.
+// Vehicles: twelve bodies by other people (pipeline/stock/steps/vehicles.ts), the paint, glass and lamps they are drawn with, and which of them stands for what.
+// x forward, y up, z to the right. Until the files have arrived, plain shapes made from a few numbers stand in, so the ride never waits.
 import * as THREE from 'three/webgpu'
+import { attribute, cameraPosition, cameraViewMatrix, dot, faceDirection, float, Fn, fract, mix, normalGeometry, normalWorld, positionGeometry, positionWorld, screenCoordinate, smoothstep, step, texture, varying, vec2, vec3, vec4 } from 'three/tsl'
 import { clamp } from '../geo/polyline.ts'
-import { bar, blob, coat, join, type P3, sheet, type Stuff, turned } from './finish.ts'
+import { air, clearOfRider, noise, outOfView } from './air.ts'
+import { blob, coat, join, type P3, sheet, STUFF, type Stuff, turned } from './finish.ts'
+import { stockUrl } from './stock.ts'
 
+type N = any // a node of three's shading language
 type BufferGeometry = THREE.BufferGeometry
+/** What a corner belongs to; the same numbers as in the pipeline. `plain` has no picture: its uv says how light it is and how much of it is painted. */
+export const KIND = { body: 0, glass: 1, head: 2, tail: 3, amber: 4, clear: 5, plain: 6 } as const
+export interface Model {
+  name: string
+  /** From close by: all but the glass, then the glass, which shows the seats behind it. Neither has wheels. */
+  near: BufferGeometry; glass: BufferGeometry
+  /** The same with wheels that stand still. */
+  whole: BufferGeometry
+  /** From further off: wheels and dark glass in one piece, and fewer triangles. */
+  mid: BufferGeometry; far: BufferGeometry
+  /** A wheel round its own middle, its face to the right. */
+  wheel: BufferGeometry; axles: [number, number]; track: number; r: number
+  /** What it fills, mirrors and all. */
+  box: THREE.Box3
+}
+/** In the order of the pipeline. */
+export const NAMES = ['saloon', 'hatchback', 'small', 'coupe', 'estate', 'suv', 'minivan', 'pickup', 'van', 'truck', 'bus', 'taxi'] as const
+export type Name = (typeof NAMES)[number]
+
+// ---- Which one, and in what colour. All of it INVENTED: no count of bodies or colours by city has been found. ----
+type Mix = [Name, number][]
+const CARS: Mix = [['saloon', 0.38], ['hatchback', 0.24], ['small', 0.1], ['estate', 0.18], ['coupe', 0.1]], TALL: Mix = [['suv', 0.66], ['minivan', 0.17], ['pickup', 0.17]]
+const MIXES: Record<string, { cars?: Mix; tall?: Mix; /** Share of low cars that are cabs, driving and parked. */ cabs?: [number, number] }> = {
+  'new-york': { cabs: [0.4, 0.02] },
+  'sf-wiggle': { cars: [['saloon', 0.28], ['hatchback', 0.34], ['small', 0.16], ['estate', 0.14], ['coupe', 0.08]] },
+  saskatoon: { cars: [['saloon', 0.42], ['hatchback', 0.24], ['small', 0.08], ['estate', 0.16], ['coupe', 0.1]], tall: [['suv', 0.45], ['minivan', 0.12], ['pickup', 0.43]] },
+  baku: { cars: [['saloon', 0.62], ['hatchback', 0.16], ['small', 0.12], ['estate', 0.06], ['coupe', 0.04]], tall: [['suv', 0.86], ['minivan', 0.1], ['pickup', 0.04]] },
+}
+/** The same shade always gives the same roll, and rolls with other numbers do not follow it. */
+const roll = (tint: number, k: number) => { const x = Math.sin(tint * 912.71 + k * 78.233) * 43758.5453; return x - Math.floor(x) }
+const pick = (mix: Mix, t: number): Name => { for (const [n, share] of mix) if ((t -= share) < 0) return n; return mix[0][0] }
+/** Which model stands for a shape (0 car, 1 tall car, 2 van or lorry) of a certain shade in a city. */
+export function modelFor(shape: 0 | 1 | 2 | 'bus', tint: number, city = '', moving = false): number {
+  const m = MIXES[city] ?? {}, name: Name = shape === 'bus' ? 'bus' : shape === 2 ? (roll(tint, 1) < 0.62 ? 'van' : 'truck') : shape === 1 ? pick(m.tall ?? TALL, roll(tint, 1)) : m.cabs && roll(tint, 2) < m.cabs[moving ? 0 : 1] ? 'taxi' : pick(m.cars ?? CARS, roll(tint, 1))
+  return NAMES.indexOf(name)
+}
+/** Red, green and blue; then how much of it is metal flakes (0 or 1), and how dirty it is (0 to 1). */
+export type Paint = readonly [r: number, g: number, b: number, flakes: number, dirt: number]
+const colour = (c: string) => { const k = new THREE.Color(c); return [k.r, k.g, k.b] as const }
+/** Real streets are mostly white, black and grey. */
+const PAINTS: [string, number, 0 | 1][] = [['#e9e9e6', 0.2, 0], ['#d9d7cf', 0.04, 1], ['#0d0e10', 0.19, 0], ['#1b1d21', 0.07, 1], ['#4a4d52', 0.13, 1], ['#6b6f73', 0.06, 1], ['#a3a7aa', 0.13, 1], ['#1c2c49', 0.05, 1], ['#2b4f7d', 0.03, 1], ['#6e1416', 0.045, 1], ['#a3191b', 0.02, 0], ['#26352b', 0.015, 1], ['#8b7d66', 0.02, 1]]
+const WORK: [string, number, 0 | 1][] = [['#eceae5', 0.74, 0], ['#24262a', 0.08, 0], ['#8f9396', 0.08, 1], ['#274469', 0.06, 0], ['#7b1d1b', 0.04, 0]]
+const STRIPES: Record<string, string> = { 'new-york': '#174a94', 'sf-wiggle': '#8c2a24', saskatoon: '#1f6a57', baku: '#7d2036' }
+const drawn = PAINTS.map(([c, , f]) => [...colour(c), f] as const), work = WORK.map(([c, , f]) => [...colour(c), f] as const), yellow = colour('#f3a806'), green = colour('#7cb342'), stripes = new Map(Object.entries(STRIPES).map(([k, c]) => [k, colour(c)]))
+const at = (list: [string, number, 0 | 1][], t: number) => { for (let i = 0; i < list.length; i++) if ((t -= list[i][1]) < 0) return i; return 0 }
+export function paintOf(model: number, tint: number, city = ''): Paint {
+  const name = NAMES[model], dirt = 0.25 + 0.75 * roll(tint, 4) ** 1.6, t = roll(tint, 3)
+  if (name === 'taxi') return [...(t < 0.9 ? yellow : green), 0, dirt]
+  if (name === 'bus') return [...(stripes.get(city) ?? stripes.get('new-york')!), 0, dirt]
+  if (name === 'van' || name === 'truck') return [...work[at(WORK, t)], dirt]
+  return [...drawn[at(PAINTS, t)], dirt]
+}
+
+// ---- Many of one shape in one draw. ----
+const WIDE = 20
+/** A list of the same thing, filled again when it changes. Each copy brings where it stands (twelve numbers), its paint, and its state: braking, blinking (-1 left, 1 right), lamps on, and how much of it is there. All in one buffer, of which only the part in use is sent. */
+export class Herd {
+  readonly mesh: THREE.Mesh
+  size = 0
+  private data: THREE.InstancedInterleavedBuffer
+  private shape: THREE.InstancedBufferGeometry
+  private room: number
+  private sent = { start: 0, count: 0 }
+  constructor(group: THREE.Group, g: BufferGeometry, material: THREE.Material, room: number, shadow: boolean) {
+    this.room = room; const own = (this.shape = new THREE.InstancedBufferGeometry()), data = (this.data = new THREE.InstancedInterleavedBuffer(new Float32Array(room * WIDE), WIDE, 1))
+    for (const [k, a] of Object.entries(g.attributes)) own.setAttribute(k, a)
+    own.setIndex(g.index); ['row0', 'row1', 'row2', 'paint', 'state'].forEach((k, i) => own.setAttribute(k, new THREE.InterleavedBufferAttribute(data, 4, i * 4))); own.instanceCount = 0; own.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Infinity)
+    const m = (this.mesh = new THREE.Mesh(own, material)); m.frustumCulled = false; m.matrixAutoUpdate = false; m.castShadow = shadow; m.receiveShadow = true; m.visible = false; group.add(m)
+  }
+  begin() { this.size = 0 }
+  add(m: THREE.Matrix4, c: Paint, brake = 0, blink = 0, on = 0, there = 1) {
+    if (this.size >= this.room) return
+    const a = this.data.array as Float32Array, e = m.elements; let o = this.size++ * WIDE
+    for (let r = 0; r < 3; r++) { a[o++] = e[r]; a[o++] = e[r + 4]; a[o++] = e[r + 8]; a[o++] = e[r + 12] }
+    a[o++] = c[0]; a[o++] = c[1]; a[o++] = c[2]; a[o++] = c[3] * 2 + c[4]; a[o++] = brake; a[o++] = blink; a[o++] = on; a[o] = there
+  }
+  /** Hides one that is there already, or shows it again. */
+  show(i: number, yes: boolean) { const o = i * WIDE + 19, a = this.data.array as Float32Array; if (i < this.size && a[o] !== +yes) { a[o] = +yes; this.send() } }
+  /** Whether the copy with this number is shown, and where it stands. */
+  look(i: number) { const a = this.data.array as Float32Array, o = i * WIDE; return { x: a[o + 3], y: a[o + 7], z: a[o + 11], there: a[o + 19], brake: a[o + 16], blink: a[o + 17], row0: a.slice(o, o + 4), row1: a.slice(o + 4, o + 8) } }
+  end() { this.shape.instanceCount = this.size; this.mesh.visible = this.size > 0; if (this.size) this.send() }
+  private send() { this.sent.start = 0; this.sent.count = this.size * WIDE; const l = this.data.updateRanges; l.length = 0; l.push(this.sent); this.data.needsUpdate = true }
+}
+
+// ---- Paint, glass, lamps. ----
+let layers = 15
+const blank = () => { const d = new Uint8Array(4 * 4 * 4 * layers).fill(0); for (let i = 0; i < d.length; i += 4) d.set([200, 255, 25, 0], i); const t = new THREE.DataArrayTexture(d, 4, 4, layers); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t }
+/** r how light, g whether painted, b how rough, a whether metal. */
+const skin = blank()
+const speck = (): N => fract(fract(dot(screenCoordinate, vec2(0.06711056, 0.00583715))).mul(52.9829189))
+export type Use = 'close' | 'glass' | 'plain'
+const made = new Map<string, THREE.MeshStandardNodeMaterial>()
+/** `close` has a clear coat over the paint; `glass` lets the seats be seen; `plain` is for whatever is further off. `moving` ones make way when they hide the rider. */
+export function vehicleMaterial(use: Use, moving: boolean): THREE.MeshStandardNodeMaterial {
+  const key = `${use}${moving}`; let m = made.get(key); if (m) return m
+  const coated = use === 'close', p = (m = coated ? new THREE.MeshPhysicalNodeMaterial() : new THREE.MeshStandardNodeMaterial()), a = (n: string): N => attribute(n, 'vec4'), rows = [a('row0'), a('row1'), a('row2')], turn = (v: N): N => vec3(dot(rows[0].xyz, v), dot(rows[1].xyz, v), dot(rows[2].xyz, v))
+  p.positionNode = turn(positionGeometry).add(vec3(rows[0].w, rows[1].w, rows[2].w)); const upright: N = varying(turn(normalGeometry)); p.normalNode = upright.normalize().mul(faceDirection).transformDirection(cameraViewMatrix); p.side = THREE.DoubleSide
+  const what: N = varying(attribute('what', 'vec2')), uv: N = varying(attribute('uv', 'vec2')), paint: N = varying(a('paint')), state: N = varying(a('state')), spot: N = varying(positionGeometry)
+  const is = (k: number): N => step(what.y.sub(k).abs(), 0.5), plain = is(KIND.plain), glass = is(KIND.glass), dots: N = (texture(skin, uv) as N).depth(what.x.add(0.5).toInt())
+  const light: N = mix(dots.r, uv.x, plain), painted: N = mix(dots.g, uv.y, plain).mul(glass.oneMinus()), metal: N = dots.a.mul(plain.oneMinus()), flakes = step(1.5, paint.w), dirt = paint.w.sub(flakes.mul(2))
+  const lens = is(KIND.head).add(is(KIND.clear)), tail = is(KIND.tail), amber = is(KIND.amber), lamp = lens.add(tail).add(amber), lin = light.pow(2.2)
+  // Road dust: thick by the wheels, thin at the windows, in patches that differ from car to car.
+  const patch: N = (texture(noise, vec2(spot.x.mul(0.31).add(spot.z.mul(0.2)).add(dirt.mul(7)), spot.y.mul(0.5))) as N), low = smoothstep(0.12, 0.95, spot.y).oneMinus().pow(1.4).mul(patch.r.mul(1.1).add(0.25)).add(patch.g.mul(0.05)).mul(dirt).clamp(0, 0.85).mul(lamp.mul(0.5).oneMinus())
+  const tinted: N = mix(vec3(lin.mul(0.8)), paint.rgb.mul(lin.mul(1.46).min(1)), painted), lamps: N = vec3(lin.mul(0.8).add(0.04)).mul(lens).add(vec3(0.62, 0.02, 0.015).mul(lin.add(0.12)).mul(tail)).add(vec3(0.85, 0.24, 0.02).mul(lin.add(0.12)).mul(amber))
+  const clean: N = mix(mix(tinted, lamps, lamp), vec3(0.1, 0.108, 0.11), glass)
+  p.colorNode = mix(clean, vec3(0.115, 0.1, 0.082), low)
+  const flake = painted.mul(flakes)
+  p.metalnessNode = mix(mix(metal, 0.5, flake), 0.9, glass).mul(low.oneMinus()).mul(lamp.oneMinus())
+  p.roughnessNode = mix(mix(mix(mix(dots.b, 0.55, plain), coated ? mix(0.45, 0.36, flakes) : 0.16, painted), 0.03, glass), 0.06, lamp).max(low.mul(0.95))
+  if (coated) { const q = p as THREE.MeshPhysicalNodeMaterial; q.clearcoatNode = painted.mul(low.mul(1.15).clamp(0, 1).oneMinus()); q.clearcoatRoughnessNode = float(0.045) }
+  // Lamps. A whole cluster flashes amber at the corner it stands at, as many cars do, so that it reads from as far as the old blocks did.
+  const way = smoothstep(0.25, 0.35, spot.z.mul(state.y)), flash = lamp.mul(way), stop = tail.mul(step(0.5, state.x)), glow = lin.mul(0.75).add(0.4)
+  p.emissiveNode = mix(vec3(1, 0.035, 0.02).mul(tail.mul(state.z).mul(air.night).mul(0.9).add(stop.mul(5))).add(vec3(1, 0.93, 0.8).mul(lens.mul(is(KIND.head)).mul(state.z).mul(air.night.mul(5).add(0.35)))), vec3(1, 0.36, 0.02).mul(5), flash).mul(glow).mul(lamp)
+  if (use === 'glass') {
+    p.transparent = true; p.depthWrite = false; const f = float(1).sub(dot(normalWorld, cameraPosition.sub(positionWorld).normalize()).abs())
+    p.opacityNode = float(0.62).add(f.pow(3).mul(0.38)).max(low).mul(step(speck(), state.w))
+  }
+  if (moving) { p.maskNode = clearOfRider(0.5).and(outOfView()).and(speck().lessThan(state.w)); p.maskShadowNode = state.w.greaterThan(0.5) }
+  else { p.maskNode = state.w.greaterThan(0.5); p.maskShadowNode = float(1).greaterThan(0) }
+  made.set(key, p)
+  return p
+}
+let blot: THREE.MeshBasicNodeMaterial | null = null
+/** The dark under a car, where neither sun nor sky reaches. A flat square, stretched to each. */
+export const shade = { shape: (() => { const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2); return g })(), material: () => {
+  if (blot) return blot
+  const m = (blot = new THREE.MeshBasicNodeMaterial({ color: '#000000', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })), a = (n: string): N => attribute(n, 'vec4'), rows = [a('row0'), a('row1'), a('row2')], q: N = vec4(positionGeometry, 1)
+  m.positionNode = vec3(dot(rows[0], q), dot(rows[1], q), dot(rows[2], q))
+  const s: N = varying(positionGeometry), state: N = varying(a('state')), half: N = (varying(a('paint')) as N).xy
+  // How far from the edge of the car's own outline, in metres: dark within, gone 35 cm further out.
+  m.opacityNode = Fn(() => { const d = vec2(s.x, s.z).abs().mul(half.mul(2)).sub(half.sub(0.55)).max(0).length(); return smoothstep(0.02, 0.62, d).oneMinus().mul(0.72).mul(state.w) })()
+  return m
+} }
+
+// ---- Fetching the real ones. ----
+interface Piece { at: number; corners: number; ids: number }
+interface Listed { name: string; axles: [number, number]; track: number; r: number; near: Piece; wheel: Piece; mid: Piece; far: Piece }
+/** Reads the file that the pipeline wrote. */
+export function readModels(file: ArrayBuffer): Model[] {
+  const long = new DataView(file).getUint32(0, true), about = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 4, long))) as { layers: number; models: Listed[] }, from = 4 + long; layers = about.layers
+  const shape = ({ at, corners: n, ids }: Piece) => {
+    const o = from + at, P = new Int16Array(file, o, n * 3), U = new Uint16Array(file, o + n * 6, n * 2), Q = new Int8Array(file, o + n * 10, n * 4), W = new Uint8Array(file, o + n * 14, n * 2), g = new THREE.BufferGeometry(), nn = new Float32Array(n * 3)
+    for (let i = 0; i < n; i++) { const x = Q[i * 4], y = Q[i * 4 + 1], z = Q[i * 4 + 2], l = Math.hypot(x, y, z) || 1; nn[i * 3] = x / l; nn[i * 3 + 1] = y / l; nn[i * 3 + 2] = z / l }
+    g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(P, (v) => (v / 32767) * 8), 3)); g.setAttribute('normal', new THREE.BufferAttribute(nn, 3)); g.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from(U, (v) => v / 65535), 2)); g.setAttribute('what', new THREE.BufferAttribute(Float32Array.from(W), 2)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(file, o + n * 16, ids), 1)); return g
+  }
+  return about.models.map((m) => assemble(m.name, shape(m.near), shape(m.wheel), m.axles, m.track, m.r, shape(m.mid), shape(m.far)))
+}
+/** The triangles of one shape that are of glass, or that are not: two lists over the same corners. */
+function part(g: BufferGeometry, glass: boolean): BufferGeometry {
+  const out = new THREE.BufferGeometry(), what = g.attributes.what, ids: number[] = [], from = g.index!
+  for (const [k, a] of Object.entries(g.attributes)) out.setAttribute(k, a)
+  for (let i = 0; i < from.count; i += 3) if ((what.getY(from.getX(i)) === KIND.glass) === glass) ids.push(from.getX(i), from.getX(i + 1), from.getX(i + 2))
+  out.setIndex(ids); return out
+}
+function assemble(name: string, body: BufferGeometry, wheel: BufferGeometry, axles: [number, number], track: number, r: number, mid?: BufferGeometry, far?: BufferGeometry): Model {
+  const near = part(body, false), four = () => axles.flatMap((x) => [1, -1].map((w) => { const c = wheel.clone(); if (w < 0) c.rotateY(Math.PI); return c.translate(x, r, w * track) })), copy = near.clone(), whole = join([copy, ...four()]), box = new THREE.Box3()
+  mid ??= join([body.clone(), ...four()])
+  for (const g of [body, whole, mid]) box.union(new THREE.Box3().setFromBufferAttribute(g.attributes.position as THREE.BufferAttribute))
+  return { name, near, glass: part(body, true), whole, wheel, mid, far: far ?? mid, axles, track, r, box }
+}
+
+/** The models to draw with now. `turn` goes up when better ones have come. */
+export const fleet: { models: Model[]; turn: number } = { models: [], turn: 0 }
+export const models = (): Model[] => (fleet.models.length ? fleet.models : (fleet.models = standIns()))
+let asked = false
+/** Fetches the real models, once. Without them the plain shapes stay. */
+export function openVehicles() {
+  if (asked || typeof document === 'undefined') return
+  asked = true
+  const pull = async (name: string) => { const r = await fetch(stockUrl(`vehicles/${name}`)); if (!r.ok || /html/.test(r.headers.get('content-type') ?? '')) throw new Error(`no ${name}`); return r }
+  const dots = async (name: string) => { const b = await createImageBitmap(await (await pull(name)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), c = new OffscreenCanvas(b.width, b.height), g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(b, 0, 0); b.close(); return g.getImageData(0, 0, c.width, c.height) }
+  void (async () => {
+    const list = readModels(await (await pull('models.bin')).arrayBuffer()), size = 1024, data = new Uint8Array(size * size * 4 * layers)
+    // One at a time: eight of these pictures side by side are 32 MB, and nobody is waiting.
+    for (let part = 0; part * 8 < layers; part++) { const c = (await dots(`skin-${part}.avif`)).data; await breath(); const m = (await dots(`skin-${part}-metal.avif`)).data; for (let i = 0; i < m.length; i += 4) c[i + 3] = m[i]; data.set(c, part * 8 * size * size * 4); await breath() }
+    skin.dispose(); skin.image = { data, width: size, height: size, depth: layers } as never; skin.needsUpdate = true
+    fleet.models = list; fleet.turn++
+  })().catch((e) => console.warn('No vehicle models; plain shapes stay', e))
+}
+const breath = () => new Promise((ok) => setTimeout(ok, 0))
+
+// ---- The stand-ins: a skin over cross-sections, lamps and glass laid on it. ----
 interface Spec {
   /** Half length and half width, metres: never more than the box the simulation uses. */
   L: number; W: number; sill: number
@@ -54,18 +240,6 @@ const SPECS: Spec[] = [
     doors: [], head: [0.72, 1.12, 0.66, 0.84], tail: [0.86, 1.17, 0.92, 1.14], signal: [0.86, 1.17, 0.5, 0.62], rearSignal: [0.86, 1.17, 0.74, 0.9], mirror: 5.7,
   },
 ]
-/** Which model stands for a shape (0 car, 1 tall car, 2 van): the shade picks between saloon and hatchback. */
-export const modelFor = (shape: 0 | 1 | 2 | 'bus', tint: number) => (shape === 'bus' ? 4 : shape === 0 ? ((tint * 100) % 1 < 0.6 ? 0 : 1) : shape + 1)
-
-export interface Model {
-  /** `body` takes the paint colour; `rest` does not and has no wheels; `whole` is `rest` with wheels that stand still. */
-  body: BufferGeometry; rest: BufferGeometry; whole: BufferGeometry; wheel: BufferGeometry
-  /** The same car with far fewer triangles, for a distance. */
-  farBody: BufferGeometry; farRest: BufferGeometry
-  /** Lit lamps, laid over the unlit ones. */
-  brake: BufferGeometry; left: BufferGeometry; right: BufferGeometry
-  axles: [number, number]; track: number; r: number
-}
 
 const PAINT = '#ffffff', GLASS = '#33424d', TRIM = '#17191b', LENS = '#e8edf0', RED = '#8e1712'
 /** Half cross-section, sill to middle: how far out (of the half width) at what part of the height. */
@@ -77,8 +251,8 @@ const between = (list: [number, number][], x: number) => {
 }
 const spread = (a: number, b: number, n: number) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n)
 
-function build(s: Spec, fine: boolean) {
-  const { L, W, sill, cabin: c } = s, body: BufferGeometry[] = [], rest: BufferGeometry[] = [], n = (many: number, few: number) => (fine ? many : few)
+function shell(s: Spec) {
+  const { L, W, sill, cabin: c } = s, body: BufferGeometry[] = [], rest: BufferGeometry[] = []
   const top = (x: number) => [-0.09, -0.045, 0, 0.045, 0.09].reduce((t, d) => t + between(s.top, clamp(x + d, -L, L)), 0) / 5
   const plan = (x: number) => { const u = Math.abs(x) / L, e = clamp((u - (1 - 0.36 / L)) / (0.36 / L), 0, 1); return W * (1 - 0.03 * u * u - s.corner * e ** 2.3) }
   const out = (f: number) => { for (let i = 1; i < 9; i++) if (f <= SIDE[i][1]) return between([[SIDE[i - 1][1], SIDE[i - 1][0]], [SIDE[i][1], SIDE[i][0]]], f); return f > 1 ? 0 : 0.84 }
@@ -98,13 +272,13 @@ function build(s: Spec, fine: boolean) {
     else if (within(e * L)) a = L; else for (let i = 0; i < 22; i++) { const m = (a + b) / 2; if (within(e * m)) a = m; else b = m }
     return [tuck(e * a, height(e * a, y)) + e * off, y, z + Math.sign(z) * off * 0.6]
   }
-  const patchSide = (x0: number, x1: number, y0: number, y1: number, way: number, off: number, colour: string, stuff: Stuff, cuts = 1) => sheet(spread(0, 1, n(8, 2)).map((t) => spread(x0, x1, cuts).map((x) => side(x, y0 + (y1 - y0) * t, way, off))), colour, stuff)
-  const patchEnd = (e: number, z0: number, z1: number, y0: number, y1: number, off: number, colour: string, stuff: Stuff, cuts = n(12, 5)) => sheet(spread(y0, y1, n(6, 2)).map((y) => spread(0, 1, cuts).map((t) => end(e, z0 + (z1 - z0) * (Math.abs(z1) > W * 0.8 ? Math.sin((t * Math.PI) / 2) : t), y, off))), colour, stuff) // closer together towards the corner, where the skin turns away
+  const patchSide = (x0: number, x1: number, y0: number, y1: number, way: number, off: number, colour: string, stuff: Stuff, cuts = 1) => sheet(spread(0, 1, 2).map((t) => spread(x0, x1, cuts).map((x) => side(x, y0 + (y1 - y0) * t, way, off))), colour, stuff)
+  const patchEnd = (e: number, z0: number, z1: number, y0: number, y1: number, off: number, colour: string, stuff: Stuff, cuts = 5) => sheet(spread(y0, y1, 2).map((y) => spread(0, 1, cuts).map((t) => end(e, z0 + (z1 - z0) * (Math.abs(z1) > W * 0.8 ? Math.sin((t * Math.PI) / 2) : t), y, off))), colour, stuff) // closer together towards the corner, where the skin turns away
   const pair = (e: number, [z0, z1, y0, y1]: Box, off: number, colour: string, stuff: Stuff) => [1, -1].map((w) => patchEnd(e, w * z0, w * z1, y0, y1, off, colour, stuff))
 
   // The skin. Stations crowd together at the ends and round the wheel arches, where the shape changes fastest.
-  const xs = [...new Set([...spread(-L, -L + 0.36, n(7, 3)), ...spread(L - 0.36, L, n(7, 3)), ...spread(-L + 0.36, L - 0.36, n(18, 4)), ...s.axles.flatMap((a) => spread(0, Math.PI, n(14, 6)).map((t) => a + Math.cos(t) * s.arch * 0.9999))].map((x) => +x.toFixed(4)))].sort((a, b) => a - b)
-  const half = fine ? SIDE : [SIDE[0], SIDE[3], SIDE[6], SIDE[8], SIDE[10]]
+  const xs = [...new Set([...spread(-L, -L + 0.36, 3), ...spread(L - 0.36, L, 3), ...spread(-L + 0.36, L - 0.36, 4), ...s.axles.flatMap((a) => spread(0, Math.PI, 6).map((t) => a + Math.cos(t) * s.arch * 0.9999))].map((x) => +x.toFixed(4)))].sort((a, b) => a - b)
+  const half = [SIDE[0], SIDE[3], SIDE[6], SIDE[8], SIDE[10]]
   const ring = (x: number): P3[] => { const low = archTop(x), t = top(x), one = half.map(([w, f]): P3 => { const y = sill + (t - sill) * f, up = Math.max(y, low), g = height(x, up); return [tuck(x, g), up, plan(x) * (up > y ? out(g) : w)] }); return [...one.map(([a, b, z]): P3 => [a, b, -z]), ...one.slice(0, -1).reverse()] }
   const rows = xs.map(ring)
   body.push(sheet(rows, PAINT, 'paint'))
@@ -115,83 +289,59 @@ function build(s: Spec, fine: boolean) {
   const wall = (t: number, h: number, way: number, off: number): P3 => { const x0 = foot(t), w = wide(x0) + (roofWide(t) - wide(x0)) * h + 0.022 * Math.sin(Math.PI * h); return [x0 + (rim(t) - x0) * h, top(x0) - 0.012 + (roofAt(t) - top(x0) + 0.012) * h, way * (w + off)] }
   /** The windscreen (end 1) and rear window (end -1), bowed outwards. u runs across from -1 to 1. */
   const screen = (e: number, u: number, h: number, off: number): P3 => { const p = wall(e === 1 ? 0 : 1, h, 1, 0), bow = (1 - u * u) * (s.kind === 'bus' ? 0.045 : s.kind === 'van' && e === -1 ? 0.02 : 0.13 - 0.07 * h); return [p[0] + e * (bow + off), p[1] + (1 - u * u) * 0.035 * h + off * 0.5, p[2] * u] }
-  const pane = (t0: number, t1: number, h0: number, h1: number, way: number, off: number, colour: string, stuff: Stuff) => sheet(spread(h0, h1, n(4, 1)).map((h) => spread(t0, t1, Math.ceil((t1 - t0) * n(24, 6))).map((t) => wall(t, h, way, off))), colour, stuff)
-  const glaze = (e: number, u: number, h0: number, h1: number, off: number, colour: string, stuff: Stuff) => sheet(spread(h0, h1, n(4, 1)).map((h) => spread(-u, u, n(10, 4)).map((v) => screen(e, v, h, off))), colour, stuff)
+  const pane = (t0: number, t1: number, h0: number, h1: number, way: number, off: number, colour: string, stuff: Stuff) => sheet(spread(h0, h1, 1).map((h) => spread(t0, t1, Math.ceil((t1 - t0) * 6)).map((t) => wall(t, h, way, off))), colour, stuff)
+  const glaze = (e: number, u: number, h0: number, h1: number, off: number, colour: string, stuff: Stuff) => sheet(spread(h0, h1, 1).map((h) => spread(-u, u, 4).map((v) => screen(e, v, h, off))), colour, stuff)
   for (const w of [1, -1]) {
-    body.push(sheet(spread(0, 1, n(5, 2)).map((h) => spread(0, 1, n(24, 6)).map((t) => wall(t, h, w, 0))), PAINT, 'paint'))
-    const first = s.panes[0][0], last = s.panes[s.panes.length - 1][1]
-    if (fine) rest.push(pane(first - 0.012, last + 0.012, s.sash[0] - 0.03, s.sash[1] + 0.03, w, 0.004, TRIM, 'plastic'))
-    for (const [t0, t1] of s.panes) rest.push(pane(t0, t1, s.sash[0], s.sash[1], w, n(0.008, 0.02), GLASS, 'glass'))
+    body.push(sheet(spread(0, 1, 2).map((h) => spread(0, 1, 6).map((t) => wall(t, h, w, 0))), PAINT, 'paint'))
+    for (const [t0, t1] of s.panes) rest.push(pane(t0, t1, s.sash[0], s.sash[1], w, 0.02, GLASS, 'glass'))
   }
-  for (const e of [1, -1]) body.push(sheet(spread(0, 1, n(5, 2)).map((h) => spread(-1, 1, n(10, 4)).map((u) => screen(e, u, h, 0))), PAINT, 'paint'))
+  for (const e of [1, -1]) body.push(sheet(spread(0, 1, 2).map((h) => spread(-1, 1, 4).map((u) => screen(e, u, h, 0))), PAINT, 'paint'))
   const wind = s.kind === 'bus' ? 0.7 : 0.93
-  if (fine) rest.push(glaze(1, 0.95, 0.03, wind + 0.03, 0.005, TRIM, 'plastic'), glaze(-1, s.rear[0] + 0.04, s.rear[1] - 0.03, s.rear[2] + 0.03, 0.005, TRIM, 'plastic'))
-  rest.push(glaze(1, 0.92, 0.06, wind, n(0.011, 0.02), GLASS, 'glass'), glaze(-1, s.rear[0], s.rear[1], s.rear[2], n(0.011, 0.02), GLASS, 'glass'))
-  body.push(sheet(spread(0, 1, n(24, 6)).map((t) => spread(-1, 1, n(10, 4)).map((u): P3 => { const bow = (1 - u * u) * (s.kind === 'bus' ? 0.045 : 0.06); return [rim(t) + bow * (s.kind === 'van' ? 1 - 1.333 * t : 1 - 2 * t), roofAt(t) + (1 - u * u) * 0.035, u * roofWide(t)] })), PAINT, 'paint'))
+  rest.push(glaze(1, 0.92, 0.06, wind, 0.02, GLASS, 'glass'), glaze(-1, s.rear[0], s.rear[1], s.rear[2], 0.02, GLASS, 'glass'))
+  body.push(sheet(spread(0, 1, 6).map((t) => spread(-1, 1, 4).map((u): P3 => { const bow = (1 - u * u) * (s.kind === 'bus' ? 0.045 : 0.06); return [rim(t) + bow * (s.kind === 'van' ? 1 - 1.333 * t : 1 - 2 * t), roofAt(t) + (1 - u * u) * 0.035, u * roofWide(t)] })), PAINT, 'paint'))
 
   // Lamps, plates and grilles.
-  rest.push(...pair(1, s.head, 0.008, fine ? '#262c31' : LENS, fine ? 'lens' : 'lamp'), ...pair(-1, s.tail, n(0.012, 0.02), RED, 'lamp'))
+  rest.push(...pair(1, s.head, 0.008, LENS, 'lamp'), ...pair(-1, s.tail, 0.02, RED, 'lamp'))
   const cars = s.kind !== 'bus', chin = sill + (s.kind === 'car' ? 0.03 : 0.05)
   rest.push(patchEnd(1, -W * 0.62, W * 0.62, chin, chin + (cars ? 0.13 : 0.1), 0.006, TRIM, 'plastic'), patchEnd(-1, -W * 0.62, W * 0.62, chin, chin + 0.13, 0.006, TRIM, 'plastic'))
   if (cars) rest.push(patchEnd(1, -s.head[0] * 0.92, s.head[0] * 0.92, s.head[2] - 0.05, s.head[3] - 0.035, 0.007, TRIM, 'plastic'))
   rest.push(patchEnd(-1, -0.155, 0.155, s.rearSignal[2] - 0.1, s.rearSignal[2] + 0.05, 0.02, '#e9e7df', 'plastic', 1))
-  if (fine) {
-    rest.push(patchEnd(1, -0.155, 0.155, chin + 0.09, chin + 0.24, 0.022, '#e9e7df', 'plastic', 1), ...pair(1, s.signal, 0.007, '#c9b9a0', 'lens'), ...pair(-1, s.rearSignal, 0.007, '#a5672f', 'lens'))
-    const [z0, z1, y0, y1] = s.head, mid = (y0 + y1) / 2, unit = z0 + (z1 - z0) * 0.42 // a dark lens with one bright unit under a thin strip
-    for (const w of [1, -1]) rest.push(patchEnd(1, w * (z0 + 0.015), w * (z1 - 0.02), y1 - 0.028, y1 - 0.012, 0.013, '#f4f7f8', 'lamp'), patchEnd(1, w * (unit - 0.04), w * (unit + 0.04), mid - 0.04, mid + 0.018, 0.013, '#c3ccd1', 'metal', 3))
-    if (s.kind === 'van') rest.push(patchEnd(-1, -0.006, 0.006, sill + 0.17, 1.17, 0.006, TRIM, 'plastic', 1), sheet(spread(0, 0.95, 6).map((h) => [-0.007, 0.007].map((u) => screen(-1, u, h, 0.016))), TRIM, 'plastic')) // two doors at the back
-    for (const w of [1, -1]) { rest.push(patchEnd(1, w * (z0 + 0.02), w * (z1 - 0.03), y0 + 0.02, y1 - 0.025, 0.011, '#3a4148', 'glass')); for (const k of [0.3, 0.64]) { const z = z0 + (z1 - z0) * k; rest.push(patchEnd(1, w * (z - 0.035), w * (z + 0.035), mid - 0.035, mid + 0.03, 0.015, '#ffffff', 'lamp', 2)) } }
-    for (const w of [1, -1]) {
-      for (const x of s.doors) rest.push(patchSide(x - 0.005, x + 0.005, Math.max(archTop(x), sill) + 0.07, top(x) - 0.03, w, 0.004, TRIM, 'plastic'))
-      s.doors.slice(0, 2).forEach((x, i) => { const at = s.doors[i + 1] ?? x - 0.9, h = side(at + 0.17, top(at) - 0.15, w, 0.012); body.push(blob([0.085, 0.016, 0.016], h, PAINT, 'paint', 3, 8)) })
-      const spans: [number, number][] = [[s.axles[0] + s.arch + 0.02, s.axles[1] - s.arch - 0.02]]
-      for (const [a, b] of spans) rest.push(patchSide(a, b, sill, sill + (s.kind === 'tall' ? 0.13 : 0.07), w, 0.005, TRIM, 'plastic', 8))
-      if (s.kind === 'tall') for (const a of s.axles) rest.push(sheet([0, 0.055].map((d) => spread(0.12, Math.PI - 0.12, 16).map((t) => side(a + Math.cos(t) * (s.arch + d), s.r + Math.sin(t) * (s.arch + d), w, 0.006))), TRIM, 'plastic'))
-    }
-  }
   if (s.kind === 'bus') {
     for (const w of [1, -1]) {
-      for (const [a, b] of [[-L + 0.4, s.axles[0] - s.arch - 0.04], [s.axles[0] + s.arch + 0.04, s.axles[1] - s.arch - 0.04], [s.axles[1] + s.arch + 0.04, L - 0.4]]) rest.push(patchSide(a, b, 0.42, 1.0, w, n(0.005, 0.015), '#a8362e', 'paint', n(14, 6)))
-      rest.push(patchSide(-L + 0.4, L - 0.4, 1.1, 1.16, w, n(0.005, 0.015), '#4a4f55', 'paint', n(24, 10)))
+      for (const [a, b] of [[-L + 0.4, s.axles[0] - s.arch - 0.04], [s.axles[0] + s.arch + 0.04, s.axles[1] - s.arch - 0.04], [s.axles[1] + s.arch + 0.04, L - 0.4]]) rest.push(patchSide(a, b, 0.42, 1.0, w, 0.015, '#a8362e', 'paint', 6))
+      rest.push(patchSide(-L + 0.4, L - 0.4, 1.1, 1.16, w, 0.015, '#4a4f55', 'paint', 10))
     }
     rest.push(glaze(1, 0.8, 0.79, 0.93, 0.02, '#14171a', 'glass')) // where the destination would be: left blank, as no route is on record
-    for (const x of [4.55, 0.55]) { rest.push(patchSide(x, x + 1.1, 0.4, 1.17, 1, 0.022, GLASS, 'glass', 4), pane((c.a0 - x - 1.1) / (c.a0 - c.b0), (c.a0 - x) / (c.a0 - c.b0), 0, s.sash[0] + 0.02, 1, 0.024, GLASS, 'glass')); if (fine) rest.push(patchSide(x + 0.535, x + 0.565, 0.4, 1.2, 1, 0.026, TRIM, 'plastic')) } // doors on the kerb side
+    for (const x of [4.55, 0.55]) { rest.push(patchSide(x, x + 1.1, 0.4, 1.17, 1, 0.022, GLASS, 'glass', 4), pane((c.a0 - x - 1.1) / (c.a0 - c.b0), (c.a0 - x) / (c.a0 - c.b0), 0, s.sash[0] + 0.02, 1, 0.024, GLASS, 'glass'))} // doors on the kerb side
     body.push(blob([1.1, 0.13, 0.75], [-2.6, c.roof + 0.09, 0], '#d8d7d2', 'plastic', 5))
-  }
-  // Mirrors are the one thing that reaches past the box the simulation uses, by less than 5 cm: real ones reach further, but here a bike could ride through them.
-  if (fine) for (const w of [1, -1]) {
-    const y = top(s.mirror) + (s.kind === 'bus' ? 0.9 : s.kind === 'van' ? 0.2 : 0.085), z = w * (W + (s.kind === 'bus' ? -0.02 : -0.055)), big = s.kind === 'van' || s.kind === 'bus' ? 0.15 : 0.065
-    body.push(blob([0.05, big, 0.085], [s.mirror, y, z], s.kind === 'bus' ? TRIM : PAINT, 'paint', 3, 10)); rest.push(blob([0.012, big * 0.8, 0.07], [s.mirror - 0.043, y, z], '#8fa3b0', 'metal', 5, 8), bar([s.mirror, y - 0.02, z - w * 0.16], [s.mirror, y - 0.02, z], 0.018, TRIM, 'plastic', 5))
   }
   // Underneath: dark, so daylight never shows through the arches.
   const under = new THREE.BoxGeometry(2 * L - 0.5, 0.3, 2 * (W - 0.3)).translate(0, sill + 0.17, 0); rest.push(coat(under, '#0c0d0e', 'rubber'))
   for (const a of s.axles) for (const w of [1, -1]) {
-    const well = (z: number) => spread(-0.35, Math.PI + 0.35, n(14, 6)).map((t): P3 => [a + Math.cos(t) * s.arch, Math.max(sill, s.r + Math.sin(t) * s.arch), w * z])
+    const well = (z: number) => spread(-0.35, Math.PI + 0.35, 6).map((t): P3 => [a + Math.cos(t) * s.arch, Math.max(sill, s.r + Math.sin(t) * s.arch), w * z])
     rest.push(sheet([well(W * 0.93), well(W - 0.29)], '#0c0d0e', 'rubber'), sheet([well(W - 0.29), well(W - 0.29).map(([, , z]): P3 => [a, s.r, z])], '#0c0d0e', 'rubber'))
   }
-  const lit = (e: number, box: Box, w: number) => patchEnd(e, w * box[0], w * box[1], box[2], box[3], 0.024, '#ffffff', 'lamp')
-  const high = s.kind === 'bus' ? [0.8, 0.86] : s.kind === 'van' ? [0.9, 0.95] : [0.91, 0.97]
-  /** The glow of an indicator spreads past its lens, so it can be read from a distance: a hand's height and a foot across. */
-  const glow = (e: number, [, z1, y0, y1]: Box, w: number) => { const mid = (y0 + y1) / 2, far = Math.min(z1, W * 0.9); return patchEnd(e, w * (far - 0.33), w * far, mid - 0.08, mid + 0.08, 0.03, '#ffffff', 'lamp') }
-  const brake = [lit(-1, s.tail, 1), lit(-1, s.tail, -1), glaze(-1, s.kind === 'bus' ? 0.2 : 0.28, high[0], high[1], 0.03, '#ffffff', 'lamp')]
-  const signal = (w: number) => [glow(1, s.signal, w), glow(-1, s.rearSignal, w), patchSide(s.axles[1] - s.arch - 0.22, s.axles[1] - s.arch - 0.08, top(0) * 0.78, top(0) * 0.78 + 0.05, w, 0.012, '#ffffff', 'lamp')]
-  return { body: join(body), rest: join(rest), lamps: () => ({ brake: join(brake), left: join(signal(-1)), right: join(signal(1)) }) }
+  return join([...body, ...rest])
 }
 
 /** A wheel at the origin with its outer face towards +z. */
-function wheelShape(r: number, fine: boolean, bus: boolean): BufferGeometry {
-  const rim = r * (bus ? 0.6 : 0.68), half = bus ? 0.14 : 0.105, sides = fine ? 26 : 10
-  if (!fine) return join([turned([[0, half], [rim, half], [r - 0.02, half], [r, half - 0.03], [r, -half]], '#1b1c1e', 'rubber', sides), turned([[0, half + 0.006], [rim * 0.92, half + 0.006]], '#8c9196', 'metal', sides)])
-  const parts = [turned([[rim, -half], [r - 0.025, -half], [r - 0.004, -half + 0.022], [r, -0.03], [r, 0.03], [r - 0.004, half - 0.022], [r - 0.025, half], [rim, half - 0.008]], '#1b1c1e', 'rubber', sides), turned([[rim, half - 0.008], [rim - 0.018, half - 0.012], [rim - 0.03, 0.01]], '#aeb3b8', 'metal', sides), turned([[rim, 0.012], [0, 0.012]], '#1d1f21', 'metal', sides), turned([[0, half - 0.014], [0.03, half - 0.016], [0.06, half - 0.035], [0.06, 0.012]], '#9da2a7', 'metal', 12)]
-  const spokes = bus ? 8 : 5
-  for (let k = 0; k < spokes; k++) for (const d of bus ? [0] : [-0.16, 0.16]) { const a = (k / spokes) * Math.PI * 2; parts.push(bar([Math.cos(a) * 0.045, Math.sin(a) * 0.045, half - 0.035], [Math.cos(a + d) * (rim - 0.01), Math.sin(a + d) * (rim - 0.01), half - 0.028], bus ? 0.035 : 0.019, '#aeb3b8', 'metal', 5)) }
-  return join(parts)
+function wheelShape(r: number, bus: boolean): BufferGeometry {
+  const rim = r * (bus ? 0.6 : 0.68), half = bus ? 0.14 : 0.105
+  return join([turned([[0, half], [rim, half], [r - 0.02, half], [r, half - 0.03], [r, -half]], '#1b1c1e', 'rubber', 14), turned([[0, half + 0.006], [rim * 0.92, half + 0.006]], '#8c9196', 'metal', 14)])
 }
-
-export const vehicleModels = (): Model[] => SPECS.map((s) => {
-  const near = build(s, true), far = build(s, false), bus = s.kind === 'bus', track = s.W - (bus ? 0.17 : 0.125), wheel = wheelShape(s.r, true, bus), small = wheelShape(s.r, false, bus)
-  const four = (g: BufferGeometry) => s.axles.flatMap((x) => [1, -1].map((w) => { const c = g.clone(); if (w < 0) c.rotateY(Math.PI); return c.translate(x, s.r, w * track) }))
-  const whole = join([near.rest.clone(), ...four(wheel)]), farRest = join([far.rest, ...four(small)])
-  small.dispose()
-  return { body: near.body, rest: near.rest, whole, wheel, farBody: far.body, farRest, ...near.lamps(), axles: s.axles, track, r: s.r }
-})
+/** From colours on corners to the kinds the paint above reads. */
+function sorted(g: BufferGeometry): BufferGeometry {
+  const c = g.attributes.color, f = g.attributes.finish, n = c.count, uv = new Float32Array(n * 2), what = new Float32Array(n * 2)
+  for (let i = 0; i < n; i++) {
+    const is = (s: Stuff) => Math.abs(f.getX(i) - STUFF[s][0]) < 0.004, light = Math.max(c.getX(i), c.getY(i), c.getZ(i)) ** (1 / 2.2)
+    what[i * 2 + 1] = is('glass') ? KIND.glass : is('lamp') ? (c.getY(i) < 0.1 ? KIND.tail : KIND.head) : KIND.plain
+    uv.set(is('paint') && light > 0.95 ? [0.86, 1] : [light, 0], i * 2)
+  }
+  g.deleteAttribute('color'); g.deleteAttribute('finish'); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('what', new THREE.BufferAttribute(what, 2)); return g
+}
+/** Plain shapes for all twelve, of which some share one. */
+export function standIns(): Model[] {
+  const own = SPECS.map((s) => assemble('', sorted(shell(s)), sorted(wheelShape(s.r, s.kind === 'bus')), s.axles, s.W - (s.kind === 'bus' ? 0.17 : 0.125), s.r))
+  const which: Record<Name, number> = { saloon: 0, hatchback: 1, small: 1, coupe: 0, estate: 1, suv: 2, minivan: 2, pickup: 2, van: 3, truck: 3, bus: 4, taxi: 0 }
+  return NAMES.map((name) => ({ ...own[which[name]], name }))
+}
