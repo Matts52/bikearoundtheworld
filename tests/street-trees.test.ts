@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as THREE from 'three/webgpu'
-import { crownModels, placed, trunkModels } from '../src/render/street-trees.ts'
+import { FORM_NAMES, FORMS, grow } from '../src/render/grow.ts'
+import { planted } from '../src/render/grove.ts'
+import { SEASONS } from '../src/render/season.ts'
+import { MODEL, turnOf } from '../src/render/street-trees.ts'
 import { isPalm, kerbsBy, reachOver, sampleTree, streetTrees, type Tree, STREET_KINDS, treeKind } from '../src/world/street-trees.ts'
 import { everything, load, newYork, paved, saskatoon, skip } from './load.ts'
 
@@ -10,7 +13,7 @@ test('the city\'s names sort into kinds, whatever their spelling, and stumps are
     ['Lophostemon confertus :: Brisbane Box', 'box'], ['Platanus x hispanica :: Sycamore, London Plane', 'sycamore'], ['patanus racemosa :: ', 'sycamore'], ['Prunus cerasifera :: Cherry Plum', 'plum'],
     ["Prunus serrulata 'Kwanzan' :: Kwanzan Flowering Cherry", 'cherry'], ['Prunus caroliniana :: Cherry Laurel', 'evergreen'], ['Phoenix canariensis :: Canary Island Date Palm', 'feather'], ['Cordyline australis :: Dracena Palm', 'fan'],
     ['Corymbia ficifolia :: Red Flowering Gum', 'red'], ['Corymbia citriodora :: Lemon Scented Gum', 'gum'], ['Acacia melanoxylon :: Blackwood Acacia', 'box'], ['Acacia stenophylla :: Shoestring Acacia', 'weeping'], ["Acacia baileyana :: Bailey's Acacia", 'olive'],
-    ['Quercus agrifolia :: Coast Live Oak', 'fig'], ['Quercus shumardii :: Shumard Oak', 'elm'], ['Ficus carica :: Edible Fig', 'plain'], ['Stump (use Grinder) :: ', 'none'], ['Planting site :: Planting Site', 'none'], ['Paved Over :: ', 'none'],
+    ['Quercus agrifolia :: Coast Live Oak', 'fig'], ['Quercus shumardii :: Shumard Oak', 'oak'], ['Ficus carica :: Edible Fig', 'plain'], ['Stump (use Grinder) :: ', 'none'], ['Planting site :: Planting Site', 'none'], ['Paved Over :: ', 'none'],
     ['Tree(s) ::', 'unnamed'], ['', 'unnamed'], ['Something new :: Never seen', 'plain'],
   ]
   for (const [name, kind] of cases) assert.equal(treeKind(name), kind, name)
@@ -25,20 +28,27 @@ test('two trees of one kind and one trunk differ in height and in width, and the
     if (!isPalm(kind)) assert.ok(sampleTree([3, 4], kind, 20).h > sampleTree([3, 4], kind, 4).h * 1.3, `${kind} does not grow`)
   }
 })
-test('models are one metre wide and tall, whole, and cheap enough', () => {
-  const size = (g: THREE.BufferGeometry) => { const p = g.attributes.position; let r = 0, lo = 9, hi = -9; for (let i = 0; i < p.count; i++) { r = Math.max(r, Math.hypot(p.getX(i), p.getZ(i))); lo = Math.min(lo, p.getY(i)); hi = Math.max(hi, p.getY(i)) } return { r, lo, hi } }
-  for (const m of crownModels()) for (const [level, g, most] of [['near', m.near, 750], ['far', m.far, 260]] as const) {
-    const s = size(g), name = `${m.kind} ${m.look} ${level}`
-    assert.ok(s.r <= 0.5 + (isPalm(m.kind) ? 0.03 : 1e-6) && s.r > 0.4, `${name}: half as wide as ${s.r}`); assert.ok(s.lo > -0.12 && s.hi < 1.06, `${name}: ${s.lo} to ${s.hi}`)
-    if (!isPalm(m.kind)) assert.ok(Math.abs(s.lo) < 1e-6 && Math.abs(s.hi - 1) < 1e-6, name)
-    assert.ok(g.attributes.position.count / 3 <= most, `${name}: ${g.attributes.position.count / 3} triangles`)
-    for (const a of Object.values(g.attributes) as THREE.BufferAttribute[]) assert.ok((a.array as Float32Array).every(Number.isFinite), `${name}: a broken corner`)
+test('every kind has a model that fills its own outline, whole, and cheap enough', () => {
+  for (const name of FORM_NAMES) {
+    const t = grow(name), f = FORMS[name]
+    for (const [level, most] of [['near', 17000], ['mid', 2000]] as const) for (const g of [t[level].wood, t[level].leaves]) {
+      assert.ok(g.ids.length / 3 <= most, `${name} ${level}: ${g.ids.length / 3} triangles`)
+      for (const a of [g.at, g.arm, g.face, g.uv, g.more]) assert.ok(a.every(Number.isFinite), `${name} ${level}: a broken corner`)
+      assert.ok(g.ids.every((i) => i < g.at.length / 3), `${name} ${level}: a corner that is not there`)
+    }
+    if (f.many < 400) continue
+    const { at, arm } = t.near.leaves; let out = 0, top = 0
+    for (let i = 0; i < at.length; i += 3) { out = Math.max(out, Math.hypot(at[i] * (f.wide / 2) + arm[i], at[i + 2] * (f.wide / 2) + arm[i + 2]) / (f.wide / 2)); top = Math.max(top, at[i + 1] + arm[i + 1] / f.high) }
+    assert.ok(out > 0.85 && out < 1.25, `${name}: ${out} times its width`); assert.ok(top > 0.85 && top < 1.1, `${name}: ${top} times its height`)
   }
-  for (const [k, m] of Object.entries(trunkModels())) assert.ok(m.near.attributes.position.count / 3 <= 120, k)
+  assert.deepEqual(grow('plane').near.leaves.at, grow('plane').near.leaves.at)
 })
-test('the crown sits on the ground it is given, as high as the tree says', () => {
-  const t = { ...sampleTree([10, 20], 'elm', 18), lean: 0 }, { crown, trunk } = placed(t, 30), at = (m: THREE.Matrix4, y: number) => new THREE.Vector3(0, y, 0).applyMatrix4(m)
-  assert.ok(at(crown, 1).distanceTo(new THREE.Vector3(10, 30 + t.h, -20)) < 1e-4); assert.ok(Math.abs(at(crown, 0).y - 30 - t.clear) < 1e-4); assert.ok(at(trunk, 0).y < 30 && at(trunk, 1).y > 30 + t.clear)
+test('every kind has a model and a season in every city', () => {
+  for (const kind of STREET_KINDS) { assert.ok(MODEL[kind] in FORMS, kind); for (const s of Object.values(SEASONS)) { const t = turnOf(s, kind); assert.ok(t.turned.length && t.gone[0] <= t.gone[1] && t.bare[1] <= 1, kind) } }
+})
+test('a tree is drawn as wide, as high and as thick as its record says', () => {
+  const { own } = planted({ form: 'elm', look: 0, p: [10, 20], foot: 30, wide: 8, high: 9, clear: 3, r: 0.25, turn: 1, lean: [0, 0], gone: 0.5, bare: 0.1, green: new THREE.Color(), turned: new THREE.Color() })
+  assert.deepEqual([...own.slice(0, 8)], [10, 30, -20, 1, 4, 9, 3, 0.25]); assert.equal(own.length, 20)
 })
 test('in the city: every tree has a kind, and none hangs too low or too far over the road', { skip }, () => {
   const city = load(), trees = streetTrees(city, everything().trees), low: string[] = []
@@ -57,9 +67,9 @@ test('in the city: every tree has a kind, and none hangs too low or too far over
   const dolores = trees.filter((t) => t.kind === 'feather' || t.kind === 'fan').filter((t) => [...city.graph.around(t.p, 12)].some((e) => e.src.name === 'Dolores Street'))
   assert.ok(dolores.length > 60, `${dolores.length} palms on Dolores`)
 })
-test('in Saskatoon: heights are the survey\'s, no species is made up, and no tree reaches too far over the road', { skip: saskatoon.skip }, () => {
+test('in Saskatoon: heights are the survey\'s, only assumed kinds stand for nameless trees, and no tree reaches too far over the road', { skip: saskatoon.skip }, () => {
   const city = saskatoon.load(), rows = saskatoon.everything().trees, trees = streetTrees(city, rows)
-  assert.equal(city.data.treeHeights, true); assert.ok(trees.every((t) => t.kind === 'plain' || t.kind === 'narrow'))
+  assert.equal(city.data.treeHeights, true); assert.ok(trees.every((t) => ['elm', 'ash', 'maple', 'linden', 'spruce', 'narrow'].includes(t.kind)))
   let lowered = 0, wide = 0
   trees.forEach((t, i) => {
     const h = rows[i][2]

@@ -14,12 +14,21 @@ import { pose } from './place.ts'
 import type { AddPool, Item, Pool, Pools } from './pool.ts'
 import { modelMaterial } from './air.ts'
 import { boulder } from './trees.ts'
+import { type Grove, type Planted, planted } from './grove.ts'
+import { strewnMaterial } from './leaves.ts'
+import { seasonOf } from './season.ts'
+import { surface, wallLayer } from './stock.ts'
+import { dressed } from './street-trees.ts'
+import { pavementOf } from '../world/pavement.ts'
+import { attribute, float, mix, normalGeometry, positionGeometry, vec2, vec3 } from 'three/tsl'
 
+/** Marks for the photographed wood and stone below, kept where other models keep what lights up. */
+const GRAIN = 4, ROCK = 5
 const WOOD = '#8a6a48', IRON = '#39433d', STONE = '#cfc6b2', STEEL = '#a9adb0'
 /** x is the way a thing faces. */
 const MODELS: Record<Thing, () => THREE.BufferGeometry> = {
-  bench: () => merge([...[-0.02, 0.14, 0.28].map((x) => box(0.11, 0.05, 1.75, x, 0.45, 0, WOOD)), ...[0.62, 0.78].map((y) => box(0.05, 0.12, 1.75, -0.14 - (y - 0.6) * 0.3, y, 0, WOOD)), ...[-0.72, 0.72].flatMap((z) => [box(0.42, 0.06, 0.06, 0.12, 0.4, z, IRON), rod([0.28, 0, z], [0.28, 0.42, z], 0.03, IRON, 4), rod([-0.06, 0, z], [-0.2, 0.86, z], 0.03, IRON, 4)])]),
-  table: () => merge([box(0.8, 0.07, 1.9, 0, 0.75, 0, WOOD), ...[-0.72, 0.72].flatMap((x) => [box(0.28, 0.06, 1.9, x, 0.45, 0, WOOD)]), ...[-0.65, 0.65].flatMap((z) => [box(1.6, 0.08, 0.07, 0, 0.4, z, WOOD), rod([-0.55, 0, z], [-0.2, 0.74, z], 0.045, WOOD, 4), rod([0.55, 0, z], [0.2, 0.74, z], 0.045, WOOD, 4)])]),
+  bench: () => merge([...[-0.02, 0.14, 0.28].map((x) => box(0.11, 0.05, 1.75, x, 0.45, 0, WOOD, GRAIN)), ...[0.62, 0.78].map((y) => box(0.05, 0.12, 1.75, -0.14 - (y - 0.6) * 0.3, y, 0, WOOD, GRAIN)), ...[-0.72, 0.72].flatMap((z) => [box(0.42, 0.06, 0.06, 0.12, 0.4, z, IRON), rod([0.28, 0, z], [0.28, 0.42, z], 0.03, IRON, 4), rod([-0.06, 0, z], [-0.2, 0.86, z], 0.03, IRON, 4)])]),
+  table: () => merge([box(0.8, 0.07, 1.9, 0, 0.75, 0, WOOD, GRAIN), ...[-0.72, 0.72].flatMap((x) => [box(0.28, 0.06, 1.9, x, 0.45, 0, WOOD, GRAIN)]), ...[-0.65, 0.65].flatMap((z) => [box(1.6, 0.08, 0.07, 0, 0.4, z, WOOD, GRAIN), rod([-0.55, 0, z], [-0.2, 0.74, z], 0.045, WOOD, 4), rod([0.55, 0, z], [0.2, 0.74, z], 0.045, WOOD, 4)])]),
   bin: () => merge([paint(new THREE.CylinderGeometry(0.3, 0.27, 0.85, 10).translate(0, 0.43, 0), IRON), paint(new THREE.CylinderGeometry(0.33, 0.33, 0.07, 10).translate(0, 0.88, 0), '#232a26')]),
   water: () => merge([box(0.3, 0.85, 0.3, 0, 0.42, 0, '#9aa19b'), box(0.42, 0.12, 0.42, 0.04, 0.9, 0, STEEL), rod([0, 0.95, 0.1], [0.08, 1.05, 0.1], 0.02, STEEL, 4)]),
   // The dark green posts with a lantern on top that stand along park paths.
@@ -49,20 +58,19 @@ export class ParkThings {
   private courts = new Map<string, Court[]>()
   private walks = new Grid<Line>(30)
   private things: Partial<Record<Thing, Pool>> = {}
-  private nets: Pool; private hoops: Pool; private rocks: Pool[]; private bushes: Pool
-  private solid = new THREE.MeshStandardNodeMaterial({ vertexColors: true, side: THREE.DoubleSide })
+  private nets: Pool; private hoops: Pool; private rocks: Pool[]; private low: Grove
+  private solid = stuffed(THREE.DoubleSide)
   private mesh = wire()
-  constructor(city: City, pool: AddPool, stand: Standing) {
-    this.city = city; this.stand = stand
+  constructor(city: City, pool: AddPool, stand: Standing, low: Grove) {
+    this.city = city; this.stand = stand; this.low = low
     this.areas = city.streets.areas.map((a) => ({ a, box: boxOf(a.ring) }))
     for (const w of city.streets.walks) { const b = boxOf(w.pts); this.walks.add(new Line(w.pts), ...b) }
     for (const a of city.streets.areas) { const c = courtOf(a); if (c) { const k = tileOf(c.at, city.info.tiles.size), l = this.courts.get(k); if (l) l.push(c); else this.courts.set(k, [c]) } }
-    const solid = modelMaterial({ least: 0.12 })
+    const solid = stuffed()
     for (const kind of Object.keys(MODELS) as Thing[]) this.things[kind] = pool([{ geometry: MODELS[kind](), material: solid }], { reach: /^(mast|flagpole|statue|monument|climb)$/.test(kind) ? 620 : 260 })
     this.nets = pool([{ geometry: merge([box(0.03, 0.72, 11.6, 0, 0.5, 0, '#5b6468'), box(0.05, 0.07, 11.6, 0, 0.9, 0, '#f1efe8'), rod([0, 0, -5.8], [0, 1.05, -5.8], 0.05, '#39433d'), rod([0, 0, 5.8], [0, 1.05, 5.8], 0.05, '#39433d')]), material: solid }], { reach: 260, shadow: false })
     this.hoops = pool([{ geometry: merge([rod([0, 0, 0], [0, 3.2, 0], 0.08, '#4a5154'), rod([0, 3.1, 0], [1.1, 3.4, 0], 0.06, '#4a5154'), box(0.05, 1.05, 1.8, 1.15, 3.45, 0, '#eeeeea'), paint(new THREE.TorusGeometry(0.23, 0.02, 4, 12).rotateX(Math.PI / 2).translate(1.45, 3.05, 0), '#d2562c')]), material: solid }], { reach: 260 })
     this.rocks = ['#8c583d', '#a56c4a'].map((colour, i) => pool([{ geometry: boulder(i + 3, colour), material: solid }], { reach: 620 }))
-    this.bushes = pool([{ geometry: merge([ball(1, 0, 0.7, 0, '#ffffff', 1, 0.9, 1, 1), ball(0.7, 0.6, 0.5, 0.4, '#dddddd', 1, 1, 1, 1), ball(0.65, -0.5, 0.55, -0.5, '#eeeeee', 1, 1, 1, 1)]), material: solid, tinted: true }], { reach: 200, far: [{ geometry: ball(1.15, 0, 0.65, 0, '#eeeeee', 1, 0.9, 1, 0), material: solid, tinted: true }], farShadow: false })
   }
   private put(p: Vec, h: number, sink = 0): Item { return { p, m: pose(p[0], this.city.ground.height(p[0], p[1]) - sink, p[1], h).clone() } }
   /** Things face the nearest walk, path or street unless the map says otherwise. */
@@ -83,18 +91,23 @@ export class ParkThings {
       if (/tennis|pickleball|volleyball/.test(c.sport)) { const n = this.put(c.at, c.heading); n.m.scale(new THREE.Vector3(1, c.sport === 'volleyball' ? 2 : 1, m.wide / 10.97)); add(this.nets, n) }
       if (c.sport === 'basketball') { add(this.hoops, this.put(at(-m.long / 2 - 0.3), c.heading)); if (!m.half) add(this.hoops, this.put(at(m.long / 2 + 0.3), c.heading + Math.PI)) }
     }
+    const plants: Planted[] = [], season = seasonOf(this.city.info.id)
+    /** One shrub. Kinds, sizes and colours are INVENTED: the map says only that something is planted. */
+    const shrub = (p: Vec, form: 'bush' | 'bed' | 'hedge', wide: number, high: number, c: () => number, turn = c() * 6.283) => plants.push(planted({ form, look: 0, p, foot: this.city.ground.height(p[0], p[1]) - 0.06, wide, high, clear: 0.05, r: 0.035, turn, lean: [0, 0], ...dressed(season.shrubs, c, [0.8 + c() * 0.35, 0.92 + c() * 0.16, 0.9 + c() * 0.2]) }))
     const meshes = yield* barriers(this.city, tile.barriers ?? [], this.solid, this.mesh)
+    for (const b of tile.barriers ?? []) if (b.kind === 'hedge') { const l = new Line(b.pts), c = rng(hash(`hedge${b.pts[0]}`)); for (let s = 0.4; s < l.length; s += 0.85) { const q = l.place(s, 0); shrub(q.p, 'hedge', 1.15, b.high * (0.98 + c() * 0.12), c) } yield }
     // Rock: boulders heaped over the outcrop and along the cliff.
     const heap = (p: Vec, size: number, c: () => number) => { if (!stand.clear(p, size * 1.5)) return; const r = this.put(p, c() * 6.283, size * 0.35); r.m.scale(new THREE.Vector3(size * (0.8 + c() * 0.6), size * (0.55 + c() * 0.6), size * (0.7 + c() * 0.6))); add(this.rocks[c() < 0.5 ? 0 : 1], r) }
     for (const b of tile.barriers ?? []) if (b.kind === 'cliff') { const l = new Line(b.pts), c = rng(hash(`cliff${b.pts[0]}`)); for (let s = 0; s < l.length; s += 1.6) heap(l.place(s, (c() - 0.5) * 2.4).p, 1 + c() * 1.5, c); yield }
     // Beds of low planting.
-    const tint = new THREE.Color()
     for (const { a, box } of this.areas) {
       const part = meet(box, here)
       if (!part) continue
       if (a.kind === 'rock') yield* spread(a, part, 0.09, 1, (p, c) => heap(p, 0.7 + c() * c() * 2.2, c))
-      if (a.kind === 'scrub' || a.kind === 'shrubs' || a.kind === 'garden') yield* spread(a, part, a.kind === 'garden' ? 0.07 : 0.16, 2, (p, c) => { if (!stand.open(p, 0.8)) return; const b = this.put(p, c() * 6.283, 0.1), s = 0.35 + c() * 0.5; b.m.scale(new THREE.Vector3(s * 1.3, s, s * 1.3)); b.c = tint.setHSL(a.kind === 'garden' && c() < 0.3 ? 0.9 + c() * 0.25 : 0.2 + c() * 0.1, 0.32, 0.36 + c() * 0.12).clone(); add(this.bushes, b) })
+      if (a.kind === 'garden') yield* spread(a, part, 0.3, 2, (p, c) => { if (stand.open(p, 0.5)) { if (c() < 0.16) shrub(p, 'bush', 1.1 + c() * 1.1, 0.7 + c() * 0.8, c); else shrub(p, 'bed', 0.7 + c() * 0.7, 0.28 + c() * 0.35, c) } })
+      if (a.kind === 'scrub' || a.kind === 'shrubs') yield* spread(a, part, 0.2, 2, (p, c) => { if (stand.open(p, 0.7)) shrub(p, 'bush', 1 + c() * 1.5, 0.5 + c() * c() * 1.3, c) })
     }
+    yield* this.low.ready(plants); out.set(this.low, plants)
     return { items: [...out], meshes }
   }
 }
@@ -103,24 +116,33 @@ function* spread(a: Area, [x0, y0, x1, y1]: Box, many: number, salt: number, vis
   const c = rng(hash(`${salt}${a.kind}${a.ring[0]}${x0},${y0}`)), w = x1 - x0, h = y1 - y0
   for (let i = 0; i < w * h * many; i++) { const p: Vec = [x0 + c() * w, y0 + c() * h]; if (within(p, a.ring)) visit(p, c); if (i % 40 === 39) yield }
 }
-const CELL = 24, GRASS = 55, DENSE = 1.4
-/** Grass that stands up close to the rider. It grows in small squares just ahead and goes again behind: a whole park of it would fill the memory and never be seen. */
+/** Wood, stone and painted metal from photographs, laid on each side of a model, in the colour the model asks for. */
+function stuffed(side: THREE.Side = THREE.FrontSide) {
+  const m = modelMaterial({ least: 0.12 }) as THREE.MeshStandardNodeMaterial, part = attribute<'float'>('part', 'float') as any, p = positionGeometry as any, n = (normalGeometry as any).abs(), is = (k: number) => part.sub(k).abs().lessThan(0.5)
+  // Planks run along the longest side of a bench or a table, which is z.
+  const flat = n.y.greaterThan(n.x).and(n.y.greaterThan(n.z)).select(vec2(p.x, p.z), n.x.greaterThan(n.z).select(vec2(p.y, p.z), vec2(p.x, p.y))), at = is(GRAIN).select(flat.mul(2.2), flat), layer = is(GRAIN).select(float(wallLayer('wood')), is(ROCK).select(float(wallLayer('stone')), float(wallLayer('metal')))), s = surface('walls', layer, at)
+  const worn = s.colour.dot(vec3(0.35, 0.5, 0.15)).div(s.mean.dot(vec3(0.35, 0.5, 0.15)).max(0.02)).clamp(0.2, 1.9)
+  m.side = side; m.colorNode = vec3(mix(float(1), worn, 0.9)); m.roughnessNode = s.rough.mul(0.5).add(0.4)
+  return m
+}
+const CELL = 24, GRASS = 44, DENSE = 1.8
+/** Grass that stands up close to the rider, and the leaves that have fallen from the trees there. They come in small squares just ahead and go again behind: a whole park of them would fill the memory and never be seen. */
 export class Meadow {
   private city: City
   private stand: Standing
   private pools: Pools
   private areas = new Grid<{ a: Area; i: number }>(64)
-  private kinds = new Map<string, Pool>()
+  private grass: Pool[]; private litter: Pool[]; private trees: Grove
   private there = new Set<string>()
   private job: { key: string; work: Generator<void, void> } | null = null
-  constructor(city: City, pool: AddPool, pools: Pools, stand: Standing) {
-    this.city = city; this.stand = stand; this.pools = pools
-    const blades = new THREE.MeshStandardNodeMaterial({ vertexColors: true, side: THREE.DoubleSide })
-    city.streets.areas.forEach((a, i) => {
-      this.areas.add({ a, i }, ...boxOf(a.ring))
-      const colour = lookOf(a).tuft?.[0]
-      if (colour && a.kind !== 'pitch' && !this.kinds.has(colour)) this.kinds.set(colour, pool([{ geometry: blade(colour), material: blades, tinted: true }], { reach: GRASS, shadow: false, most: 9000 }))
-    })
+  constructor(city: City, pool: AddPool, pools: Pools, stand: Standing, trees: Grove) {
+    this.city = city; this.stand = stand; this.pools = pools; this.trees = trees
+    const season = seasonOf(city.info.id), blades = strewnMaterial('grass', season.grass), fallen = strewnMaterial('litter', ['#ffffff', '#c98f5a'])
+    this.grass = [0, 1].map((look) => pool([{ geometry: tuft(look), material: blades, tinted: true }], { reach: GRASS, shadow: false, most: 7000 }))
+    this.litter = [0, 1].map((look) => pool([{ geometry: heap(look), material: fallen, tinted: true }], { reach: GRASS, shadow: false, most: 2400 }))
+    city.streets.areas.forEach((a, i) => this.areas.add({ a, i }, ...boxOf(a.ring)))
+    // Ground that was sown before its trees came is sown again, now with their leaves on it.
+    trees.came = (b) => { this.job = null; for (const key of this.there) { const [i, j] = key.split(',').map(Number); if (i * CELL < b[2] && (i + 1) * CELL > b[0] && j * CELL < b[3] && (j + 1) * CELL > b[1]) this.there.delete(key) } }
   }
   /** Grows what is near for at most some milliseconds, nearest first. True when all of it is there. */
   grow([x, y]: Vec, reach: number, ms: number): boolean {
@@ -139,28 +161,45 @@ export class Meadow {
   }
   private *sow(key: string): Generator<void, void> {
     const [i, j] = key.split(',').map(Number), x0 = i * CELL, y0 = j * CELL, { graph, ground } = this.city
-    const areas = [...this.areas.near(x0, y0, x0 + CELL, y0 + CELL)].sort((a, b) => b.i - a.i).map(({ a }) => a), ways = [...graph.near(x0 - 20, y0 - 20, x0 + CELL + 20, y0 + CELL + 20)].filter((e) => e.src.bikeOk), out = new Map<string, Item[]>()
+    yield* this.shed(key, x0, y0)
+    const areas = [...this.areas.near(x0, y0, x0 + CELL, y0 + CELL)].sort((a, b) => b.i - a.i).map(({ a }) => a), ways = [...graph.near(x0 - 20, y0 - 20, x0 + CELL + 20, y0 + CELL + 20)].filter((e) => e.src.bikeOk), out: Item[][] = [[], []]
     if (!ways.length || !areas.some((a) => a.kind !== 'pitch' && lookOf(a).tuft)) return
     const c = rng(hash(`grass${key}`))
     for (let n = 0; n < CELL * CELL * DENSE; n++) {
       if (n % 25 === 24) yield
-      const p: Vec = [x0 + c() * CELL, y0 + c() * CELL], pick = c(), turn = c() * 6.283, size = c(), light = c(), a = areas.find((o) => within(p, o.ring)), tuft = a && a.kind !== 'pitch' ? lookOf(a).tuft : undefined // the areas lie largest first, so the last one that holds a place is the one on top
-      if (!tuft || pick > tuft[2] / DENSE || !ways.some((e) => e.line.nearest(p).d < 20) || !this.stand.open(p, 0.3)) continue
-      const s = tuft[1] * (0.7 + size * 0.6), v = 0.85 + light * 0.3, l = out.get(tuft[0]) ?? []
-      l.push({ p, m: pose(p[0], ground.height(p[0], p[1]) - 0.01, p[1], turn).clone().scale(new THREE.Vector3(0.3 + s * 0.4, s, 0.3 + s * 0.4)), c: new THREE.Color(v, v, v * 0.95) }); out.set(tuft[0], l)
+      const p: Vec = [x0 + c() * CELL, y0 + c() * CELL], pick = c(), turn = c() * 6.283, size = c(), light = c(), a = areas.find((o) => within(p, o.ring)), look = a && a.kind !== 'pitch' ? lookOf(a).tuft : undefined // the areas lie largest first, so the last one that holds a place is the one on top
+      if (!look || pick > look[2] / 1.4 || !ways.some((e) => e.line.nearest(p).d < 26) || !this.stand.open(p, 0.3)) continue
+      const s = look[1] * (0.7 + size * 0.7) * 1.25, v = 0.75 + light * 0.45
+      out[n & 1].push({ p, m: pose(p[0], ground.height(p[0], p[1]) - 0.015, p[1], turn).clone().scale(new THREE.Vector3(0.34 + s * 0.7, s, 0.34 + s * 0.7)), c: new THREE.Color(v, v, v * 0.95) })
     }
-    for (const [colour, items] of out) this.pools.put(this.kinds.get(colour)!, `grass${key}`, items)
+    out.forEach((items, k) => this.pools.put(this.grass[k], `grass${key}`, items))
+  }
+  /** Fallen leaves: thickest under the trees that have lost most, and blown together along the kerb. They keep off the road itself, so that no line, crossing or bike lane is hidden. */
+  private *shed(key: string, x0: number, y0: number): Generator<void, void> {
+    const season = seasonOf(this.city.info.id), c = rng(hash(`leaves${key}`)), out: Item[][] = [[], []], { graph, ground } = this.city, walk = pavementOf(this.city), lies = (p: Vec) => ground.height(p[0], p[1]) + walk.lift(p[0], p[1])
+    if (!season.litter) return
+    for (const t of this.trees.around(x0, y0, x0 + CELL, y0 + CELL)) {
+      yield
+      const wide = t.own[4] * 2, gone = t.own[8], n = Math.round(season.litter * Math.min(110, 6 + wide * wide * 1.1) * Math.max(0, gone - 0.1) * (0.5 + t.own[9])), edges = [...graph.around(t.p, wide + 6)].filter((e) => e.src.kind !== 'freeway')
+      for (let q = 0; q < n; q++) {
+        const a = c() * 6.283, r = wide * 0.72 * Math.sqrt(c()), drift = c(), turn = c() * 6.283, s = 0.55 + c() * 0.6, v = 0.62 + c() * 0.45; let p: Vec = [t.p[0] + Math.cos(a) * r, t.p[1] + Math.sin(a) * r], thin = 1, heading = turn, on = false
+        for (const e of edges) { const h = e.line.nearest(p), half = h.side > 0 ? e.section.left : e.section.right; if (h.d < half) { on = true; if (e.src.kind !== 'street' || half - h.d > 3.4 || drift < 0.25) break; const k = half - 0.12 - c() * 0.2, dir = h.side > 0 ? 1 : -1; p = [h.p[0] - Math.sin(h.heading) * k * dir, h.p[1] + Math.cos(h.heading) * k * dir]; thin = 0.3; heading = h.heading; on = false; break } }
+        if (on) continue
+        const z = lies(p), ex: Vec = [Math.cos(heading), Math.sin(heading)], gx = Math.atan2(ground.height(p[0] + ex[0], p[1] + ex[1]) - ground.height(p[0] - ex[0], p[1] - ex[1]), 2), gy = Math.atan2(ground.height(p[0] - ex[1], p[1] + ex[0]) - ground.height(p[0] + ex[1], p[1] - ex[0]), 2)
+        out[q & 1].push({ p, m: pose(p[0], z + 0.03 + c() * 0.015, p[1], heading, gx, -gy).clone().scale(new THREE.Vector3(thin < 1 ? s * 1.5 : s, 1, s * thin)), c: new THREE.Color(t.own[16] * v, t.own[17] * v, t.own[18] * v) })
+      }
+    }
+    out.forEach((items, k) => this.pools.put(this.litter[k], `grass${key}`, items))
   }
 }
-/** A handful of blades, one metre high and wide before it is scaled. */
-function blade(colour: string) {
-  const c = rng(9), pos: number[] = [], nor: number[] = []
-  for (let i = 0; i < 14; i++) { const a = c() * 6.283, r = c() * 0.9, x = Math.cos(a) * r, z = Math.sin(a) * r, t = c() * 6.283, w = 0.05, lean = 0.22; pos.push(x - Math.cos(t) * w, 0, z - Math.sin(t) * w, x + Math.cos(t) * w, 0, z + Math.sin(t) * w, x + Math.sin(t) * lean, 0.6 + c() * 0.5, z + Math.cos(t) * lean); for (let k = 0; k < 3; k++) nor.push(0, 1, 0) }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  const out = paint(g, colour), q = out.attributes.color
-  for (let i = 0; i < q.count; i++) if (i % 3 !== 2) q.setXYZ(i, q.getX(i) * 0.86, q.getY(i) * 0.88, q.getZ(i) * 0.85)
-  return out
+const looked = (g: THREE.BufferGeometry, look: number) => { g.setAttribute('look', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(look), 1)); return g }
+/** Three cards of photographed blades that cross, one metre high and wide before it is scaled. */
+function tuft(look: number) {
+  const pos: number[] = [], uvs: number[] = [], nor: number[] = [], ids: number[] = []
+  for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI + 0.3, x = Math.cos(a) * 0.5, z = Math.sin(a) * 0.5, ox = -z * 0.3, oz = x * 0.3; pos.push(ox - x, 0, oz - z, ox + x, 0, oz + z, ox + x, 1, oz + z, ox - x, 1, oz - z); uvs.push(0, 0, 1, 0, 1, 1, 0, 1); for (let k = 0; k < 4; k++) nor.push(0, 1, 0); const b = i * 4; ids.push(b, b + 1, b + 2, b, b + 2, b + 3) }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(ids); return looked(g, look)
 }
+const heap = (look: number) => looked(new THREE.PlaneGeometry(1.25, 1.25).rotateX(-Math.PI / 2), look)
 /** Fences of wire on posts, low walls and hedges, following the ground. */
 function* barriers(city: City, list: Barrier[], material: THREE.Material, mesh: THREE.Material): Generator<void, THREE.Mesh[]> {
   const up = (p: Vec) => city.ground.height(p[0], p[1]), solid: THREE.BufferGeometry[] = [], wire = { pos: [] as number[], uv: [] as number[], nor: [] as number[] }
@@ -183,8 +222,9 @@ function* barriers(city: City, list: Barrier[], material: THREE.Material, mesh: 
       for (const h of tall ? [b.high] : [b.high * 0.55, b.high * 0.95]) for (let i = 1; i <= n; i++) { const p = l.place((l.length * (i - 1)) / n).p, q = l.place((l.length * i) / n).p; solid.push(rod([p[0], up(p) + h, -p[1]], [q[0], up(q) + h, -q[1]], tall ? 0.025 : 0.04, tall ? '#4b5a50' : '#7a654c', 4)) }
       if (tall) for (let i = 1; i <= n; i++) { const s0 = (l.length * (i - 1)) / n, s1 = (l.length * i) / n, p = l.place(s0).p, q = l.place(s1).p; for (const [v, s, h] of [[p, s0, 0], [q, s1, 0], [q, s1, b.high], [p, s0, 0], [q, s1, b.high], [p, s0, b.high]] as [Vec, number, number][]) { wire.pos.push(v[0], up(v) + h, -v[1]); wire.uv.push(s, h); wire.nor.push(0, 1, 0) } }
     } else {
-      const half = b.kind === 'hedge' ? 0.4 : 0.18, colour = b.kind === 'hedge' ? '#4f6a38' : '#a9a294'
-      for (const side of [half, -half]) strip(l, side, -0.5, b.high, colour); lid(l, half, b.high, b.kind === 'hedge' ? '#5f7d44' : '#c0b9aa')
+      // A hedge is shrubs in a row; this is only the dark inside of it.
+      const half = b.kind === 'hedge' ? 0.22 : 0.18, tall = b.kind === 'hedge' ? b.high * 0.8 : b.high, colour = b.kind === 'hedge' ? '#28331a' : '#a9a294'
+      for (const side of [half, -half]) strip(l, side, -0.5, tall, colour); lid(l, half, tall, b.kind === 'hedge' ? '#2c381d' : '#c0b9aa')
     }
   }
   const out: THREE.Mesh[] = []
