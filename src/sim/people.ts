@@ -1,7 +1,7 @@
 // People on foot near the rider. They keep to sidewalks and crosswalks, mostly wait for the light, and step out only when whoever is coming can stop.
 // How many there are, how fast they walk and how many cross against the light are all ASSUMED: no counts for these streets are used.
 import type { Vec } from '../geo/coords.ts'
-import { angleDiff, clamp, dist } from '../geo/polyline.ts'
+import { angleDiff, clamp, dist, type Place } from '../geo/polyline.ts'
 import { type Rng, rng } from '../geo/random.ts'
 import type { LaneGraph } from '../world/graph.ts'
 import { apart, type Ground } from '../world/ground.ts'
@@ -41,12 +41,29 @@ const USUAL: [number, number] = [0, 1]
 const AWAY: Rider = { p: [1e6, 1e6], heading: 0, v: 0 }
 
 /** From a point to the side of a turned box, metres; 0 inside it. */
-export const gapTo = (o: Vec, p: Vec, h: number, len: number, width: number) => { const x = o[0] - p[0], y = o[1] - p[1], c = Math.cos(h), s = Math.sin(h); return Math.hypot(Math.max(0, Math.abs(x * c + y * s) - len / 2), Math.max(0, Math.abs(y * c - x * s) - width / 2)) }
+export const gapTo = (o: Vec, p: Vec, h: number, len: number, width: number) => gapAt(o[0], o[1], p[0], p[1], h, len, width)
+const gapAt = (ox: number, oy: number, px: number, py: number, h: number, len: number, width: number) => { const x = ox - px, y = oy - py, c = Math.cos(h), s = Math.sin(h); return Math.hypot(Math.max(0, Math.abs(x * c + y * s) - len / 2), Math.max(0, Math.abs(y * c - x * s) - width / 2)) }
 
+/** Lists by key that are filled anew each step. Clearing keeps the arrays for the next one, so that no garbage is made. */
+export class Lists<K, T> {
+  private by = new Map<K, T[]>()
+  private spare: T[][] = []
+  private static none: never[] = []
+  get(k: K): readonly T[] { return this.by.get(k) ?? Lists.none }
+  has(k: K) { return this.by.has(k) }
+  values() { return this.by.values() }
+  put(k: K, v: T) { let l = this.by.get(k); if (!l) this.by.set(k, (l = this.spare.pop() ?? [])); l.push(v) }
+  clear() { for (const l of this.by.values()) { l.length = 0; this.spare.push(l) } this.by.clear() }
+}
+/** Written and read again at once, never kept. */
+const HERE: Place = { p: [0, 0], heading: 0 }, GLANCE: Place = { p: [0, 0], heading: 0 }
+const SOON = [0.3, 0.7, 1.1], SWING = [0, 0.5, 1], ROUND = [1, -1, 1.6, -1.6, 2.2, -2.2, 3, -3], STEPS = [0.4, 1.2, 2, 2.8]
 export class People {
   readonly list: Person[] = []
   /** Everyone on a crossing or about to step onto it, by crossing. */
-  readonly on = new Map<string, Person[]>()
+  readonly on = new Lists<string, Person>()
+  private byWay = new Lists<string, Person>()
+  private close: Body[] = []
   want: number
   private graph: LaneGraph
   private chance: Rng
@@ -95,7 +112,8 @@ export class People {
     return on.find((x) => (r -= weigh(x)) <= 0) ?? on[on.length - 1]
   }
 
-  private spot(w: Person) { return w.way.line.place(w.s, this.keep(w.way, w.s, w.side) + w.off) }
+  /** The answer is HERE itself: it holds until the next question. */
+  private spot(w: Person) { return w.way.line.place(w.s, this.keep(w.way, w.s, w.side) + w.off, HERE) }
   /** Metres left of a stretch's line at which someone walks. Each has a side of their own. */
   private keep(way: Way, s: number, side: number) { const [aside, spread] = this.aside(way, s); return -side * way.room * spread + aside }
   /** The sidewalk's line lies a fixed way from the kerb, and can fall on a cycleway that the map draws as a line of its own. There people walk beyond it, in single file where that is narrow, or between it and the kerb.
@@ -143,17 +161,18 @@ export class People {
     if (gone.size) this.list.splice(0, this.list.length, ...this.list.filter((w) => !gone.has(w)))
   }
   // ---------- One step
-  step(dt: number, time: number, rider: Rider, coming: Map<string, Coming[]>, bodies: Body[]) {
+  step(dt: number, time: number, rider: Rider, coming: Pick<Lists<string, Coming>, 'get'> | Map<string, Coming[]>, bodies: Body[]) {
     if (this.want) this.refresh(rider.p)
     this.thin(rider)
     if (this.list.reduce((n, w) => n + (w.going ? 0 : 1), 0) < this.want) this.spawn(rider, false)
-    const byWay = new Map<string, Person[]>()
-    for (const w of this.list) { const l = byWay.get(w.way.key); if (l) l.push(w); else byWay.set(w.way.key, [w]) }
-    const g = this.ground
+    this.byWay.clear()
+    for (const w of this.list) this.byWay.put(w.way.key, w)
+    const g = this.ground, close = this.close
     for (const w of this.list) {
-      if (!g) { this.move(w, dt, time, rider, coming, byWay.get(w.way.key)!, bodies); continue }
-      this.move(w, dt, time, apart(rider.z, w.z) ? AWAY : rider, coming, byWay.get(w.way.key)!, bodies.filter((b) => Math.abs(b.p[0] - w.p[0]) < 40 && Math.abs(b.p[1] - w.p[1]) < 40 && !apart(b.z, w.z)))
-      w.z = g.on(w.way.edge.id, w.p)
+      close.length = 0 // whoever is further off than this cannot matter within the next second
+      for (const b of bodies) if (Math.abs(b.p[0] - w.p[0]) < 40 && Math.abs(b.p[1] - w.p[1]) < 40 && !(g && apart(b.z, w.z))) close.push(b)
+      this.move(w, dt, time, g && apart(rider.z, w.z) ? AWAY : rider, coming, this.byWay.get(w.way.key), close)
+      if (g) w.z = g.on(w.way.edge.id, w.p)
     }
     this.index()
   }
@@ -161,10 +180,10 @@ export class People {
     this.on.clear()
     for (const w of this.list) {
       const x = w.way.cross ?? (w.next?.cross && (w.go || w.way.line.length - w.s < 1.6) ? w.next.cross : null)
-      if (x) { const l = this.on.get(x.key); if (l) l.push(w); else this.on.set(x.key, [w]) }
+      if (x) this.on.put(x.key, w)
     }
   }
-  private move(w: Person, dt: number, time: number, rider: Rider, coming: Map<string, Coming[]>, along: Person[], bodies: Body[]) {
+  private move(w: Person, dt: number, time: number, rider: Rider, coming: Pick<Lists<string, Coming>, 'get'> | Map<string, Coming[]>, along: readonly Person[], bodies: readonly Body[]) {
     const cross = w.way.cross
     let top = w.pace
     if (cross) {
@@ -184,9 +203,10 @@ export class People {
       w.wait = 0
     }
     if (w.off && w.s > w.offUntil) w.off = 0
-    if (w.wait > 1.5 && !w.off) for (const b of [{ ...rider, len: 1.8, width: 0.6 }, ...bodies]) { // someone has stopped in the way: walk round
+    if (w.wait > 1.5 && !w.off) for (let i = -1; i < bodies.length; i++) { // someone has stopped in the way: walk round
+      const b: Body = i < 0 ? { ...rider, len: 1.8, width: 0.6 } : bodies[i]
       if (b.v > 0.3 || dist(b.p, w.p) > b.len / 2 + 2 || !this.blocked(w, b.p, b.heading, 0, b.len, b.width)) continue
-      const free = [1, -1, 1.6, -1.6, 2.2, -2.2, 3, -3].find((off) => [0.4, 1.2, 2, 2.8].every((d) => gapTo(w.way.line.place(w.s + d, off + this.keep(w.way, w.s + d, w.side)).p, b.p, b.heading, b.len, b.width) > 0.4))
+      const free = ROUND.find((off) => STEPS.every((d) => gapTo(w.way.line.place(w.s + d, off + this.keep(w.way, w.s + d, w.side)).p, b.p, b.heading, b.len, b.width) > 0.4))
       if (free !== undefined) { w.off = free; w.offUntil = w.s + b.len + 1.5 }
       break
     }
@@ -199,14 +219,14 @@ export class People {
     // At the kerb, step back from anything long that swings close.
     if (!cross || w.s < 1.5 || w.way.line.length - w.s < 1.5) for (const b of bodies) {
       if (b.v < 0.3 || Math.abs(b.p[0] - w.p[0]) > 16 || Math.abs(b.p[1] - w.p[1]) > 16) continue
-      if (![0, 0.5, 1].some((t) => gapTo(w.p, [b.p[0] + Math.cos(b.heading) * b.v * t, b.p[1] + Math.sin(b.heading) * b.v * t], b.heading, b.len, b.width) < 0.45)) continue
+      if (!SWING.some((t) => gapAt(w.p[0], w.p[1], b.p[0] + Math.cos(b.heading) * b.v * t, b.p[1] + Math.sin(b.heading) * b.v * t, b.heading, b.len, b.width) < 0.45)) continue
       const [x, y] = this.back(w, b)
       w.p = [w.p[0] + x * 1.8 * dt, w.p[1] + y * 1.8 * dt]; w.v = 0
       return
     }
     const q = this.spot(w), dx = q.p[0] - w.p[0], dy = q.p[1] - w.p[1], d = Math.hypot(dx, dy), step = Math.min(d, Math.max(w.v * 1.5, w.off || w.v > 0.05 ? 0.7 : 0) * dt)
     if (d > 1e-6 && step > 0) { w.p = [w.p[0] + (dx / d) * step, w.p[1] + (dy / d) * step]; w.walked += step }
-    const face = w.v < 0.1 && w.next?.kind === 'cross' && w.way.line.length - w.s < 1.6 ? w.next.line.place(0).heading : step > 1e-4 && d > 0.02 ? Math.atan2(dy, dx) : q.heading
+    const face = w.v < 0.1 && w.next?.kind === 'cross' && w.way.line.length - w.s < 1.6 ? w.next.line.place(0, 0, GLANCE).heading : step > 1e-4 && d > 0.02 ? Math.atan2(dy, dx) : q.heading
     w.heading = angleDiff(w.heading + clamp(angleDiff(face, w.heading), -5 * dt, 5 * dt), 0)
   }
   /** The way back: from the street on a sidewalk, and from the vehicle at a corner or the end of a crossing. */
@@ -216,7 +236,7 @@ export class People {
     return [(w.p[0] - from.p[0]) / d, (w.p[1] - from.p[1]) / d]
   }
   /** Is it time to step out? Never in front of someone who cannot stop comfortably. */
-  private mayStep(w: Person, way: Way, time: number, rider: Rider, coming: Coming[]): boolean {
+  private mayStep(w: Person, way: Way, time: number, rider: Rider, coming: readonly Coming[]): boolean {
     const x = way.cross!, needs = way.line.length / w.pace
     let against = false
     if (x.signal) { const l = light(x.junction, x.group, time); if (l.light !== 'red' || l.left < needs + 1) { if (!w.bold || w.wait < 2) return false; against = true } }
@@ -236,10 +256,10 @@ export class People {
   private blocked(w: Person, p: Vec, heading: number, v: number, len: number, width: number): boolean {
     if (dist(p, w.p) > len / 2 + 3 + v) return false
     if (w.off && v < 0.3) return false // already walking round someone who has stopped
-    const h = w.way.line.place(w.s).heading
-    for (const t of [0.3, 0.7, 1.1]) {
-      const at: Vec = [p[0] + Math.cos(heading) * v * t, p[1] + Math.sin(heading) * v * t], then = gapTo([w.p[0] + Math.cos(h) * w.pace * t, w.p[1] + Math.sin(h) * w.pace * t], at, heading, len, width)
-      if (then < 0.45 && then < gapTo(w.p, at, heading, len, width) - 0.05) return true
+    const h = w.way.line.place(w.s, 0, GLANCE).heading
+    for (const t of SOON) {
+      const x = p[0] + Math.cos(heading) * v * t, y = p[1] + Math.sin(heading) * v * t, then = gapAt(w.p[0] + Math.cos(h) * w.pace * t, w.p[1] + Math.sin(h) * w.pace * t, x, y, heading, len, width)
+      if (then < 0.45 && then < gapAt(w.p[0], w.p[1], x, y, heading, len, width) - 0.05) return true
     }
     return false
   }
@@ -247,7 +267,7 @@ export class People {
   // ---------- What drivers and riders ask
   /** Will someone be in the way where a path crosses a crosswalk, between these two moments? `at` is where the path crosses, `half` the room to leave each side. */
   inWay(key: string, at: Vec, half: number, from: number, until: number): boolean {
-    for (const w of this.on.get(key) ?? []) {
+    for (const w of this.on.get(key)) {
       const over = w.way.cross !== null
       if (!over && !w.go && (w.next!.cross!.signal || w.wait > 8)) continue // waiting for the light, or waving the driver on
       const way = over ? w.way : w.next!, u = way.line.nearest(at).s - (over ? w.s : w.s - w.way.line.length), pace = over && w.v < 0.3 ? 0.6 : w.pace
