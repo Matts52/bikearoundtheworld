@@ -31,7 +31,8 @@ const state = (p: Page, s: string) => p.waitForFunction((x) => (window as unknow
 const focus = (p: Page) => p.evaluate(() => { const e = document.activeElement as HTMLElement; return e.getAttribute('aria-label') ?? (e.textContent || e.id) })
 /** Anything that can be pressed and is cut off by the window or lies under something else. */
 async function look(p: Page, name: string) {
-  await p.waitForTimeout(700)
+  // On a busy machine the menu may still be sliding in.
+  await p.waitForTimeout(700); await p.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity))
   const bad = await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('#ui button, #ui .words b, #ui .speed b')].flatMap((e) => {
     const r = e.getBoundingClientRect(); if (!e.offsetParent || !r.width || e.closest('[inert]') || getComputedStyle(e).visibility === 'hidden') return []
     const what = (e.getAttribute('aria-label') ?? e.textContent ?? '').slice(0, 30), box = e.closest('.scrolls')?.getBoundingClientRect()
