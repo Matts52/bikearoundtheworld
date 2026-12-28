@@ -1,6 +1,6 @@
 # CHORE-5: Every checking command takes any city
 
-Status: open, 2026-12-27. Stage A of [the Baku lifecycle](../cycles/baku-lifecycle.md). Owners: the `performance-engineer` agent for the speed commands, the `qa-engineer` agent for the rest.
+Status: **done in [cycle 5](../cycles/cycle-5-baku-a.md)** for `perf`, `perf:load` and `traffic:report`; the others say they cover San Francisco only. Stage A of [the Baku lifecycle](../cycles/baku-lifecycle.md). Owners: the `performance-engineer` agent for the speed commands, the `qa-engineer` agent for the rest.
 
 ## Why
 

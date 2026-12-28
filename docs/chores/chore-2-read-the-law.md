@@ -1,6 +1,6 @@
 # CHORE-2: Read the road traffic law itself
 
-Status: open. **The law is read and all eleven questions are answered, 2026-12-27**, in [research 7](../research/07-baku-data.md#the-law-read-at-the-source), from [e-qanun.az/framework/3423](https://e-qanun.az/framework/3423): the address below (3615) is another document. Still to do: the `cycling-safety-expert` agent reads it, and the words and numbers in `src/world/cities.ts` point to articles. A new law is in parliament. Stage 0 of [the Baku lifecycle](../cycles/baku-lifecycle.md). Owner: the researcher of [CHORE-11](chore-11-city-researcher-agent.md), or a session with a browser. The `cycling-safety-expert` agent reads the result.
+Status: **done in [cycle 4](../cycles/cycle-4-baku-0.md)**. **The law is read and all eleven questions are answered, 2026-12-27**, in [research 7](../research/07-baku-data.md#the-law-read-at-the-source), from [e-qanun.az/framework/3423](https://e-qanun.az/framework/3423): the address below (3615) is another document. Still to do: the `cycling-safety-expert` agent reads it, and the words and numbers in `src/world/cities.ts` point to articles. A new law is in parliament. Stage 0 of [the Baku lifecycle](../cycles/baku-lifecycle.md). Owner: the researcher of [CHORE-11](chore-11-city-researcher-agent.md), or a session with a browser. The `cycling-safety-expert` agent reads the result.
 
 ## Why
 

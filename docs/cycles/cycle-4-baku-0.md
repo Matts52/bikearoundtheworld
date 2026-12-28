@@ -65,11 +65,32 @@ Also decided for Matt, open for him to change: names in Azerbaijani on signs wit
 
 ## Result
 
+Written 2026-12-27 by the main session, from the pages linked here. No gate critic has read this record.
+
 | Item | Result and evidence |
 |---|---|
+| 0-1 | Done, commit 49e3569. No speed limit on 58% of street length, nothing mapped at 79% of junctions ([research 7](../research/07-baku-data.md)) |
+| 0-2 | Done. Copernicus, fitted to the streets: within 1 point of a source kept out at 51% of blocks, against 36% for the crude fit, and no point below the sea ([research 7, heights](../research/07-baku-heights.md)). The same method in San Francisco is within 1 point of the laser survey at 55% of blocks, 2 points at 79%. **An estimate, and shown as one** |
+| 0-3 | **Open, for Matt.** There is no verdict on the hills yet |
+| 0-4 | Done: every source has a verdict in [CHORE-1](../chores/chore-1-licences-for-baku.md). Matt chose Copernicus, knowing that whoever publishes takes on its liability. That its terms fit beside ODbL is our own reading, not a lawyer's |
+| 0-5 | Done: the law itself was read and the eleven questions have an answer ([research 7](../research/07-baku-data.md#the-law-read-at-the-source)). A new law is before parliament |
+| 0-6 | Done, and the answer is **no**: open photos settled 1 of 56 exact facts at five hard places ([research 7, photos](../research/07-baku-photos.md)). The bar was not lowered. The main session chose to go on with Baku marked "Not checked on the street"; Matt can still stop it |
+| 0-7 | Done: [the ruling](../design/baku-safety-ruling.md) with three amendments, and [the picture of a mostly unknown map](../design/baku-unknown-and-estimated.md). One designer chose the picture |
+| 0-8 | Done, below |
 
-Speed, before and after (`perf-check` skill):
+**Allowances for Baku**, set before a Baku file was in `src/render`, from San Francisco's and Saskatoon's last recorded numbers:
 
-Measured on:
-Not tested:
-Surprises:
+| What | At most |
+|---|--:|
+| Median frame, 99th percentile, WebGPU | 10.0 ms, 24 ms |
+| Downloaded by the first pedal | 3 MB |
+| First pedal at 50 Mbit/s | 4.6 s |
+| Script memory at the first pedal | 92 MB |
+| Simulation step, normal traffic | 1.0 ms |
+| The other two cities | the same downloads but for 0.05 MB of code; median frame within 1 ms |
+
+Speed: nothing of Baku was measured in this stage, as there was nothing to measure.
+
+Not tested: any grade against a true one, as none exists. Any fact on the street.
+
+Surprises: the law makes a bikeway beside the street compulsory, which changed every route. The first address we had for the law was another document. The main session first chose NASADEM for the heights; Matt chose Copernicus instead.

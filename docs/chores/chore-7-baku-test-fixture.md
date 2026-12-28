@@ -1,6 +1,6 @@
 # CHORE-7: A test fixture from Baku
 
-Status: open, 2026-12-27. Stage A of [the Baku lifecycle](../cycles/baku-lifecycle.md), first thing. Owner: the `qa-engineer` agent, with the `geospatial-engineer` agent.
+Status: **done in [cycle 5](../cycles/cycle-5-baku-a.md)**. Stage A of [the Baku lifecycle](../cycles/baku-lifecycle.md), first thing. Owner: the `qa-engineer` agent, with the `geospatial-engineer` agent.
 
 ## Why
 

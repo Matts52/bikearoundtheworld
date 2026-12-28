@@ -60,11 +60,25 @@ For BUG-7, Saskatoon's download holds no one-way street whose bikeway the map ma
 
 ## Result
 
+Written 2026-12-27 by the main session. **Gate GA was not held on its own.** Stage B followed at once, and the `code-reviewer` agent judged both together in [critique round 1](../critiques/baku-round-1.md).
+
 | Item | Result and evidence |
 |---|---|
+| A-1 | Done, commit 4b6f228: 54 KB of real records |
+| A-2 | Done, c5f9eb2, 350cf97 and cd7187a, with tests. Two of 161 painted squares at Ocean Beach differed between two runs of the same code at first; later comparisons were the same |
+| A-3 | Done, c5f9eb2. Only Baku asks for tunnels to be left out |
+| A-4 | Done, 8ecf7ae |
+| A-5 | Done, 8ecf7ae and cd7187a. The critic found no test where the sign is drawn; there is one since 714d570 |
+| A-6 | The commands take `--city` (4b6f228) and Baku has its places since c7a8874. **Saskatoon's numbers are not here yet**: the machine has not been quiet |
+| A-7 | Done, 350cf97 |
+| A-8 | Done, 6f57859 |
 
-Speed, before and after (`perf-check` skill):
+Two bugs that were not in the plan, both in every city, came out of the work: [BUG-8](../bugs/bug-8-route-cards-in-feet.md), feet on metric route cards, and [BUG-9](../bugs/bug-9-exported-ride-comes-back-short.md), exported rides that come back short. BUG-9 was called fixed twice before it was: the first fix held for rides with two stops only, and the critic found the rest with rides there and back.
 
-Measured on:
-Not tested:
-Surprises:
+San Francisco's and Saskatoon's packs are byte for byte the baseline's, 660 files.
+
+Speed, before and after (`perf-check` skill): **not measured yet.**
+
+Not tested: a real gamepad, a screen reader, a real recorded ride read back.
+
+Surprises: Saskatoon's pack holds an underground parking ramp as a street, and still does. Rides that came back short were common: 37 of 412.
