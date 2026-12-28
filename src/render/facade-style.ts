@@ -22,7 +22,7 @@ export interface Style {
   /** Shares of houses that have them. */ escape?: number; cool?: number; bay?: number; tank?: number; balcony?: number; gable?: number; hip?: number; roofs?: string[]
   weight: (a: About) => number
 }
-const between = (v: number, a: number, b: number) => (v >= a && v <= b ? 1 : 0), old = (a: About, from: number, to: number) => (a.facts.year ? between(a.facts.year, from, to) * 4 + 0.05 : 1), used = (a: About, ...k: NonNullable<Facts['use']>[]) => (a.facts.use ? (k.includes(a.facts.use) ? 3 : 0.25) : 1)
+const between = (v: number, a: number, b: number) => (v >= a && v <= b ? 1 : 0), old = (a: About, from: number, to: number) => (a.facts.year ? between(a.facts.year, from, to) * 4 + 0.01 : 1), used = (a: About, ...k: NonNullable<Facts['use']>[]) => (a.facts.use ? (k.includes(a.facts.use) ? 3 : 0.25) : 1)
 const COMMON: [WallName, string[]] = ['brickOld', ['#7a4a3c', '#8a5a48', '#6b4a40', '#95705a', '#a08a76', '#8d8378']]
 const DOORS = ['#1d2a24', '#2a1c17', '#4b2a1d', '#16191d', '#5a1f1c', '#22324a', '#3a3a38'], STONE = ['#c4b08c', '#b8a486', '#a9927a', '#cfc2a8', '#8a6a55'], TAR = ['#4a4845', '#5b5853', '#6c6963', '#8f8c86', '#a9a7a1', '#3f3d3c']
 
