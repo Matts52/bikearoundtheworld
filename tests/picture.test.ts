@@ -65,7 +65,7 @@ for (const [name, place, least] of [['San Francisco', { load, skip, tile }, 3000
   const { furniture } = await import('../src/render/furniture.ts'), city = place.load(), { size, have } = city.info.tiles, tiles = new Map(have.map((k) => [k, place.tile(k)])), edges = new Map<string, Edge[]>(), all: Item[] = []
   for (const e of city.graph.edges) { const k = tileOf(e.line.place(e.line.length / 2).p, size); edges.set(k, [...(edges.get(k) ?? []), e]) }
   let lamps = 0, poles = 0
-  for (const [k, t] of tiles) { const f = furniture(city, t, edges.get(k) ?? [], () => ({ clone() { return this } }) as never); lamps += f.lamps.length; poles += f.poles.length; all.push(...f.lamps, ...f.poles, ...f.bins, ...f.hydrants) }
+  for (const [k, t] of tiles) { const f = furniture(city, t, edges.get(k) ?? [], () => ({ clone() { return this }, scale() { return this } }) as never); lamps += f.lamps.length; poles += f.poles.length; for (const [kind, items] of Object.entries(f)) if (kind !== 'wires') all.push(...(items as Item[])) }
   assert.ok(lamps > least && (city.settings.walkUps ? poles === 0 : poles > 200), // no wires overhead in New York
      `${lamps} lamps, ${poles} poles`)
   for (const i of all) for (const e of city.graph.around(i.p, 20)) if (e.src.kind !== 'freeway' || (city.ground.decks.size && !e.src.bridge)) assert.ok(e.line.nearest(i.p).d >= e.section.left, `${e.src.name} at ${i.p}`)
