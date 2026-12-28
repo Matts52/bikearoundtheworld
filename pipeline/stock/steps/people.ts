@@ -147,7 +147,7 @@ export async function build(rows: Row[]): Promise<number> {
     const turns = new Int16Array(c.frames * BONES.length * 4); c.turns.forEach((f, i) => f.forEach((q, b) => turns.set(q.toArray().map((x) => Math.round(x * 32767)), (i * BONES.length + b) * 4)))
     return [name, { frames: c.frames, seconds: c.seconds, tall: c.tall, round: CLIPS[name.slice(2) as keyof typeof CLIPS][2], turns: put(turns), hips: c.hips.map((h) => h.toArray().map((x) => +x.toFixed(4))) }]
   }))
-  bytes += write('people/people.bin', Buffer.concat(chunks)); bytes += write('people/people.json', JSON.stringify({ size: SIZE, bones: BONES, people, moves }))
+  bytes += write('people/people.bin', Buffer.concat(chunks)); bytes += write('people/people.json', JSON.stringify({ size: SIZE, bones: BONES, riders: who.flatMap((r, i) => ('body-slope.tga' in r.files ? [i] : [])), people, moves }))
   // One picture for each person, joined four and four. Holes in the hair cards are kept as a picture of their own.
   const box = (k: keyof typeof PLACES) => { const [l, t, w, h] = PLACES[k].map((x) => Math.round(x * SIZE)); return { left: l, top: t, width: w, height: h } }
   const sheets = await Promise.all(who.map(async (r) => {
@@ -161,6 +161,12 @@ export async function build(rows: Row[]): Promise<number> {
     const few = sheets.slice(i, i + 4), tall = { width: SIZE, height: SIZE * few.length }
     bytes += write(`people/skins-${i / 4}.avif`, await sharp(Buffer.concat(few.map((s) => s.colour)), { raw: { ...tall, channels: 3 } }).avif({ quality: 60, effort: 2 }).toBuffer())
     bytes += write(`people/holes-${i / 4}.avif`, await sharp(Buffer.concat(few.map((s) => s.solid)), { raw: { ...tall, channels: 1 } }).avif({ quality: 50, effort: 2 }).toBuffer())
+  }
+  // The rider is always in the middle of the picture, so whoever can be the rider has a sharper one, and one of the folds in the cloth.
+  for (const [i, r] of who.entries()) if ('body-slope.tga' in r.files) for (const [end, body, head, ground, quality] of [['', 'body.tga', 'head.tga', '#3a3430', 62], ['-slope', 'body-slope.tga', 'head-slope.tga', '#8080ff', 64]] as const) {
+    const big = (k: keyof typeof PLACES) => { const b = box(k); return { left: b.left * 2, top: b.top * 2, width: b.width * 2, height: b.height * 2 } }, fit = (name: string, k: keyof typeof PLACES) => open(r.id, name).removeAlpha().resize(big(k).width, big(k).height, { fit: 'fill' }).png().toBuffer()
+    const over = [{ input: await fit(body, 'body'), ...big('body') }, { input: await fit(head, 'head'), ...big('head') }, ...(!end && 'hair.tga' in r.files ? [{ input: await fit('hair.tga', 'hair'), ...big('hair') }] : [])]
+    bytes += write(`people/rider-${i}${end}.avif`, await sharp({ create: { width: SIZE * 2, height: SIZE * 2, channels: 3, background: ground } }).composite(over).avif({ quality, chromaSubsampling: '4:4:4', effort: 2 }).toBuffer())
   }
   return bytes
 }
