@@ -20,11 +20,11 @@ const KIND = { slab: 0, face: 1, median: 2, pad: 3, soil: 4, rim: 5, steel: 6 } 
 interface Laid { flag: number; walk: GroundName; tint: string; other: string; kerb: string; length: number; pad: [string, string]; steel?: true; well: [number, number] }
 const LAID: Record<string, Laid> = {
   // Flags five feet square, granite kerbs, steel at the corners, tree beds five feet by up to ten.
-  'new-york': { flag: 1.52, walk: 'walk', tint: '#b3aea4', other: '#99948a', kerb: '#8f8d89', length: 2.4, pad: ['#8a3a2c', '#c79a2b'], steel: true, well: [1.35, 0.72] },
-  saskatoon: { flag: 1.5, walk: 'walk', tint: '#b4afa5', other: '#9c968c', kerb: '#a19b91', length: 3, pad: ['#5d4a3d', '#5d4a3d'], well: [0.7, 0.7] },
-  baku: { flag: 0, walk: 'pavers', tint: '#a59c89', other: '#8f8573', kerb: '#a7a297', length: 1, pad: ['#c79a2b', '#c79a2b'], well: [0.6, 0.6] },
+  'new-york': { flag: 1.52, walk: 'walk', tint: '#98948b', other: '#86827a', kerb: '#85837f', length: 2.4, pad: ['#8a3a2c', '#c79a2b'], steel: true, well: [1.35, 0.72] },
+  saskatoon: { flag: 1.5, walk: 'walk', tint: '#98948c', other: '#87827a', kerb: '#908b82', length: 3, pad: ['#5d4a3d', '#5d4a3d'], well: [0.7, 0.7] },
+  baku: { flag: 0, walk: 'pavers', tint: '#958c7b', other: '#837a6a', kerb: '#959086', length: 1, pad: ['#c79a2b', '#c79a2b'], well: [0.6, 0.6] },
 }
-const USUAL: Laid = { flag: 0.91, walk: 'walk', tint: '#b3ac9f', other: '#9a9387', kerb: '#a59f94', length: 2.4, pad: ['#c79a2b', '#c79a2b'], well: [0.6, 0.6] }
+const USUAL: Laid = { flag: 0.91, walk: 'walk', tint: '#989287', other: '#868076', kerb: '#938e84', length: 2.4, pad: ['#c79a2b', '#c79a2b'], well: [0.6, 0.6] }
 export const laidIn = (city: string) => LAID[city] ?? USUAL
 
 /** Where the concrete lies between two strips of lawn, metres from the kerb, or null where it reaches from the kerb to the wall. No record gives the width: 1.5 m is ASSUMED (BUG-26), in the middle of where people walk (walks.ts).

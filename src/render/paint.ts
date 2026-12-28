@@ -172,10 +172,10 @@ export class Painter {
     if (e.section.sidewalkL > 0) for (const side of [1, -1]) for (const s of [s0 + 1.5, s1 - 2.5]) if (chance() < 0.55) this.band(ctx, e, side * (half - 0.52), side * (half - 0.04), s, s + 0.95, COLOUR.drain)
     for (const strip of e.section.strips) if (strip.kind === 'park') for (let s = s0 + chance() * 6; s < s1; s += 4 + chance() * 4) { const p = e.line.place(s, (strip.from + strip.to) / 2 + (chance() - 0.5) * 0.5).p, r = 0.25 + chance() * 0.5; for (const q of [1, 0.6]) { ctx.fillStyle = dirt(0.22); ctx.beginPath(); ctx.arc(p[0], p[1], r * q, 0, 7); ctx.fill() } }
   }
-  /** What the years leave: oil down the middle of each lane, and dirt and leaves along the kerbs. */
+  /** What the years leave: oil down the middle of each lane, the two tracks that tyres polish, and dirt and leaves along the kerbs. */
   private gutters(ctx: Ctx, e: Edge) {
     const a = e.inner ? 0 : Math.max(0, e.trimA - 1), b = e.inner ? e.line.length : e.line.length - Math.max(0, e.trimB - 1); if (b - a < 1) return
-    for (const s of e.section.strips) if (s.kind === 'drive' || s.kind === 'bus') { const m = (s.from + s.to) / 2; for (const w of [0.75, 0.4]) this.band(ctx, e, m - w, m + w, 0, e.line.length, dirt(0.13)) }
+    for (const s of e.section.strips) if (s.kind === 'drive' || s.kind === 'bus') { const m = (s.from + s.to) / 2; this.band(ctx, e, m - 0.35, m + 0.35, 0, e.line.length, dirt(0.13)); for (const o of [-0.78, 0.78]) for (const w of [0.32, 0.18]) this.band(ctx, e, m + o - w, m + o + w, 0, e.line.length, dirt(0.13)) }
     if (e.inner || e.section.sidewalkL <= 0) return
     for (const side of [1, -1]) { const h = side * e.section.left; for (const [w, d] of [[0.7, 0.12], [0.35, 0.16], [0.16, 0.24]]) this.band(ctx, e, h - side * w, h, a, b, dirt(d)); for (const w of [0.75, 0.4, 0.2]) this.band(ctx, e, h - side * w, h, a, b, litter(this.leaves / 2.6)) }
   }

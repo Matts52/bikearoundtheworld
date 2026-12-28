@@ -11,9 +11,9 @@ type N = any // a node of three's shading language; its types say less than they
 /** What a city's surfaces look like where they differ from the common ones. JUDGED BY EYE from general knowledge of each city, not from records. */
 const LOCAL: Record<string, Partial<Record<SurfaceName, Partial<Surface>>>> = {
   // Paths in the city's parks are mostly six-sided asphalt blocks. Between the buildings lies paving, not lawn.
-  'new-york': { slab: { photo: 'hexPavers', tint: '#85807a', other: '#77736b' }, yard: { photo: 'concrete', tint: '#88847a', other: '#6d675c' }, sidewalk: { tint: '#726f68', other: '#615d57' } },
-  saskatoon: { yard: { tint: '#48562c', other: '#646136' }, sidewalk: { tint: '#747069', other: '#646059' }, asphaltOld: { tint: '#73726f', other: '#7c7b78' }, alley: { photo: 'gravel', tint: '#6f685e', other: '#5f584f' } },
-  'sf-wiggle': { sidewalk: { tint: '#736e65', other: '#625d56' } },
+  'new-york': { slab: { photo: 'hexPavers', tint: '#85807a', other: '#77736b' }, yard: { photo: 'concrete', tint: '#88847a', other: '#6d675c' }, sidewalk: { tint: '#928e86', other: '#817d76' } },
+  saskatoon: { yard: { tint: '#48562c', other: '#646136' }, sidewalk: { tint: '#928e86', other: '#817d76' }, asphaltOld: { tint: '#73726f', other: '#7c7b78' }, alley: { photo: 'gravel', tint: '#6f685e', other: '#5f584f' } },
+  'sf-wiggle': { sidewalk: { tint: '#928e86', other: '#817d76' } },
   baku: { sidewalk: { photo: 'pavers', tint: '#938b79', other: '#847b6b' }, slab: { photo: 'pavers', tint: '#9b917f', other: '#8b8270' }, yard: { photo: 'soil', tint: '#e5d6ba', other: '#fceed3' } },
 }
 const COUNT = NAMES.length, blend = (hex: string) => new THREE.Color(hex)
@@ -39,7 +39,10 @@ export function photo(layer: N, metres: N, dx: N, dy: N, tar: N = float(0)): { c
   const c: N = mix(p.c, q.c, weight).toVar()
   If(tar.greaterThan(0.5), () => {
     const k = int(groundLayer('asphaltCracked')), size: N = sizes.element(k), lines: N = (texture(colour, metres.div(size)) as N).depth(k).grad(dx.div(size), dy.div(size)).rgb.div(mean.element(k)).dot(vec3(0.3, 0.6, 0.1))
-    c.mulAssign(mix(float(1), smoothstep(0.3, 0.75, lines).mul(0.5).add(0.5), smoothstep(0.52, 0.7, texture(noise, metres.mul(0.031)).g)))
+    c.mulAssign(mix(float(1), smoothstep(0.3, 0.8, lines).mul(0.6).add(0.4), smoothstep(0.44, 0.62, texture(noise, metres.mul(0.031)).g)))
+    // The stones in it, near the rider: the same photograph once more, smaller. Further off it blurs to its mean by itself.
+    const stones: N = int(groundLayer('asphaltOld')), near: N = float(1.1), grain: N = (texture(colour, metres.div(near)) as N).depth(stones).grad(dx.div(near), dy.div(near)).rgb.div(mean.element(stones)).dot(vec3(0.3, 0.6, 0.1))
+    c.mulAssign(grain.sub(1).mul(0.42).add(1).clamp(0.45, 1.7))
   })
   return { colour: c, slope: mix(p.s, q.s, weight) }
 }
