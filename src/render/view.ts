@@ -262,7 +262,7 @@ export class View {
       this.camera.position.set(x, Math.max(this.height + up - slope * far * 0.8, g.height(x, y, b.z) + 1.2), -y)
       this.at.set(b.p[0] + cos * 7, this.height + 1.15 + slope * 6, -(b.p[1] + sin * 7))
     }
-    this.camera.lookAt(this.at); this.movers.lookFrom(this.camera.position); this.still.parked.lookFrom(this.camera.position)
+    this.camera.lookAt(this.at); this.movers.lookFrom(this.camera.position); this.still.parked.lookFrom(this.camera.position, this.camera.getWorldDirection(this.ahead))
     // In the rider's own eyes nothing can stand in the way, so nothing is faded.
     if (eyes) air.rider.value.copy(this.camera.position); else air.rider.value.set(b.p[0], this.height + 1.15, -b.p[1])
     if (this.lamp.visible) { const lx = Math.cos(b.heading), ly = Math.sin(b.heading); this.lamp.position.set(b.p[0] + lx * 0.6, ground + 1.05, -(b.p[1] + ly * 0.6)); this.lamp.target.position.set(b.p[0] + lx * 13, g.height(b.p[0] + lx * 13, b.p[1] + ly * 13), -(b.p[1] + ly * 13)) }

@@ -66,7 +66,7 @@ export class Still {
     const size = city.info.tiles.size, put = <T>(m: Map<string, T[]>, k: string, v: T) => { const l = m.get(k); if (l) l.push(v); else m.set(k, [v]) }
     for (const e of city.graph.edges) put(this.edges, tileOf(e.line.place(e.line.length / 2).p, size), e)
     for (const j of city.graph.junctions) put(this.junctions, tileOf(j.p, size), j)
-    openLetters().catch((e) => console.warn('No letters', e)); this.parked = new ParkedCars(city.ground); this.group.add(this.parked.group)
+    openLetters().catch((e) => console.warn('No letters', e)); this.parked = new ParkedCars(city.ground, city.settings.id); this.group.add(this.parked.group)
     const { thin } = this, pool: AddPool = (parts, o) => this.pools.add(new Pool(this.group, parts, o)), grove = new Grove(this.group, { near: 30, mid: 105, reach: 760, far: true }), still = { reach: 280, shadow: false }
     const shine = new THREE.MeshBasicNodeMaterial({ color: '#ffcf8a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 })
     shine.opacityNode = smoothstep(0.5, 0, spot().sub(0.5).length()).mul(air.night).mul(0.34)
@@ -100,7 +100,7 @@ export class Still {
   }
   *build(key: string, tile: PackTile, parked: Parked[]): Generator<void, Block> {
     const { city } = this, { graph, ground } = city, near: Block['near'] = [], mid: Block['mid'] = [], edges = this.edges.get(key) ?? []
-    const cars = yield* this.parked.build(parked); near.push(...cars.flatMap((c) => c.meshes))
+    const cars = yield* this.parked.build(parked)
     // Street trees are the city's records. Those in parks come from the laser survey: see trees.ts.
     const planted = yield* this.trees.items(streetTrees(city, tile.trees).map((t) => ({ ...t, p: pavementOf(city).clear(t.p) ?? t.p })))
     yield
