@@ -66,18 +66,18 @@ export class Far {
   /** Light on a place: the sun where nothing stands before it, and the sky, less of it deep between houses. */
   private light(p: N, n: N, off: N): N {
     const at = this.shade.at as N, spot = p.xz.add(n.xz.mul(4)), s: N = texture(this.shade.t, vec2(spot.x.sub(at.x).mul(at.z), spot.y.negate().sub(at.y).mul(at.w))), high = p.y.add(off), sun = smoothstep(-1.6, 1.6, high.sub(s.r)), deep = smoothstep(0, 26, s.g.sub(p.y)), day = float(1).sub(air.night.mul(0.75))
-    return (air.sunColour as N).mul(dot(n, air.sun as N).max(0)).mul(sun).mul(3.1).add(mix(air.middle as N, air.haze as N, 0.35).mul(n.y.mul(0.25).add(0.75)).mul(mix(float(0.62), float(0.2), deep))).mul(day)
+    return (air.sunColour as N).mul(dot(n, air.sun as N).max(0)).mul(sun).mul(3.1).add(dulled(mix(air.middle as N, air.haze as N, 0.35), 0.5).mul(n.y.mul(0.25).add(0.75)).mul(mix(float(0.62), float(0.2), deep))).mul(day)
   }
   /** What the air leaves of it. Beyond the edge of the pictures there is only haze. */
   private through(c: N, p: N): N {
-    const d = p.sub(cameraPosition).length(), e = this.edge as N, x = p.x, y = p.z.negate(), rim = x.sub(e.x).min(y.sub(e.y)).min(e.z.sub(x)).min(e.w.sub(y)), thick = veil(d, float(1).add(cameraPosition.y.max(0).add(p.y.max(0)).div(900))), blue = mix(air.middle as N, air.haze as N, smoothstep(0.35, 0.95, thick))
+    const d = p.sub(cameraPosition).length(), e = this.edge as N, x = p.x, y = p.z.negate(), rim = x.sub(e.x).min(y.sub(e.y)).min(e.z.sub(x)).min(e.w.sub(y)), thick = veil(d, float(1).add(cameraPosition.y.max(0).add(p.y.max(0)).div(900))), blue = dulled(mix(air.middle as N, air.haze as N, smoothstep(0.35, 0.95, thick)), 0.3)
     return mix(c, blue, thick.max(float(1).sub(smoothstep(100, 2200, rim))))
   }
   private speck(): N { return fract(fract(dot(screenCoordinate, vec2(0.06711056, 0.00583715))).mul(52.9829189)) }
   private picture(p: N, pics: { near: THREE.Texture; wide: THREE.Texture }, h: Overview): N {
     const on = (t: THREE.Texture, b: readonly number[]): N => texture(t, vec2(p.x.sub(b[0]).div(b[2] - b[0]), p.z.add(b[3]).div(b[3] - b[1]))), b = h.near, inn = smoothstep(0, 60, p.x.sub(b[0]).min(float(b[2]).sub(p.x)).min(p.z.add(b[3])).min(p.z.negate().sub(b[1])))
     const c: N = mix(on(pics.wide, h.wide).rgb, on(pics.near, b).rgb, inn), grey = dot(c, vec3(0.3, 0.55, 0.15))
-    return mix(vec3(grey), c, 0.82)
+    return mix(vec3(grey), c, 0.86).mul(0.64) // the camera in the aeroplane brightened it: back to what a roof or a road gives back
   }
 
   private houses(pics: { near: THREE.Texture; wide: THREE.Texture }, h: Overview) {
@@ -152,4 +152,6 @@ export class Far {
     return aloft
   }
 }
+/** A colour with a share of its hue taken out. */
+const dulled = (c: N, by: number): N => mix(c, vec3(dot(c, vec3(0.25, 0.6, 0.15))), by)
 const half0 = 0xf800 // far below any ground, as a half: no shadow yet

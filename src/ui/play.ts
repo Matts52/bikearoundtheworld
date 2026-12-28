@@ -22,6 +22,7 @@ export async function play({ city, store, base, ask, ui, canvas, shell, side, te
   await game.show(canvas, ask.has('webgl'), base, tell)
   document.title = `Wiggle: ${city.name}`
   if (store.data.city !== city.id) { store.data.city = city.id; store.write() }
+  void game.sky.fetch() // early, so that it is there for the arrival
   await tell(0.95, 'Painting the road')
 
   const paused = () => { if (game.state === 'riding') game.setState('paused') }, on = () => game.setState('riding'), to = (s: 'map' | 'riding') => game.setState(s as State)
