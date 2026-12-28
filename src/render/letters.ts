@@ -99,7 +99,9 @@ export class Writer {
   }
   private glyph(f: Frame, g: Glyph, x: number, y: number, k: number, sx: number, c: V3, look: V3, out: number) {
     if (!g[2] || !book) return
-    const x0 = x + g[4] * k * sx, y0 = y + g[5] * k, x1 = x0 + (g[2] / book.em) * k * sx, y1 = y0 + (g[3] / book.em) * k, u0 = g[0] / book.width, u1 = (g[0] + g[2]) / book.width, v0 = g[1] / book.height, v1 = (g[1] + g[3]) / book.height
+    let x0 = x + g[4] * k * sx, x1 = x0 + (g[2] / book.em) * k * sx, u0 = g[0] / book.width, u1 = (g[0] + g[2]) / book.width
+    if (sx < 0) { [x0, x1] = [x1, x0]; [u0, u1] = [u1, u0] } // mirrored, and still facing the reader
+    const y0 = y + g[5] * k, y1 = y0 + (g[3] / book.em) * k, v0 = g[1] / book.height, v1 = (g[1] + g[3]) / book.height
     this.words.quad([this.at(f, x0, y0, out), this.at(f, x1, y0, out), this.at(f, x1, y1, out), this.at(f, x0, y1, out)], cross(f.r, f.u), [[u0, v1], [u1, v1], [u1, v0], [u0, v0]], c, look)
   }
   /** Letters with their capitals `high` metres tall, their foot at y. Returns how wide they came out. */
