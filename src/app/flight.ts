@@ -4,14 +4,14 @@ import type { Vec } from '../geo/coords.ts'
 import { angleDiff, clamp } from '../geo/polyline.ts'
 
 export type P3 = [x: number, y: number, z: number]
-export interface Above { eye: P3; at: P3; fov: number }
+export interface Above { eye: P3; at: P3; fov: number; /** Only the city from above is to be drawn. */ whole?: boolean }
 /** `turn`: the way the eye looks, radians, 0 east. `tilt`: how far it looks down. `far`: metres from the eye to `at`. */
 export interface Pose { at: P3; far: number; turn: number; tilt: number; fov: number }
 
 const RISE = 3.4, DROP = 3.8
 /** A descent goes no further than this share of the way until the streets below are there. */
 const HOLD = 0.74
-const NEAREST = 130, FURTHEST = 6500, FLAT = 0.3, STEEP = 1.5
+const NEAREST = 170, FURTHEST = 6500, FLAT = 0.3, STEEP = 1.5
 const smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
 const ease = (t: number) => t * t * t * (t * (t * 6 - 15) + 10)
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
@@ -42,6 +42,7 @@ export class Flight {
   private from: Pose = this.pose
   private t = 0
   private skip = 0
+  private takes = DROP
   private calm = false
   private size: [number, number] = [1, 1]
   private height: (x: number, y: number) => number
@@ -56,9 +57,11 @@ export class Flight {
   /** Goes up from where the rider's camera is. */
   rise(home: Above, calm = false) { this.calm = calm; this.from = poseOf(home); this.want = this.over([this.from.at[0], this.from.at[1]], this.from.turn); this.t = 0; this.way = 'rising' }
   /** Starts in the air, for the arrival in a city. */
-  start(p: Vec, turn: number, calm = false) { this.calm = calm; this.pose = this.over(p, turn, this.usual * 1.25); this.want = { ...this.pose }; this.way = 'over' }
+  start(p: Vec, turn: number, calm = false, far = this.usual) { this.calm = calm; this.pose = this.over(p, turn, far); this.want = { ...this.pose }; this.way = 'over' }
   /** Goes down to the rider's camera, wherever that is now. */
-  land(calm = false) { if (this.way === 'down' || this.way === 'landing') return; this.calm = calm; this.from = this.pose; this.t = 0; this.skip = 3; this.way = 'landing' }
+  land(calm = false, takes = DROP) { if (this.way === 'down' || this.way === 'landing') return; this.takes = takes; this.calm = calm; this.from = this.pose; this.t = 0; this.skip = 3; this.way = 'landing' }
+  /** The rest of a landing in a moment, for who will not wait. */
+  hurry() { if (this.way === 'landing') this.takes = 0.3 }
   /** Resolves when the eye is at the rider's again. */
   landed(): Promise<void> { return this.way === 'down' ? Promise.resolve() : new Promise((ok) => this.waiting.push(ok)) }
   /** One frame. `home` is where the rider's own camera stands. Null when the ride has the camera. */
@@ -67,7 +70,7 @@ export class Flight {
     if (this.way === 'over') {
       const k = this.calm ? 1 : 1 - Math.exp(-dt * 9), w = this.want, p = this.pose
       this.pose = { at: [lerp(p.at[0], w.at[0], k), lerp(p.at[1], w.at[1], k), lerp(p.at[2], w.at[2], k)], far: Math.exp(lerp(Math.log(p.far), Math.log(w.far), k)), turn: p.turn + (w.turn - p.turn) * k, tilt: lerp(p.tilt, w.tilt, k), fov: w.fov }
-      return aboveOf(this.pose)
+      return { ...aboveOf(this.pose), whole: true }
     }
     if (this.way === 'rising') {
       this.t = Math.min(1, this.t + dt / (this.calm ? 0.02 : RISE)); this.pose = between(this.from, this.want, ease(this.t))
@@ -77,7 +80,7 @@ export class Flight {
     // The rider was put somewhere else a moment ago: the view needs a frame or two to say where its camera is now.
     if (this.skip > 0) { this.skip--; return aboveOf(this.pose) }
     const slow = this.ready ? 1 : clamp((HOLD - this.t) / 0.2, 0, 1)
-    this.t = Math.min(1, this.t + (Math.min(dt, 0.05) * slow) / (this.calm ? 0.02 : DROP))
+    this.t = Math.min(1, this.t + (Math.min(dt, 0.05) * slow) / (this.calm ? 0.02 : this.takes))
     if (this.t >= 1 && this.ready) { this.way = 'down'; for (const ok of this.waiting.splice(0)) ok(); return null }
     this.pose = between(poseOf(home), this.from, 1 - ease(this.t))
     return aboveOf(this.pose)

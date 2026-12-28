@@ -8,6 +8,7 @@ import { type Air, firstPick, type Quality, Tuner } from '../render/presets.ts'
 import { type Bike, glance, type Input, newBike, REST, stepBike } from '../sim/bike.ts'
 import { Pilot } from '../sim/pilot.ts'
 import { type Light, light } from '../sim/signals.ts'
+import { townOf } from '../sim/town.ts'
 import { Traffic } from '../sim/traffic.ts'
 import { EDGE, snap, wander, type Way, wayThrough } from '../sim/way.ts'
 import { pullIn } from '../world/area.ts'
@@ -79,6 +80,7 @@ export class Game {
   dir: Dir = 1
   /** Share of each street ridden, by edge. */
   readonly ridden = new Map<number, number>()
+  /** Milliseconds of script in each of the last frames, for the measuring scripts. */
   frames: number[] = []
   /** The state changed, or a street became known. */
   onChange: () => void = () => {}
@@ -137,9 +139,10 @@ export class Game {
   static async load(base: string, id: string, store: Store, tell: (part: number, what: string) => Promise<void>, seed?: number): Promise<Game> {
     const get = async (n: string, seconds = 0) => { const r = await fetch(`${base}${id}/${n}`, seconds ? { signal: AbortSignal.timeout(seconds * 1000) } : {}); if (!r.ok || /html/.test(r.headers.get('content-type') ?? '')) throw new Error('missing-pack'); return r }
     await tell(0.05, `Fetching ${cityOf(id).name}`)
-    // Heights are compressed in the pack. Some servers undo that on the way, so look before unpacking.
+    // Streets, records and heights are compressed in the pack. Some servers undo that on the way, so look before unpacking.
     const heights = async (r: Response) => { const b = await r.arrayBuffer(), h = new Uint8Array(b, 0, 2); return h[0] === 0x1f && h[1] === 0x8b ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b }
-    const [info, streets, data, ground, far] = await Promise.all([get('pack.json').then((r) => r.json()), get('streets.json').then((r) => r.json()), get('city.json').then((r) => r.json()), get('ground.bin').then(heights), get('far.bin').then((r) => r.arrayBuffer())])
+    const text = (b: ArrayBuffer) => JSON.parse(new TextDecoder().decode(b))
+    const [info, streets, data, ground, far] = await Promise.all([get('pack.json').then((r) => r.json()), get('streets.json').then(heights).then(text), get('city.json').then(heights).then(text), get('ground.bin').then(heights), get('far.bin').then((r) => r.arrayBuffer())])
     await tell(0.35, 'Connecting the lanes')
     const game = new Game(openCity(info, streets, data, ground, far), store, seed ?? 1, (key) => get(`tiles/${key}.json?${info.hash}`, 10).then((r) => r.json() as Promise<PackTile>))
     game.sky.source(get, heights, info.hash)
@@ -222,7 +225,7 @@ export class Game {
     return new Pilot(graph, pts, (e, p, s) => ground.level(e, p, z[Math.min(n, Math.round((s / line.length) * n))]))
   }
   /** Tells the streets how full to be. The settings can change at any moment, here or in another tab, and count as part of what the player does. */
-  private crowd() { const s = this.settings; this.traffic.cars = CROWD.cars[s.cars]; this.traffic.bikes = CROWD.bikes[s.bikes]; this.traffic.people.want = CROWD.people[s.people] }
+  private crowd() { const s = this.settings, t = townOf(this.id); this.traffic.cars = Math.round(CROWD.cars[s.cars] * t.cars); this.traffic.bikes = Math.round(CROWD.bikes[s.bikes] * t.bikes); this.traffic.people.want = Math.round(CROWD.people[s.people] * t.people) }
   setState(s: State) {
     this.state = s; this.controls.riding = s === 'riding'; this.controls.photo = s === 'photo'
     if (s !== 'riding') { this.controls.release(); this.sound.quiet() }
@@ -276,7 +279,7 @@ export class Game {
 
   // ---------- Every frame
   frame(now: number) {
-    const dt = Math.min(0.1, (now - this.last) / 1000 || STEP)
+    const began = performance.now(), dt = Math.min(0.1, (now - this.last) / 1000 || STEP)
     // The pick is only made easier behind the title screen, where a change of picture surprises nobody.
     if (this.state === 'title' && this.settings.quality === 'auto') this.tuner.add(now - this.last)
     this.last = now
@@ -294,6 +297,7 @@ export class Game {
     // In the same turn as the drawing: afterwards the canvas may be empty.
     if (this.picture) { this.picture = false; this.savePicture() }
     if (this.state === 'riding') { this.sound.volume = this.settings.volume; this.sound.update(this.bike, input, this.traffic, dt) }
+    this.frames.push(performance.now() - began); if (this.frames.length > 4000) this.frames.splice(0, 2000)
   }
   private look(): Look {
     const s = this.settings, b = this.bike, { orbit } = this.controls, title = this.state === 'title' && !this.choosing
@@ -367,12 +371,12 @@ export class Game {
   /** In a corner, or nose to nose with a car, the handlebars go round by themselves until there is a way on. */
   private unjam(input: Input, before: Vec) {
     const b = this.bike
-    if (input.pedal < 0.2 || this.pilot || dist(b.p, before) > 0.006) { this.jam = Math.max(0, this.jam - 2); return }
+    if (input.pedal < 0.2 || this.pilot || dist(b.p, before) > 0.006) { this.jam = Math.max(0, this.jam - 1); return }
     if (!this.jam) this.out = Math.sign(input.steer) || (this.tick % 2 ? 1 : -1)
-    if (++this.jam > 20) b.heading = angleDiff(b.heading + this.out * 0.035, 0)
+    if (++this.jam > 20) { this.jam = 60; b.heading = angleDiff(b.heading + this.out * 0.035, 0) }
   }
   private against(nx: number, ny: number) {
-    const fast = glance(this.bike, nx, ny)
+    const fast = glance(this.bike, nx, ny, this.jam <= 20)
     if (fast > 2 && this.cool <= 0) { this.sound.bump(Math.min(1, fast / 7)); this.bike.pose.wheelie -= Math.min(0.12, fast * 0.015); this.cool = 0.5 }
   }
   /** Bumping into someone: a small jolt for both, a word or a horn, and on it goes. */

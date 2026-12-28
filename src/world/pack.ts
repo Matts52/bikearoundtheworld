@@ -1,10 +1,11 @@
 // What a city pack holds on disk. Written by pipeline/build.ts, read by loadCity in city.ts.
+// streets.json, city.json and ground.bin are written compressed (gzip), whatever the server does: a reader looks at the first two bytes, as game.ts and tests/load.ts do.
 // Streets, records and ground come first and whole, because planning a route needs all of them. Buildings and trees come in square tiles, as the rider nears them.
 // streets.json is OpenStreetMap only. city.json and ground.bin hold city records and surveyed heights fitted to those streets, so all three carry the ODbL.
 import type { Origin, Vec } from '../geo/coords.ts'
 import type { Place } from './places.ts'
 
-export const PACK_VERSION = 8
+export const PACK_VERSION = 9
 export type Bikeway = 'path' | 'separated' | 'buffered' | 'lane' | 'shared' | 'none'
 
 export interface GroundGrid { x: number; y: number; step: number; nx: number; ny: number }
@@ -203,6 +204,17 @@ export function unpackHeights(d: Int16Array, nx: number): Int16Array {
   for (let k = 0; k < d.length; k++) { const i = k % nx, west = i ? z[k - 1] : 0, south = k >= nx ? z[k - nx] : 0, corner = i && k >= nx ? z[k - nx - 1] : 0; z[k] = d[k] + west + south - corner }
   return z
 }
+/** Compressors work on bytes. Differences are small and of either sign, so the sign goes to the lowest bit, and all low bytes come before all high ones: a fifth less to download. Nothing is lost. */
+function splitBytes(d: Int16Array): Int16Array {
+  const out = new Uint8Array(d.length * 2)
+  for (let k = 0; k < d.length; k++) { const u = (d[k] << 1) ^ (d[k] >> 15); out[k] = u & 255; out[d.length + k] = (u >> 8) & 255 }
+  return new Int16Array(out.buffer)
+}
+function joinBytes(d: Int16Array): Int16Array {
+  const from = new Uint8Array(d.buffer, d.byteOffset, d.length * 2), out = new Int16Array(d.length)
+  for (let k = 0; k < d.length; k++) { const u = from[k] | (from[d.length + k] << 8); out[k] = (u >>> 1) ^ -(u & 1) }
+  return out
+}
 /** All grids of a pack, one after the other. */
-export const packGrids = (grids: { z: Int16Array; nx: number }[]): Int16Array => { const parts = grids.map((g) => packHeights(g.z, g.nx)), out = new Int16Array(parts.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of parts) { out.set(p, at); at += p.length } return out }
-export const unpackGrids = (d: Int16Array, grids: GroundGrid[]): Int16Array[] => { let at = 0; return grids.map((g) => unpackHeights(d.subarray(at, (at += g.nx * g.ny)), g.nx)) }
+export const packGrids = (grids: { z: Int16Array; nx: number }[]): Int16Array => { const parts = grids.map((g) => packHeights(g.z, g.nx)), out = new Int16Array(parts.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of parts) { out.set(p, at); at += p.length } return splitBytes(out) }
+export const unpackGrids = (d: Int16Array, grids: GroundGrid[]): Int16Array[] => { let at = 0; const all = joinBytes(d); return grids.map((g) => unpackHeights(all.subarray(at, (at += g.nx * g.ny)), g.nx)) }

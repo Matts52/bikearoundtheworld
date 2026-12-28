@@ -1,0 +1,29 @@
+// Has the picture become heavier? Counts what is drawn, held and downloaded at two fixed places and compares with scripts/counts.json. About 30 seconds a city. Tests one thing: counts, which are the same on a busy machine, unlike times.
+// Usage: npm run build && npm run perf:counts -- [--city new-york] [--write] [--dist folder]
+// Fails when a count rises by more than 5% (10% where the moving traffic takes part). --write keeps the new numbers: do that only in a commit that says why they rose.
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { openPage } from './carry.ts'
+import { city, has, inCity, open, placesOf } from './scenes.ts'
+
+const FILE = new URL('counts.json', import.meta.url), kept: Record<string, Record<string, number>> = existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8')) : {}
+const game = await open(4197), { page, problems, start, close } = await openPage(), over: string[] = []
+let bytes = 0, files = 0
+page.on('response', async (r) => { const b = await r.body().catch(() => null); if (b) { bytes += b.length; files++ } })
+try {
+  for (const [name, query] of placesOf(city).scenes.slice(0, 2)) {
+    bytes = files = 0
+    await start(game.at(query)); await inCity(page)
+    const first = { 'MB before the first pedal': +(bytes / 1e6).toFixed(1), 'files before the first pedal': files }
+    await page.waitForTimeout(5000)
+    const now: Record<string, number> = { ...first, ...(await page.evaluate(() => { const v = (window as any).game.view, m = v.renderer.info.memory; let objects = 0; v.scene.traverse(() => objects++); return { 'draw calls': v.info.calls, triangles: v.info.triangles, objects, 'shapes held': m.geometries, 'pictures held': m.textures, 'graphics MB': Math.round(m.total / 1e6) } })) }
+    const key = `${city} ${name}`, was = kept[key], rows: Record<string, unknown> = {}
+    for (const [k, v] of Object.entries(now)) { const old = was?.[k], room = /draw|tri|object/.test(k) ? 1.1 : 1.05, up = old !== undefined && v > old * room + 1; rows[k] = { was: old ?? '-', now: v, '': up ? 'MORE' : '' }; if (up) over.push(`${key}: ${k} ${old} to ${v}`) }
+    console.log(key); console.table(rows)
+    if (has('write') || !was) kept[key] = now
+  }
+  if (has('write')) writeFileSync(FILE, `${JSON.stringify(kept, null, 1)}\n`)
+  if (problems.size) console.log([...problems].join('\n'))
+  console.log(over.length && !has('write') ? `HEAVIER:\n${over.join('\n')}` : has('write') ? 'Written to scripts/counts.json.' : 'No heavier than before.')
+  process.exitCode = over.length && !has('write') ? 1 : 0
+} finally { await close(); await game.close() }
+process.exit()

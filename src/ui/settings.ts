@@ -1,26 +1,45 @@
-import { type Amount, AMOUNTS, DEFAULTS, type Life, LIFE, type Settings } from '../app/save.ts'
+import { type Amount, AMOUNTS, DEFAULTS, type Life, LIFE, QUALITIES, type Settings } from '../app/save.ts'
+import { cityOf } from '../world/cities.ts'
 import { h } from './dom.ts'
-import type { Screens } from './shell.ts'
+import type { Desk, Page } from './side.ts'
 import { choice, onOff, slider } from './widgets.ts'
 
-/** Motor traffic, cyclists and people on foot, the same in Settings and on the pause screen. They work at once. */
-export const life = (s: Screens) => (Object.keys(LIFE) as Life[]).map((k) => choice<Amount>(k, LIFE[k], AMOUNTS.map((a) => [a, a[0].toUpperCase() + a.slice(1)]), s.game.settings[k], (v) => s.game.setLife(k, v)))
+/** Hours as a clock shows them, in steps of a quarter. */
+export function clock(hour: number, twelve: boolean): string {
+  const all = Math.round(hour * 4) * 15, hh = Math.floor(all / 60) % 24, mm = String(all % 60).padStart(2, '0')
+  return twelve ? `${hh % 12 || 12}:${mm} ${hh < 12 ? 'am' : 'pm'}` : `${hh}:${mm}`
+}
+const NAMED: Record<string, string> = { low: 'Low', medium: 'Standard', high: 'High', film: 'Film' }
 
-/** Beside the street, not over it: every change shows there at once. */
-export function settings(s: Screens) {
-  const { game, shell } = s, v = game.settings, group = (name: string, ...rows: (Node | null)[]) => h('section.group', { 'aria-label': name }, h('h3', {}, name), ...rows)
-  const set = <K extends keyof Settings>(k: K) => (x: Settings[K]) => { v[k] = x; game.store.write(); s.refresh() }
-  const first = group('Ride', choice('bike', 'Your bike', [['electric', 'Electric'], ['ordinary', 'Ordinary']], v.bike, set('bike')),
-    onOff('assist', 'Steering help', v.assist, set('assist')), choice('units', 'Units', [['mph', 'Miles'], ['km/h', 'Kilometres']], game.units, (x) => { game.store.setUnits(game.id, x); game.store.write(); s.refresh() }), game.names.two ? choice('names', 'Names', [['both', 'Both'], ['own', 'Azərbaycanca'], ['english', 'English']], v.names, (x) => { set('names')(x); game.rename() }, `Azerbaijani is what signs in ${game.city.settings.name} say. English names come from the map.`) : null)
-  first.dataset.first = ''
+export function settings(d: Desk): Page {
+  const { store, game } = d, v = store.data.settings, city = cityOf(d.city()), units = store.units(city.id), twelve = units === 'mph'
+  const group = (name: string, ...rows: (Node | null)[]) => h('section.group', { 'aria-label': name }, h('h2', {}, name), ...rows)
+  const set = <K extends keyof Settings>(k: K) => (x: Settings[K]) => { v[k] = x; store.write(); d.changed() }
   // Dragging tells the street at once, and the save when the hand lets go.
-  const live = (k: 'fov' | 'volume' | 'hour') => (x: number) => { v[k] = x }
-  shell.panel('settings', 'Settings', [first,
-    group('Traffic and people', ...life(s), h('p.small', {}, 'How many there are is assumed, not counted.')),
+  const live = (k: 'fov' | 'volume' | 'hour') => (x: number) => { v[k] = x; d.changed() }, keep = () => store.write()
+  const life = (k: Life) => choice<Amount>(k, LIFE[k], AMOUNTS.map((a) => [a, a[0].toUpperCase() + a.slice(1)]), v[k], set(k))
+  const full = document.fullscreenEnabled ? onOff('full', 'Full screen', !!document.fullscreenElement, (on) => { void (on ? document.documentElement.requestFullscreen() : document.exitFullscreen()).catch(() => {}) }) : null
+  const told = h('p.small.runs', {}), runs = () => { told.textContent = game ? runsOn(game.view, NAMED[game.quality] ?? game.quality) : ''; told.hidden = !told.textContent }
+  runs(); const beat = game ? setInterval(runs, 1000) : undefined
+  const el = h('div', {},
+    group('Picture', choice('quality', 'Quality', [['auto', 'Automatic'], ...QUALITIES.map((q): [Settings['quality'], string] => [q, NAMED[q] ?? q])], v.quality, set('quality')), told,
+      slider('hour', 'Time of day', [0, 23.75, 0.25], v.hour, (x) => clock(x, twelve), live('hour'), keep), full),
+    group('View', choice('camera', 'Ride', [['eyes', 'Over the handlebars'], ['behind', 'From behind']], v.camera, (x) => { set('camera')(x); game?.view.cut() }), slider('fov', 'Field of view', [55, 95, 1], v.fov, (x) => `${x}°`, live('fov'), keep),
+      onOff('labels', 'Map, street and speed', v.labels, (x) => { set('labels')(x); game?.label() })),
+    group('Streets', life('cars'), life('bikes'), life('people'), h('p.small', {}, 'How many there are is invented, not counted.')),
+    group('Bike', choice('bike', 'Yours', [['electric', 'Electric'], ['ordinary', 'Ordinary']], v.bike, set('bike')), onOff('assist', 'Steering help', v.assist, set('assist')),
+      choice('units', 'Units', [['mph', 'Miles'], ['km/h', 'Kilometres']], units, (x) => { store.setUnits(city.id, x); store.write(); d.changed(); d.again(); document.querySelector<HTMLElement>('input[name=units]:checked')?.focus() }, `In ${city.name}.`),
+      city.language ? choice('names', 'Street names', [['both', 'Both'], ['own', 'Azərbaycanca'], ['english', 'English']], v.names, (x) => { set('names')(x); game?.rename() }) : null),
+    group('Sound', slider('volume', 'Volume', [0, 1, 0.05], v.volume, (x) => (x ? `${Math.round(x * 100)}%` : 'Off'), live('volume'), () => { keep(); if (game) { game.sound.start(); game.sound.muted = false; game.sound.volume = v.volume; if (v.volume) game.sound.bell() } })),
     group('Comfort', onOff('calm', 'Reduced motion', v.calm, set('calm')), onOff('bigText', 'Larger text', v.bigText, set('bigText'))),
-    group('Picture', choice('camera', 'Camera', [['eyes', 'Handlebars'], ['behind', 'From behind']], v.camera, (x) => { set('camera')(x); game.view.cut() }), slider('fov', 'Field of view', [55, 95, 1], v.fov, (x) => `${x}°`, live('fov'), () => game.store.write()),
-      slider('hour', 'Time of day', [0, 24, 0.25], v.hour, (x) => `${Math.floor(x) % 24}:${String(Math.round((x % 1) * 60)).padStart(2, '0')}`, live('hour'), () => game.store.write()), choice('quality', 'Detail', [['auto', 'Automatic'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], v.quality, set('quality'), `Automatic picks for this machine: ${game.picked} at the moment. Low is the fastest.`), onOff('labels', 'Names, map and speed on screen', v.labels, (x) => { set('labels')(x); game.label() })),
-    group('Sound', slider('volume', 'Volume', [0, 1, 0.05], v.volume, (x) => (x ? `${Math.round(x * 100)}%` : 'Off'), live('volume'), () => { game.store.write(); game.sound.start(); game.sound.muted = false; game.sound.volume = v.volume; if (v.volume) game.sound.pin() }))],
-  [shell.button('Done', () => s.main(), 'main'), shell.button('Reset settings', () => { const { keys } = v; Object.assign(v, DEFAULTS, { kinds: [...DEFAULTS.kinds], unitsIn: {}, keys }); for (const k of Object.keys(LIFE) as Life[]) game.setLife(k, v[k]); s.refresh(); settings(s) })], true)
-  game.choosing = true; shell.onLeave = () => { game.choosing = false; game.store.write() }
+    h('button.quiet', { onclick: () => { const { keys } = v; Object.assign(v, DEFAULTS, { kinds: [...DEFAULTS.kinds], unitsIn: {}, keys }); store.write(); game?.view.cut(); game?.label(); d.changed(); d.again() } }, 'Reset settings'))
+  if (game) game.choosing = true
+  const screen = () => { const box = el.querySelector<HTMLInputElement>('#full'); if (box) box.checked = !!document.fullscreenElement }
+  document.addEventListener('fullscreenchange', screen)
+  return { el, leave: () => { clearInterval(beat); document.removeEventListener('fullscreenchange', screen); if (game) game.choosing = false } }
+}
+/** What draws the picture, as the view itself says it, or else what we can read from it. */
+function runsOn(view: object, quality: string): string {
+  const v = view as { readout?: unknown; backend?: string }, r = typeof v.readout === 'function' ? (v.readout as () => unknown).call(view) : v.readout
+  return typeof r === 'string' && r ? r : `Runs on ${v.backend ?? 'this browser'}, ${quality}`
 }

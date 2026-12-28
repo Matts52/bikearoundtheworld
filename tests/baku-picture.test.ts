@@ -6,6 +6,7 @@ import * as THREE from 'three/webgpu'
 import type { Vec } from '../src/geo/coords.ts'
 import { dist, inside, Line } from '../src/geo/polyline.ts'
 import { raise } from '../src/render/buildings.ts'
+import { FILL } from '../src/render/facade.ts'
 import { furniture } from '../src/render/furniture.ts'
 import { Land } from '../src/render/land.ts'
 import { landmarks } from '../src/render/landmarks.ts'
@@ -13,13 +14,13 @@ import { monuments, sights } from '../src/render/monuments.ts'
 import { frontsOf, GATES, isWall, plans, QUAYS, railing, STRETCHES } from '../src/world/masonry.ts'
 import { marked, marksOf, rubber, SEEN } from '../src/render/bikeways.ts'
 import { COLOUR, Painter } from '../src/render/paint.ts'
-import { nameSheet, postsOf, signFor, signText } from '../src/render/things.ts'
+import { postsOf, shortName, signFor, signText } from '../src/render/things.ts'
 import { cityOf } from '../src/world/cities.ts'
 import { roofOf } from '../src/world/fronts.ts'
 import { type City, openCity } from '../src/world/city.ts'
-import { PACK_VERSION, type PackCity, packHeights, type PackInfo, type PackStreets } from '../src/world/pack.ts'
+import { PACK_VERSION, type PackCity, packGrids, type PackInfo, type PackStreets } from '../src/world/pack.ts'
 import { bakuCase, bakuOsm } from './baku-fixture.ts'
-import { load, newYork, pack, saskatoon, skip } from './load.ts'
+import { load, newYork, pack, plain, saskatoon, skip } from './load.ts'
 
 const LEVEL = -28, FAR = { x: -3000, y: -3000, stepX: 60, stepY: 60, nx: 101, ny: 101 }, NEAR = { x: -256, y: -256, step: 2, nx: 257, ny: 257 }
 /** Water east of a line through x = 41, past the far land, with an island in it near the shore. */
@@ -28,7 +29,7 @@ const SHORE: Vec[][] = [[[41, -4000], [4000, -4000], [4000, 4000], [41, 4000]], 
 const height = (x: number, y: number) => (x < 41 || (x > 150 && x < 230 && Math.abs(y) < 40) ? -20 : LEVEL + Math.sin(x * 0.7) * Math.cos(y * 0.9))
 const heights = (g: { x: number; y: number; nx: number; ny: number }, sx: number, sy: number) => Int16Array.from({ length: g.nx * g.ny }, (_, k) => Math.round(height(g.x + (k % g.nx) * sx, g.y + Math.floor(k / g.nx) * sy) * 100))
 const none: PackCity = { bike: {}, speed: {}, signals: [], stops: [], bans: [], crosswalks: [], treeShapes: {}, species: [], dates: { parkTrees: '', bikeways: '', speeds: '', stops: '', signals: '', buildings: '' } }
-const made = (sea?: Vec[][]) => openCity({ version: PACK_VERSION, id: 'sf-wiggle', ground: [NEAR], far: FAR, tiles: { size: 256, have: [] }, sea: { level: LEVEL, source: 'made up', date: '2026' } } as unknown as PackInfo, { nodes: [], edges: [], tracks: [], areas: [], walks: [], places: [], sea } as PackStreets, none, packHeights(heights(NEAR, 2, 2), NEAR.nx).buffer as ArrayBuffer, heights(FAR, 60, 60).buffer as ArrayBuffer)
+const made = (sea?: Vec[][]) => openCity({ version: PACK_VERSION, id: 'sf-wiggle', ground: [NEAR], far: FAR, tiles: { size: 256, have: [] }, sea: { level: LEVEL, source: 'made up', date: '2026' } } as unknown as PackInfo, { nodes: [], edges: [], tracks: [], areas: [], walks: [], places: [], sea } as PackStreets, none, packGrids([{ z: heights(NEAR, 2, 2), nx: NEAR.nx }]).buffer as ArrayBuffer, heights(FAR, 60, 60).buffer as ArrayBuffer)
 const low = made(SHORE), wet = (x: number, y: number) => x > 41 && !(x > 150 && x < 230 && Math.abs(y) < 40)
 /** Each corner of a shape: where it is, how high, and its colour. */
 const corners = (m: { geometry: THREE.BufferGeometry }) => { const { position: p, color: c } = m.geometry.attributes; return Array.from({ length: p.count }, (_, i) => ({ x: p.getX(i), y: -p.getZ(i), z: p.getY(i), look: c ? `#${new THREE.Color(c.getX(i), c.getY(i), c.getZ(i)).getHexString()}` : '' })) }
@@ -93,21 +94,15 @@ test('FRQ-14: a sign in English takes plain capitals, and a street with no Engli
 test('the signs of San Francisco and Saskatoon say what they said', { skip: skip || saskatoon.skip }, () => {
   const before = (n: string) => n.toUpperCase().replace(/ STREET$/, ' ST').replace(/ AVENUE/, ' AVE').replace(/ BOULEVARD$/, ' BLVD').replace(/ TERRACE$/, ' TER').replace(/ PLACE$/, ' PL').replace(/ ALLEY$/, ' AL')
   for (const id of ['sf-wiggle', 'saskatoon']) {
-    const { edges } = JSON.parse(readFileSync(new URL(`../data/packs/${id}/streets.json`, import.meta.url), 'utf8')) as PackStreets, language = cityOf(id).language
+    const { edges } = JSON.parse(plain(readFileSync(new URL(`../data/packs/${id}/streets.json`, import.meta.url))).toString()) as PackStreets, language = cityOf(id).language
     assert.equal(language, undefined); assert.ok(edges.length > 1000); for (const e of edges) assert.equal(signText(e.name, language), before(e.name))
   }
   assert.equal(signText('Divisadero Street'), 'DIVISADERO ST')
 })
 
 const baku = pack('baku'), corner = (m: THREE.Mesh) => { const p = m.geometry.attributes.position; return Array.from({ length: p.count }, (_, i): [number, number, number] => [p.getX(i), -p.getZ(i), p.getY(i)]) }
-test('BUG-5: the sheet the signs are cut from is written in the language of the city', { skip: baku.skip }, () => {
-  const drawn: string[] = [], page = globalThis as { document?: unknown }, was = page.document
-  page.document = { createElement: () => ({ getContext: () => ({ fillRect() {}, fillText: (t: string) => drawn.push(t) }) }) }
-  try {
-    const sheet = nameSheet(baku.load(), 1); assert.ok(drawn.length > 100); assert.ok(drawn.includes('NİZAMİ KÜÇƏSİ')); assert.equal(drawn.length, sheet.at.size)
-    for (const [name, i] of sheet.at) assert.equal(drawn[i], signText(name, 'az'))
-    drawn.length = 0; sheet.write((n) => (n === 'Nizami küçəsi' ? 'Nizami Street' : n)); assert.ok(drawn.includes('NIZAMI ST') && drawn.includes('BÜLBÜL PROSPEKTİ'))
-  } finally { page.document = was }
+test('a street sign in New York is written small and short', () => {
+  assert.equal(shortName('East Houston Street'), 'E Houston St'); assert.equal(shortName('2nd Avenue'), '2nd Av'); assert.equal(shortName('Bowery'), 'Bowery'); assert.equal(shortName('West Street'), 'West St'); assert.equal(shortName('Avenue B'), 'Avenue B')
 })
 test('the Flame Towers and the Maiden Tower stand from the start, once each, on their outlines and as high as the pack says', { skip: baku.skip }, () => {
   const city = baku.load(), { meshes: all, skip: gone } = monuments(city), meshes = all.filter((m) => !/^(Old City|Bikeway|Seafront)/.test(m.name)), marks = city.streets.landmarks!, of = (m: THREE.Mesh) => marks.find((l) => l.name === m.name)!
@@ -128,11 +123,11 @@ test('the Flame Towers and the Maiden Tower stand from the start, once each, on 
 })
 test('a city without sights in its pack has none drawn', { skip: skip || saskatoon.skip }, () => { for (const c of [load(), saskatoon.load()]) assert.deepEqual(monuments(c), { meshes: [], skip: new Set() }) })
 test('Baku has no boards, garages, bays, wooden poles, wires or hydrants, and a shop front only where a shop is on record', { skip: baku.skip }, () => {
-  const city = baku.load(), looks = new Proxy({}, { get: (_, k) => ({ name: k }) }) as Parameters<typeof raise>[2]; let shops = 0
+  const city = baku.load(), looks = {} as Parameters<typeof raise>[2]; let shops = 0
   assert.equal(city.settings.walls, 'stone')
   for (const key of city.info.tiles.have) {
     const tile = baku.tile(key), work = raise(city, tile, looks, 1, new Set()); let s = work.next(); while (!s.done) s = work.next()
-    const made = s.value.some((m) => (m.material as unknown as { name: string }).name === 'shop'); if (made) { shops++; assert.ok(tile.signs?.length, key) }
+    const open = s.value.find((m) => m.name === 'walls')?.geometry.attributes.open.array, codes = open ? Array.from({ length: open.length / 4 }, (_, i) => open[i * 4 + 3] % 8) : [], made = codes.includes(FILL.shop); assert.ok(!codes.includes(FILL.garage), key); if (made) { shops++; assert.ok(tile.signs?.length, key) }
     const f = furniture(city, tile, city.graph.edges, () => new THREE.Matrix4()); assert.deepEqual([f.poles.length, f.wires.length, f.hydrants.length], [0, 0, 0])
     if (shops > 3) break
   }

@@ -2,14 +2,14 @@
 // A material can be made before anything has arrived: until then every layer is one flat colour, and the ride never waits.
 import * as THREE from 'three/webgpu'
 import { cameraPosition, cameraViewMatrix, cross, dFdx, dFdy, float, Fn, mat3, normalWorld, positionWorld, texture, uniformArray, vec3 } from 'three/tsl'
-import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js'
+import type { Ask, Told } from './stock-worker.ts'
 
 type N = any // a node of three's shading language; its types say less than they cost
 export type Stack = 'ground' | 'walls'
-/** Layers in the order pipeline/stock/steps/surfaces.ts writes them, each with the metres one picture covers and its mean colour. */
+/** Layers in the order pipeline/stock/steps/surfaces.ts writes them, each with the metres one picture covers and its mean colour. Those of the bricks are set so that a course is as high as a real one, about 7 cm. */
 export const LAYERS = {
   ground: { asphalt: [3, '#5c5c5c'], asphaltOld: [3, '#6a6967'], asphaltCracked: [3, '#5a5a5a'], walk: [3, '#a09b92'], concrete: [2.5, '#a5a19a'], grass: [2.2, '#5d6b35'], soil: [2.2, '#6b5643'], gravel: [1.8, '#8d877d'], leaves: [1.6, '#8a6a3c'], cobbles: [2.5, '#7d7871'], pavers: [2, '#938d84'], hexPavers: [2.4, '#8f8b85'] },
-  walls: { brickRed: [1.6, '#8a4a38'], brickOld: [2, '#8c5644'], brickDark: [1.6, '#6a4338'], brickTan: [2, '#9c7a5e'], brickPainted: [2, '#c9c2b6'], stone: [2.4, '#b8a88e'], brownstone: [2.4, '#8d8780'], plaster: [2.5, '#cfc8bb'], stucco: [2.5, '#b9b5ad'], concrete: [3, '#9f9b94'], siding: [2.4, '#c8c4bb'], wood: [1.5, '#c5c0b5'], shingles: [2, '#5d5a57'], metal: [1.5, '#8f9496'], marble: [2, '#cfcac3'] },
+  walls: { brickRed: [1, '#8a4a38'], brickOld: [0.95, '#8c5644'], brickDark: [1.15, '#6a4338'], brickTan: [2, '#9c7a5e'], brickPainted: [2, '#c9c2b6'], stone: [2.4, '#b8a88e'], brownstone: [2.4, '#8d8780'], plaster: [2.5, '#cfc8bb'], stucco: [2.5, '#b9b5ad'], concrete: [3, '#9f9b94'], siding: [2.4, '#c8c4bb'], wood: [1.5, '#c5c0b5'], shingles: [2, '#5d5a57'], metal: [1.5, '#8f9496'], marble: [2, '#cfcac3'] },
 } as const satisfies Record<Stack, Record<string, readonly [number, string]>>
 export type GroundName = keyof (typeof LAYERS)['ground']
 export type WallName = keyof (typeof LAYERS)['walls']
@@ -29,9 +29,11 @@ export const stacks: Record<Stack, { colour: THREE.DataArrayTexture; slope: THRE
   colour: fill(s, false), slope: fill(s, true), metres: uniformArray(Object.values(LAYERS[s]).map(([m]) => m), 'float'), mean: uniformArray(Object.values(LAYERS[s]).map(([, c]) => new THREE.Color(c)), 'color'),
 }])) as never
 
+/** Every place where a stack is read, so that the photographs can take the place of the flat colours. */
+const readers: N[] = []
 /** One surface at a place on it, given in metres. `layer` may be a number or a node. `mean` is the layer's own mean colour, to divide by where a building has a colour of its own. */
 export function surface(stack: Stack, layer: N, metres: N, blur?: N): { colour: N; lean: N; rough: N; high: N; mean: N } {
-  const s = stacks[stack], k: N = typeof layer === 'number' ? float(layer) : layer, at = metres.div(s.metres.element(k.toInt())), read = (t: THREE.Texture): N => { const n = (texture(t, at) as N).depth(k.toInt()); return blur ? n.level(blur) : n }
+  const s = stacks[stack], k: N = typeof layer === 'number' ? float(layer) : layer, at = metres.div(s.metres.element(k.toInt())), read = (t: THREE.Texture): N => { const own: N = texture(t, at); readers.push(own); const n = own.depth(k.toInt()); return blur ? n.level(blur) : n }
   const c = read(s.colour), o = read(s.slope)
   return { colour: c.rgb, lean: o.xy.mul(2).sub(1), rough: o.b, high: o.a, mean: s.mean.element(k.toInt()) }
 }
@@ -45,25 +47,27 @@ export const leaning = (lean: N, metres: N, strength: N = float(1)): N => Fn(() 
 export const away: N = positionWorld.sub(cameraPosition).length()
 
 let base = ''
-const pull = async (name: string) => { const r = await fetch(`${base}stock/${name}`); if (!r.ok || /html/.test(r.headers.get('content-type') ?? '')) throw new Error(`no ${name}`); return r }
+/** Fetches a game file made from what others photographed. */
+export const pull = async (name: string) => { const r = await fetch(`${base}stock/${name}`); if (!r.ok || /html/.test(r.headers.get('content-type') ?? '')) throw new Error(`no ${name}`); return r }
 /** The address game files are served from. The view sets it before anything is asked for. */
 export const setBase = (b: string) => { base = b }
 export const stockUrl = (name: string) => `${base}stock/${name}`
 
-/** Fetches the photographs and puts them in place of the flat colours. Rejects only if there are none. */
-export async function openSurfaces() {
-  const dots = async (name: string) => { const b = await createImageBitmap(await (await pull(name)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), c = new OffscreenCanvas(b.width, b.height), g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(b, 0, 0); b.close(); return g.getImageData(0, 0, c.width, c.height).data }
-  for (const stack of ['ground', 'walls'] as const) {
-    const n = Object.keys(LAYERS[stack]).length, colour = new Uint8Array(SIZE * SIZE * 4 * n), slope = new Uint8Array(SIZE * SIZE * 4 * n)
-    await Promise.all(Array.from({ length: Math.ceil(n / FEW) }, async (_, part) => {
-      const from = part * FEW * SIZE * SIZE * 4, [c, s, h] = await Promise.all(['', '-slope', '-high'].map((x) => dots(`surfaces/${stack}-${part}${x}.avif`)))
-      colour.set(c, from); for (let i = 0; i < s.length; i += 4) s[i + 3] = h[i]; slope.set(s, from)
-    }))
-    for (const [t, data] of [[stacks[stack].colour, colour], [stacks[stack].slope, slope]] as const) { t.dispose(); t.image = { data, width: SIZE, height: SIZE, depth: n } as never; t.needsUpdate = true }
-  }
-}
-export async function openSky(name: string): Promise<THREE.DataTexture> {
-  const { data, width, height, type } = new HDRLoader().parse(await (await pull(`skies/${name}.hdr`)).arrayBuffer()) as unknown as { data: Uint16Array; width: number; height: number; type: THREE.TextureDataType }
-  const t = new THREE.DataTexture(data as never, width, height, THREE.RGBAFormat, type); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.LinearSRGBColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.flipY = true; t.needsUpdate = true
-  return t
+/** Fetches the photographs and puts them in place of the flat colours. Rejects only if there are none. `pack`: the graphics card can read colours packed eight to one. */
+export async function openSurfaces(pack: boolean) {
+  const about = await (await pull('surfaces/surfaces.json')).json() as Record<Stack, { mean: [number, number, number] }[]>, worker = new Worker(new URL('./stock-worker.ts', import.meta.url), { type: 'module' })
+  try {
+    for (const stack of ['ground', 'walls'] as const) {
+      const n = Object.keys(LAYERS[stack]).length, told = await new Promise<Told>((ok, no) => { worker.onmessage = (e: MessageEvent<Told & { error?: string }>) => (e.data.error ? no(new Error(e.data.error)) : ok(e.data)); worker.onerror = () => no(new Error('the worker for surfaces stopped')); worker.postMessage({ base: new URL(base || './', document.baseURI).href, stack, layers: n, size: SIZE, few: FEW, pack } satisfies Ask) })
+      const { colour, slope } = stacks[stack]
+      slope.dispose(); slope.image = { data: told.slope, width: SIZE, height: SIZE, depth: n } as never; slope.needsUpdate = true
+      if (told.packed) {
+        const t = new THREE.CompressedArrayTexture(told.colour.map((data, i) => ({ data, width: SIZE >> i, height: SIZE >> i })) as never, SIZE, SIZE, n, THREE.RGB_S3TC_DXT1_Format); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true
+        for (const node of readers) if (node.value === colour) node.value = t
+        stacks[stack].colour = t as never; colour.dispose()
+      } else { colour.dispose(); colour.image = { data: told.colour[0], width: SIZE, height: SIZE, depth: n } as never; colour.needsUpdate = true }
+      // What a building's own colour is divided by must be the mean of what was photographed, not of our stand-in.
+      about[stack].forEach(({ mean: [r, g, b] }, k) => (stacks[stack].mean.array[k] as THREE.Color).setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace))
+    }
+  } finally { worker.terminate() }
 }

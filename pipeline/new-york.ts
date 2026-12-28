@@ -8,6 +8,7 @@ import type { Bikeway, PackBike, PackEdge } from '../src/world/pack.ts'
 import { treeKind } from '../src/world/street-trees.ts'
 import { bridges } from './bridges.ts'
 import { readCanopy } from './canopy.ts'
+import { fromMap, giveNewYork } from './facts.ts'
 import { type Building, cm, count, type Feature, type Frame, linesOf, type Records } from './frame.ts'
 import { fromNewYorkFeet } from './lambert.ts'
 import { NEW_YORK_SURVEY, newYorkPieceAt } from './pilot-area.ts'
@@ -71,10 +72,12 @@ export async function newYork({ raw, taken, pt, toLonLat, inArea, osm }: Frame):
 
   // ---------- Buildings: one outline and the height of its roof, so a tower on a wide base is drawn as wide as its base
   let noHeight = 0
-  const buildings: Building[] = features('buildings').filter((f) => !NOT_STANDING(f.properties)).flatMap((f) => f.geometry.coordinates.map((poly: number[][][]) => {
+  const outlines = features('buildings').filter((f) => !NOT_STANDING(f.properties)).flatMap((f) => f.geometry.coordinates.map((poly: number[][][]) => {
     const rings = poly.map((r) => simplify(r.slice(0, -1).map(pt), 0.2)).filter((r) => r.length >= 3), h = Number(f.properties.height_roof) * FOOT
-    return { ring: rings[0], holes: rings.slice(1).filter((r) => Math.abs(area(r)) > 4), h: cm(h) }
+    return { ring: rings[0], holes: rings.slice(1).filter((r) => Math.abs(area(r)) > 4), h: cm(h), bin: f.properties.bin ?? '', garage: f.properties.feature_code === '5110' }
   })).filter((b: Building) => { if (!b.ring || Math.abs(area(b.ring)) <= 6 || !inArea(b.ring[0], 150)) return false; if (!(b.h >= 2)) { noHeight++; return false } return true })
+  const rows = (name: string) => JSON.parse(raw(`${name}.json`).toString()), factsTally: Record<string, number> = {}
+  const buildings = giveNewYork(outlines, { footprints: rows('footprints'), lots: rows('lots'), historic: rows('historic') }, fromMap(rows('facades').elements, pt), factsTally)
 
   // ---------- Records joined to streets by name, place and direction
   const joiner = (rows: { name: string; lines: Line[] }[]) => {
@@ -232,7 +235,7 @@ export async function newYork({ raw, taken, pt, toLonLat, inArea, osm }: Frame):
     kerbside: bikeRows.filter(({ f }) => onRoad(f.properties) && [f.properties.ft_facilit, f.properties.tf_facilit].includes('Protected')).flatMap(({ f, lines, name }) => lines.map((line) => ({ line, name, both: !!f.properties.ft_facilit && !!f.properties.tf_facilit }))), sides: true,
     tally: {
       get bikeways() { return { 'bikeway records': { joined: usedBike.size, 'not joined': bikeRows.length - usedBike.size }, 'streets beside a bikeway record that was not matched, shown as unknown': unmatched, 'one-way streets with a bikeway record for the other way, not used there': Object.values(against).reduce((s, n) => s + n, 0), 'bikeway disputes': disputes.length } },
-      get joins() { return { 'stop signs': signTally, 'street ends where who must stop is not known': unsureTally, 'stop signs on the map, compared': agree, 'buildings with no height, left out': noHeight } },
+      get joins() { return { 'stop signs': signTally, 'street ends where who must stop is not known': unsureTally, 'stop signs on the map, compared': agree, 'buildings with no height, left out': noHeight, 'what records say of buildings': factsTally } },
       get trees() { return { 'left out': treesLeft, 'trunk size unknown': unsized } },
     },
     sources: {
@@ -240,8 +243,11 @@ export async function newYork({ raw, taken, pt, toLonLat, inArea, osm }: Frame):
       city: { name: 'NYC Open Data', licence: 'NYC Open Data terms of use', taken: taken('bikeways.geojson'), url: 'https://opendata.cityofnewyork.us/overview/#termsofuse' },
       ground: { name: 'USGS 3D Elevation Program', licence: 'Public domain', taken: taken(NEW_YORK_SURVEY[0].name), url: 'https://www.usgs.gov/3d-elevation-program' },
       bridges: { name: `USGS 3D Elevation Program, laser survey NY_NewYorkCity, flown ${laser.observed.map((d) => d.slice(0, 4)).filter((y, i, all) => all.indexOf(y) === i).join(' to ')}`, licence: 'Public domain', taken: taken('bridges.bin.gz'), url: 'https://www.usgs.gov/3d-elevation-program' },
+      footprints: { name: 'NYC Office of Technology and Innovation, year of each building', licence: 'NYC Open Data terms of use', taken: taken('footprints.json'), url: 'https://data.cityofnewyork.us/d/5zhs-2jue' },
+      lots: { name: `NYC Department of City Planning, PLUTO ${rows('lots')[0].version}: floors and use`, licence: 'NYC Open Data terms of use', taken: taken('lots.json'), url: 'https://data.cityofnewyork.us/d/64uk-42ks' },
+      historic: { name: 'NYC Landmarks Preservation Commission, buildings of landmarks and historic districts: walls', licence: 'NYC Open Data terms of use', taken: taken('historic.json'), url: 'https://data.cityofnewyork.us/d/gpmc-yuvp' },
     },
-    licence: 'streets.json, city.json, ground.bin and tiles contain information from OpenStreetMap, © OpenStreetMap contributors, and are available under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).\ncity.json also holds bikeways, speed limits and stop signs from the New York City Department of Transportation, fitted to OpenStreetMap streets; its traffic lights and crosswalks are OpenStreetMap\'s. tiles holds building outlines and roof heights from the New York City Office of Technology and Innovation and trees from the New York City Department of Parks and Recreation, moved or left out to fit those streets. All through NYC Open Data (https://opendata.cityofnewyork.us), which gives no warranty of their completeness, accuracy or fitness for any purpose. This is not a City of New York product.\nground.bin is USGS 3D Elevation Program heights (public domain) shaped along OpenStreetMap streets; the bridge decks in city.json are from its laser survey of the city. far.bin: USGS 3D Elevation Program, public domain.\nMade by pipeline/build.ts in the project this pack comes with.\n',
+    licence: 'streets.json, city.json, ground.bin and tiles contain information from OpenStreetMap, © OpenStreetMap contributors, and are available under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).\ncity.json also holds bikeways, speed limits and stop signs from the New York City Department of Transportation, fitted to OpenStreetMap streets; its traffic lights and crosswalks are OpenStreetMap\'s. tiles holds building outlines and roof heights from the New York City Office of Technology and Innovation and trees from the New York City Department of Parks and Recreation, moved or left out to fit those streets; the year of each building is from the same Office, its floors and use from the Department of City Planning (PLUTO), its walls from the Landmarks Preservation Commission or OpenStreetMap, which also gives colours and roofs. All through NYC Open Data (https://opendata.cityofnewyork.us), which gives no warranty of their completeness, accuracy or fitness for any purpose. This is not a City of New York product.\nground.bin is USGS 3D Elevation Program heights (public domain) shaped along OpenStreetMap streets; the bridge decks in city.json are from its laser survey of the city. far.bin: USGS 3D Elevation Program, public domain.\nMade by pipeline/build.ts in the project this pack comes with.\n',
     joins: () => { console.log('bikeways not joined:', count(bikeRows.filter((_, i) => !usedBike.has(i)), (r) => `${r.f.properties.street} ${r.f.properties.onoffst}`)); console.log('against one-way streets:', against); console.log('signs not placed:', lostSigns); console.log('disputes:', disputes) },
   }
 }

@@ -4,14 +4,11 @@ import type { Vec } from '../geo/coords.ts'
 import { angleDiff, clamp } from '../geo/polyline.ts'
 import type { Bike } from '../sim/bike.ts'
 import type { Ground } from '../world/ground.ts'
+import { EYE } from './rider.ts'
 import type { Look } from './view.ts'
 
-/** Eyes over the bars, metres: up, and ahead of the middle of the bike. src/render/rider.ts draws the bars and hands to suit. */
-export const EYE = { up: 1.6, ahead: -0.05 }
 /** Behind the rider: how far back, how high, and what height it looks at, ahead of the bike. */
 const BEHIND = { back: 3.7, up: 1.75, at: 1.32, ahead: 3.2 }
-/** Radians the eyes look below the way ahead, so that the bars and the road are both in view. */
-const DOWN = 0.2
 /** Room kept from a wall, and from the ground, metres. */
 const WALL = 0.35, FLOOR = 0.3
 
@@ -61,7 +58,7 @@ export class Camera {
     this.eye.position.set(b.p[0] + cos * ahead - sin * side, this.height + this.bump + high, -(b.p[1] + sin * ahead + cos * side))
     const slope = Math.atan(b.grade), h = b.heading + (orbit?.yaw ?? 0) + this.back * Math.PI * 0.94, turned = Math.cos(h - b.heading)
     // The eyes follow the hill, and less so with the head turned.
-    const tilt = clamp((orbit?.pitch ?? 0) - DOWN * Math.max(0.3, turned) + slope * 0.85 * turned + up * (calm ? 0.2 : 0.55), -1.45, 1.45)
+    const tilt = clamp((orbit?.pitch ?? 0) - EYE.down * Math.max(0.3, turned) + slope * 0.85 * turned + up * (calm ? 0.2 : 0.55), -1.45, 1.45)
     this.heading = h
     this.at.set(this.eye.position.x + Math.cos(h) * Math.cos(tilt), this.eye.position.y + Math.sin(tilt), this.eye.position.z - Math.sin(h) * Math.cos(tilt))
     this.eye.lookAt(this.at)

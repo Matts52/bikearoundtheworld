@@ -1,4 +1,4 @@
-.sky { inset: 0; pointer-events: auto; touch-action: none; cursor: grab; overflow: hidden; outline: none; transition: opacity .35s; color: #fff }
+.sky { position: absolute; inset: 0; z-index: 5; pointer-events: auto; touch-action: none; cursor: grab; overflow: hidden; outline: none; transition: opacity .35s; color: #fff }
 .sky.drag { cursor: grabbing }
 .sky.off { opacity: 0; pointer-events: none }
 .sky .spot { position: absolute; left: 0; top: 0; padding: .28rem .6rem; border: 0; border-radius: .25rem; background: rgba(28, 28, 28, .82); color: #fff; font-size: .9rem; font-weight: 600; white-space: nowrap; will-change: transform; transition: opacity .2s }

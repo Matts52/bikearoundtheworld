@@ -1,6 +1,7 @@
 import type { Vec } from './coords.ts'
 
-export const dist = (a: Vec, b: Vec) => Math.hypot(a[0] - b[0], a[1] - b[1])
+/** Not `Math.hypot`: that is several times slower and makes garbage, and it is asked thousands of times a frame. */
+export const dist = (a: Vec, b: Vec) => { const x = a[0] - b[0], y = a[1] - b[1]; return Math.sqrt(x * x + y * y) }
 export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 /** Smallest signed difference a-b between two angles, in -π..π. */
 export const angleDiff = (a: number, b: number) => {
@@ -30,25 +31,28 @@ export class Line {
     while (lo < hi) { const m = (lo + hi + 1) >> 1; if (this.at[m] <= s) lo = m; else hi = m - 1 }
     return lo
   }
-  place(s: number, side = 0): Place {
+  /** `into`: write the answer there instead of making a new one, for whoever asks many times a step. Give an object of your own. */
+  place(s: number, side = 0, into?: Place): Place {
     const i = this.seg(clamp(s, 0, this.length))
-    const [a, b] = [this.pts[i], this.pts[i + 1]]
+    const a = this.pts[i], b = this.pts[i + 1]
     const L = this.at[i + 1] - this.at[i], t = (s - this.at[i]) / L
-    const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L
-    return { p: [a[0] + (b[0] - a[0]) * t - uy * side, a[1] + (b[1] - a[1]) * t + ux * side], heading: Math.atan2(uy, ux) }
+    const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, x = a[0] + (b[0] - a[0]) * t - uy * side, y = a[1] + (b[1] - a[1]) * t + ux * side
+    if (!into) return { p: [x, y], heading: Math.atan2(uy, ux) }
+    into.p[0] = x; into.p[1] = y; into.heading = Math.atan2(uy, ux)
+    return into
   }
   /** The nearest point, or with s0 and s1 the nearest between them. */
   nearest(p: Vec, s0 = 0, s1 = Infinity): Hit {
-    let best: Hit = { s: 0, side: 0, d: Infinity, heading: 0, p: this.pts[0] }
+    let at = 0, side = 0, d = Infinity, heading = 0, x = this.pts[0][0], y = this.pts[0][1]
     for (let i = 0; i < this.pts.length - 1; i++) {
       if (this.at[i + 1] < s0 || this.at[i] > s1) continue
       const a = this.pts[i], b = this.pts[i + 1], L = this.at[i + 1] - this.at[i]
       const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L
       const t = clamp((p[0] - a[0]) * ux + (p[1] - a[1]) * uy, Math.max(0, s0 - this.at[i]), Math.min(L, s1 - this.at[i]))
-      const q: Vec = [a[0] + ux * t, a[1] + uy * t], d = dist(p, q)
-      if (d < best.d) best = { s: this.at[i] + t, side: ux * (p[1] - q[1]) - uy * (p[0] - q[0]), d, heading: Math.atan2(uy, ux), p: q }
+      const qx = a[0] + ux * t, qy = a[1] + uy * t, dx = p[0] - qx, dy = p[1] - qy, off = Math.sqrt(dx * dx + dy * dy)
+      if (off < d) { at = this.at[i] + t; side = ux * (p[1] - qy) - uy * (p[0] - qx); d = off; heading = Math.atan2(uy, ux); x = qx; y = qy }
     }
-    return best
+    return { s: at, side, d, heading, p: [x, y] }
   }
   /** Points along the line from s0 to s1 at most `step` apart, moved `side` metres left, with mitred corners. */
   offset(side: number, s0 = 0, s1 = this.length, step = Infinity): Vec[] {
@@ -115,6 +119,7 @@ export function within(p: Vec, ring: Vec[]): boolean {
 /** Signed area: positive when counter-clockwise. */
 export const area = (ring: Vec[]) => ring.reduce((sum, p, i) => { const q = ring[(i + 1) % ring.length]; return sum + p[0] * q[1] - q[0] * p[1] }, 0) / 2
 
+const NONE: readonly never[] = []
 /** Finds things near a point without looking at all of them. */
 export class Grid<T> {
   private cells = new Map<number, T[]>()
@@ -143,5 +148,7 @@ export class Grid<T> {
         for (const t of this.cells.get(this.key(i, j)) ?? []) out.add(t)
     return out
   }
+  /** Everything whose box touches the square a point lies in, in the order it was added. The list itself, not a copy: read it only. */
+  here(x: number, y: number): readonly T[] { return this.cells.get(this.key(Math.floor(x / this.size), Math.floor(y / this.size))) ?? NONE }
   around(p: Vec, r: number) { return this.near(p[0] - r, p[1] - r, p[0] + r, p[1] + r) }
 }

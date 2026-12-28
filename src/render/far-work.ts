@@ -78,7 +78,7 @@ function land(level: number): Ground {
   return { pos: new Float32Array(pos), ids: new Uint32Array(ids) }
 }
 /** Four numbers a tree: place, foot and size (height and width in one: whole metres, then tenths over a hundred). */
-function crowns() { const { x, y, high, wide: broad } = city.trees, out = new Float32Array(x.length * 4); for (let i = 0; i < x.length; i++) { out[i * 4] = x[i]; out[i * 4 + 1] = read(near, x[i], y[i]); out[i * 4 + 2] = -y[i]; out[i * 4 + 3] = high[i] / 4 + Math.min(0.99, broad[i] / 1000) } return out }
+function crowns() { const { x, y, high, wide: broad } = city.trees, out = new Float32Array(x.length * 4); for (let i = 0; i < x.length; i++) { out[i * 4] = x[i]; out[i * 4 + 1] = read(near, x[i], y[i]); out[i * 4 + 2] = -y[i]; out[i * 4 + 3] = Math.max(3, Math.round(high[i] / 4)) + Math.min(0.99, broad[i] / 1000) } return out }
 
 // ---------- Shadow without a shadow picture: over every cell, how high up one must be to see the sun.
 function raster() {

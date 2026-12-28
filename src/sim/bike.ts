@@ -101,13 +101,13 @@ function move(b: Bike, dt: number, ground: Ground) {
   b.z = ground.height(b.p[0], b.p[1], z)
   b.climb += Math.max(0, b.z - z)
 }
-/** Meets something solid whose face looks along n: slides along it, however hard it was met, and turns that way, so the bike never sticks. Returns how fast it went in, m/s. */
-export function glance(b: Bike, nx: number, ny: number): number {
+/** Meets something solid whose face looks along n: slides along it, however hard it was met, and turns that way, so the bike never sticks. Without `turns` it only loses speed. Returns how fast it went in, m/s. */
+export function glance(b: Bike, nx: number, ny: number, turns = true): number {
   const way = b.v < 0 ? b.heading + Math.PI : b.heading, into = -(Math.cos(way) * nx + Math.sin(way) * ny)
   if (into <= 0) return 0
   const fast = into * Math.abs(b.v), left = -ny * Math.cos(way) + nx * Math.sin(way), side = Math.abs(left) > 0.02 ? Math.sign(left) : 1, off = angleDiff(Math.atan2(nx * side, -ny * side), way)
   // Only what goes into it is lost. Head on, some of the way is kept, or there would be nothing to turn with.
   b.v = Math.sign(b.v) * Math.abs(b.v) * Math.max(0.25, 1 - into * into * 0.75)
-  if (b.v >= 0) { b.heading = angleDiff(b.heading + clamp(off, -0.3, 0.3) * (0.15 + 0.5 * (1 - into)), 0); b.yaw *= 0.5 }
+  if (b.v >= 0 && turns) { b.heading = angleDiff(b.heading + clamp(off, -0.3, 0.3) * (0.15 + 0.5 * (1 - into)), 0); b.yaw *= 0.5 }
   return fast
 }

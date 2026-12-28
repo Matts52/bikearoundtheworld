@@ -1,5 +1,5 @@
-// Measures starting the game with nothing cached, on a line held to 50 Mbit/s: time to first pedal, what was downloaded, and what kept the page busy.
-// Usage: npm run perf:load -- [--city saskatoon] [--dist artifacts/baseline/dist] [--url http://...] [--runs 3] [--mbit 50] [--quality low|medium|high] [--webgl] [--window] [--label name]
+// Measures starting the game with nothing cached, on a line held to 50 Mbit/s: time to first pedal, what was downloaded, and what kept the page busy. About 40 seconds. Tests one thing: is starting quick?
+// Usage: npm run perf:load -- [--city saskatoon] [--dist artifacts/baseline/dist] [--url http://...] [--runs 2] [--mbit 50] [--quality low|medium|high] [--webgl] [--window] [--label name]
 // Measures the production build in dist/ (run npm run build first), or the one in the folder after --dist, or the one at --url, for comparing two builds.
 // Downloads are the same every run. Times move with whatever else the machine is doing: alternate the two builds before comparing.
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -12,7 +12,7 @@ import { file, flag, has, inCity, label, open } from './scenes.ts'
 const BUDGET = { seconds: 10, megabytes: 30 }
 /** Milliseconds for a request to get there and back. ASSUMED: the budget names only the line's speed. */
 const LATENCY = 40
-const runs = Number(flag('runs', '3')), mbit = Number(flag('mbit', '50')), quality = flag('quality', 'high')
+const runs = Number(flag('runs', '2')), mbit = Number(flag('mbit', '50')), quality = flag('quality', 'high')
 if (!(runs >= 1 && mbit > 0)) throw new Error('--runs and --mbit need a number above zero')
 interface Seen { stages: [string, number][]; ready: number; drawn: number; blocks: number[]; gaps: number[] }
 

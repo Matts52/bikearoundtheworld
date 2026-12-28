@@ -5,6 +5,7 @@ import { attribute, cameraPosition, dFdx, dFdy, dot, float, floor, Fn, fract, fw
 import type { City } from '../world/city.ts'
 import type { Overview } from '../world/overview.ts'
 import { air, noise } from './air.ts'
+import { veil } from './sky.ts'
 import type { Ask, Chunk, Ground, Net, Shade, Told } from './far-work.ts'
 
 type N = any // a node of three's shading language
@@ -29,9 +30,7 @@ export class Far {
   private shade: { t: THREE.DataTexture; at: THREE.UniformNode<'vec4', THREE.Vector4> }
   private lit = new THREE.Vector3()
   private busy = false
-  private reach = uniform(3800)
-  private airy = uniform(0)
-  private melt = uniform(0)
+  private melt = uniform(1)
   private edge = uniform(new THREE.Vector4())
   private readonly level: number
 
@@ -71,7 +70,7 @@ export class Far {
   }
   /** What the air leaves of it. Beyond the edge of the pictures there is only haze. */
   private through(c: N, p: N): N {
-    const d = p.sub(cameraPosition).length(), e = this.edge as N, x = p.x, y = p.z.negate(), rim = x.sub(e.x).min(y.sub(e.y)).min(e.z.sub(x)).min(e.w.sub(y)), thick = float(1).sub(d.div(this.reach as N).pow(1.35).negate().exp()), blue = mix(air.middle as N, air.haze as N, smoothstep(0.35, 0.95, thick))
+    const d = p.sub(cameraPosition).length(), e = this.edge as N, x = p.x, y = p.z.negate(), rim = x.sub(e.x).min(y.sub(e.y)).min(e.z.sub(x)).min(e.w.sub(y)), thick = veil(d, float(1).add(cameraPosition.y.max(0).add(p.y.max(0)).div(900))), blue = mix(air.middle as N, air.haze as N, smoothstep(0.35, 0.95, thick))
     return mix(c, blue, thick.max(float(1).sub(smoothstep(100, 2200, rim))))
   }
   private speck(): N { return fract(fract(dot(screenCoordinate, vec2(0.06711056, 0.00583715))).mul(52.9829189)) }
@@ -140,15 +139,14 @@ export class Far {
   /** A tile now draws its own houses, or no longer does. */
   hide(key: string, open: boolean) { if (open) this.open.add(key); else this.open.delete(key) }
   /** Before each frame. `up`: metres the eye is above the street, or null while riding. True when only the city from above need be drawn. */
-  show(up: number | null, dt: number): boolean {
-    const aloft = up !== null && up > ALOFT, data = this.state.image.data as Uint8Array, by = Math.max(1, Math.round(dt * 420))
+  show(up: number | null, dt: number, whole = false): boolean {
+    const aloft = up !== null && (whole || up > ALOFT), data = this.state.image.data as Uint8Array, by = Math.max(1, Math.round(dt * 640))
     let moved = false
     for (const [key, i] of this.index) { const want = !aloft && this.open.has(key) ? 255 : 0, is = data[i]; if (is !== want) { data[i] = is < want ? Math.min(want, is + by) : aloft ? 0 : Math.max(want, is - by); moved = true } }
     if (moved) this.state.needsUpdate = true
-    // The ground from above melts away as the eye comes down to the painted streets, held a little over them until it is gone.
-    const melt = up === null ? 1 : Math.min(1, Math.max(0, (ALOFT - up) / (ALOFT * 0.45))), airy = up === null ? 0 : Math.min(1, up / 900)
-    this.melt.value = melt; this.airy.value = airy; if (this.ground) { this.ground.visible = melt < 1; this.ground.position.y = aloft ? 0 : 1.2 } if (this.trees) this.trees.visible = melt < 1
-    const clear = Math.max(1500, air.hidden.value * 0.95); this.reach.value = clear + (Math.max(clear, 19000) - clear) * airy
+    // The ground from above melts away over the painted streets, held a little over them until it is gone. Going up it is there at once, for by then little can be told apart.
+    const melt = this.melt.value = aloft ? 0 : up === null ? 1 : Math.min(1, this.melt.value + dt * 2.5)
+    if (this.ground) { this.ground.visible = melt < 1; this.ground.position.y = aloft ? 0 : 1.2 } if (this.trees) this.trees.visible = melt < 1
     // The sun has moved by a degree: the shadows are worked out again, away from the page.
     if (!this.busy && this.lit.angleTo(air.sun.value) > 0.017) { this.busy = true; this.lit.copy(air.sun.value); this.worker.postMessage({ sun: this.lit.toArray() }) }
     return aloft

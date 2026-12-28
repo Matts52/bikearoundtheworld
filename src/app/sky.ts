@@ -24,8 +24,8 @@ export class Sky {
   /** Lifts the camera from the rider over the whole city. The ride stands still meanwhile. */
   rise(): boolean {
     const { game, flight } = this
-    if (!this.ready || flight.up || game.busy || (game.state !== 'riding' && game.state !== 'title')) return false
-    this.from = game.state; flight.ready = true; flight.rise(game.view.home, game.settings.calm); game.setState('map'); return true
+    if (!this.ready || flight.up || game.busy || (game.state !== 'riding' && game.state !== 'title' && game.state !== 'paused')) return false
+    this.from = game.state === 'title' ? 'title' : 'riding'; flight.ready = true; flight.rise(game.view.home, game.settings.calm); game.setState('map'); return true
   }
   /** Down again: to where the rider was, or with a place, to the nearest street there. False if there is no street. */
   async land(where: Vec | null = null, name = 'Free ride', look?: number): Promise<boolean> {
@@ -35,13 +35,15 @@ export class Sky {
     if (where) { const begun = game.begin(where, name, false, look ?? flight.pose.turn); game.view.cut(); await begun } else { await flight.landed(); game.view.cut(); game.setState(this.from) }
     return true
   }
-  /** Opens a city from high over it and glides down to the first street while its tiles are fetched. Without the city from above it starts at the street. */
-  async arrive(where: Vec, name: string, auto = false, look?: number) {
-    const { game, flight } = this, calm = game.settings.calm
-    if (await this.fetch()) { flight.start(where, look ?? Math.PI / 2, calm); flight.ready = false; game.setState('map') }
-    const begun = game.begin(where, name, auto, look)
-    if (flight.up) { game.view.cut(); setTimeout(() => flight.land(calm), calm ? 0 : 900) }
-    await begun
+  /** Opens a city from over its roofs and glides down to the first street in under three seconds: the world map has flown most of the way already. Any key or press cuts it short.
+   * True as soon as the picture can be shown; the ride begins when the eye is down. Without the city from above, or if that is slow to come, it starts at the street. */
+  async arrive(where: Vec, name: string, look?: number): Promise<void> {
+    const { game, flight } = this, calm = game.settings.calm, there = await Promise.race([this.fetch(), new Promise<boolean>((ok) => setTimeout(() => ok(false), 6000))])
+    if (!there || calm) return game.begin(where, name, false, look)
+    flight.start(where, look ?? Math.PI / 2, calm, 1300); flight.ready = false; game.setState('map')
+    void game.begin(where, name, false, look); game.view.cut(); flight.land(calm, 2.6)
+    const cut = () => flight.hurry(); addEventListener('keydown', cut); addEventListener('pointerdown', cut)
+    void flight.landed().then(() => { removeEventListener('keydown', cut); removeEventListener('pointerdown', cut) })
   }
   /** Before the ride goes on below: waits until the camera is there. */
   async down() { if (this.flight.up) { this.flight.ready = true; await this.flight.landed(); this.game.view.cut() } }

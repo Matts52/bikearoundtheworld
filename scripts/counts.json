@@ -1,0 +1,22 @@
+{
+ "sf-wiggle valencia": {
+  "MB before the first pedal": 31,
+  "files before the first pedal": 37,
+  "draw calls": 768,
+  "triangles": 3413744,
+  "objects": 2593,
+  "shapes held": 424,
+  "pictures held": 113,
+  "graphics MB": 724
+ },
+ "sf-wiggle market": {
+  "MB before the first pedal": 30.9,
+  "files before the first pedal": 37,
+  "draw calls": 893,
+  "triangles": 2987627,
+  "objects": 2426,
+  "shapes held": 535,
+  "pictures held": 121,
+  "graphics MB": 706
+ }
+}

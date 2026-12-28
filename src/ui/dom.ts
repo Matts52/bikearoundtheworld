@@ -1,9 +1,11 @@
 import type { Piece } from '../app/names.ts'
 
 type Child = Node | string | null | false | undefined
+type Tags = HTMLElementTagNameMap
+type Made<T extends string> = (T extends `${infer Name}.${string}` ? Name : T) extends infer N extends keyof Tags ? Tags[N] : never
 /** Builds an element: h('button.main', { onclick }, 'Ride'). Text is always set as text, never as markup. */
-export function h<K extends keyof HTMLElementTagNameMap>(tag: `${K}` | `${K}.${string}`, props: Record<string, unknown> = {}, ...children: Child[]): HTMLElementTagNameMap[K] {
-  const [name, ...classes] = tag.split('.'), el = document.createElement(name) as HTMLElementTagNameMap[K]
+export function h<T extends keyof Tags | `${keyof Tags}.${string}`>(tag: T, props: Record<string, unknown> = {}, ...children: Child[]): Made<T> {
+  const [name, ...classes] = tag.split('.'), el = document.createElement(name) as Made<T>
   if (classes.length) el.className = classes.join(' ')
   for (const [k, v] of Object.entries(props)) { if (v === undefined) continue; if (k.startsWith('aria-')) { el.setAttribute(k, String(v)); continue } if (v === false) continue; if (k.startsWith('on')) (el as unknown as Record<string, unknown>)[k] = v; else if (k === 'value' || k === 'checked' || k === 'open') (el as unknown as Record<string, unknown>)[k] = v; else el.setAttribute(k, v === true ? '' : String(v)) }
   el.append(...children.filter((c): c is Node | string => c !== null && c !== false && c !== undefined))

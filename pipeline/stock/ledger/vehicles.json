@@ -1,0 +1,34 @@
+[
+ {
+  "id": "generic-cars",
+  "what": "Ten made-up passenger cars",
+  "author": "comrade1280",
+  "page": "https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5",
+  "licence": "CC-BY-4.0",
+  "read": "2026-12-28",
+  "files": {
+   "model.glb": {
+    "url": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-102/20f9af9b8a404d5cb022ac6fe87f21f5.glb",
+    "sha256": "a2d5667f3a1d47fa0dbb84cf2cf76b8aeee6a69f7fff209af09973c625f9be6e"
+   }
+  },
+  "changed": "Eight of the ten taken out, stretched to the simulation's sizes, colours reduced to light and dark so that any paint can go on, thinned to three levels",
+  "used": "Cars, moving and parked (src/render/vehicles.ts)"
+ },
+ {
+  "id": "civil-service-vehicles",
+  "what": "A bus, a van, a cab and a lorry",
+  "author": "comrade1280",
+  "page": "https://sketchfab.com/3d-models/generic-civil-service-vehicles-pack-8ff2a13f30914932a70c7950cfa58465",
+  "licence": "CC-BY-4.0",
+  "read": "2026-12-28",
+  "files": {
+   "model.glb": {
+    "url": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-136/8ff2a13f30914932a70c7950cfa58465.glb",
+    "sha256": "7a02f1d46d9f4bdf7268d7737445e6fd08a98c44371a289d89aef6c4d7a78e31"
+   }
+  },
+  "changed": "Four of the twelve taken out, words, numbers and liveries left out except the word TAXI, a plain box put behind the lorry's cab, stretched, recoloured and thinned as above",
+  "used": "Buses, vans, box trucks and New York's cabs (src/render/vehicles.ts)"
+ }
+]
