@@ -520,16 +520,16 @@
   "used": "Ground and walls"
  },
  {
-  "id": "PaintedMetal006",
-  "what": "PaintedMetal006, a photographed surface",
+  "id": "Metal038",
+  "what": "Metal038, a photographed surface",
   "author": "Lennart Demes, ambientCG",
-  "page": "https://ambientcg.com/view?id=PaintedMetal006",
+  "page": "https://ambientcg.com/view?id=Metal038",
   "licence": "CC0-1.0",
   "read": "2026-12-28",
   "files": {
    "maps.zip": {
-    "url": "https://ambientcg.com/get?file=PaintedMetal006_1K-JPG.zip",
-    "sha256": "2d142c777379f913d2b819dd33fb8b6999f5ec06dff9aeb1d0557c26c836554d"
+    "url": "https://ambientcg.com/get?file=Metal038_1K-JPG.zip",
+    "sha256": "804a0e45cc923c71277f89b7e1a7b95bd8786899254e43692eb781b8c3981aae"
    }
   },
   "changed": "Evened out, resized, joined into sheets",
