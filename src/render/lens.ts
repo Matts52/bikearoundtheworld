@@ -29,7 +29,7 @@ export class Lens {
       const depth: N = this.street.getTextureNode('depth'), moved: N = this.street.getTextureNode('velocity')
       if (level.corners) {
         const a = this.corners = ao(depth, null as never, camera) as unknown as GTAONode
-        a.resolutionScale = 0.5; a.samples.value = level.corners; a.radius.value = 1.1; a.thickness.value = 1.5; a.distanceExponent.value = 1.4; a.scale.value = 1.4; a.useTemporalFiltering = true
+        a.resolutionScale = 0.5; a.samples.value = level.corners; a.radius.value = 1.1; a.thickness.value = 1.5; a.distanceExponent.value = 1.4; a.scale.value = 1.2; a.useTemporalFiltering = true
         const drawn: N = picture, shade: N = (a as N).getTextureNode(), far: N = this.street.getViewZNode().negate()
         // It darkens the light of the sky and leaves what the sun or a lamp lights nearly alone: bright dots take less of it. Far off it is only noise.
         this.touched = rtt(Fn(() => {

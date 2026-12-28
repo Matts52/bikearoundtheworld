@@ -16,7 +16,7 @@ const RING = 64, W = 512, H = 256
 /** Lit house fronts and the road, as shares of what falls on them. INVENTED: the same all round, not the real street. */
 const FRONTS = [0.3, 0.24, 0.2], ROAD = [0.17, 0.165, 0.16]
 /** What the lamps of the city give by night, from all round. INVENTED. */
-const GLOW = [0.075, 0.056, 0.038]
+const GLOW = [0.15, 0.115, 0.085]
 
 const plain = (s: Sky): Plate => {
   const w = 8, h = 94, small = new Float32Array(w * h * 3), dots = new Uint8Array(w * h * 4), c = new THREE.Color(), top = new THREE.Color(s.top), middle = new THREE.Color(s.middle), haze = new THREE.Color(s.haze)
@@ -50,10 +50,12 @@ export class Heavens {
     const m = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, fog: false, depthWrite: false })
     m.colorNode = Fn(() => {
       const d: N = positionLocal.normalize().toVar(), at: N = equirectUV(d).toVar(), up: N = at.y.sub(0.5).mul(2).toVar() // -1 to 1, even in degrees
+      // Grain put on before the picture is loosened hides its 256 steps, which are wide apart in the bright parts.
+      const speck: N = texture(noise, screenCoordinate.div(256)).b.sub(0.5).toVar()
       const look = (s: (typeof this.slots)[0]): N => {
         const here: N = s.how.y, there: N = s.how.z, e: N = mix(up.div(here).mul(there), up.sub(here).div(float(1).sub(here)).mul(float(1).sub(there)).add(there), up.greaterThan(here).select(float(1), float(0)))
         // Below the horizon the last row above it goes on.
-        const v: N = float(1).sub(e.max(0.004)).mul(90).div(s.size), x: N = s.map.sample(vec2(at.x.add(s.how.x), v)).level(0).rgb.pow(2.2).min(0.996)
+        const v: N = float(1).sub(e.max(0.004)).mul(90).div(s.size), x: N = s.map.sample(vec2(at.x.add(s.how.x), v)).level(0).rgb.add(speck.mul(0.012)).max(0).pow(2.2).min(0.985)
         return x.div(float(1).sub(x))
       }
       const sky: N = look(this.slots[0]).toVar()
@@ -61,9 +63,7 @@ export class Heavens {
       // Air thickens towards the horizon, so that streets and sky meet in one colour.
       sky.assign(mix(sky.mul(this.gain), round(d), smoothstep(0.09, 0, up)))
       const west: N = smoothstep(0.1, 0.8, d.x.negate()), bank: N = float(1).sub(smoothstep(0.02, 0.085, up.mul(1.5).add(texture(noise, vec2(d.z.mul(1.1).add(time.mul(0.0008).mul(air.drift)), 0.3)).r.sub(0.5).mul(0.11)))).mul(west)
-      // A grain finer than the eye sees hides the steps of a picture with 256 of them.
-      const speck: N = texture(noise, screenCoordinate.div(256)).b.sub(0.5).mul(0.012)
-      return mix(sky, air.haze.mul(1.1), bank.mul(0.8).mul(air.bank)).mul(speck.add(1)).max(vec3(0))
+      return mix(sky, air.haze.mul(1.1), bank.mul(0.8).mul(air.bank)).max(vec3(0))
     })()
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(6000, 32, 20), m); this.dome.renderOrder = -1; this.dome.frustumCulled = false; this.dome.castShadow = false
   }

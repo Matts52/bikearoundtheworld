@@ -52,7 +52,7 @@ const STEPS: { at: number; photo: Photo; gain: number; exposure: number; clear: 
   { at: 0, photo: 'dusk', gain: 0.42, exposure: 1.4, clear: 60, hidden: 8000, colours: ['#4a5f8f', '#8a8cad', '#d9a48f'] },
   { at: 5, photo: 'low', gain: 0.7, exposure: 0.95, clear: 60, hidden: 9000, colours: ['#4d7fb4', '#a9bccb', '#efd2ae'] },
   { at: 14, photo: 'noon', gain: 0.85, exposure: 0.76, clear: 80, hidden: 11000, colours: ['#4d82bd', '#a3bfd4', '#e8dcc6'] },
-  { at: 30, photo: 'noon', gain: 1, exposure: 0.63, clear: 100, hidden: 12000, colours: ['#3f7fc0', '#8dbde0', '#dfe6e6'] },
+  { at: 30, photo: 'noon', gain: 1, exposure: 0.72, clear: 100, hidden: 12000, colours: ['#3f7fc0', '#8dbde0', '#dfe6e6'] },
 ]
 const hex = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), blend = (a: string, b: string, t: number) => '#' + hex(a).map((x, i) => Math.round(mixed(x, hex(b)[i], t)).toString(16).padStart(2, '0')).join('')
 /** The sky at an hour of the day in a place so far north. The same hour always gives the same sky: it is a choice, not a forecast. */
