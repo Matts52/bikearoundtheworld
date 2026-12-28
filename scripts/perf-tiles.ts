@@ -1,51 +1,24 @@
-// Measures the published build: what is downloaded, how long until one can ride, frame times on a fixed long ride, and drawing the whole map.
-// Usage: npm run build && npm run perf:tiles -- [--for 60] [--webgl] [--window] [--dist artifacts/baseline/dist] [--url http://...] [--out artifacts/perf-tiles] [--city new-york]
-// Only where scripts/scenes.ts has a ride long enough. Another --city is told so, and nothing runs.
-// Without --window the numbers come from a hidden browser: good for comparing two builds, not as a player's frame rate.
+// Do tiles come in time, and without a stall? Carries the bike across the city at 45 m/s for 25 seconds. About 45 seconds. Tests one thing: the city opening round a rider.
+// Usage: npm run build && npm run perf:tiles -- [--for 25] [--webgl] [--window] [--dist artifacts/baseline/dist] [--url http://...] [--city new-york]
+// Read `held` first: frames that waited for a tile, which must be 0. Without --window the times come from a hidden browser: good for comparing two builds, not as a player's frame rate.
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { cpus, loadavg, release } from 'node:os'
-import { chromium } from 'playwright-core'
-import { city, file, flag, has, open, placesOf } from './scenes.ts'
+import { cpus, loadavg } from 'node:os'
+import { at, carry, openPage } from './carry.ts'
+import { city, file, flag, has, inCity, open, placesOf } from './scenes.ts'
 
 const { across } = placesOf(city); if (!across) { console.log(`perf:tiles needs a long ride, and scripts/scenes.ts has none for "${city}": nothing was checked.`); process.exit(2) }
-const [FROM, TO, A, B] = across, out = flag('out', file === 'now' ? 'artifacts/perf-tiles' : `artifacts/perf-tiles-${file}`), seconds = Number(flag('for', '60'))
-mkdirSync(out, { recursive: true })
-const game = await open(4199)
-const browser = await chromium.launch({ channel: 'chrome', headless: !has('window'), args: ['--enable-unsafe-webgpu', '--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu', '--enable-precise-memory-info'] })
-const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 }), problems = new Set<string>()
-page.on('pageerror', (e) => problems.add(e.message)); page.on('console', (m) => { if (m.type() === 'error') problems.add(m.text()) })
+const seconds = Number(flag('for', '25')), game = await open(4199), { page, problems, start, close, memory } = await openPage()
 let bytes = 0, files = 0
 page.on('response', async (r) => { const b = await r.body().catch(() => null); if (b) { bytes += b.length; files++ } })
 try {
-  const t0 = Date.now()
-  // Through the Haight and Golden Gate Park to the ocean, faster than anyone rides, so that tiles are asked for at least as quickly as in play.
-  await page.goto(game.at('ride=wiggle'))
-  await page.waitForFunction(() => document.documentElement.dataset.ready === 'yes', undefined, { timeout: 120_000 })
-  const ready = Date.now() - t0, first = { MB: +(bytes / 1e6).toFixed(1), files }
-  const ride = await page.evaluate(async ({ seconds, FROM, TO }) => {
-    const g = (window as any).game, to = g.router.aim(g.local(TO)).p, from = g.local(FROM), route = g.router.find([from, to], 'calm')
-    await g.begin(route, 'perf'); g.ridePilot()
-    const line = g.guide.line, gaps: number[] = [], heap: number[] = []
-    let was = performance.now(), held = 0, s = 2
-    const end = was + seconds * 1000, speed = Math.min(45, line.length / seconds)
-    await new Promise<void>((done) => { const tick = (now: number) => {
-      gaps.push(now - was); s = Math.min(line.length - 30, s + (speed * Math.min(100, now - was)) / 1000); was = now
-      const q = line.place(s); g.bike.p = [...q.p]; g.bike.heading = q.heading; g.bike.v = 9; g.guide.s = s
-      if (!g.nearby.ready(q.p)) held++
-      if (gaps.length % 120 === 0) heap.push(Math.round((performance as any).memory.usedJSHeapSize / 1e6))
-      if (now < end) requestAnimationFrame(tick); else done()
-    }; requestAnimationFrame(tick) })
-    const l = gaps.slice(5).sort((a, b) => a - b), at = (q: number) => +l[Math.min(l.length - 1, Math.floor(l.length * q))].toFixed(1), f = g.frames.slice().sort((a: number, b: number) => a - b)
-    return { metres: Math.round(s), speed: +speed.toFixed(1), frameMs: { median: at(0.5), p95: at(0.95), p99: at(0.99), worst: at(1) }, scriptMs: { median: +f[f.length >> 1].toFixed(1), p99: +f[Math.floor(f.length * 0.99)].toFixed(1), worst: +f.at(-1).toFixed(1) }, frames: l.length, framesHeldForTiles: held, heapMB: heap, tilesOpen: g.view.tiles.size, backend: g.view.backend, ...g.view.info }
-  }, { seconds, FROM, TO })
-  await page.screenshot({ path: `${out}/ride-end.png` })
-  await page.keyboard.press('KeyM'); await page.waitForTimeout(300)
-  const map = await page.evaluate(async ({ A, B }) => {
-    // Frame times while the map is dragged about.
-    const s = (window as any).scout, r = (window as any).game, pan = () => new Promise<number>((done) => { const gaps: number[] = []; let was = performance.now(); const tick = (now: number) => { gaps.push(now - was); was = now; s.cam.x += (gaps.length % 40 < 20 ? 4 : -4) / s.cam.k; if (gaps.length < 90) requestAnimationFrame(tick); else done(+gaps.slice(5).sort((a, b) => a - b)[42].toFixed(1)) }; requestAnimationFrame(tick) })
-    const near = await pan(); s.zoom(0.01); const whole = await pan(); const a = r.local(A), b = r.local(B), t = performance.now(); s.open([a, b]); return { panNearMs: near, panWholeMs: whole, threeRoutesMs: Math.round(performance.now() - t) } }, { A, B })
-  await page.waitForTimeout(300); await page.screenshot({ path: `${out}/map-whole.png` })
-  const result = { ...game.about, machine: cpus()[0].model, os: release(), load: loadavg()[0].toFixed(1), window: has('window'), readyMs: ready, first, afterRide: { MB: +(bytes / 1e6).toFixed(1), files }, ride, map, problems: [...problems] }
-  writeFileSync(`${out}/log.json`, JSON.stringify(result, null, 1)); console.log(JSON.stringify(result, null, 1))
-} finally { await browser.close(); await game.close() }
+  const t0 = Date.now(); await start(game.at(`ride=${across[0]}`)); await inCity(page)
+  const ready = Date.now() - t0, first = +(bytes / 1e6).toFixed(1), before = await memory()
+  await carry(page, across[0], across[1], 45); await page.waitForTimeout(seconds * 1000)
+  const r = await page.evaluate(() => ({ ...(window as any).carried, script: (window as any).game.frames.slice() as number[], tiles: (window as any).game.view.tiles.size as number, backend: (window as any).game.view.backend as string })), gaps = r.gaps.slice(5)
+  const about = { ...game.about, machine: cpus()[0].model, load: +loadavg()[0].toFixed(1), backend: r.backend, window: has('window') }
+  const result = { 'ready ms': ready, 'MB first': first, 'MB after': +(bytes / 1e6).toFixed(1), files, metres: Math.round(r.metres), held: r.held, 'tiles open': r.tiles, 'frame ms': { middle: at(gaps, 0.5), p99: at(gaps, 0.99), worst: at(gaps, 1) }, 'script ms': { middle: at(r.script, 0.5), p99: at(r.script, 0.99), worst: at(r.script, 1) }, 'over 33 ms': gaps.filter((g: number) => g > 33).length, 'memory MB before': before, 'memory MB after': await memory(), problems: [...problems] }
+  console.log(JSON.stringify(about)); console.log(JSON.stringify(result, null, 1))
+  mkdirSync('artifacts/perf', { recursive: true }); writeFileSync(`artifacts/perf/tiles-${file}.json`, JSON.stringify({ about, result }, null, 1))
+  if (r.held) { console.log(`FAIL: ${r.held} frames waited for a tile.`); process.exitCode = 1 }
+} finally { await close(); await game.close() }
 process.exit()

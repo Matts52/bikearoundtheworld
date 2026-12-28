@@ -1,6 +1,6 @@
 # FRQ-45: Time of day
 
-Status: requested, 2026-12-27, as part of [FRQ-34](frq-34-photoreal-city.md), from the player's screenshot of another game's settings. Requirement: CITY-1. Owner: `rendering-engineer` agent. Size: medium. After [FRQ-35](frq-35-light-and-sky.md).
+Status: built in [cycle 9](../cycles/cycle-9-photoreal.md), waiting for the player's verdict. Before: requested, 2026-12-27, as part of [FRQ-34](frq-34-photoreal-city.md), from the player's screenshot of another game's settings. Requirement: CITY-1. Owner: `rendering-engineer` agent. Size: medium. After [FRQ-35](frq-35-light-and-sky.md).
 
 ## Request
 

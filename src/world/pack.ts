@@ -1,10 +1,11 @@
 // What a city pack holds on disk. Written by pipeline/build.ts, read by loadCity in city.ts.
+// streets.json, city.json and ground.bin are written compressed (gzip), whatever the server does: a reader looks at the first two bytes, as game.ts and tests/load.ts do.
 // Streets, records and ground come first and whole, because planning a route needs all of them. Buildings and trees come in square tiles, as the rider nears them.
 // streets.json is OpenStreetMap only. city.json and ground.bin hold city records and surveyed heights fitted to those streets, so all three carry the ODbL.
 import type { Origin, Vec } from '../geo/coords.ts'
 import type { Place } from './places.ts'
 
-export const PACK_VERSION = 8
+export const PACK_VERSION = 9
 export type Bikeway = 'path' | 'separated' | 'buffered' | 'lane' | 'shared' | 'none'
 
 export interface GroundGrid { x: number; y: number; step: number; nx: number; ny: number }
@@ -119,6 +120,8 @@ export interface PackStreets {
   /** Streets and bikeways that go on under the ground and are left out here. `ends`: where a street or path that is kept meets them, one or two places. */
   underpasses?: { name: string; kind: 'street' | 'path'; ends: Vec[] }[]
   places: Place[]
+  /** Neighbourhoods and well-known places to fly to, as names over the city. `rank` 1 is seen from highest. `look`: the way to face on landing, radians, 0 east. */
+  spots?: { name: string; p: Vec; rank: 1 | 2 | 3; look?: number }[]
 }
 /** `disputed`: the records contradict each other. With `unsaid` nothing contradicts: the map draws a path beside the cars and does not say what parts the two. `carfree`: painted on a street the map closes to cars, so there is nobody to part it from. */
 export interface PackBike { type: Bikeway; parkingBarrier: boolean; barrier: string; year: number; disputed: boolean; unsaid?: true; carfree?: true; beside?: BesideRoad[]; date: string }
@@ -175,10 +178,12 @@ export interface Landmark { id: string; name: string; kind: 'tower' | 'wall' | '
 export interface Tier { ring: Vec[]; h: number }
 /** Everything tall, for seeing it from across the city before its tile is open: the outline, heights above sea level of its foot and its roofs, and the tile it stands on. */
 export interface Tall { id: number; tile: string; ring: Vec[]; foot: number; top: number; tiers?: { ring: Vec[]; top: number }[]; look?: string }
+/** What records say of a building, each absent where nobody says. The look of a front is chosen from these and is otherwise INVENTED. `from`: the source, by its name in `PackInfo.sources`. */
+export interface Facts { year?: number; floors?: number; /** What it is for. */ use?: 'house' | 'walkup' | 'elevator' | 'mixed' | 'office' | 'shop' | 'factory' | 'garage' | 'civic' | 'church' | 'school' | 'hotel' | 'other'; /** What its walls are made of, on the map or on record. */ walls?: 'brick' | 'brownstone' | 'stone' | 'concrete' | 'glass' | 'wood' | 'plaster' | 'metal' | 'iron'; /** Colour of the walls and of the roof, as #rrggbb. */ colour?: string; roof?: string; roofShape?: 'flat' | 'gabled' | 'hipped' | 'mansard'; from?: string }
 /** One square of the city: what stands on it. A building belongs to the square its first corner is in. */
 export interface PackTile {
   /** Outline, courtyards, and height of the lowest roof above ground (m). `id` is the same whatever else is loaded. Without `how`, all heights come from the source the city's settings name. `tiers` stand on that roof, lowest first. `lift`: a street runs under it, and it begins this far up, but for the walls in `legs`. */
-  buildings: { id: number; ring: Vec[]; holes?: Vec[][]; h: number; how?: HeightHow; tiers?: Tier[]; lift?: number; legs?: [Vec, Vec][]; /** The map says it is old or a landmark, or gives its colour: then it is stone and not glass. 'stone', or that colour. 'glass' where the map says glass. */ look?: string }[]
+  buildings: { id: number; ring: Vec[]; holes?: Vec[][]; h: number; facts?: Facts; how?: HeightHow; tiers?: Tier[]; lift?: number; legs?: [Vec, Vec][]; /** The map says it is old or a landmark, or gives its colour: then it is stone and not glass. 'stone', or that colour. 'glass' where the map says glass. */ look?: string }[]
   /** Trees, those in parks too in a city without `parkTrees`: x, y, trunk diameter as recorded (inches, 0 unknown), or with `treeHeights` the measured height in metres; then the species by its number in `species`, and metres to the nearest wall when it is close */
   trees: [x: number, y: number, size: number, species: number, wall?: number][]
   /** What stands in the parks. A barrier belongs to the square its middle is in. */
@@ -199,6 +204,17 @@ export function unpackHeights(d: Int16Array, nx: number): Int16Array {
   for (let k = 0; k < d.length; k++) { const i = k % nx, west = i ? z[k - 1] : 0, south = k >= nx ? z[k - nx] : 0, corner = i && k >= nx ? z[k - nx - 1] : 0; z[k] = d[k] + west + south - corner }
   return z
 }
+/** Compressors work on bytes. Differences are small and of either sign, so the sign goes to the lowest bit, and all low bytes come before all high ones: a fifth less to download. Nothing is lost. */
+function splitBytes(d: Int16Array): Int16Array {
+  const out = new Uint8Array(d.length * 2)
+  for (let k = 0; k < d.length; k++) { const u = (d[k] << 1) ^ (d[k] >> 15); out[k] = u & 255; out[d.length + k] = (u >> 8) & 255 }
+  return new Int16Array(out.buffer)
+}
+function joinBytes(d: Int16Array): Int16Array {
+  const from = new Uint8Array(d.buffer, d.byteOffset, d.length * 2), out = new Int16Array(d.length)
+  for (let k = 0; k < d.length; k++) { const u = from[k] | (from[d.length + k] << 8); out[k] = (u >>> 1) ^ -(u & 1) }
+  return out
+}
 /** All grids of a pack, one after the other. */
-export const packGrids = (grids: { z: Int16Array; nx: number }[]): Int16Array => { const parts = grids.map((g) => packHeights(g.z, g.nx)), out = new Int16Array(parts.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of parts) { out.set(p, at); at += p.length } return out }
-export const unpackGrids = (d: Int16Array, grids: GroundGrid[]): Int16Array[] => { let at = 0; return grids.map((g) => unpackHeights(d.subarray(at, (at += g.nx * g.ny)), g.nx)) }
+export const packGrids = (grids: { z: Int16Array; nx: number }[]): Int16Array => { const parts = grids.map((g) => packHeights(g.z, g.nx)), out = new Int16Array(parts.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of parts) { out.set(p, at); at += p.length } return splitBytes(out) }
+export const unpackGrids = (d: Int16Array, grids: GroundGrid[]): Int16Array[] => { let at = 0; const all = joinBytes(d); return grids.map((g) => unpackHeights(all.subarray(at, (at += g.nx * g.ny)), g.nx)) }

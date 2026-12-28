@@ -1,6 +1,6 @@
 # FRQ-37: Each city's own buildings
 
-Status: requested, 2026-12-27, as part of [FRQ-34](frq-34-photoreal-city.md). Requirements: CITY-1, CITY-2, CITY-3. Owners: `rendering-engineer` agent for shapes, `geospatial-engineer` agent for facts. Size: large. Part A can start now, after [BUG-24](../bugs/bug-24-san-francisco-houses-in-saskatoon.md).
+Status: built in [cycle 9](../cycles/cycle-9-photoreal.md), waiting for the player's verdict. Before: requested, 2026-12-27, as part of [FRQ-34](frq-34-photoreal-city.md). Requirements: CITY-1, CITY-2, CITY-3. Owners: `rendering-engineer` agent for shapes, `geospatial-engineer` agent for facts. Size: large. Part A can start now, after [BUG-24](../bugs/bug-24-san-francisco-houses-in-saskatoon.md).
 
 ## Request
 

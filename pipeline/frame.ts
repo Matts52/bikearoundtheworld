@@ -3,7 +3,7 @@ import type { Vec } from '../src/geo/coords.ts'
 import { Line } from '../src/geo/polyline.ts'
 import type { Edge, LaneGraph } from '../src/world/graph.ts'
 import type { Ground } from '../src/world/ground.ts'
-import type { Area, HeightHow, Landmark, PackCity, PackEdge, PackInfo, PackStreets, PackTile, ParkTree, StreetName, Tier, Walk } from '../src/world/pack.ts'
+import type { Area, Facts, HeightHow, Landmark, PackCity, PackEdge, PackInfo, PackStreets, PackTile, ParkTree, StreetName, Tier, Walk } from '../src/world/pack.ts'
 import type { Standing } from '../src/world/standing.ts'
 import type { MapBikeways } from './bikeways.ts'
 import type { ParkRecord } from './parks.ts'
@@ -21,7 +21,7 @@ export interface Frame {
   inArea: (p: Vec, pad?: number) => boolean
   osm: Osm[]
 }
-export interface Building { ring: Vec[]; holes: Vec[][]; h: number; how?: HeightHow; tiers?: Tier[]; lift?: number; legs?: [Vec, Vec][]; look?: string }
+export interface Building { ring: Vec[]; holes: Vec[][]; h: number; how?: HeightHow; tiers?: Tier[]; lift?: number; legs?: [Vec, Vec][]; look?: string; facts?: Facts }
 /** One city's own records, ready to be fitted to the streets. */
 export interface Records {
   surface: Height; far: Height

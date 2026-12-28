@@ -1,6 +1,6 @@
 # FRQ-31: Steady frames on any machine
 
-Status: requested, 2026-12-27, as part of [FRQ-24](frq-24-world-class-speed.md). Requirement: RIDE-2. Evidence: [research 9, findings 2 and 9](../research/09-performance-investigation.md#9-what-the-commands-cannot-see). Owners: `rendering-engineer` agent for the picture, `gameplay-engineer` agent for the loop. **Parts A and B wait for [CHORE-14](../chores/chore-14-time-the-graphics-card.md) and [RQ-5](../research/10-performance-open-questions.md#rq-5-how-many-dots-and-how-are-edges-smoothed).**
+Status: partly in [cycle 9](../cycles/cycle-9-photoreal.md): resolution follows the frame time. Before: requested, 2026-12-27, as part of [FRQ-24](frq-24-world-class-speed.md). Requirement: RIDE-2. Evidence: [research 9, findings 2 and 9](../research/09-performance-investigation.md#9-what-the-commands-cannot-see). Owners: `rendering-engineer` agent for the picture, `gameplay-engineer` agent for the loop. **Parts A and B wait for [CHORE-14](../chores/chore-14-time-the-graphics-card.md) and [RQ-5](../research/10-performance-open-questions.md#rq-5-how-many-dots-and-how-are-edges-smoothed).**
 
 ## Request
 

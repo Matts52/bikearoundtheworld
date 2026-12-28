@@ -1,6 +1,6 @@
 # FRQ-39: Trees with branches and leaves
 
-Status: requested, 2026-12-27, as part of [FRQ-34](frq-34-photoreal-city.md). Requirement: CITY-1. Owner: `rendering-engineer` agent. Size: large.
+Status: built in [cycle 9](../cycles/cycle-9-photoreal.md), waiting for the player's verdict. Before: requested, 2026-12-27, as part of [FRQ-34](frq-34-photoreal-city.md). Requirement: CITY-1. Owner: `rendering-engineer` agent. Size: large.
 
 ## Request
 

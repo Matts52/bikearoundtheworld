@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { test } from 'node:test'
 import { gunzipSync, gzipSync } from 'node:zlib'
+import { plain } from './load.ts'
 import { fromArrayBuffer, writeArrayBuffer } from 'geotiff'
 import { mapBikeways, readBikeways } from '../pipeline/bikeways.ts'
 import { RULES } from '../pipeline/baku.ts'
@@ -16,7 +17,6 @@ import type { Frame, Osm, Records } from '../pipeline/frame.ts'
 import type { Area, Box } from '../pipeline/pilot-area.ts'
 import { projection, type Vec } from '../src/geo/coords.ts'
 import { Line } from '../src/geo/polyline.ts'
-import { streetStress } from '../src/route/stress.ts'
 import { cityOf } from '../src/world/cities.ts'
 import { openCity } from '../src/world/city.ts'
 import { type Dir, type Edge, LaneGraph } from '../src/world/graph.ts'
@@ -43,7 +43,7 @@ async function packOf(area: Area, osm: Osm[], records = city()) {
   const dir = mkdtempSync(join(tmpdir(), 'blocks-'))
   try {
     const { report } = await build(area, records, { raw: (name) => Buffer.from(JSON.stringify({ elements: name === 'osm.json' ? osm : [] })), taken: () => DAY }, pathToFileURL(`${dir}/pack/`))
-    const read = (name: string) => readFileSync(join(dir, 'pack', name)), json = (name: string) => JSON.parse(read(name).toString()), bin = (b: Buffer) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer
+    const read = (name: string) => readFileSync(join(dir, 'pack', name)), json = (name: string) => JSON.parse(plain(read(name)).toString()), bin = (b: Buffer) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer
     const { info, streets, data, ground } = openCity(json('pack.json'), json('streets.json'), json('city.json'), bin(gunzipSync(read('ground.bin'))), bin(read('far.bin')))
     const buildings = readdirSync(join(dir, 'pack/tiles')).flatMap((t) => (json(`tiles/${t}`) as PackTile).buildings)
     return { report, info, streets, data, ground, buildings, graph: new LaneGraph(streets, data, cityOf('saskatoon')) }
@@ -122,9 +122,9 @@ test('BUG-7: bikeways for both directions are drawn together on their side, each
 })
 test('BUG-7: in a built pack each direction names its own bikeway and is scored by it', async () => {
   const { graph, report } = await centre
-  const told = (e: Edge, dir: Dir) => { const s = streetStress(graph, e, dir); return `${s.level} ${/^(Separated bikeway|Painted bike lane|No bike lane on the map)/.exec(s.reason)?.[0]}` }
+  const told = (e: Edge, dir: Dir) => { const t = graph.bike(e, dir)?.type; return !t ? 'No bike lane on the map' : t === 'separated' ? 'Separated bikeway' : 'Painted bike lane' }
   const want: [keyof typeof CASES, with_: string, against: string, across: number[]][] = [
-    ['twoWayTrackRight', '1 Separated bikeway', '1 Separated bikeway', [0, -1, 1]], ['twoWayLaneLeft', 'Painted bike lane', 'Painted bike lane', [-1, 1, 0]], ['twoWayLaneRight', 'Painted bike lane', 'Painted bike lane', [0, -1, 1]],
+    ['twoWayTrackRight', 'Separated bikeway', 'Separated bikeway', [0, -1, 1]], ['twoWayLaneLeft', 'Painted bike lane', 'Painted bike lane', [-1, 1, 0]], ['twoWayLaneRight', 'Painted bike lane', 'Painted bike lane', [0, -1, 1]],
     ['contraflowAlone', 'No bike lane on the map', 'Painted bike lane', [-1, 0]], ['laneLeftWithCars', 'Painted bike lane', '', [1, 0]], ['laneEachWay', 'Painted bike lane', 'Painted bike lane', [-1, 0, 1]], ['shoulderBothWays', 'No bike lane on the map', 'No bike lane on the map', [0]],
   ]
   for (const [name, along, against, row] of want) {

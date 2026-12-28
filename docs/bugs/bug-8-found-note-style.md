@@ -1,6 +1,6 @@
 # BUG-8: The "Found" note wears the search list's style
 
-Status: open, found by playtest 2026-12-27 ([critique](../critiques/cycle-3-design-and-feel.md)), not reported by the player. Severity: low to fix, but it spoils the one reward the game gives for exploring. Owner: `gameplay-engineer` agent.
+Status: closed: that screen is gone since [cycle 9](../cycles/cycle-9-photoreal.md). Before: open, found by playtest 2026-12-27 ([critique](../critiques/cycle-3-design-and-feel.md)), not reported by the player. Severity: low to fix, but it spoils the one reward the game gives for exploring. Owner: `gameplay-engineer` agent.
 
 ## What happens
 

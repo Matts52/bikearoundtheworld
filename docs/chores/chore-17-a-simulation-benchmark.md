@@ -1,6 +1,6 @@
 # CHORE-17: A simulation benchmark
 
-Status: open, 2026-12-27. Wave 0 of [FRQ-24](../frq/frq-24-world-class-speed.md), world-class speed. Owner: the `traffic-engineer` agent. Size: small. Needed before: BUG-23.
+Status: done in [cycle 9](../cycles/cycle-9-photoreal.md): `npm run perf:sim`. Before: open, 2026-12-27. Wave 0 of [FRQ-24](../frq/frq-24-world-class-speed.md), world-class speed. Owner: the `traffic-engineer` agent. Size: small. Needed before: BUG-23.
 
 ## Why
 

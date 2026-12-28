@@ -1,6 +1,6 @@
 # FRQ-19: Hills and speed you can feel
 
-Status: requested 2026-12-27. From the player's ask for "a better designed experience"; the parts below are a playtest's reading, to be confirmed ([critique](../critiques/cycle-3-design-and-feel.md), [direction](../design/experience-direction.md)). Requirement: RIDE-1, "hills that feel like hills". Size: medium, in slices. Owners: `game-designer` agent to design and tune, `gameplay-engineer` agent for `src/sim/bike.ts`, `rendering-engineer` agent for the camera and the rider.
+Status: partly in [cycle 9](../cycles/cycle-9-photoreal.md): camera, standing, tricks. Before: requested 2026-12-27. From the player's ask for "a better designed experience"; the parts below are a playtest's reading, to be confirmed ([critique](../critiques/cycle-3-design-and-feel.md), [direction](../design/experience-direction.md)). Requirement: RIDE-1, "hills that feel like hills". Size: medium, in slices. Owners: `game-designer` agent to design and tune, `gameplay-engineer` agent for `src/sim/bike.ts`, `rendering-engineer` agent for the camera and the rider.
 
 ## Request
 

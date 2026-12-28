@@ -1,6 +1,6 @@
 # FRQ-24: World-class speed
 
-Status: requested by Matt, the player, 2026-12-27. Requirements: RIDE-1, RIDE-2, CITY-1. Evidence: [research 9](../research/09-performance-investigation.md). **The budgets below are proposals. Matt has not agreed them.**
+Status: about half in [cycle 9](../cycles/cycle-9-photoreal.md); frame, start and memory budgets not proven on a quiet machine. Before: requested by Matt, the player, 2026-12-27. Requirements: RIDE-1, RIDE-2, CITY-1. Evidence: [research 9](../research/09-performance-investigation.md). **The budgets below are proposals. Matt has not agreed them.**
 
 This is the map of the speed work. It holds no work of its own: every row below is a task that one agent can pick up by its ID.
 

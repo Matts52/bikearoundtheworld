@@ -1,29 +1,33 @@
-// Ground near and far. Near ground is a tree of square tiles, each with its own painted picture, finer close to the rider.
+// Ground near and far. Near ground is a tree of square tiles, each with small pictures that say what lies where, finer close to the rider. One material shows them all (ground.ts).
 import * as THREE from 'three/webgpu'
-import { texture as sample } from 'three/tsl'
 import { inCore } from '../world/area.ts'
 import type { City } from '../world/city.ts'
 import type { Vec } from '../geo/coords.ts'
 import { boxOf, Grid, within } from '../geo/polyline.ts'
 import type { Ground } from '../world/ground.ts'
 import type { PackTile } from '../world/pack.ts'
-import { air } from './air.ts'
+import { crew, dressGround, dressWater, groundMaterial, type Pictures, pictures } from './ground.ts'
 import { COLOUR, Painter } from './paint.ts'
+import { inkOf, NAMES, Pen, SURFACES } from './pen.ts'
 import { lookOf } from './parkland.ts'
 
-const TOP = 512, LEAF = 32
+const TOP = 512, LEAF = 16
 /** Beyond this many metres the ground is plain colours. */
 const REACH = 1500
-/** Width of a tile's picture. */
-const dots = (size: number) => (size === LEAF ? 1024 : 512)
-interface Tile { x: number; y: number; size: number; mesh: THREE.Mesh; texture: THREE.CanvasTexture; used: number; /** Painted before all that stands here was known. */ stale: boolean }
+/** Width of a tile's picture: 3 cm a dot under the wheels. Edges are drawn between the dots, so they stay sharp. */
+const dots = (size: number) => (size > 256 ? 256 : 512)
+/** Squares larger than this show no dirt and no leaves. */
+const DIRTY = 128
+/** Squares kept beyond those in sight, in case the rider turns back. */
+const SPARE = 24
+/** Script time for writing down what lies on new squares, milliseconds: in a frame of a ride, and while nobody rides yet. */
+const RIDING = 1.2, WAITING = 25
+interface Tile { x: number; y: number; size: number; mesh: THREE.Mesh; own: Pictures; used: number; /** Painted before all that stands here was known. */ stale: boolean }
+/** A square on its way: written down a little in each frame, then drawn by a worker. */
+interface Job { key: string; x: number; y: number; size: number; work: Generator<void, THREE.BufferGeometry | null>; pen: Pen }
 
-/** Road paint throws light back at dusk, as the real thing does, so lanes stay plain to see. Dark asphalt hardly changes. */
-export function roadMaterial(map: THREE.Texture, side: THREE.Side = THREE.FrontSide) {
-  const m = new THREE.MeshLambertNodeMaterial({ map, side }), own = sample(map)
-  m.emissiveNode = own.rgb.mul(own.r).mul(air.night).mul(0.42)
-  return m
-}
+/** The colour that a surface has from far away. */
+const seen = (colour: string) => { const i = inkOf(colour); return i && i.sheet === 0 && colour !== COLOUR.water ? SURFACES[NAMES[i.n]].tint : colour }
 export class Land {
   readonly group = new THREE.Group()
   private city: City
@@ -39,8 +43,17 @@ export class Land {
   /** The pieces of a mapped shore whose sea has a level, by place. */
   private shore: Grid<[Vec, Vec]> | null = null
   painted = 0
+  /** The longest single stretch of script that ground work took in a frame, milliseconds, and the bytes its pictures hold. Read by the probes. */
+  worst = 0
+  bytes = 0
+  private drawers = crew()
+  private job: Job | null = null
+  /** Squares that a worker has, or whose pictures have come and wait to be hung. */
+  private away = new Set<string>()
+  private came: { job: Job; geometry: THREE.BufferGeometry | null; own: Pictures }[] = []
+  private material = groundMaterial()
   constructor(city: City, anisotropy: number) {
-    this.city = city; this.painter = new Painter(city); this.anisotropy = anisotropy
+    dressGround(city.settings.id); dressWater(city.settings.id); this.city = city; this.painter = new Painter(city); this.anisotropy = anisotropy
     const grids = city.info.ground, x = (this.x0 = Math.min(...grids.map((g) => g.x))), y = (this.y0 = Math.min(...grids.map((g) => g.y))), sea = city.ground.shore
     if (sea && 'rings' in sea && sea.level !== undefined) { this.shore = new Grid(64); for (const ring of sea.rings) ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length], box = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])]; if (grids.some((g) => box[0] < g.x + g.nx * g.step && box[2] > g.x && box[1] < g.y + g.ny * g.step && box[3] > g.y)) this.shore!.add([a, b], box[0], box[1], box[2], box[3]) }) }
     for (let i = x; i < Math.max(...grids.map((g) => g.x + g.nx * g.step)); i += TOP) for (let j = y; j < Math.max(...grids.map((g) => g.y + g.ny * g.step)); j += TOP) if (grids.some((g) => i < g.x + g.nx * g.step && i + TOP > g.x && j < g.y + g.ny * g.step && j + TOP > g.y)) this.roots.push({ x: i, y: j, plain: null })
@@ -54,14 +67,16 @@ export class Land {
     if (box) for (const t of this.tiles.values()) if (this.painter.shows(t.size, dots(t.size)) && box[0] < t.x + t.size && box[2] > t.x && box[1] < t.y + t.size && box[3] > t.y) t.stale = true
   }
   close(key: string) { this.painter.drop(key) }
-  /** Chooses tiles for a viewpoint and paints at most `budget` new ones. Returns how many are still missing. */
+  /** Chooses tiles for a viewpoint and gets on with the missing ones, nearest first: a little for a `budget` of 1, more for a larger one. Returns how many are still missing. */
   update(px: number, py: number, budget: number): number {
     this.frame++
+    const since = performance.now(), end = since + (budget > 1 ? WAITING : RIDING), todo: [number, number, number][] = []
+    for (const c of this.came.splice(0, budget > 1 ? Infinity : 2)) this.hang(c)
     let missing = 0
     const want: [number, number, number][] = []
     const visit = (x: number, y: number, size: number) => {
       const dx = Math.max(x - px, 0, px - x - size), dy = Math.max(y - py, 0, py - y - size), d = Math.hypot(dx, dy)
-      if (size > LEAF && d < size * 1.25) { const h = size / 2; for (const [i, j] of [[0, 0], [h, 0], [0, h], [h, h]]) visit(x + i, y + j, h) } else want.push([x, y, size])
+      if (size > LEAF && d < (size === LEAF * 2 ? size * 0.45 : size * 1.25)) { const h = size / 2; for (const [i, j] of [[0, 0], [h, 0], [0, h], [h, h]]) visit(x + i, y + j, h) } else want.push([x, y, size])
     }
     const close = new Set(this.roots.filter(({ x, y }) => Math.hypot(Math.max(x - px, 0, px - x - TOP), Math.max(y - py, 0, py - y - TOP)) < REACH)), bare = new Set<string>()
     for (const { x, y } of close) visit(x, y, TOP)
@@ -70,8 +85,8 @@ export class Land {
     for (const [x, y, size] of want) {
       let t = this.tiles.get(`${x},${y},${size}`)
       if (!t) {
-        if (budget > 0) { budget--; t = this.make(x, y, size) } else {
-          missing++
+        {
+          missing++; todo.push([x, y, size])
           // Until it is painted, keep whatever already covers this place: a larger tile, or smaller ones.
           for (let s = size * 2; s <= TOP && !t; s *= 2) { const bx = this.x0 + Math.floor((x - this.x0) / s) * s, by = this.y0 + Math.floor((y - this.y0) / s) * s; t = this.tiles.get(`${bx},${by},${s}`) }
           if (!t) bare.add(`${Math.floor((x - this.x0) / TOP)},${Math.floor((y - this.y0) / TOP)}`)
@@ -83,33 +98,56 @@ export class Land {
     // Plain ground stands in where nothing is painted yet, a little lower so that painted tiles beside it win.
     // Its squares are made as they are needed, the nearest first: all of them at once held up the start for most of a second.
     if (this.unmade) {
-      const far = (r: { x: number; y: number }) => Math.hypot(r.x + TOP / 2 - px, r.y + TOP / 2 - py), todo = this.roots.filter((r) => !r.plain).sort((a, b) => far(a) - far(b))
-      for (const r of todo.slice(0, 1)) { r.plain = this.plain(r.x, r.y); this.group.add(r.plain) }
-      this.unmade = todo.length > 1; if (todo.length > 1 && far(todo[1]) < REACH + TOP * 2) missing++
+      const far = (r: { x: number; y: number }) => Math.hypot(r.x + TOP / 2 - px, r.y + TOP / 2 - py), bald = this.roots.filter((r) => !r.plain).sort((a, b) => far(a) - far(b))
+      for (const r of bald.slice(0, 1)) { r.plain = this.plain(r.x, r.y); this.group.add(r.plain) }
+      this.unmade = bald.length > 1; if (bald.length > 1 && far(bald[1]) < REACH + TOP * 2) missing++
     }
     for (const r of this.roots) { if (!r.plain) continue; const gap = bare.has(`${(r.x - this.x0) / TOP},${(r.y - this.y0) / TOP}`); r.plain.visible = !close.has(r) || gap; r.plain.position.y = close.has(r) ? -0.6 : 0 }
     for (const t of this.tiles.values()) { t.mesh.visible = show.has(t); if (t.mesh.visible) t.used = this.frame; t.mesh.position.y = 0 }
     // Where a stand-in larger tile overlaps finer ones, sink it a little so the finer picture wins.
     if (missing) for (const t of show) if (t.size > LEAF) t.mesh.position.y = -0.02 * Math.log2(t.size / LEAF)
-    if (budget > 0) for (const t of show) if (t.stale && budget-- > 0) this.repaint(t)
-    if (this.tiles.size > 220) for (const [k, t] of [...this.tiles].sort((a, b) => a[1].used - b[1].used).slice(0, this.tiles.size - 180)) if (!t.mesh.visible) { this.group.remove(t.mesh); t.mesh.dispose(); t.mesh.geometry.dispose(); (t.mesh.material as THREE.Material).dispose(); t.texture.dispose(); this.tiles.delete(k) }
+    if (!missing) for (const t of show) if (t.stale) todo.push([t.x, t.y, t.size])
+    if (this.tiles.size > show.size + SPARE) for (const [k, t] of [...this.tiles].sort((a, b) => a[1].used - b[1].used).slice(0, this.tiles.size - show.size - SPARE)) if (!t.mesh.visible) { this.forget(t); this.tiles.delete(k) }
+    this.toil(todo, end); if (budget <= 1) this.worst = Math.max(this.worst, performance.now() - since)
     return missing
   }
-  private make(x: number, y: number, size: number): Tile {
-    const px = dots(size), canvas = document.createElement('canvas')
-    canvas.width = canvas.height = px
-    this.painter.paint(canvas.getContext('2d')!, x, y, size, px)
-    const texture = new THREE.CanvasTexture(canvas)
-    texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = this.anisotropy; texture.generateMipmaps = true; texture.minFilter = THREE.LinearMipmapLinearFilter
-    const mesh = new THREE.Mesh(this.geometry(x, y, size), roadMaterial(texture))
-    mesh.receiveShadow = true; mesh.matrixAutoUpdate = true
-    this.group.add(mesh); this.painted++
-    const t = { x, y, size, mesh, texture, used: this.frame, stale: false }
-    this.tiles.set(`${x},${y},${size}`, t)
-    return t
+  /** The renderer remembers each mesh, and so its arrays, until the mesh is told to go. The material is everyone's. */
+  private forget(t: Tile) { this.group.remove(t.mesh); t.mesh.dispose(); t.mesh.geometry.dispose(); this.strip(t.own) }
+  private strip(p: Pictures) { p.what.dispose(); p.grime?.dispose(); this.bytes -= p.bytes }
+  private toil(todo: [number, number, number][], end: number) {
+    for (let i = 0; this.job || i < todo.length;) {
+      if (!this.job) {
+        const [x, y, size] = todo[i++]
+        const key = `${x},${y},${size}`
+        if (this.away.has(key)) continue
+        if (this.away.size >= this.drawers.room) return
+        const pen = new Pen(), had = this.tiles.get(key); if (had) had.stale = false
+        this.job = { key, x, y, size, pen, work: this.write(pen, x, y, size, !had) }; this.away.add(key)
+      }
+      // One square is begun and ended before the next, whatever the rider has done since.
+      for (;;) {
+        if (performance.now() >= end) return
+        const job = this.job, step = job.work.next()
+        if (!step.done) continue
+        const px = dots(job.size); this.job = null
+        this.drawers.draw(job.pen.done(), px, px, job.size <= DIRTY, (d) => { const own = pictures(d, this.anisotropy); this.bytes += own.bytes; this.came.push({ job, geometry: step.value, own }) }); break
+      }
+    }
+    if (this.drawers.room === Infinity) for (const c of this.came.splice(0)) this.hang(c)
   }
-  private repaint(t: Tile) {
-    this.painter.paint((t.texture.image as HTMLCanvasElement).getContext('2d')!, t.x, t.y, t.size, dots(t.size)); t.texture.needsUpdate = true; t.stale = false; this.painted++
+  private *write(pen: Pen, x: number, y: number, size: number, shape: boolean): Generator<void, THREE.BufferGeometry | null> {
+    yield* this.painter.steps(pen as unknown as CanvasRenderingContext2D, x, y, size, dots(size)); yield
+    return shape ? this.geometry(x, y, size) : null
+  }
+  /** Puts up a square whose pictures have come, or changes the pictures of one that stands. */
+  private hang({ job: { key, x, y, size }, geometry, own }: { job: Job; geometry: THREE.BufferGeometry | null; own: Pictures }) {
+    this.away.delete(key); this.painted++
+    let t = this.tiles.get(key)
+    if (t) { this.strip(t.own); t.own = own; geometry?.dispose() } else {
+      const mesh = new THREE.Mesh(geometry ?? this.geometry(x, y, size), this.material); mesh.receiveShadow = true; mesh.visible = false; this.group.add(mesh)
+      t = { x, y, size, mesh, own, used: this.frame, stale: false }; this.tiles.set(key, t)
+    }
+    t.mesh.userData.what = own.what; t.mesh.userData.grime = own.grime ?? undefined
   }
   /** A square of ground without a picture: parks, water and town in one colour each. */
   private boxed: { a: City['streets']['areas'][number]; box: [number, number, number, number] }[] | null = null
@@ -118,14 +156,14 @@ export class Land {
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), y = -p.getZ(i), over = near.findLast(({ a, box: [w, s, e, n] }) => x >= w && x <= e && y >= s && y <= n && within([x, y], a.ring))?.a
       const wet = geo.userData.wet as Uint8Array | undefined
-      c.set(wet?.[i] ? COLOUR.water : over ? lookOf(over).base : !wet && this.city.ground.isSea(x, y) ? COLOUR.water : inCore(this.city.info, [x, y]) ? COLOUR.paved : '#a8a595'); col.set([c.r, c.g, c.b], i * 3)
+      c.set(wet?.[i] ? COLOUR.water : over ? seen(lookOf(over).base) : !wet && this.city.ground.isSea(x, y) ? COLOUR.water : seen(inCore(this.city.info, [x, y]) ? COLOUR.paved : COLOUR.bare)); col.set([c.r, c.g, c.b], i * 3)
     }
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3))
     return new THREE.Mesh(geo, this.tint)
   }
-  private tint = new THREE.MeshLambertNodeMaterial({ vertexColors: true })
+  private tint = new THREE.MeshStandardNodeMaterial({ vertexColors: true })
   private geometry(x0: number, y0: number, size: number) {
-    const n = size === LEAF ? 16 : 32, step = size / n, w = n + 3, g = this.city.ground, level = levelOf(g), near = level === undefined || !this.shore ? [] : [...this.shore.near(x0, y0, x0 + size, y0 + size)], wet = level === undefined ? null : new Uint8Array(w * w)
+    const n = size <= 32 ? 16 : 32, step = size / n, w = n + 3, g = this.city.ground, level = levelOf(g), near = level === undefined || !this.shore ? [] : [...this.shore.near(x0, y0, x0 + size, y0 + size)], wet = level === undefined ? null : new Uint8Array(w * w)
     let pos = new Float32Array(w * w * 3), nor = new Float32Array(w * w * 3), uv = new Float32Array(w * w * 2)
     for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) {
       // The outer ring is a skirt that hides cracks between tiles of different sizes.
@@ -226,7 +264,7 @@ function farLand(city: City, fine: (x: number, y: number) => boolean) {
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const k = j * nx + i, px = x + i * stepX, py = y + j * stepY, own = z[k] / 100 + base, sea = city.ground.isSea(px, py, own), h = sea ? level ?? own : own, up = (z[Math.min(k + 1, j * nx + nx - 1)] - z[k]) / 100 / stepX, side = j + 1 < ny ? (z[k + nx] - z[k]) / 100 / stepY : 0
     pos.set([px, covered(px, py, 0) ? h - 25 : h - 1.5, -py], k * 3)
-    if (sea || water.some((a) => within([px, py], a.ring))) c.set(sea && level !== undefined ? COLOUR.water : '#86a9bd'); else if (Math.hypot(up, side) > 0.17) c.set(city.settings.bare ? '#a59f90' : '#8b9a68'); else c.set('#b7b3a6')
+    if (sea || water.some((a) => within([px, py], a.ring))) c.set(COLOUR.water); else if (Math.hypot(up, side) > 0.17) c.set(city.settings.bare ? '#8d8471' : '#5f6a40'); else c.set('#807b70')
     col.set([c.r, c.g, c.b], k * 3)
   }
   const ids: number[] = []
@@ -237,5 +275,5 @@ function farLand(city: City, fine: (x: number, y: number) => boolean) {
   }
   const geo = new THREE.BufferGeometry()
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setIndex(ids); geo.computeVertexNormals()
-  return new THREE.Mesh(geo, new THREE.MeshLambertNodeMaterial({ vertexColors: true }))
+  return new THREE.Mesh(geo, new THREE.MeshStandardNodeMaterial({ vertexColors: true }))
 }

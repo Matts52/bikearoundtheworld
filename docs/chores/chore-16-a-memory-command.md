@@ -1,6 +1,6 @@
 # CHORE-16: A memory command
 
-Status: open, 2026-12-27. Wave 0 of [FRQ-24](../frq/frq-24-world-class-speed.md), world-class speed. Owner: the `performance-engineer` agent. Size: small. Needed before: BUG-17, BUG-19, BUG-21.
+Status: done in [cycle 9](../cycles/cycle-9-photoreal.md): `npm run perf:memory`. Before: open, 2026-12-27. Wave 0 of [FRQ-24](../frq/frq-24-world-class-speed.md), world-class speed. Owner: the `performance-engineer` agent. Size: small. Needed before: BUG-17, BUG-19, BUG-21.
 
 ## Why
 

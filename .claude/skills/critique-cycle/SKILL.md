@@ -13,7 +13,7 @@ The critics must not have built the thing, and must not see each other's finding
    | Critic | Skill | Question |
    |---|---|---|
    | `fidelity-auditor` agent | `fidelity-check` skill | Is this the real street? |
-   | `cycling-safety-expert` agent | `route-safety-review` skill | Would this advice hurt someone? |
+   | `cycling-safety-expert` agent | `route-safety-review` skill | Would what it shows or says mislead someone? |
    | `playtester` agent | `playtest` skill | Would anyone keep riding? |
    | `qa-engineer` agent | | What breaks? |
    | `code-reviewer` agent | | What is wrong in the code? |
@@ -22,7 +22,7 @@ The critics must not have built the thing, and must not see each other's finding
    Skip a critic only if nothing in its area changed, and say so.
 3. **Merge** into `docs/critiques/cycle-N.md` from the template. Reproduce each blocker before accepting it. Keep disagreements visible; do not average them.
 4. **Rank**:
-   - **Blocker:** dangerous or false route advice; unknown data shown as known; wrong direction or lane type on a rideable street; lost rides or routes; crash; nondeterministic simulation; licence breach.
+   - **Blocker:** words that call a street safe; unknown data shown as known; wrong direction or lane type on a rideable street; lost rides; crash; nondeterministic simulation; licence breach.
    - **Major:** breaks an acceptance criterion or budget, or a playtester would stop.
    - **Minor:** the rest.
 5. **Gate** (`release-critic` agent): scores and decides.

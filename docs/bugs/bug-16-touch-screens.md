@@ -1,6 +1,6 @@
 # BUG-16: On a touch screen the ride starts and cannot be ridden
 
-Status: open, found 2026-12-27 by reading the code after a playtest at phone size ([critique](../critiques/cycle-3-design-and-feel.md)). **Not seen on a real phone or tablet.** Severity: low while the first player uses a laptop; high the day a link is shared. Owner: `gameplay-engineer` agent. Whether the game should be playable by touch is the player's decision, and would be a feature request.
+Status: open; touch controls written in [cycle 9](../cycles/cycle-9-photoreal.md), never tried on a device. Before: open, found 2026-12-27 by reading the code after a playtest at phone size ([critique](../critiques/cycle-3-design-and-feel.md)). **Not seen on a real phone or tablet.** Severity: low while the first player uses a laptop; high the day a link is shared. Owner: `gameplay-engineer` agent. Whether the game should be playable by touch is the player's decision, and would be a feature request.
 
 ## What happens
 

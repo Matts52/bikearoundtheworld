@@ -1,6 +1,6 @@
 # CHORE-18: A gate on counts
 
-Status: open, 2026-12-27. Wave 3 of [FRQ-24](../frq/frq-24-world-class-speed.md), world-class speed. Owner: the `performance-engineer` agent. Size: medium. Needed before: everything after the first fixes.
+Status: done in [cycle 9](../cycles/cycle-9-photoreal.md): `npm run perf:counts`. Before: open, 2026-12-27. Wave 3 of [FRQ-24](../frq/frq-24-world-class-speed.md), world-class speed. Owner: the `performance-engineer` agent. Size: medium. Needed before: everything after the first fixes.
 
 ## Why
 

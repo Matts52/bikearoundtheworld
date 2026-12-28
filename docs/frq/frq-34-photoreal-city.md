@@ -1,6 +1,6 @@
 # FRQ-34: A photoreal city: the map of the work
 
-Status: requested by Matt, the player, 2026-12-27. Requirements: CITY-1, CITY-3, RIDE-2. Evidence: [research 12](../research/12-how-the-reference-does-it.md). Materials: [research 13](../research/13-realism-resource-library.md). Rules: [ADR 0005](../adr/0005-photographed-materials-and-models.md), proposed. **The direction and the budgets below are proposals until [CHORE-26](../chores/chore-26-agree-direction-and-budgets.md) is done.**
+Status: built in [cycle 9](../cycles/cycle-9-photoreal.md), waiting for the player's verdict. Before: requested by Matt, the player, 2026-12-27. Requirements: CITY-1, CITY-3, RIDE-2. Evidence: [research 12](../research/12-how-the-reference-does-it.md). Materials: [research 13](../research/13-realism-resource-library.md). Rules: [ADR 0005](../adr/0005-photographed-materials-and-models.md), proposed. **The direction and the budgets below are proposals until [CHORE-26](../chores/chore-26-agree-direction-and-budgets.md) is done.**
 
 This is the map. It holds no work of its own: each row below is a task one agent can pick up by its ID. FRQ-32 is [New York](frq-32-new-york.md); 33 is left free.
 

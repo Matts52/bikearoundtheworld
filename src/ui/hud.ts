@@ -1,87 +1,81 @@
-import { type Game, type Note, upFor } from '../app/game.ts'
-import { ACTIONS } from '../app/save.ts'
-import { gaps } from '../route/stress.ts'
-import { h, icon, metres, minutes, pace, spoken, TURNS } from './dom.ts'
-import { badge, levelName } from './facts.ts'
-import { slopeLine, Steady } from './grade.ts'
-import { drawMap } from './map.ts'
+// What is on the screen while riding: nearly nothing. The street and a small map at the left, the speed at the right, and a line for what was found.
+import type { Game } from '../app/game.ts'
+import { ACTIONS, type Action } from '../app/save.ts'
+import { h, icon, metres, pace, spoken } from './dom.ts'
+import { drawRider, drawStreets } from './mini.ts'
 
-/** Milliseconds a note may wait for another one. Later it is news of a place long passed. */
-const WAIT = 10_000
-/** Everything on screen while riding. Built once; text changes only when it differs. */
+const MINI = 116, K = 0.3
+const LIGHTS = { red: 'Red', yellow: 'Yellow', green: 'Green' }
+/** Milliseconds a line stays: the longer, the longer. */
+const upFor = (text: string) => 3000 + text.length * 55
+/** What a first rider needs, one after the other, each until it is done or its time is up. */
+type Hint = { words: (key: (a: Action) => string) => (string | Node)[]; done: (g: Game) => boolean }
+
 export class HudView {
   readonly el = h('div.hud')
   private game: Game
-  private name = h('div.name'); private stress = h('div.stress.card'); private missing = h('div.missing.card', { hidden: true }); private turn = h('div.turn.card'); private signal = h('div.signal.card')
-  private speed = h('span'); private unit = h('small'); private grade = h('span'); private slope = icon('M2 14 22 14', 2.6, '0 0 24 16'); private legs = h('i'); private legsRow = h('div.legs', {}, 'Legs', h('div.bar', {}, this.legs))
-  private mini = h('canvas'); private behind = h('div.behind'); private notes = h('div.notes', { 'aria-live': 'polite' }); private waiting = h('div.waiting.card'); private keys = h('div.keys.card', { hidden: true })
+  private mini = h('canvas', { width: MINI * 2, height: MINI * 2, 'aria-hidden': true }); private north = h('i', {}, 'N')
+  private street = h('b'); private at = h('span'); private speed = h('b'); private unit = h('span')
+  private area = h('div.area', { 'aria-live': 'polite' }); private line = h('div.line', { 'aria-live': 'polite' }); private behind = h('div.behind', { hidden: true }, icon('M6 15l6-6 6 6', 2.4) as unknown as Node, h('span')); private light = h('div.light', { hidden: true }, h('i'), h('span')); private hint = h('div.hint', { hidden: true, 'aria-live': 'polite' })
   private was: Record<string, string> = {}
-  private shown = new Map<number, number>()
-  private hill = new Steady()
   private tick = 0
-  constructor(game: Game) {
+  private upTo = { note: 0, seen: 0 }
+  private zone = { now: '', next: '', since: 0, off: 0 }
+  private hints: Hint[] = []; private hinting = 0
+
+  constructor(game: Game, onPause: () => void) {
     this.game = game
-    this.mini.width = this.mini.height = 416
-    const blade = h('div.blade', {}, this.name, this.stress, this.missing)
-    this.el.append(blade, this.turn, this.signal,
-      h('div.dials.card', {}, h('div.big', {}, this.speed, this.unit), h('div.grade', {}, this.slope as unknown as Node, this.grade), this.legsRow),
-      h('div.mini.card', {}, this.mini), this.behind, this.notes, this.waiting, this.keys)
-    // Two names make these cards taller by a line or three: what lies below them moves down.
-    if (game.names.two) {
-      this.el.classList.add('two')
-      const seen = new ResizeObserver((all) => { for (const { target: t } of all) if (t instanceof HTMLElement && t.offsetHeight) this.el.style.setProperty(t === blade ? '--blade' : '--turn', `${t.offsetTop + t.offsetHeight + 8}px`) }); seen.observe(blade); seen.observe(this.turn)
-    }
+    this.el.append(this.area, this.hint, this.line,
+      h('div.where', {}, h('div.mini', {}, this.mini, this.north), h('div.words', {}, this.street, this.at)), this.light, this.behind,
+      h('div.speed', {}, this.speed, this.unit), h('button.pause', { onclick: onPause, 'aria-label': 'Pause' }, icon('M8 5v14M16 5v14', 3) as unknown as Node))
   }
-  /** The line of credits is long in some cities, and two or three lines in a narrow window: what stands at the bottom, menus too, goes above it. Not while the licence notice is open: that one was asked for. */
-  above(credit: HTMLElement) { new ResizeObserver(() => { if (credit.offsetHeight && !credit.querySelector('details')?.open) document.documentElement.style.setProperty('--credit', `${credit.offsetHeight}px`) }).observe(credit) }
-  /** The first ride shows the keys; they go once the rider is moving. */
-  hint(on: boolean) {
-    const c = this.game.controls, key = (a: keyof typeof ACTIONS) => (c.keysFor(a)[0] ?? 'none').replace(/^Key|^Digit/, '').replace('ShiftLeft', 'Shift').replace('Escape', 'Esc').replace('Arrow', '')
-    this.keys.replaceChildren(...(on ? (['pedal', 'brake', 'left', 'right', 'push', 'look', 'camera', 'info', 'like', 'rewind', 'cars', 'map', 'pause', 'foot'] as const).filter((a) => !c.unused.has(a)).flatMap((a) => [h('kbd', {}, key(a)), h('span', {}, ACTIONS[a].name)]) : [])); this.keys.hidden = !on
-  }
-  private met = new Map<number, number>()
-  /** Where there is much to say, one note at a time. What the rider did wrong comes first, then how to cross the road they are at. One that is up is read to its end before another of its kind. A note that has to wait has its time from when it shows, or is dropped. */
-  private single(now: number) {
-    const { notes, holding, hud } = this.game, first = (n: Note) => (n.kind === 'teach' ? 0 : n.id === holding ? 1 : n.kind === 'watch' ? 2 : 3)
-    for (const n of notes) if (!this.met.has(n.id)) { this.met.set(n.id, now); this.shown.delete(n.id) }
-    const one = notes.filter((n) => { const until = this.shown.get(n.id); return n.id === holding || (hud.waiting && n.kind === 'teach') || (until === undefined ? now - this.met.get(n.id)! < WAIT : until > now) }).sort((a, b) => first(a) - first(b) || (a.kind === 'teach' ? 0 : Number(this.shown.has(b.id)) - Number(this.shown.has(a.id))) || b.id - a.id)[0]
-    if (one && !this.shown.has(one.id)) this.shown.set(one.id, now + upFor(one.text))
-    return one ? [one] : []
+  /** For someone who has not ridden before. */
+  teach() {
+    const start = [...this.game.bike.p], kbd = (t: string) => h('kbd', {}, t), touch = matchMedia('(pointer: coarse)').matches
+    this.hints = touch
+      ? [{ words: () => ['Hold to ride, slide to steer, pull down to brake'], done: (g) => Math.hypot(g.bike.p[0] - start[0], g.bike.p[1] - start[1]) > 25 }, { words: () => ['A second finger turns the view'], done: () => false }]
+      : [{ words: (k) => [kbd(k('pedal')), ' ride  ', kbd(k('left')), kbd(k('right')), ' steer  ', kbd(k('brake')), ' brake'], done: (g) => Math.hypot(g.bike.p[0] - start[0], g.bike.p[1] - start[1]) > 25 },
+        { words: () => ['Drag to look around'], done: (g) => Math.abs(g.controls.orbit.yaw) > 0.3 }, { words: (k) => [kbd(k('view')), ' see yourself ride'], done: () => false }, { words: (k) => [kbd(k('map')), ' fly over the city  ', kbd(k('hide')), ' hide all this'], done: () => false }]
+    this.hinting = 0
   }
   private once(slot: string, value: string, set: () => void) { if (this.was[slot] !== value) { this.was[slot] = value; set() } }
+  private guide(now: number) {
+    const first = this.hints[0], key = (a: Action) => this.game.controls.pressFor(a) ?? ACTIONS[a].keys[0]
+    if (!first) { this.hint.classList.remove('up'); return }
+    if (!this.hinting) { this.hinting = now; this.hint.hidden = false; this.hint.replaceChildren(...first.words(key)); this.hint.classList.add('up') }
+    const up = now - this.hinting, last = this.hints.length < 4 ? 6000 : 60_000 // the first one waits for the rider
+    if (up > last || (up > 1500 && first.done(this.game))) { this.hint.classList.remove('up'); this.hints.shift(); this.hinting = 0; const rest = this.hints; this.hints = []; setTimeout(() => { this.hints = rest }, 700) }
+  }
+  /** The neighbourhood, once the rider has been in it for a moment, so that riding along a border says nothing. */
+  private enter(area: string, now: number) {
+    const z = this.zone
+    if (area !== z.next) { z.next = area; z.since = now }
+    if (z.next && z.next !== z.now && now - z.since > 1200) { z.now = z.next; z.off = now + 4200; this.area.textContent = this.game.names.line(z.now); this.area.classList.add('up') }
+    if (z.off && now > z.off) { z.off = 0; this.area.classList.remove('up') }
+  }
   update(now: number) {
-    const { hud: d, settings: s, units: u } = this.game
+    const { game } = this, { hud: d, units: u, settings: s, names } = game, shown = names.two ? s.names : ''
+    this.el.classList.toggle('bare', !s.labels)
+    if (!s.labels) return
     this.once('speed', `${pace(Math.abs(d.speed), u)}${u}`, () => { this.speed.textContent = String(pace(Math.abs(d.speed), u)); this.unit.textContent = u })
-    const g = this.hill.read(d.grade, d.gradeKnown, now / 1000)
-    // An estimate has a small word over its number, and a line drawn by hand.
-    this.once('grade', `${g.word}${g.text}`, () => { if (g.word) this.grade.replaceChildren(h('small', {}, g.word), g.line === 'dots' ? h('small', {}, g.text) : g.text); else this.grade.textContent = g.text; this.slope.firstElementChild!.setAttribute('d', slopeLine(g)) })
-    this.legs.style.width = `${d.legs * 100}%`; this.legsRow.classList.toggle('low', d.legs < 0.25)
-    const { names } = this.game, how = names.two ? s.names : ''
-    this.once('street', d.street + how, () => { const under = names.under(d.street); this.name.replaceChildren(...spoken(names.pieces(d.street)), ...(under ? [h('small', {}, under)] : [])); this.name.hidden = !d.street })
-    this.once('stress', d.stress ? d.stress.level + d.stress.reason + how : '', () => { this.stress.hidden = !d.stress; if (d.stress) this.stress.replaceChildren(badge(d.stress), h('div', {}, h('b', {}, levelName(d.stress)), h('span.small', {}, ...spoken(names.pieces(d.stress.reason))))) })
-    const missing = this.game.missing()
-    this.once('missing', missing, () => { this.missing.hidden = !missing; this.missing.textContent = `Switched off: ${missing}. The stress level is still the real street's.` })
-    const press = d.foot && this.game.controls.pressFor('foot'), off = d.foot === 'off' ? (d.pushFor === null ? ' to get off' : ` to get off and push ${metres(d.pushFor, u)}`) : ' to get back on', offer = press ? press + off : '', ask = () => h('div.press', {}, 'Press ', h('kbd', {}, press!), off)
-    const next = d.offRoute ? { text: d.noLine === 'street' ? 'Off your line. Ride to a street, and a new one starts there' : d.noLine === 'none' ? 'Off your line. No way back to it from here. Ride on to another street' : 'Off your line. A new one is coming', turn: 'on', metres: -1, street: '' } : d.next
-    this.once('turn', next ? `${how}${next.text}${next.metres < 0 ? '' : metres(next.metres, u)}${offer}` : offer, () => {
-      this.turn.hidden = !next && !offer
-      // What to do first, large. What to look out for there, small below it: a city with traffic rules of its own has much to say.
-      const cut = next && this.game.city.settings.law ? next.text.search(/[.:] /) : -1, first = next && cut > 0 ? next.text.slice(0, cut) : next?.text ?? '', rest = next && cut > 0 ? next.text[cut + 2].toUpperCase() + next.text.slice(cut + 3) : ''
-      if (next) this.turn.replaceChildren(icon(TURNS[next.turn] ?? TURNS.on) as unknown as Node, h('div', {}, next.metres < 0 ? null : h('div.far', {}, metres(next.metres, u)), h('div', {}, ...spoken(names.pieces(first))), rest ? h('div.small.rest', {}, ...spoken(names.pieces(rest))) : null, names.under(next.street) ? h('div.second', {}, names.under(next.street)) : null, d.left && !d.offRoute ? h('div.small', {}, `${metres(d.left.metres, u)}, about ${minutes(d.left.seconds)} to go`) : null, press ? ask() : null))
-      else if (offer) this.turn.replaceChildren(ask())
-    })
-    const sign = d.cars ?? (d.signal ? d.signal.light : d.stopSign !== null ? 'stop' : d.giveWay ?? ''), foot = d.onFoot !== null
-    this.once('signal', `${sign}${foot}`, () => { this.signal.hidden = !sign && !foot; this.signal.className = `signal card ${sign === 'stop' ? 'red' : sign === 'yield' || sign === 'unsure' ? 'yellow' : d.cars ? `cars ${d.cars}` : sign || 'foot'}`; this.signal.replaceChildren(sign ? h('i') : '', [sign ? { red: 'Red light', yellow: 'Yellow light', green: 'Green light', stop: 'Stop sign', yield: 'Yield sign', unsure: 'Not known who must stop', go: 'Wait: cars have green', soon: 'Wait: cars go soon', held: 'Cars held: look, then cross' }[sign] : null, foot ? 'People ahead' : null].filter(Boolean).join('. ')) })
-    const back = d.behind === null ? '' : `Car behind, ${metres(Math.round(d.behind / 3) * 3, u)}`
-    this.once('behind', back, () => { this.behind.hidden = !back; this.behind.textContent = back })
-    this.once('waiting', String(d.waiting), () => { this.waiting.hidden = !d.waiting; this.waiting.textContent = 'Ready when you are. Pedal to go on.' })
-    if (!gaps(this.game.city.graph)) for (const n of this.game.notes) if (!this.shown.has(n.id)) this.shown.set(n.id, now + upFor(n.text))
-    const live = gaps(this.game.city.graph) ? this.single(now) : this.game.notes.filter((n) => (this.shown.get(n.id) ?? 0) > now || (d.waiting && n.kind === 'teach') || n.id === this.game.holding)
-    this.once('notes', live.map((n) => n.id).join() + how, () => this.notes.replaceChildren(...live.map((n) => h(`div.note.card.${n.kind}` as 'div', {}, ...spoken(names.pieces(n.text, true))))))
-    if (!this.keys.hidden && this.game.ride && this.game.ride.metres > 90) this.hint(false)
-    if (this.tick++ % 4 === 0) {
-      const b = this.game.bike
-      drawMap(this.mini.getContext('2d')!, this.game, 208, 208, { x: b.p[0] + Math.cos(b.heading) * 45, y: b.p[1] + Math.sin(b.heading) * 45, k: 0.62, turn: s.calm ? 0 : b.heading - Math.PI / 2 }, { routes: this.game.route ? [{ route: this.game.route, on: true }] : [] })
-    }
+    this.once('street', d.street + shown, () => { this.street.replaceChildren(...spoken(names.pieces(d.street))); this.street.classList.toggle('long', d.street.length > 26) })
+    this.once('at', `${d.at}|${d.area}${shown}`, () => this.at.replaceChildren(...(d.at ? ['at ', ...spoken(names.pieces(d.at))] : []), d.at && d.area ? ', ' : '', ...spoken(names.pieces(d.area))))
+    this.enter(d.area, now); this.guide(now)
+    const lamp = d.signal && d.signal.metres < 60 ? d.signal.light : null
+    this.once('light', lamp ?? '', () => { this.light.hidden = !lamp; if (lamp) { this.light.className = `light ${lamp}`; this.light.lastElementChild!.textContent = LIGHTS[lamp] } })
+    // For whoever cannot hear the car: how far behind it is.
+    const near = (d as { behind?: number | null }).behind, back = near === null || near === undefined ? '' : `Car behind, ${metres(Math.round(near / 3) * 3, u)}`
+    this.once('behind', back, () => { this.behind.hidden = !back; this.behind.lastElementChild!.textContent = back })
+    const note = game.notes.at(-1)
+    if (note && note.id !== this.upTo.seen) { this.upTo = { seen: note.id, note: now + upFor(note.text) }; this.line.className = `line up ${note.kind}`; this.line.replaceChildren(...spoken(names.pieces(note.text, true))) }
+    if (this.upTo.note && now > this.upTo.note) { this.upTo.note = 0; this.line.classList.remove('up') }
+    if (this.tick++ % 3 === 0) this.map()
+  }
+  private map() {
+    const { bike: b, settings: s } = this.game, ctx = this.mini.getContext('2d')!, turn = s.calm ? 0 : b.heading - Math.PI / 2, up = MINI * 0.14
+    // The rider stands a little below the middle: more of what is ahead.
+    const ahead = s.calm ? 0 : up / K; drawStreets(ctx, this.game, MINI, MINI, { x: b.p[0] + Math.cos(b.heading) * ahead, y: b.p[1] + Math.sin(b.heading) * ahead, k: K, turn })
+    ctx.setTransform(2, 0, 0, 2, 0, 0); drawRider(ctx, MINI / 2, MINI / 2 + (s.calm ? 0 : up), s.calm ? Math.PI / 2 - b.heading : 0, 0.85)
+    const r = MINI / 2 - 9; this.north.style.transform = `translate(${(Math.sin(turn) * r).toFixed(1)}px, ${(-Math.cos(turn) * r).toFixed(1)}px)`
   }
 }

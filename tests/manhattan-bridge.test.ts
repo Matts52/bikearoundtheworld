@@ -4,4 +4,4 @@ import { SEA } from '../src/world/ground.ts'
 import { crossing } from './crossing.ts'
 import { newYork } from './load.ts'
 
-test('CITY-3: over the Manhattan Bridge from Chrystie Street to Dumbo, planned and ridden end to end in traffic', { skip: newYork.skip }, () => crossing(newYork, newYork.load().settings.ride.stops, 'calm', false, SEA))
+test('CITY-3: over the Manhattan Bridge from Chrystie Street to Dumbo, planned and ridden end to end in traffic', { skip: newYork.skip }, () => crossing(newYork, newYork.load().settings.ride.stops, false, SEA))

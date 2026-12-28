@@ -1,6 +1,6 @@
 # BUG-10: The start shows empty cards, then nothing
 
-Status: open, found by playtest 2026-12-27 ([critique](../critiques/cycle-3-design-and-feel.md)), not reported by the player. Severity: medium. Two small faults in the first ten seconds of every session. It does not make loading faster: that is [BUG-1](bug-1-slow-first-load.md). Owner: `gameplay-engineer` agent.
+Status: fixed in [cycle 9](../cycles/cycle-9-photoreal.md): the world map shows first. Before: open, found by playtest 2026-12-27 ([critique](../critiques/cycle-3-design-and-feel.md)), not reported by the player. Severity: medium. Two small faults in the first ten seconds of every session. It does not make loading faster: that is [BUG-1](bug-1-slow-first-load.md). Owner: `gameplay-engineer` agent.
 
 ## What happens
 

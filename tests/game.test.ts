@@ -1,132 +1,107 @@
-// The ride and the save, without a screen.
+// The free ride, its keys and its save, without a screen.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Game } from '../src/app/game.ts'
-import { Store } from '../src/app/save.ts'
-import { projection, type Vec } from '../src/geo/coords.ts'
-import { dist, Line } from '../src/geo/polyline.ts'
-import { REST } from '../src/sim/bike.ts'
-import { light } from '../src/sim/signals.ts'
+import { Controls } from '../src/app/input.ts'
+import { ACTIONS, Store } from '../src/app/save.ts'
+import { projection } from '../src/geo/coords.ts'
+import { dist } from '../src/geo/polyline.ts'
+import { type Input, REST } from '../src/sim/bike.ts'
+import { wander } from '../src/sim/way.ts'
 import { load, skip, tile } from './load.ts'
 
 const box = (was: Record<string, string> = {}) => ({ was, getItem: (k: string) => was[k] ?? null, setItem: (k: string, v: string) => { was[k] = v } }) as unknown as Storage & { was: Record<string, string> }
 const place = (lon: number, lat: number) => projection(load().info.origin).toLocal(lon, lat)
-const START = place(-122.42723, 37.76935), HAIGHT = place(-122.4344, 37.772), END = place(-122.4425, 37.773)
-const open = async (store = new Store(box()), seed = 1) => {
+const START = place(-122.42723, 37.76935)
+const open = (store = new Store(box())) => {
   Object.assign(globalThis, { window: { addEventListener() {} } })
-  const g = new Game(load(), store, seed, tile); Object.assign(g.settings, { cars: 'off', bikes: 'off', people: 'off' })
-  g.view = { settle: async () => {}, raise() {}, raze() {}, setRoute() {}, setMarkers() {}, setLabels() {}, cut() {} } as unknown as Game['view']
+  const g = new Game(load(), store, 1, tile); Object.assign(g.settings, { cars: 'off', bikes: 'off', people: 'off' })
+  g.view = { settle: async () => {}, raise() {}, raze() {}, rise() {}, setLabels() {}, cut() {}, draw() {} } as unknown as Game['view']
   return g
 }
-/** Carries the rider along a line at a steady speed, as the game would see it. */
-const carry = (g: Game, pts: Vec[], v: number, from = 0, to = Infinity) => {
-  const line = new Line(pts)
-  for (let s = from; s < Math.min(to, line.length) && g.state === 'riding'; s += v / 60) { const q = line.place(s); g.bike.p = [q.p[0], q.p[1]]; g.bike.heading = q.heading; g.bike.v = v; g.step({ ...REST, pedal: 1 }) }
+const go = (g: Game, seconds: number, input: Partial<Input> = { pedal: 1 }) => { for (let i = 0; i < seconds * 60; i++) g.step({ ...REST, ...input }) }
+/** Keys as the page would send them. */
+const keyboard = (store = new Store(box())) => {
+  const heard: Record<string, ((e: unknown) => void)[]> = {}, c = new Controls({ addEventListener: (k: string, f: (e: unknown) => void) => { (heard[k] ??= []).push(f) } } as unknown as Window, () => store.data.settings)
+  const send = (type: string) => (code: string) => { for (const f of heard[type] ?? []) f({ code, preventDefault() {} }) }
+  c.riding = true
+  return { c, down: send('keydown'), up: send('keyup') }
 }
 
-test('a ride that comes back to where it began is not over before it starts', { skip }, async () => {
-  const g = await open(), loop = g.plan([START, HAIGHT, START], 'calm')!
-  await g.begin(loop, 'Loop'); carry(g, loop.pts, 6, 2, loop.length * 0.6)
-  assert.equal(g.state, 'riding'); assert.ok(g.hud.left!.metres < loop.length * 0.5 && g.hud.left!.metres > 50)
-  carry(g, loop.pts, 6, loop.length * 0.6); assert.equal(g.state, 'arrived'); assert.equal(g.ride!.done, true)
-  g.finish(false); assert.equal(g.store.data.rides.at(-1)!.done, true, 'leaving the arrival screen keeps the ride finished')
+test('riding keys: pedal, brake, steer, stand, hop, wheelie, skid, no hands, and both ways to press most', () => {
+  const { c, down, up } = keyboard(), held = (code: string) => { down(code); let i = c.read(1 / 60); for (let k = 0; k < 60; k++) i = c.read(1 / 60); up(code); return i }
+  for (const k of ['KeyW', 'ArrowUp']) assert.ok(held(k).pedal > 0.9, k)
+  for (const k of ['KeyS', 'ArrowDown']) assert.ok(held(k).brake > 0.9, k)
+  assert.ok(held('KeyA').steer > 0.5); assert.ok(held('KeyD').steer < -0.5); assert.ok(held('ArrowLeft').steer > 0.5)
+  assert.ok(held('ShiftLeft').stand); assert.ok(held('Space').hop); assert.ok(held('KeyX').wheelie); assert.ok(held('KeyC').skid); assert.ok(held('KeyZ').hands)
+  const all = Object.values(ACTIONS).flatMap((a) => a.keys); assert.equal(new Set(all).size, all.length, 'no key does two things')
 })
-test('going back five seconds takes back everything those seconds counted', { skip }, async () => {
-  const g = await open(), r = g.plan([START, HAIGHT, END], 'calm')!
-  await g.begin(r, 'x'); carry(g, r.pts, 6, 2, 200)
-  const before = structuredClone(g.ride!), at = [...g.bike.p] as Vec
-  g.rewind(5)
-  const d = before.metres - g.ride!.metres
-  assert.ok(d > 24 && d < 36, `${d} m`); assert.ok(dist(at, g.bike.p) > 15)
-  const sum = (x: typeof before) => x.byLevel.reduce((a, b) => a + b, 0); assert.ok(Math.abs(sum(before) - sum(g.ride!) - d) < 3)
-  assert.ok(g.ride!.climb <= before.climb && g.ride!.seconds < before.seconds)
-  const waiting = g.ride!.metres; for (let i = 0; i < 60; i++) g.step(REST); assert.equal(g.ride!.metres, waiting, 'nothing moves until the rider does')
+test('the other keys ask for the bell, the view, labels, photo, the map, the street and the menu, and can be changed', () => {
+  const store = new Store(box()); store.data.settings.keys.bell = ['KeyG']
+  const { c, down } = keyboard(store), got: string[] = []; c.onAction = (a) => got.push(a)
+  for (const k of ['KeyB', 'KeyG', 'KeyV', 'KeyH', 'KeyP', 'KeyM', 'KeyR', 'Escape']) down(k)
+  assert.deepEqual(got, ['bell', 'view', 'hide', 'photo', 'map', 'street', 'pause'])
 })
-test('rolling a stop sign or a red light is taught, and stopping is not told off', { skip }, async () => {
-  const c = load(), g = await open()
-  const taught = async (control: 'stop' | 'signal', v: number, pause: boolean) => {
-    for (const j of c.graph.junctions) for (const a of j.approaches) {
-      const e = c.graph.edges[a.edge], L = e.line.length - e.trimA - e.trimB
-      if (Math.abs(j.p[0]) > 700 || Math.abs(j.p[1]) > 700 || a.control !== control || j.approaches.length < 3 || L < 60 || e.src.kind !== 'street' || !c.graph.bikeMay(e, a.dir)) continue
-      const pts = e.line.offset(c.graph.rideSide(e, a.dir), e.trimA + 5, e.line.length - e.trimB - 0.2, 5); if (a.dir === -1) pts.reverse()
-      await g.begin(pts[0], 'x'); g.bike.p = [...pts[0]]
-      const line = new Line(pts), stop = line.length - (j.marked ? 6 : 3)
-      carry(g, pts, v, 20, stop)
-      if (control === 'signal') { let t = g.traffic.time; while (light(j, a.group, t).light !== 'red' || light(j, a.group, t).left < 8) t += 0.5; g.traffic.time = t }
-      if (pause) for (let i = 0; i < 60; i++) { g.bike.v = 0; g.step({ ...REST, brake: 1, steer: 0 }) }
-      carry(g, pts, pause ? 2.5 : v, stop)
-      return g.ride!.notes.join()
-    }
-    return ''
+test('the gamepad rides and looks: triggers pedal and brake, the left stick steers, the right looks', () => {
+  const { c } = keyboard(), buttons = Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })), axes = [-1, 0, 1, 0], was = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { getGamepads: () => [{ connected: true, mapping: 'standard', buttons, axes }] } })
+  try {
+    buttons[7] = { pressed: true, value: 1 }; let i = REST as Input; for (let k = 0; k < 60; k++) { c.poll(); i = c.read(1 / 60); c.turnView(1 / 60, false, false) }
+    assert.ok(i.pedal > 0.9 && i.steer > 0.5); assert.ok(Math.abs(c.orbit.yaw) > 0.5)
+  } finally { if (was) Object.defineProperty(globalThis, 'navigator', was) }
+})
+test('the view drifts back behind a moving rider after a few seconds, and stays put when standing still', () => {
+  const { c } = keyboard(), wait = (s: number, moving: boolean) => { for (let i = 0; i < s * 60; i++) c.turnView(1 / 60, moving, false) }
+  c.orbit.yaw = 1.5; wait(20, false); assert.ok(Math.abs(c.orbit.yaw - 1.5) < 0.01)
+  wait(10, true); assert.ok(Math.abs(c.orbit.yaw) < 0.05, `${c.orbit.yaw}`)
+})
+test('one speed everywhere: a sidewalk, a park and the wrong way slow nobody', { skip }, async () => {
+  const g = open(), top = async (lon: number, lat: number) => { await g.begin(place(lon, lat), 'x'); go(g, 6); return g.bike.v }
+  const road = await top(-122.42723, 37.76935)
+  // Along the street, and the same street from the other side of its kerb line, against the traffic.
+  await g.begin(START, 'x'); const b = g.bike, e = g.on!.edge, side = e.section.left + 1.5, q = e.line.place(e.trimA + 3, side), z = b.z
+  b.p = [...q.p]; b.heading = q.heading; b.z = z; b.v = road; go(g, 1); assert.ok(g.bike.v > road - 1.5, `${g.bike.v.toFixed(1)} beside the road, ${road.toFixed(1)} on it`)
+  assert.equal(g.notes.filter((n) => n.kind === 'info').length, 0, 'and nobody lectures')
+})
+test('riding into things never sticks: after ten seconds of only pedalling, the bike still gets along', { skip }, async () => {
+  const g = open()
+  for (const heading of [0.3, 1.2, 2.2, 3, 4, 5.2]) {
+    await g.begin(START, 'x'); g.bike.heading = heading; go(g, 10); const at = [...g.bike.p] as [number, number], far = g.bike.odometer; go(g, 5)
+    assert.ok(g.bike.odometer - far > 3 || dist(at, g.bike.p) > 3, `stuck heading ${heading}`)
   }
-  assert.match(await taught('stop', 3, false), /stop sign/); assert.doesNotMatch(await taught('stop', 3, true), /stop sign/); assert.match(await taught('signal', 1.5, false), /red/)
 })
-test('streets you know are the same after you come back', { skip }, async () => {
-  const store = new Store(box()), g = await open(store), r = g.plan([START, HAIGHT, END], 'calm')!
-  await g.begin(r, 'x'); carry(g, r.pts, 7, 2); assert.equal(g.state, 'arrived')
-  const now = g.explored(), again = (await open(store)).explored()
-  assert.deepEqual(again, now); assert.ok(now.done * 1000 > r.length * 0.7 && now.done * 1000 < r.length * 1.3, `${now.done} km known after ${r.length} m`)
+test('R puts the rider on the nearest street, standing, with the ride going on', { skip }, async () => {
+  const g = open(); await g.begin(START, 'x'); go(g, 5)
+  const metres = g.ride!.metres; g.bike.p = [g.bike.p[0] + 14, g.bike.p[1] + 14]; g.act('street')
+  const s = g.snap(g.bike.p)!; assert.ok(dist(s.p, g.bike.p) < s.edge.section.left + 0.5, 'on the street'); assert.equal(g.bike.v, 0)
+  assert.equal(g.state, 'riding'); go(g, 4); assert.ok(g.ride!.metres > metres + 8)
 })
-test('a new line after a wrong turn still goes by the places not yet reached', { skip }, async () => {
-  const g = await open(), r = g.plan([START, HAIGHT, END], 'calm')!
-  await g.begin(r, 'x'); carry(g, r.pts, 6, 2, 330)
-  const off = g.router.find([place(-122.4313, 37.7694), place(-122.4313, 37.7745)], 'shortest')!
-  carry(g, off.pts, 5, 0, off.length)
-  assert.notEqual(g.route, r, 'a new line was drawn'); assert.equal(g.planned, r)
-  assert.ok(new Line(g.route!.pts).nearest(r.stops[1]).d < 5); assert.ok(dist(g.route!.pts.at(-1)!, r.pts.at(-1)!) < 3)
+test('photo mode holds the world still, lets go with P or Escape, and V and H are kept', { skip }, async () => {
+  const g = open(); await g.begin(START, 'x'); go(g, 3); g.act('photo'); assert.equal(g.state, 'photo'); assert.ok(g.controls.photo)
+  const at = [...g.bike.p]; for (let t = 0; t < 2000; t += 16) g.frame(t); assert.deepEqual(g.bike.p, at)
+  g.act('pause'); assert.equal(g.state, 'riding'); g.act('photo'); g.act('photo'); assert.equal(g.state, 'riding')
+  const was = [g.settings.camera, g.settings.labels]; g.act('view'); g.act('hide'); assert.notDeepEqual([g.settings.camera, g.settings.labels], was)
+  const asked: string[] = []; g.onMenu = (w) => asked.push(w); g.act('map'); g.act('pause'); assert.deepEqual(asked, ['map']); assert.equal(g.state, 'paused')
 })
-test('a route can be changed while riding it, without starting again', { skip }, async () => {
-  const g = await open(), r = g.plan([START, HAIGHT, END], 'calm')!
-  await g.begin(r, 'x'); carry(g, r.pts, 6, 2, 300)
-  const ridden = g.ride!.metres, by = place(-122.4313, 37.7738), wish = g.plan([START, by, END], 'calm')!
-  assert.ok(g.change(wish)); assert.equal(g.ride!.metres, ridden); assert.equal(g.state, 'riding')
-  assert.ok(new Line(g.route!.pts).nearest(wish.stops[1]).d < 5); assert.ok(dist(g.route!.pts[0], g.bike.p) < 12); assert.equal(g.planned, wish)
+test('a brush with someone on foot is a word and a jolt, and on it goes', { skip }, async () => {
+  const g = open(); g.settings.people = 'normal'; await g.begin(START, 'x'); go(g, 4)
+  const w = g.traffic.people.list[0], b = g.bike; b.v = 5; w.p = [b.p[0] + Math.cos(b.heading) * 1.2, b.p[1] + Math.sin(b.heading) * 1.2]; w.z = b.z; w.going = false
+  const at = [...b.p] as [number, number]; go(g, 1); assert.ok(g.notes.some((n) => n.kind === 'said')); assert.ok(dist(at, g.bike.p) > 2); assert.equal(g.state, 'riding')
 })
-test('going back after changing the route does not end the ride or skip ahead', { skip }, async () => {
-  const g = await open(), r = g.plan([START, HAIGHT, END], 'calm')!
-  await g.begin(r, 'x'); carry(g, r.pts, 6, 2, 1000)
-  const near = g.router.find([g.bike.p, new Line(r.pts).place(1300).p], 'calm')!
-  assert.ok(near.length < 900); assert.equal(g.change(near), true)
-  carry(g, near.pts, 6, 0, 12); g.rewind(5); for (let i = 0; i < 60; i++) g.step(REST)
-  assert.equal(g.state, 'riding'); assert.ok(g.hud.left!.metres > near.length - 60, `${g.hud.left!.metres} of ${near.length} m left`)
+test('the ride by itself wanders the same way for the same seed, and streets ridden are known after a reload', { skip }, async () => {
+  const c = load(), a = wander(c, START, 0, 7)!, b = wander(c, START, 0, 7)!; assert.deepEqual(a.pts, b.pts); assert.notDeepEqual(wander(c, START, 0, 8)!.pts, a.pts)
+  const store = new Store(box()), g = open(store); await g.begin(START, 'x'); assert.ok(g.ridePilot([START, place(-122.4344, 37.772)])); go(g, 60)
+  assert.ok(g.ride!.metres > 200, `${g.ride!.metres} m`); g.keepRide(); g.keepRide()
+  assert.equal(store.data.rides.length, 1); assert.ok(Math.abs(store.data.metres - g.ride!.metres) < 1, 'counted once'); assert.deepEqual(open(store).explored(), g.explored()); assert.ok(g.explored().done > 0.1)
 })
-test('a ride to a place chosen by name says its name, and finds are kept by record, not by name', { skip }, async () => {
-  const c = load(), store = new Store(box({ 'bike-game': JSON.stringify({ version: 1, found: ['Duboce Park'] }) })), g = await open(store), cafe = c.streets.places.find((p) => p.name === 'The Grind Cafe')!
-  assert.equal(g.explored().places, 1, 'a find from before still counts')
-  const r = g.plan([START, cafe.door!], 'calm')!
-  await g.begin(r, 'to the cafe', false, undefined, cafe); carry(g, r.pts, 6, 2, r.length - 20)
-  assert.equal(g.hud.next?.text, 'Arrive at The Grind Cafe'); carry(g, r.pts, 6, r.length - 20); assert.equal(g.state, 'arrived')
-  const park = c.streets.places.find((p) => p.name === 'Buena Vista Park')!; await g.begin(park.door!, 'x'); for (let i = 0; i < 12; i++) g.step({ ...REST, pedal: 1 })
-  assert.equal(g.goal, null); assert.ok(g.wasFound(park), 'a big park is found at its edge'); assert.ok(store.data.found.includes(park.id))
-})
-test('a slow climb in traffic: no crash comes twice in a row, and the rider is not blamed for being hit from behind', { skip }, async () => {
-  let hits = 0
-  for (const seed of [2, 5, 8, 13]) {
-    const g = await open(new Store(box()), seed); Object.assign(g.settings, { cars: 'normal', bikes: 'normal' })
-    await g.begin(place(-122.4362, 37.76905), 'climb', false, Math.PI)
-    const seen = new Set<number>(); let last = -99
-    for (let i = 0; i < 60 * 75; i++) {
-      const b = g.bike, near = g.traffic.vehicles.some((v) => { const dx = v.p[0] - b.p[0], dy = v.p[1] - b.p[1], fore = dx * Math.cos(b.heading) + dy * Math.sin(b.heading); return fore > 0 && fore - v.len / 2 < 3 && v.v < b.v + 0.3 && Math.abs(-dx * Math.sin(b.heading) + dy * Math.cos(b.heading)) < 1.5 })
-      g.step(near ? { ...REST, brake: 0.5 } : { ...REST, pedal: 1 })
-      for (const n of g.notes) if (/touched/.test(n.text) && !seen.has(n.id)) { seen.add(n.id); hits++; assert.doesNotMatch(n.text, /Leave more room|look behind|Do not pass/, n.text); assert.ok(i - last > 60 * 12, `seed ${seed}: hit again after ${((i - last) / 60).toFixed(0)} s`); last = i }
-    }
-    assert.ok(g.ride!.metres > 60)
-  }
-  assert.ok(hits <= 1, `${hits} crashes on four climbs`)
-})
-test('saving: two tabs keep each other\'s rides, and trouble is said out loud', () => {
-  const shared = box(), a = new Store(shared), b = new Store(shared), pin = (n: string) => ({ at: [0, 0] as [number, number], kind: 'liked' as const, street: n, made: n })
-  const route = (id: string) => ({ id, name: id, mode: 'calm' as const, stops: [], made: id })
-  a.data.pins.push(pin('1')); a.data.routes.push(route('r1')); a.write(); b.data.pins.push(pin('2')); b.data.found.push('Park'); b.write(); a.data.pins.push(pin('3')); a.write()
-  const now = new Store(shared).data
-  assert.deepEqual(now.pins.map((p) => p.street).sort(), ['1', '2', '3']); assert.deepEqual(now.found, ['Park']); assert.equal(now.routes.length, 1)
-  const old = new Store(box({ 'bike-game': JSON.stringify({ version: 1, settings: { units: 'km/h' }, routes: [route('old'), { ...route('new'), mode: 'direct' }, { ...route('odd'), mode: 'teleport' }] }) })); assert.deepEqual([old.data.settings.way, ...old.data.routes.map((r) => r.mode)], ['calm', 'calm', 'direct', 'calm'], 'old saves open, and an unknown kind of route becomes lower stress')
-  a.forget('r1'); assert.equal(new Store(shared).data.routes.length, 0)
-  a.write(); b.write(); assert.equal(new Store(shared).data.routes.length, 0, 'the other tab does not bring a deleted route back')
-  b.data.settings.units = 'km/h'; b.write(); a.write(); assert.equal(new Store(shared).data.settings.units, 'km/h', 'a setting changed in one tab stays changed')
-  const bad = box({ 'bike-game': JSON.stringify({ version: 1, rides: [{ id: 'x' }] }) }), e = new Store(bad); assert.equal(e.data.rides.length, 0); bad.setItem('bike-game', JSON.stringify({ version: 1, rides: [{ id: 'y' }] })); e.write(); assert.equal(e.problem, '')
+test('saving: an old save still opens without its routes, two tabs keep each other\'s rides, and trouble is said out loud', () => {
+  const ride = (id: string) => ({ id, name: id, made: '2026-01-01T00:00:00Z', metres: 100, climb: 0, seconds: 9, path: [] as [number, number][] })
+  const was = box({ 'bike-game': JSON.stringify({ version: 1, settings: { units: 'km/h', light: 'dusk', effort: 'strong', camera: 'near' }, routes: [{ id: 'r', name: 'r', mode: 'calm', stops: [[1, 2]], made: 'x' }], pins: [], rides: [{ ...ride('a'), byLevel: [0, 0, 0, 0], notes: [], done: true }], found: ['n1'] }) })
+  const old = new Store(was).data; assert.equal(old.rides.length, 1); assert.equal(old.settings.hour, 19.5); assert.ok(!('routes' in old)); assert.deepEqual(old.found, ['n1'])
+  const shared = box(), a = new Store(shared), b = new Store(shared)
+  a.data.rides.push(ride('1')); a.write(); b.data.rides.push(ride('2')); b.data.found.push('n5'); b.write(); a.data.rides.push(ride('3')); a.write()
+  const now = new Store(shared).data; assert.deepEqual(now.rides.map((r) => r.id).sort(), ['1', '2', '3']); assert.deepEqual(now.found, ['n5'])
   assert.match(new Store(null).problem, /not letting/)
   const full = new Store({ getItem: () => null, setItem() { throw new Error('full') } } as unknown as Storage); full.write(); assert.match(full.problem, /will not save/)
-  const broken = box({ 'bike-game': '{oops' }), c = new Store(broken); assert.match(c.notice, /could not be read/); c.write(); assert.equal(c.problem, '')
-  const odd = new Store(box({ 'bike-game': JSON.stringify({ version: 1, settings: { fov: 'x', effort: 'huge', cars: 7, keys: { pedal: 3 } }, pins: null }) })).data; assert.deepEqual([odd.settings.fov, odd.settings.effort, odd.settings.cars, odd.pins], [62, 'steady', 'normal', []]); assert.equal(odd.settings.keys.pedal, undefined); assert.equal(broken.was['bike-game-unreadable'], '{oops')
+  assert.match(new Store(box({ 'bike-game': '{oops' })).notice, /could not be read/)
 })

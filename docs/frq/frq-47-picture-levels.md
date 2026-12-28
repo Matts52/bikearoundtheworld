@@ -1,6 +1,6 @@
 # FRQ-47: Picture levels a player can trust
 
-Status: requested, 2026-12-27, as part of [FRQ-34](frq-34-photoreal-city.md), from the player's screenshot of another game's settings. Requirement: RIDE-2. Owner: `gameplay-engineer` agent, with the `performance-engineer` agent. Size: small; the levels themselves are [FRQ-31](frq-31-steady-frames-on-any-machine.md) and [FRQ-27](frq-27-detail-by-distance.md) part E.
+Status: built in [cycle 9](../cycles/cycle-9-photoreal.md): low, medium, high, film. Before: requested, 2026-12-27, as part of [FRQ-34](frq-34-photoreal-city.md), from the player's screenshot of another game's settings. Requirement: RIDE-2. Owner: `gameplay-engineer` agent, with the `performance-engineer` agent. Size: small; the levels themselves are [FRQ-31](frq-31-steady-frames-on-any-machine.md) and [FRQ-27](frq-27-detail-by-distance.md) part E.
 
 ## Request
 

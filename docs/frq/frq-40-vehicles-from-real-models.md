@@ -1,6 +1,6 @@
 # FRQ-40: Vehicles from real models
 
-Status: requested, 2026-12-27, as part of [FRQ-34](frq-34-photoreal-city.md). Requirements: CITY-1, LIFE-1. Owner: `rendering-engineer` agent. Size: medium. After [CHORE-22](../chores/chore-22-asset-pipeline.md) and [CHORE-23](../chores/chore-23-asset-ledger-and-credits.md); shares `movers.ts` with [FRQ-26](frq-26-a-lighter-scene.md) part A.
+Status: built in [cycle 9](../cycles/cycle-9-photoreal.md), waiting for the player's verdict. Before: requested, 2026-12-27, as part of [FRQ-34](frq-34-photoreal-city.md). Requirements: CITY-1, LIFE-1. Owner: `rendering-engineer` agent. Size: medium. After [CHORE-22](../chores/chore-22-asset-pipeline.md) and [CHORE-23](../chores/chore-23-asset-ledger-and-credits.md); shares `movers.ts` with [FRQ-26](frq-26-a-lighter-scene.md) part A.
 
 ## Request
 

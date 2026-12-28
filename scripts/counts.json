@@ -1,0 +1,42 @@
+{
+ "sf-wiggle valencia": {
+  "MB before the first pedal": 34,
+  "files before the first pedal": 78,
+  "draw calls": 588,
+  "triangles": 3926255,
+  "objects": 1264,
+  "shapes held": 430,
+  "pictures held": 183,
+  "graphics MB": 948
+ },
+ "sf-wiggle market": {
+  "MB before the first pedal": 33.8,
+  "files before the first pedal": 77,
+  "draw calls": 829,
+  "triangles": 4481076,
+  "objects": 1322,
+  "shapes held": 532,
+  "pictures held": 203,
+  "graphics MB": 947
+ },
+ "new-york chrystie": {
+  "MB before the first pedal": 30.7,
+  "files before the first pedal": 79,
+  "draw calls": 600,
+  "triangles": 5327832,
+  "objects": 1337,
+  "shapes held": 455,
+  "pictures held": 171,
+  "graphics MB": 1029
+ },
+ "new-york 2nd-av": {
+  "MB before the first pedal": 30.7,
+  "files before the first pedal": 77,
+  "draw calls": 979,
+  "triangles": 8021365,
+  "objects": 1239,
+  "shapes held": 610,
+  "pictures held": 269,
+  "graphics MB": 1145
+ }
+}

@@ -1,6 +1,6 @@
 # BUG-41: In Baku, cutting a bend of a path takes you off the bike
 
-Status: open. Found 2026-12-28 by the `playtester` agent in [round 2](../critiques/baku-round-2.md), with a script that steers clumsily; nobody has met it by hand yet. Severity: medium, on the first ride a new player is offered. Owner: the `gameplay-engineer` agent, `src/app/game.ts`.
+Status: fixed in [cycle 9](../cycles/cycle-9-photoreal.md): nothing takes the rider off the bike. Before: open. Found 2026-12-28 by the `playtester` agent in [round 2](../critiques/baku-round-2.md), with a script that steers clumsily; nobody has met it by hand yet. Severity: medium, on the first ride a new player is offered. Owner: the `gameplay-engineer` agent, `src/app/game.ts`.
 
 ## What happens
 

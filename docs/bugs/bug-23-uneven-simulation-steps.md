@@ -1,6 +1,6 @@
 # BUG-23: Simulation steps are uneven, and the worst sits at the budget
 
-Status: open, found by measurement 2026-12-27 ([research 9, finding 10](../research/09-performance-investigation.md#10-the-simulation)). Severity: low. **The evidence is mixed; read "Measured" before acting.** Owner: `traffic-engineer` agent. Size: medium. Part of [FRQ-24](../frq/frq-24-world-class-speed.md).
+Status: better in [cycle 9](../cycles/cycle-9-photoreal.md); worst step about 5 ms, over the budget of 4. Before: open, found by measurement 2026-12-27 ([research 9, finding 10](../research/09-performance-investigation.md#10-the-simulation)). Severity: low. **The evidence is mixed; read "Measured" before acting.** Owner: `traffic-engineer` agent. Size: medium. Part of [FRQ-24](../frq/frq-24-world-class-speed.md).
 
 ## What happens
 

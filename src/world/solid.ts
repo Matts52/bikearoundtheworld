@@ -7,19 +7,23 @@ import { apart, type Ground, RIM } from './ground.ts'
 import { type PackStreets, type PackTile, tileOf } from './pack.ts'
 import type { Masonry, Piece } from './masonry.ts'
 
+export type What = 'parked car' | 'wall' | 'tree'
 export interface Parked { p: Vec; heading: number; len: number; width: number; tint: number; shape: 0 | 1 | 2 }
 /** Length and width of a parked car by shape, metres. */
 export const PARKED_SIZE: [number, number][] = [[4.5, 1.78], [4.7, 1.85], [5.4, 1.95]]
 /** z: a railing or a river bank, only for those at that height. rail: only for those within reach of its foot. top: a building's roof, no matter to someone on a bridge above it. Without either, a wall for everyone. */
 interface Wall { a: Vec; b: Vec; nx: number; ny: number; z?: number; top?: number; rail?: true }
 
+/** Where a tree stands, and half its thickness, metres. */
+type Trunk = [x: number, y: number, r: number]
 /** Holds what stands in the tiles that are open. What a tile holds never depends on which others are open. */
 export class Solid {
   private graph: LaneGraph
   private ground?: Ground
   private size: number
   private share: number
-  private tiles = new Map<string, { parked: Parked[]; walls: Wall[] }>()
+  private tiles = new Map<string, { parked: Parked[]; walls: Wall[]; trunks: Trunk[] }>()
+  private trunks = new Grid<Trunk>(12)
   private cars = new Grid<Parked>(12)
   private walls = new Grid<Wall>(12)
   private stone: Masonry | null
@@ -44,7 +48,10 @@ export class Solid {
       const L = Math.hypot(c[0] - a[0], c[1] - a[1])
       if (L > 0.1) { const w = { a, b: c, nx: -(c[1] - a[1]) / L, ny: (c[0] - a[0]) / L, top }; walls.push(w); this.walls.add(w, ...wallBox(w)) }
     } }
-    this.tiles.set(key, { parked, walls })
+    // Thickness is ASSUMED: thin enough that nobody hits a tree they seem to pass. A bush or a boulder in a park stops nobody.
+    const trunks: Trunk[] = [...tile.trees.map((t): Trunk => [t[0], t[1], 0.14]), ...(tile.parkTrees ?? []).filter((t) => t[4] !== 'bush').map((t): Trunk => [t[0], t[1], 0.2])]
+    for (const t of trunks) this.trunks.add(t, t[0], t[1])
+    this.tiles.set(key, { parked, walls, trunks })
     return parked
   }
   /** Walls, gates and railings that stand for good, put up when a tile by them first opens. The tile without the buildings they replace. */
@@ -57,6 +64,7 @@ export class Solid {
     if (!t) return
     for (const c of t.parked) this.cars.remove(c, ...carBox(c))
     for (const w of t.walls) this.walls.remove(w, ...wallBox(w))
+    for (const k of t.trunks) this.trunks.remove(k, k[0], k[1])
     this.tiles.delete(key)
   }
   private park(key: string): Parked[] {
@@ -107,14 +115,18 @@ export class Solid {
   }
   parkedNear(p: Vec, r: number) { return this.cars.around(p, r) }
   /** Pushes a circle out of anything solid on its level. Returns what was hit and the way out, or null. Of several things it is the deepest, so the order in which tiles came does not matter. */
-  push(p: Vec, r: number, z?: number): { what: 'parked car' | 'wall'; p: Vec; nx: number; ny: number } | null {
-    let best: { what: 'parked car' | 'wall'; p: Vec; nx: number; ny: number } | null = null, deep = 0
-    const take = (what: 'parked car' | 'wall', out: { p: Vec; nx: number; ny: number }) => { const d = Math.hypot(out.p[0] - p[0], out.p[1] - p[1]); if (d > deep + 1e-9 || (best && Math.abs(d - deep) <= 1e-9 && (out.p[0] - best.p[0] || out.p[1] - best.p[1]) < 0)) { deep = Math.max(d, deep); best = { what, ...out } } }
+  push(p: Vec, r: number, z?: number): { what: What; p: Vec; nx: number; ny: number } | null {
+    let best: { what: What; p: Vec; nx: number; ny: number } | null = null, deep = 0
+    const take = (what: What, out: { p: Vec; nx: number; ny: number }) => { const d = Math.hypot(out.p[0] - p[0], out.p[1] - p[1]); if (d > deep + 1e-9 || (best && Math.abs(d - deep) <= 1e-9 && (out.p[0] - best.p[0] || out.p[1] - best.p[1]) < 0)) { deep = Math.max(d, deep); best = { what, ...out } } }
     for (const c of this.cars.around(p, r)) {
       const out = outOfBox(p, r, c.p, c.heading, c.len, c.width)
       if (out) take('parked car', out)
     }
     if (best) return best
+    for (const [x, y, thick] of this.trunks.around(p, r + 0.3)) {
+      const dx = p[0] - x, dy = p[1] - y, d = Math.hypot(dx, dy), out = r + thick
+      if (d < out && d > 1e-6 && !(z !== undefined && this.ground?.decks.size && z - this.ground.height(x, y) > RIM * 4)) take('tree', { p: [x + (dx / d) * out, y + (dy / d) * out], nx: dx / d, ny: dy / d })
+    }
     for (const w of this.walls.around(p, r)) {
       if (apart(w.z, z) || (w.rail && z !== undefined && Math.abs(z - w.z!) > 0.6) || (w.top !== undefined && z !== undefined && z > w.top)) continue
       const ex = w.b[0] - w.a[0], ey = w.b[1] - w.a[1], t = Math.max(0, Math.min(1, ((p[0] - w.a[0]) * ex + (p[1] - w.a[1]) * ey) / (ex * ex + ey * ey)))
@@ -122,6 +134,19 @@ export class Solid {
       if (d < r && d > 1e-6) take('wall', { p: [p[0] + (dx / d) * (r - d), p[1] + (dy / d) * (r - d)], nx: dx / d, ny: dy / d })
     }
     return best
+  }
+  /** How much of the way from one place to another is free of walls, 0 to 1, for a camera at height z. */
+  sight(a: Vec, b: Vec, z: number): number {
+    const dx = b[0] - a[0], dy = b[1] - a[1]
+    let free = 1
+    for (const w of this.walls.near(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1]))) {
+      if (w.z !== undefined || (w.top !== undefined && z > w.top)) continue
+      const ex = w.b[0] - w.a[0], ey = w.b[1] - w.a[1], cross = dx * ey - dy * ex
+      if (Math.abs(cross) < 1e-9) continue
+      const qx = w.a[0] - a[0], qy = w.a[1] - a[1], t = (qx * ey - qy * ex) / cross, u = (qx * dy - qy * dx) / cross
+      if (t > 0 && t < free && u >= 0 && u <= 1) free = t
+    }
+    return free
   }
 }
 type Box = [number, number, number, number]

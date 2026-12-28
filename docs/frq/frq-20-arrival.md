@@ -1,6 +1,6 @@
 # FRQ-20: Arrival as the reason for the ride
 
-Status: requested 2026-12-27. From the player's ask for "a better designed experience"; the parts below are a playtest's reading, to be confirmed ([critique](../critiques/cycle-3-design-and-feel.md), [direction](../design/experience-direction.md)). Requirements: ROUTE-2 (compare), ROUTE-4 (say what the lower-stress way costs), ROUTE-3 (GPX), EXPL-1. Size: medium. Continues backlog item 19, "arrival's many buttons". Owners: `game-designer` agent to design, `gameplay-engineer` agent to build, `cycling-safety-expert` agent for every word about how the ride went.
+Status: withdrawn 2026-12-28: the player took route planning out. Before: requested 2026-12-27. From the player's ask for "a better designed experience"; the parts below are a playtest's reading, to be confirmed ([critique](../critiques/cycle-3-design-and-feel.md), [direction](../design/experience-direction.md)). Requirements: ROUTE-2 (compare), ROUTE-4 (say what the lower-stress way costs), ROUTE-3 (GPX), EXPL-1. Size: medium. Continues backlog item 19, "arrival's many buttons". Owners: `game-designer` agent to design, `gameplay-engineer` agent to build, `cycling-safety-expert` agent for every word about how the ride went.
 
 ## Request
 

@@ -1,6 +1,6 @@
 # FRQ-43: The city from far and above
 
-Status: requested, 2026-12-27, as part of [FRQ-34](frq-34-photoreal-city.md). Requirements: CITY-1, CITY-3. Owners: `geospatial-engineer` agent, then `rendering-engineer` agent. Size: large. Builds on [FRQ-27](frq-27-detail-by-distance.md) part D, which stands plain blocks to the horizon.
+Status: built in [cycle 9](../cycles/cycle-9-photoreal.md), waiting for the player's verdict. Before: requested, 2026-12-27, as part of [FRQ-34](frq-34-photoreal-city.md). Requirements: CITY-1, CITY-3. Owners: `geospatial-engineer` agent, then `rendering-engineer` agent. Size: large. Builds on [FRQ-27](frq-27-detail-by-distance.md) part D, which stands plain blocks to the horizon.
 
 ## Request
 

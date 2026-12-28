@@ -1,6 +1,6 @@
 # FRQ-42: What stands between the kerb and the wall
 
-Status: requested, 2026-12-27, as part of [FRQ-34](frq-34-photoreal-city.md). Requirements: CITY-1, EXPL-1. Owner: `rendering-engineer` agent; placing rules reviewed by the `cycling-safety-expert` agent. Size: medium.
+Status: built in [cycle 9](../cycles/cycle-9-photoreal.md), waiting for the player's verdict. Before: requested, 2026-12-27, as part of [FRQ-34](frq-34-photoreal-city.md). Requirements: CITY-1, EXPL-1. Owner: `rendering-engineer` agent; placing rules reviewed by the `cycling-safety-expert` agent. Size: medium.
 
 ## Request
 

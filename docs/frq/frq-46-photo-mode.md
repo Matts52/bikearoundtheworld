@@ -1,6 +1,6 @@
 # FRQ-46: Photo mode, and a clean screen
 
-Status: requested, 2026-12-27, as part of [FRQ-34](frq-34-photoreal-city.md), from the player's screenshots of another game's menus ("Photo", "Hide all this", "Street and map"). Requirements: EXPL-1, RIDE-2. Owner: `gameplay-engineer` agent. Size: small.
+Status: built in [cycle 9](../cycles/cycle-9-photoreal.md), waiting for the player's verdict. Before: requested, 2026-12-27, as part of [FRQ-34](frq-34-photoreal-city.md), from the player's screenshots of another game's menus ("Photo", "Hide all this", "Street and map"). Requirements: EXPL-1, RIDE-2. Owner: `gameplay-engineer` agent. Size: small.
 
 ## Request
 

@@ -1,17 +1,16 @@
 ---
 name: route-safety-review
-description: Review stress scoring, route suggestions and safety wording. Use after any change to src/route, bikeway data, hazard teaching or text about safety.
+description: Review what the game shows and says about riding in traffic. Use after any change to bikeway data, signs, signals, simulated drivers near the bike, or text about streets and safety.
 ---
 
-# Route safety review
+# Street and safety review
 
-1. **Score by hand** 15 segments and 5 crossings from the LTS tables in `docs/research/04-traffic-and-safety.md`, before seeing the game's answer. Include Class I, II, III and IV, a steep block and an unknown.
-2. **Compare.** Any score lower than yours is a blocker until explained. Higher is a finding.
-3. **Weakest link**: check that one LTS 4 crossing raises the whole route, and that the player is shown where.
-   In Baku read the tables in km/h, by `docs/design/baku-safety-ruling.md`: a street without a limit is a range, not a level. Check too that a left turn from two or more lanes says to push across, that a route keeps to a bikeway beside the street without a long detour, and that no words call an unsigned junction one where others will stop.
-4. **Unknowns**: remove a speed or lane count and confirm that the score becomes "at least N, unknown", not a calm guess.
-5. **Three routes** a local would judge: Panhandle to Market St by the Wiggle; Market St to 19th St by Valencia; one across the hills. In Baku: 28 May station to the Old City; the Old City up to the Flame Towers; along the seafront across Neftçilər Avenue. Ask of each: would you send a nervous friend this way?
-6. **Words**: search all player text. "Safe", "safest" and "danger score" must not describe a route. Each suggestion shows why, its data date, and that conditions change.
-7. **Export** the route as GPX, read it back, and check that it does not use a one-way street backwards, stairs or a pedestrian-only way.
+The game is free roam: it plans no routes, scores no streets and gives no advice for riding outside. This review checks that it does not mislead by what it shows and says. The scoring this skill once checked went out with the planner on 2026-12-28; its tables stay in `docs/research/04-traffic-and-safety.md`.
+
+1. **Words**: search all player text. "Safe", "safest", "calm" and "danger" must not describe a street. Nothing tells the player what to do on a real street.
+2. **Bikeways**: at 10 places, compare kind, side and direction with the pack's source. A painted sharrow is not a bike lane; a doubted or assumed one is not drawn as known.
+3. **Signs and lights**: signs come from records. Where a city has none, the game says they are assumed. In Baku read `docs/design/baku-safety-ruling.md`.
+4. **Drivers**: they brake for the bike and never aim for it. Riding on the sidewalk or against the traffic is allowed, and the game neither praises nor punishes it.
+5. **Unknowns**: remove a speed or lane count and confirm that nothing turns it into a calm-looking default.
 
 Report: place, expected, shown, source, severity.

@@ -1,6 +1,6 @@
 # BUG-1: The first loading screen is far too slow
 
-Status: open, reported by Matt, the player, 2026-12-26. Severity: high. **Matt's verdict: far too slow, and unacceptable.** **Partly better since the city loads in tiles ([larger map](../cycles/cycle-2-larger-map.md)): first pedal 4.5 s, from 6.1; longest block 0.6 s, from 1.8. Not fixed: the targets below are not met.** Timed again on 2026-12-27, title screen and Saskatoon included: see "Measured again" below. The lasting fix is [FRQ-25](../frq/frq-25-instant-start.md). The sections between describe the state before the city loaded in tiles.
+Status: partly: the first screen is up in under a second since [cycle 9](../cycles/cycle-9-photoreal.md); the city still takes about 10 s or more. Before: open, reported by Matt, the player, 2026-12-26. Severity: high. **Matt's verdict: far too slow, and unacceptable.** **Partly better since the city loads in tiles ([larger map](../cycles/cycle-2-larger-map.md)): first pedal 4.5 s, from 6.1; longest block 0.6 s, from 1.8. Not fixed: the targets below are not met.** Timed again on 2026-12-27, title screen and Saskatoon included: see "Measured again" below. The lasting fix is [FRQ-25](../frq/frq-25-instant-start.md). The sections between describe the state before the city loaded in tiles.
 
 ## What happens
 

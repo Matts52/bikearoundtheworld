@@ -1,6 +1,6 @@
 # FRQ-26: A lighter scene
 
-Status: requested, 2026-12-27, as part of [FRQ-24](frq-24-world-class-speed.md). Requirement: CITY-1. Evidence: [research 9, findings 1 and 2](../research/09-performance-investigation.md#1-a-frame-is-nearly-all-renderer). Owner: `rendering-engineer` agent.
+Status: partly in [cycle 9](../cycles/cycle-9-photoreal.md): pools and fewer draws, but more triangles. Before: requested, 2026-12-27, as part of [FRQ-24](frq-24-world-class-speed.md). Requirement: CITY-1. Evidence: [research 9, findings 1 and 2](../research/09-performance-investigation.md#1-a-frame-is-nearly-all-renderer). Owner: `rendering-engineer` agent.
 
 ## Request
 

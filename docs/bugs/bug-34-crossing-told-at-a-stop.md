@@ -1,6 +1,6 @@
 # BUG-34: A stop in mid-block, or an imported ride, tells of the next crossing far too early
 
-Status: fixed 2026-12-27 in every city, not yet ridden by the player. Found 2026-12-27 in a check of the game in the [Baku lifecycle](../cycles/baku-lifecycle.md) (`artifacts/qa1/t13.ts` and `t14.ts`), and present on `main` as well. Severity: medium. The words are true, but of a place that can be more than 100 m further on, and they come twice. Owner: the `geospatial-engineer` agent, who has `src/route` in this lifecycle.
+Status: closed: no route directions since [cycle 9](../cycles/cycle-9-photoreal.md). Before: fixed 2026-12-27 in every city, not yet ridden by the player. Found 2026-12-27 in a check of the game in the [Baku lifecycle](../cycles/baku-lifecycle.md) (`artifacts/qa1/t13.ts` and `t14.ts`), and present on `main` as well. Severity: medium. The words are true, but of a place that can be more than 100 m further on, and they come twice. Owner: the `geospatial-engineer` agent, who has `src/route` in this lifecycle.
 
 ## What happened
 

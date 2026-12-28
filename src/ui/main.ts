@@ -1,111 +1,70 @@
+// The first thing that runs: the world map and its menu. It stays small. The game itself, three.js and a city are fetched when a city is chosen, or quietly before that once the map is up.
 import './style.css'
-import { Game } from '../app/game.ts'
+import { Controls } from '../app/input.ts'
 import { Store } from '../app/save.ts'
-import type { Route } from '../route/router.ts'
-import { cityOf, HOME } from '../world/cities.ts'
-import { controls } from './controls.ts'
+import { CITIES, cityOf, HOME, listed } from '../world/cities.ts'
 import { h } from './dom.ts'
-import { credit } from './facts.ts'
-import { home } from './home.ts'
-import { HudView } from './hud.ts'
-import { library } from './library.ts'
-import { arrived, pause, street } from './ride.ts'
-import { Scout } from './scout.ts'
-import { settings } from './settings.ts'
-import { type Screens, Shell } from './shell.ts'
+import { Shell } from './shell.ts'
+import { Side } from './side.ts'
+import { WorldMap } from './world/map.ts'
 
-const ui = document.getElementById('ui')!, canvas = document.getElementById('view') as HTMLCanvasElement, ask = new URLSearchParams(location.search)
-const bar = h('i'), what = h('p', {}, 'Starting'), loading = h('div.loading', {}, h('h1', {}, 'Wiggle'), h('div.bar', {}, bar), what)
-ui.append(loading)
-const tell = async (part: number, text: string) => { bar.style.width = `${part * 100}%`; what.textContent = text; await new Promise((ok) => setTimeout(ok, 16)) }
-
+const root = document.documentElement, ui = document.getElementById('ui')!, canvas = document.getElementById('view') as HTMLCanvasElement, ask = new URLSearchParams(location.search), base = import.meta.env.BASE_URL
 let box: Storage | null = null
 try { box = localStorage } catch { /* Private windows may refuse. The game still runs; it says it cannot save. */ }
-const store = new Store(box)
+const store = new Store(box), { settings } = store.data
+const named = CITIES.some((c) => c.id === ask.get('city')) ? ask.get('city')! : null
 
-/** The city in the address, or the one played last. */
-const CITY = cityOf(ask.get('city') ?? store.data.city)
-/** Opens the game again in another city. */
-const move = (id: string) => { store.data.city = id; store.write(); const to = new URL(location.href); to.search = ''; to.searchParams.set('city', id); location.assign(to) }
+let map: WorldMap | null = null, going = false
+const changed = () => { root.classList.toggle('big', settings.bigText); root.classList.toggle('calm', settings.calm); map?.light() }
+const shell = new Shell(ui), keys = new Controls(window, () => settings)
+const side = new Side({ store, base, city: () => map?.chosen ?? chosen, game: null, changed, again: () => {} })
+let chosen = named ?? store.data.city
+changed()
 
-async function start() {
-  const game = await Game.load(import.meta.env.BASE_URL, CITY.id, store, tell, Number(ask.get('seed') ?? 1))
-  await game.show(canvas, ask.has('webgl'), tell)
-  document.title = `Wiggle: ride ${CITY.name}`
-  if (store.data.city !== CITY.id) { store.data.city = CITY.id; store.write() }
-  const stops = CITY.ride.stops.map((p) => game.local(p)), suggested = game.plan(stops, 'calm')!
-  // Behind the title: ridden round and round.
-  const scene = CITY.scene ? game.plan(CITY.scene.map((p) => game.local(p)), 'calm') ?? suggested : suggested
-  await tell(0.95, 'Painting the road')
-  const hud = new HudView(game), scout = new Scout(game), shell = new Shell(game), bottom = credit(game)
-  game.view.onLost = () => { if (game.state === 'riding') game.setState('paused'); shell.panel('lost', 'The picture stopped', [h('p', {}, 'The graphics device was lost. Your ride is kept. Reload to go on.')], [shell.button('Reload', () => location.reload(), 'main')]) }
-  const fit = () => game.view.resize(innerWidth, innerHeight)
-  const refresh = () => { document.documentElement.classList.toggle('big', game.settings.bigText); document.documentElement.classList.toggle('calm', game.settings.calm); fit() }
-  addEventListener('resize', fit); refresh()
+const what = h('p', { role: 'status' }), bar = h('i'), title = h('h2')
+const progress = h('div.loading', { hidden: true }, title, h('div.bar', { 'aria-hidden': true }, bar), what)
+const tell = async (part: number, text: string) => { bar.style.transform = `scaleX(${part})`; what.textContent = text; await new Promise((ok) => setTimeout(ok, 16)) }
 
-  let shownFor: Route | null = null // the ridden route the map was last opened on, so changes being made are not lost. It leaves the map when the ride ends
-  const waited = () => { if (shell.name === 'wait' && !game.busy) s.main() /* a later start may still be on its way */ }
-  const s: Screens = {
-    game, shell, suggested, refresh, move,
-    go: (where, name, goal = null, look) => { shell.wait(); shownFor = null; hud.hint(!store.data.rodeBefore || (store.data.rides.at(-1)?.metres ?? 0) < 300); void game.begin(where, name, false, look, goal).then(waited) },
-    wander: () => s.go(game.local(CITY.wander.at), 'Wander', null, (CITY.wander.look * Math.PI) / 180),
-    resume: () => { shell.clear(); game.setState('riding') },
-    leave: () => { game.finish(false); game.ride = null; shell.wait(); if (shownFor) { shownFor = null; scout.reset() } void game.begin(scene, '', true).then(waited) },
-    map: (on, back, goal = null) => {
-      const riding = game.state === 'riding'
-      if (riding) game.setState('paused')
-      shell.put('map', scout.el)
-      const live = game.state === 'paused' && game.ride !== null
-      scout.onChange = live ? (r, name, to) => {
-        const was = game.ride!.route, ok = game.change(r, to)
-        if (ok && JSON.stringify(was) !== JSON.stringify(game.ride!.route)) game.ride!.name = name // another route, so not the city's own ride any more
-        if (ok) s.resume()
-        return ok
-      } : null
-      scout.onClose = back ?? (riding ? s.resume : s.main)
-      if (on && 'runs' in on) scout.show(on, goal)
-      else if (live && !on && game.planned && shownFor !== game.planned) { shownFor = game.planned; scout.show(game.planned, game.goal) } else scout.open(on, goal)
-    },
-    main: () => { if (game.state === 'title') home(s); else if (game.state === 'paused') pause(s); else if (game.state === 'arrived') arrived(s); else shell.clear() },
-    settings: () => settings(s), controls: () => controls(s), library: () => library(s),
-  }
-  scout.home = stops[0]
-  scout.onRide = (r, name, goal) => s.go(r, name, goal)
-  scout.onDrop = (p) => s.go(p, 'Wander')
-  game.onChange = () => { if (shell.name === '' || shell.name === 'wait' || game.state === 'arrived') s.main() }
-  game.onMenu = (w) => {
-    if (shell.name === 'wait') return
-    if (w === 'info') { if (game.state === 'riding' && game.on) { game.setState('paused'); street(s) } else if (shell.name === 'street') s.resume() }
-    else if (shell.name === 'lost') return
-    else if (shell.name === 'map') { if (w === 'map' || !scout.back()) scout.onClose() }
-    else if (w === 'map') s.map()
-    else if (shell.name === 'pause') s.resume(); else s.main()
-  }
-  addEventListener('pagehide', () => { if (game.state !== 'title') game.finish(false) })
-  document.addEventListener('visibilitychange', () => { if (document.hidden && game.state === 'riding') { game.setState('paused') } })
+/** The program of the game, asked for once. */
+let program: Promise<typeof import('./play.ts')> | null = null
+const code = () => (program ??= import('./play.ts').catch((e: Error) => { program = null; throw e }))
 
-  ui.append(hud.el, shell.layer, bottom); hud.above(bottom)
-  const loop = (now: number) => {
-    requestAnimationFrame(loop)
-    if (shell.name !== 'map') { const t = performance.now(); game.frame(now); game.frames.push(performance.now() - t); if (game.frames.length > 4000) game.frames.shift() } else { game.controls.poll(); scout.draw() }
-    hud.el.hidden = !(game.state === 'riding' || game.state === 'paused') || shell.name === 'map'; bottom.hidden = shell.name === 'map'
-    if (game.state === 'riding') hud.update(now)
-  }
-  // For tests and screenshots: ?ride=wiggle, ?ride=embarcadero, ?ride=shortest or ?ride=lon,lat (&look=degrees, 90 is north) starts at once; &auto lets the pilot ride it.
-  const ride = ask.get('ride')
-  Object.assign(window, { game, scout })
-  if (ride) {
-    const other = CITY.more?.[ride], at = ride.split(',').map(Number), where = at.length === 2 && at.every(Number.isFinite) ? game.local([at[0], at[1]]) : ride === 'shortest' ? game.plan([stops[0], stops[stops.length - 1]], 'shortest')! : other ? game.suggest(other)! : suggested
-    await game.begin('pts' in where || game.router.snap(where) ? where : suggested, (other ?? CITY.ride).name, false, ask.has('look') ? (Number(ask.get('look')) * Math.PI) / 180 : undefined)
-    if (ask.has('auto') && 'pts' in where) game.ridePilot()
-  } else await game.begin(scene, '', true)
-  requestAnimationFrame(loop)
-  loading.remove()
-  document.documentElement.dataset.ready = 'yes'
+async function go(id: string) {
+  if (going) return
+  going = true; chosen = id; side.toggle(false, false); side.tab.hidden = true
+  const city = cityOf(id); title.textContent = city.name; progress.hidden = false; root.classList.add('leaving')
+  map?.fly(id)
+  try {
+    await tell(0.02, 'Fetching the game')
+    const { play } = await code(), game = await play({ city, store, base, ask, ui, canvas, shell, side, tell, leave })
+    Object.assign(window, { game }); keys.riding = false; cancelAnimationFrame(beat)
+    progress.classList.add('done'); setTimeout(() => progress.remove(), 600)
+    root.dataset.ready = 'yes'; void map?.land(); map = null
+  } catch (e) { failed(e as Error, city.name) }
 }
-start().catch((error: Error) => {
+function failed(error: Error, name: string) {
   console.error(error)
-  loading.replaceChildren(h('h1', {}, 'Wiggle'), h('p', { role: 'alert' }, error.message === 'missing-pack' ? 'The city has not been built yet. In the project folder run: npm run data:get, then npm run data:build, and reload.' : error instanceof TypeError && /fetch|network|load failed/i.test(error.message) ? 'The city could not be downloaded. Check your connection and reload.' : `The game could not start: ${error.message}. Try adding ?webgl to the address, or another browser.`),
-    // Never stuck in a city that will not open.
-    ...(CITY.id === HOME ? [] : [h('button.main', { onclick: () => move(HOME) }, `Open ${cityOf(HOME).name}`)]))
-})
+  const text = error.message === 'missing-pack' ? `${name} has not been built yet. In the project folder run: npm run data:get, then npm run data:build, and reload.`
+    : error instanceof TypeError && /fetch|network|load failed|import/i.test(error.message) ? `${name} could not be downloaded. Check your connection and try again.` : `${name} could not start: ${error.message}. Try adding ?webgl to the address, or another browser.`
+  progress.hidden = false; progress.replaceChildren(h('h2', {}, 'That did not work'), h('p', { role: 'alert' }, text), h('button.main', { onclick: leave }, 'Back to the map')); progress.querySelector('button')!.focus()
+}
+/** The world map again, from the start: it is there in a moment, and the last city leaves nothing behind. */
+function leave() { const to = new URL(location.href); for (const k of ['city', 'ride', 'look', 'auto']) to.searchParams.delete(k); location.assign(to) }
+
+// ---------- The gamepad works on the map too, before there is a game to ask for it.
+let beat = 0
+const poll = () => { keys.poll(); beat = requestAnimationFrame(poll) }
+shell.use(keys, true); shell.onBack = () => { if (going) return; if (side.open) side.toggle(false); else map?.focus() }
+
+if (store.problem || store.notice) ui.append(h('p.alert', { role: 'alert' }, [store.problem, store.notice].filter(Boolean).join(' ')))
+ui.append(side.tab, side.el, progress)
+if (ask.has('ride')) void go(chosen)
+else {
+  map = new WorldMap({ cities: listed(named ?? undefined), chosen: listed(named ?? undefined).some((c) => c.id === chosen) ? chosen : HOME, base, hour: () => settings.hour, calm: () => settings.calm, pick: (id) => void go(id) })
+  map.el.querySelectorAll('.pins').forEach((e) => e.setAttribute('data-zone', 'cities'))
+  ui.prepend(map.el); side.restore(); if (!side.open) map.focus(); poll()
+  // Once the map is up and the page is idle: the program, and the pictures and streets of the city chosen, so that the flight is short. Not for someone who saves data.
+  const thrifty = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData
+  const soon = () => { if (going || thrifty) return; map?.warm(); void code().catch(() => {}); const id = map?.chosen ?? chosen; for (const f of ['pack.json', 'streets.json', 'city.json', 'ground.bin', 'far.bin']) void fetch(`${base}${id}/${f}`, { priority: 'low' } as RequestInit).then((r) => r.blob()).catch(() => {}) }
+  const wait = setInterval(() => { if (root.dataset.map === 'yes' || map?.el.classList.contains('plain')) { clearInterval(wait); (window.requestIdleCallback ?? setTimeout)(() => setTimeout(soon, 900)) } }, 100)
+}

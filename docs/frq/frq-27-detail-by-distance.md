@@ -1,6 +1,6 @@
 # FRQ-27: Detail by distance, and the far city
 
-Status: requested, 2026-12-27, as part of [FRQ-24](frq-24-world-class-speed.md). Requirement: CITY-1. Evidence: [research 9, finding 2](../research/09-performance-investigation.md#2-what-a-frame-draws). Takes over part B of [FRQ-9](frq-9-load-as-you-ride.md). Owner: `rendering-engineer` agent; pack changes by the `geospatial-engineer` agent.
+Status: built for trees, vehicles, people, fronts and the far city in [cycle 9](../cycles/cycle-9-photoreal.md). Before: requested, 2026-12-27, as part of [FRQ-24](frq-24-world-class-speed.md). Requirement: CITY-1. Evidence: [research 9, finding 2](../research/09-performance-investigation.md#2-what-a-frame-draws). Takes over part B of [FRQ-9](frq-9-load-as-you-ride.md). Owner: `rendering-engineer` agent; pack changes by the `geospatial-engineer` agent.
 
 ## Request
 

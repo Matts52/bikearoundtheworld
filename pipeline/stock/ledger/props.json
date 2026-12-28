@@ -1,0 +1,374 @@
+[
+ {
+  "id": "trashbag",
+  "what": "Trash bag, a model",
+  "author": "Benny Weimer, Poly Haven",
+  "page": "https://polyhaven.com/a/trashbag",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "model.gltf": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/trashbag/trashbag_1k.gltf",
+    "sha256": "22202e1ec48d924577584dce6751d5ab198fd7c0aee44602e9a7317b5b60a4a7"
+   },
+   "textures/trashbag_nor_gl_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/trashbag/trashbag_nor_gl_1k.jpg",
+    "sha256": "33ddb9711bb3ab2ff1ed19fa361a4251909643fada7e5579a28f6346a58b4daf"
+   },
+   "textures/trashbag_diff_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/trashbag/trashbag_diff_1k.jpg",
+    "sha256": "676e01cbeef39b51c9ecd67315c952a605c8db9c11544fbe11e14dcbd00be27f"
+   },
+   "textures/trashbag_arm_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/trashbag/trashbag_arm_1k.jpg",
+    "sha256": "95e69ba47bc7b84f342cdbe4385cfab670295827740fb09407b967ea2114c0aa"
+   },
+   "trashbag.bin": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/trashbag/trashbag.bin",
+    "sha256": "7bfac5b9c39a058af347944b437f712718ec129ec883c16339179862cc155fe2"
+   }
+  },
+  "changed": "Thinned, pictures made smaller, lettering taken off",
+  "used": "Things on the sidewalk"
+ },
+ {
+  "id": "planter_box_02",
+  "what": "Planter box 02, a model",
+  "author": "James Ray Cock, Poly Haven",
+  "page": "https://polyhaven.com/a/planter_box_02",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "model.gltf": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/planter_box_02/planter_box_02_1k.gltf",
+    "sha256": "9ae29e813136cb056c672edbc5833ff5af2042b3cd15abc652e9d3fc338dca71"
+   },
+   "textures/planter_box_02_diff_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/planter_box_02/planter_box_02_diff_1k.jpg",
+    "sha256": "0500b512d922e2dc311fb4d1bd23dd982732f1ed2d79264f608487e69ef193c1"
+   },
+   "textures/planter_box_02_nor_gl_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/planter_box_02/planter_box_02_nor_gl_1k.jpg",
+    "sha256": "c55e6d9db96b71cf4c863735927a80c0a3e4fed1c48229b386e8e1d29af8da58"
+   },
+   "textures/planter_box_02_arm_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/planter_box_02/planter_box_02_arm_1k.jpg",
+    "sha256": "dcb9a181bd084811fdecb3412b5cb5167d9acedda53eb2eae50455e0b4b63b40"
+   },
+   "planter_box_02.bin": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/planter_box_02/planter_box_02.bin",
+    "sha256": "eedaf12238996e02f5aa8e44515ec8746cc1bac19cb3480a5914a7b4ea20dcda"
+   }
+  },
+  "changed": "Thinned, pictures made smaller, lettering taken off",
+  "used": "Things on the sidewalk"
+ },
+ {
+  "id": "potted_plant_01",
+  "what": "Potted plant 01, a model",
+  "author": "Rico Cilliers, Poly Haven",
+  "page": "https://polyhaven.com/a/potted_plant_01",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "model.gltf": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/potted_plant_01/potted_plant_01_1k.gltf",
+    "sha256": "23b30294407684b02f14800d6685bd8938da5d2111e17753ac8dd3c37d8c88a0"
+   },
+   "textures/potted_plant_01_pot_rough_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/potted_plant_01/potted_plant_01_pot_rough_1k.jpg",
+    "sha256": "1256199fe3a88a0534bcd4c8bf141cfa9a28b68fce3f286193d0713796fd8561"
+   },
+   "textures/potted_plant_01_leaves_nor_gl_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/potted_plant_01/potted_plant_01_leaves_nor_gl_1k.jpg",
+    "sha256": "2faa756e0ee2b8341c752b283b93599157bf56f4083a9f61b825cdfa0c7138ff"
+   },
+   "textures/potted_plant_01_pot_diff_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/potted_plant_01/potted_plant_01_pot_diff_1k.jpg",
+    "sha256": "51c9d80e8abe585bd3dbcebe7cba1d3ed1a22b137c7cb66baf0e462c08dca312"
+   },
+   "potted_plant_01.bin": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/potted_plant_01/potted_plant_01.bin",
+    "sha256": "a8dd1f7ce75f50dc25bbedc20809da02ee4193815c155b883a329925fa5548f7"
+   },
+   "textures/potted_plant_01_leaves_rough_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/potted_plant_01/potted_plant_01_leaves_rough_1k.jpg",
+    "sha256": "765e3bd1bfdad39dd0d1cd755eafd1f9f1d46cbbb6013988cbfd1197de27a1f9"
+   },
+   "textures/potted_plant_01_pot_nor_gl_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/potted_plant_01/potted_plant_01_pot_nor_gl_1k.jpg",
+    "sha256": "ec02e51751e0822d229d48bea1373b06e2675c3725ff04fd1f87ac516719e620"
+   },
+   "textures/potted_plant_01_leaves_diff_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/potted_plant_01/potted_plant_01_leaves_diff_1k.jpg",
+    "sha256": "b73891a0a606e139d0fcdd9e6fe503cd1210be3fc9c55fbd033941288231ccaa"
+   }
+  },
+  "changed": "Thinned, pictures made smaller, lettering taken off",
+  "used": "Things on the sidewalk"
+ },
+ {
+  "id": "cardboard_box_01",
+  "what": "Cardboard box 01, a model",
+  "author": "Rahul Chaudhary, Poly Haven",
+  "page": "https://polyhaven.com/a/cardboard_box_01",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "model.gltf": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/cardboard_box_01/cardboard_box_01_1k.gltf",
+    "sha256": "6038bcc5bba5a08a5f6643a265977e37e3d14553e62981e144c33a89f10b78e1"
+   },
+   "textures/cardboard_box_01_arm_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/cardboard_box_01/cardboard_box_01_arm_1k.jpg",
+    "sha256": "5db63828d0f904c6a8d9c83afc912260b2a27261c15a28d06360519384574d2b"
+   },
+   "cardboard_box_01.bin": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/cardboard_box_01/cardboard_box_01.bin",
+    "sha256": "7212d43b4cb56459e46d31ab34dc7c310fcfbe170f4a588416dea07ae5628a4b"
+   },
+   "textures/cardboard_box_01_diff_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/cardboard_box_01/cardboard_box_01_diff_1k.jpg",
+    "sha256": "122c7ba8c5935e289804a730b480677a4bffdf74a45c91970cba682df92e171c"
+   },
+   "textures/cardboard_box_01_nor_gl_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/cardboard_box_01/cardboard_box_01_nor_gl_1k.jpg",
+    "sha256": "d2d1f529a851966b65411b5094510dd9eba03cd5c0a89921f79325c377a8e8eb"
+   }
+  },
+  "changed": "Thinned, pictures made smaller, lettering taken off",
+  "used": "Things on the sidewalk"
+ },
+ {
+  "id": "plastic_crate_02",
+  "what": "Plastic crate 02, a model",
+  "author": "Fabi_G, Poly Haven",
+  "page": "https://polyhaven.com/a/plastic_crate_02",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "model.gltf": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/plastic_crate_02/plastic_crate_02_1k.gltf",
+    "sha256": "531f7ba7d4b501759b04fb704db1948bcaab34d8342e71e3f5877d9f0340dba7"
+   },
+   "textures/plastic_crate_02_nor_gl_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/plastic_crate_02/plastic_crate_02_nor_gl_1k.jpg",
+    "sha256": "492b4cb03b043fb30a21b5de1cdf91dfbcd9bb7d080957af69a333d622050f30"
+   },
+   "textures/plastic_crate_02_diff_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/plastic_crate_02/plastic_crate_02_diff_1k.jpg",
+    "sha256": "f153478d5f44f39ab27a967850caac27b35ee8f04185d0d4eaf7ad501742fb15"
+   },
+   "textures/plastic_crate_02_arm_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/plastic_crate_02/plastic_crate_02_arm_1k.jpg",
+    "sha256": "f0c667358c7afd46be37b40c30435b63ae3dba8432b45c507f3298fc6f163418"
+   },
+   "plastic_crate_02.bin": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/plastic_crate_02/plastic_crate_02.bin",
+    "sha256": "f51696aa04643b5c1948da88be8ce1d4e92596ae4908b0132cd690f8fb8e0b63"
+   }
+  },
+  "changed": "Thinned, pictures made smaller, lettering taken off",
+  "used": "Things on the sidewalk"
+ },
+ {
+  "id": "standing_chalkboard_01",
+  "what": "Standing chalkboard 01, a model",
+  "author": "ParzivalCG, Poly Haven",
+  "page": "https://polyhaven.com/a/standing_chalkboard_01",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "model.gltf": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/standing_chalkboard_01/standing_chalkboard_01_1k.gltf",
+    "sha256": "95e3a825067d6a96adf1e732ff088485bc8edc1f87e79f707c97a44702be0574"
+   },
+   "standing_chalkboard_01.bin": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/standing_chalkboard_01/standing_chalkboard_01.bin",
+    "sha256": "5d848d6ed6dd5c69a99620bbddc7516b2175cbc4b1fdefc02538c27dd8ddeb69"
+   },
+   "textures/standing_chalkboard_01_frame_nor_gl_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/standing_chalkboard_01/standing_chalkboard_01_frame_nor_gl_1k.jpg",
+    "sha256": "941c640d2d9aa63fe78302569868ceb1277bdd85a503faf5ac5a14fef6c85ef7"
+   },
+   "textures/standing_chalkboard_01_board_arm_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/standing_chalkboard_01/standing_chalkboard_01_board_arm_1k.jpg",
+    "sha256": "090e2f7e70170e2d22c710ff19fb368a78c1c010cf59a51bde9b8647d6cf3b4d"
+   },
+   "textures/standing_chalkboard_01_board_diff_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/standing_chalkboard_01/standing_chalkboard_01_board_diff_1k.jpg",
+    "sha256": "27a77bb4472385470469a2dcc25c2dc4e3ce303d46ba2fb60f5e6b1f6242fc4f"
+   },
+   "textures/standing_chalkboard_01_frame_arm_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/standing_chalkboard_01/standing_chalkboard_01_frame_arm_1k.jpg",
+    "sha256": "a2922087465730645fbf32724fa4c44a276d91d339e5c97ff421826de171ec4a"
+   },
+   "textures/standing_chalkboard_01_board_nor_gl_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/standing_chalkboard_01/standing_chalkboard_01_board_nor_gl_1k.jpg",
+    "sha256": "3ac29c09203e61c4d96eded3f90c4247a0178214913a94cffb7dfd55a5f4b9f3"
+   },
+   "textures/standing_chalkboard_01_frame_diff_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/standing_chalkboard_01/standing_chalkboard_01_frame_diff_1k.jpg",
+    "sha256": "37bb9789728b29eb30d02f82ad96d8a123d7dda14438314f40d2721ce8ab7617"
+   }
+  },
+  "changed": "Thinned, pictures made smaller, lettering taken off",
+  "used": "Things on the sidewalk"
+ },
+ {
+  "id": "outdoor_table_chair_set_01",
+  "what": "Outdoor table and chairs 01, a model",
+  "author": "James Ray Cock, Poly Haven",
+  "page": "https://polyhaven.com/a/outdoor_table_chair_set_01",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "model.gltf": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/outdoor_table_chair_set_01/outdoor_table_chair_set_01_1k.gltf",
+    "sha256": "1b718deb56a9f07b260a5f95926fb7caa5fd27918cacca283414c840e46415f2"
+   },
+   "textures/outdoor_table_chair_set_01_table_nor_gl_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/outdoor_table_chair_set_01/outdoor_table_chair_set_01_table_nor_gl_1k.jpg",
+    "sha256": "e30e3f639bea22013149e73bcbaeb95805bf831c7b93b80ab83a33e42672b044"
+   },
+   "textures/outdoor_table_chair_set_01_chair_arm_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/outdoor_table_chair_set_01/outdoor_table_chair_set_01_chair_arm_1k.jpg",
+    "sha256": "71ac20bb124af45c3ff2fc5eee11d7c9d277ac245ac14ee4ba87291bb768937d"
+   },
+   "textures/outdoor_table_chair_set_01_table_arm_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/outdoor_table_chair_set_01/outdoor_table_chair_set_01_table_arm_1k.jpg",
+    "sha256": "fecbe0e42db83d6f0ee8186afece1fd5c3a5834ff07926c00ac18468757d4377"
+   },
+   "textures/outdoor_table_chair_set_01_table_diff_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/outdoor_table_chair_set_01/outdoor_table_chair_set_01_table_diff_1k.jpg",
+    "sha256": "7743a55a3a646ebdd9969e72594cb8b94e318d38956f2172a5e6934609a68bf4"
+   },
+   "outdoor_table_chair_set_01.bin": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/outdoor_table_chair_set_01/outdoor_table_chair_set_01.bin",
+    "sha256": "d62458c79c6c902d1195bff875e42bf7579c6b309c6b96f9cd7543af43170220"
+   },
+   "textures/outdoor_table_chair_set_01_chair_nor_gl_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/outdoor_table_chair_set_01/outdoor_table_chair_set_01_chair_nor_gl_1k.jpg",
+    "sha256": "9b57cd67775146b0865f3e5409b54661080625789042846569f7f65ab37258b3"
+   },
+   "textures/outdoor_table_chair_set_01_chair_diff_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/outdoor_table_chair_set_01/outdoor_table_chair_set_01_chair_diff_1k.jpg",
+    "sha256": "60ed02a2c36098069235ad82937b2602e8940346f1d6a75c6386e78e03dbacb3"
+   }
+  },
+  "changed": "Thinned, pictures made smaller, lettering taken off",
+  "used": "Things on the sidewalk"
+ },
+ {
+  "id": "utility_box_01",
+  "what": "Utility box 01, a model",
+  "author": "James Ray Cock, Poly Haven",
+  "page": "https://polyhaven.com/a/utility_box_01",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "model.gltf": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/utility_box_01/utility_box_01_1k.gltf",
+    "sha256": "5b9f8c45f2640c9dd831dc3450529e45b24c987208ddcf73010fe717ce8c454e"
+   },
+   "textures/utility_box_01_diff_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/utility_box_01/utility_box_01_diff_1k.jpg",
+    "sha256": "6a703a4cdf20c3fc3d0400fa815e5a1834836c96c207bdb57ba9e4a5db3a5532"
+   },
+   "textures/utility_box_01_nor_gl_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/utility_box_01/utility_box_01_nor_gl_1k.jpg",
+    "sha256": "1c4e377906c13e864c9c7ffbd31a7d86075f28b948bf54872d6ad3ab38a08124"
+   },
+   "textures/utility_box_01_arm_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/utility_box_01/utility_box_01_arm_1k.jpg",
+    "sha256": "e65428774e94b6a8aeb7a23802e0af8f1568952ea79e21a7a3475b957e34956b"
+   },
+   "utility_box_01.bin": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/utility_box_01/utility_box_01.bin",
+    "sha256": "e4249eb754d7802154eed36bb12070dc24c90fc331f355d60ef7570d61fc0f5c"
+   }
+  },
+  "changed": "Thinned, pictures made smaller, lettering taken off",
+  "used": "Things on the sidewalk"
+ },
+ {
+  "id": "metal_trash_can",
+  "what": "Metal trash can, a model",
+  "author": "GurJas Studios, Poly Haven",
+  "page": "https://polyhaven.com/a/metal_trash_can",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "model.gltf": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/metal_trash_can/metal_trash_can_1k.gltf",
+    "sha256": "ccdc55ecfe43db2174c9257891e92551882a874564bb9a7908cafc5268b46c0c"
+   },
+   "textures/metal_trash_can_diff_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/metal_trash_can/metal_trash_can_diff_1k.jpg",
+    "sha256": "920c895a31b1cd2c000123c0592c70c33d46562752987da98070e7e0eebb662f"
+   },
+   "textures/metal_trash_can_arm_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/metal_trash_can/metal_trash_can_arm_1k.jpg",
+    "sha256": "b23dcdb2ed40c1c6cfbd2d2779c6f075025b7269bfbbed2a70c6bdb7167e47fb"
+   },
+   "textures/metal_trash_can_nor_gl_1k.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/metal_trash_can/metal_trash_can_nor_gl_1k.jpg",
+    "sha256": "b977f17aa9d4718ffc91a62868b7171b4479578b8cffd1d32001d92552af81a4"
+   },
+   "metal_trash_can.bin": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/metal_trash_can/metal_trash_can.bin",
+    "sha256": "a9b9f526b655bef865933335f2cfc8c8f0bd1a35fda05b290a93e3061f2b6c8a"
+   }
+  },
+  "changed": "Thinned, pictures made smaller, lettering taken off",
+  "used": "Things on the sidewalk"
+ },
+ {
+  "id": "sketchfab_hydrant",
+  "what": "American fire hydrant, a model",
+  "author": "Fayruso",
+  "page": "https://sketchfab.com/3d-models/american-fire-hydrant-d021f42ea8c44afe9c90655beaa36d89",
+  "licence": "CC-BY-4.0",
+  "read": "2026-12-28",
+  "files": {
+   "model.glb": {
+    "url": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-112/d021f42ea8c44afe9c90655beaa36d89.glb",
+    "sha256": "52bad80554fbee6b7d01451b9079d6d4cffc7978d74278695cfdfdf2edbbf011"
+   }
+  },
+  "changed": "Thinned, pictures made smaller, lettering, marks and graffiti taken off, painted in the colours of each city",
+  "used": "Things on the sidewalk"
+ },
+ {
+  "id": "sketchfab_basket",
+  "what": "Green City Trash Can, a model",
+  "author": "Raphael Escamilla",
+  "page": "https://sketchfab.com/3d-models/green-city-trash-can-c5d23e21daef4fc2a62704149f5f9af6",
+  "licence": "CC-BY-4.0",
+  "read": "2026-12-28",
+  "files": {
+   "model.glb": {
+    "url": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-051/c5d23e21daef4fc2a62704149f5f9af6.glb",
+    "sha256": "9d6dfb095d5dfe661ce58747ab53c1a518f102eeb8463d4e7c205faf7a3ea2c9"
+   }
+  },
+  "changed": "Thinned, pictures made smaller, lettering, marks and graffiti taken off",
+  "used": "Things on the sidewalk"
+ },
+ {
+  "id": "sketchfab_mailbox",
+  "what": "Large Mailbox, a model",
+  "author": "Raphael Escamilla",
+  "page": "https://sketchfab.com/3d-models/large-mailbox-d3efdb58cce44aa78446f8c620e49738",
+  "licence": "CC-BY-4.0",
+  "read": "2026-12-28",
+  "files": {
+   "model.glb": {
+    "url": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-105/d3efdb58cce44aa78446f8c620e49738.glb",
+    "sha256": "0ab1e1219d1426f1f41e30578600275a3ba19a08f04f9b2ef80e2bf906ef037a"
+   }
+  },
+  "changed": "Thinned, pictures made smaller, lettering, marks and graffiti taken off",
+  "used": "Things on the sidewalk"
+ }
+]

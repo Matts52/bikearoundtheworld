@@ -33,13 +33,13 @@ test('layer breaches are found', (t) => {
     'src/sim/up.ts': "import { c } from '../render/c'",
     'src/sim/pkg.ts': "import * as T from 'three'",
     'src/sim/lazy.ts': "const c = import('../render/c')",
-    'src/route/chance.ts': 'export const r = Math.random()',
+    'src/sim/chance.ts': 'export const r = Math.random()',
     'src/app/pipe.ts': "import '../../pipeline/x'",
     'src/misc/x.ts': 'export {}',
   })
   const found = checkLayers(root).join('\n')
   for (const expected of ['up.ts: src/sim may not import src/render', 'pkg.ts: src/sim may not import package three', 'lazy.ts: src/sim may not import src/render',
-    'chance.ts:1: src/route must be deterministic', 'pipe.ts: src/app may not import pipeline', 'x.ts: not in any layer']) assert.match(found, new RegExp(expected.replaceAll('.', '\\.')))
+    'chance.ts:1: src/sim must be deterministic', 'pipe.ts: src/app may not import pipeline', 'x.ts: not in any layer']) assert.match(found, new RegExp(expected.replaceAll('.', '\\.')))
 })
 
 test('harness problems are found', (t) => {

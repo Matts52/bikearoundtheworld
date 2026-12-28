@@ -1,14 +1,12 @@
 // Downtown and the Embarcadero: cycle 3's acceptance criteria, against the built city.
+import { wayThrough } from '../src/sim/way.ts'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { Game } from '../src/app/game.ts'
 import { Store } from '../src/app/save.ts'
 import { projection, type Vec } from '../src/geo/coords.ts'
-import { dist, inside } from '../src/geo/polyline.ts'
-import { Router } from '../src/route/router.ts'
-import { streetStress } from '../src/route/stress.ts'
-import { Pilot } from '../src/sim/pilot.ts'
+import { dist, inside, Line } from '../src/geo/polyline.ts'
 import { REST } from '../src/sim/bike.ts'
 import { Traffic } from '../src/sim/traffic.ts'
 import { onMap } from '../src/world/area.ts'
@@ -25,13 +23,11 @@ const open = async () => {
 }
 
 test('T-1: one ride goes from Ocean Beach to the Ferry Building, and nothing off the map can be ridden', { skip }, () => {
-  const c = load(), r = new Router(c)
+  const c = load()
   assert.equal(c.info.boxes.length, 2)
-  for (const mode of ['calm', 'direct', 'shortest'] as const) {
-    const way = r.find([place(-122.5095, 37.7695), place(-122.3937, 37.7955)], mode)
-    assert.ok(way, mode); assert.ok(way.length > 10_500 && way.length < 17_000, `${mode}: ${way.length.toFixed(0)} m`)
-    for (const p of way.pts) assert.ok(onMap(c.info, p), `${mode} leaves the map at ${p.map(Math.round)}`)
-  }
+  const way = wayThrough(c, [place(-122.5095, 37.7695), place(-122.3937, 37.7955)])!, long = new Line(way.pts).length
+  assert.ok(long > 10_500 && long < 17_000, `${long.toFixed(0)} m`)
+  for (const p of way.pts) assert.ok(onMap(c.info, p), `leaves the map at ${p.map(Math.round)}`)
   // The Marina and Bernal Heights lie inside the box around the map and off the map.
   for (const [lon, lat] of [[-122.4365, 37.8005], [-122.41, 37.742]] as const) assert.ok(!onMap(c.info, place(lon, lat)), `${lon}, ${lat}`)
   for (const e of c.graph.edges) if (e.src.bikeOk) assert.ok(e.src.pts.some((p) => onMap(c.info, p, -60)), `${e.src.name} lies off the map`)
@@ -57,7 +53,7 @@ test('T-3: the bay is level, no ground lies under it, and no rider can get into 
   // Along the shore from Mission Bay to Aquatic Park, each heading out over the water.
   const spots: [string, number, number, number][] = [['Mission Bay', -122.3865, 37.7702, 0], ['the ballpark', -122.3878, 37.7793, 0], ['Pier 40', -122.3879, 37.7823, 0], ['Rincon Park', -122.3888, 37.7912, 0], ['Pier 14', -122.3917, 37.7936, 0.3], ['the Ferry Building', -122.3937, 37.7951, 0.5], ['Pier 7', -122.3968, 37.7989, 0.8], ['Pier 23', -122.4025, 37.8035, 0.8], ['Pier 39', -122.4085, 37.8086, 1.4], ['Aquatic Park', -122.4225, 37.8065, 1.57], ['the 3rd Street bridge', -122.3902, 37.7767, 0.6], ['the same bridge, the other way', -122.3902, 37.7767, 3.7]]
   for (const [name, lon, lat, heading] of spots) {
-    const from = place(lon, lat); assert.ok(g.router.snap(from), name)
+    const from = place(lon, lat); assert.ok(g.snap(from), name)
     await g.begin(from, 'Wander')
     let out = 0
     // Pushed at the water for half a minute: steered back to the same heading all the time.
@@ -80,19 +76,12 @@ test('T-3: a rider who steers hard on the 3rd Street bridge stays on it, and can
 test('T-4: on Market Street east of 10th there are buses and bikes, and no private cars', { skip }, () => {
   const { graph: g } = load(), market = g.edges.filter((e) => e.src.noCars && e.src.name === 'Market Street')
   assert.ok(market.reduce((s, e) => s + e.line.length, 0) > 2000)
-  for (const e of market) for (const d of [1, -1] as const) { assert.ok(!g.privateMay(e, d)); if (g.bikeMay(e, d) && !['separated', 'path'].includes(g.bike(e, d)?.type ?? '')) assert.match(streetStress(g, e, d).reason, /closed to private cars/) }
+  for (const e of market) for (const d of [1, -1] as const) { assert.ok(!g.privateMay(e, d)) }
   const at = place(-122.4032, 37.7879), b = { p: at, heading: 0.8, v: 0, z: load().ground.height(...at) }, t = new Traffic(g, 5, 90, 14, 0, load().ground)
   t.fill(b as never)
   let cars = 0, seen = 0
   for (let i = 0; i < 30 * 60; i++) { t.step(1 / 30, b as never); if (i % 30) continue; for (const v of t.vehicles) if (v.kind !== 'bike' && market.some((e) => dist(e.line.nearest(v.p).p, v.p) < 3 && Math.abs(Math.sin(e.line.nearest(v.p).heading - v.heading)) < 0.2)) { seen++; if (v.kind !== 'bus') cars++ } }
   assert.equal(cars, 0, `${cars} of ${seen} sightings`); assert.ok(seen > 0, 'some buses')
-})
-test('one-way streets count twice their lanes, as the method says, and the card says so', { skip }, () => {
-  const { graph: g } = load(), plain = (n: number) => g.edges.filter((e) => e.src.kind === 'street' && e.src.oneway && !e.divided && !e.src.noCars && e.src.fwd === n && !e.src.busF && !e.src.busB && e.src.lanesKnown && !g.bike(e, 1) && e.speed?.mph === 25)
-  for (const [n, level] of [[1, 2], [2, 3], [3, 4]] as const) { const l = plain(n); assert.ok(l.length > 10, `${l.length} with ${n}`); for (const e of l) assert.equal(streetStress(g, e, 1).level, level, `${e.src.name}, ${n} lanes`) }
-  assert.match(streetStress(g, plain(3)[0], 1).reason, /3 lanes, all one way/)
-  for (const e of g.edges) if (e.src.noCars) for (const d of [1, -1] as const) { const s = streetStress(g, e, d); if (/ride-hail/.test(s.reason)) assert.ok(e.src.hail, `${e.src.name}: the map lets no hired cars in`); if (['lane', 'buffered'].includes(g.bike(e, d)?.type ?? '') && e.src.parkL === null && e.src.parkR === null) assert.ok(!/no parking/.test(s.reason), e.src.name) }
-  for (const e of g.edges) if (e.divided && !g.bike(e, 1) && e.src.fwd === 1 && e.whole === 2 && e.speed?.mph === 25 && !e.src.noCars && e.src.lanesKnown) assert.equal(streetStress(g, e, 1).level, 2, 'a divided street is counted across both sides already')
 })
 test('a bikeway for both directions lies at one kerb', { skip }, () => {
   const { graph: g } = load(), sides: Record<string, number> = {}
@@ -124,35 +113,6 @@ test('T-6: bridges meet their streets without a step, and no bike gets on to a f
   assert.deepEqual(bad, [])
   assert.ok(ground.decks.size > 100, `${ground.decks.size} decks`)
   for (const e of g.edges) if (e.src.kind === 'freeway') assert.ok(!g.bikeMay(e, 1) && !g.bikeMay(e, -1), e.src.name)
-})
-test('T-6: a rider who pedals at a ramp is stopped at its foot', { skip }, async () => {
-  const g = await open(), { graph, ground } = g.city, bad: string[] = []; let tried = 0
-  for (const e of graph.edges) for (const [n, dir] of [[e.a, 1], [e.b, -1]] as const) {
-    if (e.src.kind !== 'freeway' || e.line.length < 40 || !graph.at[n].some((id) => graph.edges[id].src.bikeOk)) continue
-    const foot = e.line.place(dir === 1 ? 0 : e.line.length)
-    await g.begin(foot.p, 'ramp', false, foot.heading + (dir === 1 ? 0 : Math.PI)); Object.assign(g.bike, { p: [...foot.p], z: ground.on(e.id, foot.p) }); tried++
-    // Steers along the ramp for 30 seconds, as someone who wants to get up it would.
-    let far = 0
-    for (let i = 0; i < 60 * 30; i++) { const h = e.line.nearest(g.bike.p), s = dir === 1 ? h.s : e.line.length - h.s, on = e.line.place(dir === 1 ? h.s + 6 : h.s - 6).p; if (h.d < e.section.left && ground.level(e.id, g.bike.p, g.bike.z)) far = Math.max(far, s); g.bike.heading = Math.atan2(on[1] - g.bike.p[1], on[0] - g.bike.p[0]); g.step({ ...REST, pedal: 1 }) }
-    if (far > 35) bad.push(`${e.src.name || 'ramp'} ${e.id}: ${far.toFixed(0)} of ${e.line.length.toFixed(0)} m`)
-  }
-  assert.ok(tried > 20, `${tried} ramps`); assert.deepEqual(bad, [])
-})
-test('T-8: the Embarcadero ride is planned, stays by the bay, and the pilot can ride it to its end', { skip }, async () => {
-  const g = await open(), ride = g.city.settings.more!.embarcadero, r = g.suggest(ride)!
-  assert.ok(r); assert.equal(g.suggest(ride), r); assert.ok(r.length > 4000 && r.length < 6000, `${r.length.toFixed(0)} m`); assert.ok(r.climb < 25, `${r.climb.toFixed(0)} m of climb`)
-  assert.ok(r.byLevel[1] > r.length * 0.9 && r.byLevel[3] + r.byLevel[4] === 0, `metres by level: ${JSON.stringify(r.byLevel)}`)
-  assert.ok(r.watch.some((w) => /shared with people on foot/.test(w.text)))
-  const last = r.runs.at(-1)!.edge; assert.equal(g.city.graph.edges[last].src.kind, 'path', 'it ends on the promenade, not across the road'); assert.equal(new Set(r.runs.map((x) => x.edge)).size, r.runs.length, 'and never doubles back')
-  g.settings.people = 'normal'; await g.begin(r, ride.name); const pilot = new Pilot(g.city.graph, r.pts)
-  // With as many people about as the game starts with, there is a line to ride on the promenade.
-  let crawl = 0, touched = 0
-  for (let i = 0; i < 60 * 60 * 25 && g.state === 'riding'; i++) {
-    if (g.hud.waiting) { touched++; g.step({ ...REST, pedal: 1 }); continue }
-    g.step(pilot.input(g.bike, g.traffic, 1 / 60)); if (g.bike.v < 1.5 && g.traffic.people.list.some((w) => !w.way.cross && !w.go && dist(w.p, g.bike.p) < 4)) crawl += 1 / 60
-  }
-  assert.ok(crawl < 60, `${crawl.toFixed(0)} s at walking pace behind people`); assert.ok(touched < 7, `touched ${touched} times`) // the game goes back five seconds, so one person can count more than once
-  assert.equal(g.state, 'arrived', `stopped after ${Math.round(g.ride!.metres)} of ${Math.round(r.length)} m`); assert.equal(g.ride!.done, true)
 })
 test('a kerbside bikeway is drawn once: no bike path lies in a car lane beside it', { skip }, () => {
   const g = load().graph, bad: string[] = []; let all = 0

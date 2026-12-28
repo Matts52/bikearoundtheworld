@@ -7,7 +7,7 @@ import { type City, openCity } from '../src/world/city.ts'
 import { evidence, gradeKnown, sourceOf } from '../src/world/evidence.ts'
 import { LaneGraph } from '../src/world/graph.ts'
 import { Ground, type Sea } from '../src/world/ground.ts'
-import { PACK_VERSION, type PackCity, type PackEdge, packHeights, type PackInfo, type PackStreets } from '../src/world/pack.ts'
+import { PACK_VERSION, type PackCity, type PackEdge, packGrids, type PackInfo, type PackStreets } from '../src/world/pack.ts'
 import * as home from './load.ts'
 import { saskatoon } from './load.ts'
 
@@ -24,7 +24,7 @@ test('without a mapped shore the sea is the ground lower than the city says, and
   const at = (z: number, sea?: Sea) => new Ground([{ z: flat(z), g: G }], 0, [], undefined, sea).isSea(0, 0)
   assert.ok(at(0.5, { below: 0.7 })); assert.ok(!at(0.7, { below: 0.7 })); assert.ok(!at(-20))
   // What an opened pack makes of it: at sea level low ground is drawn as the sea, and stops a rider only where the pack says so.
-  const open = (more: Partial<PackInfo>, height = 0.5) => openCity({ version: PACK_VERSION, id: HOME, ground: [G], ...more } as PackInfo, three, none, packHeights(flat(height), G.nx).buffer as ArrayBuffer, new ArrayBuffer(0)).ground
+  const open = (more: Partial<PackInfo>, height = 0.5) => openCity({ version: PACK_VERSION, id: HOME, ground: [G], ...more } as PackInfo, three, none, packGrids([{ z: flat(height), nx: G.nx }]).buffer as ArrayBuffer, new ArrayBuffer(0)).ground
   assert.ok(open({ sea: true }).isSea(0, 0)); assert.equal(open({ sea: true }).sea(0, 0), null); assert.ok(open({}).isSea(0, 0)); assert.equal(open({}).sea(0, 0), false); assert.ok(!open({ base: 450 }).isSea(0, 0)); assert.equal(open({ sea: true }, 0.8).sea(0, 0), false)
 })
 test('with a mapped shore the sea is what lies inside it, whatever the height', () => {
@@ -34,7 +34,7 @@ test('with a mapped shore the sea is what lies inside it, whatever the height', 
   assert.ok(!low.isSea(0, 0, NaN))
 })
 test('an opened pack takes its mapped shore over the height rule of the settings', () => {
-  const info = { version: PACK_VERSION, id: HOME, ground: [G], far: { x: -3000, y: -3000, stepX: 60, stepY: 60, nx: 101, ny: 101 }, sea: { level: -28, source: 'made up', date: '2015' } } as PackInfo, open = (s: PackStreets) => openCity(info, s, none, packHeights(flat(-20), G.nx).buffer as ArrayBuffer, new Int16Array(101 * 101).fill(-2000).buffer as ArrayBuffer).ground
+  const info = { version: PACK_VERSION, id: HOME, ground: [G], far: { x: -3000, y: -3000, stepX: 60, stepY: 60, nx: 101, ny: 101 }, sea: { level: -28, source: 'made up', date: '2015' } } as PackInfo, open = (s: PackStreets) => openCity(info, s, none, packGrids([{ z: flat(-20), nx: G.nx }]).buffer as ArrayBuffer, new Int16Array(101 * 101).fill(-2000).buffer as ArrayBuffer).ground
   assert.ok(open(three).isSea(0, 0), 'the height rule'); const g = open({ ...three, sea: [square(1000, 0, 900)] })
   assert.ok(!g.isSea(0, 0)); assert.ok(g.isSea(500, 0)); assert.deepEqual(g.shore && 'level' in g.shore && g.shore.level, -28)
   // Nobody rides into it: near the shore there is a dry place to go back to, farther out there is none, and a pier or a bridge above the water is not in it.

@@ -1,0 +1,554 @@
+[
+ {
+  "id": "Asphalt015",
+  "what": "Asphalt015, a photographed surface",
+  "author": "Lennart Demes, ambientCG",
+  "page": "https://ambientcg.com/view?id=Asphalt015",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "maps.zip": {
+    "url": "https://ambientcg.com/get?file=Asphalt015_1K-JPG.zip",
+    "sha256": "ca1c9bd5d6b228385f3dbfc060e14fe869dedb6c062ed4ab9bfe9e40102c0c62"
+   }
+  },
+  "changed": "Evened out, resized, joined into sheets",
+  "used": "Ground and walls"
+ },
+ {
+  "id": "asphalt_04",
+  "what": "Asphalt 04, a photographed surface",
+  "author": "Jenelle van Heerden, Sergej Majboroda, Poly Haven",
+  "page": "https://polyhaven.com/a/asphalt_04",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "colour.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_04/asphalt_04_diff_1k.jpg",
+    "sha256": "837a78bb1e94864c221f847c85480484e953a9ee958772481dd2c501e18def2e"
+   },
+   "normal.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_04/asphalt_04_nor_gl_1k.jpg",
+    "sha256": "18b91c2a6d83a8fbaa8d7fe84e80a66bd6451e4ec2774a09bf4429498c8f3912"
+   },
+   "arm.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_04/asphalt_04_arm_1k.jpg",
+    "sha256": "35f582fb66d223d242d294616aec5749affdc6ca0a97067311cd6f247f7ef081"
+   },
+   "height.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_04/asphalt_04_disp_1k.jpg",
+    "sha256": "e66308d69d3e32275c7d37f45ebfc672482617306327af8b43c9f90131a299d0"
+   }
+  },
+  "changed": "Evened out, resized, joined into sheets",
+  "used": "Ground and walls"
+ },
+ {
+  "id": "Asphalt022",
+  "what": "Asphalt022, a photographed surface",
+  "author": "Lennart Demes, ambientCG",
+  "page": "https://ambientcg.com/view?id=Asphalt022",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "maps.zip": {
+    "url": "https://ambientcg.com/get?file=Asphalt022_1K-JPG.zip",
+    "sha256": "a7909557affe02fe6c01892f014ae27ea496768b4edb1c1186b8349616885e21"
+   }
+  },
+  "changed": "Evened out, resized, joined into sheets",
+  "used": "Ground and walls"
+ },
+ {
+  "id": "concrete_floor_worn_001",
+  "what": "Concrete Floor Worn 001, a photographed surface",
+  "author": "Dimitrios Savva, Rico Cilliers, Poly Haven",
+  "page": "https://polyhaven.com/a/concrete_floor_worn_001",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "colour.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_worn_001/concrete_floor_worn_001_diff_1k.jpg",
+    "sha256": "6e40c0fc908f4d66431836f5abe203f3a4eb064e88824378a91a46a26e2f464c"
+   },
+   "normal.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_worn_001/concrete_floor_worn_001_nor_gl_1k.jpg",
+    "sha256": "523bd94a1be5dd2f11c2ae2b7d7c77445cf5bd9e41604db515a7c8364dcba067"
+   },
+   "arm.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_worn_001/concrete_floor_worn_001_arm_1k.jpg",
+    "sha256": "b21e63637d04b969894bd40a45df185d77671ed74b8955cd6e403c34ed465043"
+   },
+   "height.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_worn_001/concrete_floor_worn_001_disp_1k.jpg",
+    "sha256": "6f48efc96f6c239a138aa89b4114c60dce3fa00bda9208724deb2c943d83d298"
+   }
+  },
+  "changed": "Evened out, resized, joined into sheets",
+  "used": "Ground and walls"
+ },
+ {
+  "id": "Concrete034",
+  "what": "Concrete034, a photographed surface",
+  "author": "Lennart Demes, ambientCG",
+  "page": "https://ambientcg.com/view?id=Concrete034",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "maps.zip": {
+    "url": "https://ambientcg.com/get?file=Concrete034_1K-JPG.zip",
+    "sha256": "5839d284d94ffb8d2a56df742ec522b13dd311c52dbd42b8fd33f0409ceedb81"
+   }
+  },
+  "changed": "Evened out, resized, joined into sheets",
+  "used": "Ground and walls"
+ },
+ {
+  "id": "Grass004",
+  "what": "Grass004, a photographed surface",
+  "author": "Lennart Demes, ambientCG",
+  "page": "https://ambientcg.com/view?id=Grass004",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "maps.zip": {
+    "url": "https://ambientcg.com/get?file=Grass004_1K-JPG.zip",
+    "sha256": "4b63495f459db8481f4d5144e4e9069345c81cf898cc71f2216f5dd3bb344469"
+   }
+  },
+  "changed": "Evened out, resized, joined into sheets",
+  "used": "Ground and walls"
+ },
+ {
+  "id": "Ground037",
+  "what": "Ground037, a photographed surface",
+  "author": "Lennart Demes, ambientCG",
+  "page": "https://ambientcg.com/view?id=Ground037",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "maps.zip": {
+    "url": "https://ambientcg.com/get?file=Ground037_1K-JPG.zip",
+    "sha256": "4e69db2b7251b1736fa70fe6fe4ab80d64bd220117dd5dd4c7caaead51c2574e"
+   }
+  },
+  "changed": "Evened out, resized, joined into sheets",
+  "used": "Ground and walls"
+ },
+ {
+  "id": "Gravel022",
+  "what": "Gravel022, a photographed surface",
+  "author": "Lennart Demes, ambientCG",
+  "page": "https://ambientcg.com/view?id=Gravel022",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "maps.zip": {
+    "url": "https://ambientcg.com/get?file=Gravel022_1K-JPG.zip",
+    "sha256": "7049ff2bd4d8f87317c26bbffb8c5621208fbfcc615765038eef92fd227c220f"
+   }
+  },
+  "changed": "Evened out, resized, joined into sheets",
+  "used": "Ground and walls"
+ },
+ {
+  "id": "ScatteredLeaves001",
+  "what": "ScatteredLeaves001, a photographed surface",
+  "author": "Lennart Demes, ambientCG",
+  "page": "https://ambientcg.com/view?id=ScatteredLeaves001",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "maps.zip": {
+    "url": "https://ambientcg.com/get?file=ScatteredLeaves001_1K-JPG.zip",
+    "sha256": "82bbb5d13a6865e759d1a791cdbf7808ebbed3850353ccafbdff17e179fb940a"
+   }
+  },
+  "changed": "Evened out, resized, joined into sheets",
+  "used": "Ground and walls"
+ },
+ {
+  "id": "cobblestone_floor_08",
+  "what": "Cobblestone Floor 08, a photographed surface",
+  "author": "Rob Tuytel, Poly Haven",
+  "page": "https://polyhaven.com/a/cobblestone_floor_08",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "colour.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cobblestone_floor_08/cobblestone_floor_08_diff_1k.jpg",
+    "sha256": "ec131f7a99a1e7f9df25d4725609c55a6dad1df487630685e9a66ecbf41ec33a"
+   },
+   "normal.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cobblestone_floor_08/cobblestone_floor_08_nor_gl_1k.jpg",
+    "sha256": "26bfff70b266a4e86983814c7e56a9b48daf93cd34dcdc16a5db13e4fabcfbb6"
+   },
+   "arm.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cobblestone_floor_08/cobblestone_floor_08_arm_1k.jpg",
+    "sha256": "4b2548135784852f07befc3bb0abb7c83738a3c022997c30527a15d5caa7a389"
+   },
+   "height.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cobblestone_floor_08/cobblestone_floor_08_disp_1k.jpg",
+    "sha256": "e4784546b938190e7b6c045edad42226c39015cb4546a6d0023292e73148bf4a"
+   }
+  },
+  "changed": "Evened out, resized, joined into sheets",
+  "used": "Ground and walls"
+ },
+ {
+  "id": "PavingStones115A",
+  "what": "PavingStones115A, a photographed surface",
+  "author": "Lennart Demes, ambientCG",
+  "page": "https://ambientcg.com/view?id=PavingStones115A",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "maps.zip": {
+    "url": "https://ambientcg.com/get?file=PavingStones115A_1K-JPG.zip",
+    "sha256": "e17c0a295700a1d182f9baa0621b986564047ce35c8f247d65f239ead77fe327"
+   }
+  },
+  "changed": "Evened out, resized, joined into sheets",
+  "used": "Ground and walls"
+ },
+ {
+  "id": "hexagonal_concrete_paving",
+  "what": "Hexagonal Concrete Paving, a photographed surface",
+  "author": "Stephan Seeliger, Poly Haven",
+  "page": "https://polyhaven.com/a/hexagonal_concrete_paving",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "colour.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/hexagonal_concrete_paving/hexagonal_concrete_paving_diff_1k.jpg",
+    "sha256": "1d89b35e8effa4485158984a3981d4e7d8997ff06539dee48aa43f00974c247a"
+   },
+   "normal.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/hexagonal_concrete_paving/hexagonal_concrete_paving_nor_gl_1k.jpg",
+    "sha256": "aec58589aa31a6b21f1aaccd9f007edf2634df3b62855cb2976eb928abaa4d0b"
+   },
+   "arm.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/hexagonal_concrete_paving/hexagonal_concrete_paving_arm_1k.jpg",
+    "sha256": "28a76788ac13edaf145db8aad7afd0c7ec041ee48ee32de3fdf7b1309574f923"
+   },
+   "height.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/hexagonal_concrete_paving/hexagonal_concrete_paving_disp_1k.jpg",
+    "sha256": "6ec554bcccf6d98fd45e1b6198c23adf1689b2dc67ee9dda02c8fd1dd2c30175"
+   }
+  },
+  "changed": "Evened out, resized, joined into sheets",
+  "used": "Ground and walls"
+ },
+ {
+  "id": "Bricks051",
+  "what": "Bricks051, a photographed surface",
+  "author": "Lennart Demes, ambientCG",
+  "page": "https://ambientcg.com/view?id=Bricks051",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "maps.zip": {
+    "url": "https://ambientcg.com/get?file=Bricks051_1K-JPG.zip",
+    "sha256": "c23d3d459e1a73f3d8a0b83606571c6172e485f544ff4605d1cb37eb637bfdfd"
+   }
+  },
+  "changed": "Evened out, resized, joined into sheets",
+  "used": "Ground and walls"
+ },
+ {
+  "id": "red_brick_03",
+  "what": "Red Brick 03, a photographed surface",
+  "author": "Rob Tuytel, Poly Haven",
+  "page": "https://polyhaven.com/a/red_brick_03",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "colour.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/red_brick_03/red_brick_03_diff_1k.jpg",
+    "sha256": "9c58254c099b2d211478f50a427fcdde622af24249ff2e94da41fb836f8c857f"
+   },
+   "normal.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/red_brick_03/red_brick_03_nor_gl_1k.jpg",
+    "sha256": "9bfd45e24720d851017c1e1678b70219c72239b2ac6b25e11d57d458bdab8503"
+   },
+   "arm.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/red_brick_03/red_brick_03_arm_1k.jpg",
+    "sha256": "31d8d33a9c44af49cd082eae8f49016aaca6d55f2fd80be2183e2ba9185bd8cf"
+   },
+   "height.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/red_brick_03/red_brick_03_disp_1k.jpg",
+    "sha256": "f9b3d914eadabd2bd519d20f73e7e26ca4fdaeb10a52e0b5af22d81d2ecb2b23"
+   }
+  },
+  "changed": "Evened out, resized, joined into sheets",
+  "used": "Ground and walls"
+ },
+ {
+  "id": "Bricks059",
+  "what": "Bricks059, a photographed surface",
+  "author": "Lennart Demes, ambientCG",
+  "page": "https://ambientcg.com/view?id=Bricks059",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "maps.zip": {
+    "url": "https://ambientcg.com/get?file=Bricks059_1K-JPG.zip",
+    "sha256": "847dd2e4932563bbb67fdc2bad3cc08db72d74b3e81d242f31b663d8a3ea744b"
+   }
+  },
+  "changed": "Evened out, resized, joined into sheets",
+  "used": "Ground and walls"
+ },
+ {
+  "id": "brick_wall_006",
+  "what": "Brick Wall 006, a photographed surface",
+  "author": "Jan Burghardt, Poly Haven",
+  "page": "https://polyhaven.com/a/brick_wall_006",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "colour.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brick_wall_006/brick_wall_006_diff_1k.jpg",
+    "sha256": "4af90c68ddaee080daaa41f3c3d974d47d7549fdf33014d756dd0d6d75622819"
+   },
+   "normal.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brick_wall_006/brick_wall_006_nor_gl_1k.jpg",
+    "sha256": "de73dbb74d1f686ea79f0d6d150af2aa73b95937cc019b9f37a2db60c4b8e074"
+   },
+   "arm.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brick_wall_006/brick_wall_006_arm_1k.jpg",
+    "sha256": "322cba4e6b03e39fa2a57335deddfbda6d819f8b29b108b9000790ded99b0d95"
+   },
+   "height.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brick_wall_006/brick_wall_006_disp_1k.jpg",
+    "sha256": "2afdc63304434ce90267e597875634730d5199dd5fbef898d38272273fa5a1e0"
+   }
+  },
+  "changed": "Evened out, resized, joined into sheets",
+  "used": "Ground and walls"
+ },
+ {
+  "id": "PaintedBricks004",
+  "what": "PaintedBricks004, a photographed surface",
+  "author": "Lennart Demes, ambientCG",
+  "page": "https://ambientcg.com/view?id=PaintedBricks004",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "maps.zip": {
+    "url": "https://ambientcg.com/get?file=PaintedBricks004_1K-JPG.zip",
+    "sha256": "65c3c8fb7eaf7c1c353f7846e70e55da94698496337ab03014bdd348c498a5b3"
+   }
+  },
+  "changed": "Evened out, resized, joined into sheets",
+  "used": "Ground and walls"
+ },
+ {
+  "id": "sandstone_blocks_08",
+  "what": "Sandstone Blocks 08, a photographed surface",
+  "author": "Rob Tuytel, Poly Haven",
+  "page": "https://polyhaven.com/a/sandstone_blocks_08",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "colour.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/sandstone_blocks_08/sandstone_blocks_08_diff_1k.jpg",
+    "sha256": "0cac65461ba33003b8a27b03c2b87f3393a824a9a98036c4c8de6182a1449369"
+   },
+   "normal.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/sandstone_blocks_08/sandstone_blocks_08_nor_gl_1k.jpg",
+    "sha256": "1203d5300dfc717db67220531fcdad75214d48b98d21114a155b3f01d54ab012"
+   },
+   "arm.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/sandstone_blocks_08/sandstone_blocks_08_arm_1k.jpg",
+    "sha256": "4a211353047f52b9f0cf545e669fa8c29ac0d4ca87dd1f74e3a17f13d9a5b50d"
+   },
+   "height.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/sandstone_blocks_08/sandstone_blocks_08_disp_1k.jpg",
+    "sha256": "4c25b2df016c186427ee9cc58b0a73e205d674b7f4d4158f0154c409834c5295"
+   }
+  },
+  "changed": "Evened out, resized, joined into sheets",
+  "used": "Ground and walls"
+ },
+ {
+  "id": "scuffed_cement",
+  "what": "Scuffed Cement, a photographed surface",
+  "author": "Dario Barresi, Dimitrios Savva, Poly Haven",
+  "page": "https://polyhaven.com/a/scuffed_cement",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "colour.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/scuffed_cement/scuffed_cement_diff_1k.jpg",
+    "sha256": "45ef8951432f0b692dc461178a898fb83b2e5a873ba53fb19041e9356e118e4a"
+   },
+   "normal.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/scuffed_cement/scuffed_cement_nor_gl_1k.jpg",
+    "sha256": "32c402b4b25e7fc322883a5c4dc88bf12078f4e8685e8f8c511e631c28249fd4"
+   },
+   "arm.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/scuffed_cement/scuffed_cement_arm_1k.jpg",
+    "sha256": "605d6be03b75e6d610c8e266cd7c04b690fa992886ec34b84dc3c441480c4689"
+   },
+   "height.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/scuffed_cement/scuffed_cement_disp_1k.jpg",
+    "sha256": "0493fa709af08c19e02950a49812278da46c262f8797a099c87d6ce442bb94a2"
+   }
+  },
+  "changed": "Evened out, resized, joined into sheets",
+  "used": "Ground and walls"
+ },
+ {
+  "id": "PaintedPlaster017",
+  "what": "PaintedPlaster017, a photographed surface",
+  "author": "Lennart Demes, ambientCG",
+  "page": "https://ambientcg.com/view?id=PaintedPlaster017",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "maps.zip": {
+    "url": "https://ambientcg.com/get?file=PaintedPlaster017_1K-JPG.zip",
+    "sha256": "bae0380d82b6ccac8943b4980417cb3c9de5c896218339c108056f1dfb8e886c"
+   }
+  },
+  "changed": "Evened out, resized, joined into sheets",
+  "used": "Ground and walls"
+ },
+ {
+  "id": "grey_plaster_03",
+  "what": "Grey Plaster 03, a photographed surface",
+  "author": "Rob Tuytel, Poly Haven",
+  "page": "https://polyhaven.com/a/grey_plaster_03",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "colour.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grey_plaster_03/grey_plaster_03_diff_1k.jpg",
+    "sha256": "b0952ccabee3f68a1962684a8bc2fe64101b92e569cfd13cf1d8c11b65f395d9"
+   },
+   "normal.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grey_plaster_03/grey_plaster_03_nor_gl_1k.jpg",
+    "sha256": "801b002ad7a8872cc998080f9a0345b68e49708c09570050e09e1e0fb3af161d"
+   },
+   "arm.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grey_plaster_03/grey_plaster_03_arm_1k.jpg",
+    "sha256": "6a474794dc56b1906e993d550338c48864279bcc60ea3be35fd2373b64333ba9"
+   },
+   "height.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grey_plaster_03/grey_plaster_03_disp_1k.jpg",
+    "sha256": "7ad525a47cef3ef64eb5570ae12087d4f8e3ff1c9b1ba1557bcc572447512773"
+   }
+  },
+  "changed": "Evened out, resized, joined into sheets",
+  "used": "Ground and walls"
+ },
+ {
+  "id": "concrete_wall_008",
+  "what": "Concrete Wall 008, a photographed surface",
+  "author": "Dario Barresi, Charlotte Baglioni, Poly Haven",
+  "page": "https://polyhaven.com/a/concrete_wall_008",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "colour.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_008/concrete_wall_008_diff_1k.jpg",
+    "sha256": "a203166d280d3cfc6a91bbc9ffdae406eb9555b4a4f658cd92619063eb17c147"
+   },
+   "normal.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_008/concrete_wall_008_nor_gl_1k.jpg",
+    "sha256": "83cd3fa2c7cbf4c81402386065daf8fa6f72e1f1f77e02ccb1eedb28496909ae"
+   },
+   "arm.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_008/concrete_wall_008_arm_1k.jpg",
+    "sha256": "12b8b88bd0a9b303150f45cf0080371d78b7f04744d4ab14030b8958ec7dc2e3"
+   },
+   "height.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_008/concrete_wall_008_disp_1k.jpg",
+    "sha256": "af3586f00ceeea587d5fcbcd2d440ff3c1ff0f06565c0722288439e85897c829"
+   }
+  },
+  "changed": "Evened out, resized, joined into sheets",
+  "used": "Ground and walls"
+ },
+ {
+  "id": "WoodSiding008",
+  "what": "WoodSiding008, a photographed surface",
+  "author": "Lennart Demes, ambientCG",
+  "page": "https://ambientcg.com/view?id=WoodSiding008",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "maps.zip": {
+    "url": "https://ambientcg.com/get?file=WoodSiding008_1K-JPG.zip",
+    "sha256": "d8bd0c00724eadc5eba0f738b382500d154ed67ba240f7567f6df74887e790b4"
+   }
+  },
+  "changed": "Evened out, resized, joined into sheets",
+  "used": "Ground and walls"
+ },
+ {
+  "id": "PaintedWood009A",
+  "what": "PaintedWood009A, a photographed surface",
+  "author": "Lennart Demes, ambientCG",
+  "page": "https://ambientcg.com/view?id=PaintedWood009A",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "maps.zip": {
+    "url": "https://ambientcg.com/get?file=PaintedWood009A_1K-JPG.zip",
+    "sha256": "7a0ad950264e1588878ea6fd719529ea74ac361ff5675ddf7ee95838c9787756"
+   }
+  },
+  "changed": "Evened out, resized, joined into sheets",
+  "used": "Ground and walls"
+ },
+ {
+  "id": "RoofingTiles001",
+  "what": "RoofingTiles001, a photographed surface",
+  "author": "Lennart Demes, ambientCG",
+  "page": "https://ambientcg.com/view?id=RoofingTiles001",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "maps.zip": {
+    "url": "https://ambientcg.com/get?file=RoofingTiles001_1K-JPG.zip",
+    "sha256": "3cb47ff88757c6106438df47582c09cdbb04e7c1778c5d6e37801d16d53a3d6b"
+   }
+  },
+  "changed": "Evened out, resized, joined into sheets",
+  "used": "Ground and walls"
+ },
+ {
+  "id": "Metal038",
+  "what": "Metal038, a photographed surface",
+  "author": "Lennart Demes, ambientCG",
+  "page": "https://ambientcg.com/view?id=Metal038",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "maps.zip": {
+    "url": "https://ambientcg.com/get?file=Metal038_1K-JPG.zip",
+    "sha256": "804a0e45cc923c71277f89b7e1a7b95bd8786899254e43692eb781b8c3981aae"
+   }
+  },
+  "changed": "Evened out, resized, joined into sheets",
+  "used": "Ground and walls"
+ },
+ {
+  "id": "Marble016",
+  "what": "Marble016, a photographed surface",
+  "author": "Lennart Demes, ambientCG",
+  "page": "https://ambientcg.com/view?id=Marble016",
+  "licence": "CC0-1.0",
+  "read": "2026-12-28",
+  "files": {
+   "maps.zip": {
+    "url": "https://ambientcg.com/get?file=Marble016_1K-JPG.zip",
+    "sha256": "3740ddfd7d355b8bd5d89a36a854070b9fdf5780e11a7c2c35b5d13c56ff64ee"
+   }
+  },
+  "changed": "Evened out, resized, joined into sheets",
+  "used": "Ground and walls"
+ }
+]
