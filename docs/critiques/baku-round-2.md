@@ -13,16 +13,16 @@
 | 5 | Speed | allowance missed, every city | Memory behind number arrays grew from 49 to 303 MB in 15.7 km ([BUG-17](../bugs/README.md), on main too) | Fixed in 373adfe: 63 MB after 2.7 km, about 89 before. A long ride is still to be measured |
 | 6 | Speed | allowance missed | A traffic step in Baku takes 1.24 ms, allowance 1.0, budget 4. Measured at a load of 61; Saskatoon takes 1.06 on main too | To be repeated on a quiet machine |
 | 7 | Speed | allowance missed by 8 KB | 0.058 MB more code to download, compressed, allowance 0.05 | Accepted |
-| 8 | Safety | **blocker** | At 49.83825, 40.36697, left from Neftçilər on to the path, note and card tell a rider to wait for green and cross six lanes, on the green of the cars that are crossed. The old words stand at two places on Üzeyir Hacıbəyli too | Being fixed |
-| 9 | Safety | high | 85 of 125 pushes at lights, on 63 of 160 rides, never say when to go. At 7 places the green beside the rider is that of the cars crossed; worst is the left on to Füzuli | Being fixed |
-| 10 | Safety | high | Where a crossing has two roads with little room between, "Wait" for the second comes too late, and the sign goes blank while its cars have green. An early-braking rider managed 14 of 16 places | Being fixed |
-| 11 | Safety | medium | "Cars held" says nothing of turning cars, which still cross the line | Being fixed |
-| 12 | Safety | low | "Push across to the bikeway" names no street at two places | Being fixed |
-| 13 | Safety | ruling | Merged walks: at most 30 s more for each push saved. Nine stay, two are split. The full crossing note is too long at speed: about 25 words | Being fixed |
+| 8 | Safety | **blocker** | At 49.83825, 40.36697, left from Neftçilər on to the path, note and card tell a rider to wait for green and cross six lanes, on the green of the cars that are crossed. The old words stand at two places on Üzeyir Hacıbəyli too | Mended, `tests/paths.test.ts` and `tests/unknown-screen.test.ts`. Not looked at again by the critic |
+| 9 | Safety | high | 85 of 125 pushes at lights, on 63 of 160 rides, never say when to go. At 7 places the green beside the rider is that of the cars crossed; worst is the left on to Füzuli | In part; the rest is [BUG-36](../bugs/bug-36-crossing-from-a-street-in-baku.md) |
+| 10 | Safety | high | Where a crossing has two roads with little room between, "Wait" for the second comes too late, and the sign goes blank while its cars have green. An early-braking rider managed 14 of 16 places | In part; the rest is [BUG-36](../bugs/bug-36-crossing-from-a-street-in-baku.md) |
+| 11 | Safety | medium | "Cars held" says nothing of turning cars, which still cross the line | In part; the rest is [BUG-36](../bugs/bug-36-crossing-from-a-street-in-baku.md) |
+| 12 | Safety | low | "Push across to the bikeway" names no street at two places | In part; the rest is [BUG-36](../bugs/bug-36-crossing-from-a-street-in-baku.md) |
+| 13 | Safety | ruling | Merged walks: at most 30 s more for each push saved. Nine stay, two are split. The full crossing note is too long at speed: about 25 words | In part; the rest is [BUG-36](../bugs/bug-36-crossing-from-a-street-in-baku.md) |
 | 14 | Fidelity | medium | The badge says "No bike lane on the map" on 336 m of Azadlıq, where the map has one, the panel says so and it is drawn | [BUG-37](../bugs/bug-37-badge-says-no-bike-lane.md) |
 | 15 | Fidelity | medium | A raised sidewalk is drawn between cars and track on part of Azərbaycan Avenue; a photo of 2026-06-06 shows a hatched buffer at road level | [BUG-39](../bugs/bug-39-raised-sidewalk-beside-baku-track.md) |
 | 16 | Fidelity | medium | The small north gate of the Old City is drawn open; a photo of 2026 shows ironwork in the arch, so it may be shut, and the player is not told | [BUG-40](../bugs/bug-40-small-north-gate-may-be-shut.md) |
-| 17 | Fidelity | medium | "Between A and B" for a hill fails about one time in six | Being fixed: "probably between" |
+| 17 | Fidelity | medium | "Between A and B" for a hill fails about one time in six | It says "probably between" since |
 | 18 | Fidelity | low | A street that goes from 3 assumed lanes to 8 at one junction; upright posts on about 2 km of bikeway where the only photo shows low blocks | Posts gone; lanes are [BUG-38](../bugs/bug-38-assumed-lanes-jump-in-baku.md) |
 | 19 | Bug hunt | low | Who gets off beside a railing or a wall stands partly inside it, 8 of 9 tries | [Backlog](../backlog.md) 75 |
 | 20 | Playtest | medium | Cutting a bend of the harbour path takes the rider off the bike | [BUG-41](../bugs/bug-41-cutting-a-bend-takes-you-off-the-bike.md) |

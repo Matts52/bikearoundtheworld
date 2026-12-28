@@ -1,6 +1,6 @@
 # BUG-35: A bikeway's green light is also the green of the cars it crosses
 
-Status: open in San Francisco, Saskatoon and New York. In Baku riders from a bikeway were mended on 2026-12-27, which the safety critic confirmed. Riders who cross **from a street** were not, which the same critic found ([round 2](../critiques/baku-round-2.md)); that is being fixed. Found 2026-12-27 in [Baku's first playtest](../critiques/baku-round-1.md), where a car hit a rider on green; the cause was found by the `traffic-engineer` agent in a replay and in the code. Severity: the `cycling-safety-expert` agent called it a blocker in Baku. Nobody has judged the places in the other cities. Owner: the `traffic-engineer` agent.
+Status: open in San Francisco, Saskatoon and New York. In Baku riders from a bikeway were mended on 2026-12-27, which the safety critic confirmed. Riders who cross **from a street** were not, which the same critic found ([round 2](../critiques/baku-round-2.md)); what is left of that is [BUG-36](bug-36-crossing-from-a-street-in-baku.md). Found 2026-12-27 in [Baku's first playtest](../critiques/baku-round-1.md), where a car hit a rider on green; the cause was found by the `traffic-engineer` agent in a replay and in the code. Severity: the `cycling-safety-expert` agent called it a blocker in Baku. Nobody has judged the places in the other cities. Owner: the `traffic-engineer` agent.
 
 ## What happens
 

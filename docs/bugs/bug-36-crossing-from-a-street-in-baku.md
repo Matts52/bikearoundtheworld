@@ -14,11 +14,12 @@ The critic rode 160 calm and 160 direct rides by a program, and read the words a
 **Left**
 
 - Many pushes at lights still have no word on when to go, or do not name the street. The critic counted 85 of 125 before the sign was changed. Not counted again.
-- Some pushes from a street go over cars of two phases, which are never held together: 18 on calm rides, 20 on direct ones. Most are at 49.84735, 40.37313 (9 calm rides) and 49.84088, 40.37672 (6).
+- **The sign can say "Wait" for ever.** Some pushes from a street go over cars of two phases, which are never held together: 18 on the 160 calm rides, 20 on the direct ones. At 49.84735, 40.37313 (9 calm rides), 49.84088, 40.37672 (6), and once each at 49.84483, 40.37791, 49.84400, 40.37985 and 49.85832, 40.37821. The rider is not stuck, but has to judge the gap alone. Read from the light plan, not ridden.
 - 12 of the 320 rides turn left at 49.84534, 40.37692, riding on green over oncoming cars that share it.
 - Where a crossing has two roads with little room between, "Wait" for the second comes late. A rider who brakes early managed 14 of 16 places. Worst: 49.85889, 40.37646, with 3 m of room.
 - No sign shows while the rider is on the road and its cars get green. More than 6 m from the route line, and where one rides rather than pushes across, the card shows the light of the street.
-- Turning cars still cross the line while the sign says "Cars held".
+- Two mapped crossings get no sign: Rəşid Behbudov at 49.84802, 40.37231 and Puşkin at 49.85421, 40.37525, about 10 calm rides each.
+- Turning drivers wait only for a rider who is moving, so they may still cross the line while the sign says "Cars held". Simulated cyclists who turn left from a street do not follow the rule.
 - At about ten mapped crossings close to lights, cars that wait at red stand across the crossing.
 - A sharp turn at 49.85884, 40.37650 crosses two phases. Nobody has checked whether a ride uses it.
 - Two of eleven merged walks are too long by the critic's ruling, at most 30 s more for each push saved (rides 14 and 85). The first note at a crossing should have at most about 25 words.

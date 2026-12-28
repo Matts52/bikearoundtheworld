@@ -38,8 +38,8 @@ Something the game does wrong today. A bug says what happens, what should happen
 | [BUG-32](bug-32-route-cards-in-feet.md) | Route cards in a metric city say feet | An agent, in the running game | Medium | fixed in [cycle 5](../cycles/cycle-5-baku-a.md), `tests/unknown-screen.test.ts` |
 | [BUG-33](bug-33-exported-ride-comes-back-short.md) | An exported ride can come back cut short | An agent, with a test | High | fixed in [cycle 5](../cycles/cycle-5-baku-a.md), `tests/round-trip.test.ts` |
 | [BUG-34](bug-34-crossing-told-at-a-stop.md) | A stop in mid-block, or an imported ride, tells of the next crossing far too early | An agent, with a test | Medium | fixed in every city, `tests/stops.test.ts` |
-| [BUG-35](bug-35-bikeway-shares-green-with-crossed-cars.md) | A bikeway's green light is also the green of the cars it crosses | An agent, in the running game | High | open; in Baku fixed from bikeways, being fixed from streets |
-| [BUG-36](bug-36-crossing-from-a-street-in-baku.md) | In Baku, a rider who crosses from a street is not always told when the cars are held | An agent, by riding 320 routes | High | STATUS36 |
+| [BUG-35](bug-35-bikeway-shares-green-with-crossed-cars.md) | A bikeway's green light is also the green of the cars it crosses | An agent, in the running game | High | open in San Francisco, Saskatoon and New York; in Baku fixed from bikeways, the rest is BUG-36 |
+| [BUG-36](bug-36-crossing-from-a-street-in-baku.md) | In Baku, a rider who crosses from a street is not always told when the cars are held | An agent, by riding 320 routes | High | open; the worst of it is mended |
 | [BUG-37](bug-37-badge-says-no-bike-lane.md) | In Baku, the badge says "No bike lane on the map" where the map has one | An agent; cause from the code | Medium | open |
 | [BUG-38](bug-38-assumed-lanes-jump-in-baku.md) | In Baku, an assumed number of lanes jumps from one block to the next | An agent; cause from the code | Low | open |
 | [BUG-39](bug-39-raised-sidewalk-beside-baku-track.md) | A raised sidewalk drawn between cars and cycle track on Azərbaycan Avenue | An agent, beside a photo | Medium | open |
