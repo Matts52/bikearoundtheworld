@@ -19,9 +19,11 @@ export interface Edge {
 }
 export type Control = 'signal' | 'stop' | 'yield' | 'none'
 /** `button`: a signal stands there that only turns red when someone presses a button. The game does not run it. */
-/** `unsure`: no record says whether there is a sign. It is driven like 'none' and never shown as one. */
+/** `unsure`: nobody knows whether there is a sign, because the pack lists this end or because the city's settings say so of every end without one. It is driven like 'none' and never shown as one. */
 export interface Approach { edge: number; dir: Dir; heading: number; control: Control; unsure: boolean; button: boolean; group: number; junction: number }
-export type Rules = Pick<CitySettings, 'units' | 'speed'> & Partial<Pick<CitySettings, 'bikeways'>>
+export type Rules = Pick<CitySettings, 'units' | 'speed'> & Partial<Pick<CitySettings, 'facts' | 'law' | 'crossHeld'>>
+/** A bikeway of its own: a path, a track or a lane, not a mark on the lane of the cars. */
+export const ownBikeway = (b: PackBike | null) => b !== null && b.type !== 'shared' && b.type !== 'none'
 export interface Junction { id: number; nodes: number[]; p: Vec; radius: number; signal: boolean; groups: number; approaches: Approach[]; marked: boolean }
 export interface OnStreet { edge: Edge; s: number; side: number; d: number; heading: number }
 
@@ -39,10 +41,13 @@ export class LaneGraph {
   readonly rules: Rules
   /** The city records street ends without a sign too, so 'none' there is a fact and not a gap. */
   readonly complete: boolean
+  /** Streets whose bikeway the map shows without saying which way it runs. */
+  readonly unstated: ReadonlySet<number>
   private untold: Set<number>
   /** Streets where the city lists a path beside the road. */
   readonly beside: Set<number>
   constructor(streets: PackStreets, city: PackCity, rules: Rules = { units: 'mph', speed: 25 }) {
+    this.unstated = new Set(city.bikeInferred)
     this.rules = rules; this.complete = city.unsure !== undefined && !city.partial; this.untold = new Set(city.bikeUnsure); this.beside = new Set(city.beside)
     this.nodes = streets.nodes
     for (const b of city.bans) { const k = `${b.node}:${b.from}>${b.to}`; this.bans.set(k, b.bikes || !!this.bans.get(k)) }
@@ -157,7 +162,7 @@ export class LaneGraph {
       if (ends.length < 2) continue
       const id = this.junctions.length
       const p: Vec = [nodes.reduce((s, n) => s + this.nodes[n][0], 0) / nodes.length, nodes.reduce((s, n) => s + this.nodes[n][1], 0) / nodes.length]
-      const signal = roots.has(r) && ends.length >= 3
+      const signal = roots.has(r) && ends.length >= 3, silent = this.rules.facts?.signs.silence === 'unknown' && ends.length >= 3
       const axes: number[] = []
       const approaches = ends.map(({ e, n }): Approach => {
         const heading = this.leaving(e, n) + Math.PI, dir: Dir = e.b === n ? 1 : -1
@@ -168,7 +173,7 @@ export class LaneGraph {
           if (group < 0) { group = axes.length < 3 ? axes.push(heading) - 1 : axes.map(off).indexOf(Math.min(...axes.map(off))) }
         }
         const key = `${e.id}:${n}`, control: Control = stops.has(key) ? 'stop' : yields.has(key) ? 'yield' : signal ? 'signal' : 'none' // a side road beside a signal can have its own sign
-        return { edge: e.id, dir, heading, control, unsure: unsure.has(key), button: buttons.has(key), group, junction: id }
+        return { edge: e.id, dir, heading, control, unsure: unsure.has(key) || (silent && control === 'none' && e.src.kind === 'street'), button: buttons.has(key), group, junction: id }
       })
       const radius = Math.max(...ends.map(({ e, n }) => dist(this.nodes[n], p) + (e.a === n ? e.trimA : e.trimB)))
       const marked = signal || city.crosswalks.some((c) => dist(c, p) < Math.max(14, radius))
@@ -188,8 +193,8 @@ export class LaneGraph {
   carMay(e: Edge, dir: Dir) { return e.src.kind === 'street' && (dir === 1 ? e.src.fwd > 0 : e.src.back > 0) }
   /** Private cars, that is: `carMay` answers for anything with an engine, buses and taxis too. */
   privateMay(e: Edge, dir: Dir) { return !e.src.noCars && this.carMay(e, dir) }
-  /** Not the wrong way, and not where the only lane that way is for buses, unless the city records a bikeway there. */
-  bikeMay(e: Edge, dir: Dir) { return e.src.bikeOk && (dir === 1 ? e.src.fwd > 0 || e.bikeF !== null || e.src.kind !== 'street' : !e.src.oneway ? e.src.back > 0 || e.bikeB !== null || e.src.kind !== 'street' : e.src.bikeBack && (!e.src.busB || e.bikeB !== null)) }
+  /** Not the wrong way, and not where the only lane that way is for buses, unless the city records a bikeway there. The law of a city can ask for a bikeway on every way against the cars. */
+  bikeMay(e: Edge, dir: Dir) { return e.src.bikeOk && (dir === 1 ? e.src.fwd > 0 || e.bikeF !== null || e.src.kind !== 'street' : !e.src.oneway ? e.src.back > 0 || e.bikeB !== null || e.src.kind !== 'street' : e.src.bikeBack && (!e.src.busB || e.bikeB !== null) && (!this.rules.law?.rules.againstByBikeway || ownBikeway(e.bikeB))) }
   /** The posted limit, mph, or a guess that never makes a main road look calm: most streets have the city's usual limit, but unposted main roads run faster. */
   speedOf(e: Edge): number {
     if (e.speed) return e.speed.mph
@@ -212,7 +217,7 @@ export class LaneGraph {
   }
   lanes(e: Edge, dir: Dir, kind: Strip['kind'] = 'drive') { return e.section.strips.filter((s) => s.kind === kind && s.dir === dir) }
   /** No record could be looked up for this street, so nobody may say that it has no bikeway. */
-  bikeUntold(e: Edge) { return this.rules.bikeways !== 'map' && (!e.src.name || e.src.cls === 'service' || this.untold.has(e.id)) }
+  bikeUntold(e: Edge) { return this.rules.facts?.bikeways.kind !== 'map' && (!e.src.name || e.src.cls === 'service' || this.untold.has(e.id)) }
   bike(e: Edge, dir: Dir) { return dir === 1 ? e.bikeF : e.bikeB }
 
   /** How far before the end of a street its bikeway loses its posts. ASSUMED at marked junctions, where turning cars usually cross or share the bikeway: no record says how each one is built. */

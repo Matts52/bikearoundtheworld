@@ -25,9 +25,11 @@ export interface PackInfo {
   hash: string
   /** Ground heights are above this many metres instead of sea level. */
   base?: number
-  /** Ground under `SEA` is the sea: nobody rides there, and it is drawn as open water. Only where the shore was looked at: a city can have paths that low. */
-  sea?: true
-  sources: Record<string, { name: string; licence: string; taken: string; url: string }>
+  /** Where the sea is. `true`: ground under `SEA` is the sea, nobody rides there, and it is drawn as open water: only where the shore was looked at, because a city can have paths that low. Otherwise the shore is mapped, in `PackStreets.sea`,
+   * and this is how high the water stands, metres above the zero of the ground, with where that was read and when it was measured. Left out where nobody can say. */
+  sea?: true | { level: number; source: string; date: string }
+  /** `notice`: words the licence asks for, to be shown and passed on as they stand. */
+  sources: Record<string, { name: string; licence: string; taken: string; url: string; notice?: string }>
   report: Record<string, number | string | Record<string, number | Record<string, number>>>
 }
 /** From OpenStreetMap only. */
@@ -59,10 +61,26 @@ export interface PackEdge {
   noCars?: true
   /** Hired cars that a closed street lets in at some hours. Only where the map says so. */
   hail?: true
-  /** A path the map also gives to people on foot, with no line between. */
-  shared?: true
   /** The map says the surface is earth, gravel or the like. Absent means paved or not said. */
   loose?: true
+  /** The map says the surface is stone blocks: sett or cobbles, not paving stones. Absent means something else or not said. */
+  stone?: true
+  /** The map says the street is laid with paving stones. Absent: something else, or not said. */
+  slabs?: true
+  /** Metres from kerb to kerb that a one-way street can have before it lies on the other half of the road, whose cars come the other way. INFERRED from how far apart the map draws the two, not measured. Absent: nothing to run into. */
+  fits?: number
+  /** A bikeway of its own, a line on the map, runs beside this street for at least half its length: on which hand of the points from a to b. It says nothing of its kind. Absent: none is drawn there. */
+  bikewayOn?: 'left' | 'right' | 'both'
+  /** A path the map also gives to people on foot, with no line between. Absent: it gives them a side of their own, or does not say. */
+  shared?: true
+  /** A piece of path that crosses a road (cycleway=crossing). Absent: the map does not say. */
+  crosses?: true
+  /** One-way by the map, but a recorded drive of this year seems to have gone the other way: the street may have been turned round, or the positions may be off. */
+  turned?: number
+  /** Part of a roundabout (junction=roundabout or circular). Absent: the map does not say. */
+  roundabout?: true
+  /** Half or more of it lies inside the outline of a walled old town. Absent: outside, or the city has none. */
+  walled?: true
   /** The lane next to the bikeway's side is only for turning that way at the end of the street, a to b and b to a: turning cars cross or share the bikeway. */
   crossF: boolean; crossB: boolean
 }
@@ -76,19 +94,47 @@ export type ParkTree = [x: number, y: number, height: number, radius: number, ki
 export interface ParkThing { kind: Thing; p: Vec; h?: number }
 /** Fences, walls, hedges and cliffs in and around parks. Heights are the map's or, more often, assumed. */
 export interface Barrier { kind: 'fence' | 'wall' | 'hedge' | 'cliff'; pts: Vec[]; high: number }
+/** A way on foot, drawn and never ridden. */
+export interface Walk {
+  pts: Vec[]; kind: 'paved' | 'dirt' | 'steps' | 'asphalt' | 'road' | 'unknown'
+  name?: string
+  /** Why no bike goes here: the map says no, or the map does not say. Absent in packs that do not keep the reason. */
+  bikes?: 'no' | 'unsaid'
+  /** A street for walking, or the outline of a square. Absent: a path, steps, or a road the game leaves out. */
+  shape?: 'street' | 'square'
+}
+/** Other names of a street, only as the map has them: the English one, and old or Russian ones to search by, parted by semicolons. */
+export interface StreetName { en?: string; alt?: string }
 export interface PackStreets {
   nodes: Vec[]; edges: PackEdge[]
+  /** By the `name` of the street. A street without an entry has one name. */
+  names?: Record<string, StreetName>
+  /** The sea, from the map's coastline: closed rings that reach past the far land. A ring inside a ring is an island. Absent where no source draws the shore. */
+  sea?: Vec[][]
   tracks: Vec[][]
   areas: Area[]
-  walks: { pts: Vec[]; kind: 'paved' | 'dirt' | 'steps' | 'asphalt' | 'road' | 'unknown' }[]
+  walks: Walk[]
+  /** Sights drawn from far away, before their tile loads. */
+  landmarks?: Landmark[]
+  /** Streets and bikeways that go on under the ground and are left out here. `ends`: where a street or path that is kept meets them, one or two places. */
+  underpasses?: { name: string; kind: 'street' | 'path'; ends: Vec[] }[]
   places: Place[]
 }
-export interface PackBike { type: Bikeway; parkingBarrier: boolean; barrier: string; year: number; disputed: boolean; date: string }
+/** `disputed`: the records contradict each other. With `unsaid` nothing contradicts: the map draws a path beside the cars and does not say what parts the two. `carfree`: painted on a street the map closes to cars, so there is nobody to part it from. */
+export interface PackBike { type: Bikeway; parkingBarrier: boolean; barrier: string; year: number; disputed: boolean; unsaid?: true; carfree?: true; beside?: BesideRoad[]; date: string }
+/** A street along a cycleway whose kind is disputed, service ways included. `cls`: the map's highway value. `mph`: its limit on the map. `lanes`: lanes for cars one way, in the busier direction, as counted on the map. Null: the map has none, and nothing is assumed here. `along`: a one-way street whose cars run the way the points of the piece run (1) or against them (-1). Absent: both ways. */
+export interface BesideRoad { cls: string; mph: number | null; lanes: number | null; along?: 1 | -1 }
+/** A way the map shows between a street and a bikeway beside it, for one place on each. It may be gone either way, on foot: none of it says that a bike can be ridden up there. Two entries with one `street` are a crossing with a bikeway at each end.
+ * `street`, `bikeway`: the nodes where that way leaves the one and comes to the other. `by`: a driveway for cars, or a way on foot. `reaches`: that way meets the bikeway; false: it stops up to 3 m short.
+ * `crossing`: a mapped crossing on that way, over the street at `street`, or only over that driveway or path. `kerb`: what the map says of a kerb at some point of it, a raised one before the others; absent: nothing is said. */
+export interface Onto { street: number; bikeway: number; by: 'driveway' | 'foot'; reaches: boolean; crossing?: 'street' | 'driveway' | 'path'; kerb?: 'lowered' | 'flush' | 'raised' }
 /** From the city's open data and joined to streets by edge number. */
 export interface PackCity {
   bike: Record<number, { f: PackBike | null; b: PackBike | null }>
   /** Streets with a bikeway record beside them that could not be matched, and streets where the record is a path beside the road. */
   bikeUnsure?: number[]; beside?: number[]
+  /** Streets whose bikeway the map shows without saying which way it runs: whom it serves is INFERRED, in both directions. */
+  bikeInferred?: number[]
   /** One-way streets with a bikeway where the map does not say which side it is on. It is drawn as on the nearest piece of the same street that has one, or else on the right. */
   sideUnsure?: number[]
   speed: Record<number, { mph: number; assumedDefault: boolean; date: string }>
@@ -104,6 +150,10 @@ export interface PackCity {
   buttons?: { node: number; edge: number }[]
   /** Height of the roadway on bridges, metres above sea level: evenly spaced along the edge, from its first point to its last. The ground stays what lies under them. */
   decks?: Record<number, number[]>
+  /** Where hills are estimated: how far the true grade of a street piece may lie from the ground's, either way, as rise over run. A piece that is not listed has no grade anybody knows. Absent where the ground was surveyed. */
+  grades?: Record<number, number>
+  /** Mapped ways from a street onto a bikeway beside it, where nothing that may be ridden joins the two. Absent: this city's pack does not say. */
+  onto?: Onto[]
   /** Turns that signs forbid, at some hour at least. */
   bans: { node: number; from: number; to: number; bikes: boolean }[]
   crosswalks: Vec[]
@@ -117,14 +167,18 @@ export interface PackCity {
   trunks?: Record<string, number>
   dates: { parkTrees: string; bikeways: string; speeds: string; stops: string; signals: string; buildings: string }
 }
+/** How a building's height is known: a height on the map, its floors times an assumed storey, taken from its neighbours or the like, or not at all. */
+export type HeightHow = 'mapped' | 'floors' | 'inferred' | 'unknown'
+/** `building` is the same number as in the tiles: the tile keeps it for walls and doors, and whoever draws the landmark skips it there. A wall is a line, not closed unless its ends meet. */
+export interface Landmark { id: string; name: string; kind: 'tower' | 'wall' | 'gate'; pts: Vec[]; h: number; how: HeightHow; building?: number }
 /** A part of a building above its lowest roof: an outline and the height of its own roof, metres above the same ground as `h`. */
 export interface Tier { ring: Vec[]; h: number }
 /** Everything tall, for seeing it from across the city before its tile is open: the outline, heights above sea level of its foot and its roofs, and the tile it stands on. */
 export interface Tall { id: number; tile: string; ring: Vec[]; foot: number; top: number; tiers?: { ring: Vec[]; top: number }[]; look?: string }
 /** One square of the city: what stands on it. A building belongs to the square its first corner is in. */
 export interface PackTile {
-  /** Outline, courtyards, and height of the lowest roof above ground (m). `id` is the same whatever else is loaded. `tiers` stand on that roof, lowest first. `lift`: a street runs under it, and it begins this far up, but for the walls in `legs`. */
-  buildings: { id: number; ring: Vec[]; holes?: Vec[][]; h: number; tiers?: Tier[]; lift?: number; legs?: [Vec, Vec][]; /** The map says it is old or a landmark, or gives its colour: then it is stone and not glass. 'stone', or that colour. 'glass' where the map says glass. */ look?: string }[]
+  /** Outline, courtyards, and height of the lowest roof above ground (m). `id` is the same whatever else is loaded. Without `how`, all heights come from the source the city's settings name. `tiers` stand on that roof, lowest first. `lift`: a street runs under it, and it begins this far up, but for the walls in `legs`. */
+  buildings: { id: number; ring: Vec[]; holes?: Vec[][]; h: number; how?: HeightHow; tiers?: Tier[]; lift?: number; legs?: [Vec, Vec][]; /** The map says it is old or a landmark, or gives its colour: then it is stone and not glass. 'stone', or that colour. 'glass' where the map says glass. */ look?: string }[]
   /** Trees, those in parks too in a city without `parkTrees`: x, y, trunk diameter as recorded (inches, 0 unknown), or with `treeHeights` the measured height in metres; then the species by its number in `species`, and metres to the nearest wall when it is close */
   trees: [x: number, y: number, size: number, species: number, wall?: number][]
   /** What stands in the parks. A barrier belongs to the square its middle is in. */

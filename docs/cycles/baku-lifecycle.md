@@ -1,6 +1,6 @@
 # Baku: the lifecycle
 
-Status: proposed, 2026-12-27, for Matt and the `game-director` agent. **Nothing here is built.** Request: [FRQ-10](../frq/frq-10-baku.md). Evidence: [research 7](../research/07-baku-data.md).
+Status: **all five stages were run**, 2026-12-27 and 28; what became of each is in cycles [4](cycle-4-baku-0.md), [5](cycle-5-baku-a.md), [6](cycle-6-baku-b.md), [7](cycle-7-baku-c.md) and [8](cycle-8-baku-d.md). Below is the plan as it was made. Request: [FRQ-10](../frq/frq-10-baku.md). Evidence: [research 7](../research/07-baku-data.md).
 
 How Baku gets from a request to the title screen: five stages, what each must prove, who works side by side in each, and who judges it.
 

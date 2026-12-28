@@ -29,27 +29,42 @@ export interface Place {
   why?: { text: string; source: string }
 }
 
-export const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['’‘`.]/g, '').replace(/&/g, ' and ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
-const texts = new WeakMap<Place, { name: string; alt: string; rest: string }>()
-const textOf = (p: Place) => { let t = texts.get(p); if (!t) texts.set(p, (t = { name: plain(p.name), alt: plain(p.alt ?? ''), rest: plain(`${p.what} ${KINDS[p.kind].name} ${p.street} ${p.address ?? ''}`) })); return t }
+/** Letters of their own, with no accent to drop: what people type for them. The second ә is the Cyrillic one, which some mappers use. */
+const ALONE: Record<string, string> = { ə: 'e', ә: 'e', ı: 'i', ø: 'o', ł: 'l', đ: 'd', ß: 'ss', æ: 'ae', œ: 'oe' }
+export const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[əәıøłđßæœ]/g, (c) => ALONE[c]).replace(/['’‘`.]/g, '').replace(/&/g, ' and ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+/** Azerbaijani as English spells it: Xətai is Khatai, Cabbarlı is Jabbarli, İçərişəhər is Icherisheher. Letters that stand in for each other become one, in the name and in what was typed. Only for names that `spelled` picks. */
+export const sound = (text: string) => plain(text).replace(/sh/g, 's').replace(/ch|j/g, 'c').replace(/kh/g, 'x').replace(/gh|q/g, 'g').replace(/e/g, 'a')
+/** Names with a letter only Azerbaijani and its neighbours have. Every other name is matched as it is written, so a church stays a church. */
+export const spelled = (name: string) => /[əƏәӘıİğĞşŞ]/.test(name.normalize('NFC'))
+/** `alts` are the other names one by one. */
+interface Text { name: string; alt: string; alts: string[]; rest: string }
+const texts = new WeakMap<Place, { as: Text; heard: Text | null }>()
+const textOf = (p: Place) => {
+  let t = texts.get(p)
+  if (!t) { const rest = `${p.what} ${KINDS[p.kind].name} ${p.street} ${p.address ?? ''}`, alt = p.alt ?? '', read = (f: (s: string) => string): Text => ({ name: f(p.name), alt: f(alt), alts: alt.split(/[,;]/).map(f), rest: f(rest) }); texts.set(p, (t = { as: read(plain), heard: spelled(`${p.name} ${alt} ${rest}`) ? read(sound) : null })) }
+  return t
+}
+/** Does the name begin with what was typed, or is it all of it? As it is written, or as English spells it. */
+export function begins(name: string, typed: string): 'whole' | 'start' | null {
+  const how = (f: (s: string) => string) => { const n = f(name), t = f(typed); return n === t ? 'whole' : n.startsWith(t) ? 'start' : null }
+  return how(plain) ?? (spelled(name) ? how(sound) : null)
+}
+const starts = (text: string, w: string) => ` ${text}`.includes(` ${w}`)
+/** How well a place fits, 0 the best, or null. */
+function fit(t: Text, want: string): number | null {
+  const words = want.split(' ')
+  return t.name === want || t.alt === want || t.alts.includes(want) ? 0 : t.name.startsWith(want) ? 1 : words.every((w) => starts(t.name, w)) ? 2 : words.every((w) => starts(`${t.name} ${t.alt}`, w)) ? 3 : words.every((w) => starts(`${t.name} ${t.alt} ${t.rest}`, w)) ? 4 : want.length > 2 && t.name.includes(want) ? 5 : null
+}
 
 /** Places that fit every typed word, best first: the name, then other names, then what and where it is. Equal ones by distance. */
 export function findPlaces(places: Place[], typed: string, near: Vec, most = 8): Place[] {
-  const want = plain(typed), words = want.split(' ').filter(Boolean)
-  if (!words.length) return []
-  const starts = (text: string, w: string) => ` ${text}`.includes(` ${w}`), hits: { p: Place; score: number; d: number }[] = []
+  const want = plain(typed), heard = sound(typed), hits: { p: Place; score: number; d: number }[] = []
+  if (!want) return []
   for (const p of places) {
-    const t = textOf(p)
-    let score: number
-    if (t.name === want || t.alt === want) score = 0
-    else if (t.name.startsWith(want)) score = 1
-    else if (words.every((w) => starts(t.name, w))) score = 2
-    else if (words.every((w) => starts(`${t.name} ${t.alt}`, w))) score = 3
-    else if (words.every((w) => starts(`${t.name} ${t.alt} ${t.rest}`, w))) score = 4
-    else if (want.length > 2 && t.name.includes(want)) score = 5
-    else continue
-    if (!p.door) score += 0.5
-    hits.push({ p, score, d: dist(p.p, near) })
+    const t = textOf(p), as = fit(t.as, want), by = as === 0 || !t.heard ? null : fit(t.heard, heard)
+    if (as === null && by === null) continue
+    // As it is written goes before as it sounds, where both fit equally well.
+    hits.push({ p, score: Math.min(as ?? 9, (by ?? 9) + 0.25) + (p.door ? 0 : 0.5), d: dist(p.p, near) })
   }
   return hits.sort((a, b) => a.score - b.score || a.d - b.d || (a.p.id < b.p.id ? -1 : 1)).slice(0, most).map((h) => h.p)
 }

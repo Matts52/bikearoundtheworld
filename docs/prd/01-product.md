@@ -27,7 +27,7 @@ Scout > Ride > Notice > Refine > Take it outside. Reasons are in [the product re
 | EXPL-1 | 1 | The map fills in as you ride; places worth finding |
 | OUT-1 | 2 | Mark what was different outside |
 | HW-1 | 2 | Smart trainers through Bluetooth |
-| CITY-3 | 2 | A second city built by the same pipeline |
+| CITY-3 | 2 | More cities built by the same pipeline: Saskatoon and New York from city records, Baku from a map alone |
 
 ## Rules
 

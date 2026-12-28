@@ -1,6 +1,6 @@
 # FRQ-13: A city that is mostly unknown
 
-Status: requested, 2026-12-27. Raised by the "Watch out" list of [FRQ-10](frq-10-baku.md); the player has not asked for it by itself. Requirements: ROUTE-1 (unknowns are shown), ROUTE-4, LIFE-1. Evidence: [research 7](../research/07-baku-data.md).
+Status: **built**, 2026-12-28 ([release record](../cycles/cycle-8-baku-d.md)). Requested 2026-12-27. Raised by the "Watch out" list of [FRQ-10](frq-10-baku.md); the player has not asked for it by itself. Requirements: ROUTE-1 (unknowns are shown), ROUTE-4, LIFE-1. Evidence: [research 7](../research/07-baku-data.md).
 
 ## Request
 

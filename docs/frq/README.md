@@ -15,13 +15,13 @@ Written 2026-12-26, then revised against the first playable version (pull reques
 | [FRQ-7](frq-7-realistic-riders-and-vehicles.md) | More realistic riders and vehicles | CITY-1, LIFE-1 | Medium | No; was FRQ-5 slice 6 | built in [cycle 2, movers](../cycles/cycle-2-movers.md), waiting for the player's verdict |
 | [FRQ-8](frq-8-better-parks.md) | Parks that feel like the real ones | CITY-1, EXPL-1 | Medium | No | built in [cycle 2, parks](../cycles/cycle-2-parks.md), waiting for the player's verdict |
 | [FRQ-9](frq-9-load-as-you-ride.md) | Load the city as you ride | RIDE-1, CITY-1, CITY-3 | Medium, in parts | No; continues FRQ-2 part B | requested; scoped in [ADR 0003](../adr/0003-load-the-city-in-tiles.md) |
-| [FRQ-10](frq-10-baku.md) | A map of Baku | CITY-3 | Large, in five stages | 40, as one line | requested; planned in [the Baku lifecycle](../cycles/baku-lifecycle.md); waits for a test of the ground heights |
-| [FRQ-11](frq-11-hills-from-rough-heights.md) | Hills from rough heights | RIDE-1, CITY-1, CITY-2 | Spike: small. The rest: large | No | requested, for Baku |
-| [FRQ-12](frq-12-a-source-for-each-fact.md) | Every fact names its own source | CITY-2 | Medium | No | requested, for Baku |
-| [FRQ-13](frq-13-a-mostly-unknown-city.md) | A city that is mostly unknown | ROUTE-1, ROUTE-4, LIFE-1 | Large | No | requested, for Baku |
-| [FRQ-14](frq-14-names-in-two-languages.md) | Names in two languages | CITY-2, EXPL-1 | Medium | No | requested, for Baku |
-| [FRQ-15](frq-15-streets-for-walking.md) | Streets for walking | RIDE-1 | A: small. B: large | No | requested, for Baku; only part A is planned |
-| [FRQ-16](frq-16-buildings-and-trees-without-a-survey.md) | Buildings and trees where nobody surveyed them | CITY-1 | Medium | No | requested, for Baku |
+| [FRQ-10](frq-10-baku.md) | A map of Baku | CITY-3 | Large, in five stages | 40, as one line | [built](../cycles/cycle-8-baku-d.md), not checked on the street |
+| [FRQ-11](frq-11-hills-from-rough-heights.md) | Hills from rough heights | RIDE-1, CITY-1, CITY-2 | Spike: small. The rest: large | No | [built](../cycles/cycle-8-baku-d.md), every hill an estimate |
+| [FRQ-12](frq-12-a-source-for-each-fact.md) | Every fact names its own source | CITY-2 | Medium | No | [built](../cycles/cycle-8-baku-d.md) |
+| [FRQ-13](frq-13-a-mostly-unknown-city.md) | A city that is mostly unknown | ROUTE-1, ROUTE-4, LIFE-1 | Large | No | [built](../cycles/cycle-8-baku-d.md) |
+| [FRQ-14](frq-14-names-in-two-languages.md) | Names in two languages | CITY-2, EXPL-1 | Medium | No | [built](../cycles/cycle-8-baku-d.md), but for signs in Baku's style |
+| [FRQ-15](frq-15-streets-for-walking.md) | Streets for walking | RIDE-1 | A: small. B: large | No | part A [built](../cycles/cycle-8-baku-d.md), and walking the bike |
+| [FRQ-16](frq-16-buildings-and-trees-without-a-survey.md) | Buildings and trees where nobody surveyed them | CITY-1 | Medium | No | parts A and B [built](../cycles/cycle-8-baku-d.md) |
 | [FRQ-17](frq-17-first-two-minutes.md) | A first two minutes that teach by doing | RIDE-1, RIDE-2, EXPL-1 | Medium | 15, "a livelier first two minutes" | requested, from the design audit |
 | [FRQ-18](frq-18-lighter-hud.md) | Less on the screen while riding | RIDE-2, ROUTE-1 | Medium | No | requested, from the design audit |
 | [FRQ-19](frq-19-hills-you-can-feel.md) | Hills and speed you can feel | RIDE-1 | Medium, in slices | No | requested, from the design audit |

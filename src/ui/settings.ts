@@ -8,10 +8,10 @@ export const life = (s: Screens) => (Object.keys(LIFE) as Life[]).map((k) => cho
 
 /** Beside the street, not over it: every change shows there at once. */
 export function settings(s: Screens) {
-  const { game, shell } = s, v = game.settings, group = (name: string, ...rows: Node[]) => h('section.group', { 'aria-label': name }, h('h3', {}, name), ...rows)
+  const { game, shell } = s, v = game.settings, group = (name: string, ...rows: (Node | null)[]) => h('section.group', { 'aria-label': name }, h('h3', {}, name), ...rows)
   const set = <K extends keyof Settings>(k: K) => (x: Settings[K]) => { v[k] = x; game.store.write(); s.refresh() }
   const first = group('Ride', choice('bike', 'Your bike', [['electric', 'Electric'], ['ordinary', 'Ordinary']], v.bike, set('bike')), choice('effort', 'Your strength', [['easy', 'Relaxed'], ['steady', 'Steady'], ['strong', 'Strong']], v.effort, set('effort')),
-    onOff('assist', 'Steering help', v.assist, set('assist')), choice('units', 'Units', [['mph', 'Miles'], ['km/h', 'Kilometres']], game.units, (x) => { game.store.setUnits(game.id, x); game.store.write(); s.refresh() }))
+    onOff('assist', 'Steering help', v.assist, set('assist')), choice('units', 'Units', [['mph', 'Miles'], ['km/h', 'Kilometres']], game.units, (x) => { game.store.setUnits(game.id, x); game.store.write(); s.refresh() }), game.names.two ? choice('names', 'Names', [['both', 'Both'], ['own', 'Azərbaycanca'], ['english', 'English']], v.names, (x) => { set('names')(x); game.rename() }, `Azerbaijani is what signs in ${game.city.settings.name} say. English names come from the map.`) : null)
   first.dataset.first = ''
   // Dragging tells the street at once, and the save when the hand lets go.
   const live = (k: 'fov' | 'volume') => (x: number) => { v[k] = x }

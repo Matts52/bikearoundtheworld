@@ -1,6 +1,6 @@
 # CHORE-4: Baku in the data audit, and its area
 
-Status: open, 2026-12-27. Stage 0 of [the Baku lifecycle](../cycles/baku-lifecycle.md). Owner: the `geospatial-engineer` agent.
+Status: done, 2026-12-27, except that four of the ten random features have no open photo and four more could not be settled by one. A first count, or `-- --fresh`, takes about half an hour, because Wikimedia Commons limits questions; later runs keep that part and take under a minute. Stage 0 of [the Baku lifecycle](../cycles/baku-lifecycle.md). Owner: the `geospatial-engineer` agent.
 
 ## Why
 

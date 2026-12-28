@@ -1,10 +1,13 @@
 // Takes 20 places at random from the pack and lists what the city's own records hold beside each, for a person to judge.
-// Usage: npm run check:places [-- --seed 4]. City records are used here to check only; nothing from them enters the pack.
+// Usage: npm run check:places [-- --seed 4]. San Francisco only: another --city is told so, and nothing runs. City records are used here to check only; nothing from them enters the pack.
 import { readFileSync } from 'node:fs'
 import { projection } from '../src/geo/coords.ts'
 import { rng } from '../src/geo/random.ts'
 import type { PackInfo, PackStreets } from '../src/world/pack.ts'
 import { plain } from '../src/world/places.ts'
+import { onlyHome } from './scenes.ts'
+
+onlyHome('check:places', 'the one city with a second record to compare with')
 
 const DIR = new URL('../data/packs/sf-wiggle/', import.meta.url), json = (n: string) => JSON.parse(readFileSync(new URL(n, DIR), 'utf8'))
 const info: PackInfo = json('pack.json'), { places }: PackStreets = json('streets.json'), { toLonLat } = projection(info.origin)

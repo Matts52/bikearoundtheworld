@@ -60,7 +60,7 @@ export function sectionOf(e: PackEdge, f: PackBike | null, b: PackBike | null): 
     return [...edgeOf(b, -1, keepL && parkL).reverse(), ...bus(e.busB, -1), ...lanes(e.back, -1), ...(e.mid ? [['turn', WIDTH.turn, 0] as Part] : []), ...lanes(e.fwd, 1), ...bus(e.busF, 1), ...edgeOf(f, 1, keepR && parkR)]
   }
   const width = (parts: Part[]) => parts.reduce((sum, p) => sum + p[1], 0)
-  const room = 2 * Math.min(roomL, roomR) - 2 * MIN_SIDEWALK, base = alley ? 2.6 : WIDTH.drive
+  const room = Math.min(2 * Math.min(roomL, roomR) - 2 * MIN_SIDEWALK, e.fits ?? Infinity), base = alley ? 2.6 : WIDTH.drive
   // Wide streets first; give up lane width, then parking on one side, then on both, until it fits between the buildings.
   const tries: [boolean, boolean, number][] = [[true, true, base], [true, true, 2.8], [false, true, 2.8], [false, false, 2.8]]
   let parts = attempt(...tries[0]), squeezed = false

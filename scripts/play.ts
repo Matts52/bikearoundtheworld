@@ -31,6 +31,10 @@ const PLACES: Record<string, [string, number, number, number][]> = {
     ['chrystie-delancey', -73.9934, 40.7199, 240], ['1st-av-st-marks', -73.9845, 40.7272, 60], ['2nd-av-houston', -73.9907, 40.7235, 60], ['allen-delancey', -73.9900, 40.7186, 60], ['chinatown-mott-canal', -73.9983, 40.7167, 240], ['washington-square', -73.9973, 40.7308, 330],
     ['tompkins-square', -73.9817, 40.7265, 200], ['dumbo-water-st', -73.9893, 40.7031, 200], ['kent-avenue', -73.96658, 40.71512, 55], ['chrystie-two-way', -73.99249, 40.72081, 65], ['bedford-grand', -73.9612, 40.7149, 60], ['navy-yard-flushing', -73.9750, 40.6980, 0], ['fdr-drive', -73.9760, 40.7135, 60], ['bqe-park-av', -73.9720, 40.6966, 0], ['park-row', -74.0010, 40.7130, 45],
   ],
+  baku: [
+    ['azneft', 49.83545, 40.36255, 60], ['istiqlaliyyet-track', 49.83176, 40.36795, 300], ['azerbaycan-track', 49.83379, 40.37126, 110], ['bulbul-start', 49.84337, 40.37502, 290], ['hacibeyli-left-lane', 49.84748, 40.37325, 20], ['nizami-west', 49.83778, 40.37227, 20],
+    ['old-city-lane', 49.83612, 40.36632, 90], ['neftciler-crossing', 49.83834, 40.36696, 250], ['28-may', 49.84922, 40.37987, 200], ['huseyn-climb', 49.82663, 40.36268, 250], ['seafront-towers', 49.84170, 40.36877, 200], ['maiden-tower', 49.8376, 40.3655, 150],
+  ],
 }
 /** Landmarks and shopping streets: where to stand, and which way to look. The camera is a few metres behind. */
 const FRONTS: [string, number, number, number][] = [

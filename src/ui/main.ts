@@ -84,7 +84,7 @@ async function start() {
   addEventListener('pagehide', () => { if (game.state !== 'title') game.finish(false) })
   document.addEventListener('visibilitychange', () => { if (document.hidden && game.state === 'riding') { game.setState('paused') } })
 
-  ui.append(hud.el, shell.layer, bottom)
+  ui.append(hud.el, shell.layer, bottom); hud.above(bottom)
   const loop = (now: number) => {
     requestAnimationFrame(loop)
     if (shell.name !== 'map') { const t = performance.now(); game.frame(now); game.frames.push(performance.now() - t); if (game.frames.length > 4000) game.frames.shift() } else { game.controls.poll(); scout.draw() }

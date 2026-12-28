@@ -5,12 +5,12 @@ Something the game does wrong today. A bug says what happens, what should happen
 | ID | Bug | Found by | Severity | Status |
 |---|---|---|---|---|
 | [BUG-1](bug-1-slow-first-load.md) | The first loading screen is far too slow | Matt, in play | High | open, partly better |
-| [BUG-2](bug-2-heights-below-sea-level.md) | Ground at or below sea level is read as "no data" | Reading the code | Blocks Baku | open, latent |
-| [BUG-3](bug-3-low-land-drawn-as-sea.md) | Land lower than 0.7 m is drawn as sea | Reading the code | Blocks Baku | open, latent |
-| [BUG-4](bug-4-search-misses-letters.md) | Search cannot find names with ə or ı | Reading the code, then run | Blocks Baku | open, latent |
-| [BUG-5](bug-5-street-signs-wrong-capitals.md) | Street signs write Azerbaijani names with the wrong capital I | Reading the code, then run | Medium | open, latent |
-| [BUG-6](bug-6-tunnel-streets-on-the-surface.md) | A street in a tunnel is drawn on the surface | Reading the code | Low; blocks downtown | fixed in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
-| [BUG-7](bug-7-two-way-bikeway-one-direction.md) | A two-way bikeway on a one-way street serves one direction only | Reading the code | Blocks Baku | open, latent |
+| [BUG-2](bug-2-heights-below-sea-level.md) | Ground at or below sea level is read as "no data" | Reading the code | Blocks Baku | fixed in [cycle 5](../cycles/cycle-5-baku-a.md), `tests/baku-pipeline.test.ts` |
+| [BUG-3](bug-3-low-land-drawn-as-sea.md) | Land lower than 0.7 m is drawn as sea | Reading the code | Blocks Baku | fixed in [cycle 5](../cycles/cycle-5-baku-a.md), `tests/baku-picture.test.ts` |
+| [BUG-4](bug-4-search-misses-letters.md) | Search cannot find names with ə or ı | Reading the code, then run | Blocks Baku | fixed in [cycle 5](../cycles/cycle-5-baku-a.md), `tests/baku-words.test.ts` |
+| [BUG-5](bug-5-street-signs-wrong-capitals.md) | Street signs write Azerbaijani names with the wrong capital I | Reading the code, then run | Medium | fixed in [cycle 5](../cycles/cycle-5-baku-a.md), `tests/baku-picture.test.ts` |
+| [BUG-6](bug-6-tunnel-streets-on-the-surface.md) | A street in a tunnel is drawn on the surface | Reading the code | Low; blocked downtown | fixed in every city in [cycle 3, downtown](../cycles/cycle-3-downtown.md); paths too, for a city that asks, in [cycle 5](../cycles/cycle-5-baku-a.md) |
+| [BUG-7](bug-7-two-way-bikeway-one-direction.md) | A two-way bikeway on a one-way street serves one direction only | Reading the code | Blocks Baku | fixed in [cycle 5](../cycles/cycle-5-baku-a.md), `tests/baku-pipeline.test.ts` |
 | [BUG-8](bug-8-found-note-style.md) | The "Found" note wears the search list's style | Playtest | Low | open |
 | [BUG-9](bug-9-turn-around-told-as-left.md) | After a missed turn, the new line needs a turn-around and says "Turn left" | Playtest | High | open |
 | [BUG-10](bug-10-start-shows-nothing.md) | The start shows empty cards, then nothing | Playtest | Medium | open |
@@ -20,7 +20,7 @@ Something the game does wrong today. A bug says what happens, what should happen
 | [BUG-14](bug-14-panels-over-the-ride.md) | The ride's cards show behind and beside open panels | Playtest | Low | open |
 | [BUG-15](bug-15-small-truths.md) | Small things that say or show the wrong thing | Playtest; two parts seen once | Low each | open |
 | [BUG-16](bug-16-touch-screens.md) | On a touch screen the ride starts and cannot be ridden | Reading the code; not seen on a device | Low for now | open |
-| [BUG-17](bug-17-memory-grows-as-you-ride.md) | Memory grows as you ride: about 50 MB a kilometre | Measurement | High | open; cause found, a fix tried from outside the game |
+| [BUG-17](bug-17-memory-grows-as-you-ride.md) | Memory grows as you ride: about 50 MB a kilometre | Measurement | High | the growth is fixed in [the Baku lifecycle](../critiques/baku-round-2.md), `tests/memory.test.ts`; the long rides are still to be measured |
 | [BUG-18](bug-18-ground-painting-stalls-frames.md) | Painting the ground stalls frames | Measurement | Medium | open |
 | [BUG-19](bug-19-garbage-while-riding.md) | Riding makes 102 MB of garbage a second | Measurement | Medium | open |
 | [BUG-20](bug-20-people-on-foot-cost.md) | People on foot cost a twentieth of every frame | Measurement | Low | open |
@@ -35,6 +35,16 @@ Something the game does wrong today. A bug says what happens, what should happen
 | [BUG-29](bug-29-private-cars-on-market.md) | Private cars drive on Market Street, where they are not allowed | Reading map tags | Blocks downtown | fixed in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
 | [BUG-30](bug-30-tower-heights-are-the-median.md) | A tower on a wide base gets the height of its base | Reading the records | Major downtown | fixed in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
 | [BUG-31](bug-31-bridges-and-freeways-lie-on-the-ground.md) | In San Francisco, bridges dip and freeways are missing | An earlier critique | Major | fixed in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
+| [BUG-32](bug-32-route-cards-in-feet.md) | Route cards in a metric city say feet | An agent, in the running game | Medium | fixed in [cycle 5](../cycles/cycle-5-baku-a.md), `tests/unknown-screen.test.ts` |
+| [BUG-33](bug-33-exported-ride-comes-back-short.md) | An exported ride can come back cut short | An agent, with a test | High | fixed in [cycle 5](../cycles/cycle-5-baku-a.md), `tests/round-trip.test.ts` |
+| [BUG-34](bug-34-crossing-told-at-a-stop.md) | A stop in mid-block, or an imported ride, tells of the next crossing far too early | An agent, with a test | Medium | fixed in every city, `tests/stops.test.ts` |
+| [BUG-35](bug-35-bikeway-shares-green-with-crossed-cars.md) | A bikeway's green light is also the green of the cars it crosses | An agent, in the running game | High | open in San Francisco, Saskatoon and New York; in Baku fixed from bikeways, the rest is BUG-36 |
+| [BUG-36](bug-36-crossing-from-a-street-in-baku.md) | In Baku, a rider who crosses from a street is not always told when the cars are held | An agent, by riding 320 routes | High | open; the worst of it is mended |
+| [BUG-37](bug-37-badge-says-no-bike-lane.md) | In Baku, the badge says "No bike lane on the map" where the map has one | An agent; cause from the code | Medium | open |
+| [BUG-38](bug-38-assumed-lanes-jump-in-baku.md) | In Baku, an assumed number of lanes jumps from one block to the next | An agent; cause from the code | Low | open |
+| [BUG-39](bug-39-raised-sidewalk-beside-baku-track.md) | A raised sidewalk drawn between cars and cycle track on Azərbaycan Avenue | An agent, beside a photo | Medium | open |
+| [BUG-40](bug-40-small-north-gate-may-be-shut.md) | The Old City's small north gate is drawn open and may be shut | An agent, beside a photo | Medium | open |
+| [BUG-41](bug-41-cutting-a-bend-takes-you-off-the-bike.md) | In Baku, cutting a bend of a path takes you off the bike | An agent, in the running game | Medium | open |
 
 **Latent** means the fault is in the code and cannot be met in San Francisco or Saskatoon as they are built today. Each of these would show in Baku. BUG-2 to BUG-7 belong to [the Baku lifecycle](../cycles/baku-lifecycle.md), stage A. BUG-6 left that list on 2026-12-27: the Broadway and Stockton tunnels are downtown.
 
@@ -43,6 +53,10 @@ BUG-8 to BUG-16 come from the [design and feel critique](../critiques/cycle-3-de
 BUG-17 to BUG-23 were found by measuring the game as built, commit `de14df6` ([research 9](../research/09-performance-investigation.md)). They happen today in San Francisco. They belong to [FRQ-24](../frq/frq-24-world-class-speed.md), world-class speed, which has the order to take them in.
 
 BUG-24 to BUG-27 are why "every city looks the exact same", in the player's words of 2026-12-27, commit `8ec54dc`. They can be met today, mostly in Saskatoon, and can be mended without any photograph. They belong to [FRQ-34](../frq/frq-34-photoreal-city.md), wave 1.
+
+BUG-32 and BUG-33 came out of building Baku, are in every city, and were fixed in [cycle 5](../cycles/cycle-5-baku-a.md). They were called BUG-8 and BUG-9 on that branch until it met this list.
+
+BUG-36 to BUG-41 come from the [second critique of Baku](../critiques/baku-round-2.md) and are left for after its first release.
 
 ## Life of a bug
 

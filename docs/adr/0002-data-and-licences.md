@@ -9,7 +9,7 @@ Status: proposed, 2026-12-26. This is an engineering reading of the licences, no
 3. **OpenStreetMap-derived layers are separate files** in a pack, offered under ODbL together with how they were made. *Cycle 1:* bikeways, speeds and signs are matched to OpenStreetMap streets, and the ground is smoothed along them, so `streets.json`, `city.json` and `ground.bin` are all offered under ODbL. Only `far.bin` is free of it.
 4. Disagreements between sources are **reported** by the pipeline, not blended.
 5. Each feature keeps `source`, `observed` date and `measured`, `inferred` or `unknown`.
-6. **Attribution** is in the game and on every shared picture or page: "© OpenStreetMap contributors", plus thanks to DataSF and USGS.
+6. **Attribution** is in the game and on every shared picture or page: "© OpenStreetMap contributors", plus thanks to DataSF and USGS. Other cities add their own; Baku's heights carry a notice that must be passed on whole ([ADR 0004](0004-cities-without-official-records.md)).
 7. Every new source passes the `data-audit` skill first. Mapillary or Commons photos may be looked at to check our work; storing them needs its own decision (share-alike).
 
 8. **The game is free and open source.** Code and docs are [MIT](../../LICENSE); third-party data keeps its own licence, so OpenStreetMap-derived pack files stay ODbL.

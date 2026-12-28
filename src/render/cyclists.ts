@@ -13,7 +13,10 @@ const DARK = '#1d1f22', STEEL = '#b4b8bd'
 /** What one person wears and rides. */
 export interface Outfit { frame: string; shirt: string; shorts: string; legs: string; skin: string; helmet: string; hair: string; pack: string | null; motor: boolean }
 /** How they are sitting right now. Angles in radians; `down` is 1 with a foot on the ground. */
-export interface Posture { crank: number; roll: number; steer: number; down: number; look: number }
+export interface Posture { crank: number; roll: number; steer: number; down: number; look: number; /** 1 is on foot to the left of the bike, pushing it. */ beside?: number; /** How far through two steps, 0 to 1, and 1 while walking or 0 while standing. */ step?: number; go?: number }
+/** Metres that two steps cover, how far left of the bike its owner walks, and the share of the time a foot is on the ground. */
+export const STRIDE = 1.24, ASIDE = 0.42
+const STANCE = 0.6
 
 // ---------- The parts, each made once
 const hollow = (r: number, thick: number, colour: string, stuff: 'rubber' | 'metal', sides: number, round: number) => { const g: [number, number][] = Array.from({ length: round + 1 }, (_, i) => { const a = (i / round) * Math.PI * 2; return [r + Math.cos(a) * thick, Math.sin(a) * thick] }); return turned(g, colour, stuff, sides) }
@@ -115,6 +118,14 @@ export function joint(a: THREE.Vector3, b: THREE.Vector3, la: number, lb: number
 }
 export interface Skeleton { hips: THREE.Vector3[]; knees: THREE.Vector3[]; ankles: THREE.Vector3[]; pedals: THREE.Vector3[]; shoulders: THREE.Vector3[]; elbows: THREE.Vector3[]; wrists: THREE.Vector3[]; grips: THREE.Vector3[] }
 const FOOT = V([-0.115, 0.098, 0]) // from the pedal back and up to the ankle
+/** A foot of someone who walks: its ankle, and how far the toe points down. While it is on the ground it goes back as fast as the bike goes on. */
+function footfall(step: number, go: number, w: number): { ankle: THREE.Vector3; toe: number } {
+  const t = (((step + (w === 1 ? 0 : 0.5)) % 1) + 1) % 1, far = (STANCE * STRIDE) / 2, on = t / STANCE, air = (t - STANCE) / (1 - STANCE), swing = air * air * (3 - 2 * air), lift = t < STANCE ? 0 : Math.sin(air * Math.PI) * 0.06
+  const toe = go * (t < STANCE ? (on > 0.65 ? ((on - 0.65) / 0.35) ** 2 * 0.62 : on < 0.16 ? -(1 - on / 0.16) * 0.26 : 0) : 0.62 - 0.88 * swing), c = Math.cos(toe), s = Math.sin(toe)
+  // The lowest of heel and ball touches the ground, so nothing sinks in. A foot that rolls off stays where its ball is.
+  const x = go * (t < STANCE ? far - 2 * far * on : -far + 2 * far * swing) + (toe > 0 ? 0.115 * (1 - c) + 0.098 * s : 0), low = Math.min(-0.115 * s - 0.098 * c, 0.075 * s - 0.089 * c)
+  return { ankle: new THREE.Vector3(x + (1 - go) * w * 0.05, 0.007 - low + lift * go, 0), toe }
+}
 /** Where every part goes, relative to the bike. Pure: the same posture always gives the same body. */
 export function pose(p: Posture, put: (part: string, m: THREE.Matrix4) => void = () => {}): Skeleton {
   const M = new THREE.Matrix4(), bones: Skeleton = { hips: [], knees: [], ankles: [], pedals: [], shoulders: [], elbows: [], wrists: [], grips: [] }, low = p.down * p.down * (3 - 2 * p.down)
@@ -125,10 +136,13 @@ export function pose(p: Posture, put: (part: string, m: THREE.Matrix4) => void =
   put('wheel', at(M, V(REAR), spin(-p.roll))); put('wheel', at(M, steered(FRONT), turn.clone().multiply(spin(-p.roll))))
   put('cranks', at(M, V(HUB), spin(-p.crank)))
   // Hips rock a little with the legs; at a stop they slide off the saddle and over the frame.
-  const rock = Math.sin(p.crank) * 0.03 * (1 - low), hip = new THREE.Vector3(-0.245 + 0.235 * low, 1.085 - 0.125 * low, 0.03 * low), tilt = 0.55 - 0.3 * low
-  const hipTurn = new THREE.Quaternion().setFromEuler(new THREE.Euler(rock, 0, -tilt * 0.6))
+  const rock = Math.sin(p.crank) * 0.03 * (1 - low), hip = new THREE.Vector3(-0.245 + 0.235 * low, 1.085 - 0.125 * low, 0.03 * low), tilt0 = 0.55 - 0.3 * low
+  // On foot: beside the bike, nearly upright, turned a little towards it. The way there goes up and over.
+  const off = p.beside ?? 0, over = Math.sin(off * Math.PI), go = p.go ?? 0, tilt = tilt0 + (0.16 - tilt0) * off, facing = -0.2 * off
+  if (off) hip.lerp(new THREE.Vector3(0.03, 0.955 - 0.03 * go * Math.cos((p.step ?? 0) * Math.PI * 4), -ASIDE), off).add(new THREE.Vector3(-0.08 * over, 0.1 * over, 0))
+  const hipTurn = new THREE.Quaternion().setFromEuler(new THREE.Euler(rock * (1 - off), facing * 0.5, -tilt * 0.6, 'YXZ'))
   put('pelvis', at(M, hip, hipTurn))
-  const back = new THREE.Quaternion().setFromEuler(new THREE.Euler(-rock * 0.8, p.steer * 0.25, -tilt, 'YXZ')), torsoAt = hip.clone().add(V([0.0, 0.03, 0])), onBack = (q: P3) => V(q).applyQuaternion(back).add(torsoAt)
+  const back = new THREE.Quaternion().setFromEuler(new THREE.Euler(-rock * 0.8 * (1 - off), p.steer * 0.25 * (1 - off) + facing, -tilt, 'YXZ')), torsoAt = hip.clone().add(V([0.0, 0.03, 0])), onBack = (q: P3) => V(q).applyQuaternion(back).add(torsoAt)
   at(M, torsoAt, back); put('torso', M); put('bag', M); put('straps', M)
   const gaze = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, p.look, -0.06, 'YXZ'))
   at(M, onBack([0.012, 0.515, 0]), gaze); for (const part of ['head', 'hair', 'face', 'helmet', 'vents']) put(part, M)
@@ -138,11 +152,16 @@ export function pose(p: Posture, put: (part: string, m: THREE.Matrix4) => void =
     put('pedal', M.makeTranslation(pedal)); bones.pedals.push(pedal)
     const ankle = -0.16 - 0.14 * Math.cos(a - 2.6), foot = spin(ankle * (1 - standing)), sole = pedal.clone().add(V([0, 0.011, 0])).add(FOOT.clone().applyQuaternion(foot)), ground = new THREE.Vector3(0.03, 0.105, 0.27)
     sole.lerp(ground, standing); sole.y += Math.sin(standing * Math.PI) * 0.05
-    const top = V([0, -0.035, w * HIP]).applyQuaternion(hipTurn).add(hip), ahead = new THREE.Vector3(1, 0.25, w * (0.06 + 0.12 * standing)), knee = joint(top, sole, BONES.thigh, BONES.shin, ahead)
+    if (off) {
+      const f = footfall(p.step ?? 0, go, w); f.ankle.x += 0.02; f.ankle.z = -ASIDE + w * 0.09; sole.lerp(f.ankle, off); foot.slerp(spin(-f.toe), off)
+      // The right leg goes round behind the saddle, not through the frame.
+      if (w === 1) sole.add(new THREE.Vector3(-0.5 * over, 0.62 * over, 0))
+    }
+    const top = V([0, -0.035, w * HIP]).applyQuaternion(hipTurn).add(hip), ahead = new THREE.Vector3(1, 0.25, w * (0.06 + 0.12 * standing) * (1 - off)), knee = joint(top, sole, BONES.thigh, BONES.shin, ahead)
     bones.hips.push(top); bones.knees.push(knee); bones.ankles.push(sole)
     lay(M, top, knee, ahead); put('shorts', M); put('thigh', M); put('shin', lay(M, knee, sole, ahead)); put('shoe', at(M, sole, foot))
     // Arms, from the shoulders to wherever the grips have turned.
-    const shoulder = onBack([-0.012, 0.425, w * SHOULDER]), grip = steered([GRIP[0], GRIP[1], w * GRIP[2]]), wrist = grip.clone().add(V([-0.062, 0.026, -w * 0.004]).applyQuaternion(turn))
+    const shoulder = onBack([-0.012, 0.425, w * SHOULDER]), grip = steered(w === 1 && off ? [GRIP[0] + 0.045 * off, GRIP[1] - 0.012 * off, GRIP[2] - 0.215 * off] : [GRIP[0], GRIP[1], w * GRIP[2]]), wrist = grip.clone().add(V([-0.062, 0.026, -w * 0.004]).applyQuaternion(turn))
     const elbow = joint(shoulder, wrist, BONES.arm, BONES.forearm, new THREE.Vector3(-0.25, -0.75, w * 0.75)), front = new THREE.Vector3(1, 0.6, 0)
     bones.shoulders.push(shoulder); bones.elbows.push(elbow); bones.wrists.push(wrist); bones.grips.push(grip)
     lay(M, shoulder, elbow, front); put('sleeve', M); put('arm', M); put('forearm', lay(M, elbow, wrist, front)); put('hand', at(M, grip, turn))

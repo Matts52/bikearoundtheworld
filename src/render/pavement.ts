@@ -55,7 +55,8 @@ export class Slabs {
     if (this.doing && (mine.has(this.doing.key) || meets(this.doing.x, this.doing.y))) this.doing = null
   }
   close(key: string) { this.shape.close(key); this.trees.delete(key) }
-  private drop(k: string) { const mesh = this.chunks.get(k)?.mesh; if (mesh) { this.group.remove(mesh); mesh.geometry.dispose() } this.chunks.delete(k) }
+  /** The renderer remembers each mesh, and so its arrays, until the mesh or its material is told to go. The material here is everyone's. */
+  private drop(k: string) { const mesh = this.chunks.get(k)?.mesh; if (mesh) { this.group.remove(mesh); mesh.geometry.dispose(); mesh.dispose() } this.chunks.delete(k) }
   private doing: { key: string; x: number; y: number; work: Generator<void, THREE.Mesh | null> } | null = null
   /** Builds missing pieces, nearest first, until `spent` says to stop, and drops far ones. Returns how many are still missing. */
   update(px: number, py: number, spent: () => boolean): number {

@@ -1,5 +1,5 @@
 // Runs traffic without a screen at busy places and counts what goes wrong. For the traffic-tuning skill.
-// Usage: npm run traffic:report -- [--cars 80] [--bikes 14] [--people 90] [--minutes 8] [--seeds 1,2]
+// Usage: npm run traffic:report -- [--city saskatoon] [--cars 80] [--bikes 14] [--people 90] [--minutes 8] [--seeds 1,2]
 // Each place runs in a process of its own, a few at a time. The rider stands still beside the junction, on the sidewalk.
 import { execFile } from 'node:child_process'
 import { availableParallelism } from 'node:os'
@@ -9,15 +9,20 @@ import type { Vec } from '../src/geo/coords.ts'
 import { projection } from '../src/geo/coords.ts'
 import { light } from '../src/sim/signals.ts'
 import { Traffic } from '../src/sim/traffic.ts'
+import { HOME } from '../src/world/cities.ts'
+import type { City } from '../src/world/city.ts'
 import { outOfBox } from '../src/world/solid.ts'
-import { load } from '../tests/load.ts'
+import { load, newYork, pack as packOf, saskatoon } from '../tests/load.ts'
+import { city, flag, placesOf } from './scenes.ts'
 
-const PLACES: [string, number, number][] = [['Duboce and Church', -122.42945, 37.76937], ['Market and Octavia', -122.4238, 37.7715], ['Valencia and 16th', -122.42178, 37.7646], ['Market and Church', -122.4288, 37.7675], ['Fell and Divisadero', -122.4368, 37.77405], ['Castro and 18th', -122.4349, 37.761]]
-const flag = (name: string, fallback: string) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? fallback : process.argv[i + 1] }
+/** The packs traffic can be tried in. A city also needs its hard junctions in scripts/scenes.ts. */
+const PACKS: Record<string, () => City> = { [HOME]: load, saskatoon: saskatoon.load, 'new-york': newYork.load, baku: packOf('baku').load }
+const { junctions } = placesOf(city), pack = PACKS[city]
+if (!pack) { console.log(`tests/load.ts opens no pack for "${city}" yet, so its traffic cannot be tried.`); process.exit(1) }
 const cars = Number(flag('cars', '80')), bikes = Number(flag('bikes', '14')), people = Number(flag('people', '90')), minutes = Number(flag('minutes', '8')), seeds = flag('seeds', '1,2').split(',').map(Number)
 
 function measure(at: Vec, seed: number) {
-  const g = load().graph, t = new Traffic(g, seed, cars, bikes, people), me = { p: at, heading: 0, v: 0 }, walkers = () => t.people?.list ?? []
+  const { graph: g, ground } = pack(), t = new Traffic(g, seed, cars, bikes, people, ground), me = { p: at, heading: 0, v: 0 }, walkers = () => t.people?.list ?? []
   const out = { moving: 0, all: 0, touch: 0, pairs: 0, late: 0, entries: 0, laneBlocked: 0, stuck60: 0, worstWait: 0, hit: 0, onFoot: 0, crossed: 0, against: 0, longWalkWait: 0, stepMs: 0, worstMs: 0 }
   const lane = new Map<number, boolean>(), crossing = new Map<number, boolean>(), long = new Set<number>()
   t.fill(me)
@@ -52,15 +57,15 @@ function measure(at: Vec, seed: number) {
 
 const only = flag('only', '')
 if (only) {
-  const [, lon, lat] = PLACES[Number(only)], [x, y] = projection(load().info.origin).toLocal(lon, lat), runs = seeds.map((s) => measure([x + 9, y + 9], s))
+  const [, lon, lat] = junctions[Number(only)], [x, y] = projection(pack().info.origin).toLocal(lon, lat), runs = seeds.map((s) => measure([x + 9, y + 9], s))
   console.log(JSON.stringify(Object.fromEntries(Object.keys(runs[0]).map((k) => { const v = runs.map((r) => r[k as 'all']); return [k, /worst|long|stepMs/.test(k) ? Math.max(...v) : k === 'onFoot' ? v.reduce((a, b) => a + b) / v.length : v.reduce((a, b) => a + b)] }))))
 } else {
-  const run = promisify(execFile), queue = PLACES.map((_, i) => i), rows: Record<string, Record<string, string | number>> = {}
+  const run = promisify(execFile), queue = junctions.map((_, i) => i), rows: Record<string, Record<string, string | number>> = {}
   const work = async () => { for (let i = queue.shift(); i !== undefined; i = queue.shift()) {
     const r = JSON.parse((await run(process.execPath, [fileURLToPath(import.meta.url), ...process.argv.slice(2), '--only', String(i)])).stdout)
-    rows[PLACES[i][0]] = { 'moving %': Math.round((100 * r.moving) / r.all), 'touching % of close pairs': +((100 * r.touch) / Math.max(1, r.pairs)).toFixed(2), 'late on red': `${r.late}/${r.entries}`, 'stopped over a bike lane, s': r.laneBlocked, 'stood over 60 s': r.stuck60, 'longest wait s': Math.round(r.worstWait), 'people': Math.round(r.onFoot), 'crossings': r.crossed, 'against the light': r.against, 'car touching person, s': +r.hit.toFixed(1), 'longest wait on foot s': Math.round(r.longWalkWait), 'step ms': +r.stepMs.toFixed(2), 'worst ms': +r.worstMs.toFixed(1) }
+    rows[junctions[i][0]] = { 'moving %': Math.round((100 * r.moving) / r.all), 'touching % of close pairs': +((100 * r.touch) / Math.max(1, r.pairs)).toFixed(2), 'late on red': `${r.late}/${r.entries}`, 'stopped over a bike lane, s': r.laneBlocked, 'stood over 60 s': r.stuck60, 'longest wait s': Math.round(r.worstWait), 'people': Math.round(r.onFoot), 'crossings': r.crossed, 'against the light': r.against, 'car touching person, s': +r.hit.toFixed(1), 'longest wait on foot s': Math.round(r.longWalkWait), 'step ms': +r.stepMs.toFixed(2), 'worst ms': +r.worstMs.toFixed(1) }
   } }
   await Promise.all(Array.from({ length: Math.max(1, Math.min(4, availableParallelism() - 2)) }, work))
   console.log(`${cars} vehicles, ${bikes} cyclists, ${people} people asked for; ${minutes} minutes each for seeds ${seeds.join(', ')}. All volumes are assumed.`)
-  for (const [name] of PLACES) console.log(name, JSON.stringify(rows[name]))
+  for (const [name] of junctions) console.log(name, JSON.stringify(rows[name]))
 }

@@ -4,10 +4,11 @@ import type { Vec } from '../geo/coords.ts'
 import { hash, rng } from '../geo/random.ts'
 import type { City } from '../world/city.ts'
 import type { Dir, Edge } from '../world/graph.ts'
-import { SEA } from '../world/ground.ts'
 import type { PackTile } from '../world/pack.ts'
 import { pavementOf, TRACK } from '../world/pavement.ts'
+import { BUFFER, type Mark, marked, marksOf, TRACK_EDGE, TRACK_LINE } from './bikeways.ts'
 import { Parkland } from './parkland.ts'
+import { blocks } from './stones.ts'
 
 type Ctx = CanvasRenderingContext2D
 type Box = [number, number, number, number]
@@ -15,20 +16,26 @@ const boxOf = (pts: Vec[]): Box => [Math.min(...pts.map((p) => p[0])), Math.min(
 /** Dots to the metre from which the feet of buildings and the pits of trees are painted. */
 const SHADE = 1.2
 export const COLOUR = {
-  yard: '#8f9a70', paved: '#96938b', water: '#7f9fb0', seawall: '#a39c8f', sidewalk: '#a29e93', kerb: '#b5b0a4', pathside: '#a5a196',
-  asphalt: '#5b5d62', alley: '#66686b', parking: 'rgba(150,152,158,.13)', path: '#6d6f70', bike: '#4a7c62', separated: '#3a8a5f', white: '#eceae2', yellow: '#e0b03a', bus: 'rgba(30,32,42,.16)', rail: '#8d9196', railbed: '#51535a',
+  yard: '#8f9a70', bare: '#a29d90', paved: '#96938b', water: '#7f9fb0', brink: '#aaa290', seawall: '#a39c8f', sidewalk: '#a29e93', kerb: '#b5b0a4', pathside: '#a5a196',
+  asphalt: '#5b5d62', alley: '#66686b', stone: '#85817a', slabs: '#8f8b83', parking: 'rgba(150,152,158,.13)', path: '#6d6f70', bike: '#4a7c62', separated: '#3a8a5f', track: '#38876b', white: '#eceae2', yellow: '#e0b03a', bus: 'rgba(30,32,42,.16)', rail: '#8d9196', railbed: '#51535a',
 }
 export class Painter {
   private city: City
-  private textures: Record<'grass' | 'asphalt', CanvasPattern> | null = null
+  private textures: Record<'ground' | 'asphalt', CanvasPattern> | null = null
   /** What stands on the open tiles. */
   private standing = new Map<string, { buildings: { ring: Vec[]; box: Box }[]; box: Box }>()
   private parks: Parkland
   private tracks: { pts: Vec[]; box: Box }[]
   /** Pieces of track that run in a street, where the paving keeps clear of them. */
   private inStreet: { pts: Vec[]; box: Box }[]
+  /** The colour of the line between the two directions. */
+  private middle: string
+  /** Ground the map says nothing about is plain, not grass. */
+  private bare: boolean
+  /** Green, buffers and blocks that photos show, by bikeway. */
+  private seen: Map<number, Mark[]>
   constructor(city: City) {
-    this.city = city
+    this.city = city; this.middle = COLOUR[city.settings.centreLine ?? 'yellow']; this.bare = !!city.settings.bare; this.seen = marksOf(city)
     const box = boxOf
     this.parks = new Parkland(city)
     this.tracks = city.streets.tracks.map((pts) => ({ pts, box: box(pts) }))
@@ -52,33 +59,39 @@ export class Painter {
   deck(ctx: Ctx, e: Edge, to: [number, number, number, number, number, number], k: number, w: number, h: number) {
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = COLOUR.sidewalk; ctx.fillRect(0, 0, w, h)
     ctx.setTransform(...to); ctx.lineJoin = 'round'; ctx.lineCap = 'butt'
-    this.stroke(ctx, e.src.pts, 2 * e.section.left, e.src.kind === 'path' ? COLOUR.path : COLOUR.asphalt); this.stroke(ctx, e.src.pts, 2 * e.section.left, (this.textures ??= textures(ctx)).asphalt)
+    for (const c of [e.src.kind === 'path' ? COLOUR.path : COLOUR.asphalt, (this.textures ??= textures(ctx, this.bare)).asphalt]) this.stroke(ctx, e.src.pts, this.wide(e), c)
     if (e.src.kind === 'street') this.lanes(ctx, e, k > 6, k)
-    if (e.src.kind === 'path' && !e.src.oneway && e.line.length > 30) this.dash(ctx, e, 0, 0.1, 1, 2.5, COLOUR.yellow)
+    if (e.src.kind === 'path') this.path(ctx, e, Math.max(k, 6.1))
   }
   /** Paints a square of ground with its south-west corner at x0, y0. */
   paint(ctx: Ctx, x0: number, y0: number, size: number, px: number) {
     const k = px / size, x1 = x0 + size, y1 = y0 + size, fine = k > 6
-    const wear = (this.textures ??= textures(ctx))
+    const wear = (this.textures ??= textures(ctx, this.bare))
     ctx.setTransform(1, 0, 0, 1, 0, 0)
-    ctx.fillStyle = COLOUR.yard; ctx.fillRect(0, 0, px, px)
+    ctx.fillStyle = this.bare ? COLOUR.bare : COLOUR.yard; ctx.fillRect(0, 0, px, px)
     ctx.setTransform(k, 0, 0, -k, -x0 * k, y1 * k)
     ctx.lineJoin = 'round'
     const hits = (b: [number, number, number, number], pad = 4) => b[0] < x1 + pad && b[2] > x0 - pad && b[1] < y1 + pad && b[3] > y0 - pad
     // Patterns are fixed to the ground, not to the tile, so neighbouring tiles agree.
-    ctx.fillStyle = wear.grass; ctx.fillRect(x0, y0, size, size)
+    ctx.fillStyle = wear.ground; ctx.fillRect(x0, y0, size, size)
     // Between the buildings downtown nobody mapped the ground: paving is a better guess there than a yard with grass. ASSUMED.
     const { core } = this.city.info
     if (core && hits(core, 0)) for (const c of [COLOUR.paved, wear.asphalt]) { ctx.fillStyle = c; ctx.fillRect(Math.max(x0, core[0]), Math.max(y0, core[1]), Math.min(x1, core[2]) - Math.max(x0, core[0]), Math.min(y1, core[3]) - Math.max(y0, core[1])) }
-    // The sea, by height: no other source here draws the shore. Water runs a little under the beach, so there is no gap.
-    const cell = size / 32, low = this.city.ground, edge: [number, number][] = []
+    // The sea. A mapped shore is one shape, drawn sharp by the rule of `Ground.isSea`. Where only the height tells, it goes by squares: water runs a little under the beach, so there is no gap.
+    const cell = size / 32, low = this.city.ground, sea = low.shore, edge: [number, number][] = []
     ctx.fillStyle = COLOUR.water
-    if (!this.city.info.base) for (let j = 0; j < 32; j++) for (let i = 0; i < 32; i++) {
+    if (sea && 'rings' in sea) { ctx.beginPath(); for (const ring of sea.rings) { ring.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath() } ctx.fill('evenodd') }
+    else if (sea) for (let j = 0; j < 32; j++) for (let i = 0; i < 32; i++) {
       const x = x0 + (i + 0.5) * cell, y = y0 + (j + 0.5) * cell, z = low.height(x, y)
-      if (z < SEA) ctx.fillRect(x0 + i * cell, y0 + j * cell, cell * 1.02, cell * 1.02)
-      if (core && size <= 64 && z > 0.35 && z < 3 && [[3, 0], [-3, 0], [0, 3], [0, -3]].some(([u, v]) => low.height(x + u, y + v) < SEA)) edge.push([x, y])
+      if (low.isSea(x, y, z)) ctx.fillRect(x0 + i * cell, y0 + j * cell, cell * 1.02, cell * 1.02)
+      if (core && size <= 64 && z > 0.35 && z < 3 && [[3, 0], [-3, 0], [0, 3], [0, -3]].some(([u, v]) => low.isSea(x + u, y + v))) edge.push([x, y])
     }
     this.parks.paint(ctx, x0, y0, size, k)
+    // The brink of a mapped shore: a plain edge of 40 cm, on the land only, which also colours the drop to the water (land.ts).
+    if (sea && 'rings' in sea && k > 1) {
+      const shore = () => { for (const ring of sea.rings) { ring.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath() } }
+      ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, size, size); shore(); ctx.clip('evenodd'); ctx.beginPath(); shore(); ctx.strokeStyle = COLOUR.brink; ctx.lineWidth = 0.8; ctx.stroke(); ctx.restore()
+    }
     // Downtown the shore is a seawall, not a lawn that runs into the bay. ASSUMED: what it looks like.
     ctx.fillStyle = COLOUR.seawall; for (const [x, y] of edge) ctx.fillRect(x - cell * 0.51, y - cell * 0.51, cell * 1.02, cell * 1.02)
     ctx.lineCap = 'round'
@@ -95,20 +108,25 @@ export class Painter {
     for (const e of paths) this.stroke(ctx, e.src.pts, 2 * e.section.left + 0.5, COLOUR.pathside)
     const here = k > SHADE ? [...this.standing.values()].filter((t) => hits(t.box)) : []
     for (const t of here) this.shade(ctx, t.buildings, hits)
-    for (const e of paths) this.stroke(ctx, e.src.pts, 2 * e.section.left, COLOUR.path)
-    for (const e of streets) if (e.src.cls === 'service') this.stroke(ctx, e.src.pts, 2 * e.section.left, COLOUR.alley)
-    for (const e of streets) if (e.src.cls !== 'service') this.stroke(ctx, e.src.pts, 2 * e.section.left, COLOUR.asphalt)
-    for (const e of edges) this.stroke(ctx, e.src.pts, 2 * e.section.left, wear.asphalt)
-    if (fine) for (const e of streets) this.worn(ctx, e)
+    for (const e of paths) this.stroke(ctx, e.src.pts, this.wide(e), COLOUR.path)
+    for (const e of streets) if (e.src.cls === 'service') this.stroke(ctx, e.src.pts, 2 * e.section.left, COLOUR[laid(e) ?? 'alley'])
+    for (const e of streets) if (e.src.cls !== 'service') this.stroke(ctx, e.src.pts, 2 * e.section.left, COLOUR[laid(e) ?? 'asphalt'])
+    const stony = edges.some(laid), over = { stone: fine && edges.some((e) => laid(e) === 'stone') ? blocks(ctx, 'setts') : wear.asphalt, slabs: fine && edges.some((e) => laid(e) === 'slabs') ? blocks(ctx, 'slabs') : wear.asphalt }
+    for (const e of edges) { const of = laid(e); this.stroke(ctx, e.src.pts, this.wide(e), of ? over[of] : wear.asphalt) }
+    if (fine) for (const e of streets) if (!laid(e)) this.worn(ctx, e)
     ctx.lineCap = 'butt'
     // Rounded corners give a little ground to the road. The hair of stroke closes the seams between squares.
-    if (size <= 128) { ctx.fillStyle = ctx.strokeStyle = COLOUR.asphalt; ctx.lineWidth = 0.04; for (const ring of pavementOf(this.city).cuts(x0, y0, x1, y1, size > 32 ? 0.5 : 0.25)) { this.fill(ctx, ring); ctx.stroke(); ctx.fillStyle = wear.asphalt; this.fill(ctx, ring); ctx.fillStyle = COLOUR.asphalt } }
+    if (size <= 128) { ctx.lineWidth = 0.04; for (const ring of pavementOf(this.city).cuts(x0, y0, x1, y1, size > 32 ? 0.5 : 0.25)) {
+      // A corner has the stones of the street it belongs to, where all the streets round it are stone.
+      const round = stony ? [...this.city.graph.around(ring[0], 4)] : [], of = round.every(laid) ? round.map(laid)[0] : undefined
+      ctx.fillStyle = ctx.strokeStyle = COLOUR[of ?? 'asphalt']; this.fill(ctx, ring); ctx.stroke(); ctx.fillStyle = of ? over[of] : wear.asphalt; this.fill(ctx, ring)
+    } }
     for (const t of this.tracks) if (hits(t.box)) {
       this.stroke(ctx, t.pts, 2.3, COLOUR.railbed)
       if (k > 2) for (const side of [-0.72, 0.72]) this.stroke(ctx, shift(t.pts, side), Math.max(0.09, 1 / k), COLOUR.rail)
     }
     if (k > 1.2) for (const e of streets) this.lanes(ctx, e, fine, k)
-    if (fine) for (const e of paths) if (!e.src.oneway && !e.inner && e.line.length > 30) this.dash(ctx, e, 0, 0.1, 1, 2.5, COLOUR.yellow)
+    if (k > 1.2) for (const e of paths) this.path(ctx, e, k)
   }
   /** Darker ground where walls meet it, so buildings stand on the street and do not float. */
   private shade(ctx: Ctx, buildings: { ring: Vec[]; box: Box }[], hits: (b: Box) => boolean) {
@@ -139,7 +157,8 @@ export class Painter {
     for (const s of sec.strips) {
       if (s.kind === 'park') this.band(ctx, e, s.from, s.to, a, b, COLOUR.parking)
       if (s.kind === 'bus') this.band(ctx, e, s.from, s.to, a, b, COLOUR.bus)
-      if (s.kind === 'bike') {
+      // Green is painted only where a photo shows it, and none shows it on a street in Baku: lines and bicycles there.
+      if (s.kind === 'bike' && !this.city.settings.cycleMarks) {
         const touch = (x: typeof s, y: typeof s) => Math.abs(x.to - y.from) < 0.05 || Math.abs(x.from - y.to) < 0.05, guarded = sec.strips.some((x) => x.guard && (touch(x, s) || sec.strips.some((y) => y !== s && y.kind === 'bike' && touch(y, s) && touch(x, y)))), colour = guarded || s.to - s.from > 1.7 ? COLOUR.separated : COLOUR.bike
         // A separated bikeway opens up before a marked junction: broken green says cars may cross here.
         const g = this.city.graph, a2 = guarded ? trimA + g.mixing(e, -1, (s.dir || 1) as Dir) : a, b2 = guarded ? line.length - trimB - g.mixing(e, 1, (s.dir || 1) as Dir) : b
@@ -151,7 +170,8 @@ export class Painter {
     const endA = g.approachOf(e.id, -1), endB = g.approachOf(e.id, 1)
     const back = (x: typeof endA) => { const j = x && g.junctions[x.junction]; return j && j.approaches.length > 2 && j.marked ? 4.6 : 0.8 }
     const a1 = a + (trimA > 0 ? back(endA) : 0), b1 = b - (trimB > 0 ? back(endB) : 0)
-    if (b1 - a1 < 2) return
+    // No lines on a small street of stone: photos of Böyük Qala Street, 2019 and 2020, show none.
+    if (b1 - a1 < 2 || (laid(e) && !['trunk', 'primary', 'secondary', 'tertiary'].includes(e.src.cls))) return
     for (let i = 0; i < sec.strips.length; i++) {
       const s = sec.strips[i], n = sec.strips[i + 1]
       if (s.kind === 'buffer') {
@@ -160,12 +180,13 @@ export class Painter {
       }
       if (!n) continue
       const at = s.from, pair = `${s.kind}/${n.kind}`
-      if (pair === 'drive/drive' && s.dir !== n.dir) { if (e.src.cls !== 'residential' || sec.strips.filter((x) => x.kind === 'drive').length > 2) for (const o of [-0.13, 0.13]) this.band(ctx, e, at + o - thin / 2, at + o + thin / 2, a1, b1, COLOUR.yellow) }
+      if (pair === 'drive/drive' && s.dir !== n.dir) { if (e.src.cls !== 'residential' || sec.strips.filter((x) => x.kind === 'drive').length > 2) for (const o of [-0.13, 0.13]) this.band(ctx, e, at + o - thin / 2, at + o + thin / 2, a1, b1, this.middle) }
       else if (pair === 'drive/drive') this.dash(ctx, e, at, thin, 3, 6, COLOUR.white, a1, b1)
-      else if ((pair === 'drive/bus' || pair === 'bus/drive') && s.dir !== n.dir) for (const o of [-0.13, 0.13]) this.band(ctx, e, at + o - thin / 2, at + o + thin / 2, a1, b1, COLOUR.yellow)
+      else if ((pair === 'drive/bus' || pair === 'bus/drive') && s.dir !== n.dir) for (const o of [-0.13, 0.13]) this.band(ctx, e, at + o - thin / 2, at + o + thin / 2, a1, b1, this.middle)
       else if (pair === 'drive/bus' || pair === 'bus/drive') this.band(ctx, e, at - thin / 2, at + thin / 2, a1, b1, COLOUR.white)
-      else if (pair === 'drive/turn' || pair === 'turn/drive') this.band(ctx, e, at - thin / 2, at + thin / 2, a1, b1, COLOUR.yellow)
-      else if (pair === 'bike/bike') this.dash(ctx, e, at, thin, 1, 2, COLOUR.yellow, a1, b1)
+      else if (pair === 'drive/turn' || pair === 'turn/drive') this.band(ctx, e, at - thin / 2, at + thin / 2, a1, b1, this.middle)
+      // Two bikeways side by side: in Baku broken white, as on Əziz Əliyev Street in a photo of 2025.
+      else if (pair === 'bike/bike') this.dash(ctx, e, at, thin, 1, 2, this.middle, a1, b1)
       else if ((s.kind === 'bike') !== (n.kind === 'bike') && s.kind !== 'buffer' && n.kind !== 'buffer') this.band(ctx, e, at - thin / 2, at + thin / 2, a1, b1, COLOUR.white)
       else if (fine && (s.kind === 'park' || n.kind === 'park') && s.kind !== 'buffer' && n.kind !== 'buffer') this.dash(ctx, e, at, 0.08, 0.5, 5.4, COLOUR.white, a1, b1)
     }
@@ -192,6 +213,22 @@ export class Painter {
       }
     }
   }
+  /** How wide the asphalt of a street or path is painted. */
+  private wide(e: Edge) { return 2 * (marked(this.city, e) ? Math.min(TRACK_EDGE, e.section.left) : e.section.left) }
+  /** What is painted on a path: the line between the two ways, and on a marked bikeway its edges, bicycles, arrows and what photos show there. */
+  private path(ctx: Ctx, e: Edge, k: number) {
+    const fine = k > 6, a = e.trimA, b = e.line.length - e.trimB, thin = Math.max(0.1, 0.8 / k), own = marked(this.city, e), seen = this.seen.get(e.id) ?? []
+    for (const m of seen) {
+      if (m.what === 'green') { this.band(ctx, e, -TRACK_LINE, TRACK_LINE, m.s0, m.s1, COLOUR.track); if (fine && e.src.crosses) for (const at of [-TRACK_LINE, TRACK_LINE]) this.dash(ctx, e, at, 0.35, 0.45, 0.45, COLOUR.white, m.s0, m.s1); continue }
+      this.band(ctx, e, m.side * TRACK_LINE, m.side * (BUFFER + 0.05), m.s0, m.s1, COLOUR.asphalt); this.band(ctx, e, m.side * (BUFFER - thin), m.side * BUFFER, m.s0, m.s1, COLOUR.white)
+      if (fine) for (let d = m.s0 + 0.3; d < m.s1 - 0.6; d += 0.8) this.quad(ctx, e, [[d, m.side * TRACK_LINE], [d + 0.22, m.side * BUFFER], [d + 0.44, m.side * BUFFER], [d + 0.22, m.side * TRACK_LINE]], COLOUR.white)
+    }
+    if (e.inner) { if (fine) for (const m of seen) if (m.what === 'green') this.dash(ctx, e, 0, 0.1, 1, 2.5, COLOUR.white, m.s0, m.s1); return }
+    if (own && !e.src.shared && !e.src.crosses) for (const at of [-TRACK_LINE, TRACK_LINE]) this.band(ctx, e, at - thin / 2, at + thin / 2, a, b, COLOUR.white)
+    if (!fine) return
+    if (!e.src.oneway && e.line.length > (seen.length ? 0 : 30)) this.dash(ctx, e, 0, 0.1, 1, 2.5, this.middle)
+    if (own) for (const dir of e.src.oneway ? [1] as Dir[] : [1, -1] as Dir[]) for (let d = 7; d < b - a - 5; d += 40) this.rider(ctx, e, dir, dir === 1 ? a + d : b - d, e.src.oneway ? 0 : (-dir * TRACK_LINE) / 2, false, true)
+  }
   private fill(ctx: Ctx, ring: Vec[]) { ctx.beginPath(); for (const p of ring) ctx.lineTo(p[0], p[1]); ctx.closePath(); ctx.fill() }
   private stroke(ctx: Ctx, pts: Vec[], width: number, colour: string | CanvasPattern) { ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.beginPath(); for (const p of pts) ctx.lineTo(p[0], p[1]); ctx.stroke() }
   /** Fills between two offsets from the centre line. */
@@ -215,20 +252,24 @@ export class Painter {
   private arrow(ctx: Ctx, e: Edge, s: number, side: number, turn: -1 | 0 | 1 = 0) {
     this.frame(ctx, e, 1, s, side, () => { ctx.fillStyle = COLOUR.white; ctx.beginPath(); for (const [x, y] of turn ? [[-0.09, 0], [-0.09, 2.2], [0.45, 2.2], [0.45, 2.8], [1, 2], [0.45, 1.2], [0.45, 1.8], [0.09, 1.8], [0.09, 0]].map(([x, y]) => [x * turn, y]) : [[-0.09, 0], [-0.09, 1.7], [-0.42, 1.7], [0, 2.9], [0.42, 1.7], [0.09, 1.7], [0.09, 0]]) ctx.lineTo(x, y); ctx.fill() })
   }
-  private rider(ctx: Ctx, e: Edge, dir: Dir, s: number, side: number, chevrons: boolean) {
+  private rider(ctx: Ctx, e: Edge, dir: Dir, s: number, side: number, chevrons: boolean, arrow = false) {
     this.frame(ctx, e, dir, s, side, () => {
+      if (arrow) ctx.scale(0.72, 0.85)
       ctx.strokeStyle = COLOUR.white; ctx.lineWidth = 0.09; ctx.beginPath()
       for (const x of [-0.42, 0.42]) { ctx.moveTo(x + 0.27, 0.5); ctx.ellipse(x, 0.5, 0.27, 0.45, 0, 0, 7) }
       ctx.moveTo(-0.42, 0.5); ctx.lineTo(-0.12, 1.25); ctx.lineTo(0.32, 1.25); ctx.lineTo(0, 0.5); ctx.lineTo(-0.12, 1.25); ctx.moveTo(0.42, 0.5); ctx.lineTo(0.28, 1.6); ctx.stroke()
       if (chevrons) { ctx.lineWidth = 0.14; for (const y of [2, 2.6]) { ctx.beginPath(); ctx.moveTo(-0.45, y); ctx.lineTo(0, y + 0.5); ctx.lineTo(0.45, y); ctx.stroke() } }
+      if (arrow) { ctx.fillStyle = COLOUR.white; ctx.beginPath(); for (const [x, y] of [[-0.09, 2.3], [-0.09, 3.6], [-0.4, 3.6], [0, 4.5], [0.4, 3.6], [0.09, 3.6], [0.09, 2.3]]) ctx.lineTo(x, y); ctx.fill() }
     })
   }
 }
 function shift(pts: Vec[], side: number): Vec[] {
   return pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [p[0] - ((b[1] - a[1]) / L) * side, p[1] + ((b[0] - a[0]) / L) * side] })
 }
+/** Stone the map says a street is laid with: sett and cobbles, or paving stones. */
+const laid = (e: Edge) => (e.src.stone ? 'stone' : e.src.slabs ? 'slabs' : undefined)
 /** Three repeating pictures of clear and dark specks, laid over flat colour. */
-function textures(ctx: Ctx): Record<'grass' | 'asphalt', CanvasPattern> {
+function textures(ctx: Ctx, bare: boolean): Record<'ground' | 'asphalt', CanvasPattern> {
   const chance = rng(9), make = (metres: number, draw: (g: Ctx, n: number) => void) => {
     const c = document.createElement('canvas'), n = 512; c.width = c.height = n
     draw(c.getContext('2d')!, n)
@@ -239,7 +280,8 @@ function textures(ctx: Ctx): Record<'grass' | 'asphalt', CanvasPattern> {
   const blots = (g: Ctx, n: number, count: number, r: number, colours: string[]) => { for (let k = 0; k < count; k++) { const s = r * (0.5 + chance()), c = colours[Math.floor(chance() * colours.length)]; wrap(n, chance() * n, chance() * n, s, (x, y) => { const f = g.createRadialGradient(x, y, 0, x, y, s); f.addColorStop(0, c); f.addColorStop(1, c.replace(/[\d.]+\)$/, '0)')); g.fillStyle = f; g.fillRect(x - s, y - s, s * 2, s * 2) }) } }
   const specks = (g: Ctx, n: number, count: number, size: number, colours: string[]) => { for (let k = 0; k < count; k++) { g.fillStyle = colours[Math.floor(chance() * colours.length)]; g.fillRect(chance() * n, chance() * n, size * (0.5 + chance()), size * (0.5 + chance())) } }
   return {
-    grass: make(12, (g, n) => {
+    // Bare ground says neither grass nor paving: dust in soft spots and a fine grain, without joints or stalks.
+    ground: bare ? make(12, (g, n) => { blots(g, n, 60, 70, ['rgba(112,104,90,.09)', 'rgba(222,216,202,.11)', 'rgba(126,122,112,.09)']); specks(g, n, 9000, 1.7, ['rgba(255,250,235,.08)', 'rgba(60,50,36,.1)', 'rgba(150,128,94,.12)']) }) : make(12, (g, n) => {
       blots(g, n, 60, 60, ['rgba(48,72,28,.16)', 'rgba(214,206,120,.13)', 'rgba(110,140,60,.16)'])
       for (let k = 0; k < 5200; k++) { const x = chance() * n, y = chance() * n; g.strokeStyle = ['rgba(44,70,26,.3)', 'rgba(196,208,120,.24)', 'rgba(84,118,46,.3)'][k % 3]; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (chance() - 0.5) * 5, y - 3 - chance() * 5); g.stroke() }
       specks(g, n, 60, 2.4, ['rgba(255,250,225,.75)', 'rgba(250,214,90,.7)'])

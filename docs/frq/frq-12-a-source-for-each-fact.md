@@ -1,6 +1,6 @@
 # FRQ-12: Every fact names its own source
 
-Status: requested, 2026-12-27. Raised by part A of [FRQ-10](frq-10-baku.md); the player has not asked for it by itself. Requirement: CITY-2 (what is this, how do we know, how old is it).
+Status: **built 2026-12-27, not closed**. The panel, the GPX note and the credits read `facts`, and the old `records`, `ground` and `bikeways` are gone. Baku has its settings and pack since. Open at the time: `play:menus` has not checked its credits, and the `route-safety-review` skill has not read the new words. Requested 2026-12-27. Raised by part A of [FRQ-10](frq-10-baku.md); the player has not asked for it by itself. Requirement: CITY-2 (what is this, how do we know, how old is it).
 
 ## Request
 

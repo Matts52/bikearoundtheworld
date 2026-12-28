@@ -8,7 +8,7 @@ import { Search } from '../../src/route/search.ts'
 import { cityOf } from '../../src/world/cities.ts'
 import { openCity } from '../../src/world/city.ts'
 import { LaneGraph } from '../../src/world/graph.ts'
-import { unpackHeights } from '../../src/world/pack.ts'
+import { unpackGrids } from '../../src/world/pack.ts'
 import { pavementOf } from '../../src/world/pavement.ts'
 import { Solid } from '../../src/world/solid.ts'
 
@@ -20,11 +20,11 @@ const streetsText = text('streets.json'), cityText = text('city.json'), info = J
 const streets = time('JSON.parse streets.json', () => JSON.parse(streetsText)), data = time('JSON.parse city.json', () => JSON.parse(cityText))
 const packed = readFileSync(new URL('ground.bin', DIR)), raw = time('gunzip ground.bin', () => gunzipSync(packed)), ground = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer
 const farFile = readFileSync(new URL('far.bin', DIR)), far = farFile.buffer.slice(farFile.byteOffset, farFile.byteOffset + farFile.byteLength) as ArrayBuffer
-time('unpackHeights', () => unpackHeights(new Int16Array(ground), info.ground.nx))
+time('unpackGrids', () => unpackGrids(new Int16Array(ground), info.ground))
 time('new LaneGraph, first time', () => new LaneGraph(streets, data, cityOf(info.id)))
 const city = time('openCity (lanes, ground, bridges)', () => openCity(info, streets, data, ground, far))
 heap('after openCity')
-console.log(`streets ${streets.edges.length}, junctions ${city.graph.junctions.length}, areas ${streets.areas.length}, walks ${streets.walks.length}, places ${streets.places.length}, tiles ${info.tiles.have.length}, ground ${info.ground.nx} by ${info.ground.ny}`)
+console.log(`streets ${streets.edges.length}, junctions ${city.graph.junctions.length}, areas ${streets.areas.length}, walks ${streets.walks.length}, places ${streets.places.length}, tiles ${info.tiles.have.length}, ground ${info.ground.map((g: { nx: number; ny: number }) => `${g.nx} by ${g.ny}`).join(' and ')}`)
 const router = time('new Router', () => new Router(city))
 time('new Solid', () => new Solid(city.graph, info.tiles.size, undefined, city.ground, streets.areas))
 time('new Search', () => new Search(city, router))

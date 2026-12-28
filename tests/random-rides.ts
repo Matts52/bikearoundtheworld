@@ -1,4 +1,4 @@
-// Whole rides by the pilot between random places, in traffic and among people. Two test files share the seven rides, so they run at the same time.
+// Whole rides by the pilot between random places, in traffic and among people. Three test files share the seven rides, so they run at the same time.
 import assert from 'node:assert/strict'
 import { angleDiff } from '../src/geo/polyline.ts'
 import { rng } from '../src/geo/random.ts'

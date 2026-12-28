@@ -1,6 +1,6 @@
 # BUG-5: Street signs write Azerbaijani names with the wrong capital I
 
-Status: open, latent. Found by reading the code for [the Baku lifecycle](../cycles/baku-lifecycle.md), **run and confirmed 2026-12-27.** Not met in play. Severity: medium. It would be on nearly every street sign in Baku: 87 of 107 street names end in `küçəsi` ([research 7](../research/07-baku-data.md)). Owner: the `rendering-engineer` agent.
+Status: fixed in cycle 5, 2026-12-27, not yet reviewed. Tests: "BUG-5" in `tests/baku-picture.test.ts`, seen to fail without the fix. The other two cities' sheets are the same, pixel for pixel. Ə, İ, Ğ and Ş were looked at on one Mac, in Chrome; other machines are not tested. English names on Baku's map get a dot too: "Fashion Ave" becomes FASHİON AVE. Found by reading the code for [the Baku lifecycle](../cycles/baku-lifecycle.md), **run and confirmed 2026-12-27.** Not met in play. Severity: medium. It would be on nearly every street sign in Baku: 87 of 107 street names end in `küçəsi` ([research 7](../research/07-baku-data.md)). Owner: the `rendering-engineer` agent.
 
 ## What happens
 

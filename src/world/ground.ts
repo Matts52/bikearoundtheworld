@@ -2,8 +2,26 @@ import type { Vec } from '../geo/coords.ts'
 import { clamp, Grid, type Line } from '../geo/polyline.ts'
 import type { GroundGrid, PackInfo } from './pack.ts'
 
-/** Ground lower than this, metres, is the sea. In San Francisco's pack only the ocean and the bay are that low; no source here draws the shore. */
+/** Ground lower than this, metres, is the sea where no source draws the shore. In San Francisco's pack only the ocean and the bay are that low. Everyone asks `Ground`, not this. */
 export const SEA = 0.7
+/** Where the sea is: inside the rings of a mapped shore (a ring inside a ring is an island), or, where no source draws one, all ground lower than `below`, metres.
+ * `looks`: that is only how low ground is drawn, because nobody looked at the shore here, and a path may lie that low: it stops no rider. */
+export type Sea = { rings: Vec[][]; level?: number } | { below: number; looks?: true }
+/** Height of the strips that a mapped shore is sorted into, metres, so that asking about a point looks at a few pieces of it. */
+const STRIP = 50
+/** Is a point inside the rings of a mapped shore? Rings inside a ring are islands. The one test of it, for the game and for the build. */
+export function shoreOf(rings: Vec[][]): (x: number, y: number) => boolean {
+  const strips = new Map<number, [Vec, Vec][]>()
+  for (const ring of rings) ring.forEach((a, i) => {
+    const b = ring[(i + 1) % ring.length]
+    for (let k = Math.floor(Math.min(a[1], b[1]) / STRIP); k <= Math.floor(Math.max(a[1], b[1]) / STRIP); k++) { const l = strips.get(k); if (l) l.push([a, b]); else strips.set(k, [[a, b]]) }
+  })
+  return (x, y) => {
+    let wet = false
+    for (const [a, b] of strips.get(Math.floor(y / STRIP)) ?? []) if (a[1] > y !== b[1] > y && x < a[0] + ((y - a[1]) * (b[0] - a[0])) / (b[1] - a[1])) wet = !wet
+    return wet
+  }
+}
 /** A bridge: the line of its street, how far it reaches to each side of that line, and its height along it. */
 export interface Deck { edge: number; line: Line; left: number; right: number; z: number[]; /** Nobody in the game goes there: a freeway. */ closed: boolean }
 /** How far above your wheels a surface can be and still be the one you are on, metres. More, and someone passing beside the low end of a bridge hops onto it. */
@@ -24,13 +42,15 @@ export class Ground {
   private grids: Grids
   private far: Far | undefined
   private base: number
-  /** Low ground is the sea here. */
-  private shore: boolean
   /** Bridges by the number of their street. */
   readonly decks = new Map<number, Deck>()
   private over = new Grid<Deck>(40)
-  constructor(grids: Grids, base = 0, decks: Deck[] = [], far?: Far, shore = false) {
+  /** How the sea is known here. Undefined in a city with no sea in sight. */
+  readonly shore?: Sea
+  private inShore: (x: number, y: number) => boolean = () => false
+  constructor(grids: Grids, base = 0, decks: Deck[] = [], far?: Far, shore?: Sea) {
     this.grids = grids; this.base = base; this.shore = shore; this.far = far
+    if (shore && 'rings' in shore) this.inShore = shoreOf(shore.rings)
     for (const d of decks) { const xs = d.line.pts.map((p) => p[0]), ys = d.line.pts.map((p) => p[1]), r = Math.max(d.left, d.right) + 1; this.decks.set(d.edge, d); this.over.add(d, Math.min(...xs) - r, Math.min(...ys) - r, Math.max(...xs) + r, Math.max(...ys) + r) }
   }
   /** Height of the ground, or, for someone at height `from`, of the bridge they are on. Someone below a bridge stays below it. */
@@ -50,6 +70,11 @@ export class Ground {
     }
     return best
   }
+  /** Is this drawn as the sea? The one answer for the map, the ground and the far land. `z` is the height there, for land beyond the grid. */
+  isSea(x: number, y: number, z = this.land(x, y)): boolean {
+    if (!this.shore) return false
+    return 'below' in this.shore ? z < this.shore.below : this.inShore(x, y)
+  }
   /** Height of a street or path at a place on it: its bridge, or the ground. */
   on(edge: number, p: Vec): number { const d = this.decks.get(edge); return d ? deckAt(d, d.line.nearest(p).s) : this.land(p[0], p[1]) }
   /** Is this street or path on the same level as someone at height z here? */
@@ -63,15 +88,18 @@ export class Ground {
       return z
     })
   }
-  /** Where someone at height `z` would stand in the sea: the nearest dry place within a few metres, or null when there is none so near. False on dry land. A city says itself whether its low ground is the sea. */
+  /** Where someone at height `z` would stand in the sea: the nearest dry place within a few metres, or null when there is none so near. False on dry land. A city says itself where its sea is. */
   sea(x: number, y: number, z?: number): Vec | null | false {
-    if (!this.shore || this.height(x, y, z) >= SEA) return false
+    const { shore } = this
+    if (!shore) return false
+    if ('rings' in shore) return !this.inShore(x, y) || this.height(x, y, z) > this.land(x, y) + STEP ? false : ashore(shore.rings, x, y, this.inShore)
+    if (shore.looks || this.height(x, y, z) >= shore.below) return false
     let p: Vec = [x, y]
     for (let i = 0; i < 12; i++) {
       const gx = this.land(p[0] + 1, p[1]) - this.land(p[0] - 1, p[1]), gy = this.land(p[0], p[1] + 1) - this.land(p[0], p[1] - 1), n = Math.hypot(gx, gy)
       if (n < 1e-6) return null
       p = [p[0] + (gx / n) * 0.3, p[1] + (gy / n) * 0.3]
-      if (this.land(...p) >= SEA) return p
+      if (this.land(...p) >= shore.below) return p
     }
     return null
   }
@@ -121,6 +149,19 @@ export class Ground {
     }
     return { climb: climb + Math.max(0, high - low), steepest, steepestAt, descent, descentAt, z, at, length: s }
   }
+}
+/** The nearest place on dry land inside a mapped shore, a hand from the water, or null beyond a few metres. */
+function ashore(rings: Vec[][], x: number, y: number, wet: (x: number, y: number) => boolean): Vec | null {
+  let best = 4, p: Vec | null = null
+  for (const ring of rings) for (let i = 0; i < ring.length; i++) {
+    const a = ring[i], b = ring[(i + 1) % ring.length]
+    if (Math.min(a[0], b[0]) > x + best || Math.max(a[0], b[0]) < x - best || Math.min(a[1], b[1]) > y + best || Math.max(a[1], b[1]) < y - best) continue
+    const ex = b[0] - a[0], ey = b[1] - a[1], t = clamp(((x - a[0]) * ex + (y - a[1]) * ey) / (ex * ex + ey * ey || 1), 0, 1), dx = a[0] + ex * t - x, dy = a[1] + ey * t - y, d = Math.hypot(dx, dy)
+    if (d >= best || d < 1e-9) continue
+    const q: Vec = [x + dx * (1 + 0.1 / d), y + dy * (1 + 0.1 / d)]
+    if (!wet(...q)) { best = d; p = q }
+  }
+  return p
 }
 const bilinear = (z: Int16Array, nx: number, u: number, v: number) => { const i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j, k = j * nx + i; return ((z[k] * (1 - fu) + z[k + 1] * fu) * (1 - fv) + (z[k + nx] * (1 - fu) + z[k + nx + 1] * fu) * fv) / 100 }
 const deckAt = (d: Deck, s: number) => { const u = (clamp(s / d.line.length, 0, 1) || 0) * (d.z.length - 1), i = Math.min(d.z.length - 2, Math.floor(u)); return d.z[i] + (d.z[i + 1] - d.z[i]) * (u - i) }

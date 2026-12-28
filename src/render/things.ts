@@ -25,6 +25,14 @@ const lift = (city: City, e: Edge, q: { p: Vec }) => pose(q.p[0], city.ground.on
 
 /** What stands on one tile and is drawn as a whole: `near` close by only, `mid` a little further. Trees and small things go to the pools instead. */
 export interface Block { near: THREE.Mesh[]; mid: (THREE.Mesh | THREE.LineSegments)[] }
+/** Where the upright posts of a separated bikeway stand. None in Baku: the map does not say what divides a bikeway from the cars there, and the one photo that shows it has low rubber blocks. */
+export function* postsOf(city: City, e: Edge) {
+  if (city.settings.cycleMarks) return
+  for (const s of e.section.strips) if (s.guard === 'posts') {
+    const way = (e.section.strips.find((b) => b.kind === 'bike' && (Math.abs(b.to - s.from) < 0.05 || Math.abs(b.from - s.to) < 0.05))?.dir || 1) as Dir
+    for (let d = e.trimA + city.graph.mixing(e, -1, way); d < e.line.length - e.trimB - city.graph.mixing(e, 1, way); d += 4) yield e.line.place(d, (s.from + s.to) / 2)
+  }
+}
 /** Makes what stands still, tile by tile. Shapes, paints and the sheet of street names are shared by all tiles. */
 export class Still {
   private city: City
@@ -36,7 +44,7 @@ export class Still {
   private kinds: Record<'posts' | 'poles' | 'signs' | 'yields' | 'lamps' | 'wood' | 'bins' | 'hydrants' | 'glow', Pool>
   private trees: StreetPools
   private wire = new THREE.LineBasicNodeMaterial({ color: '#3a3f44', transparent: true, opacity: 0.55 })
-  private sheet: { at: Map<string, number>; material: THREE.Material }
+  private sheet: ReturnType<typeof nameSheet>
   private parkTrees: ParkTrees
   private parks: ParkThings
   private meadow: Meadow
@@ -78,7 +86,7 @@ export class Still {
     const posts: Item[] = [], poles: Item[] = [], signs: Item[] = [], yields: Item[] = []
     for (const e of edges) {
       if (e.inner) continue
-      for (const s of e.section.strips) if (s.guard === 'posts') for (let way = (e.section.strips.find((b) => b.kind === 'bike' && (Math.abs(b.to - s.from) < 0.05 || Math.abs(b.from - s.to) < 0.05))?.dir || 1) as Dir, d = e.trimA + graph.mixing(e, -1, way); d < e.line.length - e.trimB - graph.mixing(e, 1, way); d += 4) { const q = e.line.place(d, (s.from + s.to) / 2); posts.push({ p: q.p, m: lift(city, e, q) }) }
+      for (const q of postsOf(city, e)) posts.push({ p: q.p, m: lift(city, e, q) })
       for (const dir of [1, -1] as Dir[]) if (['stop', 'yield'].includes(graph.approachOf(e.id, dir)?.control ?? '')) {
         const q = e.line.place(dir === 1 ? e.line.length - e.trimB - 3 : e.trimA + 3, dir === 1 ? -e.section.right - 0.7 : e.section.left + 0.7)
         const { p, z } = footing(city, q.p, e.id), post: Item = { p, m: pose(p[0], z, p[1], q.heading + (dir === 1 ? 0 : Math.PI)).clone() }
@@ -100,6 +108,8 @@ export class Still {
     return { near, mid }
   }
   drop(key: string) { this.parked.drop(key); this.pools.drop(key) }
+  /** Writes the street signs again, each with what `say` makes of the map's name. */
+  setNames(say: (name: string) => string) { this.sheet.write(say) }
   /** Grows grass around a place for some milliseconds. True when all of it is there. */
   tend(p: Vec, reach: number, ms: number) { return this.meadow.grow(p, reach, ms) }
   /** White street-name blades at junctions, as in San Francisco. Other cities have others; theirs are not drawn yet. */
@@ -130,15 +140,25 @@ export class Still {
   }
 }
 const COLS = 8, ROWS = 128
-/** Every street name in the city on one picture. */
-function nameSheet(city: City, anisotropy: number) {
+/** A street's name as its sign has it: in the capitals of the city's own language, an i with a dot keeping it in Azerbaijani, and with the usual English endings cut short. No language means plain capitals, which never depend on the player's computer. */
+export const signText = (name: string, language?: string) => (language ? name.toLocaleUpperCase(language) : name.toUpperCase()).replace(/ STREET$/, ' ST').replace(/ AVENUE/, ' AVE').replace(/ BOULEVARD$/, ' BLVD').replace(/ TERRACE$/, ' TER').replace(/ PLACE$/, ' PL').replace(/ ALLEY$/, ' AL')
+/** What stands on the sign for a street when the player reads its name as `said`. Another name than the map's own is the English one, and takes plain capitals. */
+export const signFor = (name: string, said: string, language?: string) => signText(said, said === name ? language : undefined)
+/** Every street name in the city on one picture. `write` draws it again with other names in the same places, so no sign is built anew. */
+export function nameSheet(city: City, anisotropy: number) {
   const all = [...new Set(city.graph.edges.map((e) => e.src.name).filter(Boolean))].sort().slice(0, COLS * ROWS), c = document.createElement('canvas')
   c.width = 2048; c.height = ROWS * 32
-  const x = c.getContext('2d')!; x.fillStyle = '#f6f5f0'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#17181a'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 21px sans-serif'
-  const short = (n: string) => n.toUpperCase().replace(/ STREET$/, ' ST').replace(/ AVENUE/, ' AVE').replace(/ BOULEVARD$/, ' BLVD').replace(/ TERRACE$/, ' TER').replace(/ PLACE$/, ' PL').replace(/ ALLEY$/, ' AL')
-  all.forEach((n, i) => x.fillText(short(n), (i % COLS) * 256 + 128, Math.floor(i / COLS) * 32 + 17, 246))
-  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = anisotropy
-  return { at: new Map(all.map((n, i) => [n, i])), material: new THREE.MeshLambertNodeMaterial({ map, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: 0.12 }) }
+  const x = c.getContext('2d')!, { language } = city.settings; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 21px sans-serif'
+  const map = new THREE.CanvasTexture(c); let shown = ''
+  const write = (say: (name: string) => string) => {
+    const text = all.map((n) => signFor(n, say(n), language)), now = text.join('\n')
+    if (now === shown) return
+    shown = now; x.fillStyle = '#f6f5f0'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#17181a'
+    text.forEach((t, i) => x.fillText(t, (i % COLS) * 256 + 128, Math.floor(i / COLS) * 32 + 17, 246)); map.needsUpdate = true
+  }
+  write((n) => n)
+  map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = anisotropy
+  return { at: new Map(all.map((n, i) => [n, i])), write, material: new THREE.MeshLambertNodeMaterial({ map, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: 0.12 }) }
 }
 
 const hood = (y: number) => [box(0.17, 0.02, 0.25, -0.2, y + 0.135, 0, '#1b1d1f'), box(0.13, 0.16, 0.02, -0.18, y + 0.05, 0.125, '#1b1d1f'), box(0.13, 0.16, 0.02, -0.18, y + 0.05, -0.125, '#1b1d1f')]

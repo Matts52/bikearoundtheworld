@@ -1,6 +1,6 @@
 # FRQ-14: Names in two languages
 
-Status: requested, 2026-12-27. Raised by a question in [FRQ-10](frq-10-baku.md); the player has not asked for it by itself. Requirements: CITY-2, EXPL-1. Evidence: [research 7](../research/07-baku-data.md).
+Status: **built, but for part 4**, plates in the style of Baku's, 2026-12-28. Requested 2026-12-27. Raised by a question in [FRQ-10](frq-10-baku.md); the player has not asked for it by itself. Requirements: CITY-2, EXPL-1. Evidence: [research 7](../research/07-baku-data.md).
 
 ## Request
 

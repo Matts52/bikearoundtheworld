@@ -1,10 +1,10 @@
+import { keyName as pretty } from '../app/input.ts'
 import { ACTIONS, type Action } from '../app/save.ts'
 import { h } from './dom.ts'
 import type { Screens } from './shell.ts'
 
-const pretty = (c: string) => c.replace(/^Key|^Digit/, '').replace('Escape', 'Esc').replace(/^(Shift|Control)(Left|Right)$/, '$1').replace(/^Arrow/, 'Arrow ')
 export function controls(s: Screens, said = '') {
-  const { game, shell } = s, all = Object.keys(ACTIONS) as Action[]
+  const { game, shell } = s, all = (Object.keys(ACTIONS) as Action[]).filter((a) => !game.controls.unused.has(a))
   let stop = () => {} // forgets a key change that was started and not finished
   const keys = (a: Action) => [...new Set(game.controls.keysFor(a).map(pretty))].join(' or ')
   const change = (a: Action) => (e: Event) => {

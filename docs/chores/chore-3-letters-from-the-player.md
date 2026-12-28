@@ -1,6 +1,6 @@
 # CHORE-3: Letters only the player can send
 
-Status: open, 2026-12-27. Stage 0 of [the Baku lifecycle](../cycles/baku-lifecycle.md). Drafted by an agent, **sent by Matt or not at all.** Not a blocker: with no answer, the fact stays "not known".
+Status: open. **Four letters drafted, 2026-12-27, none sent**, in [letters](letters/). They wait for Matt, and for someone to check the Azerbaijani. Stage 0 of [the Baku lifecycle](../cycles/baku-lifecycle.md). Drafted by an agent, **sent by Matt or not at all.** Not a blocker: with no answer, the fact stays "not known".
 
 ## Why
 

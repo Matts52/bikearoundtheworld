@@ -5,7 +5,7 @@ description: Measure what public data really holds for an area before relying on
 
 # Data audit
 
-`npm run data:audit` counts each pilot area's records live, or one with `-- --city saskatoon` or `new-york`; add `--write` to save `docs/research/data/<city>-pilot-audit.json`. It takes under a minute. An unreachable source is reported as unavailable, never as zero.
+`npm run data:audit` counts each pilot area's records live, or one with `-- --city saskatoon`, `new-york` or `baku`; add `--write` to save `docs/research/data/<city>-pilot-audit.json`. It takes under a minute. An unreachable source is reported as unavailable, never as zero.
 
 To judge a new source:
 1. **Licence first.** Read the licence itself, not a summary. Check redistribution, offline use and derived works against ADR 0002. If it fails, stop.

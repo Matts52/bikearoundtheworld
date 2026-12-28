@@ -6,6 +6,8 @@ import { hash, rng } from '../geo/random.ts'
 import type { City } from '../world/city.ts'
 import type { Area, AreaKind, PackStreets, ParkTree } from '../world/pack.ts'
 import { courtOf, paintCourt } from './courts.ts'
+import { pavingOf } from './quay.ts'
+import { blocks } from './stones.ts'
 
 type Ctx = CanvasRenderingContext2D
 type Box = [number, number, number, number]
@@ -39,6 +41,8 @@ export const lookOf = (a: Area): Look => a.surface === 'sand' ? { base: '#d8c79c
   : a.kind === 'pitch' && !a.sport && !a.surface ? { base: '#93977a', patches: [], grain: 'none' }
   : a.kind === 'pitch' && a.surface !== 'grass' && (/^(asphalt|concrete|paved|acrylic|tartan)$/.test(a.surface ?? '') || !/^(soccer|baseball|american_football|multi)$/.test(a.sport ?? '')) ? { base: a.sport === 'tennis' || a.sport === 'pickleball' ? '#54785c' : '#8b8d8c', patches: [], grain: 'none' }
   : (a.kind === 'park' ? NAMED[a.name] : undefined) ?? LOOKS[a.kind]
+/** How wide a street for walking is painted, metres: a GUESS, a little less than most of Baku's have between the walls on the map (13 to 16 m, measured 2026). Traffic is kept off this one by the law, so it stays a road's width. */
+const WALKED = 12, CLOSED = 7
 const boxOf = (pts: Vec[]): Box => { const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] }
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',')
@@ -51,6 +55,8 @@ function spot(ctx: Ctx, x: number, y: number, r: number, colour: string, alpha: 
 export class Parkland {
   private areas: { a: Area; look: Look; box: Box }[]
   private walks: { w: PackStreets['walks'][number]; box: Box }[]
+  /** Paving by the sea, where photos show it. */
+  private quays: { ring: Vec[]; rough: boolean; box: Box }[]
   private trees = new Map<string, Grid<ParkTree>>()
   private grains = new Map<string, CanvasPattern | null>()
   constructor(city: City) {
@@ -58,7 +64,9 @@ export class Parkland {
     // A walk along a bridge is on its deck, not on the ground below.
     const { decks } = city.ground, high = (a: Vec, b: Vec) => { const m: Vec = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; return [...city.graph.around(m, 6)].some((e) => { const d = decks.get(e.id), h = d && d.line.nearest(m); return !!h && h.d < Math.max(d.left, d.right) + 3 && Math.abs(Math.cos(h.heading - Math.atan2(b[1] - a[1], b[0] - a[0]))) > 0.9 && city.ground.on(e.id, m) - city.ground.height(...m) > 2 }) }
     const walks = decks.size ? city.streets.walks.flatMap((w) => { const out: Vec[][] = [[w.pts[0]]]; w.pts.forEach((p, i) => { if (!i) return; if (high(w.pts[i - 1], p)) out.push([p]); else out[out.length - 1].push(p) }); return out.filter((l) => l.length > 1).map((pts) => ({ ...w, pts })) }) : city.streets.walks
-    this.walks = walks.map((w) => ({ w, box: boxOf(w.pts) }))
+    this.quays = pavingOf(city).map((q) => ({ ...q, box: boxOf(q.ring) }))
+    // Streets and squares for walking go under the paths that cross them.
+    this.walks = [...walks.filter((w) => w.shape), ...walks.filter((w) => !w.shape)].map((w) => ({ w, box: boxOf(w.pts) }))
   }
   /** Takes note of the trees of a tile. Returns corners of the ground they darken. */
   put(key: string, trees: ParkTree[]): Vec[] {
@@ -84,10 +92,12 @@ export class Parkland {
       ctx.restore()
       const court = courtOf(a); if (court && k > 1.5) paintCourt(ctx, court, k)
     }
+    for (const { ring, rough, box } of this.quays) if (hits(box)) for (const ink of [rough ? '#a59d8d' : '#b9b1a1', ...(k > 6 ? [blocks(ctx, rough ? 'setts' : 'slabs')] : [])]) { ctx.fillStyle = ink; ctx.beginPath(); for (const p of ring) ctx.lineTo(p[0], p[1]); ctx.fill() }
     // Leaves and bark on the ground under each tree, thickest at the trunk.
     if (size <= 256) for (const grid of this.trees.values()) for (const [x, y, h, r, kind] of grid.near(x0, y0, x1, y1)) if (kind !== 'palm') spot(ctx, x, y, r * (kind === 'boulder' ? 2.2 : 1.15), kind === 'boulder' ? '150,88,58' : h > 18 ? '104,82,52' : '74,72,42', 0.5)
     ctx.lineCap = 'round'
-    for (const { w, box } of this.walks) if (hits(box)) {
+    for (const { w, box } of this.walks) if (hits(box, w.shape ? 8 : 4)) {
+      if (w.shape) { this.plaza(ctx, w, k); continue }
       const steps = w.kind === 'steps', dirt = w.kind === 'dirt'
       ctx.lineCap = steps ? 'butt' : 'round'
       const stroke = (width: number, colour: string) => { ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.beginPath(); for (const p of w.pts) ctx.lineTo(p[0], p[1]); ctx.stroke() }
@@ -95,6 +105,13 @@ export class Parkland {
       if (steps && k > 4) { ctx.setLineDash([0.1, 0.32]); stroke(2.2, '#87806f'); ctx.setLineDash([]) }
     }
     ctx.lineCap = 'round'
+  }
+  /** A street or square for walking. Joints show only where the map says it is paved: a surface nobody named stays plain. */
+  private plaza(ctx: Ctx, w: PackStreets['walks'][number], k: number) {
+    const base = w.kind === 'asphalt' ? '#77787a' : w.kind === 'unknown' ? '#b3a88f' : '#b9b1a1', inks = w.kind === 'paved' && k > 6 ? [base, blocks(ctx, 'slabs')] : [base], [a, b] = [w.pts[0], w.pts[w.pts.length - 1]]
+    ctx.beginPath(); for (const p of w.pts) ctx.lineTo(p[0], p[1])
+    if (w.shape === 'square' && a[0] === b[0] && a[1] === b[1]) for (const ink of inks) { ctx.fillStyle = ink; ctx.fill() }
+    else { ctx.lineCap = 'butt'; ctx.lineWidth = w.bikes === 'no' ? CLOSED : WALKED; for (const ink of inks) { ctx.strokeStyle = ink; ctx.stroke() } }
   }
   /** Soft spots on a grid of `cell` metres. Chance comes from the place, so neighbouring tiles agree at their edges. */
   private patches(ctx: Ctx, look: Look, [x0, y0, x1, y1]: Box, cell: number, alpha: number) {

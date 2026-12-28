@@ -245,7 +245,7 @@ export async function sanFrancisco({ raw, taken, pt, toLonLat, inArea, osm }: Fr
   }
   const layers = new Map(osm.filter((o) => o.type === 'way' && o.tags?.bridge).map((o) => [o.id, Number(o.tags!.layer) || 1]))
   return {
-    surface, far, buildings, piers, passages: passages(osm, pt), road: readRoads(surface, roof.at, roof.covers, osm.filter((o) => o.type === 'way' && o.tags?.tunnel === 'yes' && o.geometry && ['primary', 'secondary', 'tertiary', 'residential'].includes(o.tags.highway)).flatMap((o) => [o.geometry![0], o.geometry![o.geometry!.length - 1]]).map((g) => pt([g.lon, g.lat]))), decks: (graph, land) => readDecks(graph, land, roof.at, roof.covers, layers), plain, fit, trees, parkTrees, tally,
+    surface, far, sea: true, buildings, piers, passages: passages(osm, pt), road: readRoads(surface, roof.at, roof.covers, osm.filter((o) => o.type === 'way' && o.tags?.tunnel === 'yes' && o.geometry && ['primary', 'secondary', 'tertiary', 'residential'].includes(o.tags.highway)).flatMap((o) => [o.geometry![0], o.geometry![o.geometry!.length - 1]]).map((g) => pt([g.lon, g.lat]))), decks: (graph, land) => readDecks(graph, land, roof.at, roof.covers, layers), plain, fit, trees, parkTrees, tally,
     dates: { parkTrees: '', bikeways: asOf(bikeRows), speeds: asOf(speedRows), stops: asOf(stopRows), signals: asOf(signalRows), buildings: '2010; downtown 2023' },
     kerbside: features('bikeways').filter((f) => f.properties.facility_t === 'CLASS IV').flatMap((f) => lines(f).map((line) => ({ line, name: plain(f.properties.streetname ?? '') }))),
     sources: {

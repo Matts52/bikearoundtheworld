@@ -10,6 +10,7 @@ import type { Parked, Solid } from '../world/solid.ts'
 import { pavementOf } from '../world/pavement.ts'
 import type { Route } from '../route/router.ts'
 import { bridges, viaducts } from './bridges.ts'
+import { ASIDE } from './cyclists.ts'
 import { materials, raise } from './buildings.ts'
 import { air, setAir, skyDome } from './air.ts'
 import { shineAt } from './finish.ts'
@@ -21,6 +22,7 @@ import { Skyline } from './towers.ts'
 import { type Label, Labels, shopBoards } from './names.ts'
 import { type Air, type Level, LEVELS, type Quality, SKIES } from './presets.ts'
 import { Rider } from './rider.ts'
+import { sights, type Sights } from './monuments.ts'
 import { Movers } from './movers.ts'
 import { Slabs } from './pavement.ts'
 import { type Block, Signals, Still } from './things.ts'
@@ -50,6 +52,8 @@ export class View {
   private signals!: Signals
   private still!: Still
   private looks!: ReturnType<typeof materials>
+  /** Sights seen from far away, there from the start. */
+  private stand!: Sights
   private tiles = new Map<string, Standing>()
   /** Tiles being built, a little in every frame. */
   private work = new Map<string, Generator<void, Standing>>()
@@ -90,10 +94,14 @@ export class View {
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap
     const a = Math.min(16, this.renderer.getMaxAnisotropy())
     await tell(0.45, 'Laying out the streets'); this.land = new Land(this.city, a); this.slabs = new Slabs(this.city); this.scene.add(this.land.group, this.slabs.group)
-    await tell(0.55, 'Mixing the paint'); this.looks = materials(a); this.slant = a; this.still = new Still(this.city, a)
+    await tell(0.55, 'Mixing the paint'); this.looks = materials(a, this.city.settings.walls); this.slant = a; this.still = new Still(this.city, a)
     // Bridges are few and seen from afar, so they stand from the start and not tile by tile.
     if (this.city.ground.decks.size) { await tell(0.58, 'Building the bridges'); this.scene.add(bridges(this.city, rails, this.land.painter, a)); if (this.city.info.core) this.scene.add(viaducts(this.city)) }
-    if (this.city.info.sea) for (const m of [sea(this.city), piers(this.city), bayBridge(this.city)]) if (m) this.scene.add(m)
+    // Open water where the pack says low ground is the sea. A mapped shore is drawn with the ground (land.ts).
+    if (this.city.info.sea === true) for (const m of [sea(this.city), piers(this.city), bayBridge(this.city)]) if (m) this.scene.add(m)
+    // The sights are built a piece at a time, and the page gets a turn whenever a few milliseconds are used up.
+    for (let work = sights(this.city), since = performance.now(); ; ) { const s = work.next(); if (s.done) { this.stand = s.value; break } if (performance.now() - since > 8) { await new Promise((ok) => setTimeout(ok)); since = performance.now() } }
+    for (const m of this.stand.meshes) this.scene.add(m)
     await tell(0.6, 'Timing the lights'); this.signals = new Signals(this.city); this.movers = new Movers(this.city); this.walkers = new Walkers(this.city); this.scene.add(this.movers.group, this.walkers.group, this.still.group)
   }
   /** Puts up the tall buildings of the whole city. They come after the ride has begun. */
@@ -103,7 +111,7 @@ export class View {
   /** Starts building what stands on a tile. It appears when it is done, a few frames later. */
   raise(key: string, tile: PackTile, parked: Parked[]) { this.raze(key); this.slabs.open(key, tile); this.land.open(key, tile); this.work.set(key, this.build(key, tile, parked)) }
   private *build(key: string, tile: PackTile, parked: Parked[]): Generator<void, Standing> {
-    const marks = landmarks(this.city, tile.buildings), houses = yield* raise(this.city, tile, this.looks, this.slant, marks.skip), boards = shopBoards(tile.signs ?? [], this.slant), { near, mid } = yield* this.still.build(key, tile, parked), lights = this.signals.build(key), group = new THREE.Group(), size = this.city.info.tiles.size, [i, j] = key.split(',').map(Number)
+    const marks = landmarks(this.city, tile.buildings, this.stand.skip), houses = yield* raise(this.city, tile, this.looks, this.slant, marks.skip), boards = shopBoards(tile.signs ?? [], this.slant), { near, mid } = yield* this.still.build(key, tile, parked), lights = this.signals.build(key), group = new THREE.Group(), size = this.city.info.tiles.size, [i, j] = key.split(',').map(Number)
     for (const m of [...houses, ...marks.meshes, ...boards, ...near, ...mid, ...lights]) group.add(m)
     group.matrixAutoUpdate = false
     return { group, near, mid: [...mid, ...boards], x: (i + 0.5) * size, y: (j + 0.5) * size }
@@ -198,6 +206,8 @@ export class View {
       this.markers.add(pole, head)
     }
   }
+  /** Changes the names on the street signs. `say` gives the name to show for the map's own. Call it after `open`, and again when the player chooses other names. */
+  setNames(say: (name: string) => string) { this.still.setNames(say) }
   /** Names that float over places far off. */
   setLabels(list: Label[]) { this.labels.set(list) }
   /** The camera jumps to its place on the next frame instead of gliding there. */
@@ -220,14 +230,14 @@ export class View {
     const h = (eyes ? b.heading : this.aim) + (look.back ? Math.PI : 0), cos = Math.cos(h), sin = Math.sin(h)
     const slope = clamp(g.grade(b.p[0], b.p[1], h, 14, b.z), -0.3, 0.3)
     if (eyes) {
-      this.camera.position.set(b.p[0] - Math.cos(b.heading) * 0.12, this.height + 1.68, -(b.p[1] - Math.sin(b.heading) * 0.12))
+      const back = 0.12 - 0.2 * this.rider.beside, left = ASIDE * this.rider.beside; this.camera.position.set(b.p[0] - Math.cos(b.heading) * back - Math.sin(b.heading) * left, this.height + 1.68, -(b.p[1] - Math.sin(b.heading) * back + Math.cos(b.heading) * left))
       this.at.set(b.p[0] + cos * 12, this.height + 1.25 + slope * 12, -(b.p[1] + sin * 12))
     } else {
       const far = look.camera === 'near' ? 3.6 : 5.6, up = look.camera === 'near' ? 1.95 : 2.55, x = b.p[0] - cos * far, y = b.p[1] - sin * far
       this.camera.position.set(x, Math.max(this.height + up - slope * far * 0.8, g.height(x, y, b.z) + 1.2), -y)
       this.at.set(b.p[0] + cos * 7, this.height + 1.15 + slope * 6, -(b.p[1] + sin * 7))
     }
-    this.camera.lookAt(this.at)
+    this.camera.lookAt(this.at); this.movers.lookFrom(this.camera.position); this.still.parked.lookFrom(this.camera.position)
     // In the rider's own eyes nothing can stand in the way, so nothing is faded.
     if (eyes) air.rider.value.copy(this.camera.position); else air.rider.value.set(b.p[0], this.height + 1.15, -b.p[1])
     if (this.lamp.visible) { const lx = Math.cos(b.heading), ly = Math.sin(b.heading); this.lamp.position.set(b.p[0] + lx * 0.6, ground + 1.05, -(b.p[1] + ly * 0.6)); this.lamp.target.position.set(b.p[0] + lx * 13, g.height(b.p[0] + lx * 13, b.p[1] + ly * 13), -(b.p[1] + ly * 13)) }

@@ -14,7 +14,9 @@ export const PILOT: Area = { id: 'sf-wiggle', raw: 'sf', name: 'San Francisco: d
 export const SASKATOON: Area = { id: 'saskatoon', raw: 'saskatoon', name: 'Saskatoon: the river and Broadway', ...around([{ south: 52.1135, west: -106.683, north: 52.1345, east: -106.64 }]) }
 /** Three bridges and what lies at both ends of them: the Lower East Side, Chinatown and the East Village; Dumbo, the Navy Yard and Williamsburg (docs/cycles/cycle-3-new-york.md). */
 export const NEW_YORK: Area = { id: 'new-york', raw: 'new-york', name: 'New York: three bridges over the East River', ...around([{ south: 40.6945, west: -74.0085, north: 40.7345, east: -73.955 }]) }
-export const AREAS = [PILOT, SASKATOON, NEW_YORK]
+/** Chosen for docs/chores/chore-4-baku-in-the-data-audit.md: 28 May station, the Old City, the three Flame Towers, the funicular and the seafront between them. The reason for each edge is in docs/research/07-baku-data.md. */
+export const BAKU: Area = { id: 'baku', raw: 'baku', name: 'Baku: the Old City, the seafront and the Flame Towers', ...around([{ south: 40.356, west: 49.823, north: 40.3816, east: 49.862 }]) }
+export const AREAS = [PILOT, SASKATOON, NEW_YORK, BAKU]
 /** What a second box's files are called: `osm.json` and `osm-downtown.json`. */
 export const PART = '-downtown'
 /** The cities a command is asked to work on: all of them, or the one named after --city. */

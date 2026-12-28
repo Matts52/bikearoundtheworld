@@ -7,6 +7,7 @@ import type { City } from '../world/city.ts'
 import type { Ground } from '../world/ground.ts'
 import type { Parked } from '../world/solid.ts'
 import type { Level } from './presets.ts'
+import { air, NOWHERE, outOfView } from './air.ts'
 import { BONES, Cyclists, farCyclist, type Outfit } from './cyclists.ts'
 import { finish } from './finish.ts'
 import { pose } from './place.ts'
@@ -17,6 +18,19 @@ const PAINTS = ['#f2f2f0', '#e3e4e4', '#34373c', '#43474d', '#8c9196', '#b8bcbf'
 const paintOf = (t: number) => PAINTS[Math.floor(t * PAINTS.length) % PAINTS.length]
 let made: Model[] | null = null
 const models = () => (made ??= vehicleModels())
+let filled: THREE.Box3[] | null = null
+/** Metres: vans and buses are higher than this, cars are not. */
+const TALL = 2
+/** The box each model fills, a little wider for the mirrors. */
+const boxes = () => (filled ??= models().map((m) => { const box = new THREE.Box3(); for (const g of [m.body, m.whole]) { g.computeBoundingBox(); box.union(g.boundingBox!) } return box.expandByScalar(0.06) }))
+/** Whether a vehicle that stands at `m` fills the view: the camera is inside it, or just over the roof of a tall one. The lens is not a point: it cuts away what is right before it. */
+const holds = (m: THREE.Matrix4, box: THREE.Box3, camera: THREE.Vector3) => {
+  if (Math.hypot(m.elements[12] - camera.x, m.elements[14] - camera.z) >= 7) return false
+  const p = AT.copy(camera).applyMatrix4(WHEEL.copy(m).invert())
+  // The camera rides 0.3 m over the roof of a van that waits close behind, a little more uphill, and the roof covers half the picture. A car's roof is too low for that: it stays, and tells that someone is there.
+  if (box.max.y > TALL && p.y > box.max.y) p.y = Math.max(box.max.y, p.y - 0.35)
+  return box.distanceToPoint(p) <= 0.25
+}
 /** Full models within this many metres of the rider. */
 const CLOSE = 60, CLOSE_PARKED = 42, CLOSE_BIKE = 55
 /** The low picture keeps full models only right beside the rider. */
@@ -31,6 +45,8 @@ export class Batch {
   }
   get size() { return this.n }
   begin() { this.n = 0 }
+  /** Moves one that is there already. */
+  set(i: number, m: THREE.Matrix4) { if (i < this.n) { this.mesh.setMatrixAt(i, m); this.mesh.instanceMatrix.needsUpdate = true } }
   add(m: THREE.Matrix4, c: THREE.Color = WHITE) { if (this.n >= this.mesh.instanceMatrix.count) return; this.mesh.setMatrixAt(this.n, m); this.mesh.setColorAt(this.n++, c) }
   end() { this.mesh.count = this.n; this.mesh.visible = this.n > 0; if (this.n) { this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor!.needsUpdate = true } }
 }
@@ -54,6 +70,9 @@ export class ParkedCars {
   readonly group = new THREE.Group()
   private tiles = new Map<string, Cell[]>()
   private near: { body: Batch; whole: Batch }[]
+  /** The full models there are now, and the one the camera is inside. */
+  private full: { car: Cell['cars'][number]; i: number }[] = []
+  private inside: { car: Cell['cars'][number]; i: number } | null = null
   private was: Vec = [Infinity, Infinity]
   private level: Level | null = null
   private ground: Ground
@@ -88,17 +107,26 @@ export class ParkedCars {
     this.was = [p[0], p[1]]; this.level = level
     const close = Math.min(CLOSE_PARKED, nearest(level))
     for (const n of this.near) { n.body.begin(); n.whole.begin() }
+    this.full.length = 0; this.inside = null
     for (const cells of this.tiles.values()) for (const cell of cells) {
       const d = dist(cell.at, p), changed = new Set<THREE.InstancedMesh>()
       if (d > CLOSE_PARKED + 160 && !cell.cars.some((c) => c.near)) continue
       for (const c of cell.cars) {
         const near = dist(c.p, p) < close
         if (near !== c.near) { c.near = near; for (const [mesh, i] of c.slots) { mesh.setMatrixAt(i, near ? GONE : c.m); changed.add(mesh) } }
-        if (near) { this.near[c.model].body.add(c.m, c.tint); this.near[c.model].whole.add(c.m) }
+        if (near) { this.full.push({ car: c, i: this.near[c.model].body.size }); this.near[c.model].body.add(c.m, c.tint); this.near[c.model].whole.add(c.m) }
       }
       for (const mesh of changed) mesh.instanceMatrix.needsUpdate = true
     }
     for (const n of this.near) { n.body.end(); n.whole.end() }
+  }
+  /** Takes the car that holds the camera away for as long as it does: from in there nothing else can be seen. */
+  lookFrom(camera: THREE.Vector3) {
+    let now: typeof this.inside = null
+    for (const f of this.full) if (holds(f.car.m, boxes()[f.car.model], camera)) { now = f; break }
+    if (now === this.inside) return
+    for (const [f, m] of [[this.inside, this.inside?.car.m], [now, GONE]] as const) if (f && m) { const { body, whole } = this.near[f.car.model]; body.set(f.i, m); whole.set(f.i, m) }
+    this.inside = now
   }
 }
 const GONE = new THREE.Matrix4().makeScale(0, 0, 0)
@@ -127,9 +155,12 @@ export class Movers {
   private moves = new Map<number, Motion>()
   private city: City
   private frame = 0
+  /** The vehicles round the rider, and the box each model fills. */
+  private round = Array.from({ length: 24 }, () => ({ m: new THREE.Matrix4(), box: new THREE.Box3() }))
+  private n = 0
   constructor(city: City, max = 220) {
     this.city = city
-    const lit = (c: string) => new THREE.MeshBasicNodeMaterial({ color: c, side: THREE.DoubleSide }), red = lit('#ff2a1a'), amber = lit('#ffa21a')
+    const lit = (c: string) => { const m = new THREE.MeshBasicNodeMaterial({ color: c, side: THREE.DoubleSide }); m.maskNode = outOfView(); return m }, red = lit('#ff2a1a'), amber = lit('#ffa21a')
     this.sets = models().map((m) => { const one = (g: THREE.BufferGeometry, material: THREE.Material = finish('moving'), shadow = true, n = max) => new Batch(this.group, g, material, n, shadow); return { body: one(m.body), rest: one(m.rest), wheel: one(m.wheel, finish('moving'), true, max * 4), farBody: one(m.farBody), farRest: one(m.farRest), brake: one(m.brake, red, false), left: one(m.left, amber, false), right: one(m.right, amber, false) } })
     const d = farCyclist(); this.distant = { shirt: new Batch(this.group, d.shirt, finish('moving'), 40, true), rest: new Batch(this.group, d.rest, finish('moving'), 40, true) }
     this.leaving = [...models().map((m) => ({ body: m.body, rest: m.whole })), { body: d.shirt, rest: d.rest }].map((m) => ({ body: new Leaving(this.group, m.body, max), rest: new Leaving(this.group, m.rest, max) })) // cyclists last
@@ -138,7 +169,7 @@ export class Movers {
   /** `calm`, for reduced motion, keeps bodies level. */
   update(traffic: Traffic, alpha: number, eye: Vec, dt: number, level: Level | null = null, calm = false) {
     const g = this.city.ground, blinkOn = traffic.time % 0.8 < 0.45, most = level ? nearest(level) : Infinity, close = Math.min(CLOSE, most), closeBike = Math.min(CLOSE_BIKE, most)
-    this.frame++
+    this.frame++; this.n = 0
     if (traffic !== this.of) { this.of = traffic; this.moves.clear() } // a new ride counts its vehicles from one again
     for (const s of this.sets) for (const b of Object.values(s)) b.begin()
     for (const l of this.leaving) { l.body.begin(); l.rest.begin() }
@@ -163,6 +194,7 @@ export class Movers {
       // The body sits on springs: it leans out of bends and dips when braking. The wheels stay on the road.
       const m = pose(x, z, y, h, pitch - (calm ? 0 : move.dive), calm ? 0 : clamp(v.v * v.v * move.bend * 0.006, -0.03, 0.03))
       if (away < close) { set.body.add(m, tint); set.rest.add(m) } else { set.farBody.add(m, tint); set.farRest.add(m) }
+      if (away < 16 && this.n < this.round.length) { const r = this.round[this.n++]; r.m.copy(m); r.box = boxes()[k] }
       if (v.braking) set.brake.add(m)
       if (v.blink && blinkOn) (v.blink === 1 ? set.left : set.right).add(m)
     }
@@ -170,6 +202,15 @@ export class Movers {
     for (const l of this.leaving) { l.body.end(); l.rest.end() }
     this.people.end(); this.distant.shirt.end(); this.distant.rest.end()
     if (this.frame % 120 === 0) for (const [id, m] of this.moves) if (this.frame - m.seen > 120) this.moves.delete(id)
+  }
+  /** Leaves the vehicle that holds the camera out of the picture, but not its shadow. A van that waits close behind the rider reaches past the camera. Call it when the camera has its place. */
+  lookFrom(camera: THREE.Vector3) {
+    air.inside.value.copy(NOWHERE)
+    for (let i = 0; i < this.n; i++) {
+      const { m, box } = this.round[i]; if (!holds(m, box, camera)) continue
+      box.getCenter(AT); box.getSize(SIZE).multiplyScalar(0.5)
+      air.inside.value.copy(LOCAL.compose(AT, TURN.identity(), SIZE).premultiply(m).invert()); return
+    }
   }
   /** Works out how far something has rolled and how sharply it is turning from where it was drawn last. */
   private follow(v: Vehicle, x: number, y: number, h: number, dt: number): Motion {
@@ -189,4 +230,4 @@ export class Movers {
     return m
   }
 }
-const SHIRT = new THREE.Color(), ROAD = new THREE.Matrix4(), WHEEL = new THREE.Matrix4(), LOCAL = new THREE.Matrix4(), AT = new THREE.Vector3(), TURN = new THREE.Quaternion(), ANGLES = new THREE.Euler(), UNIT = new THREE.Vector3(1, 1, 1)
+const SHIRT = new THREE.Color(), ROAD = new THREE.Matrix4(), WHEEL = new THREE.Matrix4(), LOCAL = new THREE.Matrix4(), AT = new THREE.Vector3(), TURN = new THREE.Quaternion(), ANGLES = new THREE.Euler(), UNIT = new THREE.Vector3(1, 1, 1), SIZE = new THREE.Vector3()
