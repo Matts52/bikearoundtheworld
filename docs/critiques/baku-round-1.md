@@ -25,11 +25,22 @@ Cost of the first two: up to 5 pushes in a ride, from 3. The critic has not seen
 
 | Severity | Finding | Outcome |
 |---|---|---|
-| High | İstiqlaliyyət, on the way down from the Flame Towers: 449 m on a Hard street, 6 m from a bikeway of 535 m with no point to join | 26 joins added in 714d570, two of them here; whether routes use them is not checked |
-| Medium | One U-turn on that way is told as three steps | open |
-| Medium | 22 of 61 pushed turns say "push across" where the map shows no crossing near | open |
-| Medium | Notes: about 7.5 per km can be 4.4 without hiding what matters | partly: 4.6 per km by the script; merged notes to come |
-| Low | "Away from a junction" where one is 20 m off; 20 of 1,035 crossings at the start never told; living streets | open |
+| High | İstiqlaliyyət, on the way down from the Flame Towers: 449 m on a Hard street, 6 m from a bikeway of 535 m with no point to join | closed in 161d016, judged again by the critic: 47 m are left |
+| Medium | One U-turn on that way is told as three steps | closed in 161d016, judged again by the critic |
+| Medium | 22 of 61 pushed turns say "push across" where the map shows no crossing near | closed in 161d016, judged again by the critic |
+| Medium | Notes: about 7.5 per km can be 4.4 without hiding what matters | closed in 161d016, judged again by the critic: 4.4 per km |
+| Low | "Away from a junction" where one is 20 m off; 20 of 1,035 crossings at the start never told; living streets | the first two closed in 161d016; living streets open |
+
+**Third look, commit 161d016**, 160 rides, 40 of them new. No blocker. The "none late" of the second look was counted from 0 m, and a ride starts at 2 m: notes on the first street were never told. Fixed in 161d016. New:
+
+| Severity | Finding | Outcome |
+|---|---|---|
+| High | Left forks off wide streets where cars go on to the rider's right, with no push: 50 on 160 rides, 14 of them told "Continue" | open |
+| Medium | A level is not told again after more than 100 m of another: about 160 times | open |
+| Medium | Never told: 9 notes on car doors, 4 on a bikeway on the left, 2 on a steep way down, 1 on which way a bikeway runs | open |
+| Medium | Three Hard stretches of 214, 271 and 260 m beside a cycleway | open |
+
+Ruled acceptable: 71 m and 147 m beside a bikeway, where the map shows no link.
 
 ## Code
 
