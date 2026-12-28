@@ -12,7 +12,7 @@ type N = any // a node of three's shading language; its types say less than they
 const LOCAL: Record<string, Partial<Record<SurfaceName, Partial<Surface>>>> = {
   // Paths in the city's parks are mostly six-sided asphalt blocks. Between the buildings lies paving, not lawn.
   'new-york': { slab: { photo: 'hexPavers', tint: '#76726c', other: '#6a665f' }, yard: { photo: 'concrete', tint: '#77736b', other: '#5f5a50' }, sidewalk: { tint: '#aaa59b', other: '#918c83' } },
-  saskatoon: { yard: { tint: '#5c6a36', other: '#74713f' }, sidewalk: { tint: '#aca79d', other: '#969086' }, asphaltOld: { tint: '#575758', other: '#656463' }, alley: { photo: 'gravel', tint: '#7d766a', other: '#6b645a' } },
+  saskatoon: { yard: { tint: '#46542b', other: '#625f35' }, sidewalk: { tint: '#aca79d', other: '#969086' }, asphaltOld: { tint: '#575758', other: '#656463' }, alley: { photo: 'gravel', tint: '#7d766a', other: '#6b645a' } },
   'sf-wiggle': { sidewalk: { tint: '#aba497', other: '#938c81' } },
   baku: { sidewalk: { photo: 'pavers', tint: '#a09784', other: '#8f8674' }, slab: { photo: 'pavers', tint: '#a89e8a', other: '#978d7a' }, yard: { photo: 'soil', tint: '#948a77', other: '#a39a88' } },
 }
@@ -23,7 +23,7 @@ const tintOf: N = uniformArray(tints, 'vec4'), otherOf: N = uniformArray(others,
 export function dressGround(city: string) {
   NAMES.forEach((n, i) => {
     const s: Surface = { ...SURFACES[n], ...LOCAL[city]?.[n] }, a = blend(s.tint), b = blend(s.other)
-    tints[i].set(a.r, a.g, a.b, groundLayer(s.photo)); others[i].set(b.r, b.g, b.b, s.depth); feels[i].set(s.rough, s.bump, n === 'water' ? 1 : 0, /^asphalt|^alley|^path$/.test(n) ? 1 : 0)
+    tints[i].set(a.r, a.g, a.b, groundLayer(s.photo)); others[i].set(b.r, b.g, b.b, s.depth); feels[i].set(s.rough, s.bump, n === 'water' ? 1 : 0, /^asphalt/.test(s.photo) && /^asphalt|^alley|^path$/.test(n) ? 1 : /^(grass|soil|leaves)$/.test(s.photo) ? -1 : 0)
   })
 }
 dressGround('')
@@ -70,16 +70,18 @@ export function groundMaterial(side: THREE.Side = THREE.FrontSide) {
     const dims: N = vec2(what.size(int(0))).toVar(), px: N = at.mul(dims).toVar(), ax: N = dFdx(px).toVar(), ay: N = dFdy(px).toVar(), mx: N = dFdx(metres).toVar(), my: N = dFdy(metres).toVar(), big: N = max(ax.length(), ay.length()).toVar(), small: N = min(ax.length(), ay.length())
     const broad: N = texture(noise, metres.mul(0.021)).toVar(), fine: N = texture(noise, metres.mul(0.61)).toVar(), wide: N = texture(noise, metres.mul(0.0047)).r.toVar()
     // What lies here: of the four dots round this place the surface that covers most of it, so edges run smooth between dots, and a little ragged.
-    const lod: N = floor(big.mul(small.max(0.01)).sqrt().max(1).log2().min(8)), step: N = exp2(lod.negate()), last: N = max(floor(dims.mul(step)), 1).sub(1), p: N = px.add(fine.rg.sub(0.5).mul(0.9)).mul(step).sub(0.5), base: N = floor(p), f: N = p.sub(base)
+    const lod: N = floor(big.mul(small.max(0.01)).sqrt().max(1).log2().min(8)), step: N = exp2(lod.negate()), last: N = max(floor(dims.mul(step)), 1).sub(1), p: N = px.add(fine.gr.sub(0.5).mul(vec2(2.4, 1.6)).mul(smoothstep(1.5, 0.3, big))).mul(step).sub(0.5), base: N = floor(p), f: N = p.sub(base)
     const read = (x: number, y: number): N => { const c: N = min(max(base.add(vec2(x, y)), 0), last), v: N = what.load(ivec2(c)).level(int(lod)).g.mul(255).add(0.5).floor(); return v.toVar() }
     const v00 = read(0, 0), v10 = read(1, 0), v01 = read(0, 1), v11 = read(1, 1), of = (v: N): N => v.mod(64), g: N[] = [of(v00).toVar(), of(v10).toVar(), of(v01).toVar(), of(v11).toVar()], w: N[] = [f.x.oneMinus().mul(f.y.oneMinus()), f.x.mul(f.y.oneMinus()), f.x.oneMinus().mul(f.y), f.x.mul(f.y)]
     const best: N = float(-1).toVar(), id: N = float(0).toVar()
     for (let i = 0; i < 4; i++) { const sum: N = w.reduce((t, x, j) => (j === i ? t.add(x) : t.add(g[j].equal(g[i]).select(x, float(0)))), float(0)).toVar(); If(sum.greaterThan(best), () => { best.assign(sum); id.assign(g[i]) }) }
     const row: N = int(min(id, COUNT - 1)).toVar(), tint: N = tintOf.element(row).toVar(), other: N = otherOf.element(row).toVar(), feel: N = feelOf.element(row).toVar()
-    const drawn = photo(tint.w, metres, mx, my, feel.w), plain: N = vec3(drawn.colour.dot(vec3(0.3, 0.6, 0.1))), light: N = mix(vec3(1), mix(drawn.colour, plain, feel.w.mul(0.7)), other.w).max(0.05) // the tint gives asphalt its colour, the photograph only its light and dark
+    const drawn = photo(tint.w, metres, mx, my, feel.w.max(0)), plain: N = vec3(drawn.colour.dot(vec3(0.3, 0.6, 0.1))), light: N = mix(vec3(1), mix(drawn.colour, plain, feel.w.max(0).mul(0.7)), other.w).max(0.05) // the tint gives asphalt its colour, the photograph only its light and dark
     const colour: N = mix(tint.rgb, other.rgb, smoothstep(0.38, 0.62, broad.r.mul(0.6).add(wide.mul(0.4)))).mul(light).toVar(), rough: N = drawn.slope.b.add(feel.x).toVar(), lean: N = drawn.slope.rg.mul(2).sub(1).mul(feel.y).toVar(), high: N = drawn.slope.a
     // Broad stains and bleaching: no street is one colour.
     colour.mulAssign(float(0.84).add(broad.g.mul(0.16)).add(wide.mul(0.18)))
+    // Grass and earth are uneven to the eye from any distance, when single blades no longer show.
+    const tuft: N = texture(noise, metres.mul(0.23)).g.sub(0.5).mul(1.5).add(fine.r.sub(0.5).mul(0.7)); colour.mulAssign(feel.w.lessThan(-0.5).select(tuft.add(0.95).clamp(0.4, 1.5), float(1))); rough.assign(feel.w.lessThan(-0.5).select(float(1), rough))
     // Dirt that the painter put down: oil in the lanes, gutters, the foot of walls.
     const soft: N = grime.sample(at).rg.toVar(), dark: N = soft.x.mul(broad.g.mul(0.7).add(fine.r.mul(0.5)).add(0.35)).min(1); colour.mulAssign(dark.mul(0.62).oneMinus()); rough.subAssign(dark.mul(0.18))
     // Road paint, tar in cracks, rails.
@@ -87,8 +89,8 @@ export function groundMaterial(side: THREE.Side = THREE.FrontSide) {
     const loose: N = smoothstep(0.12, 0.6, big), edge: N = mix(smoothstep(0.34, 0.56, cover.add(fine.g.sub(0.5).mul(0.07))), cover, loose).toVar(), tar: N = kind.equal(2).select(float(1), float(0)), rail: N = kind.equal(3).select(float(1), float(0)), paint: N = tar.add(rail).oneMinus()
     // Paint goes first where the stones stand up and where wheels run. It never goes so far that a line is lost.
     const chips: N = smoothstep(0.5, 0.72, broad.g.mul(0.45).add(fine.r.mul(0.35)).add(high.mul(0.3))).mul(0.62).add(smoothstep(0.55, 0.8, high).mul(0.18)), on: N = edge.mul(mix(float(1), chips.oneMinus(), paint)).toVar()
-    const ink: N = kind.equal(0).select(vec3(0.62, 0.61, 0.57), kind.equal(1).select(vec3(0.62, 0.36, 0.035), kind.equal(2).select(vec3(0.014, 0.014, 0.015), vec3(0.36, 0.35, 0.34))))
-    colour.assign(mix(colour, ink.mul(mix(float(1), light.g, 0.35)).mul(dark.mul(0.35).oneMinus()), on)); rough.assign(mix(rough, tar.mul(-0.2).add(rail.mul(-0.3)).add(0.62), on)); lean.mulAssign(on.mul(0.45).oneMinus())
+    const ink: N = kind.equal(0).select(vec3(0.62, 0.61, 0.57), kind.equal(1).select(vec3(0.62, 0.36, 0.035), kind.equal(2).select(vec3(0.014, 0.014, 0.015), vec3(0.17, 0.165, 0.16))))
+    colour.assign(mix(colour, ink.mul(mix(float(1), light.g, 0.35)).mul(dark.mul(0.35).oneMinus()), on)); rough.assign(mix(rough, tar.mul(-0.2).add(rail.mul(-0.34)).add(0.62), on)); lean.mulAssign(on.mul(0.45).oneMinus())
     // Leaves lie where the wind left them.
     const clump: N = texture(noise, metres.mul(0.17)).r, crumb: N = texture(noise, metres.mul(2.6)).g, heap: N = smoothstep(0.6, 0.66, soft.y.mul(0.5).mul(clump.mul(1.5)).add(crumb.mul(0.62)).add(fine.r.sub(0.5).mul(0.25))).mul(smoothstep(0.02, 0.1, soft.y)).toVar()
     If(soft.y.greaterThan(0.02), () => { const k = groundLayer('leaves'), size = stacks.ground.metres.element(int(k)), u: N = metres.div(size), fallen: N = (texture(stacks.ground.colour, u) as N).depth(int(k)).grad(mx.div(size), my.div(size)).rgb; colour.assign(mix(colour, mix(vec3(fallen.dot(vec3(0.3, 0.6, 0.1))), fallen, 0.6).mul(vec3(1.05, 0.86, 0.6)), heap)); rough.assign(mix(rough, float(0.85), heap)) })

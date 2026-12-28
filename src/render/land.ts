@@ -11,10 +11,10 @@ import { COLOUR, Painter } from './paint.ts'
 import { inkOf, NAMES, Pen, SURFACES } from './pen.ts'
 import { lookOf } from './parkland.ts'
 
-const TOP = 512, LEAF = 32
+const TOP = 512, LEAF = 16
 /** Beyond this many metres the ground is plain colours. */
 const REACH = 1500
-/** Width of a tile's picture: 6 cm a dot under the wheels. Edges are drawn between the dots, so they stay sharp. */
+/** Width of a tile's picture: 3 cm a dot under the wheels. Edges are drawn between the dots, so they stay sharp. */
 const dots = (size: number) => (size > 256 ? 256 : 512)
 /** Squares larger than this show no dirt and no leaves. */
 const DIRTY = 128
@@ -76,7 +76,7 @@ export class Land {
     const want: [number, number, number][] = []
     const visit = (x: number, y: number, size: number) => {
       const dx = Math.max(x - px, 0, px - x - size), dy = Math.max(y - py, 0, py - y - size), d = Math.hypot(dx, dy)
-      if (size > LEAF && d < size * 1.25) { const h = size / 2; for (const [i, j] of [[0, 0], [h, 0], [0, h], [h, h]]) visit(x + i, y + j, h) } else want.push([x, y, size])
+      if (size > LEAF && d < (size === LEAF * 2 ? size * 0.45 : size * 1.25)) { const h = size / 2; for (const [i, j] of [[0, 0], [h, 0], [0, h], [h, h]]) visit(x + i, y + j, h) } else want.push([x, y, size])
     }
     const close = new Set(this.roots.filter(({ x, y }) => Math.hypot(Math.max(x - px, 0, px - x - TOP), Math.max(y - py, 0, py - y - TOP)) < REACH)), bare = new Set<string>()
     for (const { x, y } of close) visit(x, y, TOP)
@@ -163,7 +163,7 @@ export class Land {
   }
   private tint = new THREE.MeshStandardNodeMaterial({ vertexColors: true })
   private geometry(x0: number, y0: number, size: number) {
-    const n = size === LEAF ? 16 : 32, step = size / n, w = n + 3, g = this.city.ground, level = levelOf(g), near = level === undefined || !this.shore ? [] : [...this.shore.near(x0, y0, x0 + size, y0 + size)], wet = level === undefined ? null : new Uint8Array(w * w)
+    const n = size <= 32 ? 16 : 32, step = size / n, w = n + 3, g = this.city.ground, level = levelOf(g), near = level === undefined || !this.shore ? [] : [...this.shore.near(x0, y0, x0 + size, y0 + size)], wet = level === undefined ? null : new Uint8Array(w * w)
     let pos = new Float32Array(w * w * 3), nor = new Float32Array(w * w * 3), uv = new Float32Array(w * w * 2)
     for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) {
       // The outer ring is a skirt that hides cracks between tiles of different sizes.

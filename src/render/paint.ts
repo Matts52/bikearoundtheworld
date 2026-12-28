@@ -149,7 +149,7 @@ export class Painter {
   /** Patches with sawn edges, tar in the cracks, covers, drains and oil: INVENTED, and never like a marking. */
   private worn(ctx: Ctx, e: Edge) {
     const s0 = e.trimA + 2, s1 = e.line.length - e.trimB - 2, chance = rng(hash(`worn${e.src.way}:${e.id}`)), half = e.section.left, own = this.age(e)
-    if (e.inner || s1 - s0 < 8) return
+    if (e.inner || s1 - s0 < 8 || e.src.cls === 'service') return
     const tar = (from: number, to: number, a: number, b: number) => this.band(ctx, e, Math.min(from, to), Math.max(from, to), a, b, COLOUR.tar)
     for (let s = s0 + chance() * 10; s < s1 - 5; s += 6 + chance() * 15) {
       const at = (chance() * 1.7 - 0.85) * half, what = chance()
