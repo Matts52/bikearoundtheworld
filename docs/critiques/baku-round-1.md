@@ -25,24 +25,24 @@ Cost of the first two: up to 5 pushes in a ride, from 3. The critic has not seen
 
 | Severity | Finding | Outcome |
 |---|---|---|
-| High | İstiqlaliyyət, on the way down from the Flame Towers: 449 m on a Hard street, 6 m from a bikeway of 535 m with no point to join | open |
+| High | İstiqlaliyyət, on the way down from the Flame Towers: 449 m on a Hard street, 6 m from a bikeway of 535 m with no point to join | 26 joins added in 714d570, two of them here; whether routes use them is not checked |
 | Medium | One U-turn on that way is told as three steps | open |
 | Medium | 22 of 61 pushed turns say "push across" where the map shows no crossing near | open |
-| Medium | Notes: about 7.5 per km can be 4.4 without hiding what matters | open |
+| Medium | Notes: about 7.5 per km can be 4.4 without hiding what matters | partly: 4.6 per km by the script; merged notes to come |
 | Low | "Away from a junction" where one is 20 m off; 20 of 1,035 crossings at the start never told; living streets | open |
 
 ## Code
 
 | Severity | Finding | Outcome |
 |---|---|---|
-| High | `router.ts` 329: a track with no street near throws "Reduce of empty array", in every city. Return null when `chain` is empty | open |
-| Medium | Baku's one mapped bridge (edge 535, way 702044119) follows the ground below: a 50% slope under the wheel. Straight deck, grade unknown | open |
-| Medium | BUG-9 is only partly fixed: there-and-back rides and laps still come back short (15 of 64 in San Francisco, 14 of 72, 4 of 16). Report track against route length; test such a ride | open |
-| Medium | Matching a long file freezes the page: 2 to 11 s for 50 km, was under 0.5 s | open |
-| Low | No test where signs are drawn (BUG-5) or for the park card (BUG-8) | open |
-| Low | Roundabouts found by shape and by the pack's field: keep one. Walls tied to outline piece numbers. ADR 0004 lines 98 to 100 out of date. `isSea` twice, `VEHICLE_KINDS` unused | open |
+| High | `router.ts` 329: a track with no street near throws "Reduce of empty array", in every city. Return null when `chain` is empty | fixed in 714d570, to be judged again |
+| Medium | Baku's one mapped bridge (edge 535, way 702044119) follows the ground below: a 50% slope under the wheel. Straight deck, grade unknown | fixed in 714d570, to be judged again |
+| Medium | BUG-9 is only partly fixed: there-and-back rides and laps still come back short (15 of 64 in San Francisco, 14 of 72, 4 of 16). Report track against route length; test such a ride | fixed in 714d570: 0 of 291 off with the critic's scripts, was 69; no real recorded ride tried |
+| Medium | Matching a long file freezes the page: 2 to 11 s for 50 km, was under 0.5 s | fixed in 714d570: 0.1 to 0.3 s for 50 km |
+| Low | No test where signs are drawn (BUG-5) or for the park card (BUG-8) | fixed in 714d570, to be judged again |
+| Low | Roundabouts found by shape and by the pack's field: keep one. Walls tied to outline piece numbers. ADR 0004 lines 98 to 100 out of date. `isSea` twice, `VEHICLE_KINDS` unused | fixed in 714d570, to be judged again |
 
-| Low | The message about a file that runs off the map has no test where it reaches the screen (`scout.ts` 292) | open |
+| Low | The message about a file that runs off the map has no test where it reaches the screen (`scout.ts` 292) | fixed in 714d570, to be judged again |
 
 ## The real city
 
@@ -50,15 +50,15 @@ Cost of the first two: up to 5 pushes in a ride, from 3. The critic has not seen
 
 | Severity | Finding | Outcome |
 |---|---|---|
-| Critical | The park cycle bridge (edge 535) is laid through traffic at street level as "Calm, path away from traffic" | open |
-| High | 5.9 km of streets say "No bike lane on the map" though a bikeway is drawn beside them: the words are wrong, the bikeway is there | open |
-| High | 497 one-way pieces, 44 km: the words give more lanes than are drawn, not marked as assumed | open |
-| High | Bike tracks look like car lanes; a photo of Azərbaycan Avenue shows green, a buffer and blocks | open |
-| Medium | The Füzuli and Mirzəağa Əliyev underpasses are left out and nothing says so | open |
+| Critical | The park cycle bridge (edge 535) is laid through traffic at street level as "Calm, path away from traffic" | a deck above both streets since 714d570 (4.5 m of clearance is assumed), to be judged again |
+| High | 5.9 km of streets say "No bike lane on the map" though a bikeway is drawn beside them: the words are wrong, the bikeway is there | fixed in 714d570, to be judged again (8.6 km by the pack) |
+| High | 497 one-way pieces, 44 km: the words give more lanes than are drawn, not marked as assumed | fixed in 714d570, to be judged again |
+| High | Bike tracks look like car lanes; a photo of Azərbaycan Avenue shows green, a buffer and blocks | fixed in 714d570, to be judged again; the width is judged by eye |
+| Medium | The Füzuli and Mirzəağa Əliyev underpasses are left out and nothing says so | fixed in 714d570, to be judged again |
 | Medium | No quay on the shore, a saw-toothed waterline, bare gardens and hill, gates as gaps | open; trees wait for a source |
-| Medium | Not marked as invented: building heights (31 of 1,653 mapped), walls' height and thickness, lane arrows, centre lines | open |
-| Low | 339 m of Old City paving drawn as asphalt | open |
-| To settle | Nərimanov Avenue (edge 271) 4% by us, about 15% by two sources kept out; the seafront path dips to sea level for 175 m | open |
+| Medium | Not marked as invented: building heights (31 of 1,653 mapped), walls' height and thickness, lane arrows, centre lines | fixed in 714d570, to be judged again |
+| Low | 339 m of Old City paving drawn as asphalt | fixed in 714d570, to be judged again |
+| To settle | Nərimanov Avenue (edge 271) 4% by us, about 15% by two sources kept out; the seafront path dips to sea level for 175 m | the block is "not known" since 714d570; the seafront is flat at -24.5 m, inferred, and the game says "about flat" there |
 
 Hills, 10 blocks: within 1 point at 3 (AW3D30) and 6 (SRTM); inside our band at 7 and 6 of 8; none outside in both.
 

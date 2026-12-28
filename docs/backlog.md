@@ -46,7 +46,9 @@ Ordered. The `game-director` agent moves items into a cycle.
 42. Baku, picture: name plates in the city's own style; black lamp posts with one lantern in the Old City; no pavement on the wall side of Kiçik Qala Street, and the step in the ground there; canopy trees by the sea, where the map holds 214; Government House; the funicular; the floors above passages; building 556192429
 43. Walking the bike through a gate or a street closed to bikes: Qoşa Qala's service lanes are not in the pack
 44. San Francisco and Saskatoon: people on foot whose line lies on a cycleway (0.3% and 2.4% of sampled places); wide crossings scored too low at 9 and 6 places; a street through a parking ramp in Saskatoon (way 23495583); cars overlapping in lanes, at signals and at joins, in Baku too
-45. Baku, traffic: the untagged circle at 49.8268, 40.3585 jams for up to two minutes; queues of over a minute where four mapped lanes meet a street nobody counted (İstiqlaliyyət by the Old City, Həzi Aslanov)
+45. Baku, traffic: the untagged circle at 49.8268, 40.3585 jams for up to two minutes; queues of over a minute at Həzi Aslanov, where four mapped lanes meet a street nobody counted; cars overlap on the first 30 m of Niyazi, where the map draws the two halves 1 to 5 m apart
+46. Every city, traffic: where the number of lanes changes at a plain join, a car's path jumps sideways (1.6 and 3.1 m at two places in Baku; not measured in the others), and cars take tight bends too fast (about 55 km/h at one near right angle in Baku). Slowing them alone raised overlaps from 55 to 98
+47. San Francisco and Saskatoon: some one-way streets say more lanes than are drawn (101 counted pieces, 8.9 km, in San Francisco draw 1 and say 2). Fixed for Baku only, by `lanesOf` in `src/world/evidence.ts`
 
 ## Answered by the user, 2026-12-26
 
