@@ -320,7 +320,8 @@ export class Traffic {
     if (this.silent && this.vehicles.some((o) => gapTo(at.p, o.p, o.heading, o.len, o.width) < len / 2 + 6)) return // nor into someone who leans out to pass
     const v: Vehicle = {
       id: ++this.ids, kind, len, width, tint: this.chance(), bold: 0.85 + this.chance() * 0.25, leg, next: null, s, v: leg.limit * (bike ? 0.4 : 0.7), lat: 0, latGoal: 0,
-      waited: 0, arrived: 0, cleared: false, stuck: 0, creep: -1, held: 0, byRider: false, p: at.p, heading: at.heading, was: at.p, wasHeading: at.heading, braking: false, blink: 0, passing: false, fade: 1, going: false, ...(this.ground ? { z: this.ground.on(pick.run.edge.id, at.p) } : {}),
+      waited: 0, arrived: 0, cleared: false, stuck: 0, creep: -1, held: 0, byRider: false, p: at.p, heading: at.heading, was: at.p, wasHeading: at.heading, braking: false, blink: 0, passing: false, fade: 1, going: false,
+      vexed: 0, honked: -99, round: undefined, balked: undefined, full: undefined, meets: [], ...(this.ground ? { z: this.ground.on(pick.run.edge.id, at.p) } : {}),
     }
     this.plan(v)
     if (this.silent && !bike) v.v = Math.min(v.v, this.easing(v, leg.limit))
@@ -983,7 +984,7 @@ export class Traffic {
         else a = Math.min(a, (most - v.v) * 2)
       }
       for (let d = 0; d <= reach; d += 1.5) {
-        const q = this.lookahead(v, d + v.len / 2, round === undefined ? v.lat : v.lat + clamp(round - v.lat, -0.6 * d, 0.6 * d))
+        const q = round === undefined ? this.lookahead(v, d + v.len / 2) : this.veer(v, d, round)
         if (!q) break
         const side = -(r.p[0] - q.p[0]) * Math.sin(q.heading) + (r.p[1] - q.p[1]) * Math.cos(q.heading), along = (r.p[0] - q.p[0]) * Math.cos(q.heading) + (r.p[1] - q.p[1]) * Math.sin(q.heading)
         if (Math.abs(along) < 1 && Math.abs(side - 0) < v.width / 2 + 0.35 + (tight ? 0.12 : v.kind === 'bike' ? 0.1 : round !== undefined ? 0.3 : 0.55)) {
@@ -1093,10 +1094,12 @@ export class Traffic {
   }
   /** Where a vehicle will be after so many metres, round the corner it is taking. */
   later(v: Vehicle, metres: number): Place { const q = this.lookahead(v, metres); return q ? { p: [q.p[0], q.p[1]], heading: q.heading } : { p: v.p, heading: v.heading } }
+  /** The same for a front that moves over to `round` on the way there. */
+  private veer(v: Vehicle, d: number, round: number): Place | null { const s = v.s + d + v.len / 2; return s <= v.leg.line.length ? v.leg.line.place(s, v.lat + clamp(round - v.lat, -0.6 * d, 0.6 * d), LOOK) : this.lookahead(v, d + v.len / 2) }
   /** The answer is LOOK itself: it holds until the next question. */
-  private lookahead(v: Vehicle, d: number, lat = v.lat): Place | null {
+  private lookahead(v: Vehicle, d: number): Place | null {
     const s = v.s + d, leg = v.leg
-    if (s <= leg.line.length) return leg.line.place(s, lat, LOOK)
+    if (s <= leg.line.length) return leg.line.place(s, v.lat, LOOK)
     const over = s - leg.line.length
     if (leg.run) return v.next && over <= v.next.line.length ? v.next.line.place(over, 0, LOOK) : null
     const out = leg.after!
@@ -1128,7 +1131,7 @@ export class Traffic {
     if (v.kind === 'bike') v.latGoal = v.leg.key[0] === 'c' ? -0.35 : 0
     const q = v.leg.line.place(v.s, v.lat)
     v.p = q.p
-    if (this.ground) v.z = this.ground.height(q.p[0], q.p[1], v.z)
+    if (this.ground) v.z = v.leg.run ? this.ground.on(v.leg.run.edge.id, q.p) : this.ground.height(q.p[0], q.p[1], v.z) // whose bridge it is is known on a street, and need not be looked for
     // Turn smoothly over corners in the path.
     v.heading = angleDiff(v.heading + clamp(angleDiff(q.heading, v.heading), -2.5 * dt, 2.5 * dt), 0)
   }

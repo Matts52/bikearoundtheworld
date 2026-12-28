@@ -12,7 +12,7 @@ import { CITIES } from '../src/world/cities.ts'
 import { type Dir, LaneGraph, type Rules } from '../src/world/graph.ts'
 import { exits, type Mouth, mouthsOf, noLight } from '../src/world/mouths.ts'
 import type { PackCity, PackEdge, PackStreets } from '../src/world/pack.ts'
-import { pack } from './load.ts'
+import { pack, sample } from './load.ts'
 
 const baku = pack('baku'), STEP = 1 / 30, HALF_BIKE = SIZE.bike[0] / 2, AWAY: Rider = { p: [900, 900], heading: 0, v: 0 }
 type Way = { name: string; line: Line; over: Mouth[] }
@@ -59,7 +59,7 @@ test('the rule says "held" only while every car lane that is crossed has red, an
 test('the rider that rides by itself, on every fifth of those ways, is never on the road while its cars have green', { skip: baku.skip }, () => {
   const { graph: g, ground } = baku.load(); let crossed = 0
   for (const [n, w] of ways().filter((x) => x.over.length && x.over[0].from > 4 && x.over.every((m) => m.groups.length < 2)).entries()) {
-    if (n % 5) continue
+    if (n % sample(15, 5)) continue
     const pilot = new Pilot(g, w.line.pts), q = pilot.line.place(0.5), b = newBike(q.p, q.heading), t = new Traffic(g, 3 + n, 60, 12, 0, ground); t.fill(b); for (let i = 0; i < 600; i++) t.step(STEP, b)
     for (let i = 0; i < 60 * 200 && !pilot.done; i++) {
       stepBike(b, pilot.input(b, t, 1 / 60), 1 / 60, ground, null, false); if (i % 2) t.step(STEP, b)
@@ -68,13 +68,13 @@ test('the rider that rides by itself, on every fifth of those ways, is never on 
     }
     assert.ok(pilot.done, `${w.name}: got to ${pilot.s.toFixed(0)} m of ${pilot.line.length.toFixed(0)}`)
   }
-  assert.ok(crossed > 1000)
+  assert.ok(crossed > sample(300, 1000))
 })
 test('others on bikes keep to the same rule, and cars stay behind their line until the rider is off the road', { skip: baku.skip }, () => {
   const { graph: g, ground } = baku.load(), w = ways().find((x) => x.over.length === 1 && x.over[0].groups.length === 1 && x.over[0].lanes >= 3 && x.over[0].from > 6)!, m = w.over[0], t = new Traffic(g, 5, 90, 40, 0, ground), mid = w.line.place((m.from + m.to) / 2)
   t.fill({ ...AWAY, p: mid.p }); for (let i = 0; i < 900; i++) t.step(STEP, { p: w.line.place(0).p, heading: 0, v: 0 })
   let green = 0
-  for (let i = 0; i < 30 * 200; i++) {
+  for (let i = 0; i < 30 * sample(120, 200); i++) {
     t.step(STEP, { p: w.line.place(0).p, heading: 0, v: 0 })
     for (const v of t.vehicles) if (v.kind === 'bike' && !v.leg.run && v.leg.approach && noLight(g, v.leg.approach)) for (const x of (t as any).over((t as any).legs.get(v.leg.key.split('>')[0]), v.leg).list as Mouth[]) {
       const at = Math.min(12, (t as any).legs.get(v.leg.key.split('>')[0]).line.length) + v.s

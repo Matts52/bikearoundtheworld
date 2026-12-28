@@ -8,7 +8,7 @@ import { steadySpeed } from '../src/world/effort.ts'
 import type { Ground } from '../src/world/ground.ts'
 import type { Junction } from '../src/world/graph.ts'
 import { outOfBox } from '../src/world/solid.ts'
-import { load, skip } from './load.ts'
+import { load, skip, sample } from './load.ts'
 
 const place = (lon: number, lat: number) => projection(load().info.origin).toLocal(lon, lat)
 const slope = (g: number) => ({ height: (x: number) => x * g, grade: (_x: number, _y: number, h: number) => g * Math.cos(h) }) as unknown as Ground
@@ -72,7 +72,7 @@ test('traffic keeps moving, stays apart and waits at red', { skip }, () => {
     const t = new Traffic(g, 11, 90, 12), me = { p: at, heading: 0, v: 0 }; t.fill(me)
     let touch = 0, pairs = 0, ran = 0, moving = 0, all = 0
     const was = new Map<number, boolean>()
-    for (let i = 0; i < 30 * 180; i++) {
+    for (let i = 0; i < 30 * sample(60, 180); i++) {
       t.step(1 / 30, me)
       for (const v of t.vehicles) { // crossing the line from the lane into the junction on red
         const lane = v.leg.run !== null
@@ -92,7 +92,7 @@ test('cars pull away from a red light at a normal pace', { skip }, () => {
   const g = load().graph, away: number[] = []
   for (const at of [place(-122.4238, 37.7715), place(-122.4365, 37.7735)] as Vec[]) {
     const t = new Traffic(g, 5, 90, 12), me = { p: at, heading: 0, v: 0 }, wait = new Map<number, number>(), go = new Map<number, number>(); t.fill(me)
-    for (let i = 0; i < 30 * 240; i++) {
+    for (let i = 0; i < 30 * sample(110, 240); i++) {
       t.step(1 / 30, me)
       for (const v of t.vehicles) {
         if (v.kind === 'bike') continue

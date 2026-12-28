@@ -11,7 +11,7 @@ import { light } from '../src/sim/signals.ts'
 import { NEAR, Traffic } from '../src/sim/traffic.ts'
 import { outOfBox } from '../src/world/solid.ts'
 import { walksOf } from '../src/world/walks.ts'
-import { load, skip, tile } from './load.ts'
+import { load, skip, tile, sample } from './load.ts'
 
 const place = (lon: number, lat: number) => projection(load().info.origin).toLocal(lon, lat)
 const OCTAVIA = place(-122.4238, 37.7715), VALENCIA = place(-122.42178, 37.7646), DIVISADERO = place(-122.4368, 37.77405)
@@ -39,7 +39,7 @@ test('people wait for the light, drivers let them cross, and the same seed gives
   for (const at of [OCTAVIA, VALENCIA, DIVISADERO]) {
     const t = new Traffic(load().graph, 3, 80, 14, 90), me = aside(at), was = new Set<number>(); t.fill(me)
     let crossed = 0, against = 0, onSignals = 0, fast = 0
-    for (let i = 0; i < 30 * 150; i++) {
+    for (let i = 0; i < 30 * sample(75, 150); i++) {
       t.step(1 / 30, me)
       for (const w of t.people.list) {
         const x = w.way.cross
@@ -48,7 +48,7 @@ test('people wait for the light, drivers let them cross, and the same seed gives
         if (x) for (const v of t.vehicles) if (v.v > 2 && dist(v.p, w.p) < 8 && outOfBox(w.p, 0.1, v.p, v.heading, v.len, v.width)) fast++
       }
     }
-    assert.ok(crossed > 60, `${crossed} crossings`); assert.ok(against <= Math.max(3, onSignals * 0.08), `${against} of ${onSignals} against the light`)
+    assert.ok(crossed > sample(25, 60), `${crossed} crossings`); assert.ok(against <= Math.max(3, onSignals * 0.08), `${against} of ${onSignals} against the light`)
     assert.ok(fast < 6, `${fast} steps with a moving vehicle touching someone who was crossing`)
   }
   const run = () => { const t = new Traffic(load().graph, 5, 40, 8, 60), me = aside(VALENCIA); t.fill(me); for (let i = 0; i < 1200; i++) { if (i === 400) t.people.want = 20; if (i === 700) t.cars = 80; t.step(1 / 30, me) } return JSON.stringify([t.vehicles.map((v) => [v.id, v.p, v.v]), t.people.list.map((w) => [w.id, w.p, w.v])]) }
@@ -59,7 +59,7 @@ test('turned up or down, nothing appears near the rider and nothing near them go
   t.fill(me)
   for (const [cars, bikes, people] of turns) {
     t.cars = cars; t.bikes = bikes; t.people.want = people
-    for (let i = 0; i < 30 * 40; i++) {
+    for (let i = 0; i < 30 * sample(20, 40); i++) {
       const v0 = new Map(t.vehicles.map((v) => [v.id, v.fade])), w0 = new Map(t.people.list.map((w) => [w.id, { fade: w.fade, d: dist(w.p, me.p) }])), d0 = new Map(t.vehicles.map((v) => [v.id, dist(v.p, me.p)]))
       t.step(1 / 30, me)
       const v1 = new Set(t.vehicles.map((v) => v.id)), w1 = new Set(t.people.list.map((w) => w.id))

@@ -7,7 +7,7 @@ import { newBike, stepBike } from '../src/sim/bike.ts'
 import { Pilot } from '../src/sim/pilot.ts'
 import { Traffic } from '../src/sim/traffic.ts'
 import { outOfBox } from '../src/world/solid.ts'
-import { load, somewhere } from './load.ts'
+import { load, sample, somewhere } from './load.ts'
 
 /** Rides `from` to `to` of the seven, counting from 1. */
 export function randomRides(from: number, to: number) {
@@ -15,7 +15,7 @@ export function randomRides(from: number, to: number) {
   let rides = 0, passes = 0
   for (let i = 0; rides < to; i++) {
     const p = () => somewhere(chance), r = wayThrough(c, [p(), p()]), length = r ? new Line(r.pts).length : 0
-    if (!r || length < 600 || length > 2200) continue
+    if (!r || length < 600 || length > sample(1300, 2200)) continue
     if (++rides < from) continue
     const electric = rides % 2 === 0, pilot = new Pilot(c.graph, r.pts), q = pilot.line.place(2), b = newBike(q.p, q.heading), t = new Traffic(c.graph, i + 1, 80, 14, 90); t.fill(b); if (electric) pilot.top = 8.9
     for (let time = 0; !pilot.done; time += 1 / 30) {

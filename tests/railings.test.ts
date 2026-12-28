@@ -4,13 +4,13 @@ import { test } from 'node:test'
 import type { Vec } from '../src/geo/coords.ts'
 import { newBike, stepBike } from '../src/sim/bike.ts'
 import { Solid } from '../src/world/solid.ts'
-import { newYork, saskatoon } from './load.ts'
+import { newYork, saskatoon, sample } from './load.ts'
 
-for (const [name, city, least] of [['New York', newYork, 1000], ['Saskatoon', saskatoon, 200]] as const) test(`steering into the railings of ${name}'s bridges ends at the railings`, { skip: city.skip }, () => {
+for (const [name, city, least] of [['New York', newYork, sample(250, 1000)], ['Saskatoon', saskatoon, sample(50, 200)]] as const) test(`steering into the railings of ${name}'s bridges ends at the railings`, { skip: city.skip }, () => {
   const c = city.load(), { ground, graph } = c, solid = new Solid(graph, c.info.tiles.size, undefined, ground, c.streets.areas), falls: string[] = []; let tries = 0
   for (const d of ground.decks.values()) {
     const e = graph.edges[d.edge]; if (e.src.kind !== 'path' || d.line.length < 60) continue
-    for (let s = 10; s < d.line.length - 20; s += 5) for (const side of [1, -1]) {
+    for (let s = 10; s < d.line.length - 20; s += sample(20, 5)) for (const side of [1, -1]) {
       const q = d.line.place(s), z0 = ground.on(d.edge, q.p); if (z0 - ground.height(...q.p) < 6) continue
       tries++
       const b = newBike(q.p, q.heading + side * 0.35, z0), h0 = b.heading; b.v = 4

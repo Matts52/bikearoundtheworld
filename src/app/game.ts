@@ -220,7 +220,7 @@ export class Game {
     return new Pilot(graph, pts, (e, p, s) => ground.level(e, p, z[Math.min(n, Math.round((s / line.length) * n))]))
   }
   /** Tells the streets how full to be. The settings can change at any moment, here or in another tab, and count as part of what the player does. */
-  private crowd() { const s = this.settings; const t = townOf(this.id); this.traffic.cars = Math.round(CROWD.cars[s.cars] * t.cars); this.traffic.bikes = Math.round(CROWD.bikes[s.bikes] * t.bikes); this.traffic.people.want = Math.round(CROWD.people[s.people] * t.people) }
+  private crowd() { const s = this.settings, t = townOf(this.id); this.traffic.cars = Math.round(CROWD.cars[s.cars] * t.cars); this.traffic.bikes = Math.round(CROWD.bikes[s.bikes] * t.bikes); this.traffic.people.want = Math.round(CROWD.people[s.people] * t.people) }
   setState(s: State) {
     this.state = s; this.controls.riding = s === 'riding'; this.controls.photo = s === 'photo'
     if (s !== 'riding') { this.controls.release(); this.sound.quiet() }

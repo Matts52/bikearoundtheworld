@@ -1,5 +1,5 @@
-// Runs traffic without a screen at busy places and counts what goes wrong. For the traffic-tuning skill.
-// Usage: npm run traffic:report -- [--city saskatoon] [--cars 80] [--bikes 14] [--people 90] [--minutes 8] [--seeds 1,2]
+// Runs traffic without a screen at busy places and counts what goes wrong. For the traffic-tuning skill. About a minute; --minutes 8 --seeds 1,2 for numbers to put on record.
+// Usage: npm run traffic:report -- [--city saskatoon] [--cars 80] [--bikes 14] [--people 90] [--minutes 2] [--seeds 1]
 // Each place runs in a process of its own, a few at a time. The rider stands still beside the junction, on the sidewalk.
 import { execFile } from 'node:child_process'
 import { availableParallelism } from 'node:os'
@@ -19,7 +19,7 @@ import { city, flag, placesOf } from './scenes.ts'
 const PACKS: Record<string, () => City> = { [HOME]: load, saskatoon: saskatoon.load, 'new-york': newYork.load, baku: packOf('baku').load }
 const { junctions } = placesOf(city), pack = PACKS[city]
 if (!pack) { console.log(`tests/load.ts opens no pack for "${city}" yet, so its traffic cannot be tried.`); process.exit(1) }
-const cars = Number(flag('cars', '80')), bikes = Number(flag('bikes', '14')), people = Number(flag('people', '90')), minutes = Number(flag('minutes', '8')), seeds = flag('seeds', '1,2').split(',').map(Number)
+const cars = Number(flag('cars', '80')), bikes = Number(flag('bikes', '14')), people = Number(flag('people', '90')), minutes = Number(flag('minutes', '2')), seeds = flag('seeds', '1').split(',').map(Number)
 
 function measure(at: Vec, seed: number) {
   const { graph: g, ground } = pack(), t = new Traffic(g, seed, cars, bikes, people, ground), me = { p: at, heading: 0, v: 0 }, walkers = () => t.people?.list ?? []

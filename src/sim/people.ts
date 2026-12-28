@@ -83,6 +83,7 @@ export class People {
   private chance: Rng
   private ids = 0
   private starts: { way: Way; weight: number }[] = []
+  private all = 0
   private startsAt: Vec = [Infinity, Infinity]
   private ground: Ground | null
   /** For each stretch of sidewalk, how far to its left people keep and how much they spread, every two metres, so as not to walk along a cycleway drawn beside the street. */
@@ -99,9 +100,10 @@ export class People {
     if (dist(at, this.startsAt) < 30) return
     this.startsAt = [at[0], at[1]]; this.starts = []
     for (const e of this.graph.near(at[0] - KEEP, at[1] - KEEP, at[0] + KEEP, at[1] + KEEP)) for (const way of this.walks.along(e.id)) this.starts.push({ way, weight: way.line.length * (DRAW[e.src.cls] ?? 1) })
+    this.all = this.starts.reduce((sum, x) => sum + x.weight, 0)
   }
   private spawn(rider: Rider, filling: boolean) {
-    let r = this.chance() * this.starts.reduce((sum, x) => sum + x.weight, 0)
+    let r = this.chance() * this.all
     const pick = this.starts.find((x) => (r -= x.weight) <= 0), s = this.chance(), side = this.chance() * 1.3 - 0.3, pace = 1.1 + this.chance() * 0.5, tint = this.chance(), tall = 0.9 + this.chance() * 0.17, bold = this.chance() < BOLD
     if (!pick) return
     const way = pick.way, at = way.line.place(s * way.line.length, this.keep(way, s * way.line.length, side)), d = dist(at.p, rider.p)
@@ -115,7 +117,7 @@ export class People {
   /** People who stand about: at corners, by shop doors and on the steps of houses, always on the side of the buildings, clear of those who walk by.
    * Which doors are shops is not known here, so busy streets stand in for them. When the ride begins, all of them; later one group a step. */
   private gather(rider: Rider, filling: boolean) {
-    const all = this.starts.reduce((sum, x) => sum + x.weight, 0)
+    const all = this.all
     for (let i = 0; i < (filling ? this.want * 3 : 1); i++) {
       const left = this.wantIdle - this.idlers()
       if (left <= 0 || !all) return

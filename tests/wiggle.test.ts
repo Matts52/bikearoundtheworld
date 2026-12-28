@@ -7,12 +7,12 @@ import { newBike, stepBike } from '../src/sim/bike.ts'
 import { Pilot } from '../src/sim/pilot.ts'
 import { Traffic } from '../src/sim/traffic.ts'
 import { outOfBox } from '../src/world/solid.ts'
-import { load, skip } from './load.ts'
+import { load, skip, sample } from './load.ts'
 
 const place = (lon: number, lat: number) => projection(load().info.origin).toLocal(lon, lat)
 test('W-6: the Wiggle can be ridden end to end, in traffic, without leaving the road or touching anyone', { skip }, () => {
   const c = load(), r = wayThrough(c, [place(-122.42723, 37.76935), place(-122.4344, 37.772), place(-122.4425, 37.773)])!, q = new Pilot(c.graph, r.pts)
-  for (const [seed, electric] of [[1, true], [2, false], [156, true]] as [number, boolean][]) {
+  for (const [seed, electric] of sample([[156, true]], [[1, true], [2, false], [156, true]]) as [number, boolean][]) {
     const start = q.line.place(2), b = newBike(start.p, start.heading), t = new Traffic(c.graph, seed, 80, 14, 90), pilot = new Pilot(c.graph, r.pts); t.fill(b); if (electric) pilot.top = 8.9
     let time = 0, off = 0, hits = 0
     for (; time < 1200 && !pilot.done; time += 1 / 60) {
