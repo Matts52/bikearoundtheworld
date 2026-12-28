@@ -7,6 +7,7 @@ import { bridges } from './bridges.ts'
 import { mapBikeways } from './bikeways.ts'
 import { LaneGraph } from '../src/world/graph.ts'
 import { openHeights } from './canada.ts'
+import { giveFromMap } from './facts.ts'
 import { type Building, cm, count, type Feature, type Frame, linesOf, type Records } from './frame.ts'
 
 /** What the city's road network calls each end of a street. Codes and names are the service's own. */
@@ -38,6 +39,8 @@ export async function saskatoon({ raw, taken, pt, toLonLat, inArea, osm }: Frame
     heights[tower ? 'a tower, surveyed in 2019' : h >= 2 ? 'surveyed in 2021' : 'no height in either survey, one storey assumed']++
     return { ring, holes, h: h >= 2 ? cm(h) : 3.2 }
   }))
+  const factsTally: Record<string, number> = {}
+  giveFromMap(buildings, osm, pt, factsTally)
   const walls = new Grid<Building>(25)
   for (const b of buildings) walls.add(b, Math.min(...b.ring.map((p) => p[0])) - 2, Math.min(...b.ring.map((p) => p[1])) - 2, Math.max(...b.ring.map((p) => p[0])) + 2, Math.max(...b.ring.map((p) => p[1])) + 2)
 
@@ -148,7 +151,7 @@ export async function saskatoon({ raw, taken, pt, toLonLat, inArea, osm }: Frame
   return {
     surface, far, base: 450, buildings, kerbside: [], plain, bikeways: bikeways.read, tell: bikeways.tell, fit, road, decks, trees,
     dates: { parkTrees: '', bikeways: mapped, speeds: listed, stops: listed, signals: listed, buildings: '2021, towers 2019' },
-    tally: { bikeways: {}, get joins() { return { 'street ends by who must stop': tallied, 'streets matched by place, names differ': renamed.size } }, get trees() { return crowns } },
+    tally: { bikeways: {}, get joins() { return { 'street ends by who must stop': tallied, 'streets matched by place, names differ': renamed.size, 'what records say of buildings': factsTally } }, get trees() { return crowns } },
     sources: {
       streets: { name: '© OpenStreetMap contributors', licence: 'ODbL 1.0', taken: taken('osm.json'), url: 'https://www.openstreetmap.org/copyright' },
       city: { name: 'City of Saskatoon, Open Data', licence: 'City of Saskatoon open data terms', taken: taken('roads.geojson'), url: 'https://opendata.saskatoon.ca' },

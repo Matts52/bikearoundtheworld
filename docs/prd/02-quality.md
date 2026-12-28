@@ -8,11 +8,12 @@ Reference machine: a base Apple silicon laptop at 1920x1080. Record the exact mo
 
 | What | Budget |
 |---|--:|
-| Median frame | 16.7 ms (60 a second) |
+| Median frame, at Automatic | 16.7 ms (60 a second) |
 | 99th percentile frame | 33 ms |
 | Simulation step, normal traffic | 4 ms |
 | Time to first pedal on a 50 Mbit/s line | 10 s |
-| First download | 30 MB |
+| Downloaded before the first pedal | 30 MB, photographs coming after |
+| Memory on the graphics card | `low` 300 MB, `medium` 600, `high` 1,000, `film` 2,000: proposed |
 | Memory after 30 minutes | no growth trend |
 
 WebGL 2 fallback: 30 frames a second is enough.

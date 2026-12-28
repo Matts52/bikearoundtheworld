@@ -12,6 +12,7 @@ import { gaps, isOpen, nobodyKnows, type Stress, unsaid, whoFirst } from '../rou
 import { type Bike, EFFORT, type Input, newBike, REST, stepBike } from '../sim/bike.ts'
 import { Pilot } from '../sim/pilot.ts'
 import { type Light, light } from '../sim/signals.ts'
+import { townOf } from '../sim/town.ts'
 import { Traffic } from '../sim/traffic.ts'
 import { pullIn } from '../world/area.ts'
 import { type City, openCity } from '../world/city.ts'
@@ -228,7 +229,7 @@ export class Game {
     if (!auto) { this.store.data.rodeBefore = true; this.store.write() }
   }
   /** Tells the streets how full to be. The settings can change at any moment, here or in another tab, and count as part of what the player does. */
-  private crowd() { const s = this.settings; this.traffic.cars = CROWD.cars[s.cars]; this.traffic.bikes = CROWD.bikes[s.bikes]; this.traffic.people.want = CROWD.people[s.people] }
+  private crowd() { const s = this.settings; const t = townOf(this.id); this.traffic.cars = Math.round(CROWD.cars[s.cars] * t.cars); this.traffic.bikes = Math.round(CROWD.bikes[s.bikes] * t.bikes); this.traffic.people.want = Math.round(CROWD.people[s.people] * t.people) }
   /** What is switched off, in words, or nothing. */
   missing(): string { return (Object.keys(LIFE) as Life[]).filter((k) => this.settings[k] === 'off').map((k) => LIFE[k].toLowerCase()).join(', ') }
   /** Lets the pilot ride the current route, with everything else as in a normal ride. */
@@ -340,7 +341,7 @@ export class Game {
       if (this.auto && this.pilot?.done) void this.begin(this.route!, '', true)
     }
     else if (this.state === 'paused') this.traffic.fade(dt, this.bike) // turned down on the pause screen: seen at once
-    const s = this.settings, look: Look = { camera: this.auto && this.state === 'title' && !this.choosing ? 'behind' : s.camera, back: this.controls.look(), fov: s.fov, calm: s.calm, motor: s.bike === 'electric', quality: this.quality, air: s.light }
+    const s = this.settings, look: Look = { camera: this.auto && this.state === 'title' && !this.choosing ? 'behind' : s.camera, back: this.controls.look(), fov: s.fov, calm: s.calm, motor: s.bike === 'electric', quality: this.quality, air: s.light, units: this.units }
     const next = this.route && this.guide && !this.auto ? this.route.steps.find((x) => x.at > this.guide!.s + 3 && x.turn !== 'on' && x.turn !== 'start') : null
     // The world moves in whole steps; the picture shows the moment in between, so motion is smooth at any screen rate.
     const b = this.bike, ahead = live && !this.hud.waiting ? this.bank : 0, shown: Bike = { ...b, p: [b.p[0] + Math.cos(b.heading) * b.v * ahead, b.p[1] + Math.sin(b.heading) * b.v * ahead], heading: b.heading + b.yaw * ahead, odometer: b.odometer + Math.abs(b.v) * ahead }

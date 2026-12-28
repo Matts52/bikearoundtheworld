@@ -9,6 +9,7 @@ import { sectionOf } from '../src/world/section.ts'
 import type { BesideRoad, Onto, HeightHow, Landmark, PackBike, PackEdge, PackTile, StreetName } from '../src/world/pack.ts'
 import { fitGround, HEIGHTS, LOST, type Piece } from './baku-ground.ts'
 import { isOneway, mapBikeways } from './bikeways.ts'
+import { giveFromMap } from './facts.ts'
 import { type Building, cm, count, type Frame, inTunnel, type Osm, type Records, type Report } from './frame.ts'
 
 /** Days when streets are closed for the Grand Prix and may be mapped as closed, a week before it and a day after: a map taken then would be wrong for the rest of the year. Dates: docs/frq/frq-10-baku.md. Add each year's. */
@@ -325,6 +326,9 @@ export async function baku({ raw, taken, pt, toLonLat, inArea, osm }: Frame): Pr
     return outer.map((ring) => ({ ring: ring.map(([x, y]): Vec => [cm(x), cm(y)]), holes: rings.filter((h) => h !== ring && inside(h[0], ring)), h: b.h, how: b.how }))
   })
   more['buildings cut open where a street goes through'] = cut
+  const factsTally: Record<string, number> = {}
+  giveFromMap(stands, osm, pt, factsTally)
+  more['what the map says of buildings'] = factsTally
 
   const opened = openings(osm, line, (p) => inArea(p))
   more['ways onto a bikeway at a crossing or a lowered kerb, added'] = opened.list.length
@@ -586,7 +590,7 @@ const all = (c: Record<string, number>) => Object.values(c).reduce((x, y) => x +
     ground: { name: HEIGHTS.name, licence: HEIGHTS.licence, taken: taken(HEIGHTS.file), url: HEIGHTS.page, notice: HEIGHTS.notice },
   }
   return {
-    surface: ground.surface, far: ground.far, road: beds, decks, grades, sea: { rings, level: ground.sea }, buildings: stands.map(({ ring, holes, h, how }) => ({ ring, holes, h, how })), kerbside: [], plain: (name) => name.toLowerCase(),
+    surface: ground.surface, far: ground.far, road: beds, decks, grades, sea: { rings, level: ground.sea }, buildings: stands.map(({ ring, holes, h, how, facts }) => ({ ring, holes, h, how, ...(facts ? { facts } : {}) })), kerbside: [], plain: (name) => name.toLowerCase(),
     ...RULES, above, turned: TURNED, cuts, lanes, names, searched: ['name:az', 'name:ru', 'old_name:en', 'old_name:ru'], landmarks, fit, trees,
     walk: (t) => {
       const shut = ['no', 'dismount'].includes(t.bicycle) || (t.highway !== 'service' && ['no', 'private'].includes(t.access) && !t.bicycle), may = ['yes', 'designated', 'permissive'].includes(t.bicycle)

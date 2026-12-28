@@ -1,6 +1,6 @@
 # CHORE-26: Agree the direction and the budgets, and say so in the documents
 
-Status: open, waiting for Matt. For [FRQ-34](../frq/frq-34-photoreal-city.md), wave 0. Owners: `game-director` agent, with Matt; the main session writes. Size: small.
+Status: done 2026-12-28. Matt asked for a photorealistic game built in one go, without the trial street and its gate: the product PRD, ADR 0005 and the agents' rules say so now. He named no budgets; those in the quality PRD are proposals that the build is held to. For [FRQ-34](../frq/frq-34-photoreal-city.md), wave 0. Owners: `game-director` agent, with Matt; the main session writes. Size: small.
 
 ## Why
 

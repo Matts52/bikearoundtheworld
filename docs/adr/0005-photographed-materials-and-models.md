@@ -1,6 +1,6 @@
 # ADR 0005: Photographed materials and borrowed models
 
-Status: **proposed**, 2026-12-27. Accepted when Matt agrees the direction and the budgets ([CHORE-26](../chores/chore-26-agree-direction-and-budgets.md)). Until then [ADR 0002](0002-data-and-licences.md), [the product PRD](../prd/01-product.md) and [the quality PRD](../prd/02-quality.md) stand. This is an engineering reading of licences, not legal advice. Number 0004 is promised to Baku ([CHORE-1](../chores/chore-1-licences-for-baku.md)).
+Status: **accepted**, 2026-12-28: Matt asked for the game to be photorealistic, in his own words, and for this work to be built ([CHORE-26](../chores/chore-26-agree-direction-and-budgets.md)). The memory and download budgets in [the quality PRD](../prd/02-quality.md) are our reading of that, not his numbers. MIT is allowed beside the licences in point 3. This is an engineering reading of licences, not legal advice. Number 0004 is promised to Baku ([CHORE-1](../chores/chore-1-licences-for-baku.md)).
 
 ## Why now
 
