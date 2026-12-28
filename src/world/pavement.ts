@@ -10,7 +10,7 @@ import { walksOf } from './walks.ts'
 /** Metres. Heights, joints and ramps are guesses at common San Francisco practice. */
 export const SLAB = { high: 0.15, kerb: 0.15, curve: 3, reach: 3.5, widest: 8, ramp: 0.6, flare: 0.9, run: 1.8, lip: 0.01 }
 /** A street seen from a point: metres along it and out from its kerb, and which way it runs there. */
-export interface Seen { s: number; out: number; side: 1 | -1; ux: number; uy: number }
+export interface Seen { edge?: number; s: number; out: number; side: 1 | -1; ux: number; uy: number }
 export interface Spot {
   /** Metres to the nearest road, path or track: negative on it. Corners are rounded. */
   road: number
@@ -174,7 +174,7 @@ export class Pavement {
       const i = Math.round(clamp(s, 0, e.line.length)), w = out - (within ? this.back(e, side, i) : own)
       walk = Math.min(walk, w)
       if (within && w < 0 && (this.backs.get(e.id * 2 + (side > 0 ? 1 : 0))?.[i] ?? 0) > 0) wall = Math.min(wall, Math.max(0, -w - 0.15))
-      if (w < 0.8) { seen.push({ s, out, side, ux, uy }); if (out < best) { best = out; median = this.isMedian(e, side) } }
+      if (w < 0.8) { seen.push({ edge: e.id, s, out, side, ux, uy }); if (out < best) { best = out; median = this.isMedian(e, side) } }
     }
     for (const [a, b] of near.tracks) road = Math.min(road, toSegment(x, y, a, b) - TRACK)
     const plain = road

@@ -122,6 +122,7 @@ export class Parkland {
   }
   /** A square of fine marks, 6 m across, that repeats without a seam. */
   private grain(ctx: Ctx, kind: 'grass' | 'floor' | 'stone') {
+    if (!ctx.canvas) return null // the ground's own pen (pen.ts): its surfaces are photographs and need no grain
     const had = this.grains.get(kind)
     if (had !== undefined) return had
     const n = 384, c = document.createElement('canvas'), chance = rng(hash(kind)); c.width = c.height = n
