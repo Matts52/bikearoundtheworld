@@ -3,7 +3,7 @@
 import * as THREE from 'three/webgpu'
 import { attribute, cameraPosition, dFdx, dFdy, dot, float, floor, Fn, fract, fwidth, hash, instanceIndex, int, ivec2, mix, positionGeometry, positionWorld, screenCoordinate, smoothstep, step, texture, textureLoad, time, uniform, varying, vec2, vec3, vec4 } from 'three/tsl'
 import type { City } from '../world/city.ts'
-import type { Overview } from '../world/overview.ts'
+import type { Box, Overview } from '../world/overview.ts'
 import { air, noise } from './air.ts'
 import { veil } from './sky.ts'
 import type { Sheet } from './stock-worker.ts'
@@ -44,21 +44,22 @@ export class Far {
   private edge = uniform(new THREE.Vector4())
   private readonly level: number
 
-  static async make(city: City, files: FarFiles, pack = false): Promise<Far> { const f = new Far(city); await f.open_(city, files, pack); return f }
+  /** `own`: boxes round the buildings that have a model of their own. */
+  static async make(city: City, files: FarFiles, pack = false, own: Box[] = []): Promise<Far> { const f = new Far(city); await f.open_(city, files, pack, own); return f }
   private constructor(city: City) {
     const sea = city.info.sea; this.level = typeof sea === 'object' ? sea.level : city.info.base ? -Infinity : 0.3
     this.worker = new Worker(new URL('./far-work.ts', import.meta.url), { type: 'module' })
     const t = new THREE.DataTexture(new Uint16Array([half0, half0]), 1, 1, THREE.RGFormat, THREE.HalfFloatType); t.needsUpdate = true; this.shade = { t, at: uniform(new THREE.Vector4(0, 0, 1, 1)) as never }
     this.group.name = 'far'; this.group.matrixAutoUpdate = false
   }
-  private async open_(city: City, files: FarFiles, pack: boolean) {
+  private async open_(city: City, files: FarFiles, pack: boolean, own: Box[]) {
     const { info, ground } = city, [w, s, e, n] = info.bounds, f = info.far, step = Math.max(14, Math.max(e - w, n - s) / 460), M = 180, near: Net = { x: w - M, y: s - M, step, nx: Math.ceil((e - w + 2 * M) / step) + 1, ny: Math.ceil((n - s + 2 * M) / step) + 1, z: new Float32Array(0) }
     near.z = new Float32Array(near.nx * near.ny)
     for (let j = 0, since = performance.now(); j < near.ny; j++) { for (let i = 0; i < near.nx; i++) near.z[j * near.nx + i] = ground.height(near.x + i * step, near.y + j * step); if (performance.now() - since > 6) { await new Promise((ok) => setTimeout(ok)); since = performance.now() } }
     const wide: Net = { x: f.x, y: f.y, step: f.stepX, nx: f.nx, ny: f.ny, z: Float32Array.from(city.far, (v) => v / 100 + (info.base ?? 0)) }
     this.lit.copy(air.sun.value)
     const told = new Promise<Extract<Told, { kind: 'shapes' }>>((ok, no) => { this.worker.onerror = (e) => no(new Error(e.message)); this.worker.onmessage = (m: MessageEvent<Told>) => { if (m.data.kind === 'shapes') ok(m.data); else this.shadow(m.data.shade) } })
-    this.worker.postMessage({ data: files.data, near, wide, sun: this.lit.toArray(), level: this.level } satisfies Ask, [files.data, near.z.buffer, wide.z.buffer])
+    this.worker.postMessage({ data: files.data, near, wide, sun: this.lit.toArray(), level: this.level, own } satisfies Ask, [files.data, near.z.buffer, wide.z.buffer])
     const { head, chunks, ground: land, trees, count } = await told
     this.head = head; head.tiles.forEach((k, i) => this.index.set(k, i + 1)); this.stats.buildings = count
     this.state = new THREE.DataTexture(new Uint8Array(head.tiles.length + 1), head.tiles.length + 1, 1, THREE.RedFormat); this.state.needsUpdate = true

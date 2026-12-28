@@ -1,11 +1,11 @@
 // Makes the shapes of the city from above, away from the page: walls and roofs of every building, the ground, crowns of trees, and how high the shadow stands over every place.
 // @ts-expect-error three ships it without types
 import earcut from 'three/src/extras/lib/earcut.js'
-import { FROM_FINE, FROM_TENTH, openOverview, type Overview, type OverviewData } from '../world/overview.ts'
+import { filling, FROM_FINE, FROM_TENTH, openOverview, type Box, type Overview, type OverviewData } from '../world/overview.ts'
 
 /** Heights on a regular net. */
 export interface Net { x: number; y: number; step: number; nx: number; ny: number; z: Float32Array }
-export interface Ask { data: ArrayBuffer; near: Net; wide: Net; sun: [number, number, number]; level: number }
+export interface Ask { data: ArrayBuffer; near: Net; wide: Net; sun: [number, number, number]; level: number; /** Round the buildings that have a model of their own (monuments.ts): no block is drawn there. */ own: Box[] }
 export interface Chunk { pos: Float32Array; paint: Uint8Array; own: Uint16Array; ids: Uint32Array; box: [number, number, number, number, number]; walls: number }
 export interface Ground { pos: Float32Array; ids: Uint32Array }
 /** `shade`: for every cell the height of the shadow over it and how high the roofs stand around it, metres over `low`, as halves. */
@@ -22,7 +22,7 @@ self.onmessage = (e: MessageEvent<Ask | { sun: [number, number, number] }>) => {
   const ask = e.data
   if ('data' in ask) {
     city = openOverview(ask.data); near = ask.near; wide = ask.wide
-    const chunks = build(), ground = land(ask.level), trees = crowns()
+    const chunks = build(filling(city, ask.own)), ground = land(ask.level), trees = crowns()
     post({ kind: 'shapes', head: city.head, chunks, ground, trees, count: city.count }, [...chunks.flatMap((c) => [c.pos.buffer, c.paint.buffer, c.own.buffer, c.ids.buffer]), ground.pos.buffer, ground.ids.buffer, trees.buffer])
     raster()
   }
@@ -36,10 +36,10 @@ const BY: Record<string, number[][]> = { brick: hex('8a4a3a 7a4236 9a5a46 a06a50
 /** SF is painted wood and stucco, Baku yellow stone, a prairie town brick and pale siding. */
 const PLACE = { 'sf': hex('d6cfc0 c9beaa dcd6ca b7bdbb c8b49c e0dace aeb4b0 cdbfa6 bfa58c d8d3cb a9a498 d2c3ae'), 'baku': hex('cdb994 c2ab84 d6c6a4 b99f78 cbb896 d9ccb0 b8a78c'), 'saskatoon': hex('b7a998 8f6350 c8c0b2 a7785f d2ccbf 9b9890 7d5445 bdb5a6') } as Record<string, number[][]>
 
-function build(): Chunk[] {
+function build(gone: Set<number>): Chunk[] {
   const { count, corners, x, y, foot, high, tile, wall, seed, head } = city, groups = new Map<string, number[]>(), first = new Uint32Array(count + 1)
   const lon = head.sources, dress = 'around' in lon ? null : /T13UCT/.test(lon.sentinel?.url ?? '') ? PLACE.saskatoon : 'sentinel' in lon ? PLACE.baku : PLACE.sf
-  for (let b = 0; b < count; b++) { first[b + 1] = first[b] + corners[b]; const at = first[b], key = `${Math.floor((x[at] * FROM_FINE) / CHUNK)},${Math.floor((y[at] * FROM_FINE) / CHUNK)},${tile[b] < 0 ? 0 : 1}`, g = groups.get(key); if (g) g.push(b); else groups.set(key, [b]) }
+  for (let b = 0; b < count; b++) { first[b + 1] = first[b] + corners[b]; if (gone.has(b)) continue; const at = first[b], key = `${Math.floor((x[at] * FROM_FINE) / CHUNK)},${Math.floor((y[at] * FROM_FINE) / CHUNK)},${tile[b] < 0 ? 0 : 1}`, g = groups.get(key); if (g) g.push(b); else groups.set(key, [b]) }
   return [...groups.values()].map((list) => {
     let edges = 0; for (const b of list) edges += corners[b]
     const pos = new Float32Array(edges * 5 * 3), paint = new Uint8Array(edges * 5 * 4), own = new Uint16Array(edges * 5 * 4), ids = new Uint32Array(edges * 9)

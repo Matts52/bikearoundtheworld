@@ -10,7 +10,8 @@ import { FILL } from '../src/render/facade.ts'
 import { furniture } from '../src/render/furniture.ts'
 import { Land } from '../src/render/land.ts'
 import { landmarks } from '../src/render/landmarks.ts'
-import { monuments, sights } from '../src/render/monuments.ts'
+import { filling, openOverview } from '../src/world/overview.ts'
+import { monuments, ownBoxes, sights } from '../src/render/monuments.ts'
 import { frontsOf, GATES, isWall, plans, QUAYS, railing, STRETCHES } from '../src/world/masonry.ts'
 import { marked, marksOf, rubber, SEEN } from '../src/render/bikeways.ts'
 import { COLOUR, Painter } from '../src/render/paint.ts'
@@ -116,10 +117,14 @@ test('the Flame Towers and the Maiden Tower stand from the start, once each, on 
   // Each point stands over the corner of its own outline that is furthest from the other two towers.
   const flames = meshes.filter((m) => m.name.startsWith('Tower')), mid = (pts: Vec[]): Vec => [pts.reduce((t, p) => t + p[0], 0) / pts.length, pts.reduce((t, p) => t + p[1], 0) / pts.length], hub = mid(flames.map((m) => mid(of(m).pts)))
   for (const m of flames) { const tip = corner(m).reduce((a, b) => (b[2] > a[2] ? b : a)), own = mid(of(m).pts); assert.ok(inside([tip[0], tip[1]], of(m).pts), m.name); assert.ok(Math.hypot(tip[0] - hub[0], tip[1] - hub[1]) > Math.hypot(own[0] - hub[0], own[1] - hub[1]) + 8, m.name) }
-  // The allowance: 15,000 triangles for the three, 60,000 for all sights, one mesh each on one material that cars use already.
+  // The allowance: 15,000 triangles for the three, 60,000 for all sights, one mesh each, the towers on one material and the rest on one that cars use already.
   const triangles = (l: THREE.Mesh[]) => l.reduce((t, m) => t + m.geometry.index!.count / 3, 0)
-  assert.ok(triangles(flames) <= 15_000, `${triangles(flames)}`); assert.ok(triangles(all) <= 60_000, `${triangles(all)}`); assert.ok(all.length <= 12); assert.equal(new Set(all.map((m) => m.material)).size, 1)
+  assert.ok(triangles(flames) <= 15_000, `${triangles(flames)}`); assert.ok(triangles(all) <= 60_000, `${triangles(all)}`); assert.ok(all.length <= 12); assert.equal(new Set(flames.map((m) => m.material)).size, 1); assert.equal(new Set(all.map((m) => m.material)).size, 2)
   const bytes = all.reduce((t, m) => t + [...Object.values(m.geometry.attributes), m.geometry.index!].reduce((u, a) => u + a.array.byteLength, 0), 0); assert.ok(bytes <= 5e6, `${bytes}`)
+})
+test('from afar no plain block stands round a sight that has a model of its own', { skip: baku.skip }, () => {
+  const city = baku.load(), file = readFileSync(new URL('../data/packs/baku/overview.bin', import.meta.url)), data = plain(file), far = openOverview(new Uint8Array(data).buffer), boxes = ownBoxes(city, monuments(city).skip)
+  assert.equal(boxes.length, 4); assert.equal(filling(far, boxes).size, 4); assert.equal(filling(far, []).size, 0)
 })
 test('a city without sights in its pack has none drawn', { skip: skip || saskatoon.skip }, () => { for (const c of [load(), saskatoon.load()]) assert.deepEqual(monuments(c), { meshes: [], skip: new Set() }) })
 test('Baku has no boards, garages, bays, wooden poles, wires or hydrants, and a shop front only where a shop is on record', { skip: baku.skip }, () => {
