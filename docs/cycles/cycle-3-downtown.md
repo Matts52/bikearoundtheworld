@@ -47,14 +47,53 @@ T-4 and T-5 were allowed nothing.
 
 The Marina, Pacific Heights, the Richmond, the Presidio. Real kerb widths. Moving cable cars and streetcars. Heights from the laser survey for the rest of the city. Ground in tiles ([FRQ-9](../frq/frq-9-load-as-you-ride.md) part A).
 
-## Result so far (unfinished)
+## Result
 
-Built: T-1 to T-8. Findings and fixes: [the critique](../critiques/cycle-3-downtown.md).
+T-1 to T-8 are built. Main, with New York, was merged in during the cycle. What the critics found, what was fixed and what is open: [the critique](../critiques/cycle-3-downtown.md).
 
-**Checks at the last commit: 149 pass, 2 fail.**
-- `W-6` (the Wiggle in traffic), seed 1 only: the pilot creeps past a stopped car in the turn near -122.43342, 37.77079 and touches it for 2 s. Seeds 2 to 7 and 156 touch nothing. Not known whether main does this too.
-- Random rides 1 to 3: 7 cars passed the rider and the test wants more than 7. The rides changed when one-way streets were scored again.
+| ID | Result |
+|---|---|
+| T-1 | One map of two boxes, 736 km of street. Nothing rideable outside them, by test |
+| T-2 | Downtown outlines from OpenStreetMap, heights from the 2023 laser survey, 1,325 buildings in several heights |
+| T-3 | A level bay, piers, and a shore that holds. Only San Francisco's low ground counts as sea |
+| T-4 | No private car starts, turns or parks on the closed part of Market Street, by test |
+| T-5 | Tunnels left out and named |
+| T-6 | Decks from the survey; the Bay Bridge is modelled by eye |
+| T-7 | Tower fronts and a skyline from across the city. The Transamerica Pyramid, City Hall and the Ferry Building have their shape |
+| T-8 | "Ride the Embarcadero", 4.5 km from the ballpark to Pier 39, 97% of it at level 1 and none above level 2 |
 
-Speed, old and new builds in turns on a busy machine, before the critics' fixes: Valencia median 9.2 to 8.9 ms, Scott 7.6 to 8.2 (allowance 0.5). First pedal 5.0 to 6.0 s (allowance 0.5 s more), first download 6.5 to 9.5 MB (allowance 9.2). The ground file has since shrunk from 6.6 to 5.7 MB. The start, Market and the Wiggle have to be measured again.
+**Scores changed in every city.** One-way streets with several lanes now count as the method says ([BUG-12](../bugs/bug-12-one-way-lanes.md)): 58 km of San Francisco, 11 km of New York and half a kilometre of Saskatoon score higher than before. Routes there may differ.
 
-Left: the two failing tests; the playtest; `qa-engineer`, `performance-engineer` and `release-critic`; the speed measurements, `perf:tiles` and `traffic:report`; the fidelity matrix, backlog and statuses; merging main, which already uses FRQ-50 and 31, BUG-28 to 23 and CHORE-27 and 21, so ours need new numbers; the PR.
+**Two old faults showed up in the ride tests and are fixed.** The test pilot went round a stopped car as if it stood in the middle of its lane; on main it touched a car in 1 of 24 runs of the Wiggle, now in none. And 90 people were put on whatever sidewalk there was, which filled the promenade.
+
+## Speed
+
+Old and new builds in turns, Apple M1 Pro, headless Chrome, 1920x1080, `high`, other work on the machine (load 4 to 5). For comparing, not for what a player sees.
+
+| | Before | After | Allowance |
+|---|--:|--:|---|
+| Valencia, median | 9.6 ms | 10.5 ms | +0.5: missed here; +0.5 in the engineer's five rounds |
+| Scott, median | 8.3 ms | 9.3 ms | +0.5: **missed** |
+| Market at Van Ness, median | 8.2 ms | 12.3 ms | +0.5: **missed** |
+| The Wiggle, 99th percentile | 16.5 and 18.3 ms | 18.4 and 19.7 ms | no higher: **missed**. The engineer saw 34 ms, not seen again |
+| Downtown scenes, median | | 5.1 to 8.6 ms, Valencia 8.2 to 9.6 | within 2 ms of Valencia: met |
+| Downtown scenes, 99th percentile | | 8.7 to 11.4 ms | under 33: met |
+| First download | 6.5 MB | 8.7 MB | 9.2: met |
+| First pedal | 5.2 and 5.4 s | 5.8 and 5.7 s | +0.5 s: met |
+| Longest block at the start | 553 and 649 ms | 484 and 473 ms | no longer: met |
+| Script memory after loading | 94 MB | 120 MB | |
+
+Market used to look over the empty edge of the map and now looks into downtown: 904 draw calls for 695. The sea, the skyline and the bridges cost 0.1 to 0.3 ms each. The engineer's cheapest next step, not tried: join the plain ground squares, up to 80 calls and perhaps 1 ms. In the backlog.
+
+## Not tested
+
+- Nobody has played it but a program and a critic that reads pictures. Fun, comfort and the sense of speed are not judged.
+- Checked against records and OpenStreetMap, not against photos or a visit.
+- A sharp screen, `medium` and `low`, WebGL 2, long rides and memory growth downtown.
+- The height service of the USGS did not answer, so the counts in the data audit are not saved for downtown.
+
+## Surprises
+
+- A tall building's own record can describe the building next to it: OpenStreetMap gives the Westin St. Francis 60 m, the survey 119.
+- The city's compass letters are wrong for part of the Embarcadero, which made one side look protected and the other bare.
+- A rule for one city's shore turned another city's riverside paths into water, and only a reviewer saw it. A test now rides every bikeable metre of all three.

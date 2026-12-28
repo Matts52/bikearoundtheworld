@@ -56,6 +56,7 @@ Ordered. The `game-director` agent moves items into a cycle.
 52. A GPX file made of tracks that cross the corner no box covers invents the stretch between
 53. Route advice, from the same critique: a door warning where parking is assumed but not drawn (Page Street, Water Street); New York's own ride starts on Delancey Street instead of Chrystie; very steep dirt paths such as "Chad and Joey's" in Saskatoon cost a route too little; streets closed for part of the day (Hayes, Berry); streetcars on Market are not named; a ride that starts on Market at Powell sets off the wrong way
 54. The map and the words downtown: the map opens on Duboce Park and shows no landmark by name when zoomed out; the inside of the L is blank and unexplained; "Turn left on Howard Street" where the route stays on the shore; "Car behind" on a path
+55. Frame time on old scenes after downtown: Scott 1 ms and Market 4 ms slower, over the allowance. First step: join plain ground squares into fewer meshes (`src/render/land.ts`), up to 80 draw calls; belongs with [FRQ-26](frq/frq-26-a-lighter-scene.md)
 
 ## Answered by the user, 2026-12-26
 
