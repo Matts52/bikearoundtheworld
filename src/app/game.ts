@@ -164,9 +164,10 @@ export class Game {
   static async load(base: string, id: string, store: Store, tell: (part: number, what: string) => Promise<void>, seed?: number): Promise<Game> {
     const get = async (n: string, seconds = 0) => { const r = await fetch(`${base}${id}/${n}`, seconds ? { signal: AbortSignal.timeout(seconds * 1000) } : {}); if (!r.ok || /html/.test(r.headers.get('content-type') ?? '')) throw new Error('missing-pack'); return r }
     await tell(0.05, `Fetching ${cityOf(id).name}`)
-    // Heights are compressed in the pack. Some servers undo that on the way, so look before unpacking.
+    // Streets, records and heights are compressed in the pack. Some servers undo that on the way, so look before unpacking.
     const heights = async (r: Response) => { const b = await r.arrayBuffer(), h = new Uint8Array(b, 0, 2); return h[0] === 0x1f && h[1] === 0x8b ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b }
-    const [info, streets, data, ground, far] = await Promise.all([get('pack.json').then((r) => r.json()), get('streets.json').then((r) => r.json()), get('city.json').then((r) => r.json()), get('ground.bin').then(heights), get('far.bin').then((r) => r.arrayBuffer())])
+    const text = (b: ArrayBuffer) => JSON.parse(new TextDecoder().decode(b))
+    const [info, streets, data, ground, far] = await Promise.all([get('pack.json').then((r) => r.json()), get('streets.json').then(heights).then(text), get('city.json').then(heights).then(text), get('ground.bin').then(heights), get('far.bin').then((r) => r.arrayBuffer())])
     await tell(0.35, 'Connecting the lanes')
     const game = new Game(openCity(info, streets, data, ground, far), store, seed ?? 1, (key) => get(`tiles/${key}.json?${info.hash}`, 10).then((r) => r.json() as Promise<PackTile>))
     if ((info as PackInfo).skyline) game.tall = () => get(`skyline.json?${info.hash}`, 30).then((r) => r.json() as Promise<Tall[]>)

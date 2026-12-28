@@ -16,7 +16,7 @@ import { CITIES, type CitySettings, type FactKind, type FactSource } from '../sr
 import { type City, openCity } from '../src/world/city.ts'
 import { evidence, sourceOf } from '../src/world/evidence.ts'
 import type { Dir } from '../src/world/graph.ts'
-import { PACK_VERSION, type PackCity, type PackEdge, packHeights, type PackInfo, type PackStreets, type StreetName } from '../src/world/pack.ts'
+import { PACK_VERSION, type PackCity, type PackEdge, packGrids, type PackInfo, type PackStreets, type StreetName } from '../src/world/pack.ts'
 import { findPlaces, type Place } from '../src/world/places.ts'
 import { bakuJunction, bakuOsm, JUNCTIONS } from './baku-fixture.ts'
 import * as home from './load.ts'
@@ -96,7 +96,7 @@ function baku(more: Partial<CitySettings> = {}, names?: Record<string, StreetNam
   const data: PackCity = { bike, speed, signals: [toLocal(...signal)], stops: [{ node: stop, edge: edges.findIndex((e) => e.b === stop) }], bans: [], crosswalks: [], treeShapes: {}, species: [], dates: { parkTrees: '', bikeways: '', speeds: '', stops: '', signals: '', buildings: '' } }
   const streets: PackStreets = { nodes, edges, ...(names ? { names } : {}), tracks: [], areas: [], walks: [], places }
   CITIES.push({ ...CITIES[0], id: 'baku-words', name: 'Baku', units: 'km/h', speed: 60 / 1.609344, facts: FACTS, ...more })
-  try { return openCity(info, streets, data, packHeights(new Int16Array(ground.nx * ground.ny).fill(-2000), ground.nx).buffer as ArrayBuffer, new ArrayBuffer(0)) } finally { CITIES.pop() }
+  try { return openCity(info, streets, data, packGrids([{ z: new Int16Array(ground.nx * ground.ny).fill(-2000), nx: ground.nx }]).buffer as ArrayBuffer, new ArrayBuffer(0)) } finally { CITIES.pop() }
 }
 const facts = (city: City) => city.graph.edges.filter((e) => e.src.kind !== 'freeway').flatMap((e) => ([1, -1] as Dir[]).flatMap((dir) => evidence(city, e, dir).map((f) => ({ ...f, on: `${city.info.id} ${e.id} ${dir}: ${f.what}`, dir, e }))))
 const sources = (city: City, all = facts(city)) => { for (const f of all) if (f.how !== 'unknown') assert.ok(f.source && /\d{4}/.test(f.date), `${f.on}, ${f.how}: ${f.source}, ${f.date}`); return all }

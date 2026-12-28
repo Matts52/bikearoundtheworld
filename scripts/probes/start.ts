@@ -15,7 +15,7 @@ import { Solid } from '../../src/world/solid.ts'
 const id = process.argv[2] ?? 'sf-wiggle', DIR = new URL(`../../data/packs/${id}/`, import.meta.url)
 const time = <T>(name: string, f: () => T): T => { const a = performance.now(), r = f(); console.log(name.padEnd(40), (performance.now() - a).toFixed(1).padStart(8), 'ms'); return r }
 const heap = (what: string) => { (globalThis as { gc?: () => void }).gc?.(); console.log(what.padEnd(40), (process.memoryUsage().heapUsed / 1e6).toFixed(0).padStart(8), 'MB of script memory') }
-const text = (n: string) => readFileSync(new URL(n, DIR), 'utf8')
+const text = (n: string) => { const b = readFileSync(new URL(n, DIR)); return (b[0] === 0x1f && b[1] === 0x8b ? gunzipSync(b) : b).toString() }
 const streetsText = text('streets.json'), cityText = text('city.json'), info = JSON.parse(text('pack.json'))
 const streets = time('JSON.parse streets.json', () => JSON.parse(streetsText)), data = time('JSON.parse city.json', () => JSON.parse(cityText))
 const packed = readFileSync(new URL('ground.bin', DIR)), raw = time('gunzip ground.bin', () => gunzipSync(packed)), ground = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer

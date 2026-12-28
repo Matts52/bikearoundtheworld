@@ -18,9 +18,9 @@ import { postsOf, shortName, signFor, signText } from '../src/render/things.ts'
 import { cityOf } from '../src/world/cities.ts'
 import { roofOf } from '../src/world/fronts.ts'
 import { type City, openCity } from '../src/world/city.ts'
-import { PACK_VERSION, type PackCity, packHeights, type PackInfo, type PackStreets } from '../src/world/pack.ts'
+import { PACK_VERSION, type PackCity, packGrids, type PackInfo, type PackStreets } from '../src/world/pack.ts'
 import { bakuCase, bakuOsm } from './baku-fixture.ts'
-import { load, newYork, pack, saskatoon, skip } from './load.ts'
+import { load, newYork, pack, plain, saskatoon, skip } from './load.ts'
 
 const LEVEL = -28, FAR = { x: -3000, y: -3000, stepX: 60, stepY: 60, nx: 101, ny: 101 }, NEAR = { x: -256, y: -256, step: 2, nx: 257, ny: 257 }
 /** Water east of a line through x = 41, past the far land, with an island in it near the shore. */
@@ -29,7 +29,7 @@ const SHORE: Vec[][] = [[[41, -4000], [4000, -4000], [4000, 4000], [41, 4000]], 
 const height = (x: number, y: number) => (x < 41 || (x > 150 && x < 230 && Math.abs(y) < 40) ? -20 : LEVEL + Math.sin(x * 0.7) * Math.cos(y * 0.9))
 const heights = (g: { x: number; y: number; nx: number; ny: number }, sx: number, sy: number) => Int16Array.from({ length: g.nx * g.ny }, (_, k) => Math.round(height(g.x + (k % g.nx) * sx, g.y + Math.floor(k / g.nx) * sy) * 100))
 const none: PackCity = { bike: {}, speed: {}, signals: [], stops: [], bans: [], crosswalks: [], treeShapes: {}, species: [], dates: { parkTrees: '', bikeways: '', speeds: '', stops: '', signals: '', buildings: '' } }
-const made = (sea?: Vec[][]) => openCity({ version: PACK_VERSION, id: 'sf-wiggle', ground: [NEAR], far: FAR, tiles: { size: 256, have: [] }, sea: { level: LEVEL, source: 'made up', date: '2026' } } as unknown as PackInfo, { nodes: [], edges: [], tracks: [], areas: [], walks: [], places: [], sea } as PackStreets, none, packHeights(heights(NEAR, 2, 2), NEAR.nx).buffer as ArrayBuffer, heights(FAR, 60, 60).buffer as ArrayBuffer)
+const made = (sea?: Vec[][]) => openCity({ version: PACK_VERSION, id: 'sf-wiggle', ground: [NEAR], far: FAR, tiles: { size: 256, have: [] }, sea: { level: LEVEL, source: 'made up', date: '2026' } } as unknown as PackInfo, { nodes: [], edges: [], tracks: [], areas: [], walks: [], places: [], sea } as PackStreets, none, packGrids([{ z: heights(NEAR, 2, 2), nx: NEAR.nx }]).buffer as ArrayBuffer, heights(FAR, 60, 60).buffer as ArrayBuffer)
 const low = made(SHORE), wet = (x: number, y: number) => x > 41 && !(x > 150 && x < 230 && Math.abs(y) < 40)
 /** Each corner of a shape: where it is, how high, and its colour. */
 const corners = (m: { geometry: THREE.BufferGeometry }) => { const { position: p, color: c } = m.geometry.attributes; return Array.from({ length: p.count }, (_, i) => ({ x: p.getX(i), y: -p.getZ(i), z: p.getY(i), look: c ? `#${new THREE.Color(c.getX(i), c.getY(i), c.getZ(i)).getHexString()}` : '' })) }
@@ -94,7 +94,7 @@ test('FRQ-14: a sign in English takes plain capitals, and a street with no Engli
 test('the signs of San Francisco and Saskatoon say what they said', { skip: skip || saskatoon.skip }, () => {
   const before = (n: string) => n.toUpperCase().replace(/ STREET$/, ' ST').replace(/ AVENUE/, ' AVE').replace(/ BOULEVARD$/, ' BLVD').replace(/ TERRACE$/, ' TER').replace(/ PLACE$/, ' PL').replace(/ ALLEY$/, ' AL')
   for (const id of ['sf-wiggle', 'saskatoon']) {
-    const { edges } = JSON.parse(readFileSync(new URL(`../data/packs/${id}/streets.json`, import.meta.url), 'utf8')) as PackStreets, language = cityOf(id).language
+    const { edges } = JSON.parse(plain(readFileSync(new URL(`../data/packs/${id}/streets.json`, import.meta.url))).toString()) as PackStreets, language = cityOf(id).language
     assert.equal(language, undefined); assert.ok(edges.length > 1000); for (const e of edges) assert.equal(signText(e.name, language), before(e.name))
   }
   assert.equal(signText('Divisadero Street'), 'DIVISADERO ST')

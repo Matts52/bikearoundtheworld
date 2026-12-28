@@ -7,10 +7,12 @@ import type { Vec } from '../src/geo/coords.ts'
 import type { PackTile } from '../src/world/pack.ts'
 import { pavementOf } from '../src/world/pavement.ts'
 const walks = new Set<string>()
+/** A file of a pack, unpacked if it is compressed. */
+export const plain = (b: Buffer) => (b[0] === 0x1f && b[1] === 0x8b ? gunzipSync(b) : b)
 const open = (id: string) => {
   const DIR = new URL(`../data/packs/${id}/`, import.meta.url), built = existsSync(new URL('pack.json', DIR))
-  const json = (n: string) => JSON.parse(readFileSync(new URL(n, DIR), 'utf8'))
-  const bin = (n: string) => { let b = readFileSync(new URL(n, DIR)); if (b[0] === 0x1f && b[1] === 0x8b) b = gunzipSync(b); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer }
+  const json = (n: string) => JSON.parse(plain(readFileSync(new URL(n, DIR))).toString())
+  const bin = (n: string) => { const b = plain(readFileSync(new URL(n, DIR))); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer }
   let city: ReturnType<typeof openCity> | undefined
   const load = () => (city ??= openCity(json('pack.json'), json('streets.json'), json('city.json'), bin('ground.bin'), bin('far.bin')))
   /** What stands on one tile, as the game would fetch it. */
