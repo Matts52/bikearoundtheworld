@@ -108,12 +108,13 @@ async function tour() {
 async function closeup() {
   await page.goto(`${server.resolvedUrls!.local[0]}?seed=1&ride=-122.4425,37.77312&look=172${has('webgl') ? '&webgl' : ''}`)
   await page.waitForFunction(() => document.documentElement.dataset.ready === 'yes', undefined, { timeout: 90_000 })
+  await page.keyboard.press('KeyV') // from behind: over the bars only the rider's arms are drawn
   await page.addStyleTag({ content: 'body * { visibility: hidden !important } #view, body > canvas { visibility: visible !important }' })
   await page.evaluate(() => {
     const g = (window as any).game, r = g.view.renderer, render = r.render.bind(r), w = window as any
     // `eye` and `at` are [ahead, left, up] in metres from the subject.
     r.render = (scene: any, camera: any) => {
-      if (w.shoot) {
+      if (w.shoot && scene === g.view.scene) { // not the passes that finish the picture, which have a camera of their own
         const { p, h, eye, at, fov } = w.shoot, z = g.city.ground.height(p[0], p[1]), set = (o: number[]) => [p[0] + Math.cos(h) * o[0] - Math.sin(h) * o[1], z + o[2], -(p[1] + Math.sin(h) * o[0] + Math.cos(h) * o[1])]
         camera.position.set(...set(eye)); camera.fov = fov; camera.updateProjectionMatrix(); const t = set(at); camera.lookAt(t[0], t[1], t[2])
       }

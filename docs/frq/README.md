@@ -61,6 +61,7 @@ Written 2026-12-26, then revised against the first playable version (pull reques
 | [FRQ-54](frq-54-more-of-new-york.md) | More of New York: west to the Hudson and north past 60th Street | CITY-3 | Large | No | requested |
 | [FRQ-55](frq-55-pictures-packed-on-the-card.md) | Photographs that stay packed on the graphics card | RIDE-2 | Medium | No | requested |
 | [FRQ-56](frq-56-more-life-on-the-street.md) | More life on the street | LIFE-1 | Medium, in parts | No | requested |
+| [FRQ-57](frq-57-a-rider-of-our-own.md) | A rider of our own, unlike the reference's | CITY-1, LIFE-1 | Small | No | built 2026-12-28, waiting for the player's verdict |
 
 Sizes are guesses. Requirements are in [the product PRD](../prd/01-product.md).
 

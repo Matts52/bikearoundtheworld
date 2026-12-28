@@ -3,14 +3,14 @@ import * as THREE from 'three/webgpu'
 import { uniform } from 'three/tsl'
 import { angleDiff, clamp } from '../geo/polyline.ts'
 import type { Bike } from '../sim/bike.ts'
-import { Body, type Crew, Crowd, crewMaterial, during, liveRows, openOwn } from './crew.ts'
+import { Body, type Crew, Crowd, crewMaterial, during, jacketOf, liveRows, LOOK, openOwn } from './crew.ts'
 import { CONSOLE, FRONT, GLASS, REAR, TILT } from './cycle.ts'
 import { ASIDE, BONES, Cyclists, type Outfit, people, STRIDE, touch } from './cyclists.ts'
 import { finish } from './finish.ts'
 import { sit } from './seat.ts'
 import type { Pose } from './view.ts'
 
-const YOU: Outfit = { frame: '#aeb4b9', shirt: '#3a3d42', shorts: '#2c3442', legs: '#2c3442', skin: '#c08e6b', helmet: '#22262a', hair: '#3a2a20', pack: null, motor: true }
+const YOU: Outfit = { frame: '#1f5a5e', shirt: LOOK.jacket, shorts: '#2c3442', legs: '#2c3442', skin: '#c08e6b', helmet: '#ece3cf', hair: '#3a2a20', pack: null, motor: true }
 /** Between the wheels, metres: how sharply the bars must turn for a bend. */
 export const BASE = FRONT[0] - REAR[0]
 /** As far as the bars turn, radians: enough for the tightest bend the bike can ride. */
@@ -21,10 +21,10 @@ export const EYE = { ahead: -0.4, up: 1.53, down: 0.2, /** Degrees from top to b
 export const eyeOf = (p: readonly [number, number], heading: number, z: number, out: THREE.Vector3) => out.set(p[0] + Math.cos(heading) * EYE.ahead, z + EYE.up, -(p[1] + Math.sin(heading) * EYE.ahead))
 /** Nothing done with the bike but riding it. */
 export const STILL: Pose = { hop: 0, wheelie: 0, skid: 0, stand: 0, hands: 0, steer: 0 }
-export interface Dress { /** Which of the people who can be the rider, by number. */ who: number; helmet: boolean; gloves: boolean; frame: string }
-const FRAMES = ['#aeb4b9', '#23272b', '#2a4a63', '#6d1f22', '#d8d4c8', '#2f4a3a']
-/** What the rider wears on one ride. The same number gives the same clothes. */
-export const dressOf = (ride: number): Dress => ({ who: ride, helmet: ride % 3 !== 0, gloves: ride % 2 === 0, frame: FRAMES[(ride * 5) % FRAMES.length] })
+export interface Dress { /** Which of the people who can be the rider, by number. */ who: number; gloves: boolean; frame: string }
+const FRAMES = ['#1f5a5e', '#7a3b1e', '#2a4a63', '#6d1f22', '#d8d4c8', '#2f4a3a']
+/** Who rides, and on what bike. The same number gives the same ones. The marigold jacket and the cream helmet (FRQ-57) stay: they are how you know the rider. */
+export const dressOf = (ride: number): Dress => ({ who: ride, gloves: ride % 2 === 0, frame: FRAMES[(ride * 5) % FRAMES.length] })
 
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1), T = new THREE.Matrix4()
 /** Tips the bike about the ground under one wheel. */
@@ -60,7 +60,7 @@ export class Rider {
     const figure = crew.riders[this.dress.who % crew.riders.length], dress = this.dress; this.dressing = true
     openOwn(crew, figure).then((own) => {
       this.dressing = false; if (dress !== this.dress) { own.colour.dispose(); own.slope.dispose(); return }
-      const old = this.real, rows = liveRows(crew, 1), eyes = uniform(0), gloves = uniform(dress.gloves ? 1 : 0), crowd = new Crowd(crew, [1], crewMaterial(crew, rows, { ...own, eyes, gloves }))
+      const old = this.real, rows = liveRows(crew, 1), eyes = uniform(0), gloves = uniform(dress.gloves ? 1 : 0), crowd = new Crowd(crew, [1], crewMaterial(crew, rows, { ...own, eyes, gloves, jacket: jacketOf(crew, crew.figures[figure]) }))
       if (old) { this.group.remove(old.crowd.group); old.crowd.dispose(); old.rows.dispose(); old.own.colour.dispose(); old.own.slope.dispose() }
       this.group.add(crowd.group); this.worn = true; this.real = { crew, crowd, body: new Body(crew.names.length), rows, figure, eyes, gloves, own }
     }, (e) => { this.worn = true; console.warn('No rider', e) })
@@ -91,7 +91,7 @@ export class Rider {
       sit(r.crew, f, { crank: b.crank, down: this.down, look, steer: this.steer, stand: pose.stand, hands: pose.hands, beside: on ? 1 : 0, aside: ASIDE, eyes: firstPerson }, touch(this.steer, SEAT), r.body)
       r.crew.write(f, r.body, r.rows.image.data as unknown as Float32Array, 0, false); r.rows.needsUpdate = true; r.eyes.value = firstPerson ? 1 : 0
       M.decompose(P, Q, SCALE); r.crowd.begin(); r.crowd.add(r.figure, P.x, P.y, P.z, Q, 1, 0, 0, 0); r.crowd.end()
-      if (this.dress.helmet && !firstPerson) { const h = r.crew.index.get('Head')!; this.one.wear(T.compose(r.body.at[h], r.body.turn[h], ONE).premultiply(M), this.outfit) }
+      if (!firstPerson) { const h = r.crew.index.get('Head')!; this.one.wear(T.compose(r.body.at[h], r.body.turn[h], ONE).premultiply(M), this.outfit) }
     }
     this.one.end(); this.display.show(b.v, units, M, this.steer)
   }
