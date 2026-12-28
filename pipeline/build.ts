@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { gzipSync } from 'node:zlib'
 import { baku } from './baku.ts'
 import { isOneway } from './bikeways.ts'
+import { coverage } from './facts.ts'
 import { cm, count, type Frame, inTunnel, type Osm, type Records, type Report } from './frame.ts'
 import { type Area, AREAS, BAKU, chosen, DOWNTOWN, NEW_YORK, ORIGIN, PART, PILOT, SASKATOON } from './pilot-area.ts'
 import { roadside } from './kerb.ts'
@@ -14,6 +15,7 @@ import { areaKind, type ParkRecord, readParks, treeShapes } from './parks.ts'
 import { giveDoors, kindOf as kindOfPlace, openStreets, readPlaces } from './places.ts'
 import { sanFrancisco } from './san-francisco.ts'
 import { saskatoon } from './saskatoon.ts'
+import { findSpots } from './spots.ts'
 import { type Bounds, onMap } from '../src/world/area.ts'
 import { projection, type Vec } from '../src/geo/coords.ts'
 import { sectionOf } from '../src/world/section.ts'
@@ -552,8 +554,10 @@ export async function build(AREA: Area, city: (frame: Frame) => Promise<Records>
 
   // ---------- Places (OpenStreetMap only), each with a spot on a street a rider can reach
   const { places, left: placesLeft } = readPlaces([...fetched('places'), ...fetched('buildings', parts.slice(1)).filter((o) => kindOfPlace(o.tags ?? {})?.what === 'tower').map((o) => ({ ...o, timestamp: records.sources.streets.taken }))], pt, (p) => inArea(p, 0), records.searched, records.quarters, records.halls)
+  const reachable = openStreets(graph, boxes), fly = findSpots(AREA.id, graph, reachable, toLocal)
+  streets.spots = fly.spots
+  report['places to fly to'] = { found: fly.spots.length, 'not on this map': fly.lost.join(', '), 'looking against a one-way street': fly.against.join(', ') } as unknown as Report[string]
   // Nobody gets off a bridge at what lies under it.
-  const reachable = openStreets(graph, boxes)
   for (const id of Object.keys(data.decks ?? {})) reachable.delete(Number(id))
   giveDoors(places, graph, reachable)
   streets.places = places.map(({ ring: _, ...p }) => p)
@@ -587,6 +591,7 @@ export async function build(AREA: Area, city: (frame: Frame) => Promise<Records>
   report['junctions'] = { signal: graph.junctions.filter((j) => j.signal).length, 'with a stop sign': graph.junctions.filter((j) => j.approaches.some((a) => a.control === 'stop')).length, all: graph.junctions.length }
   report['signal timings'] = 'assumed'
   report['buildings'] = { kept: standing.length, 'removed, on a street today': gone, 'over a street that runs through them': lifted, 'in several heights': standing.filter((b) => b.tiers).length }
+  report['what is on record about buildings'] = coverage(standing)
   if (standing.some((b) => b.how)) report['building heights'] = count(standing, (b) => b.how ?? 'as the city\'s source')
   if (!records.noTunnels) report['streets in tunnels, left out'] = count(osm.filter((o) => o.type === 'way' && o.tags?.tunnel === 'yes' && o.geometry?.some((g) => inArea(pt([g.lon, g.lat]))) && (STREET.has(o.tags.highway) || o.tags.highway?.startsWith('motorway') || o.tags.highway === 'busway')), (o) => `${o.tags!.name ?? 'no name'} (way ${o.id})`)
   report['closed to private cars, km'] = km(edges.filter((x) => x.noCars).map((edge) => ({ edge })))
