@@ -12,6 +12,7 @@ import { library } from './library.ts'
 import { arrived, pause, street } from './ride.ts'
 import { Scout } from './scout.ts'
 import { settings } from './settings.ts'
+import { SkyMap } from './skymap.ts'
 import { type Screens, Shell } from './shell.ts'
 
 const ui = document.getElementById('ui')!, canvas = document.getElementById('view') as HTMLCanvasElement, ask = new URLSearchParams(location.search)
@@ -39,7 +40,7 @@ async function start() {
   await tell(0.95, 'Painting the road')
   const hud = new HudView(game), scout = new Scout(game), shell = new Shell(game), bottom = credit(game)
   game.view.onLost = () => { if (game.state === 'riding') game.setState('paused'); shell.panel('lost', 'The picture stopped', [h('p', {}, 'The graphics device was lost. Your ride is kept. Reload to go on.')], [shell.button('Reload', () => location.reload(), 'main')]) }
-  const fit = () => game.view.resize(innerWidth, innerHeight)
+  const sky = new SkyMap(game, ui), fit = () => { game.view.resize(innerWidth, innerHeight); game.flight.resize(innerWidth, innerHeight) }
   const refresh = () => { document.documentElement.classList.toggle('big', game.settings.bigText); document.documentElement.classList.toggle('calm', game.settings.calm); fit() }
   addEventListener('resize', fit); refresh()
 
@@ -74,6 +75,8 @@ async function start() {
   scout.onDrop = (p) => s.go(p, 'Wander')
   game.onChange = () => { if (shell.name === '' || shell.name === 'wait' || game.state === 'arrived') s.main() }
   game.onMenu = (w) => {
+    if (game.state === 'map') { sky.close(); return }
+    if (w === 'map' && game.state === 'riding' && game.canFly) { sky.open(); return }
     if (shell.name === 'wait') return
     if (w === 'info') { if (game.state === 'riding' && game.on) { game.setState('paused'); street(s) } else if (shell.name === 'street') s.resume() }
     else if (shell.name === 'lost') return
@@ -93,14 +96,15 @@ async function start() {
   }
   // For tests and screenshots: ?ride=wiggle, ?ride=embarcadero, ?ride=shortest or ?ride=lon,lat (&look=degrees, 90 is north) starts at once; &auto lets the pilot ride it.
   const ride = ask.get('ride')
-  Object.assign(window, { game, scout })
+  Object.assign(window, { game, scout, sky })
   if (ride) {
     const other = CITY.more?.[ride], at = ride.split(',').map(Number), where = at.length === 2 && at.every(Number.isFinite) ? game.local([at[0], at[1]]) : ride === 'shortest' ? game.plan([stops[0], stops[stops.length - 1]], 'shortest')! : other ? game.suggest(other)! : suggested
     await game.begin('pts' in where || game.router.snap(where) ? where : suggested, (other ?? CITY.ride).name, false, ask.has('look') ? (Number(ask.get('look')) * Math.PI) / 180 : undefined)
     if (ask.has('auto') && 'pts' in where) game.ridePilot()
-  } else await game.begin(scene, '', true)
-  requestAnimationFrame(loop)
-  loading.remove()
+  } else { // from high over the city down to the first street: what is fetched meanwhile is not waited for
+    await game.overlook(); const there = game.arrive(scene, '', true); requestAnimationFrame(loop); loading.remove(); await there
+  }
+  if (ride) { requestAnimationFrame(loop); loading.remove() }
   document.documentElement.dataset.ready = 'yes'
 }
 start().catch((error: Error) => {

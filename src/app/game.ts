@@ -4,6 +4,7 @@ import { projection, type Vec } from '../geo/coords.ts'
 import { angleDiff, clamp, dist, Line } from '../geo/polyline.ts'
 import type { Look, Marker } from '../render/view.ts'
 import { View } from '../render/view.ts'
+import type { FarFiles } from '../render/far.ts'
 import { ASIDE } from '../render/cyclists.ts'
 import { firstPick, type Quality, Tuner } from '../render/presets.ts'
 import { EDGE, type Mode, type Route, Router, type Step, type Watch } from '../route/router.ts'
@@ -26,6 +27,7 @@ import { pavementOf } from '../world/pavement.ts'
 import { masonryOf } from '../world/masonry.ts'
 import { outOfBox, Solid } from '../world/solid.ts'
 import { Controls } from './input.ts'
+import { Flight } from './flight.ts'
 import { Names } from './names.ts'
 import { type Fetch, Nearby } from './nearby.ts'
 import { type Action, type Amount, type Life, LIFE, madeIn, mark, type Ride, type SavedRoute, Store } from './save.ts'
@@ -39,7 +41,7 @@ const START = 450, SLOW = 15_000
 const CROWD: Record<Life, Record<Amount, number>> = { cars: { off: 0, light: 35, normal: 80, heavy: 140 }, bikes: { off: 0, light: 8, normal: 14, heavy: 22 }, people: { off: 0, light: 35, normal: 90, heavy: 160 } }
 /** Each press turns it down, and from off it starts again at the top. */
 const LESS: Record<Amount, Amount> = { heavy: 'normal', normal: 'light', light: 'off', off: 'heavy' }
-export type State = 'loading' | 'title' | 'riding' | 'paused' | 'arrived'
+export type State = 'loading' | 'title' | 'riding' | 'paused' | 'arrived' | 'map'
 export interface Hud {
   speed: number; grade: number; /** How far that grade can be trusted here. */ gradeKnown: GradeKnown; legs: number; watts: number; street: string; stress: Stress | null; next: { text: string; turn: string; metres: number; /** The street or place it leads to, as the map names it. */ street: string } | null
   left: { metres: number; seconds: number } | null; signal: { light: Light; metres: number } | null; stopSign: number | null; /** A yield sign, or no record of who must stop. */ giveWay: 'yield' | 'unsure' | null; behind: number | null; /** Metres to someone on foot ahead. */ onFoot: number | null; offRoute: boolean; /** Off the line with no new one to come: no street under the rider, or no way from this one. */ noLine: 'street' | 'none' | null; surface: 'road' | 'off'; waiting: boolean; /** What the rider can do now where a bike is pushed: get off, or back on. */ foot: 'off' | 'on' | null; /** For how many metres, where that is no step of its own. */ pushFor: number | null
@@ -84,6 +86,8 @@ export class Game {
   readonly router: Router
   readonly search: Search
   readonly store: Store
+  /** The way up over the city and down again. */
+  readonly flight: Flight
   /** What to call streets and places on screen. Everything else keeps the map's own names. */
   readonly names: Names
   readonly controls: Controls
@@ -149,6 +153,7 @@ export class Game {
     this.places = city.streets.places.filter((p) => p.find); if (this.id === HOME) store.data.found = foundIds(store.data.found, this.places) // names alone are from before there was a second city
     this.found = new Set(store.data.found); this.router = new Router(city); this.router.pace = () => ({ watts: EFFORT[this.settings.effort], motor: this.settings.bike === 'electric' }); this.solid = new Solid(city.graph, city.info.tiles.size, undefined, city.ground, city.streets.areas, masonryOf(city)); this.search = new Search(city, this.router)
     this.nearby = new Nearby(city, fetch, (key, tile) => this.view.raise(key, tile, this.solid.open(key, tile)), (key) => { this.solid.close(key); this.view.raze(key) })
+    this.flight = new Flight((x, y) => city.ground.height(x, y), city.info.bounds)
     this.bike = newBike([0, 0], 0); this.traffic = new Traffic(city.graph, seed, 0, 0, 0, city.ground)
     this.controls = new Controls(window, () => store.data.settings)
     this.controls.onAction = (a) => this.act(a); if (!this.law) this.controls.unused.add('foot')
@@ -169,6 +174,7 @@ export class Game {
     await tell(0.35, 'Connecting the lanes')
     const game = new Game(openCity(info, streets, data, ground, far), store, seed ?? 1, (key) => get(`tiles/${key}.json?${info.hash}`, 10).then((r) => r.json() as Promise<PackTile>))
     if ((info as PackInfo).skyline) game.tall = () => get(`skyline.json?${info.hash}`, 30).then((r) => r.json() as Promise<Tall[]>)
+    game.above = async () => { const pic = (n: string) => get(`${n}?${info.hash}`, 60).then((r) => r.blob()).then((b) => createImageBitmap(b, { colorSpaceConversion: 'none' })), [data, near, wide, wet] = await Promise.all([get(`overview.bin?${info.hash}`, 60).then(heights), pic('above-near.avif'), pic('above-wide.avif'), pic('above-wet.webp')]); return { data, near, wide, wet } }
     return game
   }
   /** Fetches the skyline. It is wanted only once something is on the screen, and a ride without it is still a ride. */
@@ -221,11 +227,37 @@ export class Game {
     let late: ReturnType<typeof setTimeout> | undefined
     await Promise.race([this.nearby.settle(p, START), new Promise((ok) => { late = setTimeout(ok, SLOW) })])
     clearTimeout(late)
-    if (call === this.begun) await this.view.settle(p)
+    if (call === this.begun) await this.view.settle(p, this.flight.up ? 5 : 40)
+    if (call === this.begun && this.flight.up) { this.flight.ready = true; await this.flight.landed() }
     if (call !== this.begun) return
     this.starting = false; if (this.nearby.ready(p)) this.notes = this.notes.filter((n) => n.text !== FETCHING)
-    this.setState(auto ? 'title' : 'riding'); void this.raiseSkyline()
+    this.view.cut(); this.setState(auto ? 'title' : 'riding'); void this.overlook().then((up) => { if (!up) void this.raiseSkyline() })
     if (!auto) { this.store.data.rodeBefore = true; this.store.write() }
+  }
+  // ---------- Over the city
+  /** Fetches the city from above. It is wanted for the map one flies over, and as the skyline of every ride. */
+  private above: (() => Promise<FarFiles>) | null = null
+  private overlooking: Promise<boolean> | null = null
+  overlook(): Promise<boolean> { return (this.overlooking ??= (this.above ? this.above().then((f) => this.view.overlook(f)).then(() => true) : Promise.resolve(false)).catch((e) => { console.warn('No city from above', e); return false })) }
+  /** Can the player go up? */
+  get canFly() { return this.view.far !== null }
+  /** Lifts the camera from the rider over the whole city. The ride stands still meanwhile. */
+  fly() { if (!this.canFly || this.flight.up || this.starting) return false; this.flight.ready = true; this.flight.rise(this.view.home, this.settings.calm); this.cameFrom = this.state === 'title' ? 'title' : 'riding'; this.setState('map'); return true }
+  private cameFrom: 'riding' | 'title' = 'riding'
+  /** Down again: to where the rider was, or with a place, to the nearest street there. */
+  async land(where: Vec | null = null, name = 'Wander', look?: number) {
+    if (this.state !== 'map' || this.flight.way === 'landing' || (where && !this.router.snap(where))) return
+    if (!where) { this.flight.land(this.settings.calm); await this.flight.landed(); this.view.cut(); this.setState(this.cameFrom); return }
+    this.flight.ready = false; this.flight.land(this.settings.calm)
+    const begun = this.begin(where, name, false, look ?? this.flight.pose.turn); this.view.cut(); await begun
+  }
+  /** Opens a city from high over it and glides down to the first street, while its tiles are fetched. Without the city from above it starts at the street. */
+  async arrive(where: Route | Vec, name: string, auto = false, look?: number) {
+    const p = 'pts' in where ? where.pts[0] : where
+    if (await this.overlook()) { this.flight.start(p, look ?? Math.PI / 2, this.settings.calm); this.flight.ready = false; this.setState('map') }
+    const begun = this.begin(where, name, auto, look)
+    if (this.flight.up) { await new Promise((ok) => setTimeout(ok, this.settings.calm ? 0 : 900)); this.flight.land(this.settings.calm) }
+    await begun
   }
   /** Tells the streets how full to be. The settings can change at any moment, here or in another tab, and count as part of what the player does. */
   private crowd() { const s = this.settings; this.traffic.cars = CROWD.cars[s.cars]; this.traffic.bikes = CROWD.bikes[s.bikes]; this.traffic.people.want = CROWD.people[s.people] }
@@ -297,6 +329,8 @@ export class Game {
       this.say(a === 'like' ? `Pinned: you like ${street || 'this spot'}` : `Pinned: you do not like ${street || 'this spot'}`, 'info', 'pin', 0)
     }
   }
+  /** The player may move over the city now, or a landing has begun. */
+  onSky: (up: boolean) => void = () => {}
   onMenu: (what: 'map' | 'info' | 'back') => void = () => {}
   /** When the last note on what to watch for is gone from the screen. */
   private gone = -Infinity
@@ -341,6 +375,7 @@ export class Game {
     }
     else if (this.state === 'paused') this.traffic.fade(dt, this.bike) // turned down on the pause screen: seen at once
     const s = this.settings, look: Look = { camera: this.auto && this.state === 'title' && !this.choosing ? 'behind' : s.camera, back: this.controls.look(), fov: s.fov, calm: s.calm, motor: s.bike === 'electric', quality: this.quality, air: s.light }
+    const above = this.flight.step(dt, this.view.home); if (above) look.above = above
     const next = this.route && this.guide && !this.auto ? this.route.steps.find((x) => x.at > this.guide!.s + 3 && x.turn !== 'on' && x.turn !== 'start') : null
     // The world moves in whole steps; the picture shows the moment in between, so motion is smooth at any screen rate.
     const b = this.bike, ahead = live && !this.hud.waiting ? this.bank : 0, shown: Bike = { ...b, p: [b.p[0] + Math.cos(b.heading) * b.v * ahead, b.p[1] + Math.sin(b.heading) * b.v * ahead], heading: b.heading + b.yaw * ahead, odometer: b.odometer + Math.abs(b.v) * ahead }

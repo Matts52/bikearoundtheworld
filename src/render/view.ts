@@ -20,6 +20,7 @@ import { landmarks } from './landmarks.ts'
 import { bayBridge } from './bay-bridge.ts'
 import { piers, sea } from './sea.ts'
 import { Skyline } from './towers.ts'
+import { Far, type FarFiles } from './far.ts'
 import { type Label, Labels, shopBoards } from './names.ts'
 import { type Air, type Level, LEVELS, type Quality, SKIES } from './presets.ts'
 import { Rider } from './rider.ts'
@@ -116,7 +117,23 @@ export class View {
     await tell(0.6, 'Timing the lights'); this.signals = new Signals(this.city); this.movers = new Movers(this.city); this.walkers = new Walkers(this.city); this.scene.add(this.movers.group, this.walkers.group, this.still.group)
   }
   /** Puts up the tall buildings of the whole city. They come after the ride has begun. */
-  rise(tall: Tall[]) { this.rising = Skyline.build(tall) }
+  rise(tall: Tall[]) { if (!this.far) this.rising = Skyline.build(tall) }
+  /** The city from above. Until it is there, or where a pack has none, the skyline of tall buildings does. */
+  far: Far | null = null
+  /** Where the rider's own camera stands, also while the picture is taken from somewhere else. */
+  home: NonNullable<Look['above']> = { eye: [0, 0, 0], at: [1, 0, 0], fov: 62 }
+  async overlook(files: FarFiles) { const far = await Far.make(this.city, files); if (this.skyline) { this.scene.remove(this.skyline.group); this.skyline = null } this.rising = null; for (const key of this.tiles.keys()) far.hide(key, true); this.far = far; this.scene.add(far.group) }
+  /** Takes the camera away from the rider, up over the city, and leaves out what cannot be seen from there. */
+  private lift(above: Look['above'], dt: number) {
+    const c = this.camera, h = this.home; h.eye = [c.position.x, -c.position.z, c.position.y]; h.at = [this.at.x, -this.at.z, this.at.y]; h.fov = c.fov
+    if (above) { c.position.set(above.eye[0], above.eye[2], -above.eye[1]); c.lookAt(above.at[0], above.at[2], -above.at[1]); c.fov = above.fov }
+    const up = above ? above.eye[2] - this.city.ground.height(above.eye[0], above.eye[1]) : null, aloft = this.far?.show(up, dt) ?? false, near = up !== null && up > 60 ? 3 : 0.15, far = up !== null ? 40000 : 7000
+    if (above || c.near !== near || c.far !== far) { c.near = near; c.far = far; c.updateProjectionMatrix() }
+    for (const o of [this.land.group, this.slabs.group, this.rider.group, this.movers.group, this.walkers.group, this.still.group, this.labels.group, this.markers, ...[...this.tiles.values()].map((t) => t.group)]) o.visible = !aloft
+    if (this.line) this.line.visible = !aloft
+    if (up !== null) { const s = SKIES[this.shown.air ?? 'day'], k = Math.min(1, up / 900); this.haze.near = s.clear + k * 1500; this.haze.far = s.hidden + k * 12000; this.away = true } else if (this.away) { this.away = false; this.shown.air = null }
+  }
+  private away = false
   private rising: Generator<void, Skyline> | null = null
   private skyline: Skyline | null = null
   /** Starts building what stands on a tile. It appears when it is done, a few frames later. */
@@ -132,7 +149,7 @@ export class View {
     this.work.delete(key); this.land.close(key); this.slabs.close(key)
     const t = this.tiles.get(key)
     if (!t) return
-    this.scene.remove(t.group); this.signals.drop(key); this.still.drop(key); this.tiles.delete(key); this.skyline?.hide(key, false)
+    this.scene.remove(t.group); this.signals.drop(key); this.still.drop(key); this.tiles.delete(key); this.skyline?.hide(key, false); this.far?.hide(key, false)
     for (const m of t.group.children as THREE.Mesh[]) { if (!m.geometry.userData.shared) m.geometry.dispose(); m.dispose?.() /* the renderer remembers each mesh until told */; const own = m.userData.own as THREE.MeshBasicNodeMaterial | undefined; own?.map?.dispose(); own?.dispose() }
   }
   /** Goes on building for some milliseconds. True when nothing is left to do. */
@@ -141,7 +158,7 @@ export class View {
     for (const [key, job] of this.work) for (;;) {
       if (performance.now() >= end) return false
       const step = job.next()
-      if (step.done) { this.work.delete(key); this.tiles.set(key, step.value); this.scene.add(step.value.group); this.skyline?.hide(key, true); break }
+      if (step.done) { this.work.delete(key); this.tiles.set(key, step.value); this.scene.add(step.value.group); this.skyline?.hide(key, true); this.far?.hide(key, true); break }
     }
     while (this.rising) {
       if (performance.now() >= end) return false
@@ -180,8 +197,8 @@ export class View {
       this.lamp.visible = s.night > 0.3; this.lamp.intensity = s.night * 26
     }
   }
-  /** Builds and paints everything asked for around a place at once, for the start of a ride. */
-  async settle(p: Vec) { while (!this.toil(40) || !this.still.tend(p, 1, 40)) await new Promise((ok) => setTimeout(ok)); while (this.land.update(p[0], p[1], 6) + this.slabs.update(p[0], p[1], within(40))) await new Promise((ok) => setTimeout(ok)); this.fresh = true }
+  /** Builds and paints everything asked for around a place at once, for the start of a ride. `ms`: how much of each turn it may take, less while a flight is on the screen. */
+  async settle(p: Vec, ms = 40) { while (!this.toil(ms) || !this.still.tend(p, 1, ms)) await new Promise((ok) => setTimeout(ok)); while (this.land.update(p[0], p[1], ms < 40 ? 1 : 6) + this.slabs.update(p[0], p[1], within(ms))) await new Promise((ok) => setTimeout(ok)); this.fresh = true }
   /** The graphics device went away: nothing more can be drawn until the page is loaded again. */
   onLost: () => void = () => {}
   setRoute(route: Route | null) {
@@ -260,6 +277,7 @@ export class View {
     // The sun moves in whole shadow texels, so shadow edges do not crawl.
     const cell = 150 / Math.max(1024, level.shadow) * 8, sx = Math.round((b.p[0] + cos * 35) / cell) * cell, sy = Math.round((b.p[1] + sin * 35) / cell) * cell
     this.sun.target.position.set(sx, ground, -sy); this.sun.position.set(sx + sky.sun[0], ground + sky.sun[1], -sy + sky.sun[2])
+    if (look.above || this.far || this.away) this.lift(look.above, dt)
     this.sky.position.copy(this.camera.position)
     this.arrow.visible = turn !== null
     if (turn) this.arrow.position.set(turn[0], g.height(turn[0], turn[1], b.z) + 4.4 + (calm ? 0 : Math.sin(clock * 3) * 0.18), -turn[1])
