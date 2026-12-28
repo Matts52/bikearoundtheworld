@@ -161,6 +161,16 @@ function fewer(m: Mesh, most: number): Mesh {
   for (const [flags, off] of [[[], 0.02], [['Permissive'], 0.05], [['Permissive', 'Prune'], 0.3]] as const) if (ids.length > most * 3 * 1.05) ids = thin.simplifyWithAttributes(ids, m.p, 3, more, 6, [0.4, 0.4, 0.4, 0.5, 0.5, 4], null, most * 3, off, [...flags] as never)[0]
   return tidy({ ...m, ids })
 }
+/** The same, with lamps thinned apart from the rest: they are small, but say what a car is about to do. */
+function fewerKeepLamps(s: Soup, most: number, lamps: number): Mesh {
+  const is = (c: Corner) => c.kind >= KIND.head && c.kind <= KIND.clear, pick = (yes: boolean) => each(s, (a, b, c) => (is(a) === yes ? [a, b, c] : [])).flat()
+  // Each cluster by itself, so none is thinned away whole.
+  const groups = [1, -1].flatMap((x) => [1, -1].flatMap((z) => [KIND.head, KIND.tail, KIND.amber, KIND.clear].map((k) => each(pick(true), (a, b, c) => { const m = middle(a, b, c); return a.kind === k && m[0] * x > 0 && m[2] * z > 0 ? [a, b, c] : [] }).flat()))).filter((g) => g.length)
+  const small = groups.map((g) => fewer(weld(g), Math.max(4, Math.round(lamps / groups.length)))), body = fewer(weld(pick(false)), most - small.reduce((t, m) => t + m.ids.length / 3, 0))
+  const all = [body, ...small], sum = (f: (m: Mesh) => ArrayLike<number>) => all.flatMap((m) => Array.from(f(m))); let from = 0
+  const ids = all.flatMap((m) => { const l = Array.from(m.ids, (i) => i + from); from += m.p.length / 3; return l })
+  return { p: Float32Array.from(sum((m) => m.p)), n: Float32Array.from(sum((m) => m.n)), uv: Float32Array.from(sum((m) => m.uv)), what: Uint8Array.from(sum((m) => m.what)), ids: Uint32Array.from(ids) }
+}
 function tidy(m: Mesh): Mesh {
   const at = new Map<number, number>(), ids = m.ids.map((i) => { let k = at.get(i); if (k === undefined) at.set(i, (k = at.size)); return k }), old = [...at.keys()], pick = (a: Float32Array, w: number) => Float32Array.from(old.flatMap((i) => [...a.subarray(i * w, i * w + w)]))
   return { p: pick(m.p, 3), n: pick(m.n, 3), uv: pick(m.uv, 2), what: Uint8Array.from(old.flatMap((i) => [m.what[i * 2], m.what[i * 2 + 1]])), ids }
@@ -207,7 +217,7 @@ export async function build(_rows: Row[]) {
     // Turned to true round, whatever the car was stretched by, and with its face out to the right.
     const kx = (2 * r) / spots[one].size[0], thick = Math.min(1, 0.27 / (2 * half)), wheel = moved(wheels[one], ([x, y, z]) => [(x - spots[one].mid[0]) * kx, y - spots[one].mid[1], (z - spots[one].mid[2]) * thick]), track = Math.min(plan.box[1] / 2 - half * thick - 0.025, mean(spots.map((b) => Math.max(Math.abs(b.lo[2]), Math.abs(b.hi[2])))) - half * thick)
     const four = axles.flatMap((x) => [1, -1].map((w) => moved(wheel, (p): V3 => [p[0] * w + x, p[1] + r, p[2] * w + w * track], (n): V3 => [n[0] * w, n[1], n[2] * w]))).flat()
-    const near = weld(seenFromOutside(body, false)), dark = seenFromOutside([...body, ...four], true), full = weld(dark), side = weld(wheel), mids = fewer(full, plan.name === 'bus' ? 2600 : 1900), far = fewer(full, plan.name === 'bus' ? 520 : 380)
+    const near = weld(seenFromOutside(body, false)), dark = seenFromOutside([...body, ...four], true), side = weld(wheel), mids = fewerKeepLamps(dark, plan.name === 'bus' ? 2600 : 1900, 240), far = fewerKeepLamps(dark, plan.name === 'bus' ? 520 : 400, 64)
     const b = bounds(body), row = { name: plan.name, size: b.size.map((v) => +v.toFixed(3)), axles: axles.map((v) => +v.toFixed(3)), track: +track.toFixed(3), r: +r.toFixed(3), near: put(near), wheel: put(side), mid: put(mids), far: put(far) }
     about.push(row); console.log(`  ${plan.name.padEnd(9)} ${row.size.map((v) => v.toFixed(2)).join(' x ')} m, triangles ${[near, side, mids, far].map((m) => m.ids.length / 3).join(' ')}, wheels ${r.toFixed(2)} at ${row.axles.join(' ')}`)
   }

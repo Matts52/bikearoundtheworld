@@ -37,7 +37,8 @@ test('cars, cyclists and the rider are drawn on the bridge they are on, not at t
   /** How high each part is drawn. Parts shrunk to nothing are hidden. */
   const heights = (group: THREE.Group) => {
     const out: number[] = []
-    group.traverse((o) => { const { isInstancedMesh, visible, count, instanceMatrix } = o as THREE.InstancedMesh; if (isInstancedMesh && visible) for (let k = 0; k < count * 16; k += 16) if (Math.hypot(...[0, 1, 2].map((i) => instanceMatrix.array[k + i])) > 0) out.push(instanceMatrix.array[k + 13]) })
+    group.traverse((o) => { const { isInstancedMesh, visible, count, instanceMatrix } = o as THREE.InstancedMesh; if (isInstancedMesh && visible) for (let k = 0; k < count * 16; k += 16) if (Math.hypot(...[0, 1, 2].map((i) => instanceMatrix.array[k + i])) > 0) out.push(instanceMatrix.array[k + 13])
+      const g = (o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry | undefined, up = g?.attributes?.row1; if (visible && up) for (let i = 0; i < g!.instanceCount; i++) out.push(up.getW(i)) }) // vehicles bring their own places
     return out
   }
   const on = (group: THREE.Group, what: string) => { const all = heights(group); assert.ok(all.length > 0, what); for (const h of all) assert.ok(h > z - 0.5 && h < z + 3, `${what} drawn ${(h - z).toFixed(1)} m from the deck`) }
