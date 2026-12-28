@@ -31,19 +31,19 @@ async function pull(city: string, name: string, url: string): Promise<{ data: Bu
   const all: Record<string, { url: string; taken: string; sha256: string }> = existsSync(list) ? JSON.parse(readFileSync(list, 'utf8')) : {}
   if (all[name]?.url === url && existsSync(at)) { const data = readFileSync(at); if (sha(data) !== all[name].sha256) throw new Error(`${city}/${name} does not match its hash`); return { data, taken: all[name].taken } }
   for (let i = 0; ; i++) try {
-    const r = await fetch(url, { signal: AbortSignal.timeout(280_000), headers: { 'user-agent': 'city-pack-builder' } }); if (!r.ok) throw new Error(`HTTP ${r.status}`)
+    const r = await fetch(url, { signal: AbortSignal.timeout(60_000), headers: { 'user-agent': 'city-pack-builder' } }); if (!r.ok) throw new Error(`HTTP ${r.status}`)
     const data = Buffer.from(await r.arrayBuffer()), now = JSON.parse(existsSync(list) ? readFileSync(list, 'utf8') : '{}'); if (data.length < 5000) throw new Error(`only ${data.length} bytes`)
     writeFileSync(at, data); now[name] = { url, taken: new Date().toISOString().slice(0, 10), sha256: sha(data) }; writeFileSync(list, JSON.stringify(now, null, 1)); console.log(`got  overview/${city}/${name}  ${(data.length / 1e6).toFixed(1)} MB`)
     return { data, taken: now[name].taken }
-  } catch (e) { if (i > 5) throw e; await new Promise((ok) => setTimeout(ok, 3000 * 2 ** i)) }
+  } catch (e) { if (i >= 2) throw new Error(`${city}/${name} could not be fetched in three tries: ${(e as Error).message}`); await new Promise((ok) => setTimeout(ok, 3000 * 2 ** i)) }
 }
 /** Red, green, blue and near infrared, a byte each, rows from north to south. */
 interface Picture { w: number; h: number; px: Uint8Array }
 
 export async function overview(id: string) {
-  const PACK = new URL(`../data/packs/${id}/`, import.meta.url), json = (n: string) => JSON.parse(readFileSync(new URL(n, PACK), 'utf8')), info = json('pack.json') as PackInfo, streets = json('streets.json') as PackStreets, how = SKY[id] ?? {}
+  const PACK = new URL(`../data/packs/${id}/`, import.meta.url), file = (n: string) => { const b = readFileSync(new URL(n, PACK)); return b[0] === 0x1f && b[1] === 0x8b ? gunzipSync(b) : b } /* most of a pack is kept compressed */, json = (n: string) => JSON.parse(file(n).toString('utf8')), info = json('pack.json') as PackInfo, streets = json('streets.json') as PackStreets, how = SKY[id] ?? {}
   const own = (b: Buffer) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer
-  const city = openCity(info, streets, json('city.json'), own(gunzipSync(readFileSync(new URL('ground.bin', PACK)))), own(readFileSync(new URL('far.bin', PACK)))), { ground } = city, geo = projection(info.origin), sources: Overview['sources'] = {}
+  const city = openCity(info, streets, json('city.json'), own(file('ground.bin')), own(file('far.bin'))), { ground } = city, geo = projection(info.origin), sources: Overview['sources'] = {}
   const f = info.far, wide: Box = [f.x, f.y, f.x + (f.nx - 1) * f.stepX, f.y + (f.ny - 1) * f.stepY], b = info.bounds, near: Box = [Math.max(wide[0], b[0] - 160), Math.max(wide[1], b[1] - 160), Math.min(wide[2], b[2] + 160), Math.min(wide[3], b[3] + 160)]
 
   // ---------- Pictures
@@ -73,8 +73,16 @@ export async function overview(id: string) {
     return { w, h, px }
   }
   const fit = (box: Box, most: number, metres: number): [number, number] => { const W = box[2] - box[0], H = box[3] - box[1], m = Math.max(metres, W / most, H / most); return [Math.round(W / m), Math.round(H / m)] }
-  const [ww, wh] = fit(wide, 2048, 5), [nw, nh] = fit(near, 3200, 1.4), outer = await picture('wide', wide, ww, wh), inner = how.item ? null : await picture('near', near, nw, nh)
-  sources[how.item ? 'sentinel' : 'naip'] = { ...(how.item ? SENTINEL(how.item) : NAIP), taken: dated }
+  const [ww, wh] = fit(wide, 2048, 5), [nw, nh] = fit(near, 3200, 1.4), names = ['above-wide.avif', 'above-near.avif', 'above-wet.webp']
+  // Without the pictures the last ones stay, and where there are none the ground is plain, with the streets drawn on it.
+  let outer: Picture, inner: Picture | null = null, keep = false, from = true
+  try { outer = await picture('wide', wide, ww, wh); if (!how.item) inner = await picture('near', near, nw, nh) } catch (e) {
+    keep = names.every((n) => existsSync(new URL(n, PACK))); from = keep; inner = null; console.warn(`${(e as Error).message}. ${keep ? 'The pictures of the last build stay.' : 'The ground is plain.'}`)
+    outer = { w: ww, h: wh, px: new Uint8Array(ww * wh * 4).map((_, k) => [122, 120, 113, 100][k % 4]) }
+  }
+  if (from) sources[how.item ? 'sentinel' : 'naip'] = { ...(how.item ? SENTINEL(how.item) : NAIP), taken: dated }
+  let bytes = 0
+  if (!keep) {
 
   // ---------- Water: what takes in near infrared, low and flat, in patches too large for a shadow. A mapped shore or lake wins.
   /** Beside the sea the survey is as good a witness as the picture: ground at sea level is water unless something grows or shines there. */
@@ -102,7 +110,7 @@ export async function overview(id: string) {
     return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><g fill="none" stroke-linecap="round" stroke-linejoin="round">${streets.edges.filter((e) => e.kind !== 'path').map((e) => way(e.pts, (wide[e.cls] ?? 9) + 5, '#a29c92')).join('')}${streets.edges.map((e) => way(e.pts, e.kind === 'path' ? 3 : (wide[e.cls] ?? 9), e.kind === 'path' ? '#a8a197' : '#63636a')).join('')}</g></svg>`)
   }
   const save = async (name: string, p: Picture, quality: number, over?: Buffer) => { const rgb = new Uint8Array(p.w * p.h * 3); for (let k = 0; k < p.w * p.h; k++) rgb.set(p.px.subarray(k * 4, k * 4 + 3), k * 3); let s = sharp(rgb, { raw: { width: p.w, height: p.h, channels: 3 } }); if (over) s = sharp(await s.composite([{ input: over }]).png().toBuffer()).removeAlpha(); const data = await s.avif({ quality, effort: 5 }).toBuffer(); writeFileSync(new URL(name, PACK), data); return data.length }
-  let bytes = await save('above-wide.avif', outer, 44)
+  bytes += await save('above-wide.avif', outer, 44)
   if (inner) bytes += await save('above-near.avif', inner, 40)
   else { // the same picture, enlarged, with streets on it
     const x = Math.round((near[0] - wide[0]) / cell), y = Math.round((wide[3] - near[3]) / cell), w = Math.round((near[2] - near[0]) / cell), h = Math.round((near[3] - near[1]) / cell), rgba = Buffer.from(outer.px); for (let k = 3; k < rgba.length; k += 4) rgba[k] = 255
@@ -110,6 +118,8 @@ export async function overview(id: string) {
     bytes += await save('above-near.avif', { w: nw, h: nh, px: big }, 40, lines(near, nw, nh))
   }
   const water = await sharp(mask, { raw: { width: ww, height: wh, channels: 1 } }).webp({ quality: 60 }).toBuffer(); writeFileSync(new URL('above-wet.webp', PACK), water); bytes += water.length
+
+  }
 
   // ---------- Buildings
   const towers: Tower[] = [], index = new Map(info.tiles.have.map((k, i) => [k, i])), trees: { p: Vec; high: number; wide: number }[] = []
@@ -137,7 +147,7 @@ export async function overview(id: string) {
   const inside = towers.length
   if (how.around === 'new-york') {
     const FOOT = 0.3048, [w0, s0] = geo.toLonLat(wide[0], wide[1]), [e0, n0] = geo.toLonLat(wide[2], wide[3]), found: { t: Tower; key: number }[] = []
-    for (let page = 0; ; page++) {
+    try { for (let page = 0; ; page++) {
       const q = new URLSearchParams({ $select: 'bin,height_roof,feature_code,simplify_preserve_topology(the_geom,0.000012) as g', $where: `within_box(the_geom,${n0.toFixed(5)},${w0.toFixed(5)},${s0.toFixed(5)},${e0.toFixed(5)}) AND height_roof > 27`, $order: 'bin', $limit: '25000', $offset: String(page * 25000) })
       const { data, taken } = await pull(id, `around-${page}.json`, `https://data.cityofnewyork.us/resource/5zhs-2jue.json?${q}`), rows = JSON.parse(data.toString()) as { bin: string; height_roof: string; feature_code: string; g?: { coordinates: [number, number][][][] } }[]
       sources.around = { name: 'NYC Open Data, Building Footprints', licence: 'NYC Open Data, no restrictions on use', taken, url: 'https://data.cityofnewyork.us/d/5zhs-2jue' }
@@ -147,7 +157,7 @@ export async function overview(id: string) {
         const z = ground.height(x, y); found.push({ t: { ring: plain(ring, h > 45 ? 0.8 : 1.8).slice(0, h > 45 ? 200 : 60), foot: z - 2, top: z + h, tile: -1, wall: 0, seed: (Number(r.bin) * 2654435761 >>> 24) & 255 }, key: Math.floor(x / 512) * 1000 + Math.floor(y / 512) })
       }
       if (rows.length < 25000) break
-    }
+    } } catch (e) { console.warn(`${(e as Error).message}. Some buildings beyond the riding area are left out.`) }
     found.sort((p, q) => p.key - q.key || p.t.ring[0][1] - q.t.ring[0][1]); for (const { t } of found) towers.push(t)
   }
   const head: Overview = { wide, near, tiles: info.tiles.have, sources }, data = gzipSync(packOverview(head, towers, trees), { level: 9 })
