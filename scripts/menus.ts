@@ -120,7 +120,10 @@ async function fits(p: Page, where: string) {
 async function look(w: number, hgt: number, big = false, city = '') {
   const save = city === 'baku' ? BAKU : city ? SASKATOON : SAVE, p = await open([w, hgt], { ...save, settings: { ...SAVE.settings, ...(city ? { units: undefined } : {}), bigText: big, traffic: 'none' } }, undefined, undefined, city && `&city=${city}`), at = `${city && `${city}-`}${w}x${hgt}${big ? '-big' : ''}`
   const shot = async (name: string) => { await p.waitForTimeout(150); await fits(p, `${at} ${name}`); await p.screenshot({ path: `${out}/${at}-${name}.png` }) }, press = (name: string | RegExp) => p.getByRole('button', { name, exact: typeof name === 'string' }).first().click()
-  await p.waitForTimeout(700); if (city === 'baku') assert.match(await p.locator('.title .unchecked').innerText(), /The map is from \d+ \p{L}+ \d{4}\./u, `${at}: how old the map is`)
+  await p.waitForTimeout(700); if (city === 'baku') { // that nobody checked it, and how old the map is, is seen by who never scrolls
+    const line = p.locator('.title .unchecked').first(); assert.match(await line.innerText(), /^Not checked on the street\. Map of \d+ \p{L}+ \d{4}\.$/u, `${at}: the short line`)
+    if (!await line.evaluate((e) => { const r = e.getBoundingClientRect(), card = e.closest('.title')!, c = card.getBoundingClientRect(), seen = (x: number, y: number) => e.contains(document.elementFromPoint(x, y)); return card.scrollTop === 0 && r.top >= c.top && r.bottom <= Math.min(c.bottom, innerHeight) && seen(r.left + 20, r.top + 4) && seen(r.left + 20, r.bottom - 4) })) problems.push(`${at}: "Not checked on the street" is not seen without scrolling`)
+  }
   await shot('1-title'); await press(/^Your routes/); await shot('2-library'); await press('Done')
   await press('Settings'); await shot('3-settings'); await press('Done'); await press('Controls'); await shot('4-controls'); await press('Done')
   await press(/^Plan a route/); await p.locator('#from').fill(city === 'baku' ? 'nizami' : city ? 'broadway' : 'church'); await shot('5-search'); await p.keyboard.press('Escape')
@@ -211,7 +214,7 @@ async function baku(kind: string) {
     for (const on of [true, false]) { await p.evaluate(([b, v]) => { (window as any).pad.buttons[b as number] = { pressed: v, value: v ? 1 : 0 } }, [PAD[m], on] as const); await p.evaluate(() => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)))) }
   }
   const words = (at: string) => p.locator(at).innerText(), names = async (to: string) => { await reach(p, step, 'next', /^Settings$/); await step('ok'); await reach(p, step, 'next', /^names$/); await step(to); await step('back') }
-  assert.match(await words('.title'), /Not checked on the street\. Baku here is what the map says/); assert.ok(await p.locator('.title .unchecked').evaluate((e) => parseFloat(getComputedStyle(e).fontSize)) >= 16, 'at the size of plain text')
+  assert.match(await words('.title'), /Not checked on the street\. Map of [\s\S]*Baku here is what the map says/); assert.ok(await p.locator('.title .unchecked').first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize)) >= 16, 'at the size of plain text')
   await reach(p, step, 'next', /^Ride to the Old City/); await step('ok'); await until(p, 'riding'); await p.waitForFunction(() => document.querySelector('.dials .grade small'), undefined, { timeout: 6000 }); assert.match(await words('.dials'), /about|under|not known/)
   // The same moment in three settings. The turn is put there, so that it is one onto a street with two names.
   const card = async () => { await p.evaluate(() => { const g = (window as any).game; g.locate(); g.hud.street = 'Nizami küçəsi'; g.hud.next = { text: 'Turn left on Nizami küçəsi', turn: 'left', metres: 80, street: 'Nizami küçəsi' }; g.state = 'riding' }); await p.waitForTimeout(25); return p.evaluate(() => [document.querySelector('.blade .name')!.textContent, document.querySelector('.turn')!.textContent].join(' | ')) }

@@ -5,6 +5,7 @@ import { projection, type Vec } from '../src/geo/coords.ts'
 import { rng } from '../src/geo/random.ts'
 import { fromGpx, toGpx } from '../src/route/gpx.ts'
 import { MODES, type Route, Router } from '../src/route/router.ts'
+import { onMap } from '../src/world/area.ts'
 import { CITIES } from '../src/world/cities.ts'
 import { pack } from './load.ts'
 import { made, type Street } from './made-city.ts'
@@ -14,7 +15,7 @@ const near = (a: number, b: number) => Math.abs(a - b) <= b * 0.01
 for (const { id, name, ride } of CITIES) {
   const { load, skip } = pack(id)
   test(`${name}: rides come back from their files as they went out`, { skip }, () => {
-    const c = load(), router = new Router(c), { toLocal } = projection(c.info.origin), chance = rng(77), [w, s, e, n] = c.info.boxes[0], off: string[] = []
+    const c = load(), router = new Router(c), { toLocal } = projection(c.info.origin), chance = rng(77), [w, s, e, n] = c.info.bounds, off: string[] = []
     let sent = 0
     const send = (what: string, r: Route) => {
       sent++
@@ -22,8 +23,7 @@ for (const { id, name, ride } of CITIES) {
       if (!near(route.length, r.length) || missed > 40 || before > 10 || after > 10 || outside) off.push(`${what}: ${r.length.toFixed(0)} m came back as ${route.length.toFixed(0)}, ${missed} missed, ${before.toFixed(0)} before, ${after.toFixed(0)} after, ${outside.toFixed(0)} outside`)
     }
     for (const mode of MODES) { const r = router.find(ride.stops.map(([lon, lat]) => toLocal(lon, lat)), mode); assert.ok(r, `no ${mode} way for the suggested ride`); send(`the suggested ride, ${mode}`, r) }
-    // In the first box, the map this was written for. Downtown and the parks between add two small faults of the reader: docs/backlog.md, 65.
-    const place = (): Vec => [w + chance() * (e - w), s + chance() * (n - s)]
+    const place = (): Vec => { for (;;) { const p: Vec = [w + chance() * (e - w), s + chance() * (n - s)]; if (onMap(c.info, p)) return p } }
     for (let i = 0; i < 90; i++) { const r = router.find([place(), place()], MODES[i % 3]); if (r && r.length > 150) send(`trip ${i}`, r) }
     // There and back, by way of a stop, and in laps, as recorded rides go.
     const laps: Vec[] = []
@@ -91,6 +91,11 @@ test('what a track does where nothing can be ridden is counted as missed, though
   // Up and down the same street three times, turning in the middle of it.
   const up = router.match(line([-500, -2], [300, -2], [300, 2], [-300, 2], [-300, -2], [500, -2]))!
   assert.ok(near(up.route.length, 2208), `${up.route.length}`); assert.equal(up.missed, 0)
+})
+test('a ride round a sharp corner comes back whole, and so does what follows it', () => {
+  // The two halves of a street that part at a small angle, with a short street at the tip: a line drawn there turns back long before the tip.
+  const c = made([{ pts: [[-700, 0], [0, 0]], kmh: 30, oneway: true }, { pts: [[0, 0], [60, 4]], kmh: 30, oneway: true }, { pts: [[60, 4], [-700, 40]], kmh: 30, oneway: true }]), pts: Vec[] = [[-600, -2], [-20, -2], [-10, 5], [-20, 9], [-600, 36]], m = new Router(c).match(pts)!
+  assert.equal(m.missed, 0); assert.ok(m.before < 10 && m.after < 10, `${m.before} and ${m.after}`); assert.deepEqual(m.route.runs.map((r) => r.edge).filter((e, i, all) => e !== all[i - 1]), [0, 1, 2])
 })
 test('one point on a stub beside the way does not lose the rest', () => {
   // The way bends a little round the stub, as the riverbank path in BUG-33 does.

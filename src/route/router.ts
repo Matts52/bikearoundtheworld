@@ -28,6 +28,8 @@ export interface Route {
   steepest: number; descent: number
   /** `byLevel` and `worst` hold only what is known. Metres of open level are in `missing.open`, and in no level: add them to make up `length`. */
   byLevel: Record<Level, number>; atLeast: boolean; worst: (Stress & { where: string }) | null; steps: Step[]; watch: Watch[]; missing: Missing
+  /** Why this way keeps to a busy street though a bikeway of lower stress runs along it: one sentence, about the longest such stretch. Only in a city read from a map, and only where the map shows the reason. */
+  why?: string
   /** Height of the street it starts on: it may be a bridge. */
   z0: number
 }
@@ -100,7 +102,7 @@ export class Router {
   /** Who the shown riding times are for. The choice of streets does not depend on it. */
   pace = () => ({ watts: WATTS, motor: false })
   constructor(city: City) {
-    this.city = city; this.tracked = trackStreets(city); this.beside = besideBikeway(city.graph, keyOf); this.joins = joins(city.graph, city.data.crosswalks, keyOf)
+    this.city = city; this.tracked = trackStreets(city); this.beside = besideBikeway(city.graph, keyOf); this.joins = joins(city.graph, city.data.crosswalks, city.data.onto ?? [], keyOf)
     this.outside = new Set(city.graph.edges.filter((e) => { for (let s = 0; s < e.line.length + 4; s += 4) for (const dir of [1, -1] as Dir[]) if (!this.within(e.line.place(Math.min(s, e.line.length), city.graph.rideSide(e, dir)).p)) return true; return false }).map((e) => e.id))
     for (const t of city.streets.tracks) for (let i = 1; i < t.length; i++) this.rails.add([t[i - 1], t[i]], Math.min(t[i - 1][0], t[i][0]), Math.min(t[i - 1][1], t[i][1]), Math.max(t[i - 1][0], t[i][0]), Math.max(t[i - 1][1], t[i][1]))
   }
@@ -523,7 +525,9 @@ export class Router {
           else if (over) {
             const u = runs[over - 1], from = g.edges[u.edge], node = g.end(from, u.dir), h = g.leaving(from, node) + Math.PI, p = g.nodes[node], m = g.start(g.edges[runs[over].edge], runs[over].dir), q = g.nodes[m], shown = this.city.data.onto?.find((o) => (o.street === node && o.bikeway === m) || (o.street === m && o.bikeway === node))
             const onto = runs[over], joined = g.edges[onto.edge], path = joined.src.kind === 'path', beside = path ? right(from, u.dir, q) : right(joined, onto.dir, p), side = Math.cos(h) * (q[1] - p[1]) - Math.sin(h) * (q[0] - p[0]) > 0 ? 'left' as const : 'right' as const
-            overs++; turns.push({ at: last.end, street: name, ...(!beside ? { text: `Get off and push across to ${path ? 'the bikeway' : 'the street'}${shown?.crossing === 'street' ? ' at the mapped crossing' : ''}`, turn: side, push: 'yes' as const }
+            // From one bikeway to another: the street between them is the one with a crossing that leads to both.
+            const middle = path && from.src.kind === 'path' ? this.city.data.onto?.find((o) => o.bikeway === node && this.city.data.onto!.some((x) => x.street === o.street && x.bikeway === m))?.street : undefined, road = middle === undefined ? undefined : g.edges[g.at[middle].find((x) => g.edges[x].src.kind === 'street')!]
+            overs++; turns.push({ at: last.end, street: name, ...(road ? { text: `Get off and push across ${nameOf(road)} to the bikeway on the other side, at the mapped crossing`, turn: side, push: 'yes' as const } : !beside ? { text: `Get off and push across to ${path ? 'the bikeway' : 'the street'}${shown?.crossing === 'street' ? ' at the mapped crossing' : ''}`, turn: side, push: 'yes' as const }
               // On the right no lane is crossed.
               : path ? { text: onRight(shown, !!this.city.data.onto?.some((o) => o.bikeway === m)), turn: 'right' as const, walk: true as const } : { text: 'Leave the bikeway for the street. Give way to traffic, and get off if there is a kerb', turn: side, walk: true as const }) })
           }
@@ -629,8 +633,9 @@ export class Router {
     missing.open = missing.couldBe[1] + missing.couldBe[2] + missing.couldBe[3] + missing.couldBe[4]
     for (const w of watch) w.p = line.place(w.at).p
     watch.sort((a, b) => a.at - b.at)
-    const steps: Step[] = [...turns.map((t) => { const p = line.place(t.at).p; return { ...t, p, ...(t.over ? { over: { from: t.over.from, to: Math.min(length, t.over.to) } } : {}), text: t.push && /push across/.test(t.text) && !this.crossingNear(p) ? `${t.text}. The map shows no crossing here: use the nearest one you see` : t.text } }), { at: length, p: pts[pts.length - 1], text: 'You have arrived', turn: 'end', street: '' }]
-    return { mode, stops, stopsAt, runs, pts, length, seconds: this.seconds(runs, this.pace()) + PUSH * (turns.filter((t) => t.push || t.walk).length - overs) + across + walked + longer, climb: profile.climb, steepest, descent, byLevel, atLeast, worst, steps, watch, missing, z0 }
+    const steps: Step[] = [...turns.map((t) => { const p = line.place(t.at).p; return { ...t, p, ...(t.over ? { over: { from: t.over.from, to: Math.min(length, t.over.to) } } : {}), text: t.push && /push across/.test(t.text) && !/at the mapped crossing/.test(t.text) && !this.crossingNear(p) ? `${t.text}. The map shows no crossing here: use the nearest one you see` : t.text } }), { at: length, p: pts[pts.length - 1], text: 'You have arrived', turn: 'end', street: '' }]
+    const why = map ? this.whyOf(gone) : undefined
+    return { mode, stops, stopsAt, runs, pts, length, seconds: this.seconds(runs, this.pace()) + PUSH * (turns.filter((t) => t.push || t.walk).length - overs) + across + walked + longer, climb: profile.climb, steepest, descent, byLevel, atLeast, worst, steps, watch, missing, z0, ...(why ? { why } : {}) }
   }
   /** Getting off again and again tires riders into not doing it: pushes that lie close together become one walk, where that takes hardly longer. Changes `turns`, and gives the seconds this adds, and which pieces are walked along, on their left (1) or right (-1). By the safety critic's ruling, docs/critiques/baku-round-1.md. */
   private onePush(turns: Told[], gone: Ridden[]): { more: number; along: Map<number, 1 | -1> } {
@@ -650,6 +655,34 @@ export class Router {
       more += on; break
     }
     return { more, along }
+  }
+  /** A busy street with a bikeway of lower stress along it, which this way does not use: why not? Told only where the map shows it, by a bikeway that nothing leads onto at the one end or off at the other. */
+  private whyOf(gone: Ridden[]): string | undefined {
+    const g = this.city.graph, at = (o: Ridden, end: boolean) => g.nodes[end ? g.end(o.edge, o.dir) : g.start(o.edge, o.dir)]
+    let best: { metres: number; text: string } | null = null
+    for (let i = 0, j = 0; i < gone.length; i = Math.max(j, i + 1)) {
+      const first = gone[i], own = first.edge.src
+      for (j = i; j < gone.length && gone[j].edge.src.kind === 'street' && gone[j].edge.src.name === own.name && !this.beside.has(keyOf(gone[j].edge.id, gone[j].dir)) && this.stressOf(gone[j].edge, gone[j].dir).level >= 3; j++);
+      if (j === i || !own.name) continue
+      const part = gone.slice(i, j), metres = part[part.length - 1].to - first.from, level = Math.min(...part.map((o) => this.stressOf(o.edge, o.dir).level))
+      if (metres < ASKS || (best && metres <= best.metres)) continue
+      // The same bikeway, or one that carries on from it, along nearly all of it.
+      let all = 0, near = 0, left = 0
+      const ways = new Set<Edge>()
+      for (const { edge: e, dir } of part) for (let s = 5; s < e.line.length; s += 10) {
+        const q = e.line.place(s), h = dir === 1 ? q.heading : q.heading + Math.PI; all++
+        const o = [...g.around(q.p, ALONG)].find((o) => { if (o.src.cls !== 'cycleway') return false; const n = o.line.nearest(q.p), cos = Math.cos(angleDiff(n.heading, h)), d: Dir = cos > 0 ? 1 : -1; return n.d < ALONG && Math.abs(cos) > 0.9 && g.bikeMay(o, d) && this.stressOf(o, d).level < level })
+        if (o) { near++; ways.add(o); if (e.line.nearest(o.line.nearest(q.p).p).side * dir > 0) left++ }
+      }
+      if (near < all * MOST_OF) continue
+      // A crossing or lights there may lead over to it, so then nothing is said.
+      const reach = (p: Vec) => this.crossingNear(p) || [...ways].some((w) => [w.a, w.b].some((n) => dist(g.nodes[n], p) <= ALONG))
+      const on = i === 0 || reach(at(first, false)), off = j === gone.length || reach(at(part[part.length - 1], true)), from = i ? gone[i - 1].edge.src.name : '', to = gone[j]?.edge.src.name
+      if (on && off) continue
+      const side = left * 2 > near ? 'left' : 'right', hardest = [...ways].map((w) => this.stressOf(w, 1)).sort((a, b) => b.level - a.level)[0]
+      best = { metres, text: `A lower-stress bikeway (${stressName(hardest)}) runs along ${own.name}, on the ${side}, but the map shows no way ${off ? `onto it ${from ? `from ${from}` : 'where this route comes to the street'}` : `off it ${to ? `at ${to}` : 'where this route leaves the street'}`}` }
+    }
+    return best?.text
   }
   /** Does the map show lights or a crossing here? */
   private crossingNear(p: Vec): boolean {
@@ -715,6 +748,8 @@ interface Hill { at: number; grade: number; /** Null: nobody knows the grade the
 const HILL = 0.08
 /** Matching a track: how many earlier parts each part is tried from. */
 const TRIES = 6
+/** Metres within which a bikeway is one along the street, the share of the street it has to run along, and the least metres of busy street worth a word. Choices, not measured. */
+const ALONG = 40, MOST_OF = 0.8, ASKS = 150
 /** Metres of a way round, beyond three times the gap, that a recorded ride may be given where two parts of it have no short way between. ASSUMED. */
 const ROUND_ABOUT = 1000
 /** Metres to a crossing one would walk to rather than push over where one stands, and between the two halves of a street for a turn from one to the other. Both ASSUMED. */

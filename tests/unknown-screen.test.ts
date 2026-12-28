@@ -185,7 +185,7 @@ test('how we know: Baku says what of its drawing is our own, and the other citie
 test('a city nobody could check says so on the title and beside how we know, and no other city does', { skip: baku.skip || home.skip || saskatoon.skip }, () => {
   const words = 'Not checked on the street. Baku here is what the map says; almost none of it could be compared with recent photos. Do not plan a real ride on it alone.'
   const page = (g: Game) => { let out: El | null = null; title({ game: g, suggested: g.plan(g.city.settings.ride.stops.map((p) => g.local(p)), 'calm')!, shell: { put: (_: string, e: El) => { out = e }, button: (t: string) => { const b = new El('button'); b.append(t); return b }, focus() {} } } as never); return out! as El }
-  const p = page(open(baku)), note = p.one('unchecked')!; assert.ok(note.words().startsWith(`${words} The map is from `), note.words()); assert.ok(!note.className.includes('small')); assert.equal(note.at['aria-hidden'], undefined); assert.match(p.words(), /% of the streets cannot be scored/)
+  const p = page(open(baku)), all = p.all().filter((x) => x.className.split(' ').includes('unchecked')), note = all[0]; assert.match(note.words(), /^Not checked on the street\. Map of \d+ [A-Z][a-z]+ \d{4}\.$/); assert.equal(`Not checked on the street. ${all[1].words()}`, words, 'the rest of the words, and no sentence twice'); assert.equal(all.length, 2); assert.ok(p.words().indexOf(note.words()) < p.words().indexOf('Ride to'), 'above the choices'); assert.ok(!note.className.includes('small')); assert.equal(note.at['aria-hidden'], undefined); assert.match(p.words(), /% of the streets cannot be scored/)
   const g = open(baku), s = new Scout(g) as unknown as { pick(p: Vec, x: number, y: number): void; about: El }, e = g.city.graph.edges.find((x) => x.src.bikeOk && x.line.length > 60)!; s.pick(e.line.place(30).p, 0, 0)
   const how = s.about.all().find((b) => b.tag === 'button' && b.words() === 'How do we know?')!; (how.onclick as (e: unknown) => void)({ target: { remove() {} } }); assert.ok(say(s.about).includes(words))
   for (const c of [home as unknown as typeof baku, saskatoon]) { assert.equal(unchecked(c.load()), null); assert.equal(page(open(c)).one('unchecked'), undefined) }
@@ -233,7 +233,7 @@ test('two notes of one kind at one place are both told, before it, and the way o
   for (const x of said) assert.ok(x.from < at, `${x.text} came at ${x.from.toFixed(0)}, for ${at}`)
   // And in the real city: every street whose bikeway has two notes at one place.
   const p = g.city.info.bounds, chance = rng(11); let pairs = 0
-  for (let i = 0; i < 240 && pairs < 3; i++) { const r = g.plan([0, 1].map(() => [p[0] + chance() * (p[2] - p[0]), p[1] + chance() * (p[3] - p[1])] as Vec), MODES[i % 3]); if (!r) continue
+  for (let i = 0; i < 700 && pairs < 3; i++) { const r = g.plan([0, 1].map(() => [p[0] + chance() * (p[2] - p[0]), p[1] + chance() * (p[3] - p[1])] as Vec), MODES[i % 3]); if (!r) continue
     const two = r.watch.filter((w) => w.at > 150 && w.kind !== 'stress' && r.watch.some((o) => o !== w && o.at === w.at && o.kind === w.kind)); if (!two.length) continue
     pairs++; const heard = await ridden(g, r); for (const w of two) assert.ok(heard.some((x) => x.text === inUnits(aloud(w), g.units) || x.text === w.short), `never told: ${w.text}`) }
   assert.ok(pairs > 2, `${pairs} rides have such a place`)
@@ -501,15 +501,22 @@ test('a rider across the street or at a corner is not said to ride against the t
 })
 test('the title screen says how old the map of Baku is, by the day in the pack, and says nothing of it where the city was checked', { skip: baku.skip || saskatoon.skip }, () => {
   const front = (from: typeof baku, taken?: string) => { const g = open(from), r = g.plan(g.city.settings.ride.stops.map((p) => g.local(p)), 'calm')!; if (taken) g.city.info.sources.streets.taken = taken; let page = ''; title({ game: g, suggested: r, shell: { put: (_: string, e: unknown) => { page = say(e) }, focus() {}, button: (s: string) => s } } as never); return page }
-  const { taken } = baku.load().info.sources.streets; assert.match(front(baku), /The map is from \d+ [A-Z][a-z]+ \d{4}\./); assert.match(front(baku, '2027-03-05'), /Do not plan a real ride on it alone\. The map is from 5 March 2027\./); baku.load().info.sources.streets.taken = taken; assert.doesNotMatch(front(saskatoon as unknown as typeof baku), /The map is from/)
+  const { taken } = baku.load().info.sources.streets; assert.match(front(baku), /street\. Map of \d+ [A-Z][a-z]+ \d{4}\./); assert.match(front(baku, '2027-03-05'), /Not checked on the street\. Map of 5 March 2027\./); baku.load().info.sources.streets.taken = taken; assert.doesNotMatch(front(saskatoon as unknown as typeof baku), /Map of \d/)
 })
-test('where Direct is the same way as Lower stress, the card of Baku says why, from the shortest way beside them', { skip: baku.skip || saskatoon.skip }, () => {
-  const seen = new Set<string>(); for (const from of [baku, saskatoon as unknown as typeof baku]) { const g = open(from), [w, s, e, n] = g.city.info.bounds, chance = rng(8), mine = from === baku; let same = 0
+test('where Direct is the same way as Lower stress, the card of Baku says why, by the rule Direct is found by, and claims no more', { skip: baku.skip || saskatoon.skip }, () => {
+  let told = 0; for (const from of [baku, saskatoon as unknown as typeof baku]) { const g = open(from), [w, s, e, n] = g.city.info.bounds, chance = rng(8), mine = from === baku; let same = 0
     for (let i = 0; i < 60 && same < 12; i++) { const pts = [0, 1].map(() => [w + chance() * (e - w), s + chance() * (n - s)] as Vec), scout = new Scout(g) as unknown as { stops: Vec[]; search(): void; found: Partial<Record<string, Route>>; option(m: string, r: Route): El }; scout.stops = pts; scout.search(); const { direct, shortest } = scout.found; if (!direct || !shortest) continue
       const text = say(scout.option('direct', direct)); if (!text.includes('The same way as Lower stress here')) continue; same++; if (!mine) { assert.ok(!/the shortest/i.test(text)); continue }
-      const kind = text.match(/the shortest way too|The shortest saves|No way between/)?.[0]; assert.ok(kind, text); seen.add(kind); if (kind === 'The shortest saves') assert.ok(shortest.length < direct.length) }
+      if (/at most 10% longer than the shortest/.test(text)) { told++; assert.ok(direct.length <= shortest.length * 1.1 && direct.length > shortest.length - 1, `${direct.length} and ${shortest.length}`) } else if (!/, and the shortest/.test(text)) assert.ok(direct.length > shortest.length * 1.1)
+      assert.doesNotMatch(text, /no other way|less stress/i) }
     assert.ok(same > 2, `${same} the same`) }
-  assert.ok(seen.size > 1, [...seen].join())
+  assert.ok(told > 0)
+})
+test('a route that keeps to a busy street beside a calmer bikeway says why on its card, planned or from a file', { skip: baku.skip }, async () => {
+  const g = open(baku), [w, s, e, n] = g.city.info.bounds, chance = rng(21), scout = new Scout(g) as unknown as { option(m: string, r: Route): El; read(f: unknown): Promise<void>; side: El; imported: Route }; let found: Route | null = null, without = 0
+  for (let i = 0; i < 200 && (!found || !without); i++) { const r = g.plan([0, 1].map(() => [w + chance() * (e - w), s + chance() * (n - s)] as Vec), 'calm'); if (!r) continue; if (r.why) found ??= r; else { without++; assert.doesNotMatch(say(scout.option('calm', r)), /lower-stress bikeway/) } }
+  assert.ok(found?.why && without, 'one with and one without'); assert.ok(say(scout.option('calm', found)).includes(`${g.names.line(found.why)}.`))
+  await scout.read({ name: 'a.gpx', text: async () => toGpx(g.city, found!, 'x') }); if (scout.imported.why) assert.ok(say(scout.side).includes(g.names.line(scout.imported.why)))
 })
 test('whoever pushes a bike stays out of the walls too, and gets through every gate of the Old City both ways, as a rider does', { skip: baku.skip }, async () => {
   const g = open(baku); calmly(g); const { city } = g, solid = new Solid(city.graph, city.info.tiles.size, 0, city.ground, city.streets.areas, masonryOf(city)); for (const key of city.info.tiles.have) solid.open(key, baku.tile(key))

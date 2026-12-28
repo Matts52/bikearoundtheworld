@@ -15,8 +15,10 @@ export const STEP = 8
 const FAR = 14, COMMON = 5
 /** Points one may leave out in one go, such as those in a corner, and the metres of short streets that may lie between two points. */
 const SKIP = 6, BETWEEN = 80
-/** What a point on the way is worth, what a gap costs, how many metres too long or too short cost one, and how many are too many. All ASSUMED, and tested with rides sent out and in again. */
-const WORTH = 4.5, GAP = 20, SLACK = 4, MOST = 60
+/** What a point on the way is worth, what a gap costs, how many metres too long or too short cost one, how many are too many, and the cosine of a sharp turn. All ASSUMED, and tested with rides sent out and in again. */
+const WORTH = 4.5, GAP = 20, SLACK = 4, MOST = 60, SHARP = -0.5
+/** What a point left out before the first or after the last one costs. ASSUMED. */
+const LEFT = 6
 /** Metres between two stops: a saved ride is planned again through them. */
 const APART = 200
 
@@ -44,6 +46,9 @@ export function follow(g: LaneGraph, track: Line, key: (edge: number, dir: Dir) 
   const gone = (a: { k: number; s: number }) => (a.k & 1 ? edgeOf(a.k).line.length - a.s : a.s)
   /** Metres on past `a` where a rider turned round who is at `b` on the same street `metres` later. */
   const beyond = (a: Node, b: { k: number; s: number }, metres: number) => { const e = edgeOf(a.k), on = (b.s - a.s) * dirOf(a.k), over = Math.abs(g.rideSide(e, 1) - g.rideSide(e, -1)); return Math.min(Math.max((metres + on - over) / 2, on, 0), e.line.length - gone(a)) }
+  /** Does one turn almost right round between the two? */
+  const sharp = (a: Node, b: Node) => Math.cos(headed(b) - headed(a)) < SHARP
+  const headed = (x: Node) => edgeOf(x.k).line.place(x.s).heading + (x.k & 1 ? Math.PI : 0)
   const all: Node[][] = []
   let ended: Node | null = null, last: Node | null = null // the best way so far that may be broken off, and the best of all
   for (let i = 0; i < n; i++) {
@@ -54,16 +59,19 @@ export function follow(g: LaneGraph, track: Line, key: (edge: number, dir: Dir) 
       if (Math.abs(cos) < 0.8 || h.d > Math.abs(h.side) + 3 || !g.bikeMay(e, dir)) continue
       const d = Math.abs(h.side - g.rideSide(e, dir))
       if (d > FAR) continue
-      const node: Node = { i, k: key(e.id, dir), s: h.s, score: 0, from: null, how: 'break' }, come = gone(node), worth = WORTH - (d / COMMON) ** 2 / 2
+      const node: Node = { i, k: key(e.id, dir), s: h.s, score: -LEFT * i, from: null, how: 'break' }, come = gone(node), worth = WORTH - (d / COMMON) ** 2 / 2
       if (ended && ended.score > GAP) { node.score = ended.score - GAP; node.from = ended }
       for (let j = i - 1; j >= Math.max(0, i - SKIP); j--) for (const w of all[j]) {
         if (w.score <= node.score) continue
         const metres = at - along(j)
-        let way: number, how: Node['how'] = 'on'
+        let way: number, how: Node['how'] = 'on', junction = false
         if (w.k === node.k) way = come - gone(w)
         else if (w.k >> 1 === node.k >> 1) { if (Math.abs(node.s - w.s) > metres + 6) continue; way = metres; how = 'round' }
-        else { const t = near(w.k).get(node.k); if (!t) continue; way = edgeOf(w.k).line.length - gone(w) + t.metres + come }
-        const wrong = Math.abs(way - metres), score = w.score - wrong / SLACK
+        else { const t = near(w.k).get(node.k); if (!t) continue; way = edgeOf(w.k).line.length - gone(w) + t.metres + come; junction = true }
+        let wrong = Math.abs(way - metres)
+        // A line cuts a sharp corner short, by much where the streets are close together all the way to it, and with it a short street that ends there. As good as the worst that is allowed, and no better: or a way with many corners would seem as good as the right one.
+        if (junction && way > metres && wrong > MOST && wrong < 2 * BETWEEN && sharp(w, node)) wrong = MOST
+        const score = w.score - wrong / SLACK
         if (wrong <= MOST && score > node.score) { node.score = score; node.from = w; node.how = how }
       }
       node.score += worth; here.push(node)
@@ -73,6 +81,8 @@ export function follow(g: LaneGraph, track: Line, key: (edge: number, dir: Dir) 
     ended = last
   }
   const chain: Node[] = []
+  // The last metres after a sharp corner are few points, and still the ride's.
+  for (const here of all) for (const x of here) if (x.score - LEFT * (n - 1 - x.i) > last!.score - LEFT * (n - 1 - last!.i)) last = x
   for (let x = last; x; x = x.from) chain.unshift(x)
   const spot = (k: number, s: number): Spot => ({ edge: edgeOf(k), s, p: edgeOf(k).line.place(s).p, dir: dirOf(k) }), pieces: Piece[] = []
   let run: Stretch, since = 0

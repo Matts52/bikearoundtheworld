@@ -212,8 +212,8 @@ test('people on foot keep to the sidewalk where a cycleway of its own lies on th
 })
 test('at the lights by the Bülbül cycleway nobody turns into anyone on a bike, and next to nobody drives inside the walls', { skip: baku.skip }, () => {
   const { graph: g, info, ground } = baku.load(), at = projection(info.origin).toLocal, look = (lon: number, lat: number, minutes: number, each: (t: Traffic) => void) => {
-    // One run, not a proof: of forty, bikes touch a car in 14 (11 before New York came in), nearly always one that stands where it cannot clear the cycleway. docs/backlog.md, 68.
-    const t = new Traffic(g, 4, 80, 14, 90, ground), me: Rider = { p: at(lon, lat), heading: 0, v: 0 }; t.fill(me)
+    // One run, not a proof: of forty, a bike touches a vehicle in 3 (14 before bikes waited for the cars they cross to be held). docs/backlog.md, 68.
+    const t = new Traffic(g, 2, 80, 14, 90, ground), me: Rider = { p: at(lon, lat), heading: 0, v: 0 }; t.fill(me)
     for (let i = 0; i < minutes * 1800; i++) { t.step(STEP, me); if (i % 5 === 0) each(t) }
   }
   const hit = new Set<string>(); let turned = 0, inside = 0, all = 0

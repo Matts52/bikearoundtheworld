@@ -4,7 +4,7 @@ import { madeIn, mark, type SavedRoute } from '../app/save.ts'
 import { goesUnder, goesRound, type OnFoot, pathBeside, walkAt } from '../app/walking.ts'
 import type { Vec } from '../geo/coords.ts'
 import { fromGpx, toGpx } from '../route/gpx.ts'
-import { type Mode, MODES, type Route } from '../route/router.ts'
+import { DIRECT, type Mode, MODES, type Route } from '../route/router.ts'
 import type { Named } from '../route/search.ts'
 import { gaps, type Level, LEVELS } from '../route/stress.ts'
 import { gradeKnown, sourceOf } from '../world/evidence.ts'
@@ -253,20 +253,17 @@ export class Scout {
   }
   private option(mode: Mode, r: Route) {
     const map = gaps(this.game.city.graph), about = map && mode === 'calm' ? 'Prefers paths, bikeways and quieter streets, by what is known' : WAYS[mode].about, same = mode !== 'calm' && this.found.calm && alike(r, this.found.calm)
-    return h('button.option', { 'data-k': mode, 'aria-pressed': this.mode === mode, onclick: () => { this.mode = mode; this.game.settings.way = mode; this.game.store.write(); this.render() } }, h('b', {}, `${WAYS[mode].name}${r.stops.length > 2 ? ', by your stops' : ''}`), ...(same ? [h('span.small', {}, `The same way as Lower stress here${map ? this.sameWhy(r) : ''}`)] : [h('span.small', {}, about), ...this.facts(r)]), r.atLeast && !same && !map ? h('span.small', {}, 'Some facts are missing: may be busier') : null)
+    return h('button.option', { 'data-k': mode, 'aria-pressed': this.mode === mode, onclick: () => { this.mode = mode; this.game.settings.way = mode; this.game.store.write(); this.render() } }, h('b', {}, `${WAYS[mode].name}${r.stops.length > 2 ? ', by your stops' : ''}`), ...(same ? [h('span.small', {}, `The same way as Lower stress here${map && mode === 'direct' ? this.sameWhy(r) : ''}`)] : [h('span.small', {}, about), ...this.facts(r)]), r.atLeast && !same && !map ? h('span.small', {}, 'Some facts are missing: may be busier') : null)
   }
-  /** Why two kinds of route came out as one, as far as the shortest way shows it. */
+  /** Why Direct came out as the lower-stress way, where the rule it is found by says so. That no other way has less stress is not known, and not said. */
   private sameWhy(r: Route): string {
-    const short = this.found.shortest, u = this.game.units; if (!short) return ''
-    if (alike(r, short)) return ': the shortest way too, and no way round is calmer for its length'
-    const less = r.length - short.length, busy = (x: Route) => x.byLevel[3] + x.byLevel[4], hard = busy(short) - busy(r), open = short.missing.open - r.missing.open
-    const more = [hard > 15 ? `${metres(hard, u)} more on busy or hard streets` : '', open > 15 ? `${metres(open, u)} more that nobody can score` : ''].filter(Boolean).join(' and ')
-    return less > 15 && more ? `. The shortest saves ${metres(less, u)}, with ${more}` : '. No way between it and the shortest was found'
+    const short = this.found.shortest; if (!short) return ''
+    return alike(r, short) ? ', and the shortest' : r.length <= short.length * DIRECT ? `: it is at most ${Math.round((DIRECT - 1) * 100)}% longer than the shortest` : ''
   }
   /** What one has to know of a way before riding it, whether it was planned here or came in a file: its figures, how much is busy, its hardest part, and what nobody knows. */
   private facts(r: Route) {
     const w = r.worst, { game } = this, u = game.units, map = gaps(game.city.graph), open = openPart(game, r), over = r.missing.crossing, harder = over && over.level > (w?.level ?? 1) ? over : null, busy = r.byLevel[3] + r.byLevel[4], missing = unknowns(game, r), grade = unknownGrade(vague(game.city, r), u)
-    return [this.figures(r), this.bar(r), h('span.small', {}, ...spoken(game.names.pieces(`${busy > 15 ? `${metres(busy, u)} on busy or hard streets` : w && w.level > 2 ? 'Only a few steps of busy street' : 'No busy streets, by what is known'}${open ? `. ${open}` : ''}${harder ? `. Crossing ${harder.where} could be ${LEVELS[harder.level].name}` : ''}${w ? `. Hardest ${map ? 'known ' : ''}part: ${w.where}, ${levelName(w).toLowerCase()}` : ''}`))), missing ? h('span.small', {}, missing) : null, grade ? h('span.small', {}, grade) : null]
+    return [this.figures(r), this.bar(r), h('span.small', {}, ...spoken(game.names.pieces(`${busy > 15 ? `${metres(busy, u)} on busy or hard streets` : w && w.level > 2 ? 'Only a few steps of busy street' : 'No busy streets, by what is known'}${open ? `. ${open}` : ''}${harder ? `. Crossing ${harder.where} could be ${LEVELS[harder.level].name}` : ''}${w ? `. Hardest ${map ? 'known ' : ''}part: ${w.where}, ${levelName(w).toLowerCase()}` : ''}`))), r.why ? h('span.small', {}, ...spoken(game.names.pieces(`${r.why}.`))) : null, missing ? h('span.small', {}, missing) : null, grade ? h('span.small', {}, grade) : null]
   }
   /** The bar of levels, and what of it is not known. */
   private bar(r: Route) { return levels({ byLevel: r.byLevel, length: r.length, open: r.missing.open }) }

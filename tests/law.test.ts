@@ -219,6 +219,18 @@ test('at a bikeway on the right the words say what the map shows there, and no m
   const left = (crossing?: Onto['crossing']) => { const c = made(list.map((s) => (s.kind === 'path' ? { ...s, pts: [[0, 12], [300, 12]] as Vec[] } : s)), { law: law('useBikeway') }); c.data.crosswalks = [[0, 6], [300, 6]]; const n = (p: Vec) => c.graph.nodes.findIndex((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.1); c.data.onto = [{ street: n([0, 0]), bikeway: n([0, 12]), by: 'foot', reaches: true, ...(crossing ? { crossing } : {}) }]; return new Router(c).find([[-250, 0], [500, 0]], 'calm')!.steps.find((s) => s.push)?.text }
   assert.equal(left('street'), 'Get off and push across to the bikeway at the mapped crossing'); assert.equal(left(), 'Get off and push across to the bikeway')
 })
+test('where the map shows a crossing with a bikeway at each end, one is pushed over from the one to the other', () => {
+  const track = (pts: Vec[]): Street => ({ pts, kind: 'path', cls: 'cycleway', name: '' }), c = made([track([[-300, 0], [-8, 0]]), track([[8, 0], [300, 0]]), { pts: [[0, -200], [0, 0]], name: 'Wide', cls: 'primary', fwd: 2, back: 2 }, { pts: [[0, 0], [0, 200]], name: 'Wide', cls: 'primary', fwd: 2, back: 2 }], { law: law('useBikeway') }), n = (p: Vec) => c.graph.nodes.findIndex((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.1), go = () => new Router(c).find([[-250, 0], [250, 0]], 'calm')
+  c.data.onto = [[-8, 0], [8, 0]].map((p) => ({ street: n([0, 0]), bikeway: n(p as Vec), by: 'foot' as const, reaches: true, crossing: 'street' as const }))
+  const r = go()!; assert.ok(Math.abs(r.length - 500) < 2, `${r.length}`); assert.deepEqual(r.runs.map((x) => x.edge), [0, 1])
+  assert.deepEqual(r.steps.filter((x) => x.push).map((x) => x.text), ['Get off and push across Wide to the bikeway on the other side, at the mapped crossing'])
+  c.data.onto[1].reaches = false; assert.equal(go(), null, 'the map stops short of the other one'); c.data.onto[1] = { ...c.data.onto[1], reaches: true, crossing: 'driveway' }; assert.equal(go(), null, 'no crossing')
+})
+test('a busy street with a bikeway along it that nothing leads off says so, once, and only then', () => {
+  const wide: Partial<Street> = { cls: 'primary', fwd: 3, back: 3, kmh: 60 }, list: Street[] = [{ pts: [[-300, 0], [0, 0]], name: 'In' }, { pts: [[0, 0], [400, 0]], name: 'Wide', ...wide }, { pts: [[400, 0], [400, -200]], name: 'Out' }, { pts: [[0, 0], [20, 30]], name: 'Link' }, { pts: [[20, 30], [340, 30]], kind: 'path', cls: 'cycleway', name: '' }], go = (l: Street[], cross: Vec[] = []) => { const c = made(l, { law: law('useBikeway') }); c.data.crosswalks = cross; return new Router(c).find([[-250, 0], [400, -150]], 'calm')! }
+  assert.equal(go(list).why, 'A lower-stress bikeway (Calm) runs along Wide, on the left, but the map shows no way off it at Out')
+  assert.equal(go(list, [[400, 10]]).why, undefined, 'a crossing may lead over'); assert.equal(go(list.slice(0, 4)).why, undefined, 'no bikeway'); assert.ok(!('why' in go(list.map((s) => ({ ...s, kmh: 20, fwd: 1, back: 1 })))), 'a quiet street')
+})
 test('pushed over to a street, the line goes to its near end and not along the sidewalk', () => {
   const c = made([{ pts: [[-200, -14], [0, -14]], kind: 'path', cls: 'cycleway', name: '' }, { pts: [[0, 0], [200, 0]], name: 'Road' }, { pts: [[0, 0], [0, 200]], name: 'Side' }, { pts: [[-60, 0], [0, 0]], name: 'Side' }], { law: law('useBikeway') }); c.data.crosswalks = [[0, -7]]
   const r = new Router(c).find([[-150, -14], [150, 0]], 'calm')!, i = r.pts.findIndex((p) => p[1] > -8), e = c.graph.edges[1]; assert.ok(r.pts[i][0] < e.trimA + 3, `${r.pts[i]}: the street begins at ${e.trimA.toFixed(1)}`)

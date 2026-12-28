@@ -51,7 +51,13 @@ function gradeRow(city: City, e: Edge): HTMLElement[] {
   return [h('tr', {}, h('th', {}, 'Grade'), h('td', {}, said, h('div.small', {}, h(`span.how.${sure ? 'assumed' : 'unknown'}` as 'span', {}, sure ? 'Estimated' : 'Unknown'), sure ? ` Fitted to the street from heights measured from orbit. ${name}, ${date}` : ' The heights here disagree, or see only roofs')))]
 }
 /** In a city nobody could check against the street: says so, at the size of plain text. */
-export const unchecked = ({ settings }: City, more = '') => (settings.unchecked ? h('p.unchecked', { role: 'note' }, `${settings.unchecked}${more ? ` ${more}` : ''}`) : null)
+export const unchecked = ({ settings }: City) => (settings.unchecked ? h('p.unchecked', { role: 'note' }, settings.unchecked) : null)
+/** The same for the title, in two: the one line that has to be seen without scrolling, with the day of the map, and the rest of the words for below. */
+export function uncheckedInShort(city: City): [HTMLElement, HTMLElement] | [null, null] {
+  const words = city.settings.unchecked; if (!words) return [null, null]
+  const cut = words.indexOf('. ') + 1
+  return [h('p.unchecked', { role: 'note' }, `${words.slice(0, cut)} Map of ${mapDate(city)}.`), h('p.unchecked', { role: 'note' }, words.slice(cut + 1))]
+}
 /** What of the drawing no source gives, in small print. */
 export const drawn = ({ settings }: City) => (settings.drawn ? h('p.small', {}, settings.drawn) : null)
 /** A street or place at the top of a panel, with its English name below where the player wants both. */

@@ -1,6 +1,6 @@
 import type { Game } from '../app/game.ts'
 import { madeIn, type Ride } from '../app/save.ts'
-import { mapDate, unchecked } from './facts.ts'
+import { uncheckedInShort } from './facts.ts'
 import { gaps, isOpen } from '../route/stress.ts'
 import { HOME, listed } from '../world/cities.ts'
 import type { City } from '../world/city.ts'
@@ -34,7 +34,8 @@ export function home(s: Screens) {
   const choose = (label: string, detail: string, f: () => void, main = false) => h(main ? 'button.main' : 'button', { onclick: () => { game.sound.start(); f() } }, label, h('span', {}, detail))
   const again = last && last.ride.name === city.ride.name && last.route.mode === suggested.mode && Math.abs(last.route.length - suggested.length) < 30 // then one button says it all
   const count = (n: number, what: string) => (n ? `${n} ${what}${n > 1 ? 's' : ''}` : ''), kept = [count(mine(game.store.data.routes), 'saved route'), count(mine(game.store.data.rides), 'past ride')].filter(Boolean).join(', ')
-  shell.put('home', h('div.title.card', {}, h('h1', {}, 'Wiggle'), h('p', {}, city.tagline),
+  const [first, rest] = uncheckedInShort(game.city)
+  shell.put('home', h('div.title.card', {}, h('h1', {}, 'Wiggle'), h('p', {}, city.tagline), first,
     h('div.cities', { role: 'group', 'aria-label': 'City' }, ...listed(city.id).map((c) => h('button', { 'aria-pressed': c.id === city.id, onclick: () => { if (c.id !== city.id) s.move(c.id) } }, c.name))),
     h('div.choices', {},
       last && !again ? choose(`Ride again: ${game.names.full(last.ride.name)}`, `${metres(last.route.length, u)}, last ridden ${day(last.ride.made)}`, () => s.go(last.route, last.ride.name, game.goalOf(last.ride)), true) : null,
@@ -44,7 +45,7 @@ export function home(s: Screens) {
       choose('Plan a route', 'Search or click, and compare three ways by stress', () => s.map()), choose('Wander', city.wander.detail, () => s.wander())),
     h('div.row', {}, shell.button('Settings', () => s.settings()), shell.button('Controls', () => s.controls())),
     game.store.problem || game.store.notice ? h('p.small', { role: 'alert' }, [game.store.problem, game.store.notice].filter(Boolean).join(' ')) : null,
-    unchecked(game.city, `The map is from ${mapDate(game.city)}.`),
+    rest,
     h('p.small', {}, `${origins(game.city)}${unscored(game)} Traffic, people, light timings, house fronts${game.city.settings.id === HOME ? ", street furniture and the mural's picture" : ' and street furniture'} are invented, ${game.city.info.sources.parkTrees ? 'kinds of park tree and heights of fences' : 'heights of fences'} are assumed, and drivers here are more careful than real ones.`)))
   shell.focus()
 }

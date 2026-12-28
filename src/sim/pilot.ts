@@ -64,9 +64,10 @@ export class Pilot {
       if (x.ap.control === 'stop' && x.waited < 1) { stop = Math.min(stop, to + 0.3); if (b.v < 0.6 && to < 2.5) x.waited += dt }
     }
     // Over a street from a bikeway at lights: while its cars are held, for long enough.
-    const over = traffic.crossings(b, this.line, this.s).find((x) => !x.on && !(x.held && x.left >= x.need))
-    // Round a bend the straight way there is shorter than the line.
-    if (over && over.to < 40) { const at = this.line.place(this.s + over.to).p; stop = Math.min(stop, Math.max(0, Math.min(over.to, Math.hypot(at[0] - b.p[0], at[1] - b.p[1])) - 1.5)) }
+    const roads = traffic.crossings(b, this.line, this.s), next = roads[0], over = roads.find((x) => !x.on && !(x.held && x.left >= x.need))
+    // Half way over it waits in the middle of the room there is. Round a bend the straight way is shorter than the line.
+    const short = (x: { to: number }) => { const at = this.s + x.to, last = mouthsOf(this.graph).on(this.line).findLast((m) => m.to < at); return last ? clamp((at + 0.9 - last.to - 1.8) / 2, 0.3, 1.5) : 1.5 }
+    if (over && over.to < 40) { const at = this.line.place(this.s + over.to).p; stop = Math.min(stop, Math.max(0, Math.min(over.to, Math.hypot(at[0] - b.p[0], at[1] - b.p[1])) - short(over))) }
     // Ready to give way: slow enough to stop when someone comes.
     for (const x of this.lines) { const to = x.at - this.s; if ((x.ap.control === 'yield' || x.ap.control === 'none') && to > -1.5 && to < 40) top = Math.min(top, Math.sqrt(2.6 ** 2 + 2 * 1.5 * Math.max(0, to))) }
     // People on a crossing go first: stop short of where they will be.
@@ -100,6 +101,8 @@ export class Pilot {
         return [1, 0.45].some((k) => { const o = traffic.later(v, far * k); return meets(q, o.p, o.heading) }) // someone turning follows the corner, and may brake half way round it
       })
       if (hit) stop = Math.min(stop, hit.d - 2.5)
+      // Someone stands on the road that comes next: wait beside it, not in front of them.
+      if (hit && next && !next.on && next.to < 5 && v.v < 0.5 && v.kind !== 'bike') stop = Math.min(stop, Math.max(0, next.to - short(next)))
     }
     // Hardly moving: let a car that is creeping past get right by before turning in behind it. Setting off takes longer than the guess above.
     if (b.v < 2.5) for (const v of traffic.vehicles) if (v.v > 0.3 && v.kind !== 'bike' && Math.hypot(v.p[0] - b.p[0], v.p[1] - b.p[1]) < 14) for (let k = 1; k < 5; k++) {
@@ -107,7 +110,7 @@ export class Pilot {
       if (Math.abs(dx * cos + dy * sin) < v.len / 2 + 0.5 && Math.abs(-dx * sin + dy * cos) < v.width / 2 + 0.5) { stop = 0; break }
     }
     // Two people each waiting for the other: after a while, go round.
-    this.still = b.v < 0.2 && !held && stop < 2.5 ? this.still + dt : 0
+    this.still = b.v < 0.2 && (!held || (next?.on && stop < 0)) && stop < 2.5 ? this.still + dt : 0
     if (this.still > 7) {
       // From where it stands, which may be beside the car already, and not from the line: or the way over to the other side leads through it.
       const to = (side: number, d: number): Vec => { const q = this.line.place(Math.min(this.line.length, this.s + Math.max(3, d)), side).p, k = Math.min(1, d / 3); return [b.p[0] + (q[0] - b.p[0]) * k, b.p[1] + (q[1] - b.p[1]) * k] }

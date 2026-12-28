@@ -392,7 +392,9 @@ export class Traffic {
     const r = this.player, reach = dist(r.p, v.p)
     if (!r.walking || !this.onFoot || reach > 50 || apart(r.z, v.z)) return null
     const waits = r.v < 0.3 && this.time - (this.stood.get('still') ?? this.time) < 8 && (this.meets.get(v.id) ?? []).some((m) => { const dx = m.at[0] - r.p[0], dy = m.at[1] - r.p[1], fore = dx * Math.cos(r.heading) + dy * Math.sin(r.heading); return !m.lit && fore > 0 && fore < 9 && Math.abs(-dx * Math.sin(r.heading) + dy * Math.cos(r.heading)) < 2 })
-    const pace = r.v < 0.3 ? (waits ? SLOW.walk : 0) : Math.max(r.v, 0.8), clear = v.width / 2 + 0.9
+    const pace = r.v < 0.3 ? (waits ? SLOW.walk : 0) : Math.max(r.v, 0.8)
+    // Who stands beside the way for long is letting them by: then slowly, with as much room as beside a rider who stands.
+    const clear = v.width / 2 + (this.time < v.creep && r.v < 0.3 ? 0.47 : 0.9)
     for (let d = 0; d <= Math.min(45, reach + 4); d += 0.75) {
       const q = this.lookahead(v, d + v.len / 2)
       if (!q) break
@@ -524,7 +526,7 @@ export class Traffic {
     // Do not enter unless there is room to leave.
     const outKey = next.key.split('>')[1]
     for (const o of this.byLeg.get(outKey) ?? []) if (o.s - o.len / 2 < v.len + 1.5 && o.v < 1.5) return false
-    for (const o of this.inside.get(j.id) ?? []) if (o !== v && !(v.kind !== 'bike' && this.byMouths(o)) && this.clash(next, o.leg) && !(this.silent && this.zips(v, o))) return false
+    for (const o of this.inside.get(j.id) ?? []) if (o !== v && !this.waits(o) && this.clash(next, o.leg) && !(this.silent && this.zips(v, o))) return false
     // Wait here, not half way round the corner, while people cross the street this one turns into.
     if (to < 12) for (const m of this.meets.get(v.id) ?? []) if (!m.entry && m.to > to && this.walked(v, m)) return false
     if (free || to > Math.max(12, brake + 4)) return true
@@ -549,10 +551,10 @@ export class Traffic {
    * of two alike, whoever rides a bike, then of two lanes of one street the one nearer to the line, then the one from the right, where that is the rule. Cycleways of their own are streets of their own here, so this is also how a turning driver waits for whoever rides on beside the street. */
   private givesWay(v: Vehicle, ap: Approach): boolean {
     const next = v.next!, rank = (x: Vehicle) => { const t = x.next!.to!.turn; return (x.arrived && this.time - x.arrived > PATIENCE ? -9 : 0) + (Math.abs(t) < 0.6 ? 0 : t < 0 ? 2 : 4) + (x.kind === 'bike' ? 0 : 1) }
-    if ((this.inside.get(ap.junction) ?? []).some((o) => o !== v && !this.byMouths(o) && this.touch(v, next, o, o.leg) && !this.zips(v, o))) return true
+    if ((this.inside.get(ap.junction) ?? []).some((o) => o !== v && !this.waits(o) && this.touch(v, next, o, o.leg) && !this.zips(v, o))) return true
     for (const o of this.vehicles) {
       const b = o.leg.approach
-      if (o === v || !o.leg.run || !o.next || b?.junction !== ap.junction || b.group !== ap.group || o.leg === v.leg) continue
+      if (o === v || !o.leg.run || !o.next || b?.junction !== ap.junction || b.group !== ap.group || o.leg === v.leg || this.waits(o)) continue
       const far = o.leg.stopAt - o.s - o.len / 2
       if (far > 40 || !this.touch(v, next, o, o.next)) continue
       if (o.cleared) { if (this.zips(v, o)) continue; return true }
@@ -710,6 +712,8 @@ export class Traffic {
   // ---------- Bikeways that cross at lights, in a city where riders go while the cars are held
   /** On its way over from such a bikeway, perhaps waiting half way. */
   private byMouths(o: Vehicle) { return o.kind === 'bike' && !o.leg.run && !!o.leg.approach && noLight(this.graph, o.leg.approach) }
+  /** Stands beside such a road until its cars are held, before it or half way: whoever turns need not wait for them, as they do for one who rides over. */
+  private waits(o: Vehicle) { return o.kind === 'bike' && o.v < 0.5 && !!o.leg.approach && noLight(this.graph, o.leg.approach) }
   /** The road that a way out of a bikeway goes over, measured from `tail` metres before its end. */
   private over(from: Leg, link: Leg): { list: Mouth[]; tail: number } {
     let o = this.overs.get(link.key)
@@ -754,7 +758,7 @@ export class Traffic {
       const gap = m.from - at
       if (gap < -0.4) continue
       const h = held(m.junction, m.groups, this.time)
-      if (!h.held || h.left < (v.v < 1 ? SLOW.start : 0) + (gap + m.to - m.from + v.len) / pace) return idm(v.v, top, Math.max(0.05, gap + 1.4), 0, true)
+      if (!h.held || h.left < (v.v < 1 ? SLOW.start : 0) + (gap + m.to - m.from + v.len) / pace) return idm(v.v, top, Math.max(0.05, gap + 0.6), 0, true) // comes to rest a little before it
     }
     return 9
   }
@@ -871,7 +875,7 @@ export class Traffic {
       if (dx * dx + dy * dy > 45 * 45) continue
       const cos = Math.cos(v.heading), sin = Math.sin(v.heading), fore = dx * cos + dy * sin
       if (fore < -v.len / 2 - 3) continue
-      const foot = !!r.walking && this.onFoot, tight = this.time < v.creep && r.v < 0.5 && !foot
+      const foot = !!r.walking && this.onFoot, tight = this.time < v.creep && r.v < 0.5
       if (hook && r.v > 1 && Math.abs(angleDiff(r.heading, v.heading)) < 0.6 && fore > -v.len / 2 && fore < 25) {
         const right = dx * sin - dy * cos
         if (right > 0.5 && right < 6) a = Math.min(a, fore > v.len / 2 ? idm(v.v, top, Math.max(0.1, fore - v.len / 2 - 0.5), r.v, false) : v.v > r.v - 1 ? -2.5 : 0)
@@ -943,7 +947,8 @@ export class Traffic {
       }
     }
     if (v.kind !== 'bike') { v.latGoal = goal; v.passing = passing }
-    const ap = v.leg.approach, waiting = ap?.control === 'signal' && light(this.graph.junctions[ap.junction], ap.group, this.time).light !== 'green'
+    // Past the line the light holds nobody. Elsewhere it still counts there as waiting, as it always did.
+    const ap = v.leg.approach, waiting = ap?.control === 'signal' && (!!v.leg.run || !this.onFoot) && light(this.graph.junctions[ap.junction], ap.group, this.time).light !== 'green'
     v.byRider = a < 0.05 && !waiting
     return a
   }

@@ -83,7 +83,7 @@ test('others on bikes keep to the same rule, and cars stay behind their line unt
     t.step(STEP, { p: w.line.place(0).p, heading: 0, v: 0 })
     for (const v of t.vehicles) if (v.kind === 'bike' && !v.leg.run && v.leg.approach && noLight(g, v.leg.approach)) for (const x of (t as any).over((t as any).legs.get(v.leg.key.split('>')[0]), v.leg).list as Mouth[]) {
       const at = Math.min(12, (t as any).legs.get(v.leg.key.split('>')[0]).line.length) + v.s
-      if (at + v.len / 2 > x.from + 1 && at - v.len / 2 < x.to - 1 && v.v > 0.3) { green++; assert.ok(x.arms.every((a) => light(x.junction, a.group, t.time).light === 'red'), `bike ${v.id} on ${v.leg.key} at ${t.time.toFixed(1)} s`) }
+      if (at + v.len / 2 > x.from + 0.6 && at - v.len / 2 < x.to - 0.6 && v.v > 0.3) { green++; assert.ok(x.arms.every((a) => light(x.junction, a.group, t.time).light === 'red'), `bike ${v.id} on ${v.leg.key} at ${t.time.toFixed(1)} s`) }
     }
   }
   // Now a rider who sets off far too late, in the last seconds, and is slow: the cars get green, and still wait.
