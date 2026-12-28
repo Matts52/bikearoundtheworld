@@ -21,10 +21,10 @@ Add new commands here when they exist, not before.
 
 ## Architecture (docs/adr/0001-platform-and-architecture.md)
 TypeScript and Three.js, browser first. City packs are built offline; the game never calls live map services.
-`ui > app > render, audio > sim, route > world > geo`; `pipeline` uses only `world` and `geo`. `scripts/check-layers.mjs` enforces it.
+`ui > app > render, audio > sim > world > geo`; `pipeline` uses only `world` and `geo`. `scripts/check-layers.mjs` enforces it.
 - What differs by city is in `pipeline/<city>.ts` (sources) and `src/world/cities.ts` (units, default speed, credits, rides). Bridges make height depend on where you are: use `ground.on(edge, p)` or pass the rider's `z`.
-- The lane graph is the core model. Drawing, traffic, scores and routing all derive from it.
-- `geo`, `world`, `sim` and `route` are deterministic: no clock, no unseeded chance, no page access.
+- The lane graph is the core model. Drawing and traffic both derive from it.
+- `geo`, `world` and `sim` are deterministic: no clock, no unseeded chance, no page access.
 - SI units and local metres inside; the player's units on screen only.
 
 ## Rules

@@ -20,7 +20,6 @@ Copy `docs/cycles/TEMPLATE.md` to `docs/cycles/cycle-N.md` and keep it current.
    |---|---|
    | `pipeline/`, `src/geo`, `src/world` | `geospatial-engineer` agent |
    | `src/sim` except the player's bike | `traffic-engineer` agent |
-   | `src/route` | `geospatial-engineer` agent, reviewed by the `cycling-safety-expert` agent |
    | `src/render` | `rendering-engineer` agent |
    | `src/app`, `src/ui`, `src/audio`, the player's bike | `gameplay-engineer` agent |
 
