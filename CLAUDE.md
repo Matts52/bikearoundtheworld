@@ -1,10 +1,10 @@
 # Bike game
 
-Explore a real city by bike and find your own lower-stress routes. Cities: San Francisco, starting with the Wiggle, Saskatoon, New York and Baku. First player: Matt, the user. Free and open source (MIT). **Status: a first playable prototype**, built in `docs/cycles`.
+Ride anywhere in a real city that looks like a photograph of itself. Free roam: no route planner, and no rule slows the bike. Cities: San Francisco, starting with the Wiggle, Saskatoon, New York and Baku. First player: Matt, the user. Free and open source (MIT). **Status: a first playable prototype**, built in `docs/cycles`.
 
 ## Commands
 - `npm run check`: types, layers, harness and tests, about a minute. Run after every change.
-- `npm run data:get`, then `npm run data:build`: download the public data, then build the city pack. Rebuild after any change in `pipeline/`. Both do every city, or one with `-- --city saskatoon`, `new-york` or `baku`. `play:shots`, `data:audit` and the `perf` commands take `--city` too.
+- `npm run data:get`, then `npm run data:build`: download the public data, then build the city pack. Rebuild after any change in `pipeline/`. `npm run stock` fetches and builds the photographs and models (`-- --only surfaces`); `-- --pin` takes down the hash of a new one. Both do every city, or one with `-- --city saskatoon`, `new-york` or `baku`. `play:shots`, `data:audit` and the `perf` commands take `--city` too.
 - `npm run dev`: play at http://localhost:5173. `npm run build` makes the version to publish.
 - `npm run play:shots -- --tour`: pictures of every screen and hard place. The `run-game` skill has the rest.
 - `npm run perf`: time per frame without the screen's limit, on fixed scenes of the built game, or some with `-- --only valencia,market`. `perf`, `perf:load` and `traffic:report` take `--city`. See the `perf-check` skill.
@@ -28,10 +28,12 @@ TypeScript and Three.js, browser first. City packs are built offline; the game n
 - SI units and local metres inside; the player's units on screen only.
 
 ## Rules
-- Say "lower stress", with the reason and data date. Never call a route "safe".
+- Judge pictures against the reference game in `docs/research/12-how-the-reference-does-it.md`: does it look like a photograph of this city?
+- Never call a street or route "safe". The game gives no advice for riding outside.
 - Missing data is `unknown`, never a calm-looking default. Every feature keeps its source and date.
 - One source per property per city, or per part of a city with a line between them (San Francisco's buildings). No Google, Apple or Bing content as input, even by tracing (docs/adr/0002-data-and-licences.md).
-- Never reward dangerous riding.
+- Everything other people made has a row in `pipeline/stock/ledger`: CC0, CC BY, MIT, OFL or Apache only (docs/adr/0005-photographed-materials-and-models.md).
+- Playtests and measurements answer one question in about a minute. No long sessions.
 - Speed is part of done: a change that adds to the scene, the city pack, start-up or the frame loop gets an allowance from the `performance-engineer` agent and a before and after measurement.
 - `data/raw`, `data/packs` and `docs/research/data` are generated. Change the script and rebuild.
 - Tie claims to evidence (docs/prd/02-quality.md). Say what was assumed and what was not tested.
