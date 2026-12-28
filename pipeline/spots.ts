@@ -8,7 +8,7 @@ import type { PackStreets } from '../src/world/pack.ts'
 type Spot = NonNullable<PackStreets['spots']>[number]
 /** Name; how far off its name can be read, 1 the farthest; the street one lands on, empty where the map gives it no name; the street it crosses there, or a longitude and latitude it passes; and which way to look, degrees from north, as on a compass. */
 type Wanted = [name: string, rank: 1 | 2 | 3, on: string, at: string | [number, number], look: number]
-const UP = 29, DOWN = 209, EAST = 119, WEST = 299 // the streets of Manhattan
+const UP = 29, DOWN = 209, EAST = 119 // the streets of Manhattan
 export const SPOTS: Record<string, Wanted[]> = {
   'new-york': [
     ['East Village', 1, '2nd Avenue', 'Saint Marks Place', DOWN], ['Lower East Side', 1, 'Orchard Street', 'Broome Street', UP], ['Chinatown', 1, 'Mott Street', 'Canal Street', DOWN], ['SoHo', 1, 'Greene Street', 'Spring Street', UP],
