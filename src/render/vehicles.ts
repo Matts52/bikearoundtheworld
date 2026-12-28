@@ -121,7 +121,7 @@ export function vehicleMaterial(use: Use, moving: boolean): THREE.MeshStandardNo
   if (coated) { const q = p as THREE.MeshPhysicalNodeMaterial; q.clearcoatNode = painted.mul(low.mul(1.15).clamp(0, 1).oneMinus()); q.clearcoatRoughnessNode = float(0.045) }
   // Lamps. A whole cluster flashes amber at the corner it stands at, as many cars do, so that it reads from as far as the old blocks did.
   const way = smoothstep(0.25, 0.35, spot.z.mul(state.y)), flash = lamp.mul(way), stop = tail.mul(step(0.5, state.x)), glow = lin.mul(0.75).add(0.4)
-  p.emissiveNode = mix(vec3(1, 0.035, 0.02).mul(tail.mul(state.z).mul(air.night).mul(0.9).add(stop.mul(5))).add(vec3(1, 0.93, 0.8).mul(lens.mul(is(KIND.head)).mul(state.z).mul(air.night.mul(5).add(0.35)))), vec3(1, 0.36, 0.02).mul(5), flash).mul(glow).mul(lamp)
+  p.emissiveNode = mix(vec3(1, 0.035, 0.02).mul(tail.mul(state.z).mul(air.night).mul(0.22).add(stop.mul(4))).add(vec3(1, 0.93, 0.8).mul(lens.mul(is(KIND.head)).mul(state.z).mul(air.night.mul(5).add(0.35)))), vec3(1, 0.36, 0.02).mul(5), flash).mul(glow).mul(lamp)
   if (use === 'glass') {
     p.transparent = true; p.depthWrite = false; const f = float(1).sub(dot(normalWorld, cameraPosition.sub(positionWorld).normalize()).abs())
     p.opacityNode = float(0.62).add(f.pow(3).mul(0.38)).max(low).mul(step(speck(), state.w))
