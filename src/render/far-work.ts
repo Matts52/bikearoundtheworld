@@ -1,5 +1,5 @@
 // Makes the shapes of the city from above, away from the page: walls and roofs of every building, the ground, crowns of trees, and how high the shadow stands over every place.
-/// <reference lib="webworker" />
+// @ts-expect-error three ships it without types
 import Earcut from 'three/src/extras/lib/earcut.js'
 import { FROM_FINE, FROM_TENTH, openOverview, type Overview, type OverviewData } from '../world/overview.ts'
 
@@ -12,7 +12,7 @@ export interface Ground { pos: Float32Array; ids: Uint32Array }
 export interface Shade { data: Uint16Array; nx: number; ny: number; x: number; y: number; step: number }
 export type Told = { kind: 'shapes'; head: Overview; chunks: Chunk[]; ground: Ground; trees: Float32Array; count: number } | { kind: 'shade'; shade: Shade }
 
-const post = (m: Told, move: Transferable[]) => (self as unknown as DedicatedWorkerGlobalScope).postMessage(m, move)
+const post = (m: Told, move: Transferable[]) => (self as unknown as Worker).postMessage(m, move)
 const CHUNK = 1024
 const read = (n: Net, x: number, y: number) => { const u = Math.min(n.nx - 1.001, Math.max(0, (x - n.x) / n.step)), v = Math.min(n.ny - 1.001, Math.max(0, (y - n.y) / n.step)), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * n.nx + i; return (n.z[k] * (1 - a) + n.z[k + 1] * a) * (1 - b) + (n.z[k + n.nx] * (1 - a) + n.z[k + n.nx + 1] * a) * b }
 const holds = (n: Net, x: number, y: number) => x >= n.x && y >= n.y && x <= n.x + (n.nx - 1) * n.step && y <= n.y + (n.ny - 1) * n.step

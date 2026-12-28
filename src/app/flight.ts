@@ -37,8 +37,6 @@ export class Flight {
   way: 'down' | 'rising' | 'over' | 'landing' = 'down'
   /** Where the streets below are ready to be ridden: a landing waits for it. */
   ready = true
-  /** Called when the camera is back with the rider. */
-  onDown: () => void = () => {}
   pose: Pose = { at: [0, 0, 0], far: 3000, turn: Math.PI / 2, tilt: 0.7, fov: 45 }
   private want: Pose = { ...this.pose }
   private from: Pose = this.pose
@@ -80,7 +78,7 @@ export class Flight {
     if (this.skip > 0) { this.skip--; return aboveOf(this.pose) }
     const slow = this.ready ? 1 : clamp((HOLD - this.t) / 0.2, 0, 1)
     this.t = Math.min(1, this.t + (Math.min(dt, 0.05) * slow) / (this.calm ? 0.02 : DROP))
-    if (this.t >= 1 && this.ready) { this.way = 'down'; for (const ok of this.waiting.splice(0)) ok(); this.onDown(); return null }
+    if (this.t >= 1 && this.ready) { this.way = 'down'; for (const ok of this.waiting.splice(0)) ok(); return null }
     this.pose = between(poseOf(home), this.from, 1 - ease(this.t))
     return aboveOf(this.pose)
   }
@@ -115,6 +113,4 @@ export class Flight {
     const w = this.want, far = clamp(w.far * times, NEAREST, FURTHEST), k = far / w.far, q = this.pick(x, y)
     this.keep({ ...w, far, at: q ? [q[0] + (w.at[0] - q[0]) * k, q[1] + (w.at[1] - q[1]) * k, w.at[2]] : w.at })
   }
-  /** For the arrival and the menus: a slow turn over the city. */
-  drift(dt: number) { if (this.way === 'over') this.want.turn += dt * 0.02 }
 }

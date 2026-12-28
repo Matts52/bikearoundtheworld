@@ -83,12 +83,12 @@ export class Far {
 
   private houses(pics: { near: THREE.Texture; wide: THREE.Texture }, h: Overview) {
     const m = new THREE.MeshBasicNodeMaterial({ fog: false }), own: N = attribute('own', 'vec4'), paint: N = attribute('paint', 'vec4'), p: N = positionWorld
-    const tile = own.z.mul(65535).add(0.5).floor(), gone: N = varying((textureLoad(this.state, ivec2(int(tile), int(0))) as N).r), seed: N = varying(own.w.mul(65535)).add(0.5).floor(), u: N = varying(own.x.mul(655.35)), foot: N = varying(own.y.mul(6553.5).sub(1000)), kind: N = varying(paint.a), tint: N = varying(paint.rgb)
+    const tile = own.z.mul(65535).add(0.5).floor(), gone: N = varying((textureLoad(this.state, ivec2(int(tile), int(0))) as N).r), seed: N = (varying(own.w.mul(65535)) as N).add(0.5).floor(), u: N = varying(own.x.mul(655.35)), foot: N = varying(own.y.mul(6553.5).sub(1000)), kind: N = varying(paint.a), tint: N = varying(paint.rgb)
     m.positionNode = mix(positionGeometry, vec3(0, -500, 0), step(0.995, gone))
     m.maskNode = this.speck().greaterThan(gone) as never
     m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2
     m.colorNode = Fn(() => {
-      const raw: N = dFdx(p).cross(dFdy(p)).normalize(), n: N = raw.mul(dot(raw, cameraPosition.sub(p)).sign()).toVar(), roof = step(0.5, kind), plain = step(0.85, kind), glassy = step(0.2, kind).mul(float(1).sub(roof))
+      const raw: N = (dFdx(p) as N).cross(dFdy(p)).normalize(), n: N = raw.mul(dot(raw, cameraPosition.sub(p)).sign()).toVar(), roof = step(0.5, kind), plain = step(0.85, kind), glassy = step(0.2, kind).mul(float(1).sub(roof))
       const body = tint.mul(tint).mul(tint.mul(0.3).add(0.7)) // from the screen's scale to light, near enough
       // Rows of windows, worked out as the share of each dot that is glass, so that they fade to an even tone and never shimmer.
       const at = vec2(u.div(2.7), p.y.sub(foot).div(3.4)), w = fwidth(at).max(0.0001), share = (x: N, d: N, a: N, b: N): N => { const sum = (v: N): N => floor(v).mul(b.sub(a)).add(fract(v).sub(a).clamp(0, b.sub(a))); return sum(x.add(d.mul(0.5))).sub(sum(x.sub(d.mul(0.5)))).div(d) }
@@ -131,7 +131,7 @@ export class Far {
     m.positionNode = t.xyz.add(vec3(v.x.mul(wide), v.y.mul(high.mul(0.38)).add(high.mul(0.6)), v.z.mul(wide))); m.maskNode = this.speck().greaterThan(this.melt) as never
     const own: N = varying(some), p: N = positionWorld
     m.colorNode = Fn(() => {
-      const raw: N = dFdx(p).cross(dFdy(p)).normalize(), flat: N = raw.mul(dot(raw, cameraPosition.sub(p)).sign()), leaf = this.picture(foot, pics, h), tone = mix(leaf.mul(0.75), mix(vec3(0.055, 0.075, 0.025), vec3(0.12, 0.09, 0.03), own), 0.55), speck = (texture(noise, p.xz.add(p.y).mul(0.11)) as N).g.mul(0.9).add(0.5)
+      const raw: N = (dFdx(p) as N).cross(dFdy(p)).normalize(), flat: N = raw.mul(dot(raw, cameraPosition.sub(p)).sign()), leaf = this.picture(foot, pics, h), tone = mix(leaf.mul(0.75), mix(vec3(0.055, 0.075, 0.025), vec3(0.12, 0.09, 0.03), own), 0.55), speck = (texture(noise, p.xz.add(p.y).mul(0.11)) as N).g.mul(0.9).add(0.5)
       return vec4(this.through(tone.mul(speck).mul(this.light(p, flat, float(3))), p), 1)
     })()
     const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.name = 'far-trees'; return mesh

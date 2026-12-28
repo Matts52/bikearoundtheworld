@@ -33,32 +33,31 @@ export class SkyMap {
   private found = h('div')
   constructor(game: Game, ui: HTMLElement) {
     this.game = game
-    const from = h('p.from', {}, '© OpenStreetMap contributors')
+    const from = this.from = h('p.from', {}, '© OpenStreetMap contributors')
     this.el = h('div.sky.off', { tabindex: 0, role: 'application', 'aria-label': 'The city from above. Arrow keys move, plus and minus come closer and go away, Q and E turn, Escape goes back down. Tab goes through the places.' },
       h('p.hint', {}, 'Choose a place, or click anywhere. Scroll to come closer, drag to move, right-drag to turn.'), this.under, h('div.find', {}, this.find, this.found), from)
     this.el.hidden = true; ui.append(this.el)
     for (const spot of spotsOf(game)) {
-      const el = h('button.spot', { onclick: () => { if (this.moved < 6) this.go(spot.p, spot.name, spot.look) }, onfocus: () => el.classList.remove('away') }, spot.name)
+      const el: HTMLButtonElement = h('button.spot' as 'button', { onclick: () => { if (this.moved < 6) this.go(spot.p, spot.name, spot.look) }, onfocus: () => el.classList.remove('away') }, spot.name)
       this.names.push({ spot, at: [...spot.p, game.city.ground.height(...spot.p)], el, wide: 0 }); this.el.append(el)
     }
     this.names.sort((a, b) => a.spot.rank - b.spot.rank)
     this.listen()
-    // Up, down and across, whoever asked for it: a landing takes the names away, the ride takes the rest.
-    const told = game.onSky; game.onSky = (up) => { told(up); if (up) this.show(from); else this.hide() }
   }
   /** Climbs from the ride. */
-  open() { if (this.game.fly()) this.show() }
+  open(): boolean { const up = this.game.sky.rise(); if (up) this.show(); return up }
   /** Goes back down to where the rider was. */
-  close() { if (this.game.flight.way !== 'landing') { this.hide(); void this.game.land() } }
-  private go(p: Spot['p'], name: string, look?: number) { if (this.game.flight.way === 'landing' || !this.game.router.snap(p)) return; this.hide(); void this.game.land(p, name, look) }
-  private show(from?: HTMLElement) {
-    if (from && this.game.view.far) from.textContent = ['© OpenStreetMap contributors', ...Object.values(this.game.view.far.head.sources).map((s) => s.notice ?? s.name)].join('. ')
+  close() { if (this.game.sky.flight.way !== 'landing') { this.hide(); void this.game.sky.land() } }
+  private from: HTMLElement
+  private go(p: Spot['p'], name: string, look?: number) { if (this.game.sky.flight.way === 'landing' || !this.game.snap(p)) return; this.hide(); void this.game.sky.land(p, name, look) }
+  private show() {
+    if (this.game.view.far) this.from.textContent = ['© OpenStreetMap contributors', ...Object.values(this.game.view.far.head.sources).map((s) => s.notice ?? s.name)].join('. ')
     this.el.hidden = false; this.find.value = ''; this.found.replaceChildren(); requestAnimationFrame(() => this.el.classList.remove('off')); this.el.focus({ preventScroll: true }); if (!this.running) { this.running = true; this.last = performance.now(); requestAnimationFrame(this.frame) }
   }
   private hide() { this.held.clear(); this.keys.clear(); this.el.classList.add('off'); if (this.el.contains(document.activeElement)) (document.activeElement as HTMLElement).blur() }
 
   private frame = (now: number) => {
-    const { game } = this, f = game.flight, dt = Math.min(0.05, (now - this.last) / 1000); this.last = now
+    const { game } = this, f = game.sky.flight, dt = Math.min(0.05, (now - this.last) / 1000); this.last = now
     if (!f.up) { this.running = false; this.el.hidden = true; return }
     requestAnimationFrame(this.frame)
     const k = (...c: string[]) => c.some((x) => this.keys.has(x)) ? 1 : 0
@@ -68,18 +67,18 @@ export class SkyMap {
   }
   /** Puts each name over its place. The most important come first, and one that would lie over another waits until there is room. */
   private place() {
-    const f = this.game.flight, on = f.projector(), w = innerWidth, high = innerHeight, taken: [number, number, number, number][] = [], shown = f.way === 'over' || f.way === 'rising', least = f.pose.far > 2600 ? 2 : 3
+    const f = this.game.sky.flight, on = f.projector(), w = innerWidth, high = innerHeight, taken: [number, number, number, number][] = [], shown = f.way === 'over' || f.way === 'rising', least = f.pose.far > 2600 ? 2 : 3
     for (const n of this.names) {
       n.wide ||= n.el.offsetWidth; const q = on([n.at[0], n.at[1], n.at[2] + 12]), x = q ? q.x - n.wide / 2 : 0, y = q ? q.y - 46 : 0
       const focus = document.activeElement === n.el, fits = shown && q !== null && x > 4 && y > 4 && x + n.wide < w - 4 && y < high - 40 && (focus || (n.spot.rank <= least && q.far < Math.max(9000, f.pose.far * 3) && !taken.some(([a, b, c, d]) => x < c && x + n.wide > a && y < d && y + 46 > b)))
       n.el.classList.toggle('away', !fits); if (q) n.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; if (fits) taken.push([x - 5, y - 4, x + n.wide + 5, y + 46])
     }
-    const p = this.mouse && f.way === 'over' && !this.held.size ? f.pick(...this.mouse) : null, s = p ? this.game.router.snap([p[0], p[1]]) : null, street = s?.edge.src.name
+    const p = this.mouse && f.way === 'over' && !this.held.size ? f.pick(...this.mouse) : null, s = p ? this.game.snap([p[0], p[1]]) : null, street = s?.edge.src.name
     this.under.hidden = !street; if (street && this.mouse) { this.under.textContent = street; this.under.style.transform = `translate(${this.mouse[0] + 16}px, ${this.mouse[1] + 14}px)` }
   }
 
   private listen() {
-    const el = this.el, f = () => this.game.flight, two = () => { const [a, b] = [...this.held.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1, turn: Math.atan2(b.y - a.y, b.x - a.x) } }
+    const el = this.el, f = () => this.game.sky.flight, two = () => { const [a, b] = [...this.held.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1, turn: Math.atan2(b.y - a.y, b.x - a.x) } }
     const search = (e: Event) => this.find.parentElement!.contains(e.target as Node)
     el.addEventListener('contextmenu', (e) => e.preventDefault())
     el.addEventListener('pointerdown', (e) => { if (search(e)) return; if (!this.held.size) this.moved = 0; this.held.set(e.pointerId, { x: e.clientX, y: e.clientY, button: e.button }); el.classList.add('drag'); if (e.target === el) el.focus({ preventScroll: true }) })
@@ -96,14 +95,14 @@ export class SkyMap {
     const up = (e: PointerEvent) => {
       const was = this.held.get(e.pointerId); if (!was) return
       this.held.delete(e.pointerId); if (!this.held.size) el.classList.remove('drag')
-      if (e.type === 'pointerup' && was.button === 0 && this.moved < 6 && !this.held.size && e.target === el) { const p = f().pick(e.clientX, e.clientY); if (p) this.go([p[0], p[1]], 'Wander') }
+      if (e.type === 'pointerup' && was.button === 0 && this.moved < 6 && !this.held.size && e.target === el) { const p = f().pick(e.clientX, e.clientY); if (p) this.go([p[0], p[1]], 'Free ride') }
     }
     addEventListener('pointerup', up); addEventListener('pointercancel', up)
     el.addEventListener('wheel', (e) => { e.preventDefault(); f().zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaY * (e.deltaMode ? 20 : 1))) * (e.ctrlKey ? 0.012 : 0.0035)), e.clientX, e.clientY) }, { passive: false })
     el.addEventListener('keydown', (e) => {
       if (search(e) || e.metaKey || e.ctrlKey || e.altKey) return
       if (/^(Arrow|Page|Key[WASDQERF]$|Minus|Equal|Numpad(Add|Sub))/.test(e.code)) { e.preventDefault(); this.keys.add(e.code) }
-      if (e.code === 'Enter' && e.target === el) { const { at } = f().pose; this.go([at[0], at[1]], 'Wander') }
+      if (e.code === 'Enter' && e.target === el) { const { at } = f().pose; this.go([at[0], at[1]], 'Free ride') }
     })
     addEventListener('keyup', (e) => this.keys.delete(e.code)); addEventListener('blur', () => { this.keys.clear(); this.held.clear() })
     this.find.addEventListener('input', () => this.look())
