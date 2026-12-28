@@ -52,6 +52,12 @@ export interface PackEdge {
   loose?: true
   /** The map says the surface is stone blocks: sett or cobbles, not paving stones. Absent means something else or not said. */
   stone?: true
+  /** The map says the street is laid with paving stones. Absent: something else, or not said. */
+  slabs?: true
+  /** Metres from kerb to kerb that a one-way street can have before it lies on the other half of the road, whose cars come the other way. INFERRED from how far apart the map draws the two, not measured. Absent: nothing to run into. */
+  fits?: number
+  /** A bikeway of its own, a line on the map, runs beside this street for at least half its length: on which hand of the points from a to b. It says nothing of its kind. Absent: none is drawn there. */
+  bikewayOn?: 'left' | 'right' | 'both'
   /** A path the map says people on foot share (foot=yes or designated, or segregated=no). Absent: the map does not say. */
   shared?: true
   /** A piece of path that crosses a road (cycleway=crossing). Absent: the map does not say. */
@@ -97,6 +103,8 @@ export interface PackStreets {
   walks: Walk[]
   /** Sights drawn from far away, before their tile loads. */
   landmarks?: Landmark[]
+  /** Streets and bikeways that go on under the ground and are left out here. `ends`: where a street or path that is kept meets them, one or two places. */
+  underpasses?: { name: string; kind: 'street' | 'path'; ends: Vec[] }[]
   places: Place[]
 }
 /** `disputed`: the records contradict each other. With `unsaid` nothing contradicts: the map draws a path beside the cars and does not say what parts the two. `carfree`: painted on a street the map closes to cars, so there is nobody to part it from. */

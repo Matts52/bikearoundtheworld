@@ -120,7 +120,7 @@ export async function build(AREA: Area, city: (frame: Frame) => Promise<Records>
       bikeBack: bikes ? bikes.back : oneway && (t['oneway:bicycle'] === 'no' || /^opposite/.test(t.cycleway ?? t['cycleway:left'] ?? '')),
       bikeOk: way.kind !== 'freeway' && t.bicycle !== 'no' && (way.kind !== 'busway' || ['yes', 'designated'].includes(t.bicycle)),
       bikeLeft: bikes ? bikes.left : oneway && ['track', 'lane', 'separate'].includes(t['cycleway:left']) && !['track', 'lane', 'separate'].includes(t['cycleway:right']) && t['oneway:bicycle'] !== 'no', ...(bikes?.together ? { bikeTogether: true as const } : {}),
-      parkL: parking(t, turned ? 'right' : 'left'), parkR: parking(t, turned ? 'left' : 'right'), bridge: t.bridge !== undefined && t.bridge !== 'no', ...(LOOSE.has(t.surface) ? { loose: true as const } : {}), ...(records.stone && STONE.has(t.surface) ? { stone: true as const } : {}), ...(records.crosses && way.kind === 'path' && t.cycleway === 'crossing' ? { crosses: true as const } : {}), ...(records.turned?.has(way.id) ? { turned: records.turned.get(way.id)! } : {}), ...(records.shared && way.kind === 'path' && t.segregated !== 'yes' && (t.segregated === 'no' || ['yes', 'designated'].includes(t.foot)) ? { shared: true as const } : {}),
+      parkL: parking(t, turned ? 'right' : 'left'), parkR: parking(t, turned ? 'left' : 'right'), bridge: t.bridge !== undefined && t.bridge !== 'no', ...(LOOSE.has(t.surface) ? { loose: true as const } : {}), ...(records.stone && STONE.has(t.surface) ? { stone: true as const } : {}), ...(records.slabs && way.kind === 'street' && t.surface === 'paving_stones' ? { slabs: true as const } : {}), ...(records.crosses && way.kind === 'path' && t.cycleway === 'crossing' ? { crosses: true as const } : {}), ...(records.turned?.has(way.id) ? { turned: records.turned.get(way.id)! } : {}), ...(records.shared && way.kind === 'path' && t.segregated !== 'yes' && (t.segregated === 'no' || ['yes', 'designated'].includes(t.foot)) ? { shared: true as const } : {}),
     }
     // Is the lane beside the bikeway a turn lane? Bus and bike lanes at that edge are skipped.
     const across = (side: 'forward' | 'backward' | '', left: boolean) => {
@@ -206,7 +206,7 @@ export async function build(AREA: Area, city: (frame: Frame) => Promise<Records>
       for (let n = 0; n < nodes.length; n++) {
         if (at[n].size !== 2 || held.has(n)) continue
         let [p, q] = [...at[n]]
-        if (p.a === p.b || q.a === q.b || p.kind !== q.kind || p.kind === 'freeway' || p.name !== q.name || p.oneway !== q.oneway || p.bridge !== q.bridge || p.loose !== q.loose || p.stone !== q.stone || p.shared !== q.shared || p.crosses !== q.crosses || p.turned !== q.turned || p.bikeOk !== q.bikeOk) continue
+        if (p.a === p.b || q.a === q.b || p.kind !== q.kind || p.kind === 'freeway' || p.name !== q.name || p.oneway !== q.oneway || p.bridge !== q.bridge || p.loose !== q.loose || p.stone !== q.stone || p.slabs !== q.slabs || p.shared !== q.shared || p.crosses !== q.crosses || p.turned !== q.turned || p.bikeOk !== q.bikeOk) continue
         const [p0, q0] = [p, q]
         if (p.oneway) { if (p.b !== n) [p, q] = [q, p]; if (p.b !== n || q.a !== n) continue } else { if (p.b !== n) p = turned(p); if (q.a !== n) q = turned(q) }
         if (p.a === q.b || (records.tell && records.tell(p) !== records.tell(q))) continue // would close a loop, or lose a bikeway
@@ -300,13 +300,19 @@ export async function build(AREA: Area, city: (frame: Frame) => Promise<Records>
   const mapped = osm.filter((o) => o.type === 'way' && o.geometry && o.tags?.highway && !(Number(o.tags.layer) < 0) && !['yes', 'building_passage'].includes(o.tags.tunnel ?? '')), FOOT = ['footway', 'path', 'pedestrian', 'bridleway']
   const footing = (t: Record<string, string>) => (t.highway === 'steps' ? 'steps' : t.highway === 'service' ? 'road' : !t.surface ? 'unknown' : t.surface === 'asphalt' ? 'asphalt' : /^(dirt|ground|earth|gravel|fine_gravel|compacted|woodchips|sand|unpaved)$/.test(t.surface) ? 'dirt' : 'paved')
   const sidewalk = (t: Record<string, string>) => ['sidewalk', 'crossing', 'traffic_island'].includes(t.footway ?? '')
-  const walks = mapped.filter(({ tags: t }) => t!.highway === 'steps' || (FOOT.includes(t!.highway) && !sidewalk(t!) && t!.indoor !== 'yes') || t!.highway === 'service')
+  const walks = mapped.filter(({ id, tags: t }) => !records.above?.has(id) && (t!.highway === 'steps' || (FOOT.includes(t!.highway) && !sidewalk(t!) && t!.indoor !== 'yes') || t!.highway === 'service'))
     .flatMap((o) => within(ringOf(o.geometry!), inArea).map((pts): PackStreets['walks'][number] => ({ pts, kind: footing(o.tags!), ...records.walk?.(o.tags!) }))).filter((w) => w.kind !== 'road' || w.pts.some(inGreen))
   /** Every way on the map, sidewalks and those the game leaves out as well: nothing in a park may stand on one. */
   const anyWay = mapped.filter(({ tags: t }) => !['motorway', 'motorway_link', 'corridor', 'proposed', 'construction', 'elevator'].includes(t!.highway) && t!.indoor !== 'yes' && t!.area !== 'yes').flatMap((o) => within(ringOf(o.geometry!), inArea))
   const tracks = osm.filter((o) => o.type === 'way' && o.geometry && o.tags?.railway && o.tags.tunnel !== 'yes' && !(Number(o.tags.layer) < 0)).map((o) => o.geometry!.map((g) => pt([g.lon, g.lat])).filter((p) => inArea(p, 100))).filter((g) => g.length > 1)
   const streets: PackStreets = { nodes, edges, tracks, areas, walks, places: [] }
   if (records.sea) streets.sea = records.sea.rings
+  if (records.underpasses) {
+    // One tunnel is often several ways. Where it comes up beside nothing we keep, there is nothing to say.
+    const left = under.map((o) => ({ name: o.tags.name ?? '', kind: o.kind === 'path' ? 'path' as const : 'street' as const, nodes: o.nodes!, ends: [0, o.nodes!.length - 1].map((i) => ({ id: o.nodes![i], p: pt([o.geometry![i].lon, o.geometry![i].lat]) })) })), kept = edges.map((o) => new Line(o.pts))
+    for (let i = 0; i < left.length; i++) for (let j = i + 1; j < left.length; j++) { const p = left[i], q = left[j], k = p.ends.find((a) => q.ends.some((b) => b.id === a.id)); if (k && p.name === q.name && p.kind === q.kind) { p.ends = [...p.ends.filter((a) => a !== k), ...q.ends.filter((b) => b.id !== k.id)]; left.splice(j, 1); j = i } }
+    streets.underpasses = left.map(({ name, kind, ends }) => ({ name, kind, ends: ends.map(({ p }) => p).filter((p) => kept.some((l) => l.nearest(p).d < 1)) })).filter((u) => u.ends.length)
+  }
 
   // ---------- The city's records, fitted to the streets
   const data: PackCity = { bike: {}, speed: {}, signals: [], stops: [], crosswalks: [], bans: [], treeShapes: {}, species: [], dates: records.dates }
@@ -341,11 +347,11 @@ export async function build(AREA: Area, city: (frame: Frame) => Promise<Records>
       }
     }
     for (let k = 0; k < land.length; k++) if (weight[k] > 0) land[k] += (sum[k] / weight[k] - land[k]) * cover[k]
-    // The sea is level right up to its mapped shore: a point of the grid with water in any square beside it stands as high as the water, unless a street lies there.
+    // The sea is level. Points of the grid within QUAY metres of land keep the height the land has there, so that land is level right up to its mapped shore and the grid does not show in it. The water itself is drawn at its own level.
     if (records.sea?.level) {
       const { rings, level: { level } } = records.sea, { nx, ny } = ground, shore = new Ground(new Int16Array(4), { ...ground, nx: 2, ny: 2 }, 0, [], { rings, level }), wet = Uint8Array.from(land, (_, k) => +shore.isSea(ground.x + (k % nx) * step, ground.y + Math.floor(k / nx) * step))
-      const near = (k: number) => { const i = k % nx, j = Math.floor(k / nx); for (let v = Math.max(0, j - 1); v <= Math.min(ny - 1, j + 1); v++) for (let u = Math.max(0, i - 1); u <= Math.min(nx - 1, i + 1); u++) if (wet[v * nx + u]) return true; return false }
-      for (let k = 0; k < land.length; k++) if (cover[k] < 0.5 && near(k)) land[k] = level
+      const QUAY = 5, reach = Math.floor(QUAY / step), dry = (k: number) => { const i = k % nx, j = Math.floor(k / nx); for (let v = Math.max(0, j - reach); v <= Math.min(ny - 1, j + reach); v++) for (let u = Math.max(0, i - reach); u <= Math.min(nx - 1, i + reach); u++) if (!wet[v * nx + u] && Math.hypot(u - i, v - j) * step <= QUAY) return true; return false }
+      for (let k = 0; k < land.length; k++) if (land[k] < level || (wet[k] && cover[k] < 0.5 && !dry(k))) land[k] = level
     }
   }
   const z = centimetres(land), landAt = (x: number, y: number) => {

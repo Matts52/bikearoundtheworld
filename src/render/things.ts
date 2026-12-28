@@ -137,7 +137,7 @@ export const signText = (name: string, language?: string) => (language ? name.to
 /** What stands on the sign for a street when the player reads its name as `said`. Another name than the map's own is the English one, and takes plain capitals. */
 export const signFor = (name: string, said: string, language?: string) => signText(said, said === name ? language : undefined)
 /** Every street name in the city on one picture. `write` draws it again with other names in the same places, so no sign is built anew. */
-function nameSheet(city: City, anisotropy: number) {
+export function nameSheet(city: City, anisotropy: number) {
   const all = [...new Set(city.graph.edges.map((e) => e.src.name).filter(Boolean))].sort().slice(0, COLS * ROWS), c = document.createElement('canvas')
   c.width = 2048; c.height = ROWS * 32
   const x = c.getContext('2d')!, { language } = city.settings; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 21px sans-serif'

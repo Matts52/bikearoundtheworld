@@ -8,6 +8,8 @@ import { hash, rng } from '../geo/random.ts'
 import type { City } from '../world/city.ts'
 import { outline, roofOf } from '../world/fronts.ts'
 import type { Landmark } from '../world/pack.ts'
+import { rubber } from './bikeways.ts'
+import { quays } from './quay.ts'
 import { Shell, type P3 } from './shell.ts'
 import { walls } from './walls.ts'
 
@@ -92,6 +94,8 @@ export function* sights(city: City): Generator<void, Sights> {
     yield
   }
   meshes.push(...(yield* walls(city)))
+  const low = rubber(city); if (low) meshes.push(low)
+  meshes.push(...(yield* quays(city)))
   return { meshes, skip }
 }
 /** All of them at once. */

@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import { Game } from '../src/app/game.ts'
 import { madeIn, Store } from '../src/app/save.ts'
 import type { Vec } from '../src/geo/coords.ts'
+import { inside } from '../src/geo/polyline.ts'
 import { fromGpx, toGpx } from '../src/route/gpx.ts'
 import { home, origins } from '../src/ui/home.ts'
 import { drawMap } from '../src/ui/map.ts'
@@ -90,11 +91,12 @@ test('on the scout map low land is land and the bay is sea, by the mapped shore 
   const G = { x: -200, y: -200, step: 2, nx: 201, ny: 201 }, bay: Vec[] = [[50, -300], [300, -300], [300, 300], [50, 300]]
   /** Which places on the map are painted as water, for ground at one height. */
   const map = (z: number, sea?: Sea) => {
-    const wet: [number, number, number, number][] = [], none = () => {}
-    const ctx = { canvas: { width: 400 }, fillStyle: '', setTransform: none, translate: none, rotate: none, scale: none, fillRect(x: number, y: number, w: number, h: number) { if (this.fillStyle === '#b5cfdc') wet.push([x, y, w, h]) } }
+    const wet: [number, number, number, number][] = [], filled: Vec[][] = [], none = () => {}; let rings: Vec[][] = []
+    const ctx = { canvas: { width: 400 }, fillStyle: '', setTransform: none, translate: none, rotate: none, scale: none, fillRect(x: number, y: number, w: number, h: number) { if (this.fillStyle === '#b5cfdc') wet.push([x, y, w, h]) },
+      beginPath() { rings = [] }, moveTo(x: number, y: number) { rings.push([[x, y]]) }, lineTo(x: number, y: number) { rings.at(-1)!.push([x, y]) }, closePath: none, fill(rule: string) { if (this.fillStyle === '#b5cfdc') { assert.equal(rule, 'evenodd'); filled.push(...rings) } } }
     const city = { info: { bounds: [-200, -200, 200, 200] }, streets: { areas: [], tracks: [] }, graph: { near: () => [] }, ground: new Ground(new Int16Array(G.nx * G.ny).fill(z * 100), G, 0, [], sea) }
     drawMap(ctx as unknown as CanvasRenderingContext2D, { city, router: {}, store: { data: { pins: [] } }, auto: true, ride: null } as unknown as Game, 400, 400, { x: 0, y: 0, k: 1, turn: 0 })
-    return (x: number, y: number) => wet.some(([l, b, w, h]) => x >= l && x < l + w && y >= b && y < b + h)
+    return (x: number, y: number) => wet.some(([l, b, w, h]) => x >= l && x < l + w && y >= b && y < b + h) || filled.filter((r) => inside([x, y], r)).length % 2 === 1
   }
   const low = map(-20, { rings: [bay], level: -28 }); assert.ok(!low(-100, 0), 'land at -20 m is land'); assert.ok(low(120, 0), 'the bay is sea')
   assert.ok(!map(-20)(0, 0), 'no sea, no water'); assert.ok(map(0, { below: 0.7 })(0, 0)); assert.ok(!map(1, { below: 0.7 })(0, 0))

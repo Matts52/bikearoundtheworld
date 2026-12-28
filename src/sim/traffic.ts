@@ -57,6 +57,8 @@ const GAP = 5, SHORT_GAP = 3
 const LEAVE = 0.4
 /** Seconds at the line, about a whole turn of the lights, after which others let someone go first. ASSUMED. */
 const PATIENCE = 50
+/** Two arms that meet at more than this angle, in radians, face each other. */
+const OPPOSITE = 2.6
 
 const ahead = (rider: Rider, p: Vec) => Math.abs(angleDiff(Math.atan2(p[1] - rider.p[1], p[0] - rider.p[0]), rider.heading)) < 0.8
 export class Traffic {
@@ -85,7 +87,6 @@ export class Traffic {
   /** Junctions with lights, in such a city. */
   private lit = new Set<number>()
   private readonly ease = new Set<Approach>()
-  private readonly circle: Set<number>
   /** Who is at the front of each lane into such a junction, in the order they go. */
   private order = new Map<number, Vehicle[]>()
   /** Vehicles that have left it, with their tail still inside. */
@@ -107,7 +108,7 @@ export class Traffic {
 
   private ground: Ground | null
   constructor(graph: LaneGraph, seed: number, cars: number, bikes: number, people = 0, ground?: Ground) { this.ground = ground?.decks.size ? ground : null; this.graph = graph; this.chance = rng(seed); this.cars = cars; this.bikes = bikes; this.people = new People(graph, seed, people, this.ground)
-    this.silent = graph.rules.facts?.signs.silence === 'unknown'; this.rightFirst = !!graph.rules.law?.rules.rightFirst; this.circle = this.silent ? circlesOf(graph) : new Set()
+    this.silent = graph.rules.facts?.signs.silence === 'unknown'; this.rightFirst = !!graph.rules.law?.rules.rightFirst
     if (this.silent) for (const j of graph.junctions) if (j.signal && j.approaches.length > 2) this.lit.add(j.id)
     if (this.silent) for (const j of graph.junctions) if (j.approaches.length > 2 && j.approaches.some((a) => a.unsure)) {
       this.open.add(j.id)
@@ -152,14 +153,14 @@ export class Traffic {
       const line = new Line(pts), approach = this.graph.approachOf(edge.id, dir), j = approach && this.graph.junctions[approach.junction]
       const back = j && j.approaches.length > 2 ? (j.marked ? 4.6 : 1.6) : 0
       leg = { key, line, run, stopAt: Math.max(0.2, line.length - (bike ? back : this.clearLine(line, back, approach))), limit: ((edge.speed?.mph ?? this.graph.rules.speed) * 0.447) * (edge.src.cls === 'service' ? 0.5 : 1), approach, to: null }
-      if (this.circle.has(edge.id)) leg.limit = Math.min(leg.limit, clamp(Math.sqrt(2.2 * (line.length / Math.max(0.05, Math.abs(angleDiff(line.place(line.length).heading, line.place(0).heading))))), 4, 14)) // as in any bend
+      if (this.round(edge)) leg.limit = Math.min(leg.limit, clamp(Math.sqrt(2.2 * (line.length / Math.max(0.05, Math.abs(angleDiff(line.place(line.length).heading, line.place(0).heading))))), 4, 14)) // as in any bend
       this.legs.set(key, leg)
     }
     return leg
   }
   /** Metres before the end of a lane at which to wait. Where streets meet at a sharp angle, that is before the lanes of the other one begin to overlap this one. */
   private clearLine(line: Line, back: number, ap: Approach | undefined): number {
-    if (!ap || !this.open.has(ap.junction) || this.circle.has(ap.edge)) return back
+    if (!ap || !this.open.has(ap.junction) || this.round(this.graph.edges[ap.edge])) return back
     const others: Line[] = []
     for (const o of this.graph.junctions[ap.junction].approaches) if (o.edge !== ap.edge) { const e = this.graph.edges[o.edge]; for (const l of this.graph.lanes(e, 1).concat(e.src.oneway ? [] : this.graph.lanes(e, -1))) others.push(new Line(e.line.offset((l.from + l.to) / 2, e.trimA, Math.max(e.trimA + 0.5, e.line.length - e.trimB)))) }
     for (let d = back; d < Math.min(20, line.length * 0.5); d += 0.5) { const p = line.place(line.length - d).p; if (!others.some((l) => l.nearest(p).d < 2.3)) return d }
@@ -218,9 +219,9 @@ export class Traffic {
     // Nobody drives into a dead end or off the map if there is another way.
     const open = all.filter((t) => this.exitsOf(t, bike).length)
     if (open.length) all = open
-    if (this.circle.has(run.edge.id)) { // nobody drives round and round
-      const off = all.filter((t) => !this.circle.has(t.edge.id))
-      if (off.length && off.length < all.length) all = this.chance() < LEAVE ? off : all.filter((t) => this.circle.has(t.edge.id))
+    if (this.round(run.edge)) { // nobody drives round and round
+      const off = all.filter((t) => !this.round(t.edge))
+      if (off.length && off.length < all.length) all = this.chance() < LEAVE ? off : all.filter((t) => this.round(t.edge))
     }
     const weigh = (t: Turn) => (Math.abs(t.turn) < 0.5 ? 6 : 1.3) * (!bike && this.gate(t) ? WALLED : 0.15 + (bike ? (this.graph.bike(t.edge, t.dir) ? 4 : 0.6) : this.busy(t.edge)))
     let r = this.chance() * all.reduce((s, t) => s + weigh(t), 0)
@@ -536,8 +537,10 @@ export class Traffic {
   }
 
   // ---------- Junctions where nobody knows who must stop
+  /** Part of a roundabout, as the map says. A circle that it does not call one gets no priority: whether it has any is not known. */
+  private round(e: Edge) { return this.silent && !!e.src.roundabout }
   /** 2 in a roundabout, which goes before those entering (Article 42, part XV) unless a sign says otherwise. 0 at a sign. All others are equal, however busy the street. */
-  private level(a: Approach) { return a.control === 'stop' || a.control === 'yield' ? 0 : this.circle.has(a.edge) ? 2 : 1 }
+  private level(a: Approach) { return a.control === 'stop' || a.control === 'yield' ? 0 : this.round(this.graph.edges[a.edge]) ? 2 : 1 }
   private eta(v: Vehicle) { return Math.max(0, v.leg.stopAt - v.s - v.len / 2) / Math.max(1, v.v) }
   /** As fast as a driver goes on the way to a junction where nobody knows who must stop, also one that is close behind this one: they can always stop at its line. */
   private easing(v: Vehicle, want: number): number {
@@ -895,31 +898,4 @@ export function idm(v: number, top: number, gap: number, lead: number, bike: boo
   if (gap === Infinity) return A * Math.max(-2, free)
   const want = s0 + Math.max(0, v * T + (v * (v - lead)) / (2 * Math.sqrt(A * B)))
   return A * (Math.max(-2, free) - (want / Math.max(0.05, gap)) ** 2)
-}
-const OPPOSITE = 2.6
-const rounds = new WeakMap<LaneGraph, Set<number>>()
-/** The streets that make up roundabouts, found by their shape: one-way pieces that bend left all the way round, with no corner. A piece that the map itself calls one always counts; not every city's pack keeps that word. */
-export function circlesOf(g: LaneGraph): Set<number> {
-  const known = rounds.get(g)
-  if (known) return known
-  const out = new Set<number>(), way = (a: Vec, b: Vec) => Math.atan2(b[1] - a[1], b[0] - a[0]), one = (e: Edge) => e.src.kind === 'street' && e.src.oneway && g.carMay(e, 1)
-  for (const first of g.edges) {
-    if (!one(first) || out.has(first.id)) continue
-    const ring = [first], pts: Vec[] = [...first.line.pts]
-    let length = first.line.length, on = first
-    while (on.b !== first.a && length < 400 && ring.length < 40) {
-      const end = way(pts[pts.length - 2], pts[pts.length - 1])
-      // At a way out, the circle is the one further to the left.
-      const next = g.at[on.b].map((id) => g.edges[id]).filter((e) => one(e) && e.a === on.b && !ring.includes(e)).map((e) => ({ e, turn: angleDiff(way(e.line.pts[0], e.line.pts[1]), end) })).filter((x) => Math.abs(x.turn) < 1).sort((a, b) => b.turn - a.turn || a.e.id - b.e.id)[0]
-      if (!next) break
-      on = next.e; ring.push(on); length += on.line.length; pts.push(...on.line.pts.slice(1))
-    }
-    if (on.b !== first.a || length > 400 || pts.length < 7) continue
-    const loop = pts.slice(0, -1), n = loop.length, turns = loop.map((p, i) => angleDiff(way(p, loop[(i + 1) % n]), way(loop[(i + n - 1) % n], p)))
-    const mid: Vec = [loop.reduce((sum, p) => sum + p[0], 0) / n, loop.reduce((sum, p) => sum + p[1], 0) / n], out2 = loop.map((p) => dist(p, mid))
-    if (Math.abs(turns.reduce((a, b) => a + b, 0) - 2 * Math.PI) < 0.1 && Math.max(...turns.map(Math.abs)) < 1.1 && Math.max(...out2) < 1.6 * Math.min(...out2)) for (const e of ring) out.add(e.id)
-  }
-  for (const e of g.edges) if (e.src.roundabout) out.add(e.id)
-  rounds.set(g, out)
-  return out
 }

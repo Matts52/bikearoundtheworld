@@ -29,8 +29,8 @@ export class HudView {
       const seen = new ResizeObserver((all) => { for (const { target: t } of all) if (t instanceof HTMLElement && t.offsetHeight) this.el.style.setProperty(t === blade ? '--blade' : '--turn', `${t.offsetTop + t.offsetHeight + 8}px`) }); seen.observe(blade); seen.observe(this.turn)
     }
   }
-  /** Where names come in two languages the line of credits is long too: what stands at the bottom goes above it. Not while the licence notice is open: that one was asked for. */
-  above(credit: HTMLElement) { if (this.game.names.two) new ResizeObserver(() => { if (credit.offsetHeight && !credit.querySelector('details')?.open) this.el.style.setProperty('--credit', `${credit.offsetHeight}px`) }).observe(credit) }
+  /** The line of credits is long in some cities, and two or three lines in a narrow window: what stands at the bottom, menus too, goes above it. Not while the licence notice is open: that one was asked for. */
+  above(credit: HTMLElement) { new ResizeObserver(() => { if (credit.offsetHeight && !credit.querySelector('details')?.open) document.documentElement.style.setProperty('--credit', `${credit.offsetHeight}px`) }).observe(credit) }
   /** The first ride shows the keys; they go once the rider is moving. */
   hint(on: boolean) {
     const c = this.game.controls, key = (a: keyof typeof ACTIONS) => (c.keysFor(a)[0] ?? 'none').replace(/^Key|^Digit/, '').replace('ShiftLeft', 'Shift').replace('Escape', 'Esc').replace('Arrow', '')

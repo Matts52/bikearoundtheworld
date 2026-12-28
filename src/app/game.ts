@@ -25,7 +25,7 @@ import { Controls } from './input.ts'
 import { Names } from './names.ts'
 import { type Fetch, Nearby } from './nearby.ts'
 import { type Action, type Amount, type Life, LIFE, madeIn, mark, type Ride, type SavedRoute, Store } from './save.ts'
-import { walkAt } from './walking.ts'
+import { goesUnder, walkAt } from './walking.ts'
 
 const STEP = 1 / 60
 const FETCHING = 'Fetching the streets around you'
@@ -42,6 +42,7 @@ export interface Hud {
 }
 /** Seconds a note stays alone before the next one of its kind may take its place. */
 const READ = 5
+const NO_LEVEL = { at: -1, of: '' }, levelOf = (w: Watch) => `${w.low ?? ''} ${w.level}`
 /** Milliseconds a note stays on screen: the longer, the longer. */
 export const upFor = (text: string) => 3200 + text.length * 55
 /** How often a ride is told in full what to do where nobody knows who must stop. After that a note says only that nobody knows. */
@@ -175,7 +176,7 @@ export class Game {
     }
     if (this.ride && !this.ride.done) this.keepRide()
     const call = ++this.begun // a later start wins over one that is still fetching
-    this.starting = true; this.held = 0; this.goal = goal; this.auto = auto; this.bike = newBike(p, angleDiff(heading, 0), z); this.past = []; this.notes = []; this.told.clear(); this.asked.clear(); this.wasOn = null; this.lastTold = this.gone = -Infinity; this.lastRank = LESSER; this.crossing = this.holding = null; this.whole = 0; this.cool = 0; this.bank = 0; this.tick = 0; this.broke = { red: -99, stop: -99 }; this.slowest = Infinity; this.lastHit = -99; this.wrongFor = 0; this.hud.waiting = false; this.planned = route
+    this.starting = true; this.held = 0; this.goal = goal; this.auto = auto; this.bike = newBike(p, angleDiff(heading, 0), z); this.past = []; this.notes = []; this.told.clear(); this.asked.clear(); this.wasOn = null; this.lastTold = this.gone = -Infinity; this.lastRank = LESSER; this.lastLevel = NO_LEVEL; this.crossing = this.holding = null; this.whole = 0; this.cool = 0; this.bank = 0; this.tick = 0; this.broke = { red: -99, stop: -99 }; this.slowest = Infinity; this.lastHit = -99; this.wrongFor = 0; this.hud.waiting = false; this.planned = route
     this.traffic = new Traffic(graph, this.seed, 0, 0, 0, this.city.ground); this.crowded.clear(); this.crowd(); this.traffic.fill(this.bike)
     for (let i = 0; i < 90; i++) this.traffic.step(1 / 30, { ...this.bike, v: 0 })
     this.follow(route); this.pilot = auto && route ? this.pilotFor(route) : null
@@ -203,7 +204,7 @@ export class Game {
     return new Pilot(graph, route.pts, (e, p, s) => ground.level(e, p, z[Math.min(n, Math.round((s / line.length) * n))]))
   }
   follow(route: Route | null) {
-    this.crossing = this.holding = null; this.route = route; this.guide = route ? { line: new Line(route.pts), s: 0, lost: 0 } : null
+    this.crossing = this.holding = null; this.lastLevel = { ...this.lastLevel, at: -1 }; this.route = route; this.guide = route ? { line: new Line(route.pts), s: 0, lost: 0 } : null
     if (this.pilot && route) this.pilot = this.pilotFor(route)
     this.view.setRoute(this.auto ? null : route); this.marks()
   }
@@ -531,6 +532,8 @@ export class Game {
     let cross: Watch | null = null, other: Watch | null = null
     for (const w of r.watch) {
       if (w.at < s - 1 || w.at > s + far || this.told.has(key(w)) || w.text === unsaid(this.city.graph)) continue // that one is said where it is so, at the junction
+      if (w.once && this.whole >= WHOLE) continue // a small road like the last ones: the sign on screen says that nobody knows who must stop
+      if (w.kind === 'stress' && (w.at < this.lastLevel.at || levelOf(w) === this.lastLevel.of)) continue // the level is on screen all the time, so a word only when it is another one
       if (w.kind === 'crossing') cross ??= w
       else if ((rank(w) < LESSER || w.at < 5 || (w.at - s > v * 1.5 && w.at - s < v * 3 * READ)) && (!other || rank(w) < rank(other))) other = w // the lesser ones not when it is too late to be of use
     }
@@ -541,9 +544,12 @@ export class Game {
     this.lastTold = now; this.lastRank = rank(next)
     this.say(inUnits(this.ahead({ ...next, text: next.short && this.whole >= WHOLE ? next.short : next.text }), this.units), 'watch', key(next), 1e6); if (next.short) this.whole++
     if (next.kind === 'crossing') { this.crossing = next.at; this.holding = this.noteId }
+    if (next.kind === 'stress') this.lastLevel = { at: next.at, of: levelOf(next) }
   }
   private lastTold = -Infinity
   private lastRank = LESSER
+  /** The last stress level told in this ride, and where it starts. */
+  private lastLevel = NO_LEVEL
   /** Where the road is that the note on screen tells how to cross. */
   private crossing: number | null = null
   /** How often this ride has been told that in full. */
@@ -560,6 +566,8 @@ export class Game {
     if (foot) this.say(`${foot.walk.name ?? 'This'} is a ${foot.kind} for walking. Get off and push.`, 'info', `foot${foot.walk.name}`, 90)
     if (!this.on) return
     const { edge } = this.on, { stress } = this.hud
+    const under = goesUnder(this.city, edge), end = under?.ends.find((p) => dist(p, b.p) < 35 && Math.cos(angleDiff(Math.atan2(p[1] - b.p[1], p[0] - b.p[0]), b.heading)) > 0.5)
+    if (end) this.say(under!.text, 'info', `under${edge.id}`, 90)
     if (stress && isOpen(stress) && surface === 'road' && !this.store.data.dots) { this.store.data.dots = true; this.store.write(); this.say(`Dots mean the map does not say. ${edge.src.kind === 'path' ? 'What parts you from the cars' : 'The speed sign on the street'} decides how it feels.`, 'info', 'dots', 1e6) }
     if (!foot && surface === 'off' && b.v > 0.5) this.say(`Off the road you walk the bike. ${this.city.settings.sidewalk}`, 'info', 'walk', 90)
     const wrong = b.v > 1 ? this.city.graph.against(b.p, b.heading, (e) => this.level(e)) : null

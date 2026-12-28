@@ -4,9 +4,9 @@ import { test } from 'node:test'
 import { Game, inUnits } from '../src/app/game.ts'
 import { Names } from '../src/app/names.ts'
 import { DEFAULTS, Store } from '../src/app/save.ts'
-import { goesRound, walkingOf } from '../src/app/walking.ts'
+import { goesRound, goesUnder, walkingOf } from '../src/app/walking.ts'
 import type { Vec } from '../src/geo/coords.ts'
-import { Line } from '../src/geo/polyline.ts'
+import { dist, Line } from '../src/geo/polyline.ts'
 import { rng } from '../src/geo/random.ts'
 import { fromGpx } from '../src/route/gpx.ts'
 import { MODES, type Route, Router } from '../src/route/router.ts'
@@ -55,6 +55,14 @@ test('1: an open street is dots in no level\'s colour, its badge asks, and its w
   assert.equal(drawn.slice(0, from).filter((d) => d.startsWith('#b5303a')).length, 1, 'only the street whose limit is known has a colour'); assert.equal(drawn.slice(from).filter((d) => d.startsWith('#b5303a')).length, 0, 'dots come last')
   const mark = badge(s) as unknown as El; assert.equal(mark.words(), '?'); assert.match(mark.className, /open/); assert.match(levelName(s), /^Not known: \w+ (to|or) \w+$/)
   assert.equal((levels({ byLevel: { 1: 520, 2: 0, 3: 0, 4: 0 }, length: 1000, open: 480 }) as unknown as El).at['aria-label'], 'Calm 52%, Easy 0%, Busy 0%, Hard 0%, not known 48%')
+})
+test('a mapped shore is drawn along its own line with its islands left out, and a sea known by its height in squares as before', { skip: home.skip }, () => {
+  /** What the sea's colour fills: how, and the points of the path. */
+  const drawn = (g: Game, cam: { x: number; y: number }) => { const out: { how: string; pts: Vec[] }[] = []; let pts: Vec[] = []; const ctx = new Proxy({} as Record<string, unknown>, { set: (o, k: string, v) => { o[k] = v; return true }, get: (o, k: string) => k === 'beginPath' ? () => { pts = [] } : k === 'moveTo' || k === 'lineTo' ? (x: number, y: number) => pts.push([x, y]) : k === 'fill' ? (rule = 'nonzero') => o.fillStyle === '#b5cfdc' && out.push({ how: rule as string, pts }) : k === 'fillRect' ? (x: number, y: number) => o.fillStyle === '#b5cfdc' && out.push({ how: 'square', pts: [[x, y]] }) : o[k] ?? (() => ({ width: 0 })) }); ctx.canvas = { width: 400 }
+    drawMap(ctx as unknown as CanvasRenderingContext2D, g, 400, 400, { ...cam, k: 1, turn: 0 }); return out }
+  const c = made([{ pts: [[0, 0], [300, 0]] }]), shore: Vec[] = [[0, -50], [300, -73], [300, -400], [0, -400]], island: Vec[] = [[100, -200], [150, -210], [120, -260]]; Object.assign(c.ground, { sea: { rings: [shore, island] } })
+  assert.deepEqual(drawn(play(c), { x: 150, y: 0 }), [{ how: 'evenodd', pts: [...shore, ...island] }])
+  const sf = open(home as unknown as typeof baku), [w, s, , n] = sf.city.info.bounds, seen = drawn(sf, { x: w + 100, y: (s + n) / 2 }).filter((x) => x.how !== 'nonzero'); assert.ok(seen.length > 5); assert.ok(seen.every((x) => x.how === 'square'))
 })
 const about = (b: number): GradeKnown => ({ how: 'estimate', band: b / 100 }), read = (g: number, k: GradeKnown) => { const s = slope(g / 100, k); return `${s.word} ${s.text}`.trim() }
 test('3: a grade in words, row by row and at the edges', () => {
@@ -123,6 +131,9 @@ test('BUG-8: a card in Saskatoon says metres before anything was chosen, in San 
   const g = open(saskatoon), stops = [[-106.670, 52.1335], [-106.655, 52.118]].map((p) => g.local(p as [number, number])), s = new Scout(g) as unknown as { option(m: string, r: Route): El }
   for (const m of MODES) { const t = say(s.option(m, g.plan(stops, m)!)); assert.doesNotMatch(t, /\d (ft|mi)\b/); assert.match(t, /\d k?m\b/) }
   assert.match(say(planned(open(home as unknown as typeof baku)).s.side), /\d ft\b/)
+  // The card of a park too.
+  const card = (from: typeof baku) => { const c = open(from), park = c.city.streets.areas.find((a) => a.kind === 'park' && a.name)!, x = new Scout(c) as unknown as { pickPark(p: { name: string }, at: Vec, x: number, y: number): void; about: El }; x.pickPark(park, park.ring[0], 0, 0); return say(x.about) }
+  assert.match(card(saskatoon as unknown as typeof baku), /, \d+ m from here\./); assert.match(card(home as unknown as typeof baku), /, \d+ ft from here\./)
 })
 test('a ride keeps metres nobody can score apart, and a save from before opens', { skip: baku.skip }, async () => {
   const g = open(baku), e = g.city.graph.edges.find((x) => x.src.bikeOk && !x.inner && x.line.length > 120 && ([1, -1] as Dir[]).every((d) => g.city.graph.bikeMay(x, d) && isOpen(g.router.stressOf(x, d))))!
@@ -135,6 +146,33 @@ test('a file that cannot be followed to its end, or leaves the map, says which p
   const none = { missed: 0, before: 0, after: 0, outside: 0 }; assert.equal(partly('a.gpx', 'km/h', none), 'Matched a.gpx to these streets.'); assert.equal(partly('a.gpx', 'km/h', { ...none, missed: 300 }), 'Matched a.gpx, except about 300 m that could not be followed here.')
   assert.equal(partly('a.gpx', 'km/h', { ...none, missed: 1100, after: 1100 }), 'Matched a.gpx, but the last 1.1 km of this file could not be followed here.'); assert.equal(partly('a.gpx', 'mph', { ...none, before: 1609, after: 1609 }), 'Matched a.gpx, but the first 1.0 mi and the last 1.0 mi of this file could not be followed here.')
   assert.equal(partly('a.gpx', 'km/h', { ...none, outside: 1500 }), 'Matched a.gpx to these streets. About 1.5 km of it lies off this map.'); assert.equal(typeof fromGpx, 'function')
+})
+test('a file that runs off the map says so on screen when it is read, and one that cannot be read says that', { skip: saskatoon.skip }, async () => {
+  const g = open(saskatoon as unknown as typeof baku), s = new Scout(g) as unknown as { read(f: unknown): Promise<void>; side: El }, r = g.plan(g.city.settings.ride.stops.map((p) => g.local(p)), 'calm')!, [w, , , n] = g.city.info.bounds
+  const file = (name: string, pts: Vec[]) => ({ name, text: async () => `<gpx version="1.1"><trk><trkseg>${pts.map((p) => g.world(p)).map(([lon, lat]) => `<trkpt lat="${lat}" lon="${lon}"/>`).join('')}</trkseg></trk></gpx>` })
+  const away = Array.from({ length: 60 }, (_, i): Vec => [w - 1675 + i * 25, n + 200]), message = () => say(s.side.all().find((e) => e.at.role === 'status' && e.tag === 'p')!)
+  await s.read(file('home.gpx', [...away, ...r.pts])); assert.match(message(), /home\.gpx[\s\S]*lies off this map\./); const km = Number(message().match(/About ([\d.]+) km/)![1]); assert.ok(km >= 1.5 && km < 1.6 + dist(away[59], r.pts[0]) / 1000, `${km} km off the map`)
+  await s.read(file('here.gpx', r.pts)); assert.equal(message(), 'Matched here.gpx to these streets.')
+  await s.read({ name: 'bad.gpx', text: async () => 'not a route' }); assert.ok(message().length > 10); assert.doesNotMatch(message(), /Matched/)
+})
+/** A straight street whose middle is an underpass the map leaves out, and one that just ends. */
+const cut = () => { const c = made([{ pts: [[0, 0], [200, 0]], name: 'Under' }, { pts: [[260, 0], [460, 0]], name: 'Under' }, { pts: [[0, 100], [200, 100]], name: 'Ends' }]); c.streets.underpasses = [{ name: 'Under', kind: 'street', ends: [[200, 0], [260, 0]] }]; return c }
+test('a street that stops where its underpass is left out says so on its card, and no other street does', () => {
+  const c = cut(), s = new Scout(play(c)) as unknown as { pick(p: Vec, x: number, y: number): void; about: El; cam: { k: number } }, words = 'The street goes on through an underpass that this map leaves out.'; s.cam.k = 2
+  const card = (p: Vec) => { s.pick(p, 0, 0); return say(s.about) }; assert.ok(card([100, 0]).includes(words)); assert.ok(card([400, 0]).includes(words)); assert.ok(!card([100, 100]).includes('underpass'))
+  assert.equal(goesUnder(c, c.graph.edges[2]), null); assert.equal(goesUnder(made([{ pts: [[0, 0], [200, 0]] }]), c.graph.edges[0]), null, 'a city that leaves none out')
+})
+test('both underpasses left out of Baku are told to a rider who gets there, riding towards them and not away', { skip: baku.skip }, async () => {
+  const g = open(baku), list = (g.city.streets.underpasses ?? []).filter((u) => u.kind === 'street'); assert.deepEqual(list.map((u) => u.name).sort(), ['Füzuli küçəsi', 'Mirzəağa Əliyev küçəsi'].sort())
+  for (const u of list) for (const q of u.ends) { const e = g.city.graph.edges.find((x) => goesUnder(g.city, x)?.ends.some((p) => dist(p, q) < 3))!, last = dist(e.line.place(e.line.length).p, q) < 3
+    for (const towards of [true, false]) { await g.begin(g.router.find([e.line.place(5).p, e.line.place(e.line.length - 5).p], 'calm') ?? g.plan(g.city.settings.ride.stops.map((p) => g.local(p)), 'calm')!, 'x'); g.route = null; g.notes = []
+      const at = e.line.place(last ? e.line.length - 25 : 25); Object.assign(g.bike, { p: [...at.p], heading: at.heading + (last === towards ? 0 : Math.PI), v: 2, z: NaN })
+      for (let i = 0; i < 30; i++) (g as unknown as { step(i: unknown): void }).step({ pedal: 1, brake: 0, steer: 0, push: false })
+      assert.equal(g.notes.some((n) => /goes on through an underpass that this map leaves out/.test(n.text)), towards, `${u.name}, ${towards ? 'towards' : 'away'}`) } }
+})
+test('how we know: Baku says what of its drawing is our own, and the other cities have nothing to say', { skip: baku.skip || home.skip || saskatoon.skip }, () => {
+  const card = (from: typeof baku) => { const g = open(from), { s } = planned(g), e = g.city.graph.edges.find((x) => x.src.bikeOk && !x.inner && x.line.length > 80)!; s.cam.k = 2; s.pick(e.line.place(40).p, 0, 0); (s.about.all().find((b) => b.tag === 'button' && /How do we know/.test(b.words())) as unknown as { onclick(e: unknown): void }).onclick({ target: { remove() {} } }); return { words: say(s.about), drawn: g.city.settings.drawn } }
+  const b = card(baku); assert.match(b.drawn!, /height/i); assert.match(b.drawn!, /wall/); assert.ok(b.words.includes(b.drawn!)); for (const c of [home, saskatoon]) assert.equal(card(c as unknown as typeof baku).drawn, undefined)
 })
 test('a city nobody could check says so on the title and beside how we know, and no other city does', { skip: baku.skip || home.skip || saskatoon.skip }, () => {
   const words = 'Not checked on the street. Baku here is what the map says; almost none of it could be compared with recent photos. Do not plan a real ride on it alone.'
@@ -187,7 +225,7 @@ test('two notes of one kind at one place are both told, before it, and the way o
   // And in the real city: every street whose bikeway has two notes at one place.
   const p = g.city.info.bounds, chance = rng(11); let pairs = 0
   for (let i = 0; i < 40; i++) { const r = g.plan([0, 1].map(() => [p[0] + chance() * (p[2] - p[0]), p[1] + chance() * (p[3] - p[1])] as Vec), MODES[i % 3]); if (!r) continue
-    const two = r.watch.filter((w) => w.at > 150 && r.watch.some((o) => o !== w && o.at === w.at && o.kind === w.kind)); if (!two.length) continue
+    const two = r.watch.filter((w) => w.at > 150 && w.kind !== 'stress' && r.watch.some((o) => o !== w && o.at === w.at && o.kind === w.kind)); if (!two.length) continue
     pairs++; const heard = await ridden(g, r); for (const w of two) assert.ok(heard.some((x) => x.text === inUnits(w.text, g.units) || x.text === w.short), `never told: ${w.text}`) }
   assert.ok(pairs > 2, `${pairs} rides have such a place`)
 })
@@ -196,8 +234,8 @@ test('no note comes up once its place is behind, at three speeds, and one that m
   for (let i = 0; i < 24; i++) { const r = g.plan([0, 1].map(() => [w0 + chance() * (e0 - w0), s0 + chance() * (n0 - s0)] as Vec), 'calm'); if (!r) continue
     const v = [4, 6, 8][i % 3], said = await ridden(g, r, v)
     for (const x of said) { notes++; assert.ok(r.watch.some((w) => (inUnits(w.text, g.units) === x.text || w.short === x.text) && w.at >= x.from - 1 && w.at < x.from + v * 20 + 1), `at ${x.from.toFixed(0)} m, behind its place or far too early: ${x.text}`) }
-    for (const w of r.watch) if ((w.kind === 'law' || w.kind === 'crossing') && w.at > 100 && !nobody(w)) assert.ok(said.some((x) => (inUnits(w.text, g.units) === x.text || w.short === x.text) && x.from <= w.at - v * 2), `not told in time: ${w.at.toFixed(0)} ${w.text}`) }
-  assert.ok(notes > 100)
+    for (const w of r.watch) if ((w.kind === 'law' || w.kind === 'crossing') && w.at > 100 && !nobody(w) && !w.once) assert.ok(said.some((x) => (inUnits(w.text, g.units) === x.text || w.short === x.text) && x.from <= w.at - v * 2), `not told in time: ${w.at.toFixed(0)} ${w.text}`) }
+  assert.ok(notes > 60, `${notes} notes`)
 })
 test('in Saskatoon too: of two notes at one place the second is told when the first has been read, and nothing else is new', { skip: saskatoon.skip }, async () => {
   const g = open(saskatoon as unknown as typeof baku), [w0, s0, e0, n0] = g.city.info.bounds, chance = rng(5), inside = g as unknown as { locate(): void; traffic: { time: number } }; let pairs = 0
@@ -221,6 +259,21 @@ test('who must stop is told in full twice in a ride, then in short', { skip: bak
     for (let s = 0; s < r.length; s += 0.6) { const at = line.place(s); Object.assign(g.bike, { p: at.p, heading: at.heading, v: 6, z: z[Math.min(z.length - 1, Math.round(s / 4))] }); inside.traffic.time += 0.1; inside.locate(); for (const n of g.notes) said.set(n.id, n.text) }
     assert.equal([...said.values()].filter((x) => /Slow down, look both ways, be ready to stop/.test(x)).length, 2, `ride ${i}, ${r.missing.nobodyKnows} junctions nobody knows`) }
   assert.ok(rides > 2)
+})
+test('a stress level is told when it changes, not again when the next street has the same; a small crossing nobody knows is not told after two', { skip: baku.skip }, async () => {
+  const g = open(baku), own = g.plan(g.city.settings.ride.stops.map((p) => g.local(p)), 'calm')!, stress = (at: number, text: string, level: 3 | 4, low?: 1 | 2) => ({ at, p: [0, 0] as Vec, kind: 'stress' as const, text, level, ...(low ? { low } : {}) }), ride = (watch: Route['watch']) => ridden(g, { ...own, watch }).then((l) => l.map((x) => x.text))
+  assert.deepEqual(await ride([stress(100, 'A hard', 4), stress(300, 'B hard', 4), stress(500, 'C busy', 3), stress(700, 'D easy to hard', 4, 2), stress(900, 'E easy to hard', 4, 2), stress(1100, 'F hard', 4)]), ['A hard', 'C busy', 'D easy to hard', 'F hard'])
+  assert.deepEqual(await ride([stress(100, 'A hard', 4), stress(140, 'B hard', 4), stress(150, 'C busy', 3)]), ['A hard', 'C busy'], 'one passed over does not come up later')
+  const road = (at: number, n: number, more: object) => ({ at, p: [0, 0] as Vec, kind: 'crossing' as const, text: `Crossing ${n}. All of it`, short: `Crossing ${n}. Not known who must stop`, ...more })
+  assert.deepEqual(await ride([1, 2, 3, 4, 5].map((n) => road(n * 200, n, n === 4 ? {} : { once: true }))), ['Crossing 1. All of it', 'Crossing 2. All of it', 'Crossing 4. Not known who must stop'])
+})
+test('a crossing just after the start is told, also when the rider starts from rest', { skip: baku.skip }, async () => {
+  const g = open(baku), own = g.plan(g.city.settings.ride.stops.map((p) => g.local(p)), 'calm')!, inside = g as unknown as { locate(): void; traffic: { time: number } }
+  for (const at of [3, 12, 20, 33]) { const r = { ...own, watch: [{ at: 0, p: [0, 0] as Vec, kind: 'stress' as const, level: 4 as const, text: 'A street' }, { at, p: [0, 0] as Vec, kind: 'crossing' as const, text: 'Crossing the road' }] }, line = new Line(r.pts); await g.begin(r, 'x')
+    let first: number | null = g.notes.some((n) => /Crossing the road/.test(n.text)) ? 0 : null
+    // From rest, 1 m/s faster each second.
+    for (let t = 0; first === null && t < 12; t += 0.1) { const s = (t * t) / 2, p = line.place(s); Object.assign(g.bike, { p: p.p, heading: p.heading, v: t }); inside.traffic.time += 0.1; inside.locate(); if (g.notes.some((n) => /Crossing the road/.test(n.text))) first = s }
+    assert.ok(first !== null && first <= Math.max(0, at - 8), `the crossing at ${at} m was told at ${first} m`) }
 })
 test('a ride on paths alone gets no word about speed limits, and no way is praised for what is known', { skip: baku.skip }, () => {
   const g = open(baku), { s, r } = planned(g); assert.ok(r.missing.noLimit < 5, 'the suggested ride has no street without a limit'); assert.doesNotMatch(unknowns(g, r), /speed limit|It is known|[Ee]very street|every junction/); assert.doesNotMatch(say(s.side), /has a known speed limit|It is known who/)

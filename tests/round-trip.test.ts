@@ -9,6 +9,7 @@ import { CITIES } from '../src/world/cities.ts'
 import { pack } from './load.ts'
 import { made, type Street } from './made-city.ts'
 
+const length = (pts: Vec[]) => pts.reduce((m, p, i) => (i ? m + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0), 0)
 const near = (a: number, b: number) => Math.abs(a - b) <= b * 0.01
 for (const { id, name, ride } of CITIES) {
   const { load, skip } = pack(id)
@@ -23,7 +24,19 @@ for (const { id, name, ride } of CITIES) {
     for (const mode of MODES) { const r = router.find(ride.stops.map(([lon, lat]) => toLocal(lon, lat)), mode); assert.ok(r, `no ${mode} way for the suggested ride`); send(`the suggested ride, ${mode}`, r) }
     const place = (): Vec => [w + chance() * (e - w), s + chance() * (n - s)]
     for (let i = 0; i < 90; i++) { const r = router.find([place(), place()], MODES[i % 3]); if (r && r.length > 150) send(`trip ${i}`, r) }
-    assert.ok(sent > 20, `only ${sent} rides`); assert.deepEqual(off, [])
+    // There and back, by way of a stop, and in laps, as recorded rides go.
+    const laps: Vec[] = []
+    for (let i = 0; i < 24; i++) {
+      const a = place(), b = place(), r = router.find([a, b, i % 3 === 2 ? place() : a], MODES[(i >> 2) % 3])
+      if (!r || r.length < 600) continue
+      send(`trip ${i}, ${i % 3 === 2 ? 'by way of a stop' : 'there and back'}`, r)
+      if (i % 3 === 1) send(`trip ${i}, two laps`, { ...r, length: r.length * 2, pts: [...r.pts, ...r.pts] })
+      if (i % 3 !== 2 && !laps.length) while (length(laps) < 50_000) laps.push(...r.pts)
+    }
+    assert.ok(sent > 40, `only ${sent} rides`); assert.deepEqual(off, [])
+    // 50 km takes 0.1 to 0.3 s. It took 2 to 11 s, during which the page stood still.
+    const from = process.cpuUsage(), m = router.match(laps)!, { user } = process.cpuUsage(from)
+    assert.ok(near(m.route.length, length(laps)) && m.missed < 40, `${m.route.length} of ${length(laps)}, ${m.missed} missed`); assert.ok(user < 2e6, `${user / 1e6} s`)
   })
 }
 test('a file with heights carries the words their licence asks for, as the pack has them, and one without them does not', () => {
@@ -40,16 +53,43 @@ for (const { id, name, ride } of CITIES) {
     if (id !== 'baku') assert.equal(notice, undefined); else { assert.match(notice!, /WorldDEM-30 © DLR e\.V\. 2010-2014 and © Airbus/); assert.match(notice!, /do not incur any liability/); assert.ok(text.includes(notice!), 'word for word') }
   })
 }
-const over = (pts: Vec[]) => pts.reduce((m, p, i) => (i ? m + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0), 0)
 test('a file that cannot be followed to its end says how much is left over, and where', () => {
   const c = made([{ pts: [[-300, 0], [0, 0]], kmh: 30 }, { pts: [[0, 0], [300, 0]], kmh: 30 }]); Object.assign(c.info, { origin: { lon: 49.844, lat: 40.369 }, bounds: [-800, -800, 800, 800] })
   const router = new Router(c), { toLonLat } = projection(c.info.origin), street: Vec[] = Array.from({ length: 57 }, (_, i) => [-280 + i * 10, -2]), field: Vec[] = Array.from({ length: 31 }, (_, i) => [280, i * 10 + 8])
   const back = (pts: Vec[]) => fromGpx(c, router, pts.map((p) => { const [lon, lat] = toLonLat(...p); return `<trkpt lat="${lat}" lon="${lon}"/>` }).join('')), is = (a: number, b: number) => assert.ok(Math.abs(a - b) < 20, `${a.toFixed(0)}, not ${b.toFixed(0)}`)
   const whole = back(street); is(whole.route.length, 560); is(whole.before, 0); is(whole.after, 0); assert.equal(whole.outside, 0)
   // On across a field, where nothing can be ridden; the same before the start; and off the edge of the map.
-  const end = back([...street, ...field]); is(end.route.length, 560); is(end.before, 0); is(end.after, over([street.at(-1)!, ...field])); assert.ok(end.missed > 250)
-  const start = back([...[...field].reverse(), ...[...street].reverse()]); is(start.before, over([street.at(-1)!, ...field])); is(start.after, 0)
+  const end = back([...street, ...field]); is(end.route.length, 560); is(end.before, 0); is(end.after, length([street.at(-1)!, ...field])); assert.ok(end.missed > 250)
+  const start = back([...[...field].reverse(), ...[...street].reverse()]); is(start.before, length([street.at(-1)!, ...field])); is(start.after, 0)
   const out = back([...street, [1800, 0]]); is(out.route.length, 560); is(out.after, 0); is(out.outside, 1520)
+})
+test('a track with no street near it, or of hardly any length, gets a plain answer', () => {
+  const c = made([{ pts: [[-300, 0], [0, 0]], kmh: 30 }, { pts: [[0, 0], [300, 0]], kmh: 30 }]); Object.assign(c.info, { origin: { lon: 49.844, lat: 40.369 }, bounds: [-800, -800, 800, 800] })
+  const router = new Router(c), { toLonLat } = projection(c.info.origin), file = (pts: Vec[]) => pts.map((p) => { const [lon, lat] = toLonLat(...p); return `<trkpt lat="${lat}" lon="${lon}"/>` }).join('')
+  for (const pts of [[[0, 500], [40, 500], [80, 500]], [[0, 0], [0.3, 0]], [[50, -2], [50, -2]]] as Vec[][]) { assert.equal(router.match(pts), null); assert.throws(() => fromGpx(c, router, file(pts)), /^Error: No rideable line was found near this track\.$/) }
+})
+test('what a track does where nothing can be ridden is counted as missed, though the ride goes on after it and lies near it', () => {
+  const c = made([{ pts: [[-600, 0], [0, 0]], kmh: 30 }, { pts: [[0, 0], [600, 0]], kmh: 30 }]), router = new Router(c)
+  const line = (...pts: Vec[]) => pts.slice(1).flatMap((q, i): Vec[] => { const p = pts[i], n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 8); return Array.from({ length: n + 1 }, (_, k) => [p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n]) })
+  const field = router.match(line([-500, -2], [100, -2], [100, -300], [140, -300], [140, -2], [500, -2]))!
+  assert.ok(near(field.route.length, 1000), `${field.route.length}`); assert.ok(field.before < 10 && field.after < 10); assert.ok(Math.abs(field.missed - 600) < 60, `${field.missed}`)
+  // Round and round on a yard beside the street, never further from it than 20 m.
+  const yard = router.match(line([-500, -2], [100, -2], ...Array.from({ length: 10 }, (): Vec[] => [[100, -20], [120, -20], [120, -16], [100, -16]]).flat(), [100, -2], [500, -2]))!
+  assert.ok(near(yard.route.length, 1000), `${yard.route.length}`); assert.ok(yard.missed > 350, `${yard.missed}`)
+  // The same length by another way: along the field's far sides, where the route takes the near ones.
+  const ell = new Router(made([{ pts: [[-300, 0], [0, 0]], kmh: 30 }, { pts: [[0, 0], [300, 0]], kmh: 30 }, { pts: [[300, 0], [300, 300]], kmh: 30 }, { pts: [[300, 300], [600, 300]], kmh: 30 }])).match(line([-280, -2], [-5, -2], [-5, 302], [298, 302], [300, 298], [580, 298]))!
+  assert.ok(near(ell.route.length, 1160), `${ell.route.length}`); assert.ok(Math.abs(ell.missed - 560) < 60, `${ell.missed}`)
+  // Over a field between two streets that meet only far away: the way round is ridden and counted, and what went before is kept.
+  const far = new Router(made([{ pts: [[-1300, 0], [0, 0]], kmh: 30 }, { pts: [[0, 0], [400, 0]], kmh: 30 }, { pts: [[400, 0], [400, 120]], kmh: 30 }, { pts: [[400, 120], [0, 120]], kmh: 30 }, { pts: [[0, 120], [-1300, 120]], kmh: 30 }])).match(line([-1280, -2], [-20, -2], [-20, 122], [-1280, 122]))!
+  assert.ok(near(far.route.length, 1280 + 400 + 120 + 1680), `${far.route.length}`); assert.ok(far.before < 10 && far.after < 10); assert.ok(Math.abs(far.missed - 920) < 60, `${far.missed}`)
+  // Past a piece of street that joins nothing: that piece is left out, and what lies on both sides of it is kept.
+  const alone = new Router(made([{ pts: [[-300, 0], [0, 0]], kmh: 30 }, { pts: [[0, 0], [400, 0]], kmh: 30 }, { pts: [[400, 0], [800, 0]], kmh: 30 }, { pts: [[100, 120], [300, 120]], kmh: 30 }])).match(line([-280, -2], [80, -2], [80, 118], [320, 118], [320, -2], [780, -2]))!
+  assert.ok(near(alone.route.length, 1060), `${alone.route.length}`); assert.ok(alone.missed > 400, `${alone.missed}`)
+  // Stops lie along it often enough for a saved ride to be planned again through them.
+  assert.ok(field.route.stops.length >= 5 && near(router.find(field.route.stops, 'shortest')!.length, 1000), `${field.route.stops.length} stops`)
+  // Up and down the same street three times, turning in the middle of it.
+  const up = router.match(line([-500, -2], [300, -2], [300, 2], [-300, 2], [-300, -2], [500, -2]))!
+  assert.ok(near(up.route.length, 2208), `${up.route.length}`); assert.equal(up.missed, 0)
 })
 test('one point on a stub beside the way does not lose the rest', () => {
   // The way bends a little round the stub, as the riverbank path in BUG-9 does.

@@ -10,9 +10,11 @@ import { furniture } from '../src/render/furniture.ts'
 import { Land } from '../src/render/land.ts'
 import { landmarks } from '../src/render/landmarks.ts'
 import { monuments, sights } from '../src/render/monuments.ts'
-import { isWall, plans, STRETCHES } from '../src/render/walls.ts'
+import { GATES, isWall, plans, STRETCHES } from '../src/render/walls.ts'
+import { frontsOf, QUAYS, railing } from '../src/render/quay.ts'
+import { marked, marksOf, rubber, SEEN } from '../src/render/bikeways.ts'
 import { COLOUR, Painter } from '../src/render/paint.ts'
-import { signFor, signText } from '../src/render/things.ts'
+import { nameSheet, signFor, signText } from '../src/render/things.ts'
 import { cityOf } from '../src/world/cities.ts'
 import { roofOf } from '../src/world/fronts.ts'
 import { type City, openCity } from '../src/world/city.ts'
@@ -36,12 +38,32 @@ test('BUG-3: in the far land and on ground without a picture, land at -20 m is l
   const [far, ...plain] = new Land(low, 1).group.children as THREE.Mesh[], beyond = corners(far).filter((c) => Math.abs(c.x) > 300 || Math.abs(c.y) > 300)
   assert.ok(beyond.some((c) => wet(c.x, c.y)) && beyond.some((c) => !wet(c.x, c.y)))
   for (const c of beyond) { assert.equal(c.look === COLOUR.water, wet(c.x, c.y), `${c.x}, ${c.y}`); assert.ok(Math.abs(c.z - ((wet(c.x, c.y) ? LEVEL : -20) - 1.5)) < 0.01, `${c.x}, ${c.y}: ${c.z}`) }
-  for (const c of plain.flatMap(corners)) assert.equal(c.look === COLOUR.water, low.ground.isSea(c.x, c.y), `${c.x}, ${c.y}`)
+  // A corner on the line itself belongs to both.
+  const onLine = (x: number, y: number) => Math.abs(x - 41) < 1e-3 || (Math.abs(Math.abs(x - 190) - 40) < 1e-3 && Math.abs(y) < 40.01) || (Math.abs(Math.abs(y) - 40) < 1e-3 && Math.abs(x - 190) < 40.01)
+  for (const c of plain.flatMap(corners)) if (!onLine(c.x, c.y)) assert.equal(c.look === COLOUR.water, low.ground.isSea(c.x, c.y), `${c.x}, ${c.y}`)
 })
 test('BUG-3: the water is flat, and by the shore the ground stays where the wheels are', () => {
   const land = new Land(low, 1) as unknown as { geometry(x: number, y: number, size: number): THREE.BufferGeometry }, inner = (x0: number) => corners({ geometry: land.geometry(x0, 0, 32) }).filter((_, k) => k % 19 > 0 && k % 19 < 18 && k > 18 && k < 18 * 19)
   for (const c of inner(96)) assert.equal(c.z, LEVEL, 'open water')
-  for (const c of inner(32)) if (c.x <= 42) assert.ok(Math.abs(c.z - low.ground.height(c.x, c.y)) < 1e-4, `${c.x}, ${c.y}`); else assert.equal(c.z, LEVEL)
+  for (const c of inner(32)) if (c.x < 41) assert.ok(Math.abs(c.z - low.ground.height(c.x, c.y)) < 1e-4, `${c.x}, ${c.y}`); else assert.equal(c.z, LEVEL)
+})
+/** The highest drawn ground over each of these places, and how much ground is drawn in all, seen from above. */
+const above = (geo: THREE.BufferGeometry, places: Vec[]) => {
+  const p = geo.attributes.position, id = geo.index!, top = places.map(() => -Infinity); let area = 0
+  for (let i = 0; i < id.count; i += 3) {
+    const [a, b, c] = [0, 1, 2].map((o) => { const v = id.getX(i + o); return [p.getX(v), -p.getZ(v), p.getY(v)] }), two = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); area += two / 2; if (two < 1e-9) continue
+    places.forEach(([x, y], k) => { const u = ((b[0] - x) * (c[1] - y) - (b[1] - y) * (c[0] - x)) / two, v = ((c[0] - x) * (a[1] - y) - (c[1] - y) * (a[0] - x)) / two; if (u >= 0 && v >= 0 && u + v <= 1) top[k] = Math.max(top[k], u * a[2] + v * b[2] + (1 - u - v) * c[2]) })
+  }
+  return { top, area }
+}
+test('the waterline is the line of the map: land up to it, flat water past it, and no hole or overlap in a tile it crosses', () => {
+  const land = new Land(low, 1) as unknown as { geometry(x: number, y: number, size: number): THREE.BufferGeometry }
+  for (const [x0, y0, size] of [[32, 0, 32], [0, 0, 64], [128, -64, 128], [0, -256, 256]]) {
+    const at = Array.from({ length: 900 }, (_, i): Vec => [x0 + (((i % 30) + 0.513) / 30) * size, y0 + ((Math.floor(i / 30) + 0.487) / 30) * size]), { top, area } = above(land.geometry(x0, y0, size), at)
+    assert.ok(Math.abs(area - size * size) < 0.01, `${size}: ${area}`)
+    // The island's edge lies on the grid of this made-up ground, so its last squares slope down to the sea by themselves. The straight shore has land right up to it.
+    at.forEach((p, i) => { if (wet(...p)) assert.ok(Math.abs(top[i] - LEVEL) < 1e-4, `water at ${p}: ${top[i]}`); else if (p[0] < 41) assert.ok(top[i] > LEVEL + 0.5 && (p[0] > 40 - size / 32 || Math.abs(top[i] - low.ground.height(...p)) < 0.01), `land at ${p}: ${top[i]}`); else if (Math.abs(p[0] - 190) < 40 - size / 32 && Math.abs(p[1]) < 40 - size / 32) assert.ok(Math.abs(top[i] - low.ground.height(...p)) < 0.01, `land at ${p}: ${top[i]}`) })
+  }
 })
 /** Paints one square and tells which places are under water in it: a canvas that only remembers what is filled in the colour of water. */
 const waterIn = (city: City, x0: number, y0: number, size: number) => {
@@ -79,8 +101,17 @@ test('the signs of San Francisco and Saskatoon say what they said', { skip: skip
 })
 
 const baku = pack('baku'), corner = (m: THREE.Mesh) => { const p = m.geometry.attributes.position; return Array.from({ length: p.count }, (_, i): [number, number, number] => [p.getX(i), -p.getZ(i), p.getY(i)]) }
+test('BUG-5: the sheet the signs are cut from is written in the language of the city', { skip: baku.skip }, () => {
+  const drawn: string[] = [], page = globalThis as { document?: unknown }, was = page.document
+  page.document = { createElement: () => ({ getContext: () => ({ fillRect() {}, fillText: (t: string) => drawn.push(t) }) }) }
+  try {
+    const sheet = nameSheet(baku.load(), 1); assert.ok(drawn.length > 100); assert.ok(drawn.includes('NİZAMİ KÜÇƏSİ')); assert.equal(drawn.length, sheet.at.size)
+    for (const [name, i] of sheet.at) assert.equal(drawn[i], signText(name, 'az'))
+    drawn.length = 0; sheet.write((n) => (n === 'Nizami küçəsi' ? 'Nizami Street' : n)); assert.ok(drawn.includes('NIZAMI ST') && drawn.includes('BÜLBÜL PROSPEKTİ'))
+  } finally { page.document = was }
+})
 test('the Flame Towers and the Maiden Tower stand from the start, once each, on their outlines and as high as the pack says', { skip: baku.skip }, () => {
-  const city = baku.load(), { meshes: all, skip: gone } = monuments(city), meshes = all.filter((m) => !m.name.startsWith('Old City')), marks = city.streets.landmarks!, of = (m: THREE.Mesh) => marks.find((l) => l.name === m.name)!
+  const city = baku.load(), { meshes: all, skip: gone } = monuments(city), meshes = all.filter((m) => !/^(Old City|Bikeway|Seafront)/.test(m.name)), marks = city.streets.landmarks!, of = (m: THREE.Mesh) => marks.find((l) => l.name === m.name)!
   assert.deepEqual(meshes.map((m) => m.name).sort(), ['Qız Qalası', 'Tower 1', 'Tower 2', 'Tower 3'])
   assert.deepEqual([...gone].sort(), marks.filter((l) => l.kind === 'tower').map((l) => l.building).sort())
   for (const m of meshes) {
@@ -111,7 +142,7 @@ test('Baku has no boards, garages, bays, wooden poles, wires or hydrants, and a 
 
 test('the Old City walls stand only where a photo or a strip on the map shows one, and no street, path or walk runs into them', { skip: baku.skip }, () => {
   const city = baku.load(), all = plans(city)
-  assert.equal(all.length, STRETCHES.length); for (const s of STRETCHES) assert.ok(s.plain ? !s.photo : /20\d\d/.test(s.photo ?? ''), JSON.stringify(s.from))
+  assert.deepEqual([...new Set(all.map((p) => p.stretch))], STRETCHES); for (const s of STRETCHES) assert.ok(s.plain ? !s.photo : /20\d\d/.test(s.photo ?? ''), JSON.stringify(s.from))
   // What stands: the wall, half its width to each side, and the round of each tower.
   const solid: Vec[] = all.flatMap(({ path, towers }) => { const l = new Line(path); return [...Array.from({ length: Math.ceil(l.length / 0.5) + 1 }, (_, i) => l.place(Math.min(l.length, i * 0.5)).p), ...towers.flatMap((t) => Array.from({ length: 13 }, (_, i): Vec => { const a = (i / 12) * Math.PI, c = Math.cos(a) * (t.wide + 0.35), d = Math.sin(a) * (t.deep + 0.35); return [t.mid[0] + t.u[0] * c + t.n[0] * d, t.mid[1] + t.u[1] * c + t.n[1] * d] }))] })
   assert.ok(solid.length > 1000)
@@ -121,6 +152,51 @@ test('the Old City walls stand only where a photo or a strip on the map shows on
   }
   // The east side has no wall in any photo found, so none stands there.
   assert.ok(solid.every((p) => p[0] < -469)); assert.ok(solid.every((p) => dist(p, [-436, -200]) > 100))
+})
+/** Does anything in these meshes stand in the way of someone who goes from a to b? Looked at from the shins to over the head, and a little to each side. */
+const inWay = (meshes: THREE.Mesh[], city: City, a: Vec, b: Vec) => {
+  const L = dist(a, b), d = new THREE.Vector3((b[0] - a[0]) / L, 0, -(b[1] - a[1]) / L), hit = new THREE.Vector3(), t = [0, 1, 2].map(() => new THREE.Vector3())
+  const rays = [-0.3, 0, 0.3].flatMap((o) => [0.4, 1, 1.9].map((h) => new THREE.Ray(new THREE.Vector3(a[0] + d.z * o, Math.max(city.ground.height(...a), city.ground.height(...b)) + h, -a[1] - d.x * o), d)))
+  return meshes.some((m) => { const p = m.geometry.attributes.position, id = m.geometry.index!; for (let i = 0; i < id.count; i += 3) { t.forEach((v, k) => v.fromBufferAttribute(p, id.getX(i + k))); if (Math.hypot(t[0].x - a[0], t[0].z + a[1]) < L + 12 && rays.some((r) => r.intersectTriangle(t[0], t[1], t[2], false, hit) && hit.distanceTo(r.origin) < L)) return true } return false })
+}
+test('each gate in the Old City wall is one a dated photo shows, and what the map leads through it goes through the opening', { skip: baku.skip }, () => {
+  const city = baku.load(), stone = monuments(city).meshes.filter((m) => m.name.startsWith('Old City')); let through = 0
+  for (const g of GATES) {
+    assert.match(g.photo, /20\d\d/); const l = new Line([g.from, g.to]); let own = 0
+    for (const w of [...city.streets.walks.filter((w) => !w.shape).map((w) => new Line(w.pts)), ...city.graph.edges.map((e) => e.line)]) {
+      if (w.nearest(l.place(l.length / 2).p).d > l.length) continue
+      const side = (s: number) => { const p = w.place(s).p; return (l.pts[1][0] - l.pts[0][0]) * (p[1] - l.pts[0][1]) - (l.pts[1][1] - l.pts[0][1]) * (p[0] - l.pts[0][0]) }
+      for (let s = 0; s < w.length; s += 0.25) { const e = Math.min(w.length, s + 0.25), p = w.place(s).p; if (side(s) * side(e) >= 0 || l.nearest(p).d > 0.5) continue; own++; const a = w.place(Math.max(0, s - 2.5)).p, b = w.place(Math.min(w.length, s + 2.5)).p; if (dist(a, b) > 1) assert.ok(!inWay(stone, city, a, b), `the way through the gate at ${g.from} is blocked`) }
+    }
+    if (!g.id) assert.ok(own > 0, `nothing goes through the gate at ${g.from}`); through += own
+  }
+  assert.ok(through >= 5, `${through}`)
+  // The same look finds a wall where there is one.
+  const wall = new Line(plans(city)[0].path), s = wall.length / 2; assert.ok(inWay(stone, city, wall.place(s, 3).p, wall.place(s, -3).p))
+})
+test('the seafront railing stands on land where dated photos show it, and opens for every walk, path and street', { skip: baku.skip }, () => {
+  const city = baku.load(), fronts = frontsOf(city); assert.deepEqual(fronts.map((f) => f.quay).sort((a, b) => a.from[0] - b.from[0]), QUAYS); let long = 0
+  const ways = [...city.streets.walks.filter((w) => !w.shape).map((w) => new Line(w.pts)), ...city.graph.edges.map((e) => e.line)]
+  for (const f of fronts) { assert.match(f.quay.photo, /20\d\d-\d\d-\d\d/); for (const run of railing(city, f)) { const l = new Line(run); long += l.length; for (let s = 0; s <= l.length; s += 0.5) { const p = l.place(s).p; assert.ok(!city.ground.isSea(...p), `in the water at ${p}`); for (const w of ways) if (Math.abs(w.pts[0][0] - p[0]) < 700) assert.ok(w.nearest(p).d > 1, `on a way at ${p}`) } } }
+  assert.ok(long > 900, `${long}`); for (const c of skip || saskatoon.skip ? [] : [load(), saskatoon.load()]) assert.equal(frontsOf(c).length, 0)
+})
+test('the walls stay as long when the map cuts the outline into other pieces', { skip: baku.skip }, () => {
+  const city = baku.load(), long = (c: City) => plans(c).reduce((t, p) => t + new Line(p.path).length, 0), marks = city.streets.landmarks!, whole = marks.filter((l) => l.kind === 'wall').reduce((a, b) => (new Line(b.pts).length > new Line(a.pts).length ? b : a)), l = new Line(whole.pts)
+  // The longest piece gets a gap of 6 m in its middle, and all pieces get other numbers.
+  const part = (s0: number, s1: number) => [l.place(s0).p, ...whole.pts.filter((_, i) => l.at[i] > s0 && l.at[i] < s1), l.place(s1).p], cut = [part(0, l.length / 2 - 3), part(l.length / 2 + 3, l.length)], others = marks.filter((m) => m !== whole)
+  const again = { ...city, streets: { ...city.streets, landmarks: [...cut.map((pts) => ({ ...whole, pts })), ...others].map((m, i) => (m.kind === 'wall' ? { ...m, id: `w1.${99 - i}` } : m)) } } as City
+  assert.ok(long(city) > 850, `${long(city)}`); assert.ok(Math.abs(long(city) - long(again)) < 9, `${long(city)} and ${long(again)}`)
+})
+test('green, a buffer and blocks are painted only on bikeways a dated photo shows, and elsewhere no bikeway has marks', { skip: baku.skip || skip || saskatoon.skip }, () => {
+  const city = baku.load(), marks = marksOf(city); let green = 0, buffer = 0
+  for (const s of SEEN) { assert.match(s.date, /^20\d\d-\d\d-\d\d$/); assert.ok(s.photo.endsWith('.jpg')) }
+  for (const [id, list] of marks) for (const m of list) {
+    const e = city.graph.edges[id]; assert.ok(marked(city, e)); if (m.what === 'green') green += m.s1 - m.s0; else buffer += m.s1 - m.s0
+    // The cars' side is the side of the street it runs along.
+    if (m.what === 'buffer') { const p = e.line.place((m.s0 + m.s1) / 2, m.side * 4).p; assert.ok([...city.graph.around(p, 6)].some((o) => o.src.name === 'Azərbaycan prospekti')) }
+  }
+  assert.ok(green > 35 && green < 60, `${green}`); assert.ok(buffer > 50 && buffer < 80, `${buffer}`); assert.ok(rubber(city)!.geometry.index!.count / 3 < 2000)
+  for (const c of [load(), saskatoon.load()]) { assert.equal(marksOf(c).size, 0); assert.equal(rubber(c), null); assert.ok(c.graph.edges.every((e) => !marked(c, e))) }
 })
 test('the strip the map draws for the north wall is not drawn as a house as well', { skip: baku.skip }, () => {
   const city = baku.load(), { buildings } = baku.everything(), strips = buildings.filter((b) => isWall(city, b.ring)), gone = landmarks(city, buildings).skip

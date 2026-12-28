@@ -1,6 +1,6 @@
 # BUG-9: An exported ride can come back cut short
 
-Status: **partly fixed**: rides that go there and back or in laps can still come back short ([critique](../critiques/baku-round-1.md)). Two-stop rides fixed in [cycle 5](../cycles/cycle-5-baku-a.md), `tests/round-trip.test.ts`. The screen says what could not be followed and what lies off the map. Found by the `gameplay-engineer` agent with a test, 2026-12-27, while building [cycle 5](../cycles/cycle-5-baku-a.md). Severity: high: a lost route is a blocker by the `critique-cycle` skill. Owner: the `geospatial-engineer` agent.
+Status: **fixed** in [cycle 5](../cycles/cycle-5-baku-a.md), `tests/round-trip.test.ts`. The first fix held for two-stop rides only: see "The second time". The screen says what could not be followed and what lies off the map. Found by the `gameplay-engineer` agent with a test, 2026-12-27, while building [cycle 5](../cycles/cycle-5-baku-a.md). Severity: high: a lost route is a blocker by the `critique-cycle` skill. Owner: the `geospatial-engineer` agent.
 
 ## What happens
 
@@ -26,6 +26,24 @@ It was not only this ride. Of 412 rides sent out and in again over the three cit
 - The ride begins and ends where it did, also inside a junction. That was most of the small differences.
 - `fromGpx` says what is left over, in metres: `missed` anywhere, `before` the route begins, `after` it ends, and `outside` the area. Before, the part outside the area was dropped without a word.
 - Planned routes are the same: 363 of them in San Francisco and Saskatoon, byte for byte.
+
+## The second time
+
+The [first critique of Baku](../critiques/baku-round-1.md) sent rides out that go there and back, and laps. 33 of 152 came back short or long, one as 5,183 m of 9,758 with only 456 m named as missing. A file of 50 km held the page for 2 to 11 s.
+
+**Why.** One point every 200 m says nothing of where the rider turned round, so the way between two points took a short cut. And what was missing was counted by how close the track lies to the whole route: a lap ridden once lies close to a lap ridden twice.
+
+**What changed.** `src/route/match.ts` follows the track point by point, every 8 m, and keeps the way through the streets that lies closest and is as long as the track. It knows a rider who turns round in the middle of a street. Only where the track leaves the streets does `match` in `router.ts` look for a way between two parts, and it compares the track with that way alone. So a lap left out is counted, whatever else lies near it. A track with no street near it gives a plain answer; it threw an error.
+
+| | Rides | Off, before | Off, after |
+|---|---|---|---|
+| There and back once and twice, by over 3% and 60 m | 152 | 33 | 0 |
+| There and back, or by way of a stop, by over 3% | 139 | 36 | 0 |
+| Two stops, by over 1% | 415 | 0 | 0 |
+| With a made-up GPS error of 3 m, by over 3% and 30 m | 81 | 7 of 76 | 0 |
+| With a made-up GPS error of 6 m, by over 3% and 30 m | 81 | 29 of 76 | 10 |
+
+50 km now takes 0.1 to 0.3 s of processor time here. No real recorded ride was tried: the GPS error is made up, and wanders over about 50 m.
 
 ## Done when
 

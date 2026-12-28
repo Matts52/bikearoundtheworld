@@ -1,5 +1,5 @@
 // Uses every menu in Chrome from end to end, once with keys alone and once with a simulated gamepad alone, then looks at each screen in several window sizes.
-// Usage: npm run play:menus -- [--out artifacts/menus] [--only keys|gamepad|returning|found|cities|hidden|1280x720|baku|baku-gamepad|baku-1280x720...]    Pictures go there. Stops with an error if a step fails, or if something is cut off or covered.
+// Usage: npm run play:menus -- [--out artifacts/menus] [--only keys|gamepad|returning|found|cities|hidden|1280x720|saskatoon-1280x720|baku|baku-gamepad|baku-1280x720...]    Pictures go there. Stops with an error if a step fails, or if something is cut off or covered.
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync } from 'node:fs'
 import { chromium, type Browser, type Page } from 'playwright-core'
@@ -19,6 +19,8 @@ const SAVE = { version: 1, routes: [{ id: '1', name: 'Haight Street to Fell Stre
 /** Someone who has played Baku: a route across town by streets nobody can score, and a ride with metres of them. */
 const BAKU = { ...SAVE, routes: [{ id: '1', name: 'Nizami küçəsi to Kiçik Qala küçəsi', mode: 'calm', city: 'baku', stops: [[49.8562, 40.3766], [49.8330, 40.3700]], made: '2026-12-20T10:00:00Z' }],
   rides: [{ id: '2', name: 'Nizami küçəsi', city: 'baku', made: '2026-12-21T10:00:00Z', metres: 900, climb: 9, seconds: 200, byLevel: [300, 100, 100, 0], open: 400, route: { mode: 'calm', stops: [[49.8562, 40.3766], [49.8330, 40.3700]] }, path: [[49.8562, 40.3766]], notes: [], done: true }] }
+/** The same in Saskatoon, whose line of credits is the longest. */
+const SASKATOON = { ...SAVE, routes: [{ id: '1', name: 'Over the river', mode: 'calm', city: 'saskatoon', stops: [[-106.65737, 52.12594], [-106.6564, 52.1199]], made: '2026-12-20T10:00:00Z' }], rides: [{ ...SAVE.rides[0], name: 'Over the river', city: 'saskatoon', path: [[-106.65737, 52.12594], [-106.6564, 52.1199]] }] }
 async function open(size: [number, number], save?: object, before?: () => void, prepare?: (p: Page) => Promise<unknown>, more = '') {
   const context = await browser.newContext({ viewport: { width: size[0], height: size[1] } }), page = await context.newPage()
   page.setDefaultTimeout(8000)
@@ -91,7 +93,9 @@ async function fits(p: Page, where: string) {
     for (const e of document.querySelectorAll<HTMLElement>('#ui button, #ui input:not([type=file]), #ui summary, #ui .card')) { if (!e.offsetParent) continue; const r = e.getBoundingClientRect(); if (r.width && (r.left < -1 || r.right > W + 1)) bad.push(`${(e.textContent || e.id).slice(0, 30)} is cut off sideways`) }
     for (const e of document.querySelectorAll<HTMLElement>('.panel, .title, .side, .legend')) { const r = e.getBoundingClientRect(); if (r.top < -1 || r.bottom > H + 1) bad.push(`${e.className} is taller than the window`) }
     for (const e of document.querySelectorAll<HTMLElement>('.body, .side, .title')) if (e.scrollWidth > e.clientWidth + 1) bad.push(`${e.className} scrolls sideways`)
-    const { scout, game } = window as any
+    const { scout, game } = window as any, line = document.querySelector<HTMLElement>('#ui > .credit')!
+    // A menu that the credits lie on has a button nobody can press.
+    if (line.offsetHeight) for (const e of document.querySelectorAll<HTMLElement>(W > 900 ? '.foot button' : '.panel, .title')) { const r = e.getBoundingClientRect(), c = line.getBoundingClientRect(); if (r.width && r.left < c.right && c.left < r.right && r.bottom > c.top && r.top < c.bottom) bad.push(`the credits cover ${e.className || e.textContent}`) }
     if (document.querySelector('.map')) {
       const over = [...document.querySelectorAll('.side, .legend, .credit')].map((e) => ({ c: e.className, r: e.getBoundingClientRect() })), route = scout.chosen
       let n = 0; for (const q of route?.pts ?? []) { const [x, y] = scout.screen(q); if (x < 0 || y < 0 || x > W || y > H || over.some(({ r }) => x > r.left && x < r.right && y > r.top && y < r.bottom)) n++ }
@@ -99,25 +103,25 @@ async function fits(p: Page, where: string) {
     } else if (game.state === 'riding') {
       const all = [...document.querySelectorAll<HTMLElement>('.blade > *, .turn, .signal, .dials, .mini, .keys, .behind, .note')].filter((e) => e.offsetParent).map((e) => ({ c: e.className, r: e.getBoundingClientRect() }))
       all.forEach((a, i) => all.slice(i + 1).forEach((b) => { if (a.r.left < b.r.right - 1 && b.r.left < a.r.right - 1 && a.r.top < b.r.bottom - 1 && b.r.top < a.r.bottom - 1) bad.push(`${a.c} and ${b.c} overlap`) }))
-      // The line of credits too, and none of it outside the window. San Francisco and Saskatoon still have it over their dials, up to 35 px in a narrow window, and are not held to this yet.
-      if (game.names.two) { const c = document.querySelector('#ui > .credit')!.getBoundingClientRect(); if (c.left < 0 || c.right > W || c.bottom > H || c.height < 5) bad.push('the credits are cut off'); for (const { c: name, r } of all) if (r.left < c.right && c.left < r.right && r.top < c.bottom && c.top < r.bottom) bad.push(`the credits cover ${name}`) }
+      // The line of credits too, and none of it outside the window. In a wide one, a single line may lie on the lowest 4 px of a card, which are its border.
+      { const c = document.querySelector('#ui > .credit')!.getBoundingClientRect(); if (c.left < 0 || c.right > W || c.bottom > H || c.height < 5) bad.push('the credits are cut off'); for (const { c: name, r } of all) if (r.left < c.right && c.left < r.right && r.top < c.bottom && c.top < r.bottom - (W > 900 ? 4 : 0)) bad.push(`the credits cover ${name}`) }
     }
     return bad
   })
   for (const b of new Set(bad)) problems.push(`${where}: ${b}`)
 }
 async function look(w: number, hgt: number, big = false, city = '') {
-  const save = city ? BAKU : SAVE, p = await open([w, hgt], { ...save, settings: { ...SAVE.settings, ...(city ? { units: undefined } : {}), bigText: big, traffic: 'none' } }, undefined, undefined, city && `&city=${city}`), at = `${city && `${city}-`}${w}x${hgt}${big ? '-big' : ''}`
+  const save = city === 'baku' ? BAKU : city ? SASKATOON : SAVE, p = await open([w, hgt], { ...save, settings: { ...SAVE.settings, ...(city ? { units: undefined } : {}), bigText: big, traffic: 'none' } }, undefined, undefined, city && `&city=${city}`), at = `${city && `${city}-`}${w}x${hgt}${big ? '-big' : ''}`
   const shot = async (name: string) => { await p.waitForTimeout(150); await fits(p, `${at} ${name}`); await p.screenshot({ path: `${out}/${at}-${name}.png` }) }, press = (name: string | RegExp) => p.getByRole('button', { name, exact: typeof name === 'string' }).first().click()
   await p.waitForTimeout(700); await shot('1-title'); await press(/^Your routes/); await shot('2-library'); await press('Done')
   await press('Settings'); await shot('3-settings'); await press('Done'); await press('Controls'); await shot('4-controls'); await press('Done')
-  await press(/^Plan a route/); await p.locator('#from').fill(city ? 'nizami' : 'church'); await shot('5-search'); await p.keyboard.press('Escape')
-  await p.evaluate((far) => { const { scout, game } = window as any, r = game.route; scout.open(far ? far.map((q) => game.local(q)) : [r.stops[0], r.stops.at(-1)]) }, city ? BAKU.routes[0].stops : null); await shot('6-compare')
+  await press(/^Plan a route/); await p.locator('#from').fill(city === 'baku' ? 'nizami' : city ? 'broadway' : 'church'); await shot('5-search'); await p.keyboard.press('Escape')
+  await p.evaluate((far) => { const { scout, game } = window as any, r = game.route; scout.open(far ? far.map((q) => game.local(q)) : [r.stops[0], r.stops.at(-1)]) }, city ? save.routes[0].stops : null); await shot('6-compare')
   if (w >= 1280 && !big) { const r = (await p.getByRole('button', { name: 'Ride this' }).boundingBox())!; if (r.y + r.height > hgt - 16) problems.push(`${at}: Ride this is below the fold`) }
   await press('Ride this'); await until(p, 'riding'); await p.waitForTimeout(500)
   // The fullest the ride screen gets: a light, a car behind and a long note at once.
   await p.evaluate(() => { const g = (window as any).game; g.notes = []; g.say('That light was red. Wait behind the line: drivers with a green are not expecting you.', 'teach', 'x', 0); const on = (c: string, t: string) => { const e = document.querySelector<HTMLElement>(c)!; e.hidden = false; if (!e.textContent) e.append(t) }; on('.signal', 'Yellow light'); on('.behind', 'Car behind, 12 m') }); await shot('7-riding')
-  if (city) {
+  if (city === 'baku') {
     // The most words the street and turn cards get: both names, the longest there are, on a street nobody can score.
     await p.evaluate(() => { const g = (window as any).game, long = Object.keys(g.city.streets.names).filter((n) => g.names.under(n) && g.city.graph.edges.some((e: any) => e.src.name === n)).sort((a, b) => b.length - a.length)[0]; g.notes = []; g.locate = () => {}; g.progress = () => {}; Object.assign(g.hud, { street: long, grade: 0.02, gradeKnown: { how: 'estimate', band: 0.04 }, next: { text: `Turn left on ${long}. If ${long} has two lanes your way, get off and push across: the law bans that left from the saddle`, turn: 'left', metres: 120, street: long }, stress: { level: 4, low: 2, atLeast: true, reason: 'No speed limit on the map. Easy at 30 km/h, Hard at 60. No bike lane on the map: you share with cars. 2 lanes' } }) })
     await shot('7b-longest')
@@ -207,6 +211,7 @@ async function baku(kind: string) {
 }
 const SIZES = [[1280, 720], [1280, 720, true], [1024, 640], [768, 900], [600, 800], [390, 780]] as [number, number, boolean?][]
 const jobs = ([['keys', keys], ['gamepad', pad], ['returning', returning], ['found', found], ['cities', cities], ['hidden', hidden], ...SIZES.map((a): [string, () => Promise<void>] => [a.join('x'), () => look(...a)]),
+  ...(existsSync('data/packs/saskatoon/pack.json') ? SIZES.filter(([w, , big]) => w !== 1024 && !big).map((a): [string, () => Promise<void>] => [`saskatoon-${a.join('x')}`, () => look(a[0], a[1], a[2], 'saskatoon')]) : []),
   ...(existsSync('data/packs/baku/pack.json') ? [['baku', () => baku('keys')], ['baku-gamepad', () => baku('pad')], ...SIZES.map((a) => [`baku-${a.join('x')}`, () => look(a[0], a[1], a[2], 'baku')])] : [])] as [string, () => Promise<void>][]).filter(([name]) => !only || name === only || (only === 'baku-all' && name.startsWith('baku')))
 // Two at a time: each one draws the city.
 await Promise.all([0, 1].map(async () => { for (let job = jobs.shift(); job; job = jobs.shift()) await Promise.race([job[1](), new Promise<never>((_, no) => setTimeout(() => no(new Error('no end after 60 seconds')), 60_000).unref())]).catch((e: Error) => problems.push(`${job![0]}: ${e.message}\n${e.stack?.split('\n').filter((l) => /menus\.ts/.test(l)).slice(0, 3).join('\n')}`)) }))

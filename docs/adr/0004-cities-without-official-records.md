@@ -38,6 +38,10 @@ All new fields are optional, and **the version stays 7**. A version bump would c
 | `landmarks` | `streets.json` | No sights drawn from far away |
 | `bikeInferred` | `city.json` | No bikeway with an unknown direction is listed |
 | `edges[].stone` | `streets.json` | Not stone blocks, or the map does not say |
+| `edges[].slabs` | `streets.json` | The map does not say that a street is laid with paving stones |
+| `edges[].fits` | `streets.json` | No other half of the road within our assumed widths. Where present, it is INFERRED from how far apart the map draws the two halves |
+| `edges[].bikewayOn` | `streets.json` | The map draws no bikeway of its own beside the street |
+| `underpasses` | `streets.json` | Nothing is said of tunnels that are left out |
 | `edges[].shared` | `streets.json` | The map does not say that people on foot share the path |
 | `edges[].crosses` | `streets.json` | The map does not say that this piece of path crosses a road |
 | `bike[].f/b.unsaid`, `.carfree` | `city.json` | Nothing special about what parts a path from the cars |
@@ -88,24 +92,24 @@ He answered that he wants the Copernicus readings. **That is all he decided.** H
 
 ### What the Copernicus licence asks
 
-From the [licence](https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM/resources/license/License-COPDEM-30.pdf), read in full. State on 2026-12-27, by reading the code in the working tree; the build was still being changed.
+From the [licence](https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM/resources/license/License-COPDEM-30.pdf), read in full. State on 2026-12-27, every row read again in the code and in the built pack, after the first critique round.
 
 | Article | Duty | Where it is met | State |
 |---|---|---|---|
 | 1 | Whoever uses it accepts the terms | The publisher does, by publishing | Matt chose the source. He has not reviewed the terms |
 | 6 (a) | A notice with data passed on unchanged | Nowhere needed: we ship only fitted heights. `far.bin` is thinned to 60 m with a flat sea, which we also count as changed | Does not arise |
 | 6 (b) | With changed data, the notice "produced using Copernicus WorldDEM-30 ©...", word for word | The pack's `LICENCE.txt` | Written in `pipeline/baku-ground.ts` |
-| 6 (b) | The same, to the player | The credits on screen | **Not met:** the pack now carries the words (`sources.ground.notice`), but `credit` in `src/ui/facts.ts` shows only the name of the source |
-| 6 (b), (c) | The same two texts with an exported ride: its heights come from this ground | `src/route/gpx.ts` | **Not met:** the file says "Heights estimated from Copernicus GLO-30" and no more |
-| 6 (c) | The sentence that the Copernicus organisations carry no liability, word for word or translated | `LICENCE.txt`, and the credits on screen | Written in `LICENCE.txt`. **Not met** on screen |
+| 6 (b) | The same, to the player | The credits on screen | Met: a link "Licence notice" in the credit opens the pack's words (`credit` and `notices` in `src/ui/facts.ts`) |
+| 6 (b), (c) | The same two texts with an exported ride: its heights come from this ground | `src/route/gpx.ts` | Met: a file with heights carries both texts in its description, from the pack |
+| 6 (c) | The sentence that the Copernicus organisations carry no liability, word for word or translated | `LICENCE.txt`, and the credits on screen | Met in both: it is part of the same notice |
 | 6 (d) | Never look endorsed by the EU, ESA or Airbus | No logo and no such words anywhere | Met. Keep it so |
 | 6 (e) | Whoever may pass the heights on is bound by the same | `LICENCE.txt`: keep the words, and ask the same of the next | Written in `pipeline/baku.ts` |
-| 6 (e) | They must know which files | `LICENCE.txt` | **Not met:** it names all but the tiles, whose shop signs hold a height |
-| 7 | "As is". The user protects the EU, ESA, Airbus and the others against claims from its use | Nothing in the code can meet this. **It falls on whoever publishes the game, and on anyone who publishes a copy with Baku in it** | Matt was told. **Not met:** the README does not tell those who copy the game |
+| 6 (e) | They must know which files | `LICENCE.txt` | Met: it names `ground.bin`, `far.bin`, `city.json` (bands and bridges), the tiles (shop signs) and `pack.json` (the sea). A test holds it to that |
+| 7 | "As is". The user protects the EU, ESA, Airbus and the others against claims from its use | Nothing in the code can meet this. **It falls on whoever publishes the game, and on anyone who publishes a copy with Baku in it** | Matt was told; he has not confirmed that he accepts it. The README tells those who copy the game |
 | 9, rights | The names may be used to say what the data is, the logos not | Names only | Met |
 | 9, ending | Break a duty and all rights end | The fallback above | |
 
-[OpenTopography](https://opentopography.org/citations), where the file comes from, adds a duty of its own: a formal citation. It stands in the same notice. **If the fallback is ever used, its notice needs OpenTopography's citation too; today it names only NASA.**
+[OpenTopography](https://opentopography.org/citations), where the file comes from, adds a duty of its own: a formal citation. It stands in the same notice. The fallback's notice in `pipeline/baku-ground.ts` has it too.
 
 ### The words
 

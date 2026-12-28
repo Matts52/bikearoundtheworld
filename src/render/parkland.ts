@@ -6,6 +6,7 @@ import { hash, rng } from '../geo/random.ts'
 import type { City } from '../world/city.ts'
 import type { Area, AreaKind, PackStreets, ParkTree } from '../world/pack.ts'
 import { courtOf, paintCourt } from './courts.ts'
+import { pavingOf } from './quay.ts'
 import { blocks } from './stones.ts'
 
 type Ctx = CanvasRenderingContext2D
@@ -53,6 +54,8 @@ function spot(ctx: Ctx, x: number, y: number, r: number, colour: string, alpha: 
 export class Parkland {
   private areas: { a: Area; look: Look; box: Box }[]
   private walks: { w: PackStreets['walks'][number]; box: Box }[]
+  /** Paving by the sea, where photos show it. */
+  private quays: { ring: Vec[]; rough: boolean; box: Box }[]
   private trees = new Map<string, Grid<ParkTree>>()
   private grains = new Map<string, CanvasPattern | null>()
   constructor(city: City) {
@@ -60,6 +63,7 @@ export class Parkland {
     // A walk along a bridge is on its deck, not on the ground below.
     const { decks } = city.ground, high = (a: Vec, b: Vec) => { const m: Vec = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; return [...city.graph.around(m, 6)].some((e) => { const d = decks.get(e.id), h = d && d.line.nearest(m); return !!h && h.d < Math.max(d.left, d.right) + 3 && Math.abs(Math.cos(h.heading - Math.atan2(b[1] - a[1], b[0] - a[0]))) > 0.9 && city.ground.on(e.id, m) - city.ground.height(...m) > 2 }) }
     const walks = decks.size ? city.streets.walks.flatMap((w) => { const out: Vec[][] = [[w.pts[0]]]; w.pts.forEach((p, i) => { if (!i) return; if (high(w.pts[i - 1], p)) out.push([p]); else out[out.length - 1].push(p) }); return out.filter((l) => l.length > 1).map((pts) => ({ ...w, pts })) }) : city.streets.walks
+    this.quays = pavingOf(city).map((q) => ({ ...q, box: boxOf(q.ring) }))
     // Streets and squares for walking go under the paths that cross them.
     this.walks = [...walks.filter((w) => w.shape), ...walks.filter((w) => !w.shape)].map((w) => ({ w, box: boxOf(w.pts) }))
   }
@@ -87,6 +91,7 @@ export class Parkland {
       ctx.restore()
       const court = courtOf(a); if (court && k > 1.5) paintCourt(ctx, court, k)
     }
+    for (const { ring, rough, box } of this.quays) if (hits(box)) for (const ink of [rough ? '#a59d8d' : '#b9b1a1', ...(k > 6 ? [blocks(ctx, rough ? 'setts' : 'slabs')] : [])]) { ctx.fillStyle = ink; ctx.beginPath(); for (const p of ring) ctx.lineTo(p[0], p[1]); ctx.fill() }
     // Leaves and bark on the ground under each tree, thickest at the trunk.
     if (size <= 256) for (const grid of this.trees.values()) for (const [x, y, h, r, kind] of grid.near(x0, y0, x1, y1)) if (kind !== 'palm') spot(ctx, x, y, r * (kind === 'boulder' ? 2.2 : 1.15), kind === 'boulder' ? '150,88,58' : h > 18 ? '104,82,52' : '74,72,42', 0.5)
     ctx.lineCap = 'round'

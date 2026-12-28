@@ -52,6 +52,8 @@ function gradeRow(city: City, e: Edge): HTMLElement[] {
 }
 /** In a city nobody could check against the street: says so, at the size of plain text. */
 export const unchecked = ({ settings }: City) => (settings.unchecked ? h('p.unchecked', { role: 'note' }, settings.unchecked) : null)
+/** What of the drawing no source gives, in small print. */
+export const drawn = ({ settings }: City) => (settings.drawn ? h('p.small', {}, settings.drawn) : null)
 /** A street or place at the top of a panel, with its English name below where the player wants both. */
 export const titled = (game: Game, name: string) => { const under = game.names.under(name), head = h('h3', {}, ...spoken(game.names.pieces(name))); return under ? h('div', {}, head, h('div.small', {}, under)) : head }
 

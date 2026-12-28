@@ -9,6 +9,7 @@ import { test } from 'node:test'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { fromArrayBuffer, writeArrayBuffer } from 'geotiff'
 import { mapBikeways, readBikeways } from '../pipeline/bikeways.ts'
+import { RULES } from '../pipeline/baku.ts'
 import { build } from '../pipeline/build.ts'
 import { cutWindow, openHeights, packWindow } from '../pipeline/canada.ts'
 import type { Frame, Osm, Records } from '../pipeline/frame.ts'
@@ -49,7 +50,7 @@ async function packOf(area: Area, osm: Osm[], records = city()) {
   } finally { rmSync(dir, { recursive: true }) }
 }
 /** Both tests of whole blocks read the same pack. */
-const centre = packOf(CENTRE, bakuOsm(), city(() => ({ noTunnels: true })))
+const centre = packOf(CENTRE, bakuOsm(), city(() => RULES))
 const piece = (g: LaneGraph, way: number): Edge => { const all = g.edges.filter((e) => e.src.way === way); assert.ok(all.length, `way ${way} is not in the pack`); return all.sort((a, b) => b.line.length - a.line.length)[0] }
 /** Which way each bikeway runs, from the left kerb to the right one, with the cars between them as 0. */
 const across = (e: Pick<Edge, 'section'>) => e.section.strips.filter((s) => s.kind === 'bike' || s.kind === 'drive').map((s) => (s.kind === 'bike' ? s.dir : 0)).filter((d, i, all) => d || all[i - 1] !== 0)
@@ -151,7 +152,8 @@ test('BUG-7: joining pieces of a street keeps its bikeways, and never spreads on
 
 // ---------- BUG-6
 test('BUG-6: a city that asks leaves out streets in a tunnel and names them; another keeps them', async () => {
-  const asked = await packOf(NORTH, bakuOsm(), city(() => ({ noTunnels: true }))), kept = await packOf(NORTH, bakuOsm()), KEY = 'streets in a tunnel, left out, metres'
+  // Asked for as Baku asks: without `noTunnels` in its rules this fails, and no pack needs to be built to see it.
+  const asked = await packOf(NORTH, bakuOsm(), city(() => RULES)), kept = await packOf(NORTH, bakuOsm()), KEY = 'streets in a tunnel, left out, metres'
   // The build joins the tunnel to the street before it, so look at the ground where it runs and not at its number.
   const { toLocal } = projection(asked.info.origin), line = (name: 'tunnel' | 'aboveTunnel') => new Line(bakuCase(name).geometry!.map((g) => toLocal(g.lon, g.lat))), above = line('aboveTunnel'), tunnel = line('tunnel')
   const inside = Array.from({ length: Math.floor(tunnel.length) - 4 }, (_, s) => tunnel.place(s + 2).p), under = inside.filter((p) => above.nearest(p).d < 2)
@@ -165,7 +167,8 @@ test('BUG-6: a tunnel under a square goes, a street through a building stays, an
   const { streets, report } = await centre, on = (name: keyof typeof CASES) => streets.edges.some((e) => e.way === CASES[name])
   assert.deepEqual([on('tunnelUnderSquare'), on('twoWayLaneRight')], [false, true]); assert.ok(streets.edges.some((e) => e.name === 'Dilarə Əliyeva küçəsi'))
   assert.deepEqual(Object.keys(report['streets in a tunnel, left out, metres'] as object), ['Mirzəağa Əliyev küçəsi'])
-  const through = bakuCase('throughBuilding'), alone = await packOf(CENTRE, [through], city(() => ({ noTunnels: true }))); assert.equal(alone.streets.edges.length, 1)
+  assert.equal(RULES.noTunnels, 'paths too', 'a bikeway in a tunnel would be drawn across the street above it')
+  const through = bakuCase('throughBuilding'), alone = await packOf(CENTRE, [through], city(() => RULES)); assert.equal(alone.streets.edges.length, 1)
 })
 
 // ---------- What a city may add

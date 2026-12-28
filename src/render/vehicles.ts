@@ -54,7 +54,6 @@ const SPECS: Spec[] = [
     doors: [], head: [0.72, 1.12, 0.66, 0.84], tail: [0.86, 1.17, 0.92, 1.14], signal: [0.86, 1.17, 0.5, 0.62], rearSignal: [0.86, 1.17, 0.74, 0.9], mirror: 5.7,
   },
 ]
-export const VEHICLE_KINDS = SPECS.length
 /** Which model stands for a shape (0 car, 1 tall car, 2 van): the shade picks between saloon and hatchback. */
 export const modelFor = (shape: 0 | 1 | 2 | 'bus', tint: number) => (shape === 'bus' ? 4 : shape === 0 ? ((tint * 100) % 1 < 0.6 ? 0 : 1) : shape + 1)
 

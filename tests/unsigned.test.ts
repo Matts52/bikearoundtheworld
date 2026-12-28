@@ -5,7 +5,7 @@ import { projection, type Vec } from '../src/geo/coords.ts'
 import { newBike, stepBike } from '../src/sim/bike.ts'
 import { People } from '../src/sim/people.ts'
 import { Pilot } from '../src/sim/pilot.ts'
-import { circlesOf, type Rider, SIZE, Traffic, type Vehicle } from '../src/sim/traffic.ts'
+import { type Rider, SIZE, Traffic, type Vehicle } from '../src/sim/traffic.ts'
 import { CITIES } from '../src/world/cities.ts'
 import { type Dir, LaneGraph, type Rules } from '../src/world/graph.ts'
 import { Ground } from '../src/world/ground.ts'
@@ -124,10 +124,10 @@ test('the side street waits no longer than the avenue, in a city where nobody kn
 })
 
 /** A circle of eight pieces with four ways in and out, each way out leading round to the way in beside it. */
-const circle = () => {
+const circle = (roundabout?: true) => {
   const nodes: Vec[] = [], list: Street[] = [], R = 22, spot = (a: number, r = R): Vec => [Math.cos(a) * r, Math.sin(a) * r]
   for (let k = 0; k < 8; k++) nodes.push(spot((k * Math.PI) / 4 + 0.4))
-  for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4 + 0.4; list.push([k, (k + 1) % 8, { cls: 'trunk', name: 'Circle', oneway: true, fwd: 1, back: 0, pts: [nodes[k], spot(a + 0.2), spot(a + 0.4), spot(a + 0.6), nodes[(k + 1) % 8]] }]) }
+  for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4 + 0.4; list.push([k, (k + 1) % 8, { cls: 'trunk', name: 'Circle', roundabout, oneway: true, fwd: 1, back: 0, pts: [nodes[k], spot(a + 0.2), spot(a + 0.4), spot(a + 0.6), nodes[(k + 1) % 8]] }]) }
   for (let k = 0; k < 4; k++) { // out at the even corners, in at the odd ones
     const a = (k * Math.PI) / 2 + 0.8, out = nodes.push(spot(a - 0.1, 110)) - 1, into = nodes.push(spot(a + 0.25, 110)) - 1
     list.push([2 * k, out, { cls: 'primary', oneway: true, fwd: 1, back: 0 }], [into, 2 * k + 1, { cls: 'primary', oneway: true, fwd: 1, back: 0 }])
@@ -135,12 +135,12 @@ const circle = () => {
   for (let k = 0; k < 4; k++) list.push([8 + 2 * k, 9 + 2 * k, { oneway: true, back: 0 }])
   return new LaneGraph(streets(nodes, list), none, rules())
 }
-test('a roundabout is known by its shape, and a block of one-way streets is not one', () => {
-  assert.deepEqual([...circlesOf(circle())].sort((a, b) => a - b), [0, 1, 2, 3, 4, 5, 6, 7])
-  const block = new LaneGraph(streets([[0, 0], [60, 0], [60, 60], [0, 60]], [[0, 1, { oneway: true, back: 0 }], [1, 2, { oneway: true, back: 0 }], [2, 3, { oneway: true, back: 0 }], [3, 0, { oneway: true, back: 0 }]]), none, rules()); assert.equal(circlesOf(block).size, 0); assert.equal(circlesOf(town()).size, 0)
+test('a circle that the map does not call a roundabout gets no priority: its arms are equal', () => {
+  const first = (roundabout?: true) => { const g = circle(roundabout), t = new Traffic(g, 1, 0, 0), into = send(t, 9, 1, 14, 6), on = send(t, 0, 1, 26, 6); return enter(t, 25).order.map((id) => (id === on.id ? 'on it' : id === into.id ? 'going in' : ''))[0] }
+  assert.equal(first(true), 'on it'); assert.equal(first(), 'going in', 'the first to arrive')
 })
 test('those in the roundabout go before those who enter, and it never fills up for good', () => {
-  const g = circle(), stand = [0, 0], all = [0, 0]
+  const g = circle(true), stand = [0, 0], all = [0, 0]
   for (const seed of [1, 3]) { // both once stopped for good behind a bus on its way in
     const r = long(g, seed, 10, 16, 0, (t) => { for (const v of t.vehicles) if (v.leg.run && v.next && v.leg.approach && v.leg.stopAt - v.s < 10) { const k = v.leg.run.edge.id < 8 ? 0 : v.leg.run.edge.id < 16 && v.leg.run.edge.id % 2 ? 1 : -1; if (k < 0) continue; all[k]++; if (v.v < 0.3) stand[k]++ } }, { p: [140, 140], heading: 0, v: 0 })
     assert.deepEqual(r.hit, []); assert.ok(r.stood < 60, `${r.stood.toFixed(0)} s`); assert.ok(r.through > 200, `${r.through}`)
@@ -220,5 +220,4 @@ test('at the lights by the Bülbül cycleway nobody turns into anyone on a bike,
   assert.deepEqual([...hit], []); assert.ok(turned > 50, `${turned} looks at someone on a bike in a junction`)
   look(49.8335, 40.3665, 1, (t) => { for (const v of t.vehicles) if (v.kind !== 'bike' && v.leg.run) { all++; if (v.leg.run.edge.src.walled) inside++ } })
   assert.ok(g.edges.some((e) => e.src.walled) && inside / all < 0.02, `${inside} of ${all}`)
-  for (const e of g.edges) if (e.src.roundabout) assert.ok(circlesOf(g).has(e.id))
 })

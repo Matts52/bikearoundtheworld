@@ -3,6 +3,7 @@ import type { Vec } from '../geo/coords.ts'
 import { dist, Grid, inside, Line } from '../geo/polyline.ts'
 import type { Route } from '../route/router.ts'
 import type { City } from '../world/city.ts'
+import type { Edge } from '../world/graph.ts'
 import type { Walk } from '../world/pack.ts'
 
 export interface OnFoot { walk: Walk; line: Line; kind: 'street' | 'square' | 'path' | 'steps' }
@@ -75,4 +76,9 @@ export function goesRound(city: City, route: Pick<Route, 'pts'>): Round[] {
     if (way - line.length > (most.get(name)?.metres ?? 0)) most.set(name, { name, no, metres: way - line.length })
   }
   return [...most.values()].sort((a, b) => b.metres - a.metres || (a.name < b.name ? -1 : 1)).slice(0, MOST)
+}
+/** Where this street or path stops because the map leaves out the underpass it goes on through, and how to say so. Nothing in a city that leaves none out. */
+export function goesUnder({ streets }: City, e: Edge): { ends: Vec[]; text: string } | null {
+  const own = [e.line.place(0).p, e.line.place(e.line.length).p], ends = own.filter((p) => streets.underpasses?.some((u) => u.kind === e.src.kind && u.name === e.src.name && u.ends.some((q) => dist(p, q) < 3)))
+  return ends.length ? { ends, text: `The ${e.src.kind === 'path' ? 'path' : 'street'} goes on through an underpass that this map leaves out.` } : null
 }

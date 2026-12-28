@@ -1,7 +1,7 @@
 // The scout map: look at the city by stress, choose two places, compare three ways, ride one.
 import { type Game, inUnits } from '../app/game.ts'
 import { madeIn, mark, type SavedRoute } from '../app/save.ts'
-import { goesRound, type OnFoot, pathBeside, walkAt } from '../app/walking.ts'
+import { goesUnder, goesRound, type OnFoot, pathBeside, walkAt } from '../app/walking.ts'
 import type { Vec } from '../geo/coords.ts'
 import { fromGpx, toGpx } from '../route/gpx.ts'
 import { type Mode, MODES, type Route } from '../route/router.ts'
@@ -12,7 +12,7 @@ import type { Dir, Edge } from '../world/graph.ts'
 import { type Place, plain } from '../world/places.ts'
 import { dist, inside } from '../geo/polyline.ts'
 import { h, metres, minutes, rise, spoken, written } from './dom.ts'
-import { badge, credit, factTable, levelName, levels, mapDate, notices, openPart, roundWords, titled, unchecked, unknowns, WAYS } from './facts.ts'
+import { badge, credit, drawn, factTable, levelName, levels, mapDate, notices, openPart, roundWords, titled, unchecked, unknowns, WAYS } from './facts.ts'
 import { blockGrade, climbed, estimated, steepest, unknownGrade, vague } from './grade.ts'
 import { routeList } from './library.ts'
 import { type Camera, drawMap, LINE, type Mark, type Seen, strokeOpen } from './map.ts'
@@ -91,7 +91,8 @@ export class Scout {
     // One line that stays, and the rest on request: open, it may cover the map, but only because someone asked.
     this.legend = h('details.legend.card', {}, h('summary', {}, h('b', {}, 'Stress'), ...([1, 2, 3, 4] as Level[]).map((l) => h('span', {}, line(l), `${l} ${LEVELS[l].name}`)), h('span', {}, hollow, 'At least'), map ? h('span', {}, dots, 'Not known') : null, h('span.key', {}, 'Key')),
       ...([1, 2, 3, 4] as Level[]).map((l) => h('div', {}, `${l} ${LEVELS[l].name}: ${LEVELS[l].who}`)), h('div', {}, 'Hollow line, or 2+: at least this. Some facts are missing'), map ? h('div', {}, 'Dots: not known. The map does not say enough to score this street.') : null, h('div', {}, `Arrows point uphill: \u203a 5%, \u203a\u203a 10%, \u203a\u203a\u203a 15% or more${estimated(game.city) ? '. ~ means estimated. A dotted ring: not known' : ''}`), h('div', {}, 'Purple line: streets you have ridden'), h('div.small', {}, records ? `Estimated from public records downloaded ${records.taken}. Many are years older: click a street to see its dates.` : `Estimated from ${streets.name.replace(/^© | contributors$/g, '')}, as it was on ${mapDate(game.city)}. What it says of a street can be older: click one to see how we know.`))
-    this.el.append(this.canvas, this.side, this.legend, this.about, credit(game))
+    this.line = credit(game)
+    this.el.append(this.canvas, this.side, this.legend, this.about, this.line)
     this.about.hidden = true
     this.bind()
   }
@@ -143,9 +144,10 @@ export class Scout {
     if (document.activeElement === this.canvas && this.canvas.matches(':focus-visible, .pad *')) { const x = this.canvas.getContext('2d')!, [mx, my] = this.middle(); x.strokeStyle = '#16202b'; x.lineWidth = 2; x.beginPath(); x.moveTo(mx - 12, my); x.lineTo(mx + 12, my); x.moveTo(mx, my - 12); x.lineTo(mx, my + 12); x.stroke() }
   }
   /** The part of the map that nothing lies over: left, top, right and bottom, in pixels. */
+  private line: HTMLElement
   private open4(): [number, number, number, number] {
     const all = this.el.getBoundingClientRect(), side = this.side.getBoundingClientRect(), key = this.legend.querySelector('summary')!.getBoundingClientRect(), sheet = side.width > all.width * 0.6
-    return sheet ? [0, key.bottom - all.top + 10, all.width, side.top - all.top] : [side.right - all.left, 0, all.width, key.top - all.top - 10]
+    return sheet ? [0, key.bottom - all.top + 10, all.width, side.top - all.top - Math.max(0, this.line.offsetHeight - 35)] /* two lines of credits fit in the room left round a route, three do not */ : [side.right - all.left, 0, all.width, key.top - all.top - 10]
   }
   private middle(): Vec { const [l, t, r, b] = this.open4(); return [(l + r) / 2, (t + b) / 2] }
   private world(x: number, y: number): Vec { return [this.cam.x + (x - this.el.clientWidth / 2) / this.cam.k, this.cam.y - (y - this.el.clientHeight / 2) / this.cam.k] }
@@ -219,9 +221,10 @@ export class Scout {
     this.about.replaceChildren(...[titled(this.game, e.src.name || (e.src.kind === 'path' ? 'Bike path' : 'Unnamed street')),
       ...one.slice(0, same ? 1 : 2).map((s, i) => h('div.row', { style: 'flex-wrap:nowrap' }, badge(s), h('div', {}, h('b', {}, `${levelName(s)}${same || dirs.length === 1 ? '' : `, going ${compass(dirs[i])}`}`), h('div.small', {}, ...spoken(this.game.names.pieces(s.reason)))))),
       gaps(g) && e.src.kind === 'path' && e.src.cls === 'cycleway' ? h('div.small', {}, this.pathWords(e, p)) : null,
+      goesUnder(this.game.city, e) ? h('div.small', {}, goesUnder(this.game.city, e)!.text) : null,
       h('div.small', {}, `${blockGrade((b - a) / Math.max(1, e.line.length), gradeKnown(this.game.city, e.id))}${this.game.router.hasTracks(e) ? '. Streetcar tracks' : ''}`),
       this.choices(snap.p),
-      h('div.row', {}, h('button', { onclick: () => this.onDrop(snap.p) }, 'Wander from here'), h('button.plain', { onclick: (ev: Event) => { (ev.target as HTMLElement).remove(); detail.append(...[unchecked(this.game.city), factTable(this.game, e, dirs[0] ?? 1), ...notices(this.game.city)].filter((c) => c !== null)); this.put(x, y) } }, 'How do we know?')), detail].filter((c) => c !== null))
+      h('div.row', {}, h('button', { onclick: () => this.onDrop(snap.p) }, 'Wander from here'), h('button.plain', { onclick: (ev: Event) => { (ev.target as HTMLElement).remove(); detail.append(...[unchecked(this.game.city), factTable(this.game, e, dirs[0] ?? 1), drawn(this.game.city), ...notices(this.game.city)].filter((c) => c !== null)); this.put(x, y) } }, 'How do we know?')), detail].filter((c) => c !== null))
     this.about.hidden = false; this.put(x, y)
   }
   /** What the map says of a bike path, in a city read from the map alone. Sharing it with people on foot is said only where the map does. */

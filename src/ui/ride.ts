@@ -6,7 +6,7 @@ import type { Route } from '../route/router.ts'
 import type { Level } from '../route/stress.ts'
 import { gaps } from '../route/stress.ts'
 import { h, metres, minutes, spoken } from './dom.ts'
-import { badge, factTable, levelName, levels, notices, unchecked, unknowns, WAYS } from './facts.ts'
+import { badge, drawn, factTable, levelName, levels, notices, unchecked, unknowns, WAYS } from './facts.ts'
 import { climbed, estimated, steepest, vague } from './grade.ts'
 import { record, story } from './places.ts'
 import { life } from './settings.ts'
@@ -27,7 +27,7 @@ export function pause(s: Screens) {
 }
 export function street(s: Screens) {
   const { game, shell } = s, x = game.hud.stress, { names } = game, under = names.under(game.hud.street)
-  shell.panel('street', names.line(game.hud.street), [under ? h('p.small', {}, under) : null, x ? h('div.told', {}, badge(x), h('div', {}, h('b', {}, levelName(x)), h('div.small', {}, ...spoken(names.pieces(x.reason))))) : null, unchecked(game.city), factTable(game, game.on!.edge, game.dir), ...notices(game.city),
+  shell.panel('street', names.line(game.hud.street), [under ? h('p.small', {}, under) : null, x ? h('div.told', {}, badge(x), h('div', {}, h('b', {}, levelName(x)), h('div.small', {}, ...spoken(names.pieces(x.reason))))) : null, unchecked(game.city), factTable(game, game.on!.edge, game.dir), drawn(game.city), ...notices(game.city),
     h('p.small', {}, 'Stress follows Peter Furth\'s published criteria (Level of Traffic Stress, 2012). It does not count hills, tracks or how a junction is built. Streets change: what you see outside wins.')], [shell.button('Keep riding', () => s.resume(), 'main')])
 }
 /** What the city says at the end of its own suggested ride, and of no other. */

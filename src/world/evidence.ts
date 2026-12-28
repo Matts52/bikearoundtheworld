@@ -28,6 +28,11 @@ export function lawful(city: City): string | null {
 
 const BIKEWAY = { path: 'Path away from traffic', separated: 'Separated bikeway', buffered: 'Buffered bike lane', lane: 'Painted bike lane', shared: 'Marked route, shared with cars', none: 'None' }
 
+/** Lanes to name and to draw: of this piece going `dir`, bus lanes with them, and of the whole road with its other half. The one place words and tables take them from. */
+export const lanesOf = ({ src, whole }: Edge, dir: Dir) => ({ yours: dir === 1 ? src.fwd + src.busF : src.back + src.busB || src.fwd + src.busF, whole, counted: src.lanesKnown })
+/** On which hand a bikeway of its own runs beside this street, as one rides it. */
+export const bikewayOn = ({ src }: Edge, dir: Dir) => (!src.bikewayOn ? null : src.bikewayOn === 'both' ? 'on both sides' : (src.bikewayOn === 'right') === (dir === 1) ? 'on the right' : 'on the left')
+
 export function evidence(city: City, e: Edge, dir: Dir): Fact[] {
   const { units } = city.graph.rules, d = city.data.dates, bike = city.graph.bike(e, dir), out: Fact[] = [], bikeways = sourceOf(city, 'bikeways'), speeds = sourceOf(city, 'speeds'), signals = sourceOf(city, 'signals'), signs = sourceOf(city, 'signs')
   // Streets are the map's in every city. What we assume, we assume from it, by our own rule.
@@ -44,6 +49,7 @@ export function evidence(city: City, e: Edge, dir: Dir): Fact[] {
   out.push(unsaid && bike ? { what: 'Bikeway, your way', value: `${BIKEWAY[bike.type]}. The map does not say ${taken}`, ...inferred }
     : unsaid ? { what: 'Bikeway, your way', value: `Not known: the map shows a bikeway and does not say ${taken}`, ...silent(bikeways) }
     : bike ? { what: 'Bikeway, your way', value: BIKEWAY[bike.type] + (bike.barrier ? ` (${bike.barrier.replaceAll(';', ',')})` : '') + (bike.disputed ? '. Records disagree; the newest is shown' : ''), ...by(bikeways, bike.year ? `${bike.year}, record of ${bike.date}` : `record of ${bike.date}`) }
+    : onMap && e.src.bikewayOn ? { what: 'Bikeway, your way', value: `None on the street itself. One runs beside it, ${bikewayOn(e, dir)}`, ...by(bikeways, '') }
     : onMap && bikeways.silence === 'unknown' ? { what: 'Bikeway, your way', value: 'Not known: the map shows none', ...silent(bikeways) }
     : onMap ? { what: 'Bikeway, your way', value: 'None on the map', ...by(bikeways, '') }
     : !e.src.name || e.src.cls === 'service' ? { what: 'Bikeway, your way', value: 'Not looked up: this street has no name to match', how: 'unknown', source: '', date: '' }
@@ -65,7 +71,7 @@ export function evidence(city: City, e: Edge, dir: Dir): Fact[] {
   if (end && junction && junction.approaches.length > 2) out.push(unlisted ? { what: 'Next junction', value: `Not known who must stop: ${unlisted.kind === 'map' ? 'the map shows' : 'the records list'} no sign or light for you. ${rules?.rightFirst ? 'If there is none, traffic from the right goes first. ' : ''}Be ready to`, ...silent(unlisted) }
     : end.unsure ? { what: 'Next junction', value: 'Not known who must stop: be ready to', how: 'unknown', source: '', date: '' }
     : { what: 'Next junction', value: { signal: 'Traffic light', stop: 'You have a stop sign', yield: 'You have a yield sign', none: `No sign or light for you ${signs.kind === 'map' ? 'on the map' : 'in the records'}` }[end.control], ...by(end.control === 'signal' ? signals : signs, `records of ${end.control === 'signal' ? d.signals : d.stops}`) })
-  out.push({ what: 'Lanes', value: e.src.oneway ? `${e.src.fwd + e.src.busF}, one-way${against ? ' against you' : ''}${e.divided ? `; ${e.whole} with the other side` : ''}${bus}` : `${e.whole}, two-way${bus}`, ...(e.src.lanesKnown ? { how: 'mapped' as const, ...mapped } : inferred) })
+  out.push({ what: 'Lanes', value: e.src.oneway ? `${lanesOf(e, 1).yours}, one-way${against ? ' against you' : ''}${e.divided ? `; ${e.whole} with the other side` : ''}${bus}` : `${e.whole}, two-way${bus}`, ...(lanesOf(e, dir).counted ? { how: 'mapped' as const, ...mapped } : inferred) })
   const known = e.src.parkL !== null && e.src.parkR !== null, some = e.src.parkL !== false || e.src.parkR !== false, drawn = e.section.strips.some((s) => s.kind === 'park')
   out.push({ what: 'Parked cars', value: !some ? 'No' : drawn ? 'Yes' : 'Yes, though our width estimate leaves no room to show them', ...(known ? { how: 'mapped' as const, ...mapped } : inferred) })
   out.push({ what: 'Lane widths', value: 'Estimated', ...inferred })

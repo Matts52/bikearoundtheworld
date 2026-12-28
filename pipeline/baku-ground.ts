@@ -15,7 +15,7 @@ import type { Height, Records, Report } from './frame.ts'
 /** How much the ground, and then a street along its length, resists bending. The rougher source needs more. */
 export interface Stiff { ground: number; along: number }
 /** Half-widths in points of grade that held the laser's grade at nine blocks in ten in San Francisco. */
-export interface Band { base: number; short: number; slope: number; miss: number }
+export interface Band { base: number; short: number; slope: number; miss: number; /** For each percent the land falls ACROSS the street: cells are 30 m wide, and on a hillside they mix the street with what lies above and below it. */ cross: number }
 interface Source {
   /** The window we keep, and the whole file it is cut from. Another file than the one we tried stops the download. */
   file: string; url: string; sha256: string
@@ -30,7 +30,7 @@ const STORE = 'https://opentopography.s3.sdsc.edu/raster/'
 const SOURCES = {
   copernicus: {
     file: 'cop30.gz', url: `${STORE}COP30/COP30_hh/Copernicus_DSM_10_N40_00_E049_00_DEM.tif`, sha256: '96d69d4eb6c73805bdbb05baa72bf9965cfe96523b0566f2fb63fb710aa8aa14', mark: null,
-    stiff: { ground: 50, along: 400 }, band: { base: 0.8, short: 1.5, slope: 0.3, miss: 1.4 },
+    stiff: { ground: 50, along: 400 }, band: { base: 0.8, short: 1.5, slope: 0.3, miss: 1.4, cross: 0.2 },
     name: 'Copernicus GLO-30', date: '2011 to 2015', licence: 'Copernicus WorldDEM-30 licence, with notices that must be kept', page: 'https://doi.org/10.5069/G9028PQB',
     // Word for word: docs/chores/chore-1-licences-for-baku.md.
     notice: 'Ground heights: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30. European Space Agency (2024). Copernicus Global Digital Elevation Model. Distributed by OpenTopography. https://doi.org/10.5069/G9028PQB. Accessed 2026-12-27.',
@@ -38,7 +38,7 @@ const SOURCES = {
   // Not used. Both citations are asked for: NASA's, and that of OpenTopography, where the file comes from. The way back, should the notices above not be wanted: no restrictions, and hills less sure (FRQ-11).
   nasadem: {
     file: 'nasadem.gz', url: `${STORE}NASADEM/NASADEM_be/NASADEM_HGT_n40e049.tif`, sha256: '05522493b3ef0079984cd9e6ef593cd0eeda58327a976464d2c4f74204353a21', mark: -32768,
-    stiff: { ground: 50, along: 800 }, band: { base: 2.3, short: 1.65, slope: 0.4, miss: 1.85 },
+    stiff: { ground: 50, along: 800 }, band: { base: 2.3, short: 1.65, slope: 0.4, miss: 1.85, cross: 0.25 },
     name: 'NASA, NASADEM', date: '2000-02', licence: 'No restrictions (NASA data use guidance)', page: 'https://doi.org/10.5067/MEASURES/NASADEM/NASADEM_HGT.001',
     notice: 'Ground heights: NASA JPL. (2020). NASADEM Merged DEM Global 1 arc second V001 [Data set]. NASA Land Processes Distributed Active Archive Center. https://doi.org/10.5067/MEASURES/NASADEM/NASADEM_HGT.001. NASA JPL (2021). NASADEM Merged DEM Global 1 arc second V001. Distributed by OpenTopography. https://doi.org/10.5069/G93T9FD9. Accessed 2026-12-27.',
   },
@@ -208,21 +208,29 @@ export function layGround(ground: Land, pieces: Piece[], streets: Heights, floor
 // ---------- How far a block's grade can be trusted
 /** Wider than this and we say "grade not known". */
 export const LOST = 5
-/** For each piece, its grade from end to end and the half-width, both in points; `known` is false where no number should be shown. Uses the chosen source and the map, nothing else. */
-export function bands(pieces: Piece[], streets: Heights, cells: Cells, share: Float64Array, ground: Land, b: Band, sea?: (x: number, y: number) => boolean): { grade: number; half: number; known: boolean }[] {
+/** Where nothing was measured, count it as this many metres off. */
+const NONE = 3
+/** Where the land beside a street falls quite unlike the street, a line drawn 20 m off would have another grade. Past this many points of difference nobody can say which it is: in San Francisco, one such block in ten was wrong by more than LOST. */
+const TWIST = 2
+/** For each piece, its grade from end to end and the half-width, both in points; `known` is false where no number should be shown. Uses the chosen source and the map, nothing else. `none`: cells that hold no measurement of this land. */
+export function bands(pieces: Piece[], streets: Heights, cells: Cells, share: Float64Array, ground: Land, b: Band, sea?: (x: number, y: number) => boolean, none?: Uint8Array): { grade: number; half: number; known: boolean }[] {
   const wet = new Map<number, boolean>(), inSea = (q: number, X: number, Y: number) => { if (!wet.has(q)) wet.set(q, sea?.(X, Y) ?? false); return wet.get(q)! }
   return pieces.map((p, i) => {
     const h = streets[i], k = parts(p), grade = ((h[k] - h[0]) / p.line.length) * 100, off = new Map<number, number>()
+    let across = 0
     for (let j = 0; j <= k; j++) { // open cells within 30 m, and how far each lies from the ground we drew
-      const [x, y] = p.line.place((p.line.length * j) / k).p, u = Math.round((x - cells.x0) / cells.dx), v = Math.round((cells.y0 - y) / cells.dy)
+      const [x, y] = p.line.place((p.line.length * j) / k).p, [l, r] = [25, -25].map((o) => p.line.place((p.line.length * j) / k, o).p)
+      across += Math.abs(groundAt(ground, l[0], l[1]) - groundAt(ground, r[0], r[1])) * 2 / (k + 1)
+      const u = Math.round((x - cells.x0) / cells.dx), v = Math.round((cells.y0 - y) / cells.dy)
       for (let r = Math.max(0, v - 2); r <= Math.min(cells.ny - 1, v + 2); r++) for (let c = Math.max(0, u - 2); c <= Math.min(cells.nx - 1, u + 2); c++) {
         const q = r * cells.nx + c, X = cells.x0 + c * cells.dx, Y = cells.y0 - r * cells.dy
-        if (share[q] <= SET.share && !Number.isNaN(cells.z[q]) && Math.hypot(X - x, Y - y) < 30 && !inSea(q, X, Y)) off.set(q, Math.abs(cells.z[q] - groundAt(ground, X, Y)))
+        if (share[q] <= SET.share && !Number.isNaN(cells.z[q]) && Math.hypot(X - x, Y - y) < 30 && !inSea(q, X, Y)) off.set(q, none?.[q] ? NONE : Math.abs(cells.z[q] - groundAt(ground, X, Y)))
       }
     }
-    const miss = off.size ? [...off.values()].reduce((s, d) => s + d, 0) / off.size : 3 // no open cell at all counts as 3 m off
-    const half = Math.hypot(b.base, (b.short * 100) / Math.max(40, p.line.length), b.slope * grade, b.miss * miss) // under 40 m a grade from end to end means little: use the street's own around it
-    return { grade, half, known: !p.off && half <= LOST }
+    const miss = off.size ? [...off.values()].reduce((s, d) => s + d, 0) / off.size : NONE
+    const half = Math.hypot(b.base, (b.short * 100) / Math.max(40, p.line.length), b.slope * grade, b.miss * miss, b.cross * across) // under 40 m a grade from end to end means little: use the street's own around it
+    const L = p.line.length, beside = (o: number) => { const [s, t] = [0.01, L - 0.01].map((m) => p.line.place(m, o).p); return ((groundAt(ground, t[0], t[1]) - groundAt(ground, s[0], s[1])) / Math.max(40, L)) * 100 }, twist = (Math.abs(beside(20) - beside(0)) + Math.abs(beside(-20) - beside(0))) / 2
+    return { grade, half, known: !p.off && half <= LOST && twist < TWIST }
   })
 }
 
@@ -241,7 +249,16 @@ export function fitGround(file: Buffer, { toLocal, isSea, bounds: [w, s, e, n], 
   const every = readCells(file, [-Infinity, -Infinity, Infinity, Infinity], toLocal), box: Box = [w - PAD, s - PAD, e + PAD, n + PAD], cells = readCells(file, box, toLocal), all = [...every.z].filter((_, k) => { const x = every.x0 + (k % every.nx) * every.dx, y = every.y0 - Math.floor(k / every.nx) * every.dy; return [[0, 0], [300, 0], [-300, 0], [0, 300], [0, -300]].every(([u, v]) => isSea(x + u, y + v)) }).sort((a, b) => a - b)
   // The sea stands as high as this same source saw it, so that shore and water agree. No ground is lower.
   const level = Math.round(all[all.length >> 1] * 10) / 10, { stiff, band } = HEIGHTS
-  const share = roofShare(roofs, cells, box), land = smoothGround(cells, share, box, stiff, { level, at: isSea }), streets = fitStreets(pieces, junctions, land, stiff, level), laid = layGround(land, pieces, streets, level)
+  // The source levels all open water to one height, exactly. Where the map has land and the source that height, it was water when it was measured, or was taken for it: the shore has been built out since. A metre and more below the sea it saw a building pit. Neither says anything of the land there today.
+  const drowned = Uint8Array.from(cells.z, (z, k) => +((Math.abs(z - all[all.length >> 1]) < 0.001 || z < level - 1) && !isSea(cells.x0 + (k % cells.nx) * cells.dx, cells.y0 - Math.floor(k / cells.nx) * cells.dy)))
+  // INFERRED: made land stands as high as the measured land along the same shore, the middle of it. Its grades stay unsure: `bands` counts these cells as not measured.
+  const share = roofShare(roofs, cells, box), place = (k: number): Vec => [cells.x0 + (k % cells.nx) * cells.dx, cells.y0 - Math.floor(k / cells.nx) * cells.dy], QUAY = 60
+  const quay = [...cells.z].filter((z, k) => { const [x, y] = place(k); return !drowned[k] && share[k] <= SET.share && !isSea(x, y) && [[QUAY, 0], [-QUAY, 0], [0, QUAY], [0, -QUAY]].some(([u, v]) => isSea(x + u, y + v)) }).sort((a, b) => a - b), made = quay[quay.length >> 1]
+  if (made !== undefined) drowned.forEach((v, k) => { if (v) cells.z[k] = made })
+  const land = smoothGround(cells, share, box, stiff, { level, at: isSea }), streets = fitStreets(pieces, junctions, land, stiff, level), laid = layGround(land, pieces, streets, level)
+  // The land goes on past the shore as it is just behind it: a quay is level up to its edge, and the build ends it where the water begins.
+  const wet = Uint8Array.from(laid.z, (_, k) => +isSea(laid.x0 + (k % laid.nx) * laid.step, laid.y0 + Math.floor(k / laid.nx) * laid.step)), inland = laid.z.slice()
+  wet.forEach((v, k) => { if (!v) return; const by = [-1, 0, 1].flatMap((dj) => [-1, 0, 1].map((di) => { const i = (k % laid.nx) + di, j = Math.floor(k / laid.nx) + dj, q = j * laid.nx + i; return i >= 0 && j >= 0 && i < laid.nx && j < laid.ny && !wet[q] ? inland[q] : NaN })).filter(Number.isFinite); if (by.length) laid.z[k] = by.reduce((a, b) => a + b, 0) / by.length })
   // The build joins some pieces and drops others, so a street's height is asked for by place.
   const by = new Grid<number>(25)
   pieces.forEach((p, i) => { const xs = p.line.pts.map((q) => q[0]), ys = p.line.pts.map((q) => q[1]); by.add(i, Math.min(...xs) - 1, Math.min(...ys) - 1, Math.max(...xs) + 1, Math.max(...ys) + 1) })
@@ -253,14 +270,14 @@ export function fitGround(file: Buffer, { toLocal, isSea, bounds: [w, s, e, n], 
     return z
   }
   return {
-    surface: (x, y) => (isSea(x, y) ? level : groundAt(laid, x, y)), far: (x, y) => (isSea(x, y) ? level : Math.max(level, between(every, (x - every.x0) / every.dx, (every.y0 - y) / every.dy))),
+    surface: (x, y) => groundAt(laid, x, y), far: (x, y) => (isSea(x, y) ? level : Math.max(level, between(every, (x - every.x0) / every.dx, (every.y0 - y) / every.dy))),
     road: () => (edge, m) => along(edge.line.place(m).p),
     sea: { level, source: HEIGHTS.name, date: HEIGHTS.date },
     grades: (graph) => {
       const ridden = graph.edges.filter((g) => g.src.kind !== 'freeway'), own: Piece[] = ridden.map((g) => ({ a: 0, b: 0, line: g.line, off: g.src.bridge }))
       const heights = own.map((p) => { const k = parts(p); return Float64Array.from({ length: k + 1 }, (_, j) => along(p.line.place((p.line.length * j) / k).p)) })
-      return Object.fromEntries(bands(own, heights, cells, share, land, band, isSea).flatMap(({ half, known }, i) => (known ? [[ridden[i].id, Math.round(half * 10) / 1000]] : [])))
+      return Object.fromEntries(bands(own, heights, cells, share, land, band, isSea, drowned).flatMap(({ half, known }, i) => (known ? [[ridden[i].id, Math.round(half * 10) / 1000]] : [])))
     },
-    report: { 'ground, how': `an estimate, fitted to the streets from ${HEIGHTS.name}: ${Math.round((share.filter((v) => v > SET.share).length / share.length) * 100)}% of its cells lie under roofs and only say how high the ground is at most`, 'sea level, metres': level },
+    report: { 'ground, how': `an estimate, fitted to the streets from ${HEIGHTS.name}: ${Math.round((share.filter((v) => v > SET.share).length / share.length) * 100)}% of its cells lie under roofs and only say how high the ground is at most`, 'sea level, metres': level, 'cells on land that the source saw as water or lower than the sea, not used': drowned.reduce((n, v) => n + v, 0), 'height given to them, that of measured land along the shore, metres': made ?? 0 },
   }
 }

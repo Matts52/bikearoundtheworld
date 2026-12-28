@@ -38,6 +38,12 @@ export interface Records {
   noTunnels?: true | 'paths too'
   /** Mark streets the map says are paved in stone blocks. */
   stone?: true
+  /** Mark streets the map says are laid with paving stones. */
+  slabs?: true
+  /** Say where a street or bikeway goes on through a tunnel that is left out. */
+  underpasses?: true
+  /** Ways on foot to leave out: footbridges over a street, which would be painted across it. */
+  above?: ReadonlySet<number>
   /** Mark the paths where the map says that people on foot use them too. Silence is not marked. */
   shared?: true
   /** Mark pieces of path the map says cross a road. */

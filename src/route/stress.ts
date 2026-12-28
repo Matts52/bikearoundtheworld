@@ -2,6 +2,7 @@
 // https://peterfurth.sites.northeastern.edu/files/2014/05/LTS-Tables1.pdf  The worst value in any row governs.
 // Not included, and shown beside the score instead: hills, streetcar tracks, and how each junction is built.
 import { posted } from '../world/cities.ts'
+import { bikewayOn, lanesOf } from '../world/evidence.ts'
 import type { PackBike } from '../world/pack.ts'
 import { type Dir, type Edge, type LaneGraph, ownBikeway } from '../world/graph.ts'
 
@@ -140,24 +141,25 @@ function stressAt(g: LaneGraph, e: Edge, dir: Dir, mph: number, speed: string, b
   const limit = hasLimit(g, e)
   if (!limit) unknown.push('speed limit')
   if (!e.src.lanesKnown) unknown.push('number of lanes')
+  // Where nobody counted the lanes of a main road, the score takes it for a wide one. The words name what is drawn, and say what was scored where that decides.
+  const drawn = lanesOf(e, dir), low = !limit && gaps(g) ? usualLimits(g, e).low : mph /* the slower the cars, the more their lanes count */, inWords = (n: number, scored: number, by: (n: number, mph: number) => Level, more: string) => { const matters = by(n, low) !== by(scored, low); return gaps(g) ? `${n} lane${n > 1 ? 's' : ''}${more}${drawn.counted ? '' : matters ? ` (assumed, and scored as ${scored}: a main road may have more)` : ' (assumed)'}` : `${scored} lane${scored > 1 ? 's' : ''}${more}` }
   if (bike?.type === 'lane' || bike?.type === 'buffered') {
-    const lanes = Math.max(fewest(e), dir === 1 ? e.src.fwd + e.src.busF : e.src.back + e.src.busB || e.src.fwd + e.src.busF), parking = parkingBeside(e, dir), parked = parking !== false
+    const lanes = Math.max(fewest(e), drawn.yours), parking = parkingBeside(e, dir), parked = parking !== false
     if (parking === null) unknown.push('parking')
     unknown.push('bike lane width')
     const kind = bike.type === 'buffered' ? 'Buffered bike lane' : 'Painted bike lane'
     if (parked) {
       const level = besideParked(lanes, mph)
-      return { level, atLeast: true, unknown, reason: `${kind} beside parked cars${parking === null ? ' (assumed)' : ''}, ${lanes} lane${lanes > 1 ? 's' : ''} your way${speed}` }
+      return { level, atLeast: true, unknown, reason: `${kind} beside parked cars${parking === null ? ' (assumed)' : ''}, ${inWords(drawn.yours, lanes, besideParked, ' your way')}${speed}` }
     }
-    const level = worst(lanes > 1 ? 3 : 1, mph >= 40 ? 4 : mph >= 35 ? 3 : 1)
-    return { level, atLeast: true, unknown, reason: `${kind}, no parking beside it, ${lanes} lane${lanes > 1 ? 's' : ''} your way${speed}` }
+    const by = (n: number, mph: number) => worst(n > 1 ? 3 : 1, mph >= 40 ? 4 : mph >= 35 ? 3 : 1), level = by(lanes, mph)
+    return { level, atLeast: true, unknown, reason: `${kind}, no parking beside it, ${inWords(drawn.yours, lanes, by, ' your way')}${speed}` }
   }
   // Mixed traffic. The lower value needs a count of at most 3,000 vehicles a day, and there are no counts here, so it is never given.
   unknown.push('traffic volume')
-  const lanes = Math.max(e.whole, 2 * fewest(e))
-  const level: Level = mph >= 35 ? 4 : mph >= 30 ? (lanes <= 3 ? 3 : 4) : lanes <= 3 ? 2 : lanes <= 5 ? 3 : 4
-  const shared = bike?.type === 'shared' ? 'Marked bike route, but no lane of your own' : g.rules.facts?.bikeways.kind === 'map' ? 'No bike lane on the map: you share with cars' : 'No bike lane: you share with cars'
-  return { level, atLeast: disputed || !limit || !e.src.lanesKnown, unknown, reason: `${shared}. ${lanes} lane${lanes > 1 ? 's' : ''}${e.divided ? ' in all, divided' : ''}${speed}` }
+  const lanes = Math.max(drawn.whole, 2 * fewest(e)), by = (n: number, mph: number): Level => (mph >= 35 ? 4 : mph >= 30 ? (n <= 3 ? 3 : 4) : n <= 3 ? 2 : n <= 5 ? 3 : 4), level = by(lanes, mph), beside = bikewayOn(e, dir)
+  const shared = bike?.type === 'shared' ? 'Marked bike route, but no lane of your own' : beside ? `Bikeway beside the street, ${beside}. On the street you share with cars` : g.rules.facts?.bikeways.kind === 'map' ? 'No bike lane on the map: you share with cars' : 'No bike lane: you share with cars'
+  return { level, atLeast: disputed || !limit || !e.src.lanesKnown, unknown, reason: `${shared}. ${inWords(drawn.whole, lanes, by, e.divided ? ' in all, divided' : '')}${speed}` }
 }
 /** Parking on the bikeway's side, as the map has it: null where nobody mapped it. Never read from the drawn section, which drops parking to fit. */
 export function parkingBeside(e: Edge, dir: Dir): boolean | null {
@@ -203,7 +205,7 @@ export function lanesAcross(g: LaneGraph, o: Edge): { lanes: number; from: 'map'
 
 const crossingAt = (lanes: number, mph: number) => (mph >= 40 ? [3, 4, 4] : mph >= 35 ? [2, 3, 4] : [1, 2, 4])[lanes <= 3 ? 0 : lanes <= 5 ? 1 : 2] as Level
 /** Crossing a street that does not have to stop for you, where there is no signal. Null when there is nothing to cross. */
-export function crossingStress(g: LaneGraph, e: Edge, dir: Dir): (Stress & { street: string; /** `reason` for those who have read who must stop before. */ short?: string }) | null {
+export function crossingStress(g: LaneGraph, e: Edge, dir: Dir): (Stress & { street: string; /** `reason` for those who have read who must stop before. */ short?: string; /** A small road like most: once `reason` has been read, nothing more need be said. */ once?: true }) | null {
   const own = g.approachOf(e.id, dir)
   if (!own || own.control === 'signal') return null
   const RANK: Record<string, number> = { trunk: 5, primary: 5, secondary: 4, tertiary: 3 }, rank = (x: Edge) => RANK[x.src.cls] ?? 1
@@ -227,7 +229,7 @@ export function crossingStress(g: LaneGraph, e: Edge, dir: Dir): (Stress & { str
       const counted = o.src.lanesKnown ? '' : over.from === 'next piece' ? ' (as on its next piece)' : ' (assumed)', signal = a.button ? 'where a signal works by button. The game does not run it' : silent ? 'with no signal on the map' : 'with no signal'
       const who = silent ? (nobody ? whoFirst(g, e, dir).slice(0, -1) : 'The map does not say that its traffic must stop: expect it to keep going') : open && told ? 'Neither street has a sign: expect its traffic to keep going' : open ? own.unsure || a.unsure ? 'The records do not settle who must stop: expect its traffic to keep going' : 'The records do not say who must stop: expect its traffic to keep going' : 'Its traffic does not stop'
       const what = `Crossing ${o.src.name || 'a street'}, ${lanes} lane${lanes === 1 ? '' : 's'}`
-      hit = { level, atLeast: unknown.length > 0, unknown, street: o.src.name, reason: `${what}${counted} at ${posted(mph, g.rules.units)}${limit ? '' : ' (assumed)'}, ${signal}. ${who}`, ...(nobody ? { short: `${what}. ${oneRoad(g, e, dir) ? 'You give way' : NOT_KNOWN}` } : {}), ...(usual ? { low: crossingAt(lanes, usual.low) } : {}) }
+      hit = { level, atLeast: unknown.length > 0, unknown, street: o.src.name, reason: `${what}${counted} at ${posted(mph, g.rules.units)}${limit ? '' : ' (assumed)'}, ${signal}. ${who}`, ...(nobody ? { short: `${what}${counted}. ${oneRoad(g, e, dir) ? 'You give way' : NOT_KNOWN}`, ...(lanes <= 2 && !a.button && !oneRoad(g, e, dir) ? { once: true as const } : {}) } : {}), ...(usual ? { low: crossingAt(lanes, usual.low) } : {}) }
     }
   }
   return hit

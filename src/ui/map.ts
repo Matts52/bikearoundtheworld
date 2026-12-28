@@ -67,7 +67,7 @@ const GROUND: Partial<Record<City['streets']['areas'][number]['kind'], string>> 
   park: '#cfe0bb', garden: '#cfe0bb', dog: '#cfe0bb', grass: '#cfe0bb', cemetery: '#cfe0bb', scrub: '#cfe0bb', shrubs: '#cfe0bb', wood: '#bfd6a8', rock: '#dcc6ae', water: '#b5cfdc', beach: '#efe3bf',
 }
 const ROW = 25, seas = new WeakMap<City, [number, number, number][]>()
-/** The sea as strips: where each starts, and how wide it is. */
+/** The sea as strips, where no source draws its shore: where each starts, and how wide it is. */
 function seaOf(city: City) {
   let out = seas.get(city)
   if (out) return out
@@ -96,7 +96,9 @@ export function drawMap(ctx: CanvasRenderingContext2D, game: Game, w: number, hg
   // The city's own look for what its map does not say. The other cities draw as they always did.
   const bare = !g.edges?.length, map = !bare && gaps(g), foot = bare ? null : walkingOf(city), guess = !bare && estimated(city), more = (pts: Vec[]) => pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])))
   ctx.fillStyle = GROUND.water!
-  for (const [x, y, wide] of seaOf(city)) if (y < y1 && y + ROW > y0) ctx.fillRect(x, y, wide, ROW + 1)
+  // A mapped shore as it is drawn; a ring inside a ring is an island.
+  if (city.ground.sea && 'rings' in city.ground.sea) { ctx.beginPath(); for (const r of city.ground.sea.rings) if (seen(r)) { more(r); ctx.closePath() } ctx.fill('evenodd') }
+  else for (const [x, y, wide] of seaOf(city)) if (y < y1 && y + ROW > y0) ctx.fillRect(x, y, wide, ROW + 1)
   ctx.lineJoin = 'round'; ctx.lineCap = 'butt'
   const edges = [...g.near(cam.x - reach, cam.y - reach, cam.x + reach, cam.y + reach)]
   for (const e of edges) if (e.src.kind !== 'path') { path(e.src.pts); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(e.section.left * 2, 7 / k); ctx.stroke() }

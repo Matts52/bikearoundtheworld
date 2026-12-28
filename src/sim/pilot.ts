@@ -5,7 +5,7 @@ import { apart } from '../world/ground.ts'
 import type { Approach, Junction, LaneGraph } from '../world/graph.ts'
 import { type Bike, type Input, turnRate } from './bike.ts'
 import { light } from './signals.ts'
-import { circlesOf, type Traffic } from './traffic.ts'
+import type { Traffic } from './traffic.ts'
 
 /** It rides gentler bends than a player may: sharper steering makes it cut corners. */
 const GENTLE = { radius: 2.2, grip: 3.1 }
@@ -28,7 +28,7 @@ export class Pilot {
     this.line = new Line(pts)
     const seen = new Map<Approach, number>()
     // Where the map cannot tell "no sign" from "not mapped", an end without one is no promise that anybody waits. Those in a roundabout go first by law.
-    const silent = graph.rules.facts?.signs.silence === 'unknown', free = (ap: Approach) => ap.control === 'none' && (!silent || circlesOf(graph).has(ap.edge))
+    const silent = graph.rules.facts?.signs.silence === 'unknown', free = (ap: Approach) => ap.control === 'none' && (!silent || !!graph.edges[ap.edge].src.roundabout)
     for (let s = 0; s < this.line.length; s += 1.5) {
       const q = this.line.place(s), on = graph.locate(q.p, q.heading, (e) => !e.inner && level(e.id, q.p, s))
       if (!on || on.d > on.edge.section.left) continue
