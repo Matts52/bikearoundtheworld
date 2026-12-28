@@ -1,5 +1,5 @@
 // A box to type a street, a crossing or a place in, with a list to choose from.
-import type { Named } from '../route/search.ts'
+import type { Named } from '../app/search.ts'
 import type { CitySettings } from '../world/cities.ts'
 import type { Names } from '../app/names.ts'
 import { h, spoken } from './dom.ts'
