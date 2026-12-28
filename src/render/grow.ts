@@ -55,7 +55,7 @@ export const FORMS = {
   strawberry: form(5, 5, 'evergreen', 'cherry', 0.2, 6, [0.5, 0.75], egg(0.5), 0.42, 1700, 0.35, { stems: 3 }),
   cypress: form(8, 11, 'spruce', 'oak', 0.45, 8, [0.45, 0.6], (t) => (t < 0.35 ? 0.35 + t : t < 0.8 ? 0.95 : 1 - (t - 0.8) * 2.6), 0.85, 1900, 0.7),
   pine: form(10, 8, 'pine', 'pine', 0.92, 13, [0.05, 0.6], egg(0.45), 0.75, 1700, 0.7),
-  spruce: form(12, 6, 'spruce', 'pine', 1, 60, [-0.22, 0.25], cone, 0.8, 2000, 0, { tiers: 17 }),
+  spruce: form(12, 6, 'spruce', 'pine', 1, 60, [-0.22, 0.25], cone, 0.58, 2600, 0, { tiers: 17 }),
   narrow: form(9, 3.4, 'toothed', 'cherry', 0.95, 14, [0.75, 0.9], egg(0.35), 0.55, 1500, 0.3),
   feather: form(3, 7, 'frond', 'palm', 0, 0, [0, 0], dome, 1, 44, 0, { palm: 'feather' }),
   fan: form(2.6, 3, 'fan', 'palm', 0, 0, [0, 0], dome, 1, 46, 0, { palm: 'fan' }),

@@ -99,7 +99,7 @@ function coloured(t: N, shift: N, deep: N): N {
   return mix(new THREE.Color(WOOD) as N, leaf.mul(deep), smoothstep(0.03, 0.09, id)).mul(light).mul(0.72).max(0) as N
 }
 /** How solid a dot is, sharpened so that leaves neither melt away nor grow when they are small on the screen. */
-const solidity = (a: N, dots: number): N => { const p = (uv() as N).mul(dots), big = dFdx(p).length().max(dFdy(p).length()).max(1).log2(), s = a.mul(big.mul(0.22).add(1)); return s.sub(0.42).div(fwidth(s).max(0.02)).add(0.5).clamp(0, 1) }
+const solidity = (a: N, dots: number): N => { const p = (uv() as N).mul(dots), big = dFdx(p).length().max(dFdy(p).length()).max(1).log2(), s = a.mul(big.mul(0.16).add(1)); return s.sub(0.42).div(fwidth(s).max(0.02)).add(0.5).clamp(0, 1) }
 
 /** Leaves let light through: from beneath, a crown against the sun glows. */
 function leafy(o: { colour: N; solid: N; keep: N; normal: N; position: N; bare: N; shadow: N }) {
@@ -140,7 +140,7 @@ export function woodMaterial(level: 'near' | 'mid', e: Edges) {
 /** Grass in tufts, and leaves that have fallen: many flat copies, each with a colour of its own. */
 export function strewnMaterial(kind: 'grass' | 'litter', two: [string, string]) {
   const upright = kind === 'grass', m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.85 }), at: N = positionWorld, layer: N = float(SPRAYS.indexOf(kind) * 2).add(attribute('look', 'float')), t = spray(layer).toVar(), solid = solidity(t.a, 512).toVar(), d: N = positionWorld.xz.sub(air.rider.xz).length()
-  m.colorNode = mix(new THREE.Color(two[0]) as N, new THREE.Color(two[1]) as N, smoothstep(0.35, 0.95, t.g)).mul(vec3(1).add(t.b.sub(0.502).mul(vec3(1.5, 0.2, -1.2)))).mul(t.r.mul(1.5)).mul(upright ? (uv() as N).y.mul(0.75).add(0.35) : float(1))
+  m.colorNode = mix(new THREE.Color(two[0]) as N, new THREE.Color(two[1]) as N, smoothstep(0.35, 0.95, t.g)).mul(vec3(1).add(t.b.sub(0.502).mul(vec3(1.5, 0.2, -1.2)))).mul(t.r.mul(upright ? 2.2 : 1.6)).mul(upright ? (uv() as N).y.mul(0.35).add(0.7) : float(1))
   m.opacityNode = solid; m.alphaToCoverage = true; m.maskNode = solid.greaterThan(0.03).and(speck.greaterThan(smoothstep(30, 44, d))); m.normalNode = inView(vec3(0, 1, 0) as N)
   if (upright) m.positionNode = Fn(() => { const p: N = positionLocal.toVar(), y: N = (attribute('position', 'vec3') as N).y; p.x.addAssign(time.mul(1.6).add(at.x.mul(0.4)).add(at.z.mul(0.3)).sin().mul(0.05).mul(y).mul(y).mul(air.sway)); return p })()
   else { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4 }

@@ -139,7 +139,7 @@ export class Meadow {
     this.city = city; this.stand = stand; this.pools = pools; this.trees = trees
     const season = seasonOf(city.info.id), blades = strewnMaterial('grass', season.grass), fallen = strewnMaterial('litter', ['#ffffff', '#c98f5a'])
     this.grass = [0, 1].map((look) => pool([{ geometry: tuft(look), material: blades, tinted: true }], { reach: GRASS, shadow: false, most: 7000 }))
-    this.litter = [0, 1].map((look) => pool([{ geometry: heap(look), material: fallen, tinted: true }], { reach: GRASS, shadow: false, most: 1600 }))
+    this.litter = [0, 1].map((look) => pool([{ geometry: heap(look), material: fallen, tinted: true }], { reach: GRASS, shadow: false, most: 2400 }))
     city.streets.areas.forEach((a, i) => this.areas.add({ a, i }, ...boxOf(a.ring)))
     // Ground that was sown before its trees came is sown again, now with their leaves on it.
     trees.came = (b) => { this.job = null; for (const key of this.there) { const [i, j] = key.split(',').map(Number); if (i * CELL < b[2] && (i + 1) * CELL > b[0] && j * CELL < b[3] && (j + 1) * CELL > b[1]) this.there.delete(key) } }
@@ -180,13 +180,13 @@ export class Meadow {
     if (!season.litter) return
     for (const t of this.trees.around(x0, y0, x0 + CELL, y0 + CELL)) {
       yield
-      const wide = t.own[4] * 2, gone = t.own[8], n = Math.round(season.litter * Math.min(46, wide * wide * 0.42) * Math.max(0, gone - 0.1) * (0.5 + t.own[9])), edges = [...graph.around(t.p, wide + 6)].filter((e) => e.src.kind === 'street')
+      const wide = t.own[4] * 2, gone = t.own[8], n = Math.round(season.litter * Math.min(110, 6 + wide * wide * 1.1) * Math.max(0, gone - 0.1) * (0.5 + t.own[9])), edges = [...graph.around(t.p, wide + 6)].filter((e) => e.src.kind !== 'freeway')
       for (let q = 0; q < n; q++) {
         const a = c() * 6.283, r = wide * 0.72 * Math.sqrt(c()), drift = c(), turn = c() * 6.283, s = 0.55 + c() * 0.6, v = 0.62 + c() * 0.45; let p: Vec = [t.p[0] + Math.cos(a) * r, t.p[1] + Math.sin(a) * r], thin = 1, heading = turn, on = false
-        for (const e of edges) { const h = e.line.nearest(p), half = h.side > 0 ? e.section.left : e.section.right; if (h.d < half) { on = true; if (half - h.d > 3.4 || drift < 0.25) break; const k = half - 0.12 - c() * 0.2, dir = h.side > 0 ? 1 : -1; p = [h.p[0] - Math.sin(h.heading) * k * dir, h.p[1] + Math.cos(h.heading) * k * dir]; thin = 0.3; heading = h.heading; on = false; break } }
+        for (const e of edges) { const h = e.line.nearest(p), half = h.side > 0 ? e.section.left : e.section.right; if (h.d < half) { on = true; if (e.src.kind !== 'street' || half - h.d > 3.4 || drift < 0.25) break; const k = half - 0.12 - c() * 0.2, dir = h.side > 0 ? 1 : -1; p = [h.p[0] - Math.sin(h.heading) * k * dir, h.p[1] + Math.cos(h.heading) * k * dir]; thin = 0.3; heading = h.heading; on = false; break } }
         if (on) continue
         const z = lies(p), ex: Vec = [Math.cos(heading), Math.sin(heading)], gx = Math.atan2(ground.height(p[0] + ex[0], p[1] + ex[1]) - ground.height(p[0] - ex[0], p[1] - ex[1]), 2), gy = Math.atan2(ground.height(p[0] - ex[1], p[1] + ex[0]) - ground.height(p[0] + ex[1], p[1] - ex[0]), 2)
-        out[q & 1].push({ p, m: pose(p[0], z + 0.012 + c() * 0.012, p[1], heading, gx, -gy).clone().scale(new THREE.Vector3(thin < 1 ? s * 1.5 : s, 1, s * thin)), c: new THREE.Color(t.own[16] * v, t.own[17] * v, t.own[18] * v) })
+        out[q & 1].push({ p, m: pose(p[0], z + 0.03 + c() * 0.015, p[1], heading, gx, -gy).clone().scale(new THREE.Vector3(thin < 1 ? s * 1.5 : s, 1, s * thin)), c: new THREE.Color(t.own[16] * v, t.own[17] * v, t.own[18] * v) })
       }
     }
     out.forEach((items, k) => this.pools.put(this.litter[k], `grass${key}`, items))
