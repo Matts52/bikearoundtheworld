@@ -11,10 +11,10 @@ type N = any // a node of three's shading language; its types say less than they
 /** What a city's surfaces look like where they differ from the common ones. JUDGED BY EYE from general knowledge of each city, not from records. */
 const LOCAL: Record<string, Partial<Record<SurfaceName, Partial<Surface>>>> = {
   // Paths in the city's parks are mostly six-sided asphalt blocks. Between the buildings lies paving, not lawn.
-  'new-york': { slab: { photo: 'hexPavers', tint: '#76726c', other: '#6a665f' }, yard: { photo: 'concrete', tint: '#77736b', other: '#5f5a50' }, sidewalk: { tint: '#aaa59b', other: '#918c83' } },
-  saskatoon: { yard: { tint: '#46542b', other: '#625f35' }, sidewalk: { tint: '#aca79d', other: '#969086' }, asphaltOld: { tint: '#575758', other: '#656463' }, alley: { photo: 'gravel', tint: '#7d766a', other: '#6b645a' } },
-  'sf-wiggle': { sidewalk: { tint: '#aba497', other: '#938c81' } },
-  baku: { sidewalk: { photo: 'pavers', tint: '#a09784', other: '#8f8674' }, slab: { photo: 'pavers', tint: '#a89e8a', other: '#978d7a' }, yard: { photo: 'soil', tint: '#948a77', other: '#a39a88' } },
+  'new-york': { slab: { photo: 'hexPavers', tint: '#85807a', other: '#77736b' }, yard: { photo: 'concrete', tint: '#88847a', other: '#6d675c' }, sidewalk: { tint: '#726f68', other: '#615d57' } },
+  saskatoon: { yard: { tint: '#48562c', other: '#646136' }, sidewalk: { tint: '#747069', other: '#646059' }, asphaltOld: { tint: '#73726f', other: '#7c7b78' }, alley: { photo: 'gravel', tint: '#6f685e', other: '#5f584f' } },
+  'sf-wiggle': { sidewalk: { tint: '#736e65', other: '#625d56' } },
+  baku: { sidewalk: { photo: 'pavers', tint: '#938b79', other: '#847b6b' }, slab: { photo: 'pavers', tint: '#9b917f', other: '#8b8270' }, yard: { photo: 'soil', tint: '#e5d6ba', other: '#fceed3' } },
 }
 const COUNT = NAMES.length, blend = (hex: string) => new THREE.Color(hex)
 const tints = NAMES.map(() => new THREE.Vector4()), others = NAMES.map(() => new THREE.Vector4()), feels = NAMES.map(() => new THREE.Vector4())
@@ -28,15 +28,20 @@ export function dressGround(city: string) {
 }
 dressGround('')
 
-/** A photograph of the ground at a place in metres. It never repeats where the eye can find it: two copies laid askew take turns by a soft noise. Asphalt cracks where the noise says so. */
+/** A photograph of the ground at a place in metres. It never repeats where the eye can find it: two copies laid askew take turns by a soft noise. Asphalt keeps its own photograph everywhere, for a second one with another tone reads as spilled paint: where the noise says so only the dark lines of a cracked one are laid over it, fading in. */
 export function photo(layer: N, metres: N, dx: N, dy: N, tar: N = float(0)): { colour: N; slope: N } {
   const { colour, slope, metres: sizes, mean } = stacks.ground, turn: N = texture(noise, metres.mul(0.0137)).r.mul(11), a: N = floor(turn), f: N = fract(turn), weight: N = smoothstep(0.25, 0.75, f)
   const one = (n: N) => {
-    const cracked: N = fract(n.mul(0.618)).lessThan(0.17).and(tar.greaterThan(0.5)), k: N = int(cracked.select(float(groundLayer('asphaltCracked')), layer)).toVar(), size: N = sizes.element(k), at: N = metres.div(size).add(vec2(n.mul(0.713), n.mul(0.297))), gx: N = dx.div(size), gy: N = dy.div(size)
+    const k: N = int(layer).toVar(), size: N = sizes.element(k), at: N = metres.div(size).add(vec2(n.mul(0.713), n.mul(0.297))), gx: N = dx.div(size), gy: N = dy.div(size)
     return { c: (texture(colour, at) as N).depth(k).grad(gx, gy).rgb.div(mean.element(k)), s: (texture(slope, at) as N).depth(k).grad(gx, gy) }
   }
   const p = one(a), q = one(a.add(1))
-  return { colour: mix(p.c, q.c, weight), slope: mix(p.s, q.s, weight) }
+  const c: N = mix(p.c, q.c, weight).toVar()
+  If(tar.greaterThan(0.5), () => {
+    const k = int(groundLayer('asphaltCracked')), size: N = sizes.element(k), lines: N = (texture(colour, metres.div(size)) as N).depth(k).grad(dx.div(size), dy.div(size)).rgb.div(mean.element(k)).dot(vec3(0.3, 0.6, 0.1))
+    c.mulAssign(mix(float(1), smoothstep(0.3, 0.75, lines).mul(0.5).add(0.5), smoothstep(0.52, 0.7, texture(noise, metres.mul(0.031)).g)))
+  })
+  return { colour: c, slope: mix(p.s, q.s, weight) }
 }
 /** Open water: small waves on larger ones, by the way they lean. `at` in metres. Far off they blur into a rougher sheet, as real ones do. */
 export const waves = Fn(([at, off]: N[]) => {
@@ -77,9 +82,9 @@ export function groundMaterial(side: THREE.Side = THREE.FrontSide) {
     for (let i = 0; i < 4; i++) { const sum: N = w.reduce((t, x, j) => (j === i ? t.add(x) : t.add(g[j].equal(g[i]).select(x, float(0)))), float(0)).toVar(); If(sum.greaterThan(best), () => { best.assign(sum); id.assign(g[i]) }) }
     const row: N = int(min(id, COUNT - 1)).toVar(), tint: N = tintOf.element(row).toVar(), other: N = otherOf.element(row).toVar(), feel: N = feelOf.element(row).toVar()
     const drawn = photo(tint.w, metres, mx, my, feel.w.max(0)), plain: N = vec3(drawn.colour.dot(vec3(0.3, 0.6, 0.1))), light: N = mix(vec3(1), mix(drawn.colour, plain, feel.w.max(0).mul(0.7)), other.w).max(0.05) // the tint gives asphalt its colour, the photograph only its light and dark
-    const colour: N = mix(tint.rgb, other.rgb, smoothstep(0.38, 0.62, broad.r.mul(0.6).add(wide.mul(0.4)))).mul(light).toVar(), rough: N = drawn.slope.b.add(feel.x).toVar(), lean: N = drawn.slope.rg.mul(2).sub(1).mul(feel.y).toVar(), high: N = drawn.slope.a
+    const colour: N = mix(tint.rgb, other.rgb, smoothstep(0.2, 0.8, broad.r.mul(0.6).add(wide.mul(0.4)))).mul(light).toVar(), rough: N = drawn.slope.b.add(feel.x).toVar(), lean: N = drawn.slope.rg.mul(2).sub(1).mul(feel.y).toVar(), high: N = drawn.slope.a
     // Broad stains and bleaching: no street is one colour.
-    colour.mulAssign(float(0.84).add(broad.g.mul(0.16)).add(wide.mul(0.18)))
+    colour.mulAssign(float(0.9).add(broad.g.mul(0.1)).add(wide.mul(0.1)))
     // Grass and earth are uneven to the eye from any distance, when single blades no longer show.
     const tuft: N = texture(noise, metres.mul(0.23)).g.sub(0.5).mul(1.5).add(fine.r.sub(0.5).mul(0.7)); colour.mulAssign(feel.w.lessThan(-0.5).select(tuft.add(0.95).clamp(0.4, 1.5), float(1))); rough.assign(feel.w.lessThan(-0.5).select(float(1), rough))
     // Dirt that the painter put down: oil in the lanes, gutters, the foot of walls.
@@ -92,7 +97,7 @@ export function groundMaterial(side: THREE.Side = THREE.FrontSide) {
     const ink: N = kind.equal(0).select(vec3(0.62, 0.61, 0.57), kind.equal(1).select(vec3(0.62, 0.36, 0.035), kind.equal(2).select(vec3(0.014, 0.014, 0.015), vec3(0.17, 0.165, 0.16))))
     colour.assign(mix(colour, ink.mul(mix(float(1), light.g, 0.35)).mul(dark.mul(0.35).oneMinus()), on)); rough.assign(mix(rough, tar.mul(-0.2).add(rail.mul(-0.34)).add(0.62), on)); lean.mulAssign(on.mul(0.45).oneMinus())
     // Leaves lie where the wind left them.
-    const clump: N = texture(noise, metres.mul(0.17)).r, crumb: N = texture(noise, metres.mul(2.6)).g, heap: N = smoothstep(0.6, 0.66, soft.y.mul(0.5).mul(clump.mul(1.5)).add(crumb.mul(0.62)).add(fine.r.sub(0.5).mul(0.25))).mul(smoothstep(0.02, 0.1, soft.y)).toVar()
+    const clump: N = texture(noise, metres.mul(0.17)).r, crumb: N = texture(noise, metres.mul(2.6)).g, heap: N = smoothstep(0.53, 0.6, soft.y.mul(0.5).mul(clump.mul(1.5)).add(crumb.mul(0.62)).add(fine.r.sub(0.5).mul(0.25))).mul(smoothstep(0.02, 0.1, soft.y)).toVar()
     If(soft.y.greaterThan(0.02), () => { const k = groundLayer('leaves'), size = stacks.ground.metres.element(int(k)), u: N = metres.div(size), fallen: N = (texture(stacks.ground.colour, u) as N).depth(int(k)).grad(mx.div(size), my.div(size)).rgb; colour.assign(mix(colour, mix(vec3(fallen.dot(vec3(0.3, 0.6, 0.1))), fallen, 0.6).mul(vec3(1.05, 0.86, 0.6)), heap)); rough.assign(mix(rough, float(0.85), heap)) })
     const off: N = positionWorld.sub(cameraPosition).length(), wet: N = feel.z
     If(wet.greaterThan(0.5), () => { const s: N = waves(metres, off).toVar(); lean.assign(s); colour.assign(waterColour(s)); rough.assign(smoothstep(40, 900, off).mul(0.22).add(0.06)) })

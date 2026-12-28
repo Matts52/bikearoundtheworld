@@ -88,7 +88,7 @@ function top(city: City, d: Deck, painter: Painter, anisotropy: number): THREE.M
   painter.deck(pen, city.graph.edges[d.edge], [k * c, k * t, k * t, -k * c, -k * (a[0] * c + a[1] * t + x0), tall - k * (a[0] * t - a[1] * c - y0)], k, wide, tall)
   const pos: number[] = [], nor: number[] = [], uv: number[] = [], ids: number[] = []
   // Decks overlap a little where the pack takes a roadway for wider than it is: the path lies on top.
-  const path = city.graph.edges[d.edge].src.kind === 'path', others = path ? [...city.ground.decks.values()].filter((o) => o !== d) : [], over = (p: Vec, z: number) => { let up = z + (path ? 0.02 : 0); for (const o of others) { const h = o.line.nearest(p); if (h.d < Math.max(o.left, o.right) + 0.5 && h.s > 0 && h.s < o.line.length) { const w = city.ground.on(o.edge, p); if (w > z - 0.3 && w < z + 0.3) up = Math.max(up, w + 0.03) } } return up }
+  const path = city.graph.edges[d.edge].src.kind === 'path', others = path ? [...city.ground.decks.values()].filter((o) => o !== d) : [], over = (p: Vec, z: number) => { let up = z + (path ? 0.02 : 0); for (const o of others) { const h = o.line.nearest(p); if (h.d < Math.max(o.left, o.right) + 0.5 && h.s > 0 && h.s < o.line.length) { const w = city.ground.on(o.edge, p); if (w > z - 0.3 && w < z + 0.4) up = Math.max(up, w + 0.07) } } return up }
   rows.forEach((row, i) => row.forEach((p, j) => {
     const q = flat(p); pos.push(p[0], over(p, city.ground.on(d.edge, p)), -p[1]); nor.push(0, 1, 0); uv.push(((q[0] - x0) * k) / wide, ((q[1] - y0) * k) / tall)
     if (i < n && j < across) { const o = i * (across + 1) + j; ids.push(o, o + across + 1, o + across + 2, o, o + across + 2, o + 1) }

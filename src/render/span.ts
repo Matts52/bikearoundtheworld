@@ -1,7 +1,7 @@
 // The three great bridges over the East River: towers, cables, ropes and trusses, round the roadways of the pack.
 // Lengths and heights are the published ones, rounded. How the parts are put together is our own simplified model, and each is set where the pack's lanes leave room, so a few stand a metre or two from their true place.
 import * as THREE from 'three/webgpu'
-import { abs, attribute, float, int, normalWorld, positionWorld, vec2, vec4 } from 'three/tsl'
+import { abs, attribute, float, int, mix, normalWorld, positionWorld, vec2, vec3, vec4 } from 'three/tsl'
 import { projection, type Vec } from '../geo/coords.ts'
 import type { City } from '../world/city.ts'
 import type { Deck } from '../world/ground.ts'
@@ -35,7 +35,8 @@ let made: THREE.MeshStandardNodeMaterial | null = null
 export function builtMaterial() {
   if (made) return made
   const m = (made = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide })), p: any = positionWorld, n: any = abs(normalWorld), metres: any = n.y.greaterThan(0.7).select(p.xz, vec2(n.x.greaterThan(n.z).select(p.z, p.x), p.y)), stuff: any = attribute('stuff', 'float'), s = surface('walls', int(stuff.add(0.5)), metres), steel: any = stuff.sub(wallLayer('metal')).abs().lessThan(0.5).select(1, 0)
-  m.colorNode = vec4((attribute('color', 'vec3') as any).mul(s.colour.div(s.mean)), 1); m.roughnessNode = s.rough.sub(steel.mul(0.15)).clamp(0.2, 1); m.metalnessNode = float(0); m.normalNode = leaning(s.lean, metres)
+  const light: any = s.colour.div(s.mean), grey: any = vec3(light.dot(vec3(0.3, 0.6, 0.1))) // the photographed steel is green: only its light and dark is wanted
+  m.colorNode = vec4((attribute('color', 'vec3') as any).mul(mix(light, grey, steel.mul(0.9))), 1); m.roughnessNode = s.rough.sub(steel.mul(0.15)).clamp(0.2, 1); m.metalnessNode = float(0); m.normalNode = leaning(s.lean, metres)
   return m
 }
 
@@ -62,7 +63,7 @@ function build(city: City, b: Span): THREE.Mesh | null {
   const at = (s: number, o: number): Vec => [c[0] + ux * s - uy * o, c[1] + uy * s + ux * o], p3 = (s: number, o: number, z: number): P3 => [...at(s, o), z]
   /** Height of the roadway nearest to a place. */
   const deck = (s: number, o: number) => { const p = at(s, o); let best = Infinity, z = 0; for (const d of own) { const h = d.line.nearest(p); if (h.s < 1 || h.s > d.line.length - 1) continue; if (h.d < best) { best = h.d; z = ground.on(d.edge, h.p) } } return z || ground.on(first.edge, first.line.nearest(p).p) }
-  const half = b.main / 2, end = half + b.side, water = -2, stone = '#a19683'
+  const half = b.main / 2, end = half + b.side, water = -2, stone = '#b8ad99'
   const top = b.high - 2
   for (const o of b.cables) {
     const low = deck(0, o) + (b.trusses.some((t) => t[2] > 5) ? 6 : 3), y = (s: number) => { const a = Math.abs(s); if (a <= half) return low + (top - low) * (a / half) ** 2; const t = (a - half) / b.side, z = deck(Math.sign(s) * end, o) + 1; return top + (z - top) * t - (b.hung ? 14 : 3) * 4 * t * (1 - t) * 0.5 }
@@ -118,10 +119,11 @@ function arches(f: Frame, p3: (s: number, o: number, z: number) => P3, t: number
     const w = b - a, N = 10, h = (o: number) => spring + Math.sqrt(Math.max(0, w * w - (Math.max(o - a, b - o)) ** 2))
     for (let i = 0; i < N * 2; i++) {
       const o0 = a + (w * i) / (N * 2), o1 = a + (w * (i + 1)) / (N * 2), z0 = h(o0), z1 = h(o1), up = high - 5
-      f.quad(p3(t + D, o0, z0), p3(t + D, o1, z1), p3(t + D, o1, up), p3(t + D, o0, up), colour, 'stone'); f.quad(p3(t - D, o1, z1), p3(t - D, o0, z0), p3(t - D, o0, up), p3(t - D, o1, up), colour, 'stone'); f.quad(p3(t - D, o0, z0), p3(t - D, o1, z1), p3(t + D, o1, z1), p3(t + D, o0, z0), '#857a69', 'stone')
+      f.quad(p3(t + D, o0, z0), p3(t + D, o1, z1), p3(t + D, o1, up), p3(t + D, o0, up), colour, 'stone'); f.quad(p3(t - D, o1, z1), p3(t - D, o0, z0), p3(t - D, o0, up), p3(t - D, o1, up), colour, 'stone'); f.quad(p3(t - D, o0, z0), p3(t - D, o1, z1), p3(t + D, o1, z1), p3(t + D, o0, z0), '#9c917f', 'stone')
     }
   }
   // Buttresses, thinner as they rise.
   for (const [o, w] of [[l + 2.6, 3.4], [-0.7, 3], [r - 2.6, 3.4]]) for (const [z1, d] of [[deck + 8, 1.5], [spring + 4, 0.9]]) wall(o - w / 2, o + w / 2, foot, z1, D + d)
-  wall(l - 0.5, r + 0.5, spring - 1.2, spring - 0.2, D + 0.45 > D ? D + 0.02 : D); wall(l - 0.5, r + 0.5, high - 5, high - 3.6, D + 0.6); wall(l, r, high - 3.6, high - 1.2, D + 0.2); wall(l - 1.1, r + 1.1, high - 1.2, high, D + 1.3)
+  for (const [a, b] of [[l - 0.5, open[0][0]], [open[0][1], open[1][0]], [open[1][1], r + 0.5]]) wall(a, b, spring - 1.2, spring - 0.2, D + 0.45)
+  wall(l - 0.5, r + 0.5, high - 5, high - 3.6, D + 0.6); wall(l, r, high - 3.6, high - 1.2, D + 0.2); wall(l - 1.1, r + 1.1, high - 1.2, high, D + 1.3)
 }
