@@ -58,6 +58,7 @@ Something the game does wrong today. A bug says what happens, what should happen
 | [BUG-52](bug-52-nutrien-tower-missing.md) | Nutrien Tower is missing, and its neighbour is a block of flats | Matt, in play | High | fixed, `tests/sights.test.ts` and pictures beside dated photos |
 | [BUG-53](bug-53-baku-not-photoreal.md) | Baku does not look like a photograph of itself; the ground of every city could stay without its photographs | Matt, in play | High | fixed, `tests/surfaces-read.test.ts`, `tests/green.test.ts`; what is left is listed |
 | [BUG-54](bug-54-dragging-is-janky.md) | Dragging with the mouse is janky, on the bike and over the city | Matt, in play | High | fixed, `tests/game.test.ts` and `tests/flight.test.ts`; Matt has not tried it yet |
+| [BUG-55](bug-55-stopped-screens-draw-at-full-rate.md) | Stopped screens are drawn at full rate: paused costs 38 to 43% of a core, the 2D map 99.9% | Measurement | Medium; sharpest piece of FRQ-58 | open |
 
 **Latent** means the fault is in the code and cannot be met in San Francisco or Saskatoon as they are built today. Each of these would show in Baku. BUG-2 to BUG-7 belong to [the Baku lifecycle](../cycles/baku-lifecycle.md), stage A. BUG-6 left that list on 2026-12-27: the Broadway and Stockton tunnels are downtown.
 
@@ -66,6 +67,8 @@ BUG-8 to BUG-16 come from the [design and feel critique](../critiques/cycle-3-de
 BUG-17 to BUG-23 were found by measuring the game as built, commit `de14df6` ([research 9](../research/09-performance-investigation.md)). They happen today in San Francisco. They belong to [FRQ-24](../frq/frq-24-world-class-speed.md), world-class speed, which has the order to take them in.
 
 BUG-48 and BUG-49 were found by measuring commit `cc9c5ec`, after the photoreal cycle ([research 14](../research/14-the-start-after-photoreal.md)). With BUG-42 they are the three causes of the slow start the player reported as [BUG-1](bug-1-slow-first-load.md); [FRQ-25](../frq/frq-25-instant-start.md) holds the plan around them.
+
+BUG-55 was found by measuring commit `70fb678` at rest ([research 15](../research/15-what-the-machine-does-when-the-player-stops.md)), after the player asked about system load on 2026-12-28. It belongs to [FRQ-58](../frq/frq-58-no-work-the-player-cannot-see.md).
 
 BUG-24 to BUG-27 are why "every city looks the exact same", in the player's words of 2026-12-27, commit `8ec54dc`. They can be met today, mostly in Saskatoon, and can be mended without any photograph. They belong to [FRQ-34](../frq/frq-34-photoreal-city.md), wave 1.
 
