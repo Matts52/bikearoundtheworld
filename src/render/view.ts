@@ -107,7 +107,7 @@ export class View {
   async open(tell: (part: number, what: string) => Promise<void>, rails: Solid['rails'] = []) {
     await this.renderer.init()
     // Photographs come when they come: the ride starts in plain colours and sharpens.
-    openSurfaces().catch((e) => console.warn('No photographed surfaces', e));
+    openSurfaces(this.backend === 'WebGPU' && this.renderer.hasFeature('texture-compression-bc')).catch((e) => console.warn('No photographed surfaces', e));
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap
     const a = Math.min(16, this.renderer.getMaxAnisotropy())
     await tell(0.45, 'Laying out the streets'); this.land = new Land(this.city, a); this.slabs = new Slabs(this.city); this.scene.add(this.land.group, this.slabs.group)

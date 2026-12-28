@@ -1,7 +1,7 @@
 // What happens to the picture between the street and the screen: dark corners where things touch, frames laid over one another so that thin branches stand still,
 // drawing smaller than the screen and scaling up, a glow round what is very bright, a little sharpening, and the film's curve. Every step is chosen by the level (presets.ts).
 import * as THREE from 'three/webgpu'
-import { float, Fn, luminance, mrt, output, pass, renderOutput, rtt, smoothstep, uniform, uv, vec2, vec3, vec4, velocity } from 'three/tsl'
+import { float, Fn, luminance, mix, mrt, output, pass, renderOutput, rtt, safeHalfFloat, smoothstep, uniform, uv, vec2, vec3, vec4, velocity } from 'three/tsl'
 import { ao, default as GTAONode } from 'three/examples/jsm/tsl/display/GTAONode.js'
 import { bloom, default as BloomNode } from 'three/examples/jsm/tsl/display/BloomNode.js'
 import { taau, default as TAAUNode } from 'three/examples/jsm/tsl/display/TAAUNode.js'
@@ -29,12 +29,12 @@ export class Lens {
       const depth: N = this.street.getTextureNode('depth'), moved: N = this.street.getTextureNode('velocity')
       if (level.corners) {
         const a = this.corners = ao(depth, null as never, camera) as unknown as GTAONode
-        a.resolutionScale = 0.5; a.samples.value = level.corners; a.radius.value = 1.1; a.thickness.value = 1.5; a.distanceExponent.value = 1.4; a.scale.value = 1.15; a.useTemporalFiltering = true
-        const shade: N = (a as N).getTextureNode(), far: N = this.street.getViewZNode().negate()
+        a.resolutionScale = 0.5; a.samples.value = level.corners; a.radius.value = 1.1; a.thickness.value = 1.5; a.distanceExponent.value = 1.4; a.scale.value = 1.2; a.useTemporalFiltering = true
+        const drawn: N = picture, shade: N = (a as N).getTextureNode(), far: N = this.street.getViewZNode().negate()
         // It darkens the light of the sky and leaves what the sun or a lamp lights nearly alone: bright dots take less of it. Far off it is only noise.
         this.touched = rtt(Fn(() => {
-          const c: N = picture.sample(uv()).rgb, k: N = shade.sample(uv()).r, near: N = smoothstep(90, 40, far)
-          return vec4(c.mul(k.mix(float(1), smoothstep(0.35, 1.6, luminance(c)).mul(0.7).max(near.oneMinus()))).min(200), 1)
+          const c: N = safeHalfFloat(drawn.sample(uv())).rgb /* one broken dot must not spread */, k: N = shade.sample(uv()).r, near: N = smoothstep(40, 90, far).oneMinus()
+          return vec4(c.mul(mix(k, float(1), smoothstep(0.35, 1.6, luminance(c)).mul(0.7).max(near.oneMinus()))).min(200), 1)
         })(), 1, 1, { depthBuffer: false })
       }
       this.steady = taau(this.touched ?? picture, depth, moved, camera) as unknown as TAAUNode

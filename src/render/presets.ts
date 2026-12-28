@@ -52,13 +52,13 @@ const STEPS: { at: number; photo: Photo; gain: number; exposure: number; clear: 
   { at: 0, photo: 'dusk', gain: 0.42, exposure: 1.4, clear: 60, hidden: 8000, colours: ['#4a5f8f', '#8a8cad', '#d9a48f'] },
   { at: 5, photo: 'low', gain: 0.7, exposure: 0.95, clear: 60, hidden: 9000, colours: ['#4d7fb4', '#a9bccb', '#efd2ae'] },
   { at: 14, photo: 'noon', gain: 0.85, exposure: 0.76, clear: 80, hidden: 11000, colours: ['#4d82bd', '#a3bfd4', '#e8dcc6'] },
-  { at: 30, photo: 'noon', gain: 1, exposure: 0.63, clear: 100, hidden: 12000, colours: ['#3f7fc0', '#8dbde0', '#dfe6e6'] },
+  { at: 30, photo: 'noon', gain: 1, exposure: 0.72, clear: 100, hidden: 12000, colours: ['#3f7fc0', '#8dbde0', '#dfe6e6'] },
 ]
 const hex = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), blend = (a: string, b: string, t: number) => '#' + hex(a).map((x, i) => Math.round(mixed(x, hex(b)[i], t)).toString(16).padStart(2, '0')).join('')
 /** The sky at an hour of the day in a place so far north. The same hour always gives the same sky: it is a choice, not a forecast. */
 export function skyAt(hour: number, lat: number): Sky {
   const { up, way } = sunAt(hour, lat), deg = up / rad, i = Math.max(1, STEPS.findIndex((s) => s.at > deg)), last = deg >= STEPS[STEPS.length - 1].at, b = STEPS[last ? STEPS.length - 1 : i], a = STEPS[last ? STEPS.length - 1 : i - 1], t = share(a.at, b.at, deg)
-  const down = deg < -6, across = Math.hypot(way[0], way[2]) || 1, red = share(24, 2, deg)
+  const down = deg < -6, across = Math.hypot(way[0], way[2]) || 1, red = share(45, 2, deg)
   return {
     name: down ? 'Night' : deg < 2 ? (hour < MIDDAY ? 'Dawn' : 'Dusk') : deg < 17 ? (hour < MIDDAY ? 'Early morning' : 'Late afternoon') : 'Clear day', hour,
     // The moon is INVENTED: always across from the sun, at the height at which it was photographed.
