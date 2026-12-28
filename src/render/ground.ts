@@ -92,7 +92,7 @@ export function groundMaterial(side: THREE.Side = THREE.FrontSide) {
     const ink: N = kind.equal(0).select(vec3(0.62, 0.61, 0.57), kind.equal(1).select(vec3(0.62, 0.36, 0.035), kind.equal(2).select(vec3(0.014, 0.014, 0.015), vec3(0.17, 0.165, 0.16))))
     colour.assign(mix(colour, ink.mul(mix(float(1), light.g, 0.35)).mul(dark.mul(0.35).oneMinus()), on)); rough.assign(mix(rough, tar.mul(-0.2).add(rail.mul(-0.34)).add(0.62), on)); lean.mulAssign(on.mul(0.45).oneMinus())
     // Leaves lie where the wind left them.
-    const clump: N = texture(noise, metres.mul(0.17)).r, crumb: N = texture(noise, metres.mul(2.6)).g, heap: N = smoothstep(0.6, 0.66, soft.y.mul(0.5).mul(clump.mul(1.5)).add(crumb.mul(0.62)).add(fine.r.sub(0.5).mul(0.25))).mul(smoothstep(0.02, 0.1, soft.y)).toVar()
+    const clump: N = texture(noise, metres.mul(0.17)).r, crumb: N = texture(noise, metres.mul(2.6)).g, heap: N = smoothstep(0.53, 0.6, soft.y.mul(0.5).mul(clump.mul(1.5)).add(crumb.mul(0.62)).add(fine.r.sub(0.5).mul(0.25))).mul(smoothstep(0.02, 0.1, soft.y)).toVar()
     If(soft.y.greaterThan(0.02), () => { const k = groundLayer('leaves'), size = stacks.ground.metres.element(int(k)), u: N = metres.div(size), fallen: N = (texture(stacks.ground.colour, u) as N).depth(int(k)).grad(mx.div(size), my.div(size)).rgb; colour.assign(mix(colour, mix(vec3(fallen.dot(vec3(0.3, 0.6, 0.1))), fallen, 0.6).mul(vec3(1.05, 0.86, 0.6)), heap)); rough.assign(mix(rough, float(0.85), heap)) })
     const off: N = positionWorld.sub(cameraPosition).length(), wet: N = feel.z
     If(wet.greaterThan(0.5), () => { const s: N = waves(metres, off).toVar(); lean.assign(s); colour.assign(waterColour(s)); rough.assign(smoothstep(40, 900, off).mul(0.22).add(0.06)) })
