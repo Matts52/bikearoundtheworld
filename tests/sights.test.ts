@@ -12,7 +12,7 @@ import { LANDMARKS } from '../src/render/landmarks.ts'
 import { load, newYork, pack, saskatoon, skip } from './load.ts'
 
 const baku = pack('baku')
-const CITIES = [['sf-wiggle', load, skip, 18], ['new-york', newYork.load, newYork.skip, 9], ['saskatoon', saskatoon.load, saskatoon.skip, 1], ['baku', baku.load, baku.skip, 4]] as const
+const CITIES = [['sf-wiggle', load, skip, 18], ['new-york', newYork.load, newYork.skip, 9], ['saskatoon', saskatoon.load, saskatoon.skip, 3], ['baku', baku.load, baku.skip, 4]] as const
 /** Published heights of tips that no roof survey holds, metres. */
 const TIPS: Record<string, number> = { 'st-mary': 87.4, coit: 64, sutro: 298, 'one-wtc': 541, 'empire-state': 443, chrysler: 319, woolworth: 241, liberty: 93 }
 for (const [id, open, left, many] of CITIES) test(`${id}: every sight on the list has its own model, in its place and at its height, and no plain block from afar`, { skip: left }, () => {
@@ -42,4 +42,11 @@ for (const [id, open, left, many] of CITIES) test(`${id}: every sight on the lis
     assert.ok(mine > 0, `${l.name}: its block was not found`)
   }
   assert.ok(out.size < 200, `${out.size}`)
+})
+// BUG-52: the tower was a pit in the survey of 2019 and is missing in that of 2021, so it stood one storey high.
+test('saskatoon: a building newer than both surveys has the height on the map, and says so', { skip: saskatoon.skip }, () => {
+  const marks = saskatoon.load().streets.landmarks!, tower = marks.find((l) => l.id === 'nutrien')!, east = marks.find((l) => l.id === 'river-landing-east')!, all = saskatoon.everything().buildings
+  assert.equal(tower.h, 88.5); assert.equal(tower.how, 'mapped'); assert.equal(all.find((b) => b.id === tower.building)!.h, 88.5)
+  // Its neighbour was surveyed, under cranes: their tips are not its roof.
+  assert.equal(east.how, undefined); assert.equal(east.top, undefined); assert.ok(east.h > 50 && east.h < 60, `${east.h}`)
 })

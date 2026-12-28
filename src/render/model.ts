@@ -6,11 +6,12 @@ import { hash } from '../geo/random.ts'
 import type { City } from '../world/city.ts'
 import { outline, roofOf } from '../world/fronts.ts'
 import type { Landmark } from '../world/pack.ts'
+import { mirror } from './mirror.ts'
 import { type Pane, solidMaterial, Solids, type Stuff, wallMaterial, Walls } from './facade.ts'
 
 export type P3 = [number, number, number]
 /** What a wall is made of and how its openings lie. Pitch and storey are fitted to whole ones. */
-export interface Skin { tint: string; stuff?: Stuff; trim?: string; pitch?: number; tall?: number; /** Width, height and height over the floor of an opening. Left out: a blank wall. */ win?: [number, number, number]; rise?: number; fill?: Pane['fill']; panes?: Pane['panes']; round?: Pane['round']; frame?: number; share?: number; low?: boolean }
+export interface Skin { tint: string; stuff?: Stuff; trim?: string; pitch?: number; tall?: number; /** Width, height and height over the floor of an opening. Left out: a blank wall. */ win?: [number, number, number]; rise?: number; fill?: Pane['fill']; panes?: Pane['panes']; round?: Pane['round']; frame?: number; share?: number; low?: boolean; /** Glass from edge to edge that mirrors the sky (mirror.ts), in panes of pitch by tall. */ mirror?: true }
 const known = new Map<string, THREE.Color>()
 const colour = (c: string) => { let v = known.get(c); if (!v) known.set(c, (v = new THREE.Color(c))); return v }
 /** A smooth line through points given from low to high. */
@@ -33,6 +34,7 @@ export const quarter = (turn: number, near: number) => { const q = Math.PI / 2, 
 
 export class Model {
   readonly walls = new Walls()
+  readonly mirrors = new Walls()
   readonly solid = new Solids()
   /** The outline, anticlockwise, in the model's own axes. */
   readonly ring: Vec[]
@@ -40,7 +42,7 @@ export class Model {
   readonly low: number
   /** Its lowest and its highest roof on record. */
   readonly roof: number; readonly top: number
-  private c: number; private s: number; private seed: number; private mid: Vec; private name: string
+  private c: number; private s: number; private seed: number; private mid: Vec; readonly name: string
   /** `mid`: where its middle is, `turn`: which way its x axis points. */
   constructor(l: Landmark, city: City, mid: Vec, turn: number) {
     const { low, top } = roofOf(city.ground, l.pts, l.h); this.low = low; this.roof = top - low; this.top = this.roof + (l.top ?? l.h) - l.h
@@ -54,7 +56,7 @@ export class Model {
   face(a: P3, b: P3, c: P3, d: P3, k: Skin, datum = a[2], storeys?: number) {
     const L = Math.max(Math.hypot(b[0] - a[0], b[1] - a[1]), Math.hypot(c[0] - d[0], c[1] - d[1])), H = c[2] - datum, n = Math.max(1, Math.round(L / (k.pitch ?? 3))), floors = storeys ?? Math.max(1, Math.round(H / (k.tall ?? 3.6))), pitch = L / n, tall = H / floors, [w, h, sill] = k.win ?? [0, 0, 0], A = this.p(a), B = same(a, b) ? A : this.p(b), C = this.p(c), D = same(c, d) ? C : this.p(d)
     // An even number of columns has a wall in the middle, an odd one a window.
-    this.walls.lean(A, B, C, D, { datum: this.low + datum, pitch, tall: tall + 0.0005, wide: Math.min(w, pitch - 0.04), high: Math.min(h, tall - sill - 0.02), sill, rise: k.rise, fill: k.fill, panes: k.panes ?? 'one', round: k.round, frame: k.frame, share: k.win ? k.share ?? 1 : 0, low: k.low, from: n % 2 ? pitch / 2 : 0 }, colour(k.tint), k.stuff ?? 'stone', colour(k.trim ?? k.tint), this.seed)
+    ;(k.mirror ? this.mirrors : this.walls).lean(A, B, C, D, { datum: this.low + datum, pitch, tall: tall + 0.0005, wide: Math.min(w, pitch - 0.04), high: Math.min(h, tall - sill - 0.02), sill, rise: k.rise, fill: k.fill, panes: k.panes ?? 'one', round: k.round, frame: k.frame, share: k.win ? k.share ?? 1 : 0, low: k.low, from: n % 2 ? pitch / 2 : 0 }, colour(k.tint), k.stuff ?? 'stone', colour(k.trim ?? k.tint), this.seed)
   }
   /** Walls round an outline from one height to another; with `upper`, they lean to that outline. */
   round(ring: Vec[], z0: number, z1: number, k: Skin, upper = ring) { ring.forEach((a, i) => { const j = (i + 1) % ring.length; this.face([...a, z0], [...ring[j], z0], [...upper[j], z1], [...upper[i], z1], k) }) }
@@ -88,9 +90,11 @@ export class Model {
   }
   meshes(): THREE.Mesh[] {
     paints ??= { walls: wallMaterial(), solid: solidMaterial() }
-    return ([[this.walls, paints.walls], [this.solid, paints.solid]] as const).filter(([m]) => m.count).map(([m, material]) => { const mesh = new THREE.Mesh(m.geometry(), material); mesh.name = this.name; mesh.castShadow = mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; return mesh })
+    return ([[this.walls, paints.walls], [this.mirrors, this.mirrors.count ? mirror() : paints.walls], [this.solid, paints.solid]] as const).filter(([m]) => m.count).map(([m, material]) => { const mesh = new THREE.Mesh(m.geometry(), material); mesh.name = this.name; mesh.castShadow = mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; if (m === this.mirrors) early(mesh); return mesh })
   }
 }
+/** Drawn once wherever the camera looks, so that a material few sights have is made ready while the city loads and not in the middle of a ride. */
+const early = (mesh: THREE.Mesh) => { mesh.frustumCulled = false; mesh.onAfterRender = (_r, _s, camera) => { if ((camera as THREE.PerspectiveCamera).isPerspectiveCamera) { mesh.frustumCulled = true; mesh.onAfterRender = () => {} } } }
 let paints: { walls: THREE.Material; solid: THREE.Material } | null = null
 const same = (a: P3, b: P3) => a[0] === b[0] && a[1] === b[1]
 export const rect = (x0: number, x1: number, y0: number, y1: number): Vec[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]

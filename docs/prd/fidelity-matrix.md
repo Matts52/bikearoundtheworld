@@ -45,8 +45,8 @@ Checked by the builder, not by an independent critic: [critique 2](../critiques/
 | Speed limits | City | partial: 8% differ from the map |
 | Traffic signals | City; timings assumed | partial: 66 of 67; button signals not simulated |
 | Stop and yield signs | City | partial: unverified for most stops; unknown where records are missing or disagree |
-| Buildings | OpenStreetMap, NRCan lidar | partial: 63% within 2 m of mapped heights; Nutrien Tower missing |
-| Shops and landmarks | OpenStreetMap | partial: searchable, with date; names on shop fronts; no sample checked; the Bessborough modelled by eye |
+| Buildings | OpenStreetMap, NRCan lidar | partial: 63% within 2 m of mapped heights; buildings newer than both surveys, such as Nutrien Tower, have the map's height ([BUG-52](../bugs/bug-52-nutrien-tower-missing.md)) |
+| Shops and landmarks | OpenStreetMap | partial: searchable, with date; names on shop fronts; no sample checked; the Bessborough, Nutrien Tower and River Landing East Tower modelled by eye |
 | Trees | NRCan lidar, 2021 | partial: inferred from the height of crowns |
 
 ## New York
