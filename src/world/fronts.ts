@@ -1,10 +1,10 @@
 // Which wall of which building a shop looks out of, and where its name goes. The names and points are OpenStreetMap's, the walls the city's (2010); joining them is INFERRED.
 import type { Vec } from '../geo/coords.ts'
-import { angleDiff, area, clamp, Grid, inside } from '../geo/polyline.ts'
+import { angleDiff, area, boxOf, clamp, Grid, inside, Line } from '../geo/polyline.ts'
 import type { City } from './city.ts'
 import type { LaneGraph } from './graph.ts'
 import type { Ground } from './ground.ts'
-import type { PackTile } from './pack.ts'
+import type { PackStreets, PackTile } from './pack.ts'
 import type { Place } from './places.ts'
 
 /** A building's outline, always counter-clockwise, so a wall from one corner to the next has the outside on its right. */
@@ -20,21 +20,29 @@ export function roofOf(ground: Ground, ring: Vec[], h: number) {
   for (const p of ring) { const z = ground.height(p[0], p[1]); low = Math.min(low, z); high = Math.max(high, z); mean += z / ring.length }
   return { low, top: Math.max(mean + h, high + 2.2) }
 }
-/** The class of street a wall looks onto, or null for back and side walls. */
-export function facing(graph: LaneGraph, p: Vec, out: number): string | null {
+/** Streets and squares for walking, to ask which walls look onto them. */
+export type Strolls = Grid<Line>
+const strolled = new WeakMap<PackStreets['walks'], Strolls>()
+export function strollsOf(walks: PackStreets['walks']): Strolls {
+  let g = strolled.get(walks); if (g) return g
+  g = new Grid<Line>(25); for (const w of walks) if (w.shape) g.add(new Line(w.pts), ...boxOf(w.pts)); strolled.set(walks, g); return g
+}
+/** The class of street a wall looks onto, or null for back and side walls. With `strolls`, a street or square for walking counts too, as `pedestrian`, where no other street is nearer: the main shopping street of Baku is one. */
+export function facing(graph: LaneGraph, p: Vec, out: number, strolls?: Strolls): string | null {
   let best: string | null = null, near = 24
   for (const e of graph.around(p, 24)) {
     if (e.src.kind !== 'street') continue
     const h = e.line.nearest(p)
     if (h.d < near && Math.abs(angleDiff(Math.atan2(h.p[1] - p[1], h.p[0] - p[0]), out)) < 1.15) { near = h.d; best = e.src.cls }
   }
+  if (strolls) for (const l of strolls.around(p, 24)) { const h = l.nearest(p); if (h.d < near && Math.abs(angleDiff(Math.atan2(h.p[1] - p[1], h.p[0] - p[0]), out)) < 1.15) { near = h.d; best = 'pedestrian' } }
   return best
 }
 
 export interface Sign { place: Place; wall: string; /** Middle of the board, on the wall. */ p: Vec; heading: number; z: number; width: number; height: number }
 const FAR = 44, NARROW = 1.7, WIDE = 4.6, REACH = 9
 /** Names for shop fronts. A place gets one only when a wall that looks onto a street is near its point, and there is room for it. */
-export function shopSigns(graph: LaneGraph, ground: Ground, places: Place[], standing: PackTile['buildings']): { signs: Sign[]; walls: Set<string>; left: { 'no street wall near': number; 'no room': number } } {
+export function shopSigns(graph: LaneGraph, ground: Ground, places: Place[], standing: PackTile['buildings'], strolls?: Strolls): { signs: Sign[]; walls: Set<string>; left: { 'no street wall near': number; 'no room': number } } {
   const buildings = new Map(standing.map((b) => [b.id, b])), grid = new Grid<number>(25), left = { 'no street wall near': 0, 'no room': 0 }
   standing.forEach((b) => { const xs = b.ring.map((p) => p[0]), ys = b.ring.map((p) => p[1]); grid.add(b.id, Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)) })
   const known = new Map<number, { i: number; a: Vec; c: Vec; L: number }[]>()
@@ -42,7 +50,7 @@ export function shopSigns(graph: LaneGraph, ground: Ground, places: Place[], sta
     let list = known.get(id)
     if (!list) {
       const b = buildings.get(id)!, ring = outline(b.ring)
-      list = b.h > 3.4 ? ring.flatMap((a, i) => { const c = ring[(i + 1) % ring.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]); return L >= NARROW + 0.2 && facing(graph, [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], Math.atan2(c[1] - a[1], c[0] - a[0]) - Math.PI / 2) ? [{ i, a, c, L }] : [] }) : []
+      list = b.h > 3.4 ? ring.flatMap((a, i) => { const c = ring[(i + 1) % ring.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]); return L >= NARROW + 0.2 && facing(graph, [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], Math.atan2(c[1] - a[1], c[0] - a[0]) - Math.PI / 2, strolls) ? [{ i, a, c, L }] : [] }) : []
       known.set(id, list)
     }
     return list

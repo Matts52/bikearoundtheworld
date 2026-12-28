@@ -17,6 +17,7 @@ export interface Style {
   /** What the ground floor of its main front has: a door up some steps, a door on the level, a wide entrance, garages and a door, a workshop's gates. */
   base: 'stoop' | 'door' | 'lobby' | 'garage' | 'gates'
   /** Another stuff for the ground floor. */ foot?: [WallName, string[]]
+  /** How little the weather shows, 0 to 1: pale limestone is washed and cleaned, old brick is not. */ clean?: number; /** The ground floor of the front is cut into deep courses. */ rustic?: true; /** Share of windows in the walls no street looks at, for kinds with windows on every side. */ behind?: number
   /** Walls no street looks at. Left out: the same as the front, with windows on every side. */ flank?: [WallName, string[]]
   doors: string[]
   /** Shares of houses that have them. */ escape?: number; cool?: number; bay?: number; tank?: number; balcony?: number; gable?: number; hip?: number; roofs?: string[]
@@ -106,17 +107,17 @@ export const SASKATOON: Style[] = [
 ]
 
 /** Limestone, honey to grey: the colours of Baku's walls in dated open photos (docs/research/07-baku-photos.md). */
-const LIMESTONE = ['#c9b48a', '#c0ab82', '#cdbd9a', '#b9a67e', '#d2c4a2', '#b3a486', '#c4b490', '#aea593', '#bfb6a4', '#cdb784', '#a69678']
+const LIMESTONE = ['#dccfb0', '#d6c7a4', '#e0d6bd', '#cfc0a0', '#e2d8c2', '#d2c8b4', '#d8cbae', '#c6bfb0', '#d5cfc3', '#dbcba6', '#c9bda6'], BEHIND: [WallName, string[]] = ['stone', ['#cbbd9e', '#beb196', '#d0c5ae', '#c3bbab']]
 export const BAKU: Style[] = [
-  { name: 'limestone house of the oil years', of: 'stone', wall: 'stone', tints: LIMESTONE, trims: ['#d6c8a6', '#cdbf9c', '#dcd0b4'], frames: [3, 5, 0], pitch: 2.5, tall: 4.0, win: [1.2, 2.45, 0.75], rise: 0.12, panes: ['tall', 'leaves'], round: 'stone', top: 'bracket', base: 'door', flank: ['stone', ['#b5a582', '#a69678', '#bcae90']], doors: ['#4b2f20', '#3a2519', '#5a4030'], balcony: 0.4, roofs: ['#6f6b64', '#85807a', '#7d5a48'],
+  { name: 'limestone house of the oil years', of: 'stone', wall: 'stone', tints: LIMESTONE, trims: ['#e6dcc4', '#ddd1b6', '#ebe3d0'], clean: 0.8, rustic: true, behind: 0.8, frames: [3, 5, 0], pitch: 2.5, tall: 4.0, win: [1.2, 2.45, 0.75], rise: 0.12, panes: ['tall', 'leaves'], round: 'stone', top: 'bracket', base: 'door', flank: BEHIND, doors: ['#4b2f20', '#3a2519', '#5a4030'], balcony: 0.4, roofs: ['#6f6b64', '#85807a', '#7d5a48'],
     weight: (a) => (a.floors <= 5 ? 4 : 0.3) * old(a, 1870, 1920) },
-  { name: 'limestone block of the fifties', of: 'stone', wall: 'stone', tints: LIMESTONE, trims: ['#d6c8a6', '#cdbf9c'], frames: [3, 0, 5], pitch: 2.9, tall: 3.4, win: [1.4, 1.85, 0.8], panes: ['leaves', 'tall'], round: 'stone', top: 'bracket', base: 'lobby', flank: ['stone', ['#b5a582', '#a69678', '#bcae90']], doors: ['#4b2f20', '#3a2519'], cool: 0.22, balcony: 0.45, roofs: ['#6f6b64', '#85807a', '#7d5a48'],
+  { name: 'limestone block of the fifties', of: 'stone', wall: 'stone', tints: LIMESTONE, trims: ['#e6dcc4', '#ddd1b6'], clean: 0.75, rustic: true, behind: 0.86, frames: [3, 0, 5], pitch: 2.9, tall: 3.4, win: [1.4, 1.85, 0.8], panes: ['leaves', 'tall'], round: 'stone', top: 'bracket', base: 'lobby', flank: BEHIND, doors: ['#4b2f20', '#3a2519'], cool: 0.22, balcony: 0.45, roofs: ['#6f6b64', '#85807a', '#7d5a48'],
     weight: (a) => (a.size > 500 ? 2 : 0.6) * between(a.floors, 3, 9) * old(a, 1930, 1965) },
-  { name: 'plain old house', of: 'stone', wall: 'plaster', tints: LIMESTONE, trims: ['#d6c8a6', '#b9a67e'], frames: [3, 0, 5], pitch: 2.6, tall: 3.3, win: [1.05, 1.7, 0.85], panes: ['leaves', 'one'], round: 'none', top: 'plain', base: 'door', flank: ['stone', ['#b5a582', '#a69678', '#bcae90']], doors: ['#4b2f20', '#3a2519', '#2f4a4a'], cool: 0.12, balcony: 0.3, roofs: ['#6f6b64', '#85807a', '#7d5a48'],
+  { name: 'plain old house', of: 'stone', wall: 'plaster', tints: LIMESTONE, trims: ['#e2d7bc', '#cfc2a4'], clean: 0.55, behind: 0.62, frames: [3, 0, 5], pitch: 2.6, tall: 3.3, win: [1.05, 1.7, 0.85], panes: ['leaves', 'one'], round: 'none', top: 'plain', base: 'door', flank: BEHIND, doors: ['#4b2f20', '#3a2519', '#2f4a4a'], cool: 0.12, balcony: 0.3, roofs: ['#6f6b64', '#85807a', '#7d5a48'],
     weight: (a) => (a.floors <= 3 && a.size < 500 ? 2.5 : 0.1) },
-  { name: 'new tower in stone', of: 'stone', wall: 'stone', tints: ['#cdbd9a', '#c4b490', '#bfb6a4'], trims: ['#d6c8a6'], frames: [7, 1], pitch: 3.0, tall: 3.2, win: [1.9, 2.0, 0.6], panes: ['leaves'], round: 'stone', top: 'plain', base: 'lobby', doors: ['#2c3032', '#3a2519'], balcony: 0.4, cool: 0.1, roofs: ['#6f6b64', '#85807a'],
+  { name: 'new tower in stone', of: 'stone', wall: 'stone', tints: ['#ddd1b5', '#d4c7a8', '#d3ccbd'], trims: ['#e6dcc4'], clean: 0.9, rustic: true, frames: [7, 1], pitch: 3.0, tall: 3.2, win: [1.9, 2.0, 0.6], panes: ['leaves'], round: 'stone', top: 'plain', base: 'lobby', doors: ['#2c3032', '#3a2519'], balcony: 0.4, cool: 0.1, roofs: ['#6f6b64', '#85807a'],
     weight: (a) => (a.floors >= 9 ? 3 : 0) * (a.facts.year ? (a.facts.year > 1995 ? 3 : 0.1) : 1) },
-  { name: 'panel block', of: 'concrete', wall: 'concrete', tints: ['#b5aa94', '#a89f8c', '#bdb29c'], trims: ['#a89f8c'], frames: [0, 3, 4], pitch: 3.0, tall: 2.85, win: [1.6, 1.4, 0.85], panes: ['leaves'], round: 'none', top: 'parapet', base: 'lobby', doors: ['#3b4348', '#4b2f20'], cool: 0.3, balcony: 0.7, roofs: ['#6f6b64', '#85807a'],
+  { name: 'panel block', of: 'concrete', wall: 'concrete', tints: ['#c3b9a4', '#b7ae9c', '#cbc1ac'], trims: ['#b7ae9c'], clean: 0.45, frames: [0, 3, 4], pitch: 3.0, tall: 2.85, win: [1.6, 1.4, 0.85], panes: ['leaves'], round: 'none', top: 'parapet', base: 'lobby', doors: ['#3b4348', '#4b2f20'], cool: 0.3, balcony: 0.7, roofs: ['#6f6b64', '#85807a'],
     weight: (a) => (between(a.floors, 5, 16) * (a.size > 400 ? 0.7 : 0.1)) * old(a, 1960, 1990) },
 ]
 /** Of a city by its number in the pack. One with no sheet of its own is an ordinary small town: it gets the plainest, never another city's landmarks. */

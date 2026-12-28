@@ -10,6 +10,7 @@ import { toNewYorkFeet } from './lambert.ts'
 import { type Area, AREAS, BAKU, type Box, chosen, DOWNTOWN, NEW_YORK, NEW_YORK_SURVEY, ORIGIN, PART, PILOT, SASKATOON, SURVEY, WEST } from './pilot-area.ts'
 import { type Box as Corners, parkBoxes, ROOFS as DEEP_ENOUGH, surveyCanopy, SURVEY as LASER } from './canopy.ts'
 import { BAKU_ALSO, mark, streetsQuery } from './map-query.ts'
+import { BAKU_FROM_ORBIT, greenUrl, readPicture } from './green.ts'
 import { onBridge } from './new-york.ts'
 import { FACADES } from './facts.ts'
 import { parksQuery } from './parks.ts'
@@ -206,6 +207,9 @@ async function baku(P: Area, write: Save) {
     if (sha256 !== HEIGHTS.sha256) throw new Error(`${HEIGHTS.url} is no longer the file the ground was tried on: its sha256 is ${sha256}, not ${HEIGHTS.sha256}`)
     return cutWindow(await fromArrayBuffer(new Uint8Array(whole).buffer), HEIGHTS.url, far, 1 / 3600, { mark: HEIGHTS.mark, plane: 'degrees' })
   })
+  // What grows, from orbit, a little past the edge of the riding area.
+  const box = { west: P.west - 0.002, south: P.south - 0.002, east: P.east + 0.002, north: P.north + 0.002 }, { url } = greenUrl(BAKU_FROM_ORBIT, box)
+  await save('green.bin.gz', url, async () => readPicture(await get(url), box, BAKU_FROM_ORBIT))
 }
 
 /** Flown in 2014. The only open survey of the city that keeps its bridges. */

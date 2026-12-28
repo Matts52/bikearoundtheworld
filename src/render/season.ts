@@ -30,6 +30,7 @@ export const SEASONS: Record<string, Season> = {
     kinds: { ...EVER, elm: turn('#7f8f38', ['#d9b032', '#cfa22c'], [0.2, 0.9], [0, 0.15]), ash: turn('#9aa23c', ['#e6c038', '#d8ad30'], [0.45, 1], [0, 0.4]), maple: turn('#85923a', ['#dca92e', '#d07a28'], [0.3, 1], [0, 0.25]), linden: turn('#74883a', ['#cdaa36'], [0.1, 0.8]), narrow: turn('#93a03c', ['#ecc435', '#e2b32e'], [0.4, 1], [0, 0.3]) },
     rest: turn('#7f8f3a', ['#d8b036'], [0.2, 0.9], [0, 0.15]), litter: 0.6, shrubs: turn('#5a6e36', ['#b04a2c', '#d2a436'], [0.1, 0.8]), grass: ['#76803c', '#b8a45c'],
   },
-  baku: { kinds: { ...EVER, sycamore: still('#66803a', '#a39a48', [0, 0.25]), elm: still('#5d7a36') }, rest: still('#627c38'), litter: 0.08, shrubs: still('#58703a'), grass: ['#74803c', '#b3a25e'] },
+  // Dark and dusty: what grows here is watered, and stands in full sun. By eye, after dated summer photos of the hill and the seafront.
+  baku: { kinds: { ...EVER, sycamore: still('#4a6229', '#8b863e', [0, 0.25]), elm: still('#435a26'), pine: still('#364a24', '#5f6233'), conifer: still('#293a19', '#4c5229'), olive: still('#626c4a', '#8a8d6a', [0.1, 0.5]), feather: still('#4a5e2d', '#8c7b46', [0.05, 0.25]) }, rest: still('#475f28', '#7f7f3c'), litter: 0.08, shrubs: still('#40552a'), grass: ['#74803c', '#b3a25e'] },
 }
 export const seasonOf = (city: string): Season => SEASONS[city] ?? SEASONS['sf-wiggle']

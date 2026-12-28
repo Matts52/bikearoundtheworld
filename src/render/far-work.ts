@@ -34,8 +34,8 @@ self.onmessage = (e: MessageEvent<Ask | { sun: [number, number, number] }>) => {
 const hex = (s: string) => s.match(/\w{6}/g)!.map((c) => [0, 2, 4].map((i) => parseInt(c.slice(i, i + 2), 16)))
 const LOW = hex('8a5442 7a4a3c 9a6552 a87c62 b39478 c2b49c 9c9184 84675a 6e4a40 b9a890 cfc6b4 8f7a6a'), MID = hex('b08a6c 9a6a52 c4b296 a39482 d0c6b2 8b5e4c b8a68c 96897c 7f6a5e c9bda6'), HIGH = hex('bdb3a2 a79c8c c8c2b6 8f8a84 d2ccc0 9a8674 b2aca4'), GLASS = hex('6f8797 5f7888 7f97a0 4f6474 8aa0a6 5a6c74 3f4e5a')
 const BY: Record<string, number[][]> = { brick: hex('8a4a3a 7a4236 9a5a46 a06a50'), brownstone: hex('6e4a3c 7a5344'), stone: hex('c0b59f b0a48e cbc2ae'), concrete: hex('a5a19a b4b0a8 96928c'), glass: GLASS, wood: hex('b8b2a4 a9b0b2 c9c2b0'), plaster: hex('cfc6b2 d6cbb4 c2b49a dad2c2'), metal: hex('8f9496 a2a6a8'), iron: hex('c9c4b8 b0aca4') }
-/** SF is painted wood and stucco, Baku yellow stone, a prairie town brick and pale siding. */
-const PLACE = { 'sf': hex('d6cfc0 c9beaa dcd6ca b7bdbb c8b49c e0dace aeb4b0 cdbfa6 bfa58c d8d3cb a9a498 d2c3ae'), 'baku': hex('cdb994 c2ab84 d6c6a4 b99f78 cbb896 d9ccb0 b8a78c'), 'saskatoon': hex('b7a998 8f6350 c8c0b2 a7785f d2ccbf 9b9890 7d5445 bdb5a6') } as Record<string, number[][]>
+/** SF is painted wood and stucco, Baku yellow stone, a prairie town brick and pale siding. Baku's is the stone of facade-style.ts at every height, so that no block changes its colour as one comes near. */
+const PLACE = { 'sf': hex('d6cfc0 c9beaa dcd6ca b7bdbb c8b49c e0dace aeb4b0 cdbfa6 bfa58c d8d3cb a9a498 d2c3ae'), 'baku': hex('dccfb0 d6c7a4 e0d6bd cfc0a0 d2c8b4 d8cbae c6bfb0'), 'saskatoon': hex('b7a998 8f6350 c8c0b2 a7785f d2ccbf 9b9890 7d5445 bdb5a6') } as Record<string, number[][]>
 
 function build(gone: Set<number>): Chunk[] {
   const { count, corners, x, y, foot, high, tile, wall, seed, head } = city, groups = new Map<string, number[]>(), first = new Uint32Array(count + 1)
@@ -48,7 +48,7 @@ function build(gone: Set<number>): Chunk[] {
     const put = (px: number, py: number, pz: number, c: number[], kind: number, u: number, z0: number, b: number) => { pos[v * 3] = px; pos[v * 3 + 1] = pz; pos[v * 3 + 2] = -py; paint[v * 4] = c[0]; paint[v * 4 + 1] = c[1]; paint[v * 4 + 2] = c[2]; paint[v * 4 + 3] = kind; own[v * 4] = Math.min(65535, u * 100); own[v * 4 + 1] = Math.min(65535, Math.max(0, (z0 + 1000) * 10)); own[v * 4 + 2] = tile[b] + 1; own[v * 4 + 3] = seed[b] * 256 + (b & 255); return v++ }
     for (const b of list) {
       const from = first[b], m = corners[b], z0 = foot[b] * FROM_TENTH, h = high[b] * FROM_TENTH, z1 = z0 + h, s = seed[b], says = head && wall[b] ? BY[(['', 'brick', 'brownstone', 'stone', 'concrete', 'glass', 'wood', 'plaster', 'metal', 'iron'] as const)[wall[b]]] : null
-      const glassy = wall[b] === 5 || (!wall[b] && h > 38 && s / 255 < Math.min(0.62, (h - 30) / 230)), list = says ?? (glassy ? GLASS : h > 60 ? HIGH : h > 26 ? MID : dress ?? LOW), base = list[(s * 7 + (b & 7)) % list.length], shift = 0.88 + ((b * 37) & 63) / 260, c = base.map((k) => Math.min(255, k * shift)), kind = glassy ? 80 : 0
+      const glassy = wall[b] === 5 || (!wall[b] && h > 38 && s / 255 < Math.min(0.62, (h - 30) / 230)), list = says ?? (glassy ? GLASS : h > 60 ? HIGH : dress === PLACE.baku ? dress : h > 26 ? MID : dress ?? LOW), base = list[(s * 7 + (b & 7)) % list.length], shift = 0.88 + ((b * 37) & 63) / 260, c = base.map((k) => Math.min(255, k * shift)), kind = glassy ? 80 : 0
       // A roof of a tall building is grey; a low one takes its colour from the picture from the air, which is of that very roof.
       const pale = 95 + ((s * 13) & 63), top = [pale, pale * 0.985, pale * 0.96], lid = h > 34 ? 255 : 170
       const flat: number[] = []; let u = 0
