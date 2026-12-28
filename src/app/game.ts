@@ -362,12 +362,12 @@ export class Game {
   /** In a corner, or nose to nose with a car, the handlebars go round by themselves until there is a way on. */
   private unjam(input: Input, before: Vec) {
     const b = this.bike
-    if (input.pedal < 0.2 || this.pilot || dist(b.p, before) > 0.006) { this.jam = Math.max(0, this.jam - 2); return }
+    if (input.pedal < 0.2 || this.pilot || dist(b.p, before) > 0.006) { this.jam = Math.max(0, this.jam - 1); return }
     if (!this.jam) this.out = Math.sign(input.steer) || (this.tick % 2 ? 1 : -1)
-    if (++this.jam > 20) b.heading = angleDiff(b.heading + this.out * 0.035, 0)
+    if (++this.jam > 20) { this.jam = 60; b.heading = angleDiff(b.heading + this.out * 0.035, 0) }
   }
   private against(nx: number, ny: number) {
-    const fast = glance(this.bike, nx, ny)
+    const fast = glance(this.bike, nx, ny, this.jam <= 20)
     if (fast > 2 && this.cool <= 0) { this.sound.bump(Math.min(1, fast / 7)); this.bike.pose.wheelie -= Math.min(0.12, fast * 0.015); this.cool = 0.5 }
   }
   /** Bumping into someone: a small jolt for both, a word or a horn, and on it goes. */
