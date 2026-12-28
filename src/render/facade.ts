@@ -199,13 +199,13 @@ export function wallMaterial(afar = false): THREE.Material {
   const over2: N = float(19).div(back2.dot(n).max(0.05)), hit: N = metres.x.add(back2.dot(t).mul(over2)), climb: N = at.y.add(float(1).sub(low).mul(4)).add(back2.y.mul(over2)), roofs: N = hash(floor(hit.div(7.3)).add(400)).mul(9).add(11), sky: N = smoothstep(-0.5, 0.5, climb.sub(roofs)), slant: N = float(1).sub(way.dot(glassy).abs()).clamp(0, 1), fresnel: N = slant.pow(5).mul(0.9).add(0.1)
   const others: N = mix(vec3(0.3, 0.2, 0.155), vec3(0.42, 0.38, 0.31), hash(floor(hit.div(7.3)).add(77))).mul(mix(float(1), float(0.35), step(0.62, fract(hit.div(2.4))).mul(step(0.45, fract(climb.div(3.3)))).mul(near))).mul(mix(float(0.75), float(1.1), pick(6)))
   // ---- All together.
-  const day: N = float(1).sub(air.night.mul(0.86)), lit: N = step(pick(7), mix(mix(float(0.44), float(0.9), shop), float(0.5), curtain)).mul(smoothstep(0.1, 0.9, air.night)), warm: N = mix(vec3(1, 0.66, 0.34), vec3(1, 0.86, 0.66), pick(11)), sideColour: N = mix(face, trim, is(round, 3)).mul(mix(float(0.92), mix(float(0.8), float(0.5), step(0, ky)), float(1).sub(side)))
+  const day: N = float(1).sub(air.night.mul(0.86)), lit: N = step(pick(7), mix(mix(float(0.3), float(0.88), shop), float(0.36), curtain)).mul(smoothstep(0.1, 0.9, air.night)), warm: N = mix(vec3(1, 0.55, 0.22), vec3(1, 0.8, 0.52), pick(11)).mul(pick(12).mul(0.7).add(0.35)), sideColour: N = mix(face, trim, is(round, 3)).mul(mix(float(0.92), mix(float(0.8), float(0.5), step(0, ky)), float(1).sub(side)))
   m.colorNode = mix(mix(mix(face, sideColour, reveal), wood, painted), indoors.mul(0.2), glass)
   m.roughnessNode = mix(mix(mix(s.rough, float(0.32), curtain), float(0.42), painted), float(0.045), glass)
   m.specularIntensityNode = mix(float(0.35), sky, glass); m.iorNode = mix(float(1.5), float(2.05), glass); m.metalnessNode = float(0)
   const wallNormal: N = lean(s.lean, n, t, up, mix(float(0.3), float(0.75), smoothstep(0.03, 0.004, fy)) as N), sideNormal: N = mix(up.mul(sign(ky).negate()), t.mul(sign(kx).negate()), side)
   m.normalNode = (mix(mix(mix(wallNormal, sideNormal, reveal.mul(near)), n, painted), glassy, glass) as N).normalize().transformDirection(cameraViewMatrix)
-  m.emissiveNode = others.mul(fresnel).mul(float(1).sub(sky)).mul(day).mul(glass).mul(0.8).add(indoors.min(1).mul(0.8).mul(warm).mul(lit).mul(glass).mul(mix(float(1.15), float(1.9), shop))).add(seen.mul(shop).mul(glass).mul(0.16).mul(day))
+  m.emissiveNode = others.mul(fresnel).mul(float(1).sub(sky)).mul(day).mul(glass).mul(0.8).add(indoors.min(1).mul(0.8).mul(warm).mul(lit).mul(glass).mul(mix(float(0.8), float(1.7), shop))).add(seen.mul(shop).mul(glass).mul(0.16).mul(day))
   m.receivedShadowNode = ((shadow: N) => shadow.mul(sunny)) as never
   if (afar) hazy(m)
   return m

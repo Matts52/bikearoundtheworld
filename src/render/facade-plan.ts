@@ -38,7 +38,9 @@ const BUSY: Record<string, number> = { primary: 0.62, secondary: 0.62, tertiary:
 
 /** `named`: walls with a shop on record. `afar`: the height of the roof over the sea, for the skyline: then no wall is asked which street it looks onto. */
 export function planOf(city: City, b: Building, named: Set<string>, afar?: number): Plan {
-  const { id } = b, chance = rng(id * 2654435761), ring = outline(b.ring), { low, top } = afar === undefined ? roofOf(city.ground, ring, b.h) : { low: afar - b.h, top: afar }, base = b.lift ? low + b.lift : low - 1, facts = b.facts ?? {}, stone = city.settings.walls === 'stone', highest = Math.max(b.h, ...(b.tiers ?? []).map((t) => t.h))
+  const { id } = b, chance = rng(id * 2654435761), ring = outline(b.ring), { low, top } = afar === undefined ? roofOf(city.ground, ring, b.h) : { low: afar - b.h, top: afar }, base = b.lift ? low + b.lift : low - 1, said = b.facts ?? {}, stone = city.settings.walls === 'stone', highest = Math.max(b.h, ...(b.tiers ?? []).map((t) => t.h))
+  // A count of floors that cannot be true of this height, as where a lot has two houses, says nothing.
+  const storey = b.h / (said.floors ?? 1), facts = said.floors && (storey < 2.3 || storey > 6.5) ? { ...said, floors: undefined } : said
   const sides = ring.map((a, i): Side => {
     const c = ring[(i + 1) % ring.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1e-6, u: Vec = [(c[0] - a[0]) / L, (c[1] - a[1]) / L], n: Vec = [u[1], -u[0]], street = afar === undefined && L > 0.9 && b.h > 2.6 && !b.lift ? facing(city.graph, [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], Math.atan2(n[1], n[0])) : null
     const g = groundFloor(city.ground, a, c, top), za = city.ground.height(a[0], a[1]), zc = city.ground.height(c[0], c[1])

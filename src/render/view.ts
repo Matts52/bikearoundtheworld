@@ -234,7 +234,7 @@ export class View {
     const up = pavementOf(this.city).lift(b.p[0], b.p[1], b.z); this.step = this.fresh ? up : this.step + (up - this.step) * (1 - Math.exp(-dt * 12))
     this.rider.update(b, g.height(b.p[0], b.p[1], b.z) + this.step, passed, calm, eyes, look.motor)
     this.movers.update(traffic, alpha, b.p, passed, level, calm); this.walkers.update(traffic.people.list, alpha); this.signals.update(traffic.time)
-    this.toil(BUILD); this.trims.tend([this.camera.position.x, -this.camera.position.z], Math.max(0, this.camera.position.y - this.height - 25), level.reach, GROW); this.still.tend(b.p, level.reach, GROW); this.still.pools.update(b.p, level, this.fresh); this.still.parked.update(b.p, level); this.cull(b.p, level)
+    this.toil(BUILD); this.trims.tend(this.fresh ? b.p : [this.camera.position.x, -this.camera.position.z], this.fresh ? 0 : Math.max(0, this.camera.position.y - this.height - 25), level.reach, GROW); this.still.tend(b.p, level.reach, GROW); this.still.pools.update(b.p, level, this.fresh); this.still.parked.update(b.p, level); this.cull(b.p, level)
     air.sway.value = level.sway && !calm ? 1 : 0; air.drift.value = calm ? 0 : 1
     // Chase camera: heading follows gently, height is smoothed so kerbs and bumps do not shake it.
     const ground = g.height(b.p[0], b.p[1], b.z) + this.step, rate = this.fresh ? 1 : 1 - Math.exp(-dt * (calm ? 2.6 : 3.6)), lift = this.fresh ? 1 : 1 - Math.exp(-dt * 7)
