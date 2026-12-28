@@ -13,7 +13,7 @@ import { Traffic } from '../../src/sim/traffic.ts'
 import { openCity } from '../../src/world/city.ts'
 
 const DIR = new URL('../../data/packs/sf-wiggle/', import.meta.url)
-const json = (n: string) => JSON.parse(readFileSync(new URL(n, DIR), 'utf8'))
+const json = (n: string) => { const b = readFileSync(new URL(n, DIR)); return JSON.parse((b[0] === 0x1f && b[1] === 0x8b ? gunzipSync(b) : b).toString()) }
 const bin = (n: string) => { let b = readFileSync(new URL(n, DIR)); if (b[0] === 0x1f && b[1] === 0x8b) b = gunzipSync(b); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer }
 const info = json('pack.json'), city = openCity(info, json('streets.json'), json('city.json'), bin('ground.bin'), bin('far.bin')), geo = projection(info.origin)
 const cpu = () => { const u = process.threadCpuUsage(); return (u.user + u.system) / 1000 }

@@ -1,6 +1,7 @@
 // Takes 20 places at random from the pack and lists what the city's own records hold beside each, for a person to judge.
 // Usage: npm run check:places [-- --seed 4]. San Francisco only: another --city is told so, and nothing runs. City records are used here to check only; nothing from them enters the pack.
 import { readFileSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
 import { projection } from '../src/geo/coords.ts'
 import { rng } from '../src/geo/random.ts'
 import type { PackInfo, PackStreets } from '../src/world/pack.ts'
@@ -9,7 +10,7 @@ import { onlyHome } from './scenes.ts'
 
 onlyHome('check:places', 'the one city with a second record to compare with')
 
-const DIR = new URL('../data/packs/sf-wiggle/', import.meta.url), json = (n: string) => JSON.parse(readFileSync(new URL(n, DIR), 'utf8'))
+const DIR = new URL('../data/packs/sf-wiggle/', import.meta.url), json = (n: string) => { const b = readFileSync(new URL(n, DIR)); return JSON.parse((b[0] === 0x1f && b[1] === 0x8b ? gunzipSync(b) : b).toString()) }
 const info: PackInfo = json('pack.json'), { places }: PackStreets = json('streets.json'), { toLonLat } = projection(info.origin)
 const at = process.argv.indexOf('--seed'), seed = at < 0 ? 4 : Number(process.argv[at + 1]), chance = rng(seed), left = places.slice(), sample = Array.from({ length: 20 }, () => left.splice(Math.floor(chance() * left.length), 1)[0])
 const soda = async (id: string, params: Record<string, string>) => { const r = await fetch(`https://data.sf.gov/resource/${id}.json?${new URLSearchParams(params)}`, { headers: { 'user-agent': 'city-data-audit' }, signal: AbortSignal.timeout(25_000) }); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() as Promise<Record<string, string>[]> }

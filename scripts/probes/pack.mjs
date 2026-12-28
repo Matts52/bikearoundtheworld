@@ -27,7 +27,7 @@ for (const [label, every, cm] of [['every 2 m, 1 cm steps: the same heights', 1,
 }
 
 // ---- Streets by part.
-const streets = JSON.parse(readFileSync(new URL('streets.json', DIR), 'utf8'))
+const streets = JSON.parse(gunzipSync(readFileSync(new URL('streets.json', DIR))))
 console.log('\nstreets.json by part: items, MB as written, MB with gzip')
 for (const k of Object.keys(streets)) { const b = Buffer.from(JSON.stringify(streets[k])); console.log(`  ${k.padEnd(8)} ${String(streets[k].length ?? '').padStart(6)} ${mb(b.length).padStart(6)} ${mb(gz(b)).padStart(6)}`) }
 

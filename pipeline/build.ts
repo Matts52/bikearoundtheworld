@@ -20,7 +20,7 @@ import { type Bounds, onMap } from '../src/world/area.ts'
 import { projection, type Vec } from '../src/geo/coords.ts'
 import { sectionOf } from '../src/world/section.ts'
 import { angleDiff, area, boxOf, Grid, inside, Line, simplify } from '../src/geo/polyline.ts'
-import { packGrids, packHeights, PACK_VERSION, type PackCity, type PackEdge, type PackInfo, type PackStreets, type PackTile, type Tall, tileOf } from '../src/world/pack.ts'
+import { packGrids, PACK_VERSION, type PackCity, type PackEdge, type PackInfo, type PackStreets, type PackTile, type Tall, tileOf } from '../src/world/pack.ts'
 import { roofOf, shopSigns } from '../src/world/fronts.ts'
 import { openCity } from '../src/world/city.ts'
 import { LaneGraph } from '../src/world/graph.ts'
@@ -535,7 +535,7 @@ export async function build(AREA: Area, city: (frame: Frame) => Promise<Records>
   const planting = records.trees(graph, standing)
   const treesPut = { 'moved off the road': 0, 'no room beside the road': 0 }
   {
-    const place = roadside(openCity({ version: PACK_VERSION, id: AREA.id, ground: [ground], base, boxes } as PackInfo, streets, data, packHeights(z, ground.nx).buffer as ArrayBuffer, new ArrayBuffer(8)), standing)
+    const place = roadside(openCity({ version: PACK_VERSION, id: AREA.id, ground: [ground], base, boxes } as PackInfo, streets, data, packGrids([{ z, nx: ground.nx }]).buffer as ArrayBuffer, new ArrayBuffer(8)), standing)
     planting.trees = planting.trees.flatMap((t): PackTile['trees'] => {
       const p: Vec = [t[0], t[1]], q = place(p)
       if (!q) { treesPut['no room beside the road']++; return [] }
@@ -636,8 +636,8 @@ export async function build(AREA: Area, city: (frame: Frame) => Promise<Records>
   for (const name of Object.keys(files).sort()) digest.update(name).update(files[name])
   info.hash = digest.digest('hex').slice(0, 12)
   rmSync(OUT, { recursive: true, force: true }); mkdirSync(new URL('tiles/', OUT), { recursive: true })
-  // Heights are written compressed, because hosts that compress text leave .bin files alone. The hash above is of what is inside.
-  for (const [name, body] of Object.entries(files)) writeFileSync(new URL(name, OUT), name === 'ground.bin' ? gzipSync(body) : body)
+  // What the start needs is written compressed: hosts leave .bin files alone, and not all of them compress text. The hash above is of what is inside.
+  for (const [name, body] of Object.entries(files)) writeFileSync(new URL(name, OUT), ['streets.json', 'city.json', 'ground.bin'].includes(name) ? gzipSync(body, { level: 9 }) : body)
   writeFileSync(new URL('pack.json', OUT), JSON.stringify(info, null, 1))
   return { report, joins: records.joins, summary: `Pack ${info.id} ${info.hash}: ${Object.entries(files).filter(([k]) => !k.startsWith('tiles/')).map(([k, v]) => `${k} ${(v.length / 1e6).toFixed(1)} MB`).join(', ')}, ${tiles.size} tiles ${(Object.entries(files).reduce((n, [k, v]) => n + (k.startsWith('tiles/') ? v.length : 0), 0) / 1e6).toFixed(1)} MB` }
 }

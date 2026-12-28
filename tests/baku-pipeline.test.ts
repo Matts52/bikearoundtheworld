@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { test } from 'node:test'
 import { gunzipSync, gzipSync } from 'node:zlib'
+import { plain } from './load.ts'
 import { fromArrayBuffer, writeArrayBuffer } from 'geotiff'
 import { mapBikeways, readBikeways } from '../pipeline/bikeways.ts'
 import { RULES } from '../pipeline/baku.ts'
@@ -43,7 +44,7 @@ async function packOf(area: Area, osm: Osm[], records = city()) {
   const dir = mkdtempSync(join(tmpdir(), 'blocks-'))
   try {
     const { report } = await build(area, records, { raw: (name) => Buffer.from(JSON.stringify({ elements: name === 'osm.json' ? osm : [] })), taken: () => DAY }, pathToFileURL(`${dir}/pack/`))
-    const read = (name: string) => readFileSync(join(dir, 'pack', name)), json = (name: string) => JSON.parse(read(name).toString()), bin = (b: Buffer) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer
+    const read = (name: string) => readFileSync(join(dir, 'pack', name)), json = (name: string) => JSON.parse(plain(read(name)).toString()), bin = (b: Buffer) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer
     const { info, streets, data, ground } = openCity(json('pack.json'), json('streets.json'), json('city.json'), bin(gunzipSync(read('ground.bin'))), bin(read('far.bin')))
     const buildings = readdirSync(join(dir, 'pack/tiles')).flatMap((t) => (json(`tiles/${t}`) as PackTile).buildings)
     return { report, info, streets, data, ground, buildings, graph: new LaneGraph(streets, data, cityOf('saskatoon')) }
