@@ -25,6 +25,9 @@ export class SkyMap {
   private held = new Map<number, { x: number; y: number; button: number }>()
   private keys = new Set<string>()
   private moved = 0
+  /** The ground is in the hand; and when the hand last moved. */
+  private panning = false
+  private when = 0
   private last = 0
   private running = false
   private under = h('div.under', { 'aria-hidden': true })
@@ -54,7 +57,8 @@ export class SkyMap {
     if (this.game.view.far) this.from.textContent = ['© OpenStreetMap contributors', ...Object.values(this.game.view.far.head.sources).map((s) => s.notice ?? s.name)].join('. ')
     this.el.hidden = false; this.find.value = ''; this.found.replaceChildren(); requestAnimationFrame(() => this.el.classList.remove('off')); this.el.focus({ preventScroll: true }); if (!this.running) { this.running = true; this.last = performance.now(); requestAnimationFrame(this.frame) }
   }
-  private hide() { this.held.clear(); this.keys.clear(); this.el.classList.add('off'); if (this.el.contains(document.activeElement)) (document.activeElement as HTMLElement).blur() }
+  private drop() { this.held.clear(); this.panning = false; this.el.classList.remove('drag'); this.game.sky.flight.letGo(true) }
+  private hide() { this.drop(); this.keys.clear(); this.el.classList.add('off'); if (this.el.contains(document.activeElement)) (document.activeElement as HTMLElement).blur() }
 
   private frame = (now: number) => {
     const { game } = this, f = game.sky.flight, dt = Math.min(0.05, (now - this.last) / 1000); this.last = now
@@ -81,20 +85,27 @@ export class SkyMap {
     const el = this.el, f = () => this.game.sky.flight, two = () => { const [a, b] = [...this.held.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1, turn: Math.atan2(b.y - a.y, b.x - a.x) } }
     const search = (e: Event) => this.find.parentElement!.contains(e.target as Node)
     el.addEventListener('contextmenu', (e) => e.preventDefault())
-    el.addEventListener('pointerdown', (e) => { if (search(e)) return; if (!this.held.size) this.moved = 0; this.held.set(e.pointerId, { x: e.clientX, y: e.clientY, button: e.button }); el.classList.add('drag'); if (e.target === el) el.focus({ preventScroll: true }) })
+    el.addEventListener('pointerdown', (e) => { if (search(e)) return; if (!this.held.size) this.moved = 0; this.held.set(e.pointerId, { x: e.clientX, y: e.clientY, button: e.button }); this.panning = false; f().letGo(true); if (e.target === el) el.focus({ preventScroll: true }) })
     // The window is asked and not the map, so that a drag may begin on a name and still end as a click when it does not move.
     addEventListener('pointermove', (e) => {
       this.mouse = e.target === el && e.pointerType === 'mouse' ? [e.clientX, e.clientY] : null
       const was = this.held.get(e.pointerId); if (!was) return
+      // Let go where the page could not see it.
+      if (!e.buttons) { up(e); return }
       const dx = e.clientX - was.x, dy = e.clientY - was.y, before = this.held.size === 2 ? two() : null; this.moved += Math.hypot(dx, dy)
       this.held.set(e.pointerId, { ...was, x: e.clientX, y: e.clientY })
       if (before) { const now = two(); f().zoom(before.d / now.d, now.x, now.y); f().swing(now.turn - before.turn, (now.y - before.y) * 0.002); return }
       if (this.moved < 6) return
-      if (was.button === 2 || e.shiftKey) f().swing(-dx * 0.005, dy * 0.004); else f().drag(was.x, was.y, e.clientX, e.clientY)
+      // Not before it moves: a press on a name must still reach it.
+      el.classList.add('drag'); this.when = e.timeStamp
+      if (was.button === 2 || e.shiftKey) { if (this.panning) { this.panning = false; f().letGo(true) } f().swing(-dx * 0.005, dy * 0.004, true); return }
+      if (!this.panning) { this.panning = true; f().grab(was.x, was.y) }
+      f().pull(e.clientX, e.clientY)
     })
     const up = (e: PointerEvent) => {
       const was = this.held.get(e.pointerId); if (!was) return
       this.held.delete(e.pointerId); if (!this.held.size) el.classList.remove('drag')
+      if (this.panning) { this.panning = false; f().letGo(this.held.size > 0 || e.timeStamp - this.when > 60) }
       if (e.type === 'pointerup' && was.button === 0 && this.moved < 6 && !this.held.size && e.target === el) { const p = f().pick(e.clientX, e.clientY); if (p) this.go([p[0], p[1]], 'Free ride') }
     }
     addEventListener('pointerup', up); addEventListener('pointercancel', up)
@@ -104,7 +115,7 @@ export class SkyMap {
       if (/^(Arrow|Page|Key[WASDQERF]$|Minus|Equal|Numpad(Add|Sub))/.test(e.code)) { e.preventDefault(); this.keys.add(e.code) }
       if (e.code === 'Enter' && e.target === el) { const { at } = f().pose; this.go([at[0], at[1]], 'Free ride') }
     })
-    addEventListener('keyup', (e) => this.keys.delete(e.code)); addEventListener('blur', () => { this.keys.clear(); this.held.clear() })
+    addEventListener('keyup', (e) => this.keys.delete(e.code)); addEventListener('blur', () => { this.keys.clear(); this.drop() })
     this.find.addEventListener('input', () => this.look())
     this.find.addEventListener('keydown', (e) => { if (e.key === 'Enter') this.found.querySelector('button')?.click(); if (e.key === 'ArrowDown') { e.preventDefault(); this.found.querySelector('button')?.focus() } })
   }

@@ -8,6 +8,23 @@ const flight = () => { const f = new Flight(() => 4, [-2000, -2000, 2000, 2000])
 test('a pose and the eye it stands for are the same thing', () => { const back = aboveOf(poseOf(home)); for (let i = 0; i < 3; i++) { assert.ok(Math.abs(back.eye[i] - home.eye[i]) < 1e-9); assert.ok(Math.abs(back.at[i] - home.at[i]) < 1e-9) } })
 test('a flight begins and ends exactly at the rider', () => { const low = poseOf(home), high = { ...low, at: [900, 0, 4] as [number, number, number], far: 3000, tilt: 0.7, turn: 2 }; for (const [s, p] of [[0, low], [1, high]] as const) { const q = between(low, high, s); assert.ok(Math.abs(q.far - p.far) < 1e-6 && Math.abs(q.at[0] - p.at[0]) < 1e-6 && Math.abs(q.tilt - p.tilt) < 1e-9) } })
 test('what is under the pointer is drawn under the pointer', () => { const f = flight(); f.start([0, 0], 1); const p = f.pick(400, 600)!, q = f.projector()(p)!; assert.ok(Math.hypot(q.x - 400, q.y - 600) < 1, `${q.x}, ${q.y}`) })
+test('dragging keeps the ground under the pointer in every frame, over hills and while zooming', () => {
+  const f = new Flight((x, y) => 60 + 60 * Math.sin(x / 300) * Math.cos(y / 250), [-4000, -4000, 4000, 4000]); f.resize(1600, 900); f.start([0, 0], 1)
+  for (let i = 0; i < 60; i++) f.step(1 / 60, home)
+  const p = f.pick(400, 500)!; f.grab(400, 500); let z = f.pose.at[2], bob = 0
+  for (let i = 1; i <= 60; i++) { const x = 400 + i * 10, y = 500 + i * 2; f.pull(x, y); if (i === 30) f.zoom(0.8, x, y); f.step(1 / 60, home); const q = f.projector()(p)!; assert.ok(Math.hypot(q.x - x, q.y - y) < 0.5, `frame ${i}: ${q.x}, ${q.y}`); bob = Math.max(bob, Math.abs(f.pose.at[2] - z)); z = f.pose.at[2] }
+  assert.ok(bob < 6, `the eye jumps ${bob.toFixed(1)} m in a frame`)
+})
+test('let go in motion, the ground runs on and comes to rest; after a pause or with calm it stays', () => {
+  const run = (rested: boolean, calm: boolean) => { const f = flight(); f.start([0, 0], 1, calm); f.grab(400, 500); for (let i = 1; i <= 20; i++) { f.pull(400 + i * 10, 500); f.step(1 / 60, home) }
+    const was = [...f.pose.at], steps: number[] = []; f.letGo(rested); for (let i = 0, a = was; i < 120; i++) { f.step(1 / 60, home); steps.push(Math.hypot(f.pose.at[0] - a[0], f.pose.at[1] - a[1])); a = [...f.pose.at] } return steps }
+  const on = run(false, false); assert.ok(on[0] > 5); for (let i = 1; i < on.length; i++) assert.ok(on[i] <= on[i - 1] + 1e-9); assert.equal(on.at(-1), 0)
+  for (const s of [run(true, false), run(false, true)]) assert.ok(Math.max(...s) < 1e-6)
+})
+test('a hand at the horizon does not throw the city away', () => {
+  const f = flight(); f.start([0, 0], 1); f.swing(0, -1); for (let i = 0; i < 120; i++) f.step(1 / 60, home)
+  f.grab(800, 5); for (let i = 0; i < 40; i++) { const a = [...f.pose.at]; f.pull(800, 5 + i * 5); f.step(1 / 60, home); assert.ok(Math.hypot(f.pose.at[0] - a[0], f.pose.at[1] - a[1]) < f.pose.far * 0.3) }
+})
 test('a landing waits until the streets are there', async () => {
   const f = flight(); f.start([0, 0], 0); f.ready = false; f.land(); let down = false; void f.landed().then(() => { down = true })
   for (let i = 0; i < 900; i++) f.step(1 / 60, home); await null; assert.ok(f.up && !down)

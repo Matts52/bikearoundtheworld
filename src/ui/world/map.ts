@@ -29,7 +29,7 @@ export class WorldMap {
   constructor(want: MapWants) {
     this.want = want; this.chosen = want.chosen
     this.pins = want.cities.map((city) => {
-      const at = MIDDLES[city.id] ?? city.wander.at, label = h('span', {}, city.name), hot = () => this.mark(city.id)
+      const at = MIDDLES[city.id] ?? city.wander.at, label = h('span', {}, city.name), hot = () => { if (!this.moved) this.mark(city.id) }
       const el = h('button.pin', { onclick: () => { if (!this.moved) this.want.pick(city.id) }, onfocus: hot, onpointerenter: hot, 'data-city': city.id, 'aria-label': `Ride in ${city.name}`, title: city.covers[0].toUpperCase() + city.covers.slice(1) }, h('i'), label)
       return { city, at, el, label, size: [0, 0] }
     })

@@ -55,6 +55,26 @@ test('the view drifts back behind a moving rider after a few seconds, and stays 
   c.orbit.yaw = 1.5; wait(20, false); assert.ok(Math.abs(c.orbit.yaw - 1.5) < 0.01)
   wait(10, true); assert.ok(Math.abs(c.orbit.yaw) < 0.05, `${c.orbit.yaw}`)
 })
+/** Controls with a picture to drag on. */
+function hand(change: (s: Store['data']['settings']) => void = () => {}) {
+  const store = new Store(box()); change(store.data.settings); const { c } = keyboard(store), heard: Record<string, (e: unknown) => void> = {}
+  c.attach({ style: {}, setPointerCapture() {}, addEventListener: (k: string, f: (e: unknown) => void) => { heard[k] = f } } as unknown as HTMLElement)
+  const send = (type: string) => (x: number, y = 0) => heard[type]({ type, pointerId: 1, pointerType: 'mouse', button: 0, buttons: 1, clientX: x, clientY: y, timeStamp: 0, preventDefault() {} })
+  return { c, down: send('pointerdown'), move: send('pointermove'), up: send('pointerup'), wait: (frames: number) => Array.from({ length: frames }, () => { const was = c.orbit.yaw; c.turnView(1 / 60, false, false); return c.orbit.yaw - was }) }
+}
+test('dragging turns the view without steps: it follows closely, runs out when let go, and rests when the hand did', () => {
+  const { c, down, move, up, wait } = hand(); down(0); move(100); const [a, b] = wait(2); assert.ok(a > 0 && b > 0 && b < a, 'spread over frames'); wait(30); assert.ok(Math.abs(c.orbit.yaw - 0.3) < 0.001, `${c.orbit.yaw}`)
+  const rest = c.orbit.yaw; up(100); wait(30); assert.ok(Math.abs(c.orbit.yaw - rest) < 0.001, 'a hand that rested leaves it there')
+  down(0); let last = 0; for (let i = 1; i <= 20; i++) { move(i * 8); [last] = wait(1) }
+  up(160); const on = wait(90); assert.ok(on[0] > last * 0.7 && on[0] < last * 1.1, `${on[0]} after ${last}`); for (let i = 1; i < on.length; i++) assert.ok(on[i] <= on[i - 1] + 1e-9); assert.equal(on.at(-1), 0)
+})
+test('taking hold stops a view that still runs, and calm never lets it run', () => {
+  const { down, move, up, wait } = hand(); down(0); move(60); wait(1); up(60); down(60); assert.equal(wait(1)[0], 0)
+  const still = hand((s) => { s.calm = true }); still.down(0); still.move(100); still.wait(1); still.up(100); still.wait(60); assert.ok(Math.abs(still.c.orbit.yaw - 0.3) < 0.001)
+})
+test('behind the rider, a hand that comes back from the end of the tilt moves the view at once', () => {
+  const { c, down, move, wait } = hand((s) => { s.camera = 'behind' }); down(0, 0); move(0, 900); wait(60); const top = c.orbit.pitch; assert.ok(top < 0.62); move(0, 880); wait(20); assert.ok(c.orbit.pitch < top - 0.05)
+})
 test('one speed everywhere: a sidewalk, a park and the wrong way slow nobody', { skip }, async () => {
   const g = open(), top = async (lon: number, lat: number) => { await g.begin(place(lon, lat), 'x'); go(g, 6); return g.bike.v }
   const road = await top(-122.42723, 37.76935)

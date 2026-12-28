@@ -11,7 +11,11 @@ export const keyName = (c: string) => c.replace(/^Key|^Digit/, '').replace('Esca
 /** How far the player has turned the view: radians left and up, and how much nearer than usual. */
 export interface Orbit { yaw: number; pitch: number; near: number }
 /** Radians for each pixel dragged; seconds the view stays after letting go; how far up and down, and how near and far, it goes. */
-const DRAG = 0.0045, STAY = 2.5, UP = 1.2, DOWN = -0.9, NEAR = 4, FAR = 0.25
+const DRAG = 0.003, STAY = 2.5, UP = 1.2, DOWN = -0.9, NEAR = 4, FAR = 0.25
+/** The camera behind the rider tilts up no further than this (render/camera.ts). Beyond it a hand coming back would move nothing. */
+const UP_BEHIND = 0.61
+/** How fast the view follows the hand, shares a second: a mouse moves in whole pixels, and this takes the steps out. After letting go it runs out more slowly, and by no more than `THROW` radians. */
+const FOLLOW = 28, RUN_OUT = 6, THROW = 0.35
 /** Pixels a thumb slides for full steer or full brake, and how long and still a tap is. */
 const SLIDE = 70, TAP = 220, STILL = 12
 
@@ -24,6 +28,9 @@ export class Controls {
   /** Fingers and mouse buttons on the picture. The first finger rides; the mouse, and a second finger, look round. */
   private down = new Map<number, { how: 'ride' | 'view' | 'pedal'; x0: number; y0: number; x: number; y: number; since: number }>()
   private free = 0
+  /** What the hand has asked for and the view has not done yet: radians left and up, and nearer as a logarithm. */
+  private due = { yaw: 0, pitch: 0, near: 0 }
+  private thrown = false
   readonly orbit: Orbit = { yaw: 0, pitch: 0, near: 1 }
   /** The rider's last word came from the gamepad: what to press is told in its buttons. */
   byPad = false
@@ -67,12 +74,14 @@ export class Controls {
       if (!live()) return
       const how = this.photo ? 'view' : e.pointerType === 'mouse' ? (e.button === 2 ? 'pedal' : 'view') : [...this.down.values()].some((d) => d.how === 'ride') ? 'view' : 'ride'
       this.down.set(how === 'pedal' ? -1 : e.pointerId, { how, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, since: e.timeStamp })
+      // Taking hold stops a view that still runs.
+      if (how === 'view') { this.due.yaw = this.due.pitch = 0; this.thrown = false }
       el.setPointerCapture(e.pointerId); el.style.cursor = 'grabbing'; this.byPad = false
     })
     el.addEventListener('pointermove', (e) => {
       const d = this.down.get(e.pointerId)
       if (!d) return
-      if (d.how === 'view') this.drag((e.clientX - d.x) * DRAG, (e.clientY - d.y) * DRAG)
+      if (d.how === 'view') { this.due.yaw += (e.clientX - d.x) * DRAG; this.due.pitch += (e.clientY - d.y) * DRAG }
       d.x = e.clientX; d.y = e.clientY
     })
     // The second mouse button lets go without a pointer of its own when the first is still down.
@@ -82,25 +91,42 @@ export class Controls {
       const d = this.down.get(e.pointerId)
       if (!(e.buttons & 2)) this.down.delete(-1)
       this.down.delete(e.pointerId); if (!this.down.size) el.style.cursor = 'grab'
+      if (d?.how === 'view' && !this.looking) this.letGo()
       if (d?.how === 'ride' && e.type === 'pointerup' && this.riding && e.timeStamp - d.since < TAP && Math.hypot(d.x - d.x0, d.y - d.y0) < STILL) this.onAction('bell')
     }
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up)
-    el.addEventListener('wheel', (e) => { if (!live()) return; e.preventDefault(); this.orbit.near = clamp(this.orbit.near * Math.exp(-clamp(e.deltaY, -120, 120) * 0.0022), FAR, NEAR) }, { passive: false })
+    el.addEventListener('wheel', (e) => { if (!live()) return; e.preventDefault(); this.due.near -= clamp(e.deltaY, -120, 120) * 0.0022 }, { passive: false })
   }
-  private drag(x: number, y: number) { const o = this.orbit; o.yaw = Math.atan2(Math.sin(o.yaw + x), Math.cos(o.yaw + x)); o.pitch = clamp(o.pitch + y, DOWN, UP); this.free = 0 }
+  private get looking() { return [...this.down.values()].some((d) => d.how === 'view') }
+  private drag(x: number, y: number) { const o = this.orbit; o.yaw = Math.atan2(Math.sin(o.yaw + x), Math.cos(o.yaw + x)); o.pitch = clamp(o.pitch + y, DOWN, !this.photo && this.settings().camera === 'behind' ? UP_BEHIND : UP); this.free = 0 }
+  /** The view runs out at the speed it had: what is left grows by as much as it now goes slower. A hand that rested first leaves nothing to run. */
+  private letGo() {
+    const { due } = this, left = Math.hypot(due.yaw, due.pitch)
+    if (this.settings().calm || left < 1e-4) return
+    const more = 1 + Math.min(FOLLOW / RUN_OUT - 1, THROW / left)
+    due.yaw *= more; due.pitch *= more; this.thrown = true
+  }
+  /** A frame's share of what the hand asked for. */
+  private follow(dt: number) {
+    const { due, orbit } = this, k = 1 - Math.exp(-dt * (this.thrown ? RUN_OUT : FOLLOW)), near = 1 - Math.exp(-dt * 14)
+    if (Math.hypot(due.yaw, due.pitch) > 1e-4) { this.drag(due.yaw * k, due.pitch * k); due.yaw -= due.yaw * k; due.pitch -= due.pitch * k } else { due.yaw = due.pitch = 0; this.thrown = false }
+    const was = orbit.near; orbit.near = clamp(was * Math.exp(due.near * near), FAR, NEAR); due.near = orbit.near === FAR || orbit.near === NEAR ? 0 : due.near * (1 - near)
+  }
   /** Every frame: the right stick turns the view, and a view that was let go drifts back behind a rider who rides on. */
   turnView(dt: number, moving: boolean, calm: boolean) {
     const p = this.pad(), [x, y] = [p?.axes[2] ?? 0, p?.axes[3] ?? 0], o = this.orbit
     if (this.riding || this.photo) if (Math.hypot(x, y) > 0.15) this.drag(-x * dt * 2.6, -y * dt * 1.8)
+    if (this.riding || this.photo) this.follow(dt)
     this.free += dt
-    if ([...this.down.values()].some((d) => d.how === 'view')) this.free = 0
+    if (this.looking) this.free = 0
     if (this.photo || !moving || this.free < STAY) return
     // Slowly at first, so that nothing jerks when it sets off.
     const k = 1 - Math.exp(-dt * Math.min(1, (this.free - STAY) / 0.8) * (calm ? 1.2 : 2.2))
     o.yaw -= o.yaw * k; o.pitch -= o.pitch * k
   }
   /** Behind the rider again, at once. The distance stays as chosen. */
-  resetView() { this.orbit.yaw = this.orbit.pitch = 0; this.free = 0 }
+  resetView() { this.orbit.yaw = this.orbit.pitch = 0; this.free = 0; this.stop() }
+  private stop() { this.due.yaw = this.due.pitch = this.due.near = 0; this.thrown = false }
 
   /** The keys of an action. A key that the player gave to another one is no longer among its own. */
   keysFor(a: Action) {
@@ -111,7 +137,7 @@ export class Controls {
   /** What to press for this, for the player who is told: a key or the button. Null if there is none. */
   pressFor(a: Action): string | null { if (this.byPad && PAD[a] !== undefined) return ACTIONS[a].pad.replace(/^Press /, ''); const [k] = this.keysFor(a); return k ? keyName(k) : null }
   private on(a: Action) { return this.keysFor(a).some((k) => this.held.has(k)) || (PAD[a] !== undefined && !!this.pad()?.buttons[PAD[a]]?.pressed) }
-  release() { this.held.clear(); this.down.clear(); this.steer = 0 }
+  release() { this.held.clear(); this.down.clear(); this.steer = 0; this.stop() }
   private pad(): Gamepad | null { return navigator.getGamepads?.().find((p) => p?.connected && p.mapping === 'standard') ?? null }
   /** Call once a frame: gamepad buttons only exist by asking. */
   poll() {
