@@ -49,7 +49,7 @@ export async function play({ city, store, base, ask, ui, canvas, shell, side, te
     const s = game.state as string, stopped = s === 'paused'
     chart(s === 'map' && !game.sky.flight.up); screen.hidden = !stopped; side.tab.hidden = !stopped; if (!stopped) side.toggle(false, false)
     hud.el.hidden = s !== 'riding'; by.hidden = s === 'photo' || game.sky.flight.up; document.documentElement.dataset.state = s
-    if (stopped && was !== game.state) { where.textContent = [game.names.line(game.hud.street), game.names.line(game.hud.area)].filter(Boolean).join(', '); first.focus({ preventScroll: true }) }
+    if (stopped && was !== game.state) { where.textContent = [...new Set([game.names.line(game.hud.street), game.names.line(game.hud.area)])].filter(Boolean).join(', '); first.focus({ preventScroll: true }) }
     if (s === 'riding') { (document.activeElement as HTMLElement | null)?.blur(); canvas.focus({ preventScroll: true }) }
     was = game.state
   }

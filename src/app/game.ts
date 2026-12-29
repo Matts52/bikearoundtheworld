@@ -432,7 +432,7 @@ export class Game {
       this.dir = Math.cos(angleDiff(heading, b.heading)) >= 0 ? 1 : -1
       if (!edge.inner || !h.street) h.street = edge.src.name || (edge.src.kind === 'path' ? 'Bike path' : '')
       const ap = g.approachOf(edge.id, this.dir), j = ap && g.junctions[ap.junction], to = (this.dir === 1 ? edge.line.length - edge.trimB - s : s - edge.trimA) - (j?.marked ? 4.2 : 1.2)
-      if (ap?.control === 'signal' && j && j.approaches.length > 2 && !noLight(g, ap) && to < 70 && to > -6) h.signal = { light: light(j, ap.group, this.traffic.time).light, metres: Math.max(0, to) }
+      if (ap?.control === 'signal' && this.facing(this.on) && j && j.approaches.length > 2 && !noLight(g, ap) && to < 70 && to > -6) h.signal = { light: light(j, ap.group, this.traffic.time).light, metres: Math.max(0, to) }
     }
     if (this.tick % 30 && h.at) return
     // The nearest junction with a street of another name.
@@ -448,6 +448,8 @@ export class Game {
     const spots = this.city.streets.spots ?? []; let area = 1200; h.area = ''
     for (const s of spots) if (s.rank < 3 && dist(s.p, b.p) < area) { area = dist(s.p, b.p); h.area = s.name }
   }
+  /** On that street or its sidewalk, and going along it: only then is its light the rider's. Not from the grass beside it, nor while crossing it. */
+  private facing({ edge, d, heading }: OnStreet) { const c = edge.section; return d < Math.max(c.left + c.sidewalkL, c.right + c.sidewalkR) + 0.5 && Math.abs(Math.cos(angleDiff(heading, this.bike.heading))) > 0.7 }
   /** Puts the names the player wants on the street signs and over the roofs. */
   rename() { if (!this.names.two) return; this.view.setNames((name) => this.names.line(name)); this.label() }
   /** Names over the roofs: the two nearest landmarks ahead. Few, so the street stays clear. */

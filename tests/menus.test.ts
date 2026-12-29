@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import { Game } from '../src/app/game.ts'
 import { type Amount, Store } from '../src/app/save.ts'
 import { dist } from '../src/geo/polyline.ts'
+import { plain } from '../src/world/places.ts'
 import { REST } from '../src/sim/bike.ts'
 import { load, skip, tile, sample } from './load.ts'
 
@@ -18,9 +19,9 @@ const open = (store = new Store(box()), seed = 1) => {
 test('typing finds crossings in either order, places, and names with accents, and says nothing when there is nothing', { skip }, () => {
   const g = open(), s = g.search, first = (t: string) => s.find(t)[0]?.name
   assert.equal(first('haight and scott'), 'Haight Street and Scott Street'); assert.equal(first('scott st & haight st'), 'Scott Street and Haight Street'); assert.deepEqual(s.find('scott haight')[0].p, s.find('haight scott')[0].p)
-  assert.equal(first('Alamo'), 'Alamo Square', 'not the car rentals downtown'); assert.ok(s.find('alamo').some((n) => n.name === 'Alamo')); assert.match(first('jose sarria'), /^José Sarria/); assert.equal(first('duboce park'), 'Duboce Park'); assert.equal(first('salesforce tower'), 'Salesforce Tower'); assert.equal(first('oracle park'), 'Oracle Park'); assert.equal(first('city hall'), 'San Francisco City Hall'); assert.equal(first('ferry building'), 'San Francisco Ferry Building'); assert.equal(first('transamerica'), 'Transamerica Pyramid')
+  assert.equal(first('Alamo'), 'Alamo Square', 'not the car rentals downtown'); assert.ok(s.find('alamo').some((n) => n.name === 'Alamo')); assert.match(first('jose sarria'), /^José Sarria/); assert.equal(first('duboce park'), 'Duboce Park'); assert.equal(first('salesforce tower'), 'Salesforce Tower'); assert.equal(first('oracle park'), 'Oracle Park'); assert.equal(first('city hall'), 'San Francisco City Hall'); assert.equal(first('ferry building'), 'Ferry Building'); assert.equal(first('transamerica'), 'Transamerica Pyramid')
   assert.deepEqual(s.find('nowhere at all'), []); assert.deepEqual(s.find('and'), [])
-  const all = s.find(''); for (const p of load().streets.places.filter((p) => p.find && p.door)) assert.ok(all.some((n) => n.name === p.name), `${p.name} can be picked without typing`)
+  const all = s.find(''); for (const p of load().streets.places.filter((p) => p.find && p.door)) assert.ok(all.some((n) => plain(n.name) === plain(p.name)), `${p.name} can be picked without typing`)
   assert.equal(first('the grind cafe'), 'The Grind Cafe'); assert.equal(first('panhandle'), 'Panhandle')
   for (const n of all) assert.ok(g.snap(n.p), `${n.name} can be reached`)
 })

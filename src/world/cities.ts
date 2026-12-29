@@ -27,7 +27,7 @@ export interface CityLaw {
   /** The limit the law sets in a zone of homes, mph, and only where the zone's sign stands. The map's living streets may be such zones, and it does not say whether the sign is there. Left out: nothing is said of them. */
   zone?: { speed: number; article: string; since: string }
 }
-export interface Suggested { name: string; button: string; detail: (length: string) => string; stops: [number, number][]; /** Said on arrival, where the place asks for a word. */ arrive?: string }
+export interface Suggested { name: string; /** From where to where, for the search. */ detail: string; stops: [number, number][] }
 export interface CitySettings {
   id: string; name: string
   /** Not ready to show: absent from the title screen, open from the address bar with ?city= and its id. */
@@ -62,11 +62,7 @@ export interface CitySettings {
   crossHeld?: true
   /** The trees in the pack include those in parks, so none are invented there. */
   allTrees: boolean
-  tagline: string
-  /** Said when the rider leaves the road. */
-  sidewalk: string
-  doors: string
-  /** Suggested rides: name, what it is, and the places it goes through, as longitude and latitude. */
+  /** Rides worth taking, found by name in the search: what it is, and the places it goes through, as longitude and latitude. */
   ride: Suggested
   /** More of them. The key is what the address calls it. */
   more?: Record<string, Suggested>
@@ -74,9 +70,9 @@ export interface CitySettings {
   scene?: [number, number][]
   /** A bank of fog waits to the west on a clear day. */
   fogBank: boolean
-  wander: { at: [number, number]; look: number; detail: string }
-  /** Where the suggested ride starts, what the map covers, and two streets that cross, as said on the map. */
-  start: string; covers: string; crossing: string
+  wander: { at: [number, number]; look: number }
+  /** What the map covers, in names that the search finds, and two streets that cross. */
+  covers: string; crossing: string
 }
 export const HOME = 'sf-wiggle'
 const datasf: FactSource = { name: 'DataSF', kind: 'city record', silence: 'unlisted' }, nyc: FactSource = { name: 'NYC Open Data', kind: 'city record', silence: 'unlisted' }, usgs: FactSource = { name: 'USGS', kind: 'survey', silence: 'unknown' }, yxe: FactSource = { name: 'City of Saskatoon', kind: 'city record', silence: 'none' }, canada: FactSource = { name: 'Natural Resources Canada', kind: 'survey', date: '2021', silence: 'unknown' }
@@ -90,42 +86,34 @@ export const CITIES: CitySettings[] = [
     // Downtown the buildings are the map's outlines with heights from a laser survey: the pack's sources say so.
     // The city's speed record writes 0 for its usual 25 mph (docs/research/03-san-francisco-data.md).
     facts: { ground: usgs, bikeways: datasf, speeds: { ...datasf, silence: 'unknown' }, usual: { ...datasf, silence: 'unknown' }, signals: datasf, signs: datasf, buildings: datasf, trees: datasf },
-    tagline: 'Ride the real streets of San Francisco. Find your own calmer way across town.',
-    sidewalk: 'In San Francisco nobody over 12 may ride on the sidewalk.', doors: 'four to five feet',
     // Duboce path by Market; the signed Wiggle uses Haight between Pierce and Scott; the Panhandle path near Lyon.
-    ride: { name: 'The Wiggle', button: 'Ride the Wiggle', detail: (l) => `Market Street to the Panhandle, ${l}`, stops: [[-122.42723, 37.76935], [-122.4344, 37.772], [-122.4425, 37.773]] },
-    more: { embarcadero: { name: 'The Embarcadero', button: 'Ride the Embarcadero', detail: (l) => `The bay shore from the ballpark to Pier 39, mostly on a promenade shared with people walking, ${l}`, stops: [[-122.38775, 37.7788], [-122.41, 37.8086]] } },
+    ride: { name: 'The Wiggle', detail: 'Market Street to the Panhandle', stops: [[-122.42723, 37.76935], [-122.4344, 37.772], [-122.4425, 37.773]] },
+    more: { embarcadero: { name: 'The Embarcadero', detail: 'The bay shore from the ballpark to Pier 39, mostly on a promenade shared with people walking', stops: [[-122.38775, 37.7788], [-122.41, 37.8086]] } },
     scene: [[-122.43215, 37.77085], [-122.4344, 37.772], [-122.4425, 37.773]], fogBank: true, // the middle of the Wiggle
-    wander: { at: [-122.4331, 37.76935], look: 0, detail: 'Start by Duboce Park, go anywhere, find places' },
-    start: 'where the Wiggle does, by Market Street', covers: 'downtown, and the Mission to Ocean Beach', crossing: 'haight scott',
+    wander: { at: [-122.4331, 37.76935], look: 0 },
+    covers: 'the north of the city, with the Ferry Building, Fisherman\'s Wharf, the Mission and Ocean Beach', crossing: 'haight scott',
   },
   {
     // 50 km/h where nothing else is posted: City of Saskatoon, residential speed limit review, June 2021. No record needs it today, except where the map and the city differ.
     id: 'saskatoon', name: 'Saskatoon', units: 'km/h', speed: 50 / 1.609344, allTrees: true, crossHeld: true,
     // A building neither survey has a height for is drawn one storey high: the pack does not say which ones.
     facts: { ground: canada, bikeways: { name: 'OpenStreetMap', kind: 'map', silence: 'unlisted' }, speeds: { ...yxe, silence: 'unknown' }, usual: { name: 'City of Saskatoon, residential speed limit review', kind: 'city record', date: '2021-06', silence: 'unknown' }, signals: yxe, signs: yxe, buildings: { ...canada, date: '2021, towers 2019' }, trees: { ...canada, silence: 'unlisted' } },
-    tagline: 'Ride the real streets of Saskatoon. Find your own calmer way across the river.',
-    // Bicycle Bylaw 9705 (2020), sections on sidewalks and bridges.
-    sidewalk: 'In Saskatoon nobody over 13 may ride on the sidewalk, unless it is signed as a shared path or crosses a bridge.', doors: 'about a metre and a half',
     // The Meewasin Trail below the Bessborough; Five Corners, where Broadway starts.
-    ride: { name: 'Over the river', button: 'Ride over the river', detail: (l) => `The riverbank trail and the Broadway Bridge to Five Corners, ${l}`, stops: [[-106.65737, 52.12594], [-106.6564, 52.1199]] },
+    ride: { name: 'Over the river', detail: 'The riverbank trail and the Broadway Bridge to Five Corners', stops: [[-106.65737, 52.12594], [-106.6564, 52.1199]] },
     fogBank: false,
-    wander: { at: [-106.65737, 52.12594], look: 50, detail: 'Start by the river downtown, go anywhere, find places' },
-    start: 'by the river, below the Bessborough', covers: 'downtown, the river and the streets around Broadway', crossing: 'broadway main',
+    wander: { at: [-106.65737, 52.12594], look: 50 },
+    covers: 'downtown, the river and the streets around Broadway', crossing: 'broadway main',
   },
   {
     // 25 mph unless signed since 7 November 2014: the city's own note on its list of speed limits (NYC Open Data, 5mad-ntua).
     id: 'new-york', name: 'New York', units: 'mph', speed: 25, allTrees: true, walkUps: true, crossHeld: true,
     // The city lists no traffic lights: those are the map's. What neither has is said as not listed, which proves nothing.
     facts: { ground: usgs, bikeways: nyc, speeds: { ...nyc, silence: 'unknown' }, usual: { ...nyc, silence: 'unknown' }, signals: { ...osm, silence: 'unlisted' }, signs: nyc, buildings: nyc, trees: nyc },
-    tagline: 'Ride the real streets of New York. Find your own calmer way over the East River.',
-    // Administrative Code 19-176 and traffic rule 34 RCNY 4-07(c): not on sidewalks unless a sign allows it; riders of 12 and under on small wheels are exempt. From memory: both sites refused to be read, so somebody has to check it.
-    sidewalk: 'In New York nobody over 12 may ride on the sidewalk, unless a sign allows it.', doors: 'four to five feet',
     // Chrystie Street by Sara D. Roosevelt Park; the foot of the Manhattan Bridge path at Jay and Sands; the water at Dumbo.
-    ride: { name: 'Over the East River', button: 'Ride over the Manhattan Bridge', detail: (l) => `Chrystie Street to the water in Dumbo, ${l}`, stops: [[-73.99335, 40.71985], [-73.98665, 40.69965], [-73.9897, 40.70345]] },
+    ride: { name: 'Over the East River', detail: 'Chrystie Street to the water in Dumbo', stops: [[-73.99335, 40.71985], [-73.98665, 40.69965], [-73.9897, 40.70345]] },
     fogBank: false,
-    wander: { at: [-73.99335, 40.71985], look: 250, detail: 'Start by Sara D. Roosevelt Park, go anywhere, find places' },
-    start: 'on Chrystie Street, on the way to the Manhattan Bridge', covers: 'the Lower East Side, the East Village, Dumbo and Williamsburg, with the three bridges between them', crossing: 'bedford grand',
+    wander: { at: [-73.99335, 40.71985], look: 250 },
+    covers: 'the Lower East Side, the East Village, Dumbo and Williamsburg, with the three bridges between them', crossing: 'bedford grand',
   },
   {
     // 60 km/h in a town where nothing is posted: Article 50, part II, point 1. A new law may make it 50.
@@ -151,15 +139,12 @@ export const CITIES: CitySettings[] = [
       // Signs 5.51 and 5.52 mark the zone (Article 1, point 50). A street of homes without them has the town's limit.
       zone: { speed: 20 / 1.609344, article: 'Article 50, part II, point 1', since: '2010-07-02' },
     },
-    tagline: 'Ride the real streets of Baku, as far as the map knows them. Find your own lower-stress way to the Caspian.',
-    // Articles 1 (points 16 and 36) and 46. The room for doors is ASSUMED: the law gives none.
-    sidewalk: 'In Baku the law gives no permission to ride on the sidewalk. Pushing the bike, you count as a person on foot.', doors: 'about a metre and a half',
     // The harbour by the ferry terminal, the cycleway of the seafront park, over Neftçilər Avenue at the lights, and the painted bikeway of Əziz Əliyev Street, which is closed to cars, to the Old City. It ends where that street does: above, cars turn in a loop. Not from the station: that way has Bülbül Avenue, which is Busy. docs/design/baku-safety-ruling.md, Amendment 3.
     // The water is within 40 m on the first 186 m only, and is a harbour basin there. After that it is 155 m off or more, beyond the lawns: no words here may promise the sea along the way.
-    ride: { name: 'From the harbour to the Old City', button: 'Ride to the Old City', detail: (l) => `The water by the ferry terminal, the seafront park and the Old City, ${l}`, stops: [[49.85797, 40.3729], [49.84331, 40.36931], [49.83636, 40.36883]], arrive: 'The Old City. The map says no bikes on the lane through the wall: get off and push' },
+    ride: { name: 'From the harbour to the Old City', detail: 'The water by the ferry terminal, the seafront park and the Old City', stops: [[49.85797, 40.3729], [49.84331, 40.36931], [49.83636, 40.36883]] },
     scene: [[49.8417, 40.36877], [49.83491, 40.36915]], fogBank: false,
-    wander: { at: [49.84331, 40.36931], look: -149, detail: 'Start in the seafront park, go anywhere, find places' },
-    start: 'by the water, at the ferry terminal', covers: 'the centre, from 28 May station to the Old City and the Flame Towers', crossing: 'nizami azerbaycan',
+    wander: { at: [49.84331, 40.36931], look: -149 },
+    covers: 'the centre, from 28 May to the Old City and the Flame Towers', crossing: 'nizami azerbaycan',
   },
 ]
 /** The cities to offer: all but the hidden ones, and the one that is open. */

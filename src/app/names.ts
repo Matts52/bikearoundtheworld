@@ -53,7 +53,8 @@ export class Names {
     const parts = this.split(name).filter((_, i) => i % 2), words = plain(typed).split(' ').filter((w) => w.length > 2), shown = this.choice()
     const has = (text: string, w: string) => plain(text).split(' ').some((x) => begins(x, w))
     const also = parts.flatMap((p) => { const { en = '', alt = '' } = this.known[p] ?? {}; return words.flatMap((w) => (has(p, w) || has(en, w) ? [] : alt.split(';').map((a) => a.trim()).filter((a) => a && has(a, w)).slice(0, 1))) })
-    const other = shown === 'english' ? (this.line(name) === name ? '' : name) : shown === 'both' ? this.under(name) : ''
+    // "İçəri Şəhər (Old City)" says its English itself.
+    const said = parts.every((p) => { const en = this.en(p); return !en || plain(name).includes(plain(en)) }), other = said ? '' : shown === 'english' ? (this.line(name) === name ? '' : name) : shown === 'both' ? this.under(name) : ''
     return [other, also.length ? `also ${[...new Set(also)].join(', ')}` : ''].filter(Boolean).join(', ')
   }
 }
