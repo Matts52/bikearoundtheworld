@@ -20,6 +20,7 @@ npx vite build --minify false --outDir artifacts/dist-profile
 | `node scripts/probes/dpr.ts` | Does the time between frames change with four times the dots? | `dist/` | 3 min |
 | `node scripts/probes/pack.mjs [city]` | What does the pack weigh, and what would other encodings weigh? | the pack | 1 min |
 | `node scripts/probes/reference.ts [url] [--shots dir]` | What does another web game ask of the browser: downloads, draw calls, passes, memory? Used for [research 12](../../docs/research/12-how-the-reference-does-it.md) | a network | 45 s |
+| `node scripts/probes/near-and-fast.ts --what fast` or `--what near` | How much harder does the game work when the rider goes fast, and near a landmark? What are the slow frames made of, and what costs around a landmark (`--kinds`)? For [BUG-58](../../docs/bugs/bug-58-riding-fast-works-the-machine-hard.md) and [BUG-59](../../docs/bugs/bug-59-hard-work-near-landmarks.md) | `dist/` | 1 min |
 
 Read them with care:
 

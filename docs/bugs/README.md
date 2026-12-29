@@ -61,6 +61,8 @@ Something the game does wrong today. A bug says what happens, what should happen
 | [BUG-55](bug-55-stopped-screens-draw-at-full-rate.md) | Stopped screens are drawn at full rate: paused costs 38 to 43% of a core, the 2D map 99.9% | Measurement | Medium; sharpest piece of FRQ-58 | fixed in [cycle 10](../cycles/cycle-10-quiet-when-stopped.md) |
 | [BUG-56](bug-56-the-river-is-not-level.md) | The South Saskatchewan River is not level: it climbs banks and swells 17.6 m | Matt, in play; then measured | High | open |
 | [BUG-57](bug-57-near-and-far-water-disagree.md) | Near water and far water are two different waters; far goes white against the sun | Matt, in play; then pictures | High | open |
+| [BUG-58](bug-58-riding-fast-works-the-machine-hard.md) | Riding fast makes the machine work far harder than standing on the same street: 118% of a core against 70% | Matt, in play; then measured | High | open |
+| [BUG-59](bug-59-hard-work-near-landmarks.md) | The machine works hard near landmarks | Matt, in play; then measured | High; partly reproduced | open: which landmark, and riding or standing? |
 
 **Latent** means the fault is in the code and cannot be met in San Francisco or Saskatoon as they are built today. Each of these would show in Baku. BUG-2 to BUG-7 belong to [the Baku lifecycle](../cycles/baku-lifecycle.md), stage A. BUG-6 left that list on 2026-12-27: the Broadway and Stockton tunnels are downtown.
 
@@ -73,6 +75,8 @@ BUG-48 and BUG-49 were found by measuring commit `cc9c5ec`, after the photoreal 
 BUG-55 was found by measuring commit `70fb678` at rest ([research 15](../research/15-what-the-machine-does-when-the-player-stops.md)), after the player asked about system load on 2026-12-28. It belongs to [FRQ-58](../frq/frq-58-no-work-the-player-cannot-see.md).
 
 BUG-56 and BUG-57 came from Matt's words of 2026-12-28 — "the water has a lot of messed up areas" — pinned down in pictures and in the Saskatoon pack ([research 16](../research/16-saskatoon-and-baku-truer-to-life.md)). They belong to [FRQ-63](../frq/frq-63-water-that-lies-flat.md), water that lies flat.
+
+BUG-58 and BUG-59 came from Matt's words of 2026-12-28 — "the game works extremely hard when the rider is moving fast and it also works extremely hard when near landmarks" — and were measured the same day at commit `27c1978` with `scripts/probes/near-and-fast.ts`. The first was reproduced in every run; for the second, landmarks cost no more than busy streets when standing. They belong to [FRQ-24](../frq/frq-24-world-class-speed.md).
 
 BUG-24 to BUG-27 are why "every city looks the exact same", in the player's words of 2026-12-27, commit `8ec54dc`. They can be met today, mostly in Saskatoon, and can be mended without any photograph. They belong to [FRQ-34](../frq/frq-34-photoreal-city.md), wave 1.
 
