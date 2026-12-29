@@ -81,7 +81,7 @@ export interface Records {
   /** Sights beyond the riding area, which are no buildings of the pack. */
   beyond?: Landmark[]
   /** How high the highest point inside an outline is, where a survey can say and `h` is only the middle of its roofs. */
-  peak?: (ring: Vec[]) => number
+  peak?: (ring: Vec[]) => number | undefined
   /** Where hills are estimated: how sure the grade of each street piece is. */
   grades?: (graph: LaneGraph, land: Height) => PackCity['grades']
   /** Something about a piece of street that must not be lost by joining it to the next. */

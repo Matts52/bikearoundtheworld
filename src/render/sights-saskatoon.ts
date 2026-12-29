@@ -66,7 +66,7 @@ function facets(m: Model, bays: Bay[], foot: number, storey: number) {
   }
 }
 /** Letters as strokes, a unit high, for a name in plain letters: words only, never a logo. */
-const ROUND = (x: number, from: number, to: number): Vec[] => Array.from({ length: 7 }, (_, i): Vec => { const a = lerp(from, to, i / 6) * Math.PI; return [x + Math.cos(a) * 0.24, 0.42 + Math.sin(a) * 0.24] })
+export const ROUND = (x: number, from: number, to: number): Vec[] => Array.from({ length: 7 }, (_, i): Vec => { const a = lerp(from, to, i / 6) * Math.PI; return [x + Math.cos(a) * 0.24, 0.42 + Math.sin(a) * 0.24] })
 const LETTERS: Record<string, [number, Vec[][]]> = {
   N: [0.84, [[[0, 0], [0, 1], [0.58, 0], [0.58, 1]]]], u: [0.66, [[[0, 0.66], ...ROUND(0.24, 1, 2).map(([x, y]): Vec => [x, y - 0.18]), [0.48, 0.66]], [[0.48, 0.66], [0.48, 0]]]], t: [0.5, [[[0.16, 0.92], [0.16, 0.12], [0.24, 0.02], [0.38, 0.02]], [[0, 0.66], [0.36, 0.66]]]],
   r: [0.46, [[[0, 0], [0, 0.66]], [[0, 0.42], [0.1, 0.6], [0.32, 0.64]]]], i: [0.2, [[[0, 0], [0, 0.66]], [[0, 0.84], [0, 0.96]]]], e: [0.66, [[[0.02, 0.34], [0.48, 0.34], ...ROUND(0.24, 0, 1), [0, 0.24], [0.1, 0.05], [0.26, 0], [0.44, 0.08]]]], n: [0.62, [[[0, 0], [0, 0.66]], [...ROUND(0.24, 1, 0), [0.48, 0]]]],

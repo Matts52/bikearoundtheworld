@@ -12,9 +12,9 @@ import { LANDMARKS } from '../src/render/landmarks.ts'
 import { load, newYork, pack, saskatoon, skip } from './load.ts'
 
 const baku = pack('baku')
-const CITIES = [['sf-wiggle', load, skip, 18], ['new-york', newYork.load, newYork.skip, 9], ['saskatoon', saskatoon.load, saskatoon.skip, 3], ['baku', baku.load, baku.skip, 4]] as const
-/** Published heights of tips that no roof survey holds, metres. */
-const TIPS: Record<string, number> = { 'st-mary': 87.4, coit: 64, sutro: 298, 'one-wtc': 541, 'empire-state': 443, chrysler: 319, woolworth: 241, liberty: 93 }
+const CITIES = [['sf-wiggle', load, skip, 29], ['new-york', newYork.load, newYork.skip, 9], ['saskatoon', saskatoon.load, saskatoon.skip, 14], ['baku', baku.load, baku.skip, 4]] as const
+/** Heights of tips that the pack does not hold, metres: published, and for the last three as the laser survey of downtown of 2023 saw them, whose thin spires the pack leaves out; its record of the ballpark, of 2010, has a point 18 m over the lights. */
+const TIPS: Record<string, number> = { 'st-mary': 87.4, coit: 64, sutro: 298, 'one-wtc': 541, 'empire-state': 443, chrysler: 319, woolworth: 241, liberty: 93, 'peter-paul': 60, grace: 75, 'oracle-park': 56 }
 for (const [id, open, left, many] of CITIES) test(`${id}: every sight on the list has its own model, in its place and at its height, and no plain block from afar`, { skip: left }, () => {
   const city = open(), marks = (city.streets.landmarks ?? []).filter((l) => l.kind === 'building' || l.kind === 'tower'), { meshes, skip: gone, outlines } = monuments(city)
   assert.equal(marks.length, many)
@@ -39,7 +39,8 @@ for (const [id, open, left, many] of CITIES) test(`${id}: every sight on the lis
       if (dist(c, l.pts[0]) > 300) continue
       const within = ring.every((p) => inside(p, l.pts)); if (out.has(b) && (within || ring.every((p) => beside(p) || inside(p, l.pts)))) mine++; if (within) assert.ok(out.has(b), `${l.name}: a block is left`)
     }
-    assert.ok(mine > 0, `${l.name}: its block was not found`)
+    // A sign on a roof, and a building the pack left out for the path under it, have no block of their own.
+    if (l.building !== undefined) assert.ok(mine > 0, `${l.name}: its block was not found`)
   }
   assert.ok(out.size < 200, `${out.size}`)
 })
