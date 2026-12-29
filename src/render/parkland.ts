@@ -24,7 +24,7 @@ const LOOKS: Record<AreaKind, Look> = {
   cemetery: { base: '#7b8b53', patches: ['#8a7a55', '#6b7f48'], grain: 'floor', tuft: ['#7f8f50', 0.2, 0.8] },
   pitch: LAWN, playground: { base: '#c3ac80', patches: ['#cdb88d', '#b69f76'], grain: 'floor' },
   rock: { base: '#a2653f', patches: ['#8b4c31', '#bb855a', '#7a4a36', '#b0744a'], grain: 'stone' },
-  water: { base: '#6f93a3', patches: [], grain: 'none' }, beach: { base: '#d9cba6', patches: ['#e0d4b2', '#cdbd96'], grain: 'floor' },
+  water: { base: SURFACES.water.ink, patches: [], grain: 'none' }, beach: { base: '#d9cba6', patches: ['#e0d4b2', '#cdbd96'], grain: 'floor' },
   pier: { base: '#9b978d', patches: ['#a5a197', '#908c83'], grain: 'none' },
   shrubs: { base: '#66713f', patches: ['#5a6638', '#75663f'], grain: 'floor' },
 }

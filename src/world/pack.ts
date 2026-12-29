@@ -106,12 +106,17 @@ export interface Walk {
 }
 /** Other names of a street, only as the map has them: the English one, and old or Russian ones to search by, parted by semicolons. */
 export interface StreetName { en?: string; alt?: string }
+/** The middle of a river, downstream, and how high the water stands at each of its points, metres above the zero of the ground: as the survey saw it on its day. It never rises on the way, and between two points close together it falls over a weir.
+ * `how`: read from the fine survey, or from the coarse one around it. */
+export interface Flow { line: Vec[]; z: number[]; how: ('surveyed' | 'coarse')[] }
 export interface PackStreets {
   nodes: Vec[]; edges: PackEdge[]
   /** By the `name` of the street. A street without an entry has one name. */
   names?: Record<string, StreetName>
   /** The sea, from the map's coastline: closed rings that reach past the far land. A ring inside a ring is an island. Absent where no source draws the shore. */
   sea?: Vec[][]
+  /** That water is a river, and this is its course: `sea` then holds the river's edge. */
+  flow?: Flow
   tracks: Vec[][]
   areas: Area[]
   walks: Walk[]

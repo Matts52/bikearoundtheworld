@@ -62,7 +62,7 @@ test('the pilot stays on the trail where the suggested ride passes under the bri
   assert.ok(worst < 1.2, `${worst.toFixed(1)} m off the route`)
 })
 test('what the map has in the parks stands on dry land, clear of every way, with no other city\'s trees', { skip }, () => {
-  const { streets, graph, ground } = load(), { things, barriers, parkTrees } = saskatoon.everything(), water = streets.areas.filter((a) => a.kind === 'water'), wet = (p: Vec) => water.some((a) => inside(p, a.ring))
+  const { streets, graph, ground } = load(), { things, barriers, parkTrees } = saskatoon.everything(), water = streets.areas.filter((a) => a.kind === 'water'), wet = (p: Vec) => ground.isSea(...p) || water.some((a) => inside(p, a.ring))
   assert.ok(things.filter((t) => t.kind === 'bench').length > 100); assert.equal(parkTrees.length, 0)
   for (const t of things) { assert.ok(!wet(t.p), `${t.kind} in the river`); for (const e of graph.around(t.p, 12)) if (e.src.kind !== 'freeway' && !ground.decks.has(e.id)) assert.ok(e.line.nearest(t.p).d > e.section.left, `${t.kind} on ${e.src.name}`) }
   for (const b of barriers) assert.ok(!b.pts.some(wet), `${b.kind} in the river`)

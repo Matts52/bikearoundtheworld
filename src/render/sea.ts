@@ -1,18 +1,18 @@
 // The ocean and the bay: one level sheet a hand above the sea bed, which the ground keeps at zero. Where the shore rises through it, there is the water's edge.
 import * as THREE from 'three/webgpu'
-import { cameraPosition, float, positionWorld, smoothstep } from 'three/tsl'
+import { cameraPosition, float, positionWorld, vec2 } from 'three/tsl'
 import type { City } from '../world/city.ts'
 import { outline } from '../world/fronts.ts'
 import { solidMaterial, Solids } from './facade.ts'
-import { dressWater, leanUp, waterColour, waves } from './ground.ts'
+import { dressWater, leanUp, waterColour, waterRough, waves } from './ground.ts'
 
 /** Height of the water, metres above sea level: under anything a rider can stand on (SEA in world/ground.ts), over the bed. */
 const LEVEL = 0.4
 export function sea(city: City): THREE.Mesh {
   dressWater(city.settings.id)
-  const { x, y, stepX, stepY, nx, ny } = city.info.far, m = new THREE.MeshStandardNodeMaterial(), off: any = positionWorld.sub(cameraPosition).length(), slope: any = waves(positionWorld.xz, off).toVar()
+  const { x, y, stepX, stepY, nx, ny } = city.info.far, m = new THREE.MeshStandardNodeMaterial(), off: any = positionWorld.sub(cameraPosition).length(), slope: any = waves(positionWorld.xz, off, vec2(0)).toVar()
   // The photographed sky does the shining: it is mirrored by how each wave leans.
-  m.colorNode = waterColour(slope); m.normalNode = leanUp(slope); m.roughnessNode = smoothstep(40, 900, off).mul(0.22).add(0.06); m.metalnessNode = float(0)
+  m.colorNode = waterColour(slope); m.normalNode = leanUp(slope); m.roughnessNode = waterRough(off); m.metalnessNode = float(0)
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(nx * stepX, ny * stepY).rotateX(-Math.PI / 2).translate(x + (nx * stepX) / 2, LEVEL, -(y + (ny * stepY) / 2)), m)
   mesh.matrixAutoUpdate = false; mesh.receiveShadow = true; mesh.renderOrder = 1; mesh.name = 'sea'
   return mesh
