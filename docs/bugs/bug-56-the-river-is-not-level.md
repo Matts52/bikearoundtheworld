@@ -1,6 +1,6 @@
 # BUG-56: The South Saskatchewan River is not level
 
-Status: open. Found 2026-12-28, after Matt said the water has a lot of messed-up areas; then measured in the pack. Severity: high; the river is the middle of every Saskatoon ride. Owner: the `geospatial-engineer` agent for the level, the `rendering-engineer` agent for the shore. Evidence: [research 16](../research/16-saskatoon-and-baku-truer-to-life.md).
+Status: fixed in cycle 11 for Saskatoon, 2026-12-28, not yet reviewed; the lakes of San Francisco still have the fault, see the end. Found 2026-12-28, after Matt said the water has a lot of messed-up areas; then measured in the pack. Severity: high; the river is the middle of every Saskatoon ride. Owner: the `geospatial-engineer` agent for the level, the `rendering-engineer` agent for the shore. Evidence: [research 16](../research/16-saskatoon-and-baku-truer-to-life.md).
 
 ![River Landing: the water climbs the bank beside Traffic Bridge](bug-56-river-climbs-the-bank.jpg)
 
@@ -68,3 +68,9 @@ Heights every 25 m inside each water outline of more than 50 corners, in the rid
 | San Francisco, North Lake | 22 | 18.13 m | 19.94 m | 13.6% |
 
 Not fixed: this change covers Saskatoon only. Strawberry Hill, the island in Blue Heron Lake, lies inside that lake's outline, which would explain most of its row; that was not followed up.
+
+### Measured
+
+Saskatoon, Apple M1 Pro, WebGPU, old build against new: 1 more draw call (510 to 511 on Broadway, 554 to 555 downtown), triangles 0.1 to 0.3% fewer, the same download before the first pedal. **The allowance of +0.3 ms is not proven.** The laptop was busy (load 9 to 29), and two runs of the same old build differed by up to 3.9 ms on the middle frame. By the trail along the river the middle frame was 6.3 and 10.2 ms before, 7.4 and 6.7 ms after.
+
+In San Francisco one ride, `wiggle`, was slower with the new build in the first three pairs, by 0.6 to 1.5 ms. Five more pairs gave a mean of 8.2 ms before and 8.4 ms after, where runs of one build differ by up to 1.8 ms. Measure it again on a quiet machine.

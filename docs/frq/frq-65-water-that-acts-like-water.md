@@ -1,6 +1,6 @@
 # FRQ-65: Water that looks and acts like water
 
-Status: requested by Matt on 2026-12-28: "make it so the water actually looks real not just a painted blob... and hopefully acts a bit real". Requirement: CITY-1. Builds on [FRQ-63](frq-63-water-that-lies-flat.md), which gives rivers a level and a shore; this one makes the surface alive. Evidence: [research 16](../research/16-saskatoon-and-baku-truer-to-life.md).
+Status: A, B and C built in cycle 11, not yet reviewed and not yet seen by Matt; D declined on cost. Requested by Matt on 2026-12-28: "make it so the water actually looks real not just a painted blob... and hopefully acts a bit real". Requirement: CITY-1. Builds on [FRQ-63](frq-63-water-that-lies-flat.md), which gives rivers a level and a shore; this one makes the surface alive. Evidence: [research 16](../research/16-saskatoon-and-baku-truer-to-life.md).
 
 ## Request
 
@@ -51,3 +51,7 @@ What no water has, sea included:
 - **A and B.** `src/render/river.ts` draws the river as one sheet from end to end with the sea's material. Its waves are 0.42 of the sea's height and drift downstream at 1 m/s. Both numbers are INVENTED.
 - **C.** The ground shader darkens the bank up to about 25 cm over the water and moves the water's edge with slow noise. Under the weir the water is white and fades over 70 m. INVENTED, and all paint. The wet band uses one height, the level in the riding box, so it is missing where the river stands higher or lower. Baku's quay and San Francisco's beaches do not have it.
 - **D is declined this cycle, on cost.** The cycle's allowance is +0.3 ms on the middle frame in Saskatoon and 4 draw calls; a mirror needs the scene drawn a second time. No version was built or measured, so this is a judgement and not a price. Only the sky stands in the water.
+
+`npm run perf:still -- --city saskatoon`: 0 pictures a second when paused and on the plain map, within budget.
+
+Looked at in stills only: nobody has watched the river move for a minute, so the drift and the breathing edge are not judged in motion. In stills the wet band shows from close by and hardly from the saddle, the edge of the water on it is ragged, and the bank drops to the water as a low streaked wall. The weir shows a white line and streaks; it lies outside the riding box, so it was seen with a camera placed by hand. The WebGL 2 fallback was not tried.

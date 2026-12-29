@@ -1,6 +1,6 @@
 # FRQ-63: Water that lies flat, in every city
 
-Status: requested by Matt on 2026-12-28: "the water has a lot of messed up areas". Requirement: CITY-1. Evidence: [research 16](../research/16-saskatoon-and-baku-truer-to-life.md); the faults are [BUG-56](../bugs/bug-56-the-river-is-not-level.md) and [BUG-57](../bugs/bug-57-near-and-far-water-disagree.md).
+Status: A, B and C built in cycle 11 for Saskatoon, C also in the other cities, not yet reviewed. Requested by Matt on 2026-12-28: "the water has a lot of messed up areas". Requirement: CITY-1. Evidence: [research 16](../research/16-saskatoon-and-baku-truer-to-life.md); the faults are [BUG-56](../bugs/bug-56-the-river-is-not-level.md) and [BUG-57](../bugs/bug-57-near-and-far-water-disagree.md).
 
 ## Request
 
