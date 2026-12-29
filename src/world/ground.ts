@@ -1,12 +1,12 @@
 import type { Vec } from '../geo/coords.ts'
 import { clamp, Grid, type Line } from '../geo/polyline.ts'
-import type { GroundGrid, PackInfo } from './pack.ts'
+import type { Flow, GroundGrid, PackInfo } from './pack.ts'
 
 /** Ground lower than this, metres, is the sea where no source draws the shore. In San Francisco's pack only the ocean and the bay are that low. Everyone asks `Ground`, not this. */
 export const SEA = 0.7
 /** Where the sea is: inside the rings of a mapped shore (a ring inside a ring is an island), or, where no source draws one, all ground lower than `below`, metres.
  * `looks`: that is only how low ground is drawn, because nobody looked at the shore here, and a path may lie that low: it stops no rider. */
-export type Sea = { rings: Vec[][]; level?: number } | { below: number; looks?: true }
+export type Sea = { rings: Vec[][]; level?: number; /** It is a river, and stands as high as its course says at each place, not at one `level`. */ flow?: Flow } | { below: number; looks?: true }
 /** Height of the strips that a mapped shore is sorted into, metres, so that asking about a point looks at a few pieces of it. */
 const STRIP = 50
 /** Is a point inside the rings of a mapped shore? Rings inside a ring are islands. The one test of it, for the game and for the build. */
@@ -48,9 +48,11 @@ export class Ground {
   /** How the sea is known here. Undefined in a city with no sea in sight. */
   readonly shore?: Sea
   private inShore: (x: number, y: number) => boolean = () => false
+  /** How high the water of a mapped shore stands at a place, or would stand if there were water. Undefined where no source says. */
+  readonly water: (x: number, y: number) => number | undefined = () => undefined
   constructor(grids: Grids, base = 0, decks: Deck[] = [], far?: Far, shore?: Sea) {
     this.grids = grids; this.base = base; this.shore = shore; this.far = far
-    if (shore && 'rings' in shore) this.inShore = shoreOf(shore.rings)
+    if (shore && 'rings' in shore) { this.inShore = shoreOf(shore.rings); const { level, flow } = shore; this.water = flow ? levels(flow) : () => level }
     for (const d of decks) { const xs = d.line.pts.map((p) => p[0]), ys = d.line.pts.map((p) => p[1]), r = Math.max(d.left, d.right) + 1; this.decks.set(d.edge, d); this.over.add(d, Math.min(...xs) - r, Math.min(...ys) - r, Math.max(...xs) + r, Math.max(...ys) + r) }
   }
   /** Height of the ground, or, for someone at height `from`, of the bridge they are on. Someone below a bridge stays below it. */
@@ -148,6 +150,19 @@ export class Ground {
       if (at[i] - at[j] > 15) { const g = (z[i] - z[j]) / (at[i] - at[j]); if (g > steepest) { steepest = g; steepestAt = at[j] } if (-g > descent) { descent = -g; descentAt = at[j] } }
     }
     return { climb: climb + Math.max(0, high - low), steepest, steepestAt, descent, descentAt, z, at, length: s }
+  }
+}
+/** How high a river stands: as at the nearest place of its middle, so level from bank to bank. The nearest reach is remembered by squares of 32 m, since every corner of the ground beside it asks. */
+export function levels({ line, z }: Flow): (x: number, y: number) => number {
+  const known = new Map<number, number>(), reach = (x: number, y: number, i0: number, i1: number) => {
+    let best = Infinity, at = 0, t = 0
+    for (let i = Math.max(0, i0); i <= Math.min(line.length - 2, i1); i++) { const [ax, ay] = line[i], vx = line[i + 1][0] - ax, vy = line[i + 1][1] - ay, u = clamp(((x - ax) * vx + (y - ay) * vy) / (vx * vx + vy * vy), 0, 1), dx = ax + vx * u - x, dy = ay + vy * u - y, d = dx * dx + dy * dy; if (d < best) { best = d; at = i; t = u } }
+    return [at, t]
+  }
+  return (x, y) => {
+    const i = Math.floor(x / 32), j = Math.floor(y / 32), key = (i + 5000) * 10007 + j + 5000; let k = known.get(key)
+    if (k === undefined) known.set(key, (k = reach(i * 32 + 16, j * 32 + 16, 0, Infinity)[0]))
+    const [at, t] = reach(x, y, k - 3, k + 3); return z[at] + (z[at + 1] - z[at]) * t
   }
 }
 /** The nearest place on dry land inside a mapped shore, a hand from the water, or null beyond a few metres. */

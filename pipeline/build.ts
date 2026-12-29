@@ -339,7 +339,7 @@ export async function build(AREA: Area, city: (frame: Frame) => Promise<Records>
   const anyWay = mapped.filter(({ tags: t }) => !['motorway', 'motorway_link', 'corridor', 'proposed', 'construction', 'elevator'].includes(t!.highway) && t!.indoor !== 'yes' && t!.area !== 'yes').flatMap((o) => within(ringOf(o.geometry!), inArea))
   const tracks = osm.filter((o) => o.type === 'way' && o.geometry && o.tags?.railway && o.tags.tunnel !== 'yes' && !(Number(o.tags.layer) < 0)).map((o) => o.geometry!.map((g) => pt([g.lon, g.lat])).filter((p) => inArea(p, 100))).filter((g) => g.length > 1)
   const streets: PackStreets = { nodes, edges, tracks, areas, walks, places: [] }
-  if (records.sea && records.sea !== true) streets.sea = records.sea.rings
+  if (records.sea && records.sea !== true) { streets.sea = records.sea.rings; if (records.sea.flow) streets.flow = records.sea.flow }
   if (records.underpasses) {
     // One tunnel is often several ways. Where it comes up beside nothing we keep, there is nothing to say.
     const left = under.map((o) => ({ name: o.tags.name ?? '', kind: o.kind === 'path' ? 'path' as const : 'street' as const, nodes: o.nodes!, ends: [0, o.nodes!.length - 1].map((i) => ({ id: o.nodes![i], p: pt([o.geometry![i].lon, o.geometry![i].lat]) })) })), kept = edges.map((o) => new Line(o.pts))
@@ -488,9 +488,11 @@ export async function build(AREA: Area, city: (frame: Frame) => Promise<Records>
     for (let k = 0; k < land.length; k++) if (weight[k] > 0) land[k] += (sum[k] / weight[k] - land[k]) * cover[k]
     // The sea is level. Points of the grid within QUAY metres of land keep the height the land has there, so that land is level right up to its mapped shore and the grid does not show in it. The water itself is drawn at its own level.
     if (records.sea && records.sea !== true && records.sea.level) {
-      const { rings, level: { level } } = records.sea, { nx, ny } = ground, shore = new Ground([{ z: new Int16Array(4), g: { ...ground, nx: 2, ny: 2 } }], 0, [], undefined, { rings, level }), wet = Uint8Array.from(land, (_, k) => +shore.isSea(ground.x + (k % nx) * step, ground.y + Math.floor(k / nx) * step))
+      const { rings, level: { level }, flow } = records.sea, { nx, ny } = ground, shore = new Ground([{ z: new Int16Array(4), g: { ...ground, nx: 2, ny: 2 } }], 0, [], undefined, { rings, level, flow }), wet = Uint8Array.from(land, (_, k) => +shore.isSea(ground.x + (k % nx) * step, ground.y + Math.floor(k / nx) * step))
       const QUAY = 5, reach = Math.floor(QUAY / step), dry = (k: number) => { const i = k % nx, j = Math.floor(k / nx); for (let v = Math.max(0, j - reach); v <= Math.min(ny - 1, j + reach); v++) for (let u = Math.max(0, i - reach); u <= Math.min(nx - 1, i + reach); u++) if (!wet[v * nx + u] && Math.hypot(u - i, v - j) * step <= QUAY) return true; return false }
-      for (let k = 0; k < land.length; k++) if (land[k] < level || (wet[k] && cover[k] < 0.5 && !dry(k))) land[k] = level
+      // A river has a height for each place, and land far from it may lie lower than it stands.
+      const stands = (k: number) => (flow ? (wet[k] ? shore.water(ground.x + (k % nx) * step, ground.y + Math.floor(k / nx) * step)! : -Infinity) : level)
+      for (let k = 0; k < land.length; k++) { const h = stands(k); if (land[k] < h || (wet[k] && cover[k] < 0.5 && !dry(k))) land[k] = h }
     }
   }
   // To the centimetre on and beside every street and path. Elsewhere to 4 cm, far finer than the survey is right: that takes an eighth off the download.
@@ -630,6 +632,8 @@ export async function build(AREA: Area, city: (frame: Frame) => Promise<Records>
   const TALL = records.skyline ?? 45, core = AREA === PILOT ? ([...pt([DOWNTOWN.west, DOWNTOWN.south]), ...pt([DOWNTOWN.east, DOWNTOWN.north])] as Bounds) : undefined, final = whole()
   const skyline: Tall[] = core || records.skyline ? standing.flatMap((b, id) => { const top = Math.max(b.h, ...(b.tiers ?? []).map((t) => t.h)); if (top < TALL || (core && (b.ring[0][0] < core[0] || b.ring[0][0] > core[2] || b.ring[0][1] < core[1] || b.ring[0][1] > core[3]))) return []; const ring = b.ring, { low, top: roof } = roofOf(final, ring, b.h), up = roof - b.h; return [{ id, tile: tileOf(ring[0], TILE), ring: simplify(ring, 1), foot: cm(low), top: cm(roof), ...(b.look ? { look: b.look } : {}), ...(b.tiers ? { tiers: b.tiers.map((t) => ({ ring: t.ring, top: cm(up + t.h) })) } : {}) }] }) : []
   report['tall buildings kept for the skyline'] = skyline.length
+  // A river is drawn and ridden by as the sea is, and is no lake as well.
+  if (streets.flow) streets.areas = areas.filter((a) => a.kind !== 'water' || !streets.flow!.line.some((p) => inside(p, a.ring)))
   const info: PackInfo = {
     version: PACK_VERSION, id: AREA.id, name: AREA.name, origin, bounds, boxes, ...(core ? { core } : {}), ...(skyline.length ? { skyline: true as const } : {}), ground: grids.map((o) => o.g), far, tiles: { size: TILE, have: [...tiles.keys()].sort() }, hash: '', report,
     sources: records.sources, ...(base ? { base } : {}), ...(records.sea === true ? { sea: true as const } : records.sea?.level ? { sea: records.sea.level } : {}),

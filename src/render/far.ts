@@ -6,6 +6,7 @@ import type { Vec } from '../geo/coords.ts'
 import type { City } from '../world/city.ts'
 import type { Overview } from '../world/overview.ts'
 import { air, noise, time } from './air.ts'
+import { waterColour } from './ground.ts'
 import { veil } from './sky.ts'
 import type { Sheet } from './stock-worker.ts'
 import type { Ask, Chunk, Ground, Net, Shade, Told } from './far-work.ts'
@@ -49,7 +50,7 @@ export class Far {
   /** `own`: outlines of the buildings that have a model of their own. */
   static async make(city: City, files: FarFiles, pack = false, own: Vec[][] = []): Promise<Far> { const f = new Far(city); await f.open_(city, files, pack, own); return f }
   private constructor(city: City) {
-    const sea = city.info.sea; this.level = typeof sea === 'object' ? sea.level : city.info.base ? -Infinity : 0.3
+    const sea = city.info.sea; this.level = city.streets.flow ? -Infinity : typeof sea === 'object' ? sea.level : city.info.base ? -Infinity : 0.3
     this.worker = new Worker(new URL('./far-work.ts', import.meta.url), { type: 'module' })
     const t = new THREE.DataTexture(new Uint16Array([half0, half0]), 1, 1, THREE.RGFormat, THREE.HalfFloatType); t.needsUpdate = true; this.shade = { t, at: uniform(new THREE.Vector4(0, 0, 1, 1)) as never }
     this.group.name = 'far'; this.group.matrixAutoUpdate = false
@@ -128,10 +129,10 @@ export class Far {
     m.maskNode = this.speck().greaterThan(this.melt) as never
     m.colorNode = Fn(() => {
       const b = h.wide, wet = smoothstep(0.35, 0.62, (texture(pics.wet, vec2(p.x.sub(b[0]).div(b[2] - b[0]), p.z.add(b[3]).div(b[3] - b[1]))) as N).r), land = this.picture(p, pics, h).mul(this.light(p, lean.normalize(), float(0.9)))
-      // Water: its own green, wind on it in broad patches, and the sky at a slant.
+      // Water: the colours it has beside the rider (ground.ts), wind on it in broad patches, and the sky at a slant. Waves too small to see from here still spread the sun's image wide and weak: a bright patch, never a white sheet.
       const d = p.sub(cameraPosition), far = d.length(), slip = time.mul(air.drift).mul(0.004), broad = (texture(noise, p.xz.mul(0.00055).add(slip.mul(0.3))) as N).r, mid = (texture(noise, p.xz.mul(vec2(0.0036, 0.0052)).add(slip)) as N).r, fine = (texture(noise, p.xz.mul(vec2(0.031, 0.043)).add(slip.mul(5))) as N).g.sub(0.5).mul(float(1).sub(smoothstep(300, 2200, far)))
-      const slant = float(1).sub(d.normalize().y.abs()), shine = slant.pow(3).mul(0.62).add(0.1), deep = mix(vec3(0.022, 0.062, 0.075), vec3(0.045, 0.115, 0.125), broad.mul(0.6).add(mid.mul(0.4))), sky = mix(air.middle as N, air.haze as N, 0.4).mul(broad.sub(0.5).mul(0.5).add(1).add(fine.mul(0.5))), glint = dot(d.normalize().reflect(vec3(fine.mul(0.12), 1, mid.sub(0.5).mul(0.1)).normalize()), air.sun as N).max(0).pow(90).mul(0.7)
-      const sea = deep.mul(float(1).sub(air.night.mul(0.6))).add(sky.mul(shine)).add((air.sunColour as N).mul(glint))
+      const slant = float(1).sub(d.normalize().y.abs()), shine = slant.pow(4).mul(0.42).add(0.03), sky = mix(air.middle as N, air.haze as N, 0.4).mul(broad.sub(0.5).mul(0.5).add(1).add(fine.mul(0.5))), glint = dot(d.normalize().reflect(vec3(fine.mul(0.12), 1, mid.sub(0.5).mul(0.1)).normalize()), air.sun as N).max(0).pow(26).mul(0.16)
+      const sea = waterColour(vec2(broad.mul(0.6).add(mid.mul(0.4)).sub(0.45), fine.mul(0.2))).mul(2.2).mul(float(1).sub(air.night.mul(0.6))).add(sky.mul(shine)).add((air.sunColour as N).mul(glint))
       return vec4(this.through(mix(land, sea, wet), p), 1)
     })()
     const mesh = new THREE.Mesh(g, m); mesh.matrixAutoUpdate = true; mesh.frustumCulled = false; mesh.renderOrder = -0.5; mesh.name = 'far-ground'; return mesh

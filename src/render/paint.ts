@@ -92,10 +92,10 @@ export class Painter {
       if (core && size <= 64 && z > 0.35 && z < 3 && [[3, 0], [-3, 0], [0, 3], [0, -3]].some(([u, v]) => low.isSea(x + u, y + v))) edge.push([x, y])
     }
     yield; this.parks.paint(ctx, x0, y0, size, k); yield
-    // The brink of a mapped shore: a plain edge of 40 cm, on the land only, which also colours the drop to the water (land.ts).
+    // The brink of a mapped shore: a plain edge of 40 cm, on the land only, which also colours the drop to the water (land.ts). A river has a strip of bare earth: how wide is INVENTED.
     if (sea && 'rings' in sea && k > 1) {
       const shore = () => { for (const ring of sea.rings) { ring.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath() } }
-      ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, size, size); shore(); ctx.clip('evenodd'); ctx.beginPath(); shore(); ctx.strokeStyle = COLOUR.brink; ctx.lineWidth = 0.8; ctx.stroke(); ctx.restore()
+      ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, size, size); shore(); ctx.clip('evenodd'); ctx.beginPath(); shore(); ctx.strokeStyle = sea.flow ? COLOUR.bed : COLOUR.brink; ctx.lineWidth = sea.flow ? 3.2 : 0.8; ctx.stroke(); ctx.restore()
     }
     // Downtown the shore is a seawall, not a lawn that runs into the bay. ASSUMED: what it looks like.
     ctx.fillStyle = COLOUR.seawall; for (const [x, y] of edge) ctx.fillRect(x - cell * 0.51, y - cell * 0.51, cell * 1.02, cell * 1.02)

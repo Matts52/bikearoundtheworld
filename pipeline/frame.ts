@@ -61,7 +61,7 @@ export interface Records {
   /** Lanes INFERRED for ways nobody counted. They are drawn and driven on, and stay marked as not known. */
   lanes?: ReadonlyMap<number, number>
   /** `true`: the ground under `SEA` (src/world/ground.ts) is the sea here, by the city's own survey, and somebody looked at the shore. Otherwise the sea inside a mapped shore, in rings, and how high it stands where a source says. */
-  sea?: true | { rings: Vec[][]; level?: Exclude<PackInfo['sea'], true> }
+  sea?: true | { rings: Vec[][]; level?: Exclude<PackInfo['sea'], true>; /** It is a river. */ flow?: PackStreets['flow'] }
   /** Other names, by the map's own name. Those of no street or way on foot here are left out. */
   names?: Record<string, StreetName>
   /** What to say of a way on foot, from its tags: its name, why no bike goes there, unless one may, and whether it is a street or a square. */
