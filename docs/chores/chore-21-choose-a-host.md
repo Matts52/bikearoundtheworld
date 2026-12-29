@@ -1,6 +1,6 @@
 # CHORE-21: Choose a host
 
-Status: open, 2026-12-27. Wave 3 of [FRQ-24](../frq/frq-24-world-class-speed.md), world-class speed. Owner: the `architect` agent. Size: small. Needed before: FRQ-25 part D, FRQ-29.
+Status: open, 2026-12-27; **the host is chosen**, 2026-12-29: GitHub Pages, [ADR 0006](../adr/0006-served-from-github-pages.md). Left: measure the real site, and a second visit that downloads nothing, which Pages cannot do by headers. Wave 3 of [FRQ-24](../frq/frq-24-world-class-speed.md), world-class speed. Owner: the `architect` agent. Size: small. Needed before: FRQ-25 part D, FRQ-29.
 
 ## Why
 

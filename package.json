@@ -1,5 +1,5 @@
 {
-  "name": "bike-game",
+  "name": "bikearoundtheworld",
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
@@ -11,6 +11,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "deploy": "node scripts/deploy.ts",
     "preview": "vite preview --port 4173",
     "data:get": "node --use-bundled-ca pipeline/download.ts",
     "data:build": "node pipeline/build.ts",

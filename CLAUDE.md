@@ -7,6 +7,7 @@ Ride anywhere in a real city that looks like a photograph of itself. Free roam: 
 - `npm run data:get`, then `npm run data:build`: download the public data, then build the city pack. Rebuild after any change in `pipeline/`. `npm run stock` fetches and builds the photographs and models (`-- --only surfaces`); `-- --pin` takes down the hash of a new one. Both do every city, or one with `-- --city saskatoon`, `new-york` or `baku`. `play:shots`, `data:audit` and the `perf` commands take `--city` too.
 - `npm run data:overview`: the city from above for the map one flies over, from a built pack and pictures from the air. `data:build` does it too. Takes `--city`.
 - `npm run dev`: play at http://localhost:5173. `npm run build` makes the version to publish.
+- `npm run deploy`: checks, builds and replaces the `gh-pages` branch, which GitHub Pages serves (docs/adr/0006-served-from-github-pages.md). **It publishes: only when Matt asks.** `-- --dry` pushes nothing. Rebuild the packs first if `pipeline/` changed.
 - `npm run play:shots -- --tour`: pictures of every screen and hard place. The `run-game` skill has the rest.
 - `npm run perf`: is riding smooth? Time per frame without the screen's limit, at three places and on one ride. `--all` for every place, or `-- --only valencia,market`. See the `perf-check` skill. All commands that measure take about a minute and `--city`.
 - `npm run perf:tiles`: do tiles come in time? The bike is carried across the city for 25 seconds; frames held for tiles must be 0.
