@@ -24,7 +24,7 @@ test('nobody rushes past a rider who has stopped, wherever in the lane they stan
 test('drivers pass a rider with at least three feet, or wait behind', { skip }, () => {
   const g = load().graph
   let passes = 0, close = 0
-  for (const [name, at] of [['Steiner Street', place(-122.4322, 37.7705)], ['Waller Street', place(-122.4329, 37.7711)], ['18th Street', place(-122.4262, 37.7615)], ['Haight Street', place(-122.4305, 37.7723)], ['Page Street', place(-122.4290, 37.7734)]] as [string, Vec][]) for (const seed of sample([1], [1, 2, 3])) {
+  for (const [name, at] of [['Steiner Street', place(-122.4322, 37.7705)], ['Waller Street', place(-122.4329, 37.7711)], ['18th Street', place(-122.4262, 37.7615)], ['Haight Street', place(-122.4305, 37.7723)], ['Page Street', place(-122.4290, 37.7734)]] as [string, Vec][]) for (const seed of sample([1, 2], [1, 2, 3])) {
     const on = g.locate(at, undefined, (e) => e.src.name === name); if (!on) continue
     const e = on.edge, t = new Traffic(g, seed, 120, 0), dir = g.bikeMay(e, 1) ? 1 : -1, len = e.line.length, me = { p: e.line.place(on.s, g.rideSide(e, dir)).p, heading: 0, v: 3 }
     t.fill(me)

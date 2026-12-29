@@ -14,13 +14,13 @@ import { exits, type Mouth, mouthsOf, noLight } from '../src/world/mouths.ts'
 import type { PackCity, PackEdge, PackStreets } from '../src/world/pack.ts'
 import { pack, sample } from './load.ts'
 
-const baku = pack('baku'), STEP = 1 / 30, HALF_BIKE = SIZE.bike[0] / 2, AWAY: Rider = { p: [900, 900], heading: 0, v: 0 }
+const packs = CITIES.map((c) => ({ id: c.id, city: pack(c.id) })), baku = pack('baku'), STEP = 1 / 30, HALF_BIKE = SIZE.bike[0] / 2, AWAY: Rider = { p: [900, 900], heading: 0, v: 0 }
 type Way = { name: string; line: Line; over: Mouth[] }
-let known: Way[] | undefined
+const known = new Map<typeof baku, Way[]>()
 /** Every way out of a bikeway that comes to lights, as a route goes: from 25 m before to 25 m after. */
-const ways = (): Way[] => {
-  if (known) return known
-  const city = baku.load(), g = city.graph, may = (e: PackEdge | any, d: Dir) => g.bikeMay(e, d), out: Way[] = []
+const ways = (of = baku): Way[] => {
+  const was = known.get(of); if (was) return was
+  const city = of.load(), g = city.graph, may = (e: PackEdge | any, d: Dir) => g.bikeMay(e, d), out: Way[] = []
   const far = (e: any, dir: Dir, ahead: boolean): Vec => { // 25 m on, or into the straightest street after a short one
     const L = e.line.length, at = (x: any, d: Dir, s: number) => x.line.place(d === 1 ? s : x.line.length - s).p
     if (L > 32) return ahead ? at(e, dir, 25) : at(e, dir, L - 25)
@@ -36,12 +36,12 @@ const ways = (): Way[] => {
       const line = new Line(x.pts); out.push({ name: `${j.id}: ${e.id} to ${q.edge.id}`, line, over: mouthsOf(g).on(line) })
     }
   }
-  return (known = out)
+  known.set(of, out); return out
 }
 
-test('the rule says "held" only while every car lane that is crossed has red, and somebody slow gets over in that time', { skip: baku.skip }, () => {
-  const { graph: g, ground } = baku.load(), t = new Traffic(g, 1, 0, 0, 0, ground); let widest = 0, waits = 0
-  for (const w of ways()) for (const m of w.over.filter((x) => x.groups.length === 1)) {
+for (const { id, city } of packs) test(`${id}: the rule says "held" only while every car lane that is crossed has red, and somebody slow gets over in that time`, { skip: city.skip }, () => {
+  const { graph: g, ground } = city.load(), t = new Traffic(g, 1, 0, 0, 0, ground); let widest = 0, waits = 0
+  for (const w of ways(city)) for (const m of w.over.filter((x) => x.groups.length === 1)) {
     const wide = m.to - m.from + 2 * HALF_BIKE, s = m.from - HALF_BIKE - 0.5, q = w.line.place(Math.max(0, s)), me: Rider = { p: q.p, heading: q.heading, v: 0 }; let most = 0, pushing = 0
     widest = Math.max(widest, wide)
     for (let k = 0; k < 100; k++) {
@@ -56,9 +56,9 @@ test('the rule says "held" only while every car lane that is crossed has red, an
   }
   assert.ok(widest > 10 && waits > 100)
 })
-test('the rider that rides by itself, on every fifth of those ways, is never on the road while its cars have green', { skip: baku.skip }, () => {
-  const { graph: g, ground } = baku.load(); let crossed = 0
-  for (const [n, w] of ways().filter((x) => x.over.length && x.over[0].from > 4 && x.over.every((m) => m.groups.length < 2)).entries()) {
+for (const { id, city } of packs) test(`${id}: the rider that rides by itself, on every fifth of those ways, is never on the road while its cars have green`, { skip: city.skip }, () => {
+  const { graph: g, ground } = city.load(); let crossed = 0
+  for (const [n, w] of ways(city).filter((x) => x.over.length && x.over[0].from > 4 && x.over.every((m) => m.groups.length < 2)).entries()) {
     if (n % sample(15, 5)) continue
     const pilot = new Pilot(g, w.line.pts), q = pilot.line.place(0.5), b = newBike(q.p, q.heading), t = new Traffic(g, 3 + n, 60, 12, 0, ground); t.fill(b); for (let i = 0; i < 600; i++) t.step(STEP, b)
     for (let i = 0; i < 60 * 200 && !pilot.done; i++) {
@@ -70,8 +70,8 @@ test('the rider that rides by itself, on every fifth of those ways, is never on 
   }
   assert.ok(crossed > sample(300, 1000))
 })
-test('others on bikes keep to the same rule, and cars stay behind their line until the rider is off the road', { skip: baku.skip }, () => {
-  const { graph: g, ground } = baku.load(), w = ways().find((x) => x.over.length === 1 && x.over[0].groups.length === 1 && x.over[0].lanes >= 3 && x.over[0].from > 6)!, m = w.over[0], t = new Traffic(g, 5, 90, 40, 0, ground), mid = w.line.place((m.from + m.to) / 2)
+for (const { id, city } of packs) test(`${id}: others on bikes keep to the same rule, and cars stay behind their line until the rider is off the road`, { skip: city.skip }, () => {
+  const { graph: g, ground } = city.load(), w = ways(city).find((x) => x.over.length === 1 && x.over[0].groups.length === 1 && x.over[0].lanes >= 3 && x.over[0].from > 6)!, m = w.over[0], t = new Traffic(g, 5, 90, 40, 0, ground), mid = w.line.place((m.from + m.to) / 2)
   t.fill({ ...AWAY, p: mid.p }); for (let i = 0; i < 900; i++) t.step(STEP, { p: w.line.place(0).p, heading: 0, v: 0 })
   let green = 0
   for (let i = 0; i < 30 * sample(120, 200); i++) {
@@ -139,16 +139,16 @@ test('a second road in another phase is known before the rider sets off over the
   }
   assert.ok(told > 100, `${told} times told`)
 })
-test('only a city with the setting has such crossings', () => {
-  for (const c of CITIES) assert.equal(!!c.crossHeld, c.id === 'baku', c.id)
-  for (const id of ['sf-wiggle', 'saskatoon', 'new-york']) { const p = pack(id); if (p.skip) continue; const g = p.load().graph; assert.equal(mouthsOf(g).at.length, 0); assert.equal(new Traffic(g, 1, 0, 0).crossing({ p: [0, 0], heading: 0, v: 1, walking: true }), null) }
+test('every city has such crossings, and a map without the setting has none', () => {
+  for (const c of CITIES) assert.equal(c.crossHeld, true, c.id)
+  const g = cross(false); assert.equal(mouthsOf(g).lit.length, 0); assert.equal(new Traffic(g, 1, 0, 0).crossing({ p: [0, 0], heading: 0, v: 1, walking: true }), null)
 })
 
 // ---------- Off the bike
 const none: PackCity = { bike: {}, speed: {}, signals: [], stops: [], bans: [], crosswalks: [], treeShapes: {}, species: [], dates: { parkTrees: '', bikeways: '', speeds: '', stops: '', signals: '', buildings: '' } }
 const rules: Rules = { units: 'km/h', speed: 60 / 1.609344, facts: { ...CITIES[0].facts, signs: { name: 'OpenStreetMap', kind: 'map', silence: 'unknown' } }, crossHeld: true }
 /** An avenue from west to east and a side street across it. */
-const cross = () => { const nodes: Vec[] = [[0, 0], [-200, 0], [200, 0], [0, -200], [0, 200]]; return new LaneGraph({ nodes, tracks: [], areas: [], walks: [], places: [], edges: [1, 2, 3, 4].map((a) => ({ a, b: 0, way: 1, name: `S${a}`, kind: 'street', cls: a < 3 ? 'primary' : 'residential', pts: [nodes[a], nodes[0]], fwd: 1, back: 1, mid: 0, busF: 0, busB: 0, lanesKnown: true, oneway: false, bikeBack: false, bikeOk: true, bikeLeft: false, parkL: false, parkR: false, roomL: 20, roomR: 20, bridge: false, crossF: false, crossB: false })) } as PackStreets, none, rules) }
+const cross = (crossHeld = true) => { const nodes: Vec[] = [[0, 0], [-200, 0], [200, 0], [0, -200], [0, 200]]; return new LaneGraph({ nodes, tracks: [], areas: [], walks: [], places: [], edges: [1, 2, 3, 4].map((a) => ({ a, b: 0, way: 1, name: `S${a}`, kind: 'street', cls: a < 3 ? 'primary' : 'residential', pts: [nodes[a], nodes[0]], fwd: 1, back: 1, mid: 0, busF: 0, busB: 0, lanesKnown: true, oneway: false, bikeBack: false, bikeOk: true, bikeLeft: false, parkL: false, parkR: false, roomL: 20, roomR: 20, bridge: false, crossF: false, crossB: false })) } as PackStreets, none, { ...rules, crossHeld: crossHeld || undefined }) }
 const send = (t: Traffic, edge: number, out: number, to: number, v: number): Vehicle => {
   const T = t as any, run = { edge: T.graph.edges[edge], dir: 1 as Dir }, turn = T.exitsOf(run, 'car').find((x: any) => x.edge.id === out), leg = T.lane(run, false, 0), [len, width] = SIZE.car, s = leg.stopAt - to - len / 2, q = leg.line.place(s)
   T.spawn = () => {}; const c = { id: 1, kind: 'car', len, width, leg, s, v, a: 0, lat: 0, latGoal: 0, next: T.link(leg, T.lane(turn, false, 0), turn), cleared: false, waited: 0, arrived: 0, blink: 0, braking: false, bold: 1, stuck: 0, held: 0, creep: -9, fade: 1, going: false, p: q.p, heading: q.heading, was: q.p, wasHeading: q.heading, tint: 0.5, passing: false, byRider: false }

@@ -1,7 +1,7 @@
 // Where a line for bikes goes over the paths of cars at a junction with lights, and whose cars those are.
 // Only for a city whose setting is `crossHeld`: there a bikeway of its own has no light of its own, and riders cross while the cars they cross are held.
 import type { Vec } from '../geo/coords.ts'
-import { angleDiff, dist, Line } from '../geo/polyline.ts'
+import { angleDiff, dist, Line, type Place } from '../geo/polyline.ts'
 import type { Approach, Dir, Edge, Junction, LaneGraph } from './graph.ts'
 
 /** One stretch of road that a rider crosses in one go. `from` and `to` are metres along the line, at the edges of the outer car paths. */
@@ -57,8 +57,9 @@ export function exits(g: LaneGraph, edge: Edge, dir: Dir, may: (e: Edge, d: Dir)
 
 /** Where two lines cross at more than a small angle: metres along each. */
 function cuts(a: Line, b: Line): [number, number][] {
-  const out: [number, number][] = []
-  for (let i = 1; i < a.pts.length; i++) for (let k = 1; k < b.pts.length; k++) {
+  const out: [number, number][] = []; let x0 = Infinity, y0 = Infinity, xn = -Infinity, yn = -Infinity
+  for (const q of b.pts) { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); xn = Math.max(xn, q[0]); yn = Math.max(yn, q[1]) }
+  for (let i = 1; i < a.pts.length; i++) if (!(Math.max(a.pts[i - 1][0], a.pts[i][0]) < x0 || Math.min(a.pts[i - 1][0], a.pts[i][0]) > xn || Math.max(a.pts[i - 1][1], a.pts[i][1]) < y0 || Math.min(a.pts[i - 1][1], a.pts[i][1]) > yn)) for (let k = 1; k < b.pts.length; k++) {
     const p = a.pts[i - 1], q = a.pts[i], u = b.pts[k - 1], v = b.pts[k], x1 = q[0] - p[0], y1 = q[1] - p[1], x2 = v[0] - u[0], y2 = v[1] - u[1], den = x1 * y2 - y1 * x2
     if (Math.abs(den) < 1e-9) continue
     const m = ((u[0] - p[0]) * y2 - (u[1] - p[1]) * x2) / den, n = ((u[0] - p[0]) * y1 - (u[1] - p[1]) * x1) / den, l1 = Math.hypot(x1, y1), l2 = Math.hypot(x2, y2)
@@ -114,8 +115,10 @@ export class Mouths {
   back(j: Junction, lane: Line): number {
     let back = j.marked ? 4.6 : 1.6, ways = this.ways.get(j.id)
     if (!ways) this.ways.set(j.id, (ways = this.at.includes(j) ? bikeWays(this.graph, j) : []))
+    const end = lane.pts[lane.pts.length - 1], q: Place = { p: [0, 0], heading: 0 }
     for (const w of ways) for (let s = 0; s < w.length; s += 0.5) {
-      const p = w.place(s), h = lane.nearest(p.p, lane.length - 22)
+      const p = w.place(s, 0, q); if (dist(p.p, end) > 20 + 0.9 + ROOM) continue // no nearer than that to the stretch looked at below
+      const h = lane.nearest(p.p, lane.length - 22)
       if (h.s > lane.length - 20 && h.s < lane.length - 0.1 && h.d < 0.9 + ROOM && Math.abs(Math.sin(angleDiff(h.heading, p.heading))) > Math.sin(ACROSS)) back = Math.max(back, lane.length - h.s + ROOM)
     }
     return Math.min(back, lane.length - 0.2)
@@ -172,10 +175,11 @@ export class Mouths {
     return [...this.graph.around(at.p, 0)].map((e) => ({ e, h: e.line.nearest(at.p) })).filter(({ e, h }) => e.src.kind === 'street' && e.src.name && h.d < e.section.left + 2 && Math.abs(Math.sin(angleDiff(h.heading, at.heading))) > Math.sin(ACROSS)).sort((a, b) => a.h.d - b.h.d || a.e.id - b.e.id).map(({ e }) => e.src.name)
   }
   /** The arms whose cars drive over this place, for someone who is not going along with them. */
-  over(p: Vec, heading: number, room: number, among = this.at): Approach[] {
-    const out = new Set<Approach>()
-    for (const j of among) if (dist(j.p, p) < j.radius + 24) for (const f of this.flowsAt(j)) if (!out.has(f.arm)) { const h = f.line.nearest(p); if (h.d < room && h.s > 0 && h.s < f.line.length && Math.abs(Math.sin(angleDiff(h.heading, heading))) > Math.sin(ACROSS)) out.add(f.arm) }
-    return [...out]
+  over(p: Vec, heading: number, room: number, among: readonly Junction[] = this.at): Approach[] { const out = new Set<Approach>(); for (const j of among) this.mark(out, p, heading, room, j); return [...out] }
+  /** The same at one junction, added to a set that is kept: asked for every bike at every step. */
+  mark(out: Set<Approach>, p: Vec, heading: number, room: number, j: Junction) {
+    if (dist(j.p, p) >= j.radius + 24) return
+    for (const f of this.flowsAt(j)) if (!out.has(f.arm)) { const h = f.line.nearest(p); if (h.d < room && h.s > 0 && h.s < f.line.length && Math.abs(Math.sin(angleDiff(h.heading, heading))) > Math.sin(ACROSS)) out.add(f.arm) }
   }
 }
 const known = new WeakMap<LaneGraph, Mouths>()
