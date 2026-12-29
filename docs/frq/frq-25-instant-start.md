@@ -1,6 +1,6 @@
 # FRQ-25: An instant start
 
-Status: the first screen is instant since [cycle 9](../cycles/cycle-9-photoreal.md); the ride behind it got slower there, re-measured 2026-12-28 in [research 14](../research/14-the-start-after-photoreal.md). Before: requested, 2026-12-27, as part of [FRQ-24](frq-24-world-class-speed.md). Requirement: RIDE-1. Evidence: [research 9, finding 7](../research/09-performance-investigation.md#7-the-start), then research 14. Closes [BUG-1](../bugs/bug-1-slow-first-load.md) and is part C of [FRQ-9](frq-9-load-as-you-ride.md). Lead: `gameplay-engineer` agent.
+Status: the first screen is instant since [cycle 9](../cycles/cycle-9-photoreal.md). The ride behind it starts in about 5 s since cycle 11, where it took about 9 ([BUG-48](../bugs/bug-48-starting-a-city-blocks-six-seconds.md#cycle-11-2026-12-28)); parts C, G and H are mostly built, B is begun, D and I are open. The table below is from before that, [research 14](../research/14-the-start-after-photoreal.md). Before: requested, 2026-12-27, as part of [FRQ-24](frq-24-world-class-speed.md). Requirement: RIDE-1. Evidence: [research 9, finding 7](../research/09-performance-investigation.md#7-the-start), then research 14. Closes [BUG-1](../bugs/bug-1-slow-first-load.md) and is part C of [FRQ-9](frq-9-load-as-you-ride.md). Lead: `gameplay-engineer` agent.
 
 ## Request
 

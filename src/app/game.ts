@@ -196,6 +196,8 @@ export class Game {
     const q = e.line.place(clamp(s.s, e.trimA, Math.max(e.trimA, e.line.length - e.trimB)), graph.rideSide(e, dir))
     return { p: q.p, heading: angleDiff(q.heading + (dir === 1 ? 0 : Math.PI), 0), z: ground.on(e.id, q.p) }
   }
+  /** Sends for the streets round a place where a ride will soon begin, while the rest of the game gets ready. */
+  expect(at: Vec) { const s = this.onStreet(at); if (s) this.nearby.expect(s.p, START) }
   /** Puts the rider on the nearest street to a place and lets them go. With `auto` the bike rides by itself, as behind the title. */
   async begin(at: Vec, name: string, auto = false, look?: number) {
     const start = this.onStreet(at, look)
@@ -205,20 +207,25 @@ export class Game {
     const call = ++this.begun // a later start wins over one that is still fetching
     this.starting = true; this.held = 0; this.auto = auto; this.bike = newBike(p, heading, z); this.notes = []; this.told.clear(); this.cool = this.bank = this.tick = this.kept = this.rough = this.jam = this.idle = 0
     this.traffic = new Traffic(this.city.graph, this.seed, 0, 0, 0, this.city.ground); this.crowd(); this.traffic.fill(this.bike)
-    for (let i = 0; i < 90; i++) this.traffic.step(1 / 30, { ...this.bike, v: 0 })
+    const moving = this.warmUp(this.traffic, { ...this.bike, v: 0 }, () => call === this.begun)
     this.pilot = null; if (auto) this.ridePilot()
     this.ride = auto ? null : { id: `${Date.now()}`, name, made: new Date().toISOString(), metres: 0, climb: 0, seconds: 0, path: [this.world(p)], ...mark(this.id) }
     this.controls.resetView(); this.locate(); this.nearby.update(this.bike.p, performance.now() / 1000)
     if (!this.nearby.ready(this.bike.p)) this.say(FETCHING, 'info', 'fetch', 0)
     // On a very slow line, start anyway: the ride waits where walls are missing, and says so.
     let late: ReturnType<typeof setTimeout> | undefined
-    await Promise.race([this.nearby.settle(this.bike.p, START), new Promise((ok) => { late = setTimeout(ok, SLOW) })])
-    clearTimeout(late)
-    if (call === this.begun) { await this.view.settle(this.bike.p, this.sky.flight.up ? 5 : 40); await this.sky.down() }
+    const wanted = () => call === this.begun, { up } = this.sky.flight, seen: Look = { ...this.look(), ...(up ? { above: this.view.home } : {}) }
+    const fetched = Promise.race([this.nearby.settle(this.bike.p, START), new Promise((ok) => { late = setTimeout(ok, SLOW) })]).then(() => clearTimeout(late))
+    await Promise.all([fetched, moving, this.view.settle(this.bike, this.traffic, seen, up ? 5 : 40, fetched, wanted)])
+    if (wanted()) await this.sky.down()
     if (call !== this.begun) return
     this.starting = false; if (this.nearby.ready(this.bike.p)) this.notes = this.notes.filter((n) => n.text !== FETCHING)
     this.setState(auto ? 'title' : 'riding'); void this.sky.fetch().then((up) => { if (!up) void this.raiseSkyline() })
     if (!auto) { this.store.data.rodeBefore = true; this.store.write() }
+  }
+  /** Lets traffic drive for three seconds before anybody sees it, a few steps in each turn of the page. Always the same steps, so the same seed gives the same ride. */
+  private async warmUp(traffic: Traffic, bike: Bike, wanted: () => boolean) {
+    for (let i = 0; i < 90 && wanted(); i++) { traffic.step(1 / 30, bike); if (i % 10 === 9) await new Promise((ok) => setTimeout(ok)) }
   }
   /** Lets the bike ride by itself: through some places, or wherever the seed leads. False where the streets do not join the places. */
   ridePilot(stops?: Vec[]): boolean {

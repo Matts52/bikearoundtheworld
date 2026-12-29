@@ -3,6 +3,8 @@
 import * as THREE from 'three/webgpu'
 import { cameraPosition, cameraViewMatrix, cross, dFdx, dFdy, float, Fn, mat3, normalWorld, positionWorld, texture, uniformArray, vec3 } from 'three/tsl'
 import type { Ask, Told } from './stock-worker.ts'
+import type { Answers, Wish } from './sheet-worker.ts'
+import type { FormName } from './grow.ts'
 
 type N = any // a node of three's shading language; its types say less than they cost
 export type Stack = 'ground' | 'walls'
@@ -33,6 +35,44 @@ export const stacks: Record<Stack, { colour: THREE.DataArrayTexture; slope: THRE
 const readers: N[] = []
 /** Reads a stack's picture. Every read goes through here: one that is not on the list, in a shader built before the photographs came, would show the flat colours for ever, and too bright, for the means are changed under it. */
 export const reading = (t: THREE.Texture, at: N): N => { const own: N = texture(t, at); readers.push(own); return own }
+/** Hangs one picture where another was, for all who read it, and lets go of the old one. */
+export function swap(old: THREE.Texture, now: THREE.Texture) { for (const n of readers) if (n.value === old) n.value = now; old.dispose() }
+/** Sends a picture to the graphics card now and not in the frame that first shows it. The view gives it the renderer; without one, as in tests, nothing is sent. */
+export const card: { upload: ((t: THREE.Texture) => void) | null; /** Whether it takes some layers of a stack without the rest: WebGL 2 does not. */ parts: boolean } = { upload: null, parts: false }
+const turn = () => new Promise((ok) => setTimeout(ok))
+/** Sends a stack of pictures a few at a time, about 8 MB in one turn of the page: all at once they would hold up a frame. */
+export async function send(t: THREE.DataArrayTexture | THREE.CompressedArrayTexture, layers = t.image.depth) {
+  if (!card.upload) { t.needsUpdate = true; return }
+  const some = card.parts ? Math.max(1, Math.floor(8e6 / (t.image.width * t.image.height * 4))) : layers
+  for (let k = 0; k < layers;) { for (const end = Math.min(layers, k + some); k < end; k++) t.addLayerUpdate(k); t.needsUpdate = true; card.upload(t); await turn() }
+}
+
+/** Opens when a start has all that it needs of the city: people and vehicles, about 10 MB and the same in every city, are fetched after that. Plain shapes stand in for them meanwhile. */
+let come!: () => void
+export const castMayCome = new Promise<void>((ok) => { come = ok })
+export const letCastIn = () => come()
+
+/** The worker that opens pictures and paints trees, off the page's thread. Made when first wanted. */
+let desk: Worker | null = null, wishes = 0
+const waits = new Map<number, { ok: (a: never) => void; no: (e: Error) => void }>()
+function wish<K extends keyof Answers>(w: Extract<Wish, { kind: K }>, give: Transferable[] = []): Promise<Answers[K]> {
+  if (typeof Worker === 'undefined') return Promise.reject(new Error('no workers here'))
+  if (!desk) {
+    desk = new Worker(new URL('./sheet-worker.ts', import.meta.url), { type: 'module' })
+    desk.onmessage = (e: MessageEvent<{ id: number; error?: string; answer: never }>) => { const { id, error, answer } = e.data, w = waits.get(id); waits.delete(id); if (error) w?.no(new Error(error)); else w?.ok(answer) }
+    desk.onerror = () => { for (const w of waits.values()) w.no(new Error('the worker for pictures stopped')); waits.clear() }
+  }
+  const id = ++wishes; return new Promise((ok, no) => { waits.set(id, { ok, no }); desk!.postMessage({ id, base: new URL(`${base || './'}stock/`, document.baseURI).href, ...w }, give) })
+}
+export const sheets = {
+  /** A picture, with how solid each dot is taken from the red of another. */
+  joined: (colour: string, solid: string) => wish<'joined'>({ kind: 'joined', colour, solid }),
+  /** The same for one twice as fine as the other, which holds several under one another; and a second picture as it is. */
+  own: (colour: string, slope: string, solid: string, row: number) => wish<'own'>({ kind: 'own', colour, slope, solid, row }),
+  trees: (n: { sprays: number; barks: number }) => wish<'trees'>({ kind: 'trees', ...n }),
+  ovals: (data: Uint8Array, n: number) => void wish<'ovals'>({ kind: 'ovals', data, n }).catch(() => {}),
+  portrait: (form: FormName, look: number) => wish<'portrait'>({ kind: 'portrait', form, look }),
+}
 /** One surface at a place on it, given in metres. `layer` may be a number or a node. `mean` is the layer's own mean colour, to divide by where a building has a colour of its own. */
 export function surface(stack: Stack, layer: N, metres: N, blur?: N): { colour: N; lean: N; rough: N; high: N; mean: N } {
   const s = stacks[stack], k: N = typeof layer === 'number' ? float(layer) : layer, at = metres.div(s.metres.element(k.toInt())), read = (t: THREE.Texture): N => { const n = reading(t, at).depth(k.toInt()); return blur ? n.level(blur) : n }
@@ -66,12 +106,13 @@ export async function openSurfaces(pack: boolean) {
     for (const stack of ['ground', 'walls'] as const) {
       const n = Object.keys(LAYERS[stack]).length, told = await new Promise<Told>((ok, no) => { worker.onmessage = (e: MessageEvent<Told & { error?: string }>) => (e.data.error ? no(new Error(e.data.error)) : ok(e.data)); worker.onerror = () => no(new Error('the worker for surfaces stopped')); worker.postMessage({ base: new URL(base || './', document.baseURI).href, stack, layers: n, size: SIZE, few: FEW, pack } satisfies Ask) })
       const { colour, slope } = stacks[stack]
-      slope.dispose(); slope.image = { data: told.slope, width: SIZE, height: SIZE, depth: n } as never; slope.needsUpdate = true
+      const like = (t: THREE.DataArrayTexture | THREE.CompressedArrayTexture) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; return t }
+      const lean = like(new THREE.DataArrayTexture(told.slope, SIZE, SIZE, n)) as THREE.DataArrayTexture; lean.generateMipmaps = true; await send(lean)
+      let t: THREE.DataArrayTexture | THREE.CompressedArrayTexture
       if (told.packed) {
-        const t = new THREE.CompressedArrayTexture(told.colour.map((data, i) => ({ data, width: SIZE >> i, height: SIZE >> i })) as never, SIZE, SIZE, n, THREE.RGB_S3TC_DXT1_Format); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true
-        for (const node of readers) if (node.value === colour) node.value = t
-        stacks[stack].colour = t as never; colour.dispose()
-      } else { colour.dispose(); colour.image = { data: told.colour[0], width: SIZE, height: SIZE, depth: n } as never; colour.needsUpdate = true }
+        t = like(new THREE.CompressedArrayTexture(told.colour.map((data, i) => ({ data, width: SIZE >> i, height: SIZE >> i })) as never, SIZE, SIZE, n, THREE.RGB_S3TC_DXT1_Format))
+      } else { t = like(new THREE.DataArrayTexture(told.colour[0], SIZE, SIZE, n)); t.generateMipmaps = true }
+      t.colorSpace = THREE.SRGBColorSpace; await send(t); swap(slope, lean); swap(colour, t); stacks[stack].slope = lean; stacks[stack].colour = t as never
       // What a building's own colour is divided by must be the mean of what was photographed, not of our stand-in.
       about[stack].forEach(({ mean: [r, g, b] }, k) => (stacks[stack].mean.array[k] as THREE.Color).setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace)); arrived()
     }

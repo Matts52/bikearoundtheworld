@@ -10,7 +10,7 @@ import { air, noise } from './air.ts'
 import { photo } from './ground.ts'
 import { SURFACES } from './pen.ts'
 import { type GroundName, groundLayer, leaning } from './stock.ts'
-import { clip, type Pavement, pavementOf, type Seen, SLAB, type Spot } from '../world/pavement.ts'
+import { type Pavement, pavementOf, SLAB } from '../world/pavement.ts'
 
 type N = any // a node of three's shading language; its types say less than they cost
 const SIZE = 64, STEP = 0.5, REACH = 130
@@ -71,7 +71,30 @@ function stone(way: Laid) {
   m.colorNode = vec4(all.rgb, 1); m.roughnessNode = all.a; m.emissiveNode = glow; m.normalNode = leaning(bent, positionWorld.xz.add(vec2(0, positionWorld.y)))
   return m
 }
-interface Build { pos: number[]; nor: number[]; uv: number[]; a: number[]; b: number[]; look: number[] }
+/** The corners of a piece as they are found, in lists that grow and are used again for the next piece. */
+class Corners {
+  n = 0
+  private room = 0
+  pos!: Float32Array; nor!: Float32Array; uv!: Float32Array; a!: Float32Array; b!: Float32Array; look!: Float32Array
+  constructor() { this.widen(1 << 15) }
+  private widen(room: number) { this.room = room; const more = (old: Float32Array | undefined, each: number) => { const l = new Float32Array(room * each); if (old) l.set(old); return l }; this.pos = more(this.pos, 3); this.nor = more(this.nor, 3); this.uv = more(this.uv, 2); this.a = more(this.a, 2); this.b = more(this.b, 2); this.look = more(this.look, 4) }
+  put(x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number, a0: number, a1: number, b0: number, b1: number, l0: number, l1: number, l2: number, l3: number) {
+    if (this.n === this.room) this.widen(this.room * 2)
+    const { pos, nor, uv, a, b, look } = this, i = this.n++, i2 = i * 2, i3 = i * 3, i4 = i * 4
+    pos[i3] = x; pos[i3 + 1] = z; pos[i3 + 2] = -y; nor[i3] = nx; nor[i3 + 1] = nz; nor[i3 + 2] = -ny; uv[i2] = u; uv[i2 + 1] = v; a[i2] = a0; a[i2 + 1] = a1; b[i2] = b0; b[i2 + 1] = b1; look[i4] = l0; look[i4 + 1] = l1; look[i4 + 2] = l2; look[i4 + 3] = l3
+  }
+}
+const N = SIZE / STEP, W = N + 1, BLOCK = 8, NONE = 99
+/** What is known of each corner of the half-metre grid, by `v * W + u`: found when first asked for, and kept while the piece is made. Only one piece is made at a time. */
+class Lattice {
+  /** 0: not asked yet. 1: known. 2: its height and slope too. */
+  known = new Uint8Array(W * W)
+  /** How far inside the slab: above 0 on it. */
+  on = new Float64Array(W * W); road = new Float64Array(W * W); walk = new Float64Array(W * W); wall = new Float64Array(W * W); median = new Uint8Array(W * W)
+  /** Metres along the street, out from its kerb, its number, the side, and which way it runs; then the same of the street it meets. A side of 0 is no street. */
+  seen = new Float64Array(W * W * 12)
+  z = new Float64Array(W * W); n = new Float64Array(W * W * 3)
+}
 
 export class Slabs {
   readonly group = new THREE.Group()
@@ -112,47 +135,80 @@ export class Slabs {
     for (const [k, c] of this.chunks) if (away(c.x, c.y) > REACH + 40) this.drop(k)
     return want.length
   }
-  private strips = new Map<string, number>()
-  /** The middle of the concrete between two lawns, metres from the kerb of the street seen, or 0. */
-  private strip(a: Seen): number { if (this.city.settings.id !== 'saskatoon' || a.edge === undefined) return 0; const k = `${a.edge},${a.side}`; let v = this.strips.get(k); if (v === undefined) { const l = lawnOf(this.city, this.city.graph.edges[a.edge], a.side); this.strips.set(k, (v = l ? (l[0] + l[1]) / 2 : 0)) } return v }
+  private strips = new Map<number, number>()
+  /** The middle of the concrete between two lawns, metres from the kerb of a street, or 0. */
+  private strip(edge: number, side: 1 | -1): number { if (this.city.settings.id !== 'saskatoon') return 0; const k = edge * 2 + (side > 0 ? 1 : 0); let v = this.strips.get(k); if (v === undefined) { const l = lawnOf(this.city, this.city.graph.edges[edge], side); this.strips.set(k, (v = l ? (l[0] + l[1]) / 2 : 0)) } return v }
+  private out = new Corners()
+  private grid = new Lattice()
   /** Builds one piece, stopping often so that the work can be spread over frames. */
   private *make(i: number, j: number): Generator<void, THREE.Mesh | null> {
-    const x0 = i * SIZE, y0 = j * SIZE, out: Build = { pos: [], nor: [], uv: [], a: [], b: [], look: [] }, shape = this.shape, ground = this.city.ground, N = SIZE / STEP, W = N + 1, BLOCK = 8
-    const spots: (Spot | undefined)[] = new Array(W * W), spot = (u: number, v: number) => (spots[v * W + u] ??= shape.at(x0 + u * STEP, y0 + v * STEP))
-    const put = (x: number, y: number, z: number, n: number[], uv: number[], a: number[], b: number[], look: number[]) => { out.pos.push(x, z, -y); out.nor.push(n[0], n[2], -n[1]); out.uv.push(...uv); out.a.push(...a); out.b.push(...b); out.look.push(...look) }
-    const none = [0, 99]
+    const x0 = i * SIZE, y0 = j * SIZE, { shape, out, grid } = this, ground = this.city.ground, { known, on, road, walk, wall, median, seen, z: high, n: up } = grid
+    out.n = 0; known.fill(0)
+    /** Makes sure that a corner of the grid is known. */
+    const ask = (k: number) => {
+      if (known[k]) return
+      const s = shape.look(x0 + (k % W) * STEP, y0 + Math.floor(k / W) * STEP), f = Math.min(s.road, -s.walk); known[k] = 1; on[k] = f; road[k] = s.road; walk[k] = s.walk
+      if (f <= 0) return
+      wall[k] = s.wall; median[k] = +s.median
+      for (let t = 0, o = k * 12; t < 2; t++, o += 6) { const q = t ? s.b : s.a; if (q) { seen[o] = q.s; seen[o + 1] = q.out; seen[o + 2] = q.edge!; seen[o + 3] = q.side; seen[o + 4] = q.ux; seen[o + 5] = q.uy } else seen[o + 3] = 0 }
+    }
+    // The pieces of the ring round one square: a corner of the grid, or -1 for a point where the edge of the slab crosses, with its place.
+    const ring = [0, 0, 0, 0], poly = Array.from({ length: 6 }, () => ({ k: 0, x: 0, y: 0, road: 0, dark: 0, z: 0, nx: 0, ny: 0, nz: 0, a0: 0, a1: 0, b0: 0, b1: 0 })), put = out.put.bind(out)
     for (let bv = 0; bv < N; bv += BLOCK) for (let bu = 0; bu < N; bu += BLOCK) {
       yield
       // Nothing within 4 m of the middle of a 4 m block: skip it.
-      const mid = spot(bu + BLOCK / 2, bv + BLOCK / 2)
-      if (mid.road < -3 || mid.walk > 3 + SLAB.reach + SLAB.widest) continue
+      const mid = (bv + BLOCK / 2) * W + bu + BLOCK / 2; ask(mid)
+      if (road[mid] < -3 || walk[mid] > 3 + SLAB.reach + SLAB.widest) continue
       for (let v = bv; v < bv + BLOCK; v++, yield) for (let u = bu; u < bu + BLOCK; u++) {
-        const ring = [[u, v], [u + 1, v], [u + 1, v + 1], [u, v + 1]].map(([a, b]) => { const s = spot(a, b); return { p: [x0 + a * STEP, y0 + b * STEP] as Vec, f: Math.min(s.road, -s.walk), s, at: [x0 + a * STEP, y0 + b * STEP] } })
-        if (ring.every((r) => r.f <= 0)) continue
-        const { ring: poly, edge } = clip(ring), c = ring.reduce((m, r) => (r.f > m.f ? r : m)), near = c.s
-        if (!near.a || poly.length < 3) continue
-        const see = (o: Seen | null, p: Vec) => { if (!o) return none; const dx = p[0] - c.at[0], dy = p[1] - c.at[1]; return [o.s + dx * o.ux + dy * o.uy, o.out + o.side * (dy * o.ux - dx * o.uy)] }
-        const whole = poly.length === 4 && !edge, kind = near.median ? KIND.median : KIND.slab, strip = near.b || near.wall < 1.2 ? 0 : this.strip(near.a)
-        const tops = poly.map((p, k) => { const at = whole ? ring[k].s : shape.at(p[0], p[1]), road = Math.max(0, at.road), dark = 1 - 0.25 * Math.max(0, 1 - at.wall / 1.7), h = shape.rise(p[0], p[1], road); return { p, road, dark, z: ground.height(p[0], p[1]) + h, n: ground.normal(p[0], p[1]), a: see(near.a, p), b: see(near.b, p) } })
-        for (let k = 1; k < tops.length - 1; k++) for (const t of [tops[0], tops[k], tops[k + 1]]) put(t.p[0], t.p[1], t.z, t.n, none, t.a, t.b, [t.road, kind, t.dark, strip])
+        const k0 = v * W + u; ring[0] = k0; ring[1] = k0 + 1; ring[2] = k0 + W + 1; ring[3] = k0 + W
+        let c = -1; for (let t = 0; t < 4; t++) { ask(ring[t]); if (c < 0 || on[ring[t]] > on[c]) c = ring[t] }
+        // The nearest corner that is on the slab says which street all of it belongs to.
+        if (!(on[c] > 0) || !seen[c * 12 + 3]) continue
+        let m = 0, px = 0, py = 0, qx = 0, qy = 0, into = false, from = false
+        for (let t = 0; t < 4; t++) {
+          const k = ring[t], l = ring[(t + 1) % 4], f = on[k], g = on[l], x = x0 + (k % W) * STEP, y = y0 + Math.floor(k / W) * STEP
+          if (f > 0) { const p = poly[m++]; p.k = k; p.x = x; p.y = y }
+          if (f > 0 !== g > 0) { const w = f / (f - g), p = poly[m++], nx = x0 + (l % W) * STEP, ny = y0 + Math.floor(l / W) * STEP; p.k = -1; p.x = x + (nx - x) * w; p.y = y + (ny - y) * w; if (f > 0) { px = p.x; py = p.y; from = true } else { qx = p.x; qy = p.y; into = true } }
+        }
+        if (m < 3) continue
+        const o = c * 12, cx = x0 + (c % W) * STEP, cy = y0 + Math.floor(c / W) * STEP, more = seen[o + 9] !== 0, edge = from && into
+        /** Metres along the street from a point near the corner. */
+        const along = (x: number, y: number) => seen[o] + (x - cx) * seen[o + 4] + (y - cy) * seen[o + 5]
+        const kind = median[c] ? KIND.median : KIND.slab, strip = more || wall[c] < 1.2 ? 0 : this.strip(seen[o + 2], seen[o + 3] as 1 | -1)
+        for (let t = 0; t < m; t++) {
+          const p = poly[t], { k, x, y } = p
+          if (k >= 0 && known[k] === 2) { p.z = high[k]; p.nx = up[k * 3]; p.ny = up[k * 3 + 1]; p.nz = up[k * 3 + 2] } else {
+            const n = ground.normal(x, y); p.nx = n[0]; p.ny = n[1]; p.nz = n[2]
+            if (k < 0) { const s = shape.look(x, y); p.road = Math.max(0, s.road); p.dark = s.wall }
+            p.z = ground.height(x, y) + shape.rise(x, y, k < 0 ? p.road : Math.max(0, road[k]))
+            if (k >= 0) { known[k] = 2; high[k] = p.z; up[k * 3] = n[0]; up[k * 3 + 1] = n[1]; up[k * 3 + 2] = n[2] }
+          }
+          if (k >= 0) { p.road = Math.max(0, road[k]); p.dark = wall[k] }
+          p.dark = 1 - 0.25 * Math.max(0, 1 - p.dark / 1.7)
+          const dx = x - cx, dy = y - cy
+          p.a0 = seen[o] + dx * seen[o + 4] + dy * seen[o + 5]; p.a1 = seen[o + 1] + seen[o + 3] * (dy * seen[o + 4] - dx * seen[o + 5])
+          if (more) { p.b0 = seen[o + 6] + dx * seen[o + 10] + dy * seen[o + 11]; p.b1 = seen[o + 7] + seen[o + 9] * (dy * seen[o + 10] - dx * seen[o + 11]) } else { p.b0 = 0; p.b1 = NONE }
+        }
+        for (let t = 1; t < m - 1; t++) for (let r = 0; r < 3; r++) { const p = poly[r ? t + r - 1 : 0]; put(p.x, p.y, p.z, p.nx, p.ny, p.nz, 0, NONE, p.a0, p.a1, p.b0, p.b1, p.road, kind, p.dark, strip) }
         if (edge) { // The kerb's face, or the back of the slab where no wall hides it.
-          const [p, q] = edge, L = Math.hypot(q[0] - p[0], q[1] - p[1])
+          const L = Math.hypot(qx - px, qy - py)
           if (L < 1e-4) continue
           // The slab lies to the left going round its ring, so its outside is to the right.
-          const n = [(q[1] - p[1]) / L, -(q[0] - p[0]) / L, 0.05], m = shape.at((p[0] + q[0]) / 2, (p[1] + q[1]) / 2), deep = m.road < -m.walk ? 0.06 : 0.25
-          const [zp, zq] = [p, q].map((e) => ground.height(e[0], e[1])), [hp, hq] = [p, q].map((e) => shape.rise(e[0], e[1], Math.max(0, shape.at(e[0], e[1]).road)))
+          const nx = (qy - py) / L, ny = -(qx - px) / L, h = shape.look((px + qx) / 2, (py + qy) / 2), hr = h.road, hw = h.walk, deep = hr < -hw ? 0.06 : 0.25
+          const zp = ground.height(px, py), zq = ground.height(qx, qy), hp = shape.rise(px, py, Math.max(0, shape.look(px, py).road)), hq = shape.rise(qx, qy, Math.max(0, shape.look(qx, qy).road))
           // Metres along the kerb go by the street, so that the pieces of stone match over the squares of the slab. Corners are faced with steel in New York.
-          const along = (e: Vec) => see(near.a, e)[0], corner = this.way.steel && near.b && near.b.out < SLAB.curve && near.a.out < SLAB.curve && m.road > -m.walk - 5 && deep === 0.06
-          for (const [e, z, up] of [[p, zp - deep, 0], [q, zq - deep, 0], [q, zq + hq, hq], [p, zp - deep, 0], [q, zq + hq, hq], [p, zp + hp, hp]] as [Vec, number, number][]) put(e[0], e[1], z, n, [along(e), up], none, none, [1, corner ? KIND.steel : KIND.face, 1, 0])
+          const steel = this.way.steel && more && seen[o + 7] < SLAB.curve && seen[o + 1] < SLAB.curve && hr > -hw - 5 && deep === 0.06 ? KIND.steel : KIND.face, sp = along(px, py), sq = along(qx, qy)
+          const face = (x: number, y: number, z: number, s: number, t: number) => put(x, y, z, nx, ny, 0.05, s, t, 0, NONE, 0, NONE, 1, steel, 1, 0)
+          face(px, py, zp - deep, sp, 0); face(qx, qy, zq - deep, sq, 0); face(qx, qy, zq + hq, sq, hq); face(px, py, zp - deep, sp, 0); face(qx, qy, zq + hq, sq, hq); face(px, py, zp + hp, sp, hp)
         }
       }
     }
     /** A flat patch laid on the slab: `along` and `across` are half sizes, turned to a direction. */
     const patch = (p: Vec, d: Vec, along: number, across: number, kind: number, up: number, more = 0) => {
-      const n = 6, at = (u: number, v: number) => { const a = (u / n * 2 - 1) * along, b = (v / n * 2 - 1) * across, x = p[0] + d[0] * a - d[1] * b, y = p[1] + d[1] * a + d[0] * b; return { x, y, z: ground.height(x, y) + shape.rise(x, y, Math.max(0, shape.at(x, y).road)) + up, a: [a, b] } }
-      for (let v = 0; v < n; v++) for (let u = 0; u < n; u++) for (const [s, t] of [[u, v], [u + 1, v], [u + 1, v + 1], [u, v], [u + 1, v + 1], [u, v + 1]]) { const q = at(s, t); put(q.x, q.y, q.z, ground.normal(q.x, q.y), q.a, none, none, [1, kind, 1, more]) }
+      const n = 6, at = (u: number, v: number) => { const a = (u / n * 2 - 1) * along, b = (v / n * 2 - 1) * across, x = p[0] + d[0] * a - d[1] * b, y = p[1] + d[1] * a + d[0] * b; return { x, y, z: ground.height(x, y) + shape.rise(x, y, Math.max(0, shape.look(x, y).road)) + up, n: ground.normal(x, y), a, b } }, spots = Array.from({ length: (n + 1) * (n + 1) }, (_, k) => at(k % (n + 1), Math.floor(k / (n + 1))))
+      for (let v = 0; v < n; v++) for (let u = 0; u < n; u++) for (const [s, t] of [[u, v], [u + 1, v], [u + 1, v + 1], [u, v], [u + 1, v + 1], [u, v + 1]]) { const q = spots[t * (n + 1) + s]; put(q.x, q.y, q.z, q.n[0], q.n[1], q.n[2], q.a, q.b, 0, NONE, 0, NONE, 1, kind, 1, more) }
     }
-    const holds = (p: Vec, d: Vec, along: number, across: number, room: number) => [[1, 1], [1, -1], [-1, 1], [-1, -1]].every(([s, t]) => { const q = shape.at(p[0] + d[0] * along * s - d[1] * across * t, p[1] + d[1] * along * s + d[0] * across * t); return q.road >= room && q.walk < -0.02 })
+    const holds = (p: Vec, d: Vec, along: number, across: number, room: number) => [[1, 1], [1, -1], [-1, 1], [-1, -1]].every(([s, t]) => { const q = shape.look(p[0] + d[0] * along * s - d[1] * across * t, p[1] + d[1] * along * s + d[0] * across * t); return q.road >= room && q.walk < -0.02 })
     yield
     for (const r of shape.ramps(x0, y0, x0 + SIZE, y0 + SIZE)) for (let k = 0.45; k < 1.3; k += 0.1) {
       // On a curve the pad moves back until all of it is behind the kerb.
@@ -172,9 +228,9 @@ export class Slabs {
     // The painter needs the curves of these corners soon (paint.ts). Worked out here they cost no single frame much.
     for (let x = x0; x < x0 + SIZE; x += 8) for (let y = y0; y < y0 + SIZE; y += 8) for (const step of [0.25, 0.5]) { shape.cuts(x, y, x + 8, y + 8, step); yield }
     yield
-    if (!out.pos.length) return null
+    if (!out.n) return null
     const g = new THREE.BufferGeometry()
-    for (const [name, list, n] of [['position', out.pos, 3], ['normal', out.nor, 3], ['uv', out.uv, 2], ['uvA', out.a, 2], ['uvB', out.b, 2], ['look', out.look, 4]] as const) g.setAttribute(name, new THREE.Float32BufferAttribute(list, n))
+    for (const [name, list, n] of [['position', out.pos, 3], ['normal', out.nor, 3], ['uv', out.uv, 2], ['uvA', out.a, 2], ['uvB', out.b, 2], ['look', out.look, 4]] as const) g.setAttribute(name, new THREE.BufferAttribute(list.slice(0, out.n * n), n))
     g.computeBoundingSphere()
     const mesh = new THREE.Mesh(g, this.material); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false
     return mesh

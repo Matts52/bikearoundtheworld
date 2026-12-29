@@ -5,8 +5,9 @@ import type { City } from './city.ts'
 import type { Edge } from './graph.ts'
 import { walksOf } from './walks.ts'
 
-/** Metres: a gap narrower than this is no sidewalk; how far off a bikeway may run and still be beside the street; and how finely to look. */
-const NARROW = 5, BESIDE = 12, STEP = 2
+/** Metres: a gap narrower than this is no sidewalk; how finely to look; and how far off a bikeway may run and still be beside the street. */
+const NARROW = 5, STEP = 2
+export const BESIDE = 12
 /** By street and side as in pavement.ts: metres from the kerb to the edge of the bikeway, every STEP metres along the street, 0 where there is no strip. */
 type Strips = Map<number, Float32Array>
 const middle = (l: number[]) => l.sort((a, b) => a - b)[l.length >> 1]

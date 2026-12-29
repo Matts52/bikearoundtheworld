@@ -106,8 +106,9 @@ export class Ground {
     return null
   }
   private land(x: number, y: number): number {
-    for (const { z, g } of this.grids) {
-      const u = (x - g.x) / g.step, v = (y - g.y) / g.step
+    const { grids } = this // asked a million times at a start: no list walker made for each
+    for (let i = 0; i < grids.length; i++) {
+      const { z, g } = grids[i], u = (x - g.x) / g.step, v = (y - g.y) / g.step
       if (u >= 0 && v >= 0 && u < g.nx - 1 && v < g.ny - 1) return bilinear(z, g.nx, u, v) + this.base
     }
     if (this.far) { const { z, g } = this.far; return bilinear(z, g.nx, clamp((x - g.x) / g.stepX, 0, g.nx - 1.001), clamp((y - g.y) / g.stepY, 0, g.ny - 1.001)) + this.base }
@@ -120,8 +121,8 @@ export class Ground {
     return (this.height(x + dx, y + dy, from) - this.height(x - dx, y - dy, from)) / span
   }
   normal(x: number, y: number): [number, number, number] {
-    const d = 2, gx = (this.height(x + d, y) - this.height(x - d, y)) / (2 * d), gy = (this.height(x, y + d) - this.height(x, y - d)) / (2 * d)
-    const n = Math.hypot(gx, gy, 1)
+    const d = 2, gx = (this.land(x + d, y) - this.land(x - d, y)) / (2 * d), gy = (this.land(x, y + d) - this.land(x, y - d)) / (2 * d)
+    const n = Math.sqrt(gx * gx + gy * gy + 1)
     return [-gx / n, -gy / n, 1 / n]
   }
   /** Total climb, steepest climb and descent held over 25 m, where they are, and heights along a path, starting at height `from`. `spans` are stretches on bridges the pack has no deck for, by metres along it: the survey saw the ground below, so they run straight from end to end. */

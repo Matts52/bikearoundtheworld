@@ -66,5 +66,7 @@ export class Lens {
     this.bright.value = 2.4 / exposure
     this.pipe.render()
   }
+  /** Makes the programs for all that the scene shows, off the page's thread where the browser can, before they are first drawn. */
+  ready(renderer: THREE.WebGPURenderer): Promise<void> { return this.street.compileAsync(renderer) }
   dispose() { this.pipe.dispose(); this.street.dispose(); this.touched?.renderTarget.dispose(); this.touched?.dispose(); this.corners?.dispose(); this.glow?.dispose(); this.steady?.dispose() }
 }

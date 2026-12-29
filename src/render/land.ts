@@ -21,6 +21,7 @@ const dots = (size: number) => (size > 256 ? 256 : 512)
 const DIRTY = 128
 /** Squares kept beyond those in sight, in case the rider turns back. */
 const SPARE = 24
+const CLOSE = 350
 /** Script time for writing down what lies on new squares, milliseconds: in a frame of a ride, and while nobody rides yet. */
 const RIDING = 1.2, WAITING = 25
 interface Tile { x: number; y: number; size: number; mesh: THREE.Mesh; own: Pictures; used: number; /** Painted before all that stands here was known. */ stale: boolean }
@@ -44,6 +45,8 @@ export class Land {
   /** The pieces of a mapped shore whose sea has a level, by place. */
   private shore: Grid<[Vec, Vec]> | null = null
   painted = 0
+  /** How many of the missing squares lie within `CLOSE` metres: the start of a ride waits for these and no others. */
+  lacking = 0
   /** The longest single stretch of script that ground work took in a frame, milliseconds, and the bytes its pictures hold. Read by the probes. */
   worst = 0
   bytes = 0
@@ -75,7 +78,7 @@ export class Land {
     this.frame++
     const since = performance.now(), end = since + (budget > 1 ? WAITING : RIDING), todo: [number, number, number][] = []
     for (const c of this.came.splice(0, budget > 1 ? Infinity : 2)) this.hang(c)
-    let missing = 0
+    let missing = 0; this.lacking = 0
     const want: [number, number, number][] = []
     const visit = (x: number, y: number, size: number) => {
       const dx = Math.max(x - px, 0, px - x - size), dy = Math.max(y - py, 0, py - y - size), d = Math.hypot(dx, dy)
@@ -89,7 +92,7 @@ export class Land {
       let t = this.tiles.get(`${x},${y},${size}`)
       if (!t) {
         {
-          missing++; todo.push([x, y, size])
+          missing++; todo.push([x, y, size]); if (Math.hypot(Math.max(x - px, 0, px - x - size), Math.max(y - py, 0, py - y - size)) < CLOSE) this.lacking++
           // Until it is painted, keep whatever already covers this place: a larger tile, or smaller ones.
           for (let s = size * 2; s <= TOP && !t; s *= 2) { const bx = this.x0 + Math.floor((x - this.x0) / s) * s, by = this.y0 + Math.floor((y - this.y0) / s) * s; t = this.tiles.get(`${bx},${by},${s}`) }
           if (!t) bare.add(`${Math.floor((x - this.x0) / TOP)},${Math.floor((y - this.y0) / TOP)}`)
