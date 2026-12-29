@@ -23,6 +23,7 @@ export function settings(d: Desk): Page {
   runs(); const beat = game ? setInterval(runs, 1000) : undefined
   const el = h('div', {},
     group('Picture', choice('quality', 'Quality', [['auto', 'Automatic'], ...QUALITIES.map((q): [Settings['quality'], string] => [q, NAMED[q] ?? q])], v.quality, set('quality')), told,
+      choice('rate', 'Frame rate', [['screen', 'Full'], ['60', '60'], ['half', 'Half']], v.rate, set('rate'), 'Fewer frames a second spare the battery and the fan. Full is as many as your screen shows.'),
       slider('hour', 'Time of day', [0, 23.75, 0.25], v.hour, (x) => clock(x, twelve), live('hour'), keep), full),
     group('View', choice('camera', 'Ride', [['eyes', 'Over the handlebars'], ['behind', 'From behind']], v.camera, (x) => { set('camera')(x); game?.view.cut() }), slider('fov', 'Field of view', [55, 95, 1], v.fov, (x) => `${x}°`, live('fov'), keep),
       onOff('labels', 'Map, street and speed', v.labels, (x) => { set('labels')(x); game?.label() })),

@@ -2,9 +2,9 @@
 // A picture of a spray holds no colour of its own: red is light and dark, green a number for each leaf (0 for the twig), blue what is yellower than the rest. The season gives the colours.
 // Until the photographs have come, simple ovals and plain grey stand in for them.
 import * as THREE from 'three/webgpu'
-import { attribute, cameraPosition, cameraViewMatrix, cross, dFdx, dFdy, dot, float, Fn, fract, fwidth, mix, positionLocal, positionWorld, screenCoordinate, smoothstep, texture, time, uniform, uv, varying, vec2, vec3 } from 'three/tsl'
+import { attribute, cameraPosition, cameraViewMatrix, cross, dFdx, dFdy, dot, float, Fn, fract, fwidth, mix, positionLocal, positionWorld, screenCoordinate, smoothstep, texture, uniform, uv, varying, vec2, vec3 } from 'three/tsl'
 import { rng } from '../geo/random.ts'
-import { air, clearOfRider } from './air.ts'
+import { air, clearOfRider, time } from './air.ts'
 import { BARKS, FORM_NAMES, type FormName, type Grown, SPRAYS } from './grow.ts'
 import { stockUrl } from './stock.ts'
 

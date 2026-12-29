@@ -23,6 +23,7 @@
     "perf:sim": "node scripts/perf-sim.ts",
     "perf:memory": "node scripts/perf-memory.ts",
     "perf:counts": "node scripts/perf-counts.ts",
+    "perf:still": "node scripts/perf-still.ts",
     "perf:load": "node scripts/load.ts",
     "play:menus": "node scripts/menus.ts",
     "check": "node scripts/check.mjs",

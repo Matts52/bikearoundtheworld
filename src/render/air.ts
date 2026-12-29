@@ -1,11 +1,14 @@
 // What the air and the light do, shared by every material: time of day, wind, reflections, and seeing past what hides the rider. The sky itself is in sky.ts.
 import * as THREE from 'three/webgpu'
-import { abs, attribute, cameraPosition, clamp, dot, equirectUV, float, Fn, fract, mix, normalWorld, positionLocal, positionWorld, screenCoordinate, smoothstep, texture, time, uniform, vec2, vec3, vec4 } from 'three/tsl'
+import { abs, attribute, cameraPosition, clamp, dot, equirectUV, float, Fn, fract, mix, normalWorld, positionLocal, positionWorld, renderGroup, screenCoordinate, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { rng } from '../geo/random.ts'
 
 /** What a part is made of, kept on each corner of the small models. */
 export const PART = { matt: 0, lamp: 1, leaf: 3 } as const
 
+/** Seconds that the wind has blown and the water has run. The view moves it on, and stops it with the world: three's own `time` goes on while the game is paused. */
+export const clock = { now: 0 }
+export const time = uniform(0).setGroup(renderGroup).onRenderUpdate(() => clock.now)
 /** Values every material reads. The view sets them; materials never need rebuilding when the light changes. */
 export const air = {
   night: uniform(0), sway: uniform(1), rider: uniform(new THREE.Vector3()), top: uniform(new THREE.Color()), middle: uniform(new THREE.Color()), haze: uniform(new THREE.Color()),

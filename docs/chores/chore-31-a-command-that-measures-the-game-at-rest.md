@@ -1,6 +1,6 @@
 # CHORE-31: A command that measures the game at rest
 
-Status: open, 2026-12-28. Joins wave 0 of [FRQ-24](../frq/frq-24-world-class-speed.md) beside the other measuring chores. Owner: `performance-engineer` agent. Size: small. Needed before: holding what [FRQ-58](../frq/frq-58-no-work-the-player-cannot-see.md) wins.
+Status: done in [cycle 10](../cycles/cycle-10-quiet-when-stopped.md), 2026-12-28: `npm run perf:still`. The earth worker's time is seen through its whole process. Joins wave 0 of [FRQ-24](../frq/frq-24-world-class-speed.md) beside the other measuring chores. Owner: `performance-engineer` agent. Size: small. Needed before: holding what [FRQ-58](../frq/frq-58-no-work-the-player-cannot-see.md) wins.
 
 ## Why
 

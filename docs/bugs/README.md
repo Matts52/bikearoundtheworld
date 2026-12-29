@@ -58,7 +58,7 @@ Something the game does wrong today. A bug says what happens, what should happen
 | [BUG-52](bug-52-nutrien-tower-missing.md) | Nutrien Tower is missing, and its neighbour is a block of flats | Matt, in play | High | fixed, `tests/sights.test.ts` and pictures beside dated photos |
 | [BUG-53](bug-53-baku-not-photoreal.md) | Baku does not look like a photograph of itself; the ground of every city could stay without its photographs | Matt, in play | High | fixed, `tests/surfaces-read.test.ts`, `tests/green.test.ts`; what is left is listed |
 | [BUG-54](bug-54-dragging-is-janky.md) | Dragging with the mouse is janky, on the bike and over the city | Matt, in play | High | fixed, `tests/game.test.ts` and `tests/flight.test.ts`; Matt has not tried it yet |
-| [BUG-55](bug-55-stopped-screens-draw-at-full-rate.md) | Stopped screens are drawn at full rate: paused costs 38 to 43% of a core, the 2D map 99.9% | Measurement | Medium; sharpest piece of FRQ-58 | open |
+| [BUG-55](bug-55-stopped-screens-draw-at-full-rate.md) | Stopped screens are drawn at full rate: paused costs 38 to 43% of a core, the 2D map 99.9% | Measurement | Medium; sharpest piece of FRQ-58 | fixed in [cycle 10](../cycles/cycle-10-quiet-when-stopped.md) |
 
 **Latent** means the fault is in the code and cannot be met in San Francisco or Saskatoon as they are built today. Each of these would show in Baku. BUG-2 to BUG-7 belong to [the Baku lifecycle](../cycles/baku-lifecycle.md), stage A. BUG-6 left that list on 2026-12-27: the Broadway and Stockton tunnels are downtown.
 

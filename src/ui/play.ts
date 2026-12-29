@@ -1,5 +1,6 @@
 // A city, once it is chosen: loading it, the ride's screen, the pause screen and the map to fly over. Fetched only when a city is wanted, for it brings three.js with it.
 import { Game, type State } from '../app/game.ts'
+import { Rate } from '../app/rest.ts'
 import type { Store } from '../app/save.ts'
 import type { Vec } from '../geo/coords.ts'
 import type { CitySettings } from '../world/cities.ts'
@@ -61,7 +62,7 @@ export async function play({ city, store, base, ask, ui, canvas, shell, side, te
   }
   shell.use(game.controls, false); shell.onBack = () => game.onMenu('back')
   addEventListener('pagehide', () => game.keepRide())
-  document.addEventListener('visibilitychange', () => { if (document.hidden) paused() })
+  document.addEventListener('visibilitychange', () => { if (document.hidden) paused(); else game.wake() })
 
   // For tests and pictures: ?ride=lon,lat (&look=degrees, 90 is north) starts at a place, ?ride=wiggle where the city's own ride begins. &auto lets the bike ride by itself.
   const ride = ask.get('ride') ?? '', at = ride.split(',').map(Number), place = at.length === 2 && at.every(Number.isFinite) ? game.local([at[0], at[1]]) : null
@@ -73,8 +74,11 @@ export async function play({ city, store, base, ask, ui, canvas, shell, side, te
   if (fresh && !ask.has('auto')) hud.teach()
 
   ui.prepend(hud.el, by, screen); game.onChange()
+  const rate = new Rate()
   const loop = (now: number) => {
     requestAnimationFrame(loop)
+    if (!rate.due(now, game.settings.rate)) return
+    game.every = rate.every
     const t = performance.now(); game.frame(now); game.frames.push(performance.now() - t); if (game.frames.length > 4000) game.frames.shift()
     if (game.state === 'riding') hud.update(now)
     else if (charted) plain.draw()
@@ -86,6 +90,8 @@ export async function play({ city, store, base, ask, ui, canvas, shell, side, te
 /** The city as lines from above: drag, scroll, and click a street to ride there. */
 function plainMap(game: Game, ui: HTMLElement, ride: (p: Vec) => void) {
   const canvas = h('canvas', { 'aria-label': 'Map of the city' }), el = h('div.plain', { hidden: true }, canvas, h('p', {}, 'Click a street to ride there'), h('button.main', { onclick: () => game.setState('riding') }, 'Ride on')), cam = { x: 0, y: 0, k: 0.25, turn: 0 }
+  /** What the last drawing was made from. The streets do not change, so the same again need not be drawn. */
+  let drawn = ''
   let held: [number, number, boolean] | null = null
   canvas.onpointerdown = (e) => { held = [e.clientX, e.clientY, false]; canvas.setPointerCapture(e.pointerId) }
   canvas.onpointermove = (e) => { if (!held) return; const dx = e.clientX - held[0], dy = e.clientY - held[1]; if (held[2] || Math.hypot(dx, dy) > 5) { cam.x -= dx / cam.k; cam.y += dy / cam.k; held = [e.clientX, e.clientY, true] } }
@@ -95,7 +101,8 @@ function plainMap(game: Game, ui: HTMLElement, ride: (p: Vec) => void) {
   return {
     open() { el.hidden = false; [cam.x, cam.y] = game.bike.p; el.querySelector('button')!.focus({ preventScroll: true }) }, close() { el.hidden = true },
     draw() {
-      const w = Math.round(innerWidth * devicePixelRatio), t = Math.round(innerHeight * devicePixelRatio); if (canvas.width !== w || canvas.height !== t) { canvas.width = w; canvas.height = t }
+      const { p, heading } = game.bike, now = [cam.x, cam.y, cam.k, p[0], p[1], heading, innerWidth, innerHeight, devicePixelRatio].join(); if (now === drawn) return
+      drawn = now; const w = Math.round(innerWidth * devicePixelRatio), t = Math.round(innerHeight * devicePixelRatio); if (canvas.width !== w || canvas.height !== t) { canvas.width = w; canvas.height = t }
       const ctx = canvas.getContext('2d')!, b = game.bike; drawStreets(ctx, game, innerWidth, innerHeight, cam)
       ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); drawRider(ctx, innerWidth / 2 + (b.p[0] - cam.x) * cam.k, innerHeight / 2 - (b.p[1] - cam.y) * cam.k, Math.PI / 2 - b.heading, 1.3)
     },

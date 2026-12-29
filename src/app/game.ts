@@ -24,6 +24,7 @@ import { outOfBox, Solid } from '../world/solid.ts'
 import { Controls } from './input.ts'
 import { Names } from './names.ts'
 import { type Fetch, Nearby } from './nearby.ts'
+import { Rest, type Scene } from './rest.ts'
 import { type Action, type Amount, type Life, mark, type Ride, Store } from './save.ts'
 import { Search } from './search.ts'
 import { Sky } from './sky.ts'
@@ -113,6 +114,10 @@ export class Game {
   private starting = false
   private held = 0
   private picture = false
+  /** Whether there is anything new to draw. */
+  private readonly rest = new Rest()
+  /** Milliseconds between pictures as the player chose, 0 for the screen's own. The page's loop keeps to it. */
+  every = 0
   private readonly geo
 
   constructor(city: City, store: Store, seed: number, fetch: Fetch) {
@@ -281,7 +286,7 @@ export class Game {
   frame(now: number) {
     const began = performance.now(), dt = Math.min(0.1, (now - this.last) / 1000 || STEP)
     // The pick is only made easier behind the title screen, where a change of picture surprises nobody.
-    if (this.state === 'title' && this.settings.quality === 'auto') this.tuner.add(now - this.last)
+    if (this.state === 'title' && this.settings.quality === 'auto') this.tuner.add((now - this.last) / Math.max(1, this.every / (1000 / 60)))
     this.last = now
     this.controls.poll(); this.controls.turnView(dt, this.state === 'riding' && this.bike.v > 1, this.settings.calm)
     const live = !this.starting && (this.state === 'riding' || this.state === 'title')
@@ -293,17 +298,30 @@ export class Game {
     } else if (this.state === 'paused') this.traffic.fade(dt, this.bike) // turned down on the pause screen: seen at once
     // The world moves in whole steps; the picture shows the moment in between, so motion is smooth at any screen rate.
     const b = this.bike, ahead = live && !this.held ? this.bank : 0, shown: Bike = { ...b, p: [b.p[0] + Math.cos(b.heading) * b.v * ahead, b.p[1] + Math.sin(b.heading) * b.v * ahead], heading: b.heading + b.yaw * ahead, odometer: b.odometer + Math.abs(b.v) * ahead }
-    this.view.draw(shown, this.traffic, (this.tick % 2 ? 0.5 : 0) + ahead / STEP / 2, this.sky.aim(this.look(), dt), dt)
+    const look = this.sky.aim(this.look(), dt), scene = this.scene
+    if (this.rest.due(scene, scene === 'live' ? '' : this.sign(), this.view.busy || (scene === 'still' && this.traffic.fading), this.view.building)) {
+      this.view.every = this.every
+      this.view.draw(shown, this.traffic, (this.tick % 2 ? 0.5 : 0) + ahead / STEP / 2, look, dt)
+    } else this.view.aside()
     // In the same turn as the drawing: afterwards the canvas may be empty.
     if (this.picture) { this.picture = false; this.savePicture() }
     if (this.state === 'riding') { this.sound.volume = this.settings.volume; this.sound.update(this.bike, input, this.traffic, dt) }
     this.frames.push(performance.now() - began); if (this.frames.length > 4000) this.frames.splice(0, 2000)
   }
+  /** What there is to see of the city. A start is always drawn: it readies the graphics card for the ride, also where the plain map lies over it. */
+  private get scene(): Scene {
+    if (this.starting || this.sky.flight.up) return 'live'
+    return this.state === 'paused' ? 'still' : this.state === 'map' ? 'covered' : 'live'
+  }
+  /** All that a picture without a ride in it depends on, except what the view itself knows. */
+  private sign() { return `${JSON.stringify(this.settings)} ${this.quality}` }
+  /** Draws for a moment, for a script that changed the world behind the game's back. */
+  wake() { this.rest.wake() }
   private look(): Look {
     const s = this.settings, b = this.bike, { orbit } = this.controls, title = this.state === 'title' && !this.choosing
     // Stairs are felt, one tread after the other, about 30 cm deep.
     const pose: Pose = { ...b.pose, hop: b.pose.hop + this.rough * (0.5 - 0.5 * Math.cos((b.odometer / 0.3) * 2 * Math.PI)) * (s.calm ? 0.012 : 0.035) }
-    const look: Look = { camera: title ? 'behind' : s.camera, back: this.controls.look(), fov: title ? 62 : s.camera === 'behind' ? s.fov - 10 : s.fov, calm: s.calm, motor: s.bike === 'electric', quality: this.quality, air: airAt(s.hour), hour: s.hour, orbit: title ? undefined : { ...orbit }, pose }
+    const look: Look = { camera: title ? 'behind' : s.camera, back: this.controls.look(), fov: title ? 62 : s.camera === 'behind' ? s.fov - 10 : s.fov, calm: s.calm, motor: s.bike === 'electric', quality: this.quality, air: airAt(s.hour), hour: s.hour, still: this.state === 'paused', orbit: title ? undefined : { ...orbit }, pose }
     if (this.state === 'photo') {
       const h = b.heading + orbit.yaw, far = 5 / orbit.near ** 1.8, z = b.z + 1.1, out = Math.cos(orbit.pitch) * far, x = b.p[0] - Math.cos(h) * out, y = b.p[1] - Math.sin(h) * out
       look.above = { eye: [x, y, Math.max(z - Math.sin(orbit.pitch) * far, this.city.ground.height(x, y, b.z) + 0.3)], at: [b.p[0], b.p[1], z], fov: 50 }

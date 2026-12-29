@@ -4,7 +4,7 @@
 import * as THREE from 'three/webgpu'
 import { attribute, float, fwidth, mix, smoothstep, texture, vec2, vec3, vec4 } from 'three/tsl'
 import { air, clearOfRider } from './air.ts'
-import { leaning, stockUrl, surface, wallLayer, type WallName } from './stock.ts'
+import { arrived, leaning, stockUrl, surface, wallLayer, type WallName } from './stock.ts'
 
 type N = any
 type V3 = [number, number, number]
@@ -30,7 +30,7 @@ export async function openLetters() {
   page.dispose(); page.image = { data: one, width: b.width, height: b.height } as never; page.minFilter = THREE.LinearMipmapLinearFilter; page.magFilter = THREE.LinearFilter; page.generateMipmaps = true; page.anisotropy = 8; page.needsUpdate = true
   size.set(b.width, b.height); book = b
   for (const again of [...waiting]) { again(); await new Promise((ok) => setTimeout(ok)) }
-  waiting.clear()
+  waiting.clear(); arrived()
 }
 
 let made: { panels: THREE.Material; letters: THREE.Material } | null = null

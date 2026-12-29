@@ -23,6 +23,7 @@ import { Grove } from './grove.ts'
 import { ParkTrees } from './trees.ts'
 import { standing } from '../world/standing.ts'
 import { bin, fruit, hoopRack, hydrant, lampPost, merge, newsBox, rod, roundRack, shedBay, signalHead, signalMast, signalPost, signPost, slatBench, treeGuard, utilityPole, walkHead } from './shapes.ts'
+import { arrived } from './stock.ts'
 
 export { Signals } from './lights.ts'
 
@@ -98,6 +99,7 @@ export class Still {
         this.kinds[k] = pool([{ geometry: fine, material, tinted }], { reach, shadow: true, far: [{ geometry: plain, material, tinted }], farShadow: false, detail: 0.3 })
         for (const [key, items] of held) { was?.drop(key); this.pools.put(this.kinds[k], key, items) } was?.fill([0, 0], { reach: 0, fine: 0 } as never)
       }
+      arrived()
     }, (e) => console.warn('No borrowed models', e))
   }
   *build(key: string, tile: PackTile, parked: Parked[]): Generator<void, Block> {

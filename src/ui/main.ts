@@ -37,7 +37,7 @@ async function go(id: string) {
   try {
     await tell(0.02, 'Fetching the game')
     const { play } = await code(), game = await play({ city, store, base, ask, ui, canvas, shell, side, tell, leave })
-    Object.assign(window, { game }); keys.riding = false; cancelAnimationFrame(beat)
+    Object.assign(window, { game }); keys.riding = false; polling = false
     progress.classList.add('done'); setTimeout(() => progress.remove(), 600)
     root.dataset.ready = 'yes'; void map?.land(); map = null
   } catch (e) { failed(e as Error, city.name) }
@@ -52,8 +52,9 @@ function failed(error: Error, name: string) {
 function leave() { const to = new URL(location.href); for (const k of ['city', 'ride', 'look', 'auto']) to.searchParams.delete(k); location.assign(to) }
 
 // ---------- The gamepad works on the map too, before there is a game to ask for it.
-let beat = 0
-const poll = () => { keys.poll(); beat = requestAnimationFrame(poll) }
+let polling = true
+/** At every turn of the screen once there is a gamepad; before that now and then, for asking keeps an idle page awake. */
+const poll = () => { if (!polling) return; keys.poll(); if (navigator.getGamepads?.().some((p) => p)) requestAnimationFrame(poll); else setTimeout(poll, 50) }
 shell.use(keys, true); shell.onBack = () => { if (going) return; if (side.open) side.toggle(false); else map?.focus() }
 
 if (store.problem || store.notice) ui.append(h('p.alert', { role: 'alert' }, [store.problem, store.notice].filter(Boolean).join(' ')))

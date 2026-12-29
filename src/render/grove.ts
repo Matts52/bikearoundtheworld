@@ -6,6 +6,7 @@ import { BAND, type Edges, edges, FAR, farLayer, farMaterial, forgetSmall, leafM
 import { type FormName, FORMS, grow, type Grown, type Tree3 } from './grow.ts'
 import { type Item, Pool } from './pool.ts'
 import type { Level } from './presets.ts'
+import { arrived } from './stock.ts'
 
 /** One tree or shrub, in metres: its foot, crown width and height, the bare trunk below, the trunk's radius. */
 export interface Sprout { form: FormName; look: number; p: Vec; foot: number; wide: number; high: number; clear: number; r: number; turn: number; lean: [number, number]; /** How far its leaves have turned, and how many are gone, 0 to 1. */ gone: number; bare: number; green: THREE.Color; turned: THREE.Color }
@@ -55,13 +56,13 @@ const toPaint = new Set<string>(); let painting = false, asked = false
 async function paintAll() {
   if (painting) return
   painting = true
-  while (toPaint.size) { for (const key of [...toPaint].slice(0, 2)) { toPaint.delete(key); const [form, look] = key.split(' '); portrait(form as FormName, Number(look), model(key).mid, FORMS[form as FormName]) } if (toPaint.size % 6 === 0) pictures.far.needsUpdate = true; await new Promise((ok) => setTimeout(ok, 4)) }
+  while (toPaint.size) { for (const key of [...toPaint].slice(0, 2)) { toPaint.delete(key); const [form, look] = key.split(' '); portrait(form as FormName, Number(look), model(key).mid, FORMS[form as FormName]) } if (toPaint.size % 6 === 0) { pictures.far.needsUpdate = true; arrived() } await new Promise((ok) => setTimeout(ok, 4)) }
   painting = false
 }
 /** Asks for the photographs, once for the page. */
 function ask() {
   if (asked) return
-  asked = true; openLeaves().then(() => { forgetSmall(); for (const k of grown.keys()) toPaint.add(k); void paintAll() }, (e) => console.warn('No photographed leaves', e))
+  asked = true; openLeaves().then(() => { arrived(); forgetSmall(); for (const k of grown.keys()) toPaint.add(k); void paintAll() }, (e) => console.warn('No photographed leaves', e))
 }
 
 export interface Span { near: number; mid: number; reach: number; far: boolean }

@@ -55,6 +55,10 @@ export const pull = async (name: string) => { const r = await fetch(`${base}stoc
 export const setBase = (b: string) => { base = b }
 export const stockUrl = (name: string) => `${base}stock/${name}`
 
+/** How often something fetched has been put in its place. A picture that stands still is drawn again when this goes up: whoever puts up something late calls `arrived`. */
+export const news = { count: 0 }
+export const arrived = () => { news.count++ }
+
 /** Fetches the photographs and puts them in place of the flat colours. Rejects only if there are none. `pack`: the graphics card can read colours packed eight to one. */
 export async function openSurfaces(pack: boolean) {
   const about = await (await pull('surfaces/surfaces.json')).json() as Record<Stack, { mean: [number, number, number] }[]>, worker = new Worker(new URL('./stock-worker.ts', import.meta.url), { type: 'module' })
@@ -69,7 +73,7 @@ export async function openSurfaces(pack: boolean) {
         stacks[stack].colour = t as never; colour.dispose()
       } else { colour.dispose(); colour.image = { data: told.colour[0], width: SIZE, height: SIZE, depth: n } as never; colour.needsUpdate = true }
       // What a building's own colour is divided by must be the mean of what was photographed, not of our stand-in.
-      about[stack].forEach(({ mean: [r, g, b] }, k) => (stacks[stack].mean.array[k] as THREE.Color).setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace))
+      about[stack].forEach(({ mean: [r, g, b] }, k) => (stacks[stack].mean.array[k] as THREE.Color).setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace)); arrived()
     }
   } finally { worker.terminate() }
 }

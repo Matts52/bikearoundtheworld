@@ -1,6 +1,6 @@
 # FRQ-58: No work the player cannot see
 
-Status: requested. Asked by Matt on 2026-12-28: reduce the system load, beside the load time. Requirement: RIDE-1 (the ride must stay smooth while this is built). Evidence: [research 15](../research/15-what-the-machine-does-when-the-player-stops.md). Sharpest piece: [BUG-55](../bugs/bug-55-stopped-screens-draw-at-full-rate.md). Lead: `gameplay-engineer` agent, with the `rendering-engineer` agent. Sits beside [FRQ-24](frq-24-world-class-speed.md), which owns the cost of a frame while riding; this request owns how often frames are made at all.
+Status: parts A, B and C built in [cycle 10](../cycles/cycle-10-quiet-when-stopped.md); part D looked at there, with nothing to drop. Open: Matt's ten minutes with an ear on the fan, and the two questions below. Asked by Matt on 2026-12-28: reduce the system load, beside the load time. Requirement: RIDE-1 (the ride must stay smooth while this is built). Evidence: [research 15](../research/15-what-the-machine-does-when-the-player-stops.md). Sharpest piece: [BUG-55](../bugs/bug-55-stopped-screens-draw-at-full-rate.md). Lead: `gameplay-engineer` agent, with the `rendering-engineer` agent. Sits beside [FRQ-24](frq-24-world-class-speed.md), which owns the cost of a frame while riding; this request owns how often frames are made at all.
 
 ## Request
 

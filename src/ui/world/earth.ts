@@ -2,6 +2,8 @@
 // Plain WebGL in one small file, so that the map is there long before three.js is. It runs in a worker where the browser can: loading a city keeps the page busy, and the flight goes on.
 import { BOXES, type Cam, flight, sunAt, xOf } from './chart.ts'
 
+/** Widths of the earth that the clouds drift in a second, and the frames a second drawn when nothing else moves. */
+const DRIFT = 0.00022, IDLE = 10
 const VERTEX = `#version 300 es
 void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4. - 1., 0, 1); }`
 const FRAGMENT = `#version 300 es
@@ -43,7 +45,7 @@ void main() {
   float far = smoothstep(.02, .16, cam.z); // clouds and night belong to the view from far away
   light = mix(1., light, far); dusk *= far; up = mix(.8, up, far);
   vec3 sunny = mix(vec3(1.2, .96, .78), vec3(1.16, 1.12, 1.05), smoothstep(.05, .5, up)) * (.62 + .75 * max(up, 0.));
-  vec2 drift = vec2(-time * .00022, 0.), lean = vec2(.0016 * sin(radians(lon - sun.x)), -.0008);
+  vec2 drift = vec2(-time * ${DRIFT}, 0.), lean = vec2(.0016 * sin(radians(lon - sun.x)), -.0008);
   float sees = soft(sky, uv + drift, dx, dy).r, lamps = soft(lights, uv, dx, dy).r;
   float low = smoothstep(-66., -48., deg.y) * smoothstep(78., 66., deg.y) * ready * far;
   float cloud = smoothstep(.3, 1., sees) * low, shade = smoothstep(.3, 1., soft(sky, uv + drift + lean, dx, dy).r) * low;
@@ -129,8 +131,12 @@ export class Earth {
     // Nothing moves with reduced motion: draw only what changed.
     const fade = (v: number, on: boolean) => (on ? Math.min(1, v + dt / 0.7) : v), old = [this.sky, this.sharp, ...this.have, this.sun].join()
     this.sky = fade(this.sky, this.open.sky); this.sharp = fade(this.sharp, this.open.sharp); this.have = this.have.map((v, i) => fade(v, this.got[i]))
-    const turn = ((this.want - this.sun + 540) % 360) - 180; this.sun = this.still ? this.want : this.sun + turn * (1 - Math.exp(-dt * 3.2))
-    if (this.still && !this.dirty && !this.landing && old === [this.sky, this.sharp, ...this.have, this.sun].join()) return
+    const turn = ((this.want - this.sun + 540) % 360) - 180; this.sun = this.still || Math.abs(turn) < 0.01 ? this.want : this.sun + turn * (1 - Math.exp(-dt * 3.2))
+    // Otherwise only the clouds drift: so many frames that they move by a quarter of a dot in each, and at least a few.
+    if (!this.dirty && !this.landing && old === [this.sky, this.sharp, ...this.have, this.sun].join()) {
+      if (this.still) return
+      if (!this.goal && now - this.last < 1000 / Math.max(IDLE, (DRIFT * this.canvas.width * 4) / this.cam.w) - 4) return
+    }
     const first = !this.last; this.last = now; this.dirty = false
     let tilt = 0, cam = this.cam
     if (this.goal) { const f = this.still ? { x: xOf(this.goal.lon), y: flight(this.from!, this.goal.lon, this.goal.lat, 99).y, w: 1.4 / 360, tilt: 0 } : flight(this.from!, this.goal.lon, this.goal.lat, (now - this.goal.t) / 1000); cam = f; tilt = f.tilt }

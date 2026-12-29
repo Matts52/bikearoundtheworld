@@ -6,6 +6,7 @@ import { type Crew, Crowd, openCrew, TURNS } from './crew.ts'
 import { nearArm, sit, type Touch } from './seat.ts'
 import { AXIS, CRANK, CYCLE, DARK, FRONT, GRIP, HEAD, HUB, PEDAL, REAR, WHEEL } from './cycle.ts'
 import { bar, blob, finish, join, type P3, sheet, tube, turned } from './finish.ts'
+import { arrived } from './stock.ts'
 
 export const BONES = { thigh: 0.44, shin: 0.44, arm: 0.29, forearm: 0.265, crank: CRANK, wheel: WHEEL }
 const HIP = 0.085, SHOULDER = 0.18
@@ -144,7 +145,7 @@ const STRAIGHT = touch(0), LAST = { crank: 0, down: 0, look: 0, steer: 0, stand:
 let crew: Crew | null = null, asked = false
 /** The people, or null until they are here. The first to ask sends for them; without a page there are none. */
 export function people(): Crew | null {
-  if (!asked) { asked = true; if (typeof document !== 'undefined') openCrew((c, f, turn, out) => sit(c, f, { ...LAST, crank: ((turn % TURNS) / TURNS) * Math.PI * 2, down: turn === TURNS ? 1 : 0 }, STRAIGHT, out)).then((c) => { crew = c }, (e) => console.warn('No people', e)) }
+  if (!asked) { asked = true; if (typeof document !== 'undefined') openCrew((c, f, turn, out) => sit(c, f, { ...LAST, crank: ((turn % TURNS) / TURNS) * Math.PI * 2, down: turn === TURNS ? 1 : 0 }, STRAIGHT, out)).then((c) => { crew = c; arrived() }, (e) => console.warn('No people', e)) }
   return crew
 }
 /** Which of them someone is: made up from the looks, and always the same for the same looks. */
