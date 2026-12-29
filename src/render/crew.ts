@@ -2,8 +2,8 @@
 // The corners of all figures lie in one picture and the poses of all moves in another. The card looks both up, so one draw can hold
 // different people in different steps, and moving a person costs the script sixteen numbers.
 import * as THREE from 'three/webgpu'
-import { attribute, cameraViewMatrix, cross, dFdx, dFdy, dot, float, Fn, fract, int, ivec2, mix, positionWorld, screenCoordinate, smoothstep, texture, textureLoad, varyingProperty, vec2, vec3, vec4, vertexIndex } from 'three/tsl'
-import { stockUrl } from './stock.ts'
+import { attribute, cameraViewMatrix, cross, dFdx, dFdy, dot, float, Fn, fract, int, ivec2, mix, positionWorld, screenCoordinate, smoothstep, texture, textureLoad, uniform, varyingProperty, vec2, vec3, vec4, vertexIndex } from 'three/tsl'
+import { card, castMayCome, send, sheets, stockUrl } from './stock.ts'
 
 type N = any // a node of three's shading language; its types say less than they cost
 export type MoveName = 'walk' | 'stroll' | 'stand' | 'wait' | 'phone'
@@ -43,26 +43,42 @@ export class Crew {
   readonly skins: THREE.DataArrayTexture
   /** Corners to draw at each level: as many as the figure with the most. */
   readonly most = [0, 0, 0]
+  /** Whether everyone has their clothes. The rider has a sharper picture and does not wait for it. */
+  dressed = false
+  /** Called when the rider's own pictures are in, or cannot be had: they go before everybody else's. */
+  seated!: () => void
+  readonly first = new Promise<void>((ok) => { this.seated = ok })
   private rows: Float32Array
-  constructor(file: File, bin: ArrayBuffer, skins: THREE.DataArrayTexture) {
+  constructor(file: File, skins: THREE.DataArrayTexture) {
     this.skins = skins; this.riders = file.riders; this.names = file.bones.map(([n]) => n); this.index = new Map(this.names.map((n, i) => [n, i])); this.parents = file.bones.map(([, p]) => (p === null ? -1 : this.index.get(p)!))
     const all = file.people.flatMap((p) => p.levels), total = all.reduce((a, l) => a + l.corners, 0), order = all.reduce((a, l) => a + l.triangles * 3, 0)
-    const float32 = (cells: number, each: number) => new Float32Array(WIDE * Math.ceil(cells / WIDE) * each), corners = float32(total * 2, 4), ids = float32(order, 1)
-    let c = 0, k = 0, row = 0
+    const float32 = (cells: number, each: number) => new Float32Array(WIDE * Math.ceil(cells / WIDE) * each)
+    let k = 0, row = 0
     const bones = this.names.length
     for (const p of file.people) {
       const levels = p.levels.map((l, i) => {
-        const where = new Int16Array(bin, l.where, l.corners * 3), slant = new Uint8Array(bin, l.slant, l.corners * 2), uv = new Uint16Array(bin, l.uv, l.corners * 2), b = new Uint8Array(bin, l.bones, l.corners * 4), w = new Uint8Array(bin, l.weights, l.corners * 4), list = new Uint16Array(bin, l.ids, l.triangles * 3), from = k
-        for (let j = 0; j < l.corners; j++) corners.set([where[j * 3] / 14000, where[j * 3 + 1] / 14000, where[j * 3 + 2] / 14000, (uv[j * 2] >> 4) + (uv[j * 2 + 1] >> 4) * 4096, slant[j * 2] + slant[j * 2 + 1] * 256, b[j * 4] + b[j * 4 + 1] * 64 + b[j * 4 + 2] * 4096 + b[j * 4 + 3] * 262144, w[j * 4] + w[j * 4 + 1] * 256 + w[j * 4 + 2] * 65536, 0], (c + j) * 8)
-        for (let j = 0; j < list.length; j++) ids[k + j] = c + list[j]
-        c += l.corners; k += list.length; this.most[i] = Math.max(this.most[i], list.length)
-        return { from, corners: list.length }
+        const from = k, corners = l.triangles * 3; k += corners; this.most[i] = Math.max(this.most[i], corners)
+        return { from, corners }
       })
       const moves = Object.fromEntries((Object.keys(p.moves) as MoveName[]).map((m) => { const f = file.moves[`${p.sex}-${m}`], at = row; row += f.frames; return [m, { at, frames: f.frames, seconds: f.seconds, round: f.round, stride: p.moves[m].stride }] })) as Record<MoveName, Move>
       this.figures.push({ id: p.id, sex: p.sex, long: p.long, rest: p.rest.map((r) => new THREE.Vector3(r[0], r[1], r[2])), facing: p.rest.map((r) => new THREE.Quaternion(r[3], r[4], r[5], r[6])), levels, moves, ride: row }); row += TURNS + 1
     }
     this.rows = new Float32Array(bones * 12 * row)
-    this.corners = plain(corners, WIDE, THREE.RGBAFormat); this.ids = plain(ids, WIDE, THREE.RedFormat); this.poses = plain(this.rows, bones * 3, THREE.RGBAFormat)
+    this.corners = plain(float32(Math.max(1, total * 2), 4), WIDE, THREE.RGBAFormat); this.ids = plain(float32(Math.max(1, order), 1), WIDE, THREE.RedFormat); this.poses = plain(this.rows, bones * 3, THREE.RGBAFormat)
+  }
+  /** Reads the corners of everybody, a level of a figure at a time. */
+  async lay(file: File, bin: ArrayBuffer) {
+    const corners = this.corners.image.data as unknown as Float32Array, ids = this.ids.image.data as unknown as Float32Array; let c = 0, k = 0
+    for (const p of file.people) for (const l of p.levels) {
+      const where = new Int16Array(bin, l.where, l.corners * 3), slant = new Uint8Array(bin, l.slant, l.corners * 2), uv = new Uint16Array(bin, l.uv, l.corners * 2), b = new Uint8Array(bin, l.bones, l.corners * 4), w = new Uint8Array(bin, l.weights, l.corners * 4), list = new Uint16Array(bin, l.ids, l.triangles * 3)
+      for (let j = 0, o = c * 8; j < l.corners; j++, o += 8) {
+        corners[o] = where[j * 3] / 14000; corners[o + 1] = where[j * 3 + 1] / 14000; corners[o + 2] = where[j * 3 + 2] / 14000; corners[o + 3] = (uv[j * 2] >> 4) + (uv[j * 2 + 1] >> 4) * 4096
+        corners[o + 4] = slant[j * 2] + slant[j * 2 + 1] * 256; corners[o + 5] = b[j * 4] + b[j * 4 + 1] * 64 + b[j * 4 + 2] * 4096 + b[j * 4 + 3] * 262144; corners[o + 6] = w[j * 4] + w[j * 4 + 1] * 256 + w[j * 4 + 2] * 65536
+      }
+      for (let j = 0; j < list.length; j++) ids[k + j] = c + list[j]
+      c += l.corners; k += list.length; await breath()
+    }
+    this.corners.needsUpdate = this.ids.needsUpdate = true
   }
   /** Works out every pose of every figure, a figure at a time so that no frame waits long. */
   async bake(file: File, bin: ArrayBuffer, ride: (crew: Crew, f: Figure, turn: number, out: Body) => void) {
@@ -78,7 +94,7 @@ export class Crew {
       }
       const head = this.index.get('Head')!; this.heads[i] = []
       for (let t = 0; t <= TURNS; t++) { ride(this, f, t, body); this.write(f, body, this.rows, f.ride + t, false); this.heads[i][t] = new THREE.Matrix4().compose(body.at[head], body.turn[head], ONE) }
-      await new Promise((ok) => setTimeout(ok))
+      await breath()
     }
     this.poses.needsUpdate = true
   }
@@ -101,6 +117,7 @@ export class Crew {
     }
   }
 }
+const breath = () => new Promise((ok) => setTimeout(ok))
 const plain = (data: Float32Array, width: number, format: THREE.PixelFormat) => { const t = new THREE.DataTexture(data as never, width, data.length / width / (format === THREE.RGBAFormat ? 4 : 1), format, THREE.FloatType); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return t }
 /** A picture for poses that change in every frame. */
 export const liveRows = (crew: Crew, rows: number) => plain(new Float32Array(crew.names.length * 12 * rows), crew.names.length * 3, THREE.RGBAFormat)
@@ -133,7 +150,7 @@ export function crewMaterial(crew: Crew, poses: THREE.Texture, own?: { colour: T
     // Gloves have a thickness, and so have sleeves: some figures came with bare arms.
     let spot: N = a.xyz
     // Hair that would come through the helmet is pressed down under it.
-    if (own) { const c = own.jacket.crown, mid: N = vec3(c.x, c.y, c.z), out: N = a.xyz.sub(mid).toVar(), far: N = out.div(vec3(ROOMY.x, ROOMY.y, ROOMY.z)).length().max(1); spot = mid.add(out.div(mix(float(1), far, smoothstep(c.y - 0.045, c.y - 0.01, a.y)))) }
+    if (own) { const c = own.jacket.crown, mid: N = uniform(c), out: N = a.xyz.sub(mid).toVar(), far: N = out.div(vec3(ROOMY.x, ROOMY.y, ROOMY.z)).length().max(1); spot = mid.add(out.div(mix(float(1), far, smoothstep(mid.y.sub(0.045), mid.y.sub(0.01), a.y)))) }
     const p: N = vec4(own ? spot.add(n.mul(hand.mul(own.gloves).mul(0.0028).add(smoothstep(0.2, 0.8, part.x).mul(hand.oneMinus()).mul(0.005)))) : a.xyz, 1)
     if (own) { vPart.assign(part); vRest.assign(vec2(a.y, a.z.abs().sub(a.y))) }
     vNormal.assign(spin(vec3(dot(r0.xyz, n), dot(r1.xyz, n), dot(r2.xyz, n)))); const w: N = int(a.w); vUv.assign(vec2(w.bitAnd(4095), w.shiftRight(12)).add(0.5).div(4096)); vMore.assign(vec3(who.z, who.w, play.w))
@@ -148,8 +165,9 @@ export function crewMaterial(crew: Crew, poses: THREE.Texture, own?: { colour: T
   const speck = fract(fract(dot(screenCoordinate, vec2(0.06711056, 0.00583715))).mul(52.9829189)); m.maskNode = skin.a.greaterThan(0.45).and(vMore.z.greaterThan(speck)); m.maskShadowNode = vMore.z.greaterThan(0.3).and(skin.a.greaterThan(0.45))
   if (own) {
     // The jacket keeps the folds of the clothes under it and loses their colours: each dot is set against the cloth around it.
-    const { hem, chest, elbow, wrist } = own.jacket, grey = (c: N): N => c.rgb.dot(vec3(0.3, 0.6, 0.1)).add(0.004), fold: N = grey(skin).div(grey((texture(own.colour, vUv) as N).level(5))).clamp(0.45, 1.5).pow(0.7), on: N = smoothstep(hem - 0.003, hem + 0.003, vRest.x).mul(head.oneMinus()).mul(smoothstep(0.5, 0.46, vPart.y))
-    const stripe = (x: N, middle: number, half: number): N => smoothstep(half + 0.002, half - 0.002, x.sub(middle).abs()), band: N = mix(stripe(vRest.x, chest, 0.04), stripe(vRest.y, elbow + (wrist - elbow) * 0.55, 0.03), smoothstep(0.45, 0.55, vPart.x))
+    // Measures go in as numbers beside the program, not in it: one program then serves every rider, and it is ready before the first has come.
+    const hem: N = uniform(own.jacket.hem), chest: N = uniform(own.jacket.chest), sleeve: N = uniform(own.jacket.elbow + (own.jacket.wrist - own.jacket.elbow) * 0.55), grey = (c: N): N => c.rgb.dot(vec3(0.3, 0.6, 0.1)).add(0.004), fold: N = grey(skin).div(grey((texture(own.colour, vUv) as N).level(5))).clamp(0.45, 1.5).pow(0.7), on: N = smoothstep(hem.sub(0.003), hem.add(0.003), vRest.x).mul(head.oneMinus()).mul(smoothstep(0.5, 0.46, vPart.y))
+    const stripe = (x: N, middle: N, half: number): N => smoothstep(half + 0.002, half - 0.002, x.sub(middle).abs()), band: N = mix(stripe(vRest.x, chest, 0.04), stripe(vRest.y, sleeve, 0.03), smoothstep(0.45, 0.55, vPart.x))
     const paint = (c: string): N => { const { r, g, b } = new THREE.Color(c); return vec3(r, g, b) }, worn: N = mix(skin.rgb, mix(paint(LOOK.jacket), paint(LOOK.band), band).mul(fold), on)
     // Gloves are painted on: wool with a seam at the wrist and a grain. From the rider's own eyes only the arms are seen, but the shadow keeps the rest.
     const glove: N = smoothstep(0.46, 0.5, vPart.y).mul(own.gloves), grain: N = fract(vUv.x.mul(900).sin().mul(43.7).add(vUv.y.mul(1100).sin().mul(17.3))), cuff: N = smoothstep(0.46, 0.5, vPart.y).mul(smoothstep(0.66, 0.6, vPart.y))
@@ -202,20 +220,36 @@ export function during(m: Move, at: number, out: { a: number; b: number; t: numb
   const i = Math.min(Math.floor(f), last); out.a = m.at + i; out.b = m.at + (m.round ? (i + 1) % m.frames : Math.min(i + 1, last)); out.t = f - i; return out
 }
 
-const dots = async (url: string) => { const r = await fetch(url); if (!r.ok || /html/.test(r.headers.get('content-type') ?? '')) throw new Error(`no ${url}`); const b = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), c = new OffscreenCanvas(b.width, b.height), g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(b, 0, 0); b.close(); return g.getImageData(0, 0, c.width, c.height).data }
+/** Nobody, in the same form: with it the card's programs for people are made while the city loads, so that nothing stalls when they come. */
+const nobody = () => { const t = new THREE.DataArrayTexture(new Uint8Array(4), 1, 1, 1); likeSkin(t); t.needsUpdate = true; const c = new Crew({ size: 1, riders: [], bones: [['Hips', null]], people: [], moves: {} }, t); c.most.fill(3); return c }
+const likeSkin = (t: THREE.DataArrayTexture) => { t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4 }
+export function understudies(): THREE.Group {
+  const c = nobody(), g = new THREE.Group(), own = (d: number[]) => { const t = new THREE.DataTexture(new Uint8Array(d), 1, 1); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t }, colour = own([0, 0, 0, 0]); colour.colorSpace = THREE.SRGBColorSpace
+  g.add(new Crowd(c, [1]).group, new Crowd(c, [1], crewMaterial(c, liveRows(c, 1), { colour, slope: own([128, 128, 255, 255]), eyes: uniform(0), gloves: uniform(0), jacket: { hem: 0, chest: 0, elbow: 0, wrist: 0, crown: new THREE.Vector3() } })).group); return g
+}
+
 let opened: Promise<Crew> | null = null
-/** Fetches the people, once. Rejects if there are none: then the plain figures stay. */
-export const openCrew = (ride: (crew: Crew, f: Figure, turn: number, out: Body) => void): Promise<Crew> => (opened ??= (async () => {
+/** Fetches the people, once, when the start has what it needs. Here as soon as they can move; their clothes follow, four at a time (`dressed`). Rejects if there are none: then the plain figures stay. */
+export const openCrew = (ride: (crew: Crew, f: Figure, turn: number, out: Body) => void, dressed: () => void): Promise<Crew> => (opened ??= (async () => {
+  await castMayCome
   const get = async (n: string) => { const r = await fetch(stockUrl(`people/${n}`)); if (!r.ok || /html/.test(r.headers.get('content-type') ?? '')) throw new Error(`no ${n}`); return r }
   const [file, bin] = await Promise.all([get('people.json').then((r) => r.json() as Promise<File>), get('people.bin').then((r) => r.arrayBuffer())]), size = file.size, n = file.people.length, data = new Uint8Array(size * size * 4 * n)
-  await Promise.all(Array.from({ length: Math.ceil(n / 4) }, async (_, i) => { const [c, h] = await Promise.all(['skins', 'holes'].map((x) => dots(stockUrl(`people/${x}-${i}.avif`)))); for (let k = 3; k < c.length; k += 4) c[k] = h[k - 3]; data.set(c, i * 4 * size * size * 4) }))
-  const skins = new THREE.DataArrayTexture(data, size, size, n); skins.colorSpace = THREE.SRGBColorSpace; skins.minFilter = THREE.LinearMipmapLinearFilter; skins.magFilter = THREE.LinearFilter; skins.generateMipmaps = true; skins.anisotropy = 4; skins.needsUpdate = true
-  const crew = new Crew(file, bin, skins); await crew.bake(file, bin, ride); return crew
+  const skins = new THREE.DataArrayTexture(data, size, size, n); likeSkin(skins)
+  const crew = new Crew(file, skins); await crew.lay(file, bin); await crew.bake(file, bin, ride)
+  for (const t of [crew.corners, crew.ids, crew.poses]) { card.upload?.(t); await breath() }
+  void (async () => {
+    await crew.first
+    for (let i = 0; i * 4 < n; i++) data.set((await sheets.joined(`people/skins-${i}.avif`, `people/holes-${i}.avif`)).subarray(0, data.length - i * 4 * size * size * 4), i * 4 * size * size * 4)
+    await send(skins); crew.dressed = true; dressed()
+  })().catch((e) => console.warn('No clothes for the people; plain figures stay', e))
+  return crew
 })())
 /** The sharper picture of one who can be the rider. */
 export async function openOwn(crew: Crew, figure: number): Promise<{ colour: THREE.Texture; slope: THREE.Texture }> {
-  const [c, s] = await Promise.all(['', '-slope'].map((x) => dots(stockUrl(`people/rider-${figure}${x}.avif`)))), size = Math.sqrt(c.length / 4), half = crew.skins.image.width, all = crew.skins.image.data as Uint8Array, from = figure * half * half * 4
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) c[(y * size + x) * 4 + 3] = all[from + ((y >> 1) * half + (x >> 1)) * 4 + 3]
-  const make = (d: Uint8ClampedArray) => { const t = new THREE.DataTexture(new Uint8Array(d.buffer), size, size); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t }, colour = make(c); colour.colorSpace = THREE.SRGBColorSpace
-  return { colour, slope: make(s) }
+  try {
+    const { colour: c, slope: s, size } = await sheets.own(`people/rider-${figure}.avif`, `people/rider-${figure}-slope.avif`, `people/holes-${figure >> 2}.avif`, figure & 3)
+    const make = (d: Uint8Array<ArrayBuffer>) => { const t = new THREE.DataTexture(d, size, size); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t }, colour = make(c), slope = make(s); colour.colorSpace = THREE.SRGBColorSpace
+    for (const t of [colour, slope]) { card.upload?.(t); await breath() }
+    return { colour, slope }
+  } finally { crew.seated() }
 }

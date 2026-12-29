@@ -57,7 +57,7 @@ export class Rider {
   wear(d: Dress) { this.dress = d; this.outfit = { ...YOU, frame: d.frame }; this.worn = false }
   /** Sends for the figure and its sharp pictures once the people are here. Until then the plain body rides. */
   private prepare() {
-    const crew = people(); if (!crew || this.worn || this.dressing) return
+    const crew = people(true); if (!crew || this.worn || this.dressing) return
     const figure = crew.riders[this.dress.who % crew.riders.length], dress = this.dress; this.dressing = true
     openOwn(crew, figure).then((own) => {
       this.dressing = false; if (dress !== this.dress) { own.colour.dispose(); own.slope.dispose(); return }

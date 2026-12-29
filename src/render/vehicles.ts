@@ -5,7 +5,7 @@ import { attribute, cameraPosition, cameraViewMatrix, dot, faceDirection, float,
 import { clamp } from '../geo/polyline.ts'
 import { air, clearOfRider, noise, outOfView } from './air.ts'
 import { blob, coat, join, type P3, sheet, STUFF, type Stuff, turned } from './finish.ts'
-import { arrived, stockUrl } from './stock.ts'
+import { arrived, castMayCome, reading, send, sheets, stockUrl, swap } from './stock.ts'
 
 type N = any // a node of three's shading language
 type BufferGeometry = THREE.BufferGeometry
@@ -97,7 +97,7 @@ export class Herd {
 let layers = 15
 const blank = () => { const d = new Uint8Array(4 * 4 * 4 * layers).fill(0); for (let i = 0; i < d.length; i += 4) d.set([200, 255, 25, 0], i); const t = new THREE.DataArrayTexture(d, 4, 4, layers); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t }
 /** r how light, g whether painted, b how rough, a whether metal. */
-const skin = blank()
+let skin = blank()
 const speck = (): N => fract(fract(dot(screenCoordinate, vec2(0.06711056, 0.00583715))).mul(52.9829189))
 /** Tells the renderer where a corner is now and where it was a frame ago. Without the second it takes the corner for one that came from the middle of the map, and edges cannot be smoothed over time. */
 const stand = (now: N): N => (Fn as N)((_: unknown, builder: { needsPreviousData(): boolean }) => { const p = now.toVar(); if (builder.needsPreviousData()) (positionPrevious as N).assign(p.sub((attribute('came', 'vec4') as N).xyz)); return p })()
@@ -109,7 +109,7 @@ export function vehicleMaterial(use: Use, moving: boolean): THREE.MeshStandardNo
   const coated = use === 'close', p = (m = coated ? new THREE.MeshPhysicalNodeMaterial() : new THREE.MeshStandardNodeMaterial()), a = (n: string): N => attribute(n, 'vec4'), rows = [a('row0'), a('row1'), a('row2')], turn = (v: N): N => vec3(dot(rows[0].xyz, v), dot(rows[1].xyz, v), dot(rows[2].xyz, v))
   p.positionNode = stand(vec3(rows[0].w, rows[1].w, rows[2].w).add(turn(positionGeometry))); const upright: N = varying(turn(normalGeometry)); p.normalNode = upright.normalize().mul(faceDirection).transformDirection(cameraViewMatrix); p.side = THREE.DoubleSide
   const what: N = varying(attribute('what', 'vec2')), uv: N = varying(attribute('uv', 'vec2')), paint: N = varying(a('paint')), state: N = varying(a('state')), spot: N = varying(positionGeometry)
-  const is = (k: number): N => step(what.y.sub(k).abs(), 0.5), plain = is(KIND.plain), glass = is(KIND.glass), dots: N = (texture(skin, uv) as N).depth(what.x.add(0.5).toInt())
+  const is = (k: number): N => step(what.y.sub(k).abs(), 0.5), plain = is(KIND.plain), glass = is(KIND.glass), dots: N = (reading(skin, uv) as N).depth(what.x.add(0.5).toInt())
   const light: N = mix(dots.r, uv.x, plain), painted: N = mix(dots.g, uv.y, plain).mul(glass.oneMinus()), metal: N = dots.a.mul(plain.oneMinus()), flakes = step(1.5, paint.w), dirt = paint.w.sub(flakes.mul(2))
   const lens = is(KIND.head).add(is(KIND.clear)), tail = is(KIND.tail), amber = is(KIND.amber), lamp = lens.add(tail).add(amber), lin = light.pow(2.2)
   // Road dust: thick by the wheels, thin at the windows, in patches that differ from car to car.
@@ -150,14 +150,16 @@ export const shade = { shape: (() => { const g = new THREE.PlaneGeometry(1, 1).r
 interface Piece { at: number; corners: number; ids: number }
 interface Listed { name: string; axles: [number, number]; track: number; r: number; near: Piece; wheel: Piece; mid: Piece; far: Piece }
 /** Reads the file that the pipeline wrote. */
-export function readModels(file: ArrayBuffer): Model[] {
+export const readModels = (file: ArrayBuffer): Model[] => [...modelsOf(file)]
+/** The same, one model at each turn. */
+function* modelsOf(file: ArrayBuffer): Generator<Model, void> {
   const long = new DataView(file).getUint32(0, true), about = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 4, long))) as { layers: number; models: Listed[] }, from = 4 + long; layers = about.layers
   const shape = ({ at, corners: n, ids }: Piece) => {
     const o = from + at, P = new Int16Array(file, o, n * 3), U = new Uint16Array(file, o + n * 6, n * 2), Q = new Int8Array(file, o + n * 10, n * 4), W = new Uint8Array(file, o + n * 14, n * 2), g = new THREE.BufferGeometry(), nn = new Float32Array(n * 3)
     for (let i = 0; i < n; i++) { const x = Q[i * 4], y = Q[i * 4 + 1], z = Q[i * 4 + 2], l = Math.hypot(x, y, z) || 1; nn[i * 3] = x / l; nn[i * 3 + 1] = y / l; nn[i * 3 + 2] = z / l }
     g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(P, (v) => (v / 32767) * 8), 3)); g.setAttribute('normal', new THREE.BufferAttribute(nn, 3)); g.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from(U, (v) => v / 65535), 2)); g.setAttribute('what', new THREE.BufferAttribute(Float32Array.from(W), 2)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(file, o + n * 16, ids), 1)); return g
   }
-  return about.models.map((m) => assemble(m.name, shape(m.near), shape(m.wheel), m.axles, m.track, m.r, shape(m.mid), shape(m.far)))
+  for (const m of about.models) yield assemble(m.name, shape(m.near), shape(m.wheel), m.axles, m.track, m.r, shape(m.mid), shape(m.far))
 }
 /** The triangles of one shape that are of glass, or that are not: two lists over the same corners. */
 function part(g: BufferGeometry, glass: boolean): BufferGeometry {
@@ -181,13 +183,15 @@ let asked = false
 export function openVehicles() {
   if (asked || typeof document === 'undefined') return
   asked = true
-  const pull = async (name: string) => { const r = await fetch(stockUrl(`vehicles/${name}`)); if (!r.ok || /html/.test(r.headers.get('content-type') ?? '')) throw new Error(`no ${name}`); return r }
-  const dots = async (name: string) => { const b = await createImageBitmap(await (await pull(name)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), c = new OffscreenCanvas(b.width, b.height), g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(b, 0, 0); b.close(); return g.getImageData(0, 0, c.width, c.height) }
   void (async () => {
-    const list = readModels(await (await pull('models.bin')).arrayBuffer()), size = 1024, data = new Uint8Array(size * size * 4 * layers)
+    await castMayCome
+    const r = await fetch(stockUrl('vehicles/models.bin')); if (!r.ok || /html/.test(r.headers.get('content-type') ?? '')) throw new Error('no models.bin')
+    const list: Model[] = []; for (const m of modelsOf(await r.arrayBuffer())) { list.push(m); await breath() }
+    const size = 1024, data = new Uint8Array(size * size * 4 * layers)
     // One at a time: eight of these pictures side by side are 32 MB, and nobody is waiting.
-    for (let part = 0; part * 8 < layers; part++) { const c = (await dots(`skin-${part}.avif`)).data; await breath(); const m = (await dots(`skin-${part}-metal.avif`)).data; for (let i = 0; i < m.length; i += 4) c[i + 3] = m[i]; data.set(c, part * 8 * size * size * 4); await breath() }
-    skin.dispose(); skin.image = { data, width: size, height: size, depth: layers } as never; skin.needsUpdate = true
+    for (let part = 0; part * 8 < layers; part++) { data.set((await sheets.joined(`vehicles/skin-${part}.avif`, `vehicles/skin-${part}-metal.avif`)).subarray(0, data.length - part * 8 * size * size * 4), part * 8 * size * size * 4); await breath() }
+    const now = new THREE.DataArrayTexture(data, size, size, layers); now.minFilter = THREE.LinearMipmapLinearFilter; now.magFilter = THREE.LinearFilter; now.generateMipmaps = true; now.anisotropy = 4
+    await send(now); swap(skin, now); skin = now
     fleet.models = list; fleet.turn++; arrived()
   })().catch((e) => console.warn('No vehicle models; plain shapes stay', e))
 }

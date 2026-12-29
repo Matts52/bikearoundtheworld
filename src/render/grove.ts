@@ -2,11 +2,11 @@
 // One draw for the leaves and one for the wood of each kind and level, and a single one for everything far off, however many trees stand there.
 import * as THREE from 'three/webgpu'
 import type { Vec } from '../geo/coords.ts'
-import { BAND, type Edges, edges, FAR, farLayer, farMaterial, forgetSmall, leafMaterial, openLeaves, pictures, portrait, woodMaterial } from './leaves.ts'
+import { BAND, type Edges, edges, FAR, farLayer, farMaterial, hangPortrait, leafMaterial, openLeaves, pictures, woodMaterial } from './leaves.ts'
 import { type FormName, FORMS, grow, type Grown, type Tree3 } from './grow.ts'
 import { type Item, Pool } from './pool.ts'
 import type { Level } from './presets.ts'
-import { arrived } from './stock.ts'
+import { arrived, sheets } from './stock.ts'
 
 /** One tree or shrub, in metres: its foot, crown width and height, the bare trunk below, the trunk's radius. */
 export interface Sprout { form: FormName; look: number; p: Vec; foot: number; wide: number; high: number; clear: number; r: number; turn: number; lean: [number, number]; /** How far its leaves have turned, and how many are gone, 0 to 1. */ gone: number; bare: number; green: THREE.Color; turned: THREE.Color }
@@ -51,18 +51,19 @@ class Copies {
 /** Models are the same in every grove. */
 const grown = new Map<string, Tree3>()
 const model = (key: string) => { let t = grown.get(key); if (!t) { const [form, look] = key.split(' '); grown.set(key, (t = grow(form as FormName, Number(look)))) } return t }
-/** Flat pictures still to be painted, with the photographs or, before they come, with the ovals. */
-const toPaint = new Set<string>(); let painting = false, asked = false
+/** Flat pictures still to be painted. A worker paints them, once the photographs of leaves have come or are known not to come. */
+const toPaint = new Set<string>(); let painting = false, asked = false, leaves = false
 async function paintAll() {
-  if (painting) return
+  if (painting || !leaves) return
   painting = true
-  while (toPaint.size) { for (const key of [...toPaint].slice(0, 2)) { toPaint.delete(key); const [form, look] = key.split(' '); portrait(form as FormName, Number(look), model(key).mid, FORMS[form as FormName]) } if (toPaint.size % 6 === 0) { pictures.far.needsUpdate = true; arrived() } await new Promise((ok) => setTimeout(ok, 4)) }
+  try { for (let n = 1; toPaint.size; n++) { const [key] = toPaint, [form, look] = key.split(' '); toPaint.delete(key); hangPortrait(form as FormName, Number(look), await sheets.portrait(form as FormName, Number(look))); if (!toPaint.size || n % 6 === 0) arrived() } } catch (e) { console.warn('No trees far off', e) }
   painting = false
 }
 /** Asks for the photographs, once for the page. */
 function ask() {
   if (asked) return
-  asked = true; openLeaves().then(() => { arrived(); forgetSmall(); for (const k of grown.keys()) toPaint.add(k); void paintAll() }, (e) => console.warn('No photographed leaves', e))
+  asked = true; const paint = () => { leaves = true; void paintAll() }
+  openLeaves().then(() => { arrived(); paint() }, (e) => { console.warn('No photographed leaves', e); const { data, width } = pictures.sprays.image as { data: Uint8Array; width: number }; if (typeof Worker !== 'undefined') { sheets.ovals(data, width); paint() } })
 }
 
 export interface Span { near: number; mid: number; reach: number; far: boolean }

@@ -143,10 +143,10 @@ export function touch(steer: number, seat: Touch = { hub: V(HUB), crank: CRANK, 
 }
 const STRAIGHT = touch(0), LAST = { crank: 0, down: 0, look: 0, steer: 0, stand: 0, hands: 0, beside: 0, aside: ASIDE }
 let crew: Crew | null = null, asked = false
-/** The people, or null until they are here. The first to ask sends for them; without a page there are none. */
-export function people(): Crew | null {
-  if (!asked) { asked = true; if (typeof document !== 'undefined') openCrew((c, f, turn, out) => sit(c, f, { ...LAST, crank: ((turn % TURNS) / TURNS) * Math.PI * 2, down: turn === TURNS ? 1 : 0 }, STRAIGHT, out)).then((c) => { crew = c; arrived() }, (e) => console.warn('No people', e)) }
-  return crew
+/** The people, or null until they are here with their clothes on; with `bare`, as soon as they can move. The first to ask sends for them; without a page there are none. */
+export function people(bare = false): Crew | null {
+  if (!asked) { asked = true; if (typeof document !== 'undefined') openCrew((c, f, turn, out) => sit(c, f, { ...LAST, crank: ((turn % TURNS) / TURNS) * Math.PI * 2, down: turn === TURNS ? 1 : 0 }, STRAIGHT, out), arrived).then((c) => { crew = c; arrived() }, (e) => console.warn('No people', e)) }
+  return bare || crew?.dressed ? crew : null
 }
 /** Which of them someone is: made up from the looks, and always the same for the same looks. */
 const faces = new WeakMap<Outfit, [figure: number, shade: number, helmet: boolean]>()

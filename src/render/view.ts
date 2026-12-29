@@ -11,7 +11,7 @@ import { pavementOf } from '../world/pavement.ts'
 import { bridges, viaducts } from './bridges.ts'
 import { materials, raise, Trimmings } from './buildings.ts'
 import { air, clock, lightOf } from './air.ts'
-import { news, openSurfaces, setBase } from './stock.ts'
+import { card, letCastIn, news, openSurfaces, setBase } from './stock.ts'
 import { Camera } from './camera.ts'
 import { Heavens } from './sky.ts'
 import { Shade } from './shade.ts'
@@ -23,7 +23,7 @@ import { Skyline } from './towers.ts'
 import { Far, type FarFiles } from './far.ts'
 import { type Label, Labels, shopBoards } from './names.ts'
 import { type Air, type Level, LEVELS, named, Pace, type Quality, type Sky, skyAt } from './presets.ts'
-import { eyeAt } from './crew.ts'
+import { eyeAt, understudies } from './crew.ts'
 import { Rider } from './rider.ts'
 import { elsewhere, sights, type Sights } from './monuments.ts'
 import { Movers } from './movers.ts'
@@ -109,7 +109,7 @@ export class View {
   }
   /** Builds the city. `tell` is called between steps so a loading bar can move. */
   async open(tell: (part: number, what: string) => Promise<void>, rails: Solid['rails'] = []) {
-    await this.renderer.init()
+    await this.renderer.init(); card.parts = this.backend === 'WebGPU'; card.upload = (t) => this.renderer.initTexture(t); this.scene.add(understudies())
     // Photographs come when they come: the ride starts in plain colours and sharpens.
     openSurfaces(this.packs).catch((e) => console.warn('No photographed surfaces', e));
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap
@@ -213,7 +213,35 @@ export class View {
     this.sun.intensity = this.heavens.sun.power; this.sun.color.copy(this.heavens.sun.colour)
   }
   /** Builds and paints everything asked for around a place at once, for the start of a ride. `ms`: how much of each turn it may take, less while a flight is on the screen. */
-  async settle(p: Vec, ms = 40) { while (!this.toil(ms) || !this.trims.tend(p, 0, 1, ms) || !this.still.tend(p, 1, ms)) await new Promise((ok) => setTimeout(ok)); while (this.land.update(p[0], p[1], ms < 40 ? 1 : 6) + this.slabs.update(p[0], p[1], within(ms))) await new Promise((ok) => setTimeout(ok)); this.fresh = true }
+  async settle(p: Vec, ms = 40) {
+    for (;;) {
+      const spent = within(ms)
+      // The ground first: workers draw it meanwhile.
+      let left = this.land.update(p[0], p[1], ms < 40 ? 1 : 6)
+      if (!this.toil(Math.max(1, ms / 2)) || !this.trims.tend(p, 0, 1, ms / 4) || !this.still.tend(p, 1, ms / 4)) left++
+      if ((left += this.slabs.update(p[0], p[1], spent)) === 0) break
+      await turn()
+    }
+    this.fresh = true
+  }
+  /** What is only shown later, shown to the graphics card now: empty lists of cars, people and posts. */
+  private cast: { o: THREE.Object3D; was: boolean }[] = []
+  /** Has the graphics card make its programs for everything that can come into the picture, shadows too, while the start is still being built: made at first sight, they held a cold browser up for seconds (BUG-42). */
+  async rehearse(b: Bike, look: Look) {
+    this.dress(look.quality, look.air, look.hour)
+    const { cast } = this, met = new Set<string>(), culled: THREE.Object3D[] = [], still = !look.above; if (cast.length) return
+    this.scene.traverse((o) => {
+      const { geometry: g, material: m } = o as THREE.Mesh<THREE.InstancedBufferGeometry, THREE.Material>; if (!m) { if (!o.visible) cast.push({ o, was: false }); return }
+      const key = `${m.uuid} ${o.castShadow} ${o.receiveShadow} ${(o as THREE.InstancedMesh).isInstancedMesh === true} ${Object.entries(g.attributes).map(([k, a]) => k + a.itemSize)}`; if (met.has(key)) return
+      met.add(key); if (!o.visible) cast.push({ o, was: false }); if (o.frustumCulled) { o.frustumCulled = false; culled.push(o) }
+    })
+    if (still) { const ground = this.city.ground.height(b.p[0], b.p[1], b.z); this.eye.update(b, ground, look, 0, true); this.sun.target.position.set(b.p[0], ground, -b.p[1]); this.sun.position.copy(this.sun.target.position).addScaledVector(this.heavens.sun.way, 100) }
+    if (this.shade && this.heavens.sun.power > 0) { this.camera.getWorldDirection(this.ahead).setY(0).normalize(); this.shade.follow(this.scene, this.sun.target.position, this.ahead, this.heavens.sun.way, true) }
+    for (const c of cast) c.o.visible = true
+    try { await this.lens!.ready(this.renderer) } catch (e) { console.warn('The first pictures may stall', e) } finally { for (const c of cast) c.o.visible = c.was; cast.length = 0; for (const o of culled) o.frustumCulled = true }
+  }
+  /** Lets the people and the vehicles be fetched: the city has all it needs. */
+  callCast() { letCastIn() }
   /** The graphics device went away: nothing more can be drawn until the page is loaded again. */
   onLost: () => void = () => {}
   /** Changes the names on the street signs. `say` gives the name to show for the map's own. Call it after `open`, and again when the player chooses other names. */
@@ -250,9 +278,11 @@ export class View {
     const way = this.heavens.sun.way; this.sun.target.position.set(b.p[0], ground, -b.p[1]); this.sun.position.copy(this.sun.target.position).addScaledVector(way, 100)
     if (this.shade && this.heavens.sun.power > 0) { this.camera.getWorldDirection(this.ahead).setY(0).normalize(); this.shade.follow(this.scene, this.sun.target.position, this.ahead, way, cut) }
     this.heavens.dome.position.copy(this.camera.position)
+    for (const k of this.cast) { k.was = k.o.visible; k.o.visible = true }
     const c = this.renderer.domElement; this.lens!.draw(c.width, c.height, this.pace.share, this.sky.exposure); this.beat.script = performance.now() - began
     const r = this.renderer.info.render; this.info.calls = r.drawCalls; this.info.triangles = r.triangles; this.info.painted = this.land.painted
   }
 }
+const turn = () => new Promise((ok) => setTimeout(ok))
 /** Says when so many milliseconds have gone. */
 const within = (ms: number) => { const end = performance.now() + ms; return () => performance.now() > end }
