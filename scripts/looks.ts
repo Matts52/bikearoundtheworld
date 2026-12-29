@@ -127,7 +127,8 @@ async function screens(name: string, size: [number, number], settings: object, f
   if (prove) { await fault('a crowd of cards', async () => crowded(await read(p), w, h), () => p.evaluate(() => { for (let i = 0; i < 4; i++) { const e = document.createElement('div'); e.className = 'fault'; e.style.cssText = 'position:absolute;width:300px;height:120px'; e.textContent = 'This street is busy, with four lanes'; document.querySelector('.hud')!.append(e) } }), () => p.evaluate(() => document.querySelectorAll('.fault').forEach((e) => e.remove()))) }
   if (!first) {
     say(`${name}, riding`, await held(p))
-    if (prove) await fault('a bike that sticks', () => held(p), () => p.evaluate(() => { (window as unknown as { game: { unjam(): void } }).game.unjam = () => {} }), () => p.evaluate(() => { delete (window as unknown as { game: { unjam?: () => void } }).game.unjam }))
+    // As it was before the bike slid along things: what it meets stops it, and nobody turns the bars.
+    if (prove) await fault('a bike that sticks', () => held(p), () => p.evaluate(() => { const g = (window as unknown as { game: { bike: { v: number }; unjam(): void; against(): void } }).game; g.unjam = () => {}; g.against = () => { g.bike.v = 0 } }), () => p.evaluate(() => { const g = (window as unknown as { game: { unjam?: unknown; against?: unknown } }).game; delete g.unjam; delete g.against }))
   }
   await p.keyboard.press('Escape'); await state(p, 'paused'); await look(p, `${name}-paused`)
   if (prove) await styled(p, 'cards behind a panel', '.hud[hidden] { display: block !important }', covering)

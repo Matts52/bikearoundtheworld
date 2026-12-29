@@ -46,7 +46,7 @@ The scripts used for the audit are a starting point. They are in `artifacts/pt`,
 
 ## Built
 
-A new command, `npm run play:looks`, about 100 seconds, beside `play:menus`, which stays at under a minute. The parts that need no browser are in `npm run check`.
+A new command, `npm run play:looks`, 99 to 127 seconds on a busy machine, beside `play:menus`, which takes 52. The parts that need no browser are in `npm run check`.
 
 | # | Check | Where | Its fault, put back |
 |--:|---|---|---|
@@ -57,12 +57,12 @@ A new command, `npm run play:looks`, about 100 seconds, beside `play:menus`, whi
 | 4 | No card of the ride with a panel open | `play:looks` | The cards left on when paused |
 | 5 | At 1280 by 720 with nothing happening: under a tenth of the picture, under 15 words (FRQ-18) | `play:looks` | Four more cards |
 | 6 | A wrong turn | Void: cycle 9 took away routes and turn cards | |
-| 7 | Held against a wall with a real key: the bike comes away within five seconds. No note is due any more, for the bars go round by themselves | `play:looks`; many places in `tests/game.test.ts` | The help switched off |
+| 7 | Held against a wall with a real key: the bike comes away within five seconds. No note is due any more, for the bars go round by themselves | `play:looks`; many places in `tests/game.test.ts` | What it meets stops the bike, and the bars stay as they are |
 | 8 | 76 searches in four cities | `tests/search.test.ts` | See [BUG-13](../bugs/bug-13-search-misses-known-names.md) |
 | 9 | A word for a state never has a rule of its own, and no rule fits two unlike things | `tests/looks.test.ts` | `.found`, `.plain p`, and the help over the city |
 
-`npm run play:looks -- --prove` puts each fault of the browser's checks back and fails if its check stays quiet. The faults are put into today's game and not taken from commit `de14df6`, whose screens are gone.
+`npm run play:looks -- --prove` puts each fault of the browser's checks back and fails if its check stays quiet. All eight were seen on 2026-12-28, in 46 seconds. The faults are put into today's game and not taken from commit `de14df6`, whose screens are gone.
 
-**What the checks found when they were built, all fixed:** the help over the city from above ("Choose a place, or click anywhere") had never been visible, because it shared the class name `hint` with the first rider's keys, the same kind of fault as BUG-8; text of 10.6 to 15 px on every screen; switches and choices without an edge.
+**What the checks found when they were built, all fixed:** the help over the city from above ("Choose a place, or click anywhere") had never been visible, because it shared the class name `hint` with the first rider's keys, the same kind of fault as BUG-8; text of 10.6 to 15 px on every screen; switches and choices without an edge; the speed's unit and the credit at 3.5 to 1 over a white picture, now on a darker ground.
 
 **What it does not say.** Text that lies on the picture itself has no ground to work out. The command prints the four least contrasts of one picture and does not fail on them: the next street is another picture. The text sizes are those of the page, not of the names drawn in the city. A wide window, larger text and a phone are looked at in Saskatoon only, unless `--city` says otherwise.

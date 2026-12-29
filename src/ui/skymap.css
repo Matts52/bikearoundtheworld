@@ -12,6 +12,6 @@
 .sky .find input { width: 100%; padding: .6rem .8rem; border: 0; border-radius: .4rem; background: rgba(28, 28, 28, .82); color: #fff } .sky .find input::placeholder { color: #cfd2d4 }
 .sky .find button { display: block; width: 100%; margin-top: 2px; border: 0; background: rgba(28, 28, 28, .95); color: #fff } .sky .find button:hover, .sky .find button:focus-visible { background: #fff; color: #16181b }
 .sky .also { display: block; font-weight: 500; opacity: .85 } .sky .find p { margin-top: 2px; padding: .6rem .8rem; border-radius: .4rem; background: rgba(28, 28, 28, .95) }
-.sky .from { position: absolute; right: 1rem; bottom: .6rem; margin: 0; padding: .05rem .5rem; border-radius: .4rem; background: rgba(28, 28, 28, .6); line-height: 1.25; text-align: right; text-shadow: var(--shadow); max-width: 60vw }
+.sky .from { position: absolute; right: 1rem; bottom: .6rem; margin: 0; padding: .05rem .5rem; border-radius: .4rem; background: rgba(28, 28, 28, .72); line-height: 1.25; text-align: right; text-shadow: var(--shadow); max-width: 60vw }
 @media (max-width: 620px) { .sky .ask { bottom: 6rem } .sky .from { max-width: 92vw } }
 .sky .find .scrolls { max-height: calc(100vh - 8rem); border-radius: .4rem; touch-action: pan-y }
