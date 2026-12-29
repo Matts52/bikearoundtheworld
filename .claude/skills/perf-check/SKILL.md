@@ -36,7 +36,7 @@ Both take `--city`, and `--dist <folder>` measures another build in the same ses
 - **Memory behind number arrays and on the card.** `perf:tiles` reads script memory only, and a leak of 830 MB in six minutes passed it. Until there is a command, use `node scripts/probes/memory.ts`.
 - **What a single slow frame was made of.** `node scripts/probes/frames.ts` splits frames into parts.
 
-`scripts/probes/README.md` lists throwaway probes for the rest: what makes garbage, draw calls by kind, a step of the simulation, pack sizes.
+`scripts/probes/README.md` lists throwaway probes for the rest: what riding fast and standing near a landmark cost, what makes garbage, draw calls by kind, a step of the simulation, pack sizes.
 
 1. Production build, window at the budget's resolution, plugged in, nothing else heavy running. Record machine, browser, backend (WebGPU or WebGL 2) and pack version.
 2. Use one fixed, recorded ride through the densest streets at normal traffic, plus a fast camera sweep that forces loading. About a minute each.

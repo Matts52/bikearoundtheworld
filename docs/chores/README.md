@@ -18,7 +18,7 @@ Started 2026-12-27 for [the Baku lifecycle](../cycles/baku-lifecycle.md), which 
 | [CHORE-10](chore-10-errors-back-to-the-map.md) | Send map errors back to OpenStreetMap | D | Listed by the `fidelity-auditor` agent, sent by Matt | open |
 | [CHORE-11](chore-11-city-researcher-agent.md) | A researcher for a city's own sources | 0 | The main session | open, a suggestion |
 | [CHORE-12](chore-12-release-checklist.md) | The release checklist for a new city | D | `release-critic` agent | ticked, with reasons, in [cycle 8](../cycles/cycle-8-baku-d.md) |
-| [CHORE-13](chore-13-checks-for-design.md) | Checks for what the design audit found by eye | Not Baku | `qa-engineer` agent | open |
+| [CHORE-13](chore-13-checks-for-design.md) | Checks for what the design audit found by eye | Not Baku | `qa-engineer` agent | done: `npm run play:looks` |
 | [CHORE-27](chore-27-areas-of-several-boxes.md) | A map area made of several boxes | Downtown | `geospatial-engineer` agent | done in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
 | [CHORE-28](chore-28-a-source-for-tall-buildings.md) | Choose and check a source for tall buildings | Downtown | `geospatial-engineer` agent | done in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
 
@@ -27,7 +27,7 @@ Measuring and hosting for world-class speed. From the [performance investigation
 | ID | Chore | Wave of FRQ-24 | Owner | Needed before | Status |
 |---|---|---|---|---|---|
 | [CHORE-14](chore-14-time-the-graphics-card.md) | Time the graphics card, and a sharp screen | 0 | `performance-engineer` agent | FRQ-26, FRQ-27, FRQ-31, RQ-4, RQ-5 | open |
-| [CHORE-15](chore-15-measure-the-start-the-player-gets.md) | Measure the start the player gets | 0 | `performance-engineer` agent | BUG-1, FRQ-25 | open |
+| [CHORE-15](chore-15-measure-the-start-the-player-gets.md) | Measure the start the player gets | 0 | `performance-engineer` agent | BUG-1, FRQ-25 | done |
 | [CHORE-16](chore-16-a-memory-command.md) | A memory command | 0 | `performance-engineer` agent | BUG-17, BUG-19, BUG-21 | done in [cycle 9](../cycles/cycle-9-photoreal.md): `npm run perf:memory` |
 | [CHORE-17](chore-17-a-simulation-benchmark.md) | A simulation benchmark | 0 | `traffic-engineer` agent | BUG-23 | done in [cycle 9](../cycles/cycle-9-photoreal.md): `npm run perf:sim` |
 | [CHORE-18](chore-18-a-gate-on-counts.md) | A gate on counts: draw calls, triangles, bytes | 3 | `performance-engineer` agent | Everything after the first fixes | done in [cycle 9](../cycles/cycle-9-photoreal.md): `npm run perf:counts` |
@@ -35,9 +35,9 @@ Measuring and hosting for world-class speed. From the [performance investigation
 | [CHORE-20](chore-20-frame-parts-without-wrapping.md) | Frame parts without wrapping | 0 | `gameplay-engineer` agent | CHORE-18 | open |
 | [CHORE-21](chore-21-choose-a-host.md) | Choose a host | 3 | `architect` agent | FRQ-25 part D, FRQ-29 | open |
 | [CHORE-29](chore-29-measure-on-a-quiet-machine.md) | Measure cycle 9 on a quiet machine | 0 | `performance-engineer` agent | Agreeing the budgets | open |
-| [CHORE-30](chore-30-a-gate-on-the-start.md) | A gate on the start: bytes and requests before the first pedal | 0 | `performance-engineer` agent | Holding what FRQ-25 wins | open |
+| [CHORE-30](chore-30-a-gate-on-the-start.md) | A gate on the start: bytes and requests before the first pedal | 0 | `performance-engineer` agent | Holding what FRQ-25 wins | done |
 | [CHORE-31](chore-31-a-command-that-measures-the-game-at-rest.md) | A command that measures the game at rest | 0 | `performance-engineer` agent | Holding what FRQ-58 wins | done in [cycle 10](../cycles/cycle-10-quiet-when-stopped.md): `npm run perf:still` |
-| [CHORE-32](chore-32-counts-and-tiles-for-saskatoon-and-baku.md) | Count Saskatoon like the others, and carry the bike across Baku | 0 | `performance-engineer` agent | FRQ-63, FRQ-64 | open |
+| [CHORE-32](chore-32-counts-and-tiles-for-saskatoon-and-baku.md) | Count Saskatoon like the others, and carry the bike across Baku | 0 | `performance-engineer` agent | FRQ-63, FRQ-64 | done |
 
 Preparing for a photoreal city. The first two must exist before the first borrowed file comes in; the last needs Matt.
 
