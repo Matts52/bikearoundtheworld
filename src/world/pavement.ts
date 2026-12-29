@@ -4,6 +4,7 @@ import type { Vec } from '../geo/coords.ts'
 import { clamp, dist, Grid, within } from '../geo/polyline.ts'
 import type { City } from './city.ts'
 import type { Edge } from './graph.ts'
+import type { Deck } from './ground.ts'
 import type { PackTile } from './pack.ts'
 import { walksOf } from './walks.ts'
 
@@ -28,7 +29,9 @@ export interface Spot {
 }
 /** One end of a crosswalk: where it meets the kerb, the way out of the road, and how far the ramp runs. */
 export interface Ramp { p: Vec; n: Vec; run: number }
-interface Near { edges: Edge[]; tracks: [Vec, Vec][]; ramps: Ramp[] | null }
+/** A street or path as the search for the nearest place on it reads it: numbers in a row and answers that never change, worked out once. */
+interface Kerb { e: Edge; /** For each piece: where it starts, which way it runs, its length and the metres before it. */ line: Float64Array; box: Box; left: number; pad: number; path: boolean; street: boolean; main: boolean; /** No sidewalk reaches further from this kerb, metres. */ most: number; deck: Deck | undefined }
+interface Near { kerbs: Kerb[]; /** How many of them are streets. */ streets: number; tracks: [Vec, Vec][]; ramps: Ramp[] | null }
 interface Side { out: number; gx: number; gy: number; curve: number }
 
 const CELL = 8
@@ -50,8 +53,9 @@ export class Pavement {
   private tracks = new Grid<[Vec, Vec]>(20)
   private ends = new Grid<{ end: Vec; n: Vec; width: number }>(20)
   private parks = new Grid<Vec[]>(40)
-  private backs = new Map<number, Float32Array>()
-  private medians = new Map<number, boolean>()
+  private backs: (Float32Array | undefined)[] = []
+  private medians: (boolean | undefined)[] = []
+  private kerbs: (Kerb | undefined)[] = []
   constructor(city: City) {
     this.city = city
     const add = (grid: Grid<[Vec, Vec]>, a: Vec, b: Vec, pad = 0) => grid.add([a, b], ...boxOf(a, b, pad))
@@ -83,21 +87,18 @@ export class Pavement {
     this.tiles.delete(key); this.forget(t.box)
   }
   /** What was worked out with other walls is worked out again when it is next asked for. */
-  private forget(box: Box | null) { if (box) for (const e of this.city.graph.near(...box)) { this.backs.delete(e.id * 2); this.backs.delete(e.id * 2 + 1) } }
+  private forget(box: Box | null) { if (box) for (const e of this.city.graph.near(...box)) this.backs[e.id * 2] = this.backs[e.id * 2 + 1] = undefined }
   /** Is this side of a divided street its middle? */
   isMedian(e: Edge, side: 1 | -1) {
     const key = e.id * 2 + (side > 0 ? 1 : 0)
-    let m = this.medians.get(key)
-    if (m === undefined) this.medians.set(key, (m = walksOf(this.city.graph).median(e, side)))
-    return m
+    return (this.medians[key] ??= walksOf(this.city.graph).median(e, side))
   }
   /** Metres from the kerb to the back of the sidewalk, `i` metres along a street: to the wall where one stands close behind it. */
   back(e: Edge, side: 1 | -1, i: number): number {
     const own = side > 0 ? e.section.sidewalkL : e.section.sidewalkR, last = Math.ceil(e.line.length)
     if (own <= 0 || (!e.inner && this.isMedian(e, side))) return own
     const key = e.id * 2 + (side > 0 ? 1 : 0)
-    let hits = this.backs.get(key)
-    if (!hits) this.backs.set(key, (hits = new Float32Array(last + 1).fill(-1)))
+    const hits = (this.backs[key] ??= new Float32Array(last + 1).fill(-1))
     // Between a near wall and a far one, take the far one: the rest is hidden inside the building.
     let near = 0
     for (let k = Math.max(0, i - 1); k <= Math.min(last, i + 1); k++) near = Math.max(near, hits[k] < 0 ? (hits[k] = Math.fround(this.wall(e, side, Math.min(k, e.line.length), own))) : hits[k])
@@ -117,15 +118,28 @@ export class Pavement {
     if (back > own + 0.3) { const m = e.line.place(s, side * (e.section.left + (own + back) / 2)).p; if ([...this.parks.around(m, 0)].some((ring) => within(m, ring))) return 0 }
     return Math.min(SLAB.widest, back + 0.15)
   }
+  private kerb(e: Edge): Kerb {
+    const had = this.kerbs[e.id]; if (had) return had
+    const { pts, at } = e.line, line = new Float64Array((pts.length - 1) * 6), box: Box = [Infinity, Infinity, -Infinity, -Infinity], { left, sidewalkL, sidewalkR } = e.section, path = e.src.kind === 'path', street = e.src.kind === 'street'
+    for (const [x, y] of pts) { box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y) }
+    for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], L = at[i + 1] - at[i]; line.set([a[0], a[1], (pts[i + 1][0] - a[0]) / L, (pts[i + 1][1] - a[1]) / L, L, at[i]], i * 6) }
+    return (this.kerbs[e.id] = { e, line, box, left, pad: path ? 0.25 : 0, path, street, main: street && e.src.cls !== 'service', most: Math.max(SLAB.widest, sidewalkL, sidewalkR), deck: this.city.ground.decks.get(e.id) })
+  }
+  /** The square asked about last: most questions come from the same one. */
+  private last: Near | null = null
+  private lastKey = NaN
   private near(x: number, y: number): Near {
     const i = Math.floor(x / CELL), j = Math.floor(y / CELL), key = (i + 5000) * 10007 + j + 5000
+    if (key === this.lastKey) return this.last!
     let c = this.cells.get(key)
     if (!c) {
       const x0 = i * CELL, y0 = j * CELL
       if (this.cells.size > 20000) this.cells.clear()
-      c = { edges: [...this.city.graph.near(x0 - 10, y0 - 10, x0 + CELL + 10, y0 + CELL + 10)].filter((e) => e.src.kind !== 'freeway' || (this.city.ground.decks.size > 0 && !e.src.bridge)).sort((a, b) => a.id - b.id), tracks: [...this.tracks.near(x0, y0, x0 + CELL, y0 + CELL)], ramps: null }
+      const kerbs = [...this.city.graph.near(x0 - 10, y0 - 10, x0 + CELL + 10, y0 + CELL + 10)].filter((e) => e.src.kind !== 'freeway' || (this.city.ground.decks.size > 0 && !e.src.bridge)).sort((a, b) => a.id - b.id).map((e) => this.kerb(e))
+      c = { kerbs, streets: kerbs.filter((k) => k.street).length, tracks: [...this.tracks.near(x0, y0, x0 + CELL, y0 + CELL)], ramps: null }
       this.cells.set(key, c)
     }
+    this.last = c; this.lastKey = key
     return c
   }
   private known = new Map<object, Ramp | null>()
@@ -135,7 +149,7 @@ export class Pavement {
     if (r !== undefined) return r
     const at = (d: number): Vec => [e.end[0] - e.n[0] * d, e.end[1] - e.n[1] * d]
     r = null
-    for (let d = -1.5; d < 6; d += 0.1) if (this.at(...at(d), false).road <= 0) { if (d > -1.4) r = { p: at(d - 0.1), n: e.n, run: e.width < 2.4 ? 1.2 : SLAB.run }; break }
+    for (let d = -1.5; d < 6; d += 0.1) if (this.look(...at(d), false).road <= 0) { if (d > -1.4) r = { p: at(d - 0.1), n: e.n, run: e.width < 2.4 ? 1.2 : SLAB.run }; break }
     this.known.set(e, r)
     return r
   }
@@ -146,49 +160,60 @@ export class Pavement {
     return out
   }
   /** What is at a place. With `behind` off it leaves out the back of the sidewalk, which takes longer to find. */
-  at(x: number, y: number, behind = true): Spot {
-    const near = this.near(x, y), sides: Side[] = [], seen: Seen[] = []
-    let road = Infinity, walk = Infinity, median = false, wall = Infinity, link = false, best = Infinity, toStreet = Infinity, toPath = Infinity
-    for (const e of near.edges) {
+  at(x: number, y: number, behind = true): Spot { const { a, b, ...s } = this.look(x, y, behind); return { ...s, a: a && { ...a }, b: b && { ...b } } }
+  private spot: Spot = { road: 0, walk: 0, cut: false, open: false, median: false, wall: 0, a: null, b: null }
+  private sides: Side[] = []
+  private seen: Seen[] = []
+  /** The same without making anything: the answer is one object that the next question writes over, so read it at once and keep nothing of it. A city is asked this some hundred thousand times at a start. */
+  look(x: number, y: number, behind = true): Spot {
+    const near = this.near(x, y), { sides, seen, spot } = this, { kerbs } = near
+    let road = Infinity, walk = Infinity, median = false, wall = Infinity, link = false, best = Infinity, toStreet = Infinity, toPath = Infinity, corners = 0, ways = 0
+    for (let k = 0; k < kerbs.length; k++) {
+      const { e, line, box, left, pad, path, street, main, most, deck } = kerbs[k], bx = Math.max(box[0] - x, 0, x - box[2]), by = Math.max(box[1] - y, 0, y - box[3]), off2 = bx * bx + by * by
+      // Too far to change any answer. The hand's breadth covers rounding.
+      if (deck ? off2 > 401 : off2 > 144) { if (deck) continue; const least = Math.sqrt(off2) - left - pad - 0.1; if (least > road && least > (path ? toPath : toStreet) && (!behind || !main || least - most > walk) && least > most + 1 && least > SLAB.curve) continue }
       // The nearest place on the line, without making objects for every piece.
-      const { pts, at } = e.line
       let d2 = Infinity, ux = 1, uy = 0, s = 0, off = 0, within = false
-      for (let i = 0; i < pts.length - 1; i++) {
-        const a = pts[i], L = at[i + 1] - at[i], vx = (pts[i + 1][0] - a[0]) / L, vy = (pts[i + 1][1] - a[1]) / L, along = (x - a[0]) * vx + (y - a[1]) * vy, t = clamp(along, 0, L), dx = x - a[0] - vx * t, dy = y - a[1] - vy * t, d = dx * dx + dy * dy
-        if (d < d2) { d2 = d; ux = vx; uy = vy; s = at[i] + along; off = vx * dy - vy * dx; within = !((i === 0 && along < 0) || (i === pts.length - 2 && along > L)) }
+      for (let i = 0, end = line.length; i < end; i += 6) {
+        const ax = x - line[i], ay = y - line[i + 1], vx = line[i + 2], vy = line[i + 3], L = line[i + 4], along = ax * vx + ay * vy, t = along < 0 ? 0 : along > L ? L : along, dx = ax - vx * t, dy = ay - vy * t, d = dx * dx + dy * dy
+        if (d < d2) { d2 = d; ux = vx; uy = vy; s = line[i + 5] + along; off = vx * dy - vy * dx; within = !((i === 0 && along < 0) || (i === end - 6 && along > L)) }
       }
-      const deck = this.city.ground.decks.get(e.id)
       if (deck) { // Where a bridge comes down to the ground it is road, so no kerb crosses its end. Where it is high, the ground below is not its concern.
-        const p: Vec = [x, y]
-        if (d2 < 400 && this.city.ground.on(e.id, p) - this.city.ground.height(x, y) < LOW) road = Math.min(road, Math.sqrt(d2) - (off >= 0 ? deck.left : deck.right))
+        if (d2 < 400 && this.city.ground.on(e.id, [x, y]) - this.city.ground.height(x, y) < LOW) road = Math.min(road, Math.sqrt(d2) - (off >= 0 ? deck.left : deck.right))
         continue
       }
-      const d = Math.sqrt(d2), street = e.src.kind === 'street', main = street && e.src.cls !== 'service', side = off >= 0 ? 1 : -1, out = d - e.section.left - (e.src.kind === 'path' ? 0.25 : 0)
+      const side = off >= 0 ? 1 : -1, out = Math.sqrt(d2) - left - pad
       road = Math.min(road, out)
-      if (e.src.kind === 'path') toPath = Math.min(toPath, out); else toStreet = Math.min(toStreet, out)
-      if (!main || e.section.sidewalkL <= 0) { if (street && within && out < 1.5) sides.push({ out, gx: -uy * side, gy: ux * side, curve: 1 }); continue }
+      if (path) toPath = Math.min(toPath, out); else toStreet = Math.min(toStreet, out)
+      if (!main || e.section.sidewalkL <= 0) { if (street && within && out < 1.5) corner(sides, corners++, out, -uy * side, ux * side, 1); continue }
       const own = side > 0 ? e.section.sidewalkL : e.section.sidewalkR
-      if (within && out < SLAB.curve) sides.push({ out, gx: -uy * side, gy: ux * side, curve: clamp(own, 1, SLAB.curve) })
+      if (within && out < SLAB.curve) corner(sides, corners++, out, -uy * side, ux * side, clamp(own, 1, SLAB.curve))
       if (!behind || (e.inner && !within)) continue
       if (e.inner && out < own) link = true
       const i = Math.round(clamp(s, 0, e.line.length)), w = out - (within ? this.back(e, side, i) : own)
       walk = Math.min(walk, w)
-      if (within && w < 0 && (this.backs.get(e.id * 2 + (side > 0 ? 1 : 0))?.[i] ?? 0) > 0) wall = Math.min(wall, Math.max(0, -w - 0.15))
-      if (w < 0.8) { seen.push({ edge: e.id, s, out, side, ux, uy }); if (out < best) { best = out; median = this.isMedian(e, side) } }
+      if (within && w < 0 && (this.backs[e.id * 2 + (side > 0 ? 1 : 0)]?.[i] ?? 0) > 0) wall = Math.min(wall, Math.max(0, -w - 0.15))
+      if (w < 0.8) {
+        const o = (seen[ways] ??= { edge: 0, s: 0, out: 0, side: 1, ux: 0, uy: 0 }); ways++; o.edge = e.id; o.s = s; o.out = out; o.side = side; o.ux = ux; o.uy = uy
+        if (out < best) { best = out; median = this.isMedian(e, side) }
+      }
     }
     for (const [a, b] of near.tracks) road = Math.min(road, toSegment(x, y, a, b) - TRACK)
     const plain = road
     // Where two kerbs meet, a curve that touches both takes the point off the corner.
-    for (let i = 0; i < sides.length; i++) for (let j = i + 1; j < sides.length; j++) {
+    for (let i = 0; i < corners; i++) for (let j = i + 1; j < corners; j++) {
       const p = sides[i], q = sides[j], c = p.gx * q.gx + p.gy * q.gy, r = Math.min(p.curve, q.curve), a = r - p.out, b = r - q.out
       if (p.out <= 0 || q.out <= 0 || c < -0.77 || c > 0.87 || a <= 0 || b <= 0 || a <= b * c || b <= a * c) continue
       road = Math.min(road, r - Math.sqrt((a * a + b * b - 2 * a * b * c) / (1 - c * c)))
     }
     // A strip between a street and a path beside it stays flat if it is too thin to be a sidewalk.
     walk = Math.max(walk, THIN - toStreet - toPath)
-    seen.sort((p, q) => p.out - q.out)
-    const a = seen[0] ?? null, b = seen.find((o) => Math.abs(o.ux * a!.ux + o.uy * a!.uy) < 0.8) ?? null
-    return { road, walk, cut: plain > 0 && road <= 0, open: link && walk > 0, median, wall, a, b }
+    // The nearest street, and the nearest that runs another way.
+    let a: Seen | null = null, b: Seen | null = null
+    for (let i = 0; i < ways; i++) if (!a || seen[i].out < a.out) a = seen[i]
+    for (let i = 0; i < ways; i++) { const o = seen[i]; if (Math.abs(o.ux * a!.ux + o.uy * a!.uy) < 0.8 && (!b || o.out < b.out)) b = o }
+    spot.road = road; spot.walk = walk; spot.cut = plain > 0 && road <= 0; spot.open = link && walk > 0; spot.median = median; spot.wall = wall; spot.a = a; spot.b = b
+    return spot
   }
   /** How high the slab stands at a place that is on it, `road` metres from the kerb. */
   rise(x: number, y: number, road: number) {
@@ -208,15 +233,15 @@ export class Pavement {
   /** How far whatever stands here is raised above the ground. A step up is spread over a hand's breadth. Nothing on a bridge, for someone at height z. */
   lift(x: number, y: number, z?: number) {
     if (this.above(x, y, z)) return 0
-    const s = this.at(x, y), on = Math.min(s.road, -s.walk)
-    return on <= 0 ? 0 : this.rise(x, y, s.road) * Math.min(1, on / 0.2)
+    const { road, walk } = this.look(x, y), on = Math.min(road, -walk)
+    return on <= 0 ? 0 : this.rise(x, y, road) * Math.min(1, on / 0.2)
   }
   /** The place itself for a pole or trunk, or the nearest one on the sidewalk if a curve or an open junction left it in the road. Null if there is none within reach. */
   clear(p: Vec, room = 0.4, reach = 2.5): Vec | null {
-    const here = this.at(...p)
+    const here = this.look(...p)
     if (!here.cut && !here.open) return p
     for (let r = 0.25; r <= reach; r += 0.25) for (let k = 0; k < 24; k++) {
-      const q: Vec = [p[0] + Math.cos((k * Math.PI) / 12) * r, p[1] + Math.sin((k * Math.PI) / 12) * r], s = this.at(...q)
+      const q: Vec = [p[0] + Math.cos((k * Math.PI) / 12) * r, p[1] + Math.sin((k * Math.PI) / 12) * r], s = this.look(...q)
       if (Math.min(s.road, -s.walk) >= room) return q
     }
     return null
@@ -234,27 +259,33 @@ export class Pavement {
     }
     return out
   }
+  /** Metres to the road at each corner of a small block, and whether a curve gave that corner to it. */
+  private roads = new Float64Array(81)
+  private given = new Uint8Array(81)
   private cutsIn(x0: number, y0: number, step: number): Vec[][] {
-    const out: Vec[][] = [], block = 2, n = block / step
+    const out: Vec[][] = [], block = 2, n = block / step, m = n + 1
     // A corner needs two streets.
-    if (this.near(x0 + 1, y0 + 1).edges.filter((e) => e.src.kind === 'street').length < 2) return out
-    const mid = this.at(x0 + CELL / 2, y0 + CELL / 2, false)
+    if (this.near(x0 + 1, y0 + 1).streets < 2) return out
+    const mid = this.look(x0 + CELL / 2, y0 + CELL / 2, false)
     if (!mid.cut && Math.abs(mid.road) > 7) return out
+    const { roads, given } = this
     for (let bx = x0; bx < x0 + CELL; bx += block) for (let by = y0; by < y0 + CELL; by += block) {
-      const c = this.at(bx + 1, by + 1, false)
+      const c = this.look(bx + 1, by + 1, false)
       if (!c.cut && Math.abs(c.road) > 1.5) continue
-      const spots = Array.from({ length: (n + 1) * (n + 1) }, (_, k) => this.at(bx + (k % (n + 1)) * step, by + Math.floor(k / (n + 1)) * step, false))
-      if (!spots.some((s) => s.cut)) continue
+      let some = false
+      for (let k = 0; k < m * m; k++) { const s = this.look(bx + (k % m) * step, by + Math.floor(k / m) * step, false); roads[k] = s.road; given[k] = +s.cut; some ||= s.cut }
+      if (!some) continue
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-        const k = j * (n + 1) + i, ring = [k, k + 1, k + n + 2, k + n + 1]
-        if (!ring.some((q) => spots[q].cut)) continue
-        const poly = clip(ring.map((q) => ({ p: [bx + (q % (n + 1)) * step, by + Math.floor(q / (n + 1)) * step] as Vec, f: 0.02 - spots[q].road }))).ring
+        const k = j * m + i
+        if (!given[k] && !given[k + 1] && !given[k + m + 1] && !given[k + m]) continue
+        const poly = clip([k, k + 1, k + m + 1, k + m].map((q) => ({ p: [bx + (q % m) * step, by + Math.floor(q / m) * step] as Vec, f: 0.02 - roads[q] }))).ring
         if (poly.length > 2) out.push(poly)
       }
     }
     return out
   }
 }
+const corner = (sides: Side[], i: number, out: number, gx: number, gy: number, curve: number) => { const s = (sides[i] ??= { out: 0, gx: 0, gy: 0, curve: 0 }); s.out = out; s.gx = gx; s.gy = gy; s.curve = curve }
 /** The part of a small ring where f is positive, and the piece of the boundary that crosses it. */
 export function clip(ring: { p: Vec; f: number }[]): { ring: Vec[]; edge: [Vec, Vec] | null } {
   const out: Vec[] = []
