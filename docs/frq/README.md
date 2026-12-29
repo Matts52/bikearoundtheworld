@@ -63,6 +63,10 @@ Written 2026-12-26, then revised against the first playable version (pull reques
 | [FRQ-56](frq-56-more-life-on-the-street.md) | More life on the street | LIFE-1 | Medium, in parts | No | requested |
 | [FRQ-57](frq-57-a-rider-of-our-own.md) | A rider of our own, unlike the reference's | CITY-1, LIFE-1 | Small | No | built 2026-12-28, waiting for the player's verdict |
 | [FRQ-58](frq-58-no-work-the-player-cannot-see.md) | No work the player cannot see: stopped screens nearly free, a calm menu, a frame-rate choice | RIDE-1 | Medium, in parts | No | A, B and C in [cycle 10](../cycles/cycle-10-quiet-when-stopped.md); the player judges the fan |
+| [FRQ-59](frq-59-san-francisco-landmarks.md) | More landmarks for San Francisco: the park, the west side and North Beach | CITY-1, EXPL-1 | Medium, in slices | Partly: 21, "an independent look at the landmarks" | requested |
+| [FRQ-60](frq-60-saskatoon-landmarks.md) | More landmarks for Saskatoon: spires on the riverbank, Broadway and Civic Square | CITY-1, CITY-3, EXPL-1 | Medium, in slices | No | requested |
+| [FRQ-61](frq-61-new-york-landmarks.md) | More landmarks for New York: Civic Center, the Lower East Side and both banks | CITY-1, CITY-3, EXPL-1 | Medium, in slices | No | requested |
+| [FRQ-62](frq-62-baku-landmarks.md) | More landmarks for Baku: Government House, the Old City's palaces and the boulevard | CITY-1, CITY-3, EXPL-1 | Medium, in slices | No | requested |
 
 Sizes are guesses. Requirements are in [the product PRD](../prd/01-product.md).
 
@@ -71,6 +75,8 @@ Sizes are guesses. Requirements are in [the product PRD](../prd/01-product.md).
 **FRQ-17 to FRQ-23 were not asked for one by one either.** On 2026-12-27 the player asked for "a better designed experience". These are that request split into parts, by a playtest of commit `de14df6` in which a program played and no person did ([critique](../critiques/cycle-3-design-and-feel.md)). Each ends with questions for the player, and [the experience direction](../design/experience-direction.md) says how they fit together. Under "Today" their measurements are from that build.
 
 **FRQ-24 to FRQ-31 are one request from the player, on 2026-12-27: a game that is world class in speed.** FRQ-24 is the map: budgets, order and what needs what. FRQ-25 to FRQ-31 are its large parts. Its defects are BUG-17 to BUG-23, its measuring is CHORE-14 to CHORE-21, and its open questions are in [research 10](../research/10-performance-open-questions.md).
+
+**FRQ-59 to FRQ-62 are one request from the player, on 2026-12-28: more landmarks in every city**, researched city by city on the same day — every candidate checked against the downloaded data, and dated photographs found on Wikimedia Commons to model from. They continue [BUG-50](../bugs/bug-50-sights-as-plain-blocks.md), which built the mechanism and the first 28.
 
 **FRQ-34 to FRQ-49 are one request from the player, on 2026-12-27: the photorealism and speed of [a game they pointed to](https://bikenyc.netlify.app/).** FRQ-34 is the map: what collides with the speed budgets, the order, who owns which file. Its defects are BUG-24 to BUG-27, its preparation is CHORE-22 to CHORE-26, its questions and its library of materials are in [research 13](../research/13-realism-resource-library.md), and what that game was measured to do is in [research 12](../research/12-how-the-reference-does-it.md). FRQ-44 to FRQ-48 come from that game's menus, which the player sent as pictures. Number 33 is left free.
 
