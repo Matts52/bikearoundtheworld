@@ -564,7 +564,7 @@ export async function build(AREA: Area, city: (frame: Frame) => Promise<Records>
   giveDoors(places, graph, reachable)
   streets.places = places.map(({ ring: _, ...p }) => p)
   if (records.names) { const used = new Set([...edges, ...walks, ...places].map((o) => o.name)); streets.names = Object.fromEntries(Object.entries(records.names).filter(([name]) => used.has(name)).sort(([a], [b]) => (a < b ? -1 : 1))) }
-  const sights = [...(records.landmarks?.(standing, streets) ?? []), ...sightsOf(AREA.id, standing, pt, records.peak), ...(records.beyond ?? [])]
+  const sights = [...(records.landmarks?.(standing, streets) ?? []), ...sightsOf(AREA.id, standing, pt, records.peak, buildings), ...(records.beyond ?? [])]
   if (sights.length) streets.landmarks = sights
 
   // ---------- Report and write

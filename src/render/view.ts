@@ -25,7 +25,7 @@ import { type Label, Labels, shopBoards } from './names.ts'
 import { type Air, type Level, LEVELS, named, Pace, type Quality, type Sky, skyAt } from './presets.ts'
 import { eyeAt } from './crew.ts'
 import { Rider } from './rider.ts'
-import { elsewhere, sights, type Sights, withTile } from './monuments.ts'
+import { elsewhere, lateSights, sights, type Sights } from './monuments.ts'
 import { Movers } from './movers.ts'
 import { Slabs } from './pavement.ts'
 import { type Block, Signals, Still } from './things.ts'
@@ -147,8 +147,8 @@ export class View {
   /** Starts building what stands on a tile. It appears when it is done, a few frames later. */
   raise(key: string, tile: PackTile, parked: Parked[]) { this.raze(key); this.slabs.open(key, tile); this.land.open(key, tile); this.work.set(key, this.build(key, tile, parked)) }
   private *build(key: string, tile: PackTile, parked: Parked[]): Generator<void, Standing> {
-    const { skip, late } = this.stand, gone = elsewhere(this.city, tile.buildings, late.size ? new Set([...skip, ...late.keys()]) : skip); this.trims.open(key, tile, gone); const own = yield* withTile(this.city, tile.buildings, late), houses = yield* raise(this.city, tile, this.looks, this.slant, gone), boards = shopBoards(tile.signs ?? [], this.city), { near, mid } = yield* this.still.build(key, tile, parked), lights = this.signals.build(key), group = new THREE.Group(), size = this.city.info.tiles.size, [i, j] = key.split(',').map(Number)
-    for (const m of [...own, ...houses, ...boards, ...near, ...mid, ...lights]) group.add(m)
+    const gone = elsewhere(this.city, tile.buildings, this.stand.skip); this.trims.open(key, tile, gone); const houses = yield* raise(this.city, tile, this.looks, this.slant, gone), boards = shopBoards(tile.signs ?? [], this.city), { near, mid } = yield* this.still.build(key, tile, parked), lights = this.signals.build(key), marks = yield* lateSights(this.city, this.stand.late.get(key)), group = new THREE.Group(), size = this.city.info.tiles.size, [i, j] = key.split(',').map(Number)
+    for (const m of [...houses, ...boards, ...near, ...mid, ...lights, ...marks]) group.add(m)
     group.matrixAutoUpdate = false
     return { group, near, mid: [...mid, ...boards], x: (i + 0.5) * size, y: (j + 0.5) * size }
   }

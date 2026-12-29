@@ -7,7 +7,7 @@ import { dist } from '../geo/polyline.ts'
 import { hash, rng } from '../geo/random.ts'
 import type { City } from '../world/city.ts'
 import { outline, roofOf } from '../world/fronts.ts'
-import type { Landmark, PackTile } from '../world/pack.ts'
+import { type Landmark, type PackTile, tileOf } from '../world/pack.ts'
 import { rubber } from './bikeways.ts'
 import { flame } from './flames.ts'
 import { front } from './landmarks.ts'
@@ -17,7 +17,11 @@ import { rounded, Shell } from './shell.ts'
 import { carpetMuseum, fourSeasons, governmentHouse, hilton, ismailiyya, juma, philharmonic, puppetTheatre, shirvanshahs, tazaPir } from './sights-baku.ts'
 import { bridgeArch, chrysler, cityHall as newYorkCityHall, clocktower, condict, cooper, domino, eldridge, empireState, empireStores, graceChurch, jarmulowsky, liberty, municipal, oneWtc, park432, police, savingsBank, savingsBankDome, spruce, vanderbilt, washingtonArch, woolworth } from './sights-new-york.ts'
 import { cityHall, coit, conservatory, ferry, salesforce, stMary, sutro, transamerica } from './sights-san-francisco.ts'
+import { ghirardelli, grace as graceCathedral, oraclePark, peterPaul } from './sights-san-francisco-bay.ts'
+import { beachChalet, deYoung, dutchWindmill, missionHigh, murphyWindmill, spreckels, stIgnatius } from './sights-san-francisco-west.ts'
 import { bessborough, eastTower, nutrien } from './sights-saskatoon.ts'
+import { knox, stJohn, stPaul, thirdAvenue } from './sights-saskatoon-churches.ts'
+import { broadway, cityHall as saskatoonCityHall, cpStation, remai, senator, sturdyStone, vimy } from './sights-saskatoon-town.ts'
 import { isWall, walls } from './walls.ts'
 
 const SAND = '#cdb48c', COURSE = 0.8
@@ -61,18 +65,21 @@ export const MODELS: Record<string, (l: Landmark, city: City) => Model> = {
   bessborough, nutrien, 'river-landing-east': eastTower,
   municipal, 'bridge-arch': bridgeArch, clocktower, 'empire-stores': empireStores, domino, 'savings-bank-dome': savingsBankDome, eldridge, jarmulowsky, grace: graceChurch, cooper, condict, police, vanderbilt, 'park-432': park432,
   'government-house': governmentHouse, 'carpet-museum': carpetMuseum, shirvanshahs, juma, ismailiyya, philharmonic, 'taza-pir': tazaPir, puppet: puppetTheatre, 'four-seasons': fourSeasons, hilton,
+  'dutch-windmill': dutchWindmill, 'murphy-windmill': murphyWindmill, 'st-ignatius': stIgnatius, 'de-young': deYoung, 'mission-high': missionHigh, spreckels, 'beach-chalet': beachChalet, 'peter-paul': peterPaul, 'grace-cathedral': graceCathedral, 'oracle-park': oraclePark, 'ghirardelli-sign': ghirardelli,
+  'st-paul': stPaul, 'st-john': stJohn, knox, vimy, 'saskatoon-city-hall': saskatoonCityHall, 'third-avenue': thirdAvenue, senator, 'sturdy-stone': sturdyStone, 'remai-modern': remai, 'broadway-theatre': broadway, 'cp-station': cpStation,
 }
+/** Those too low to be seen from across the city: built with the tile they stand on, and a plain block from afar, as every house is. */
+const WITH_TILE = new Set(['dutch-windmill', 'murphy-windmill', 'spreckels', 'beach-chalet', 'grace-cathedral', 'oracle-park', 'ghirardelli-sign', 'knox', 'vimy', 'saskatoon-city-hall', 'third-avenue', 'senator', 'sturdy-stone', 'remai-modern', 'broadway-theatre', 'cp-station',
+  'eldridge', 'jarmulowsky', 'grace', 'cooper', 'condict', 'police', 'juma', 'ismailiyya', 'philharmonic', 'puppet'])
 /** Those with a shape of another kind, by the map's own record. A sight without a model is drawn in its tile like any building. */
 const FLAMES = ['w253081850', 'w253082095', 'w253081914'], MAIDEN = 'w299418016'
-/** Seen from the streets round them only: they come and go with their tile (see `late`). */
-const NEAR = new Set(['eldridge', 'jarmulowsky', 'grace', 'cooper', 'condict', 'police', 'juma', 'ismailiyya', 'philharmonic', 'puppet'])
-/** `late` are the buildings of those that come with their tile, by number, each part of one too. `skip` are the buildings they take the place of, `outlines` where those stand and where a sight beyond the riding area does: the city as drawn from afar has no block there. */
-export interface Sights { meshes: THREE.Mesh[]; skip: Set<number>; outlines: Vec[][]; late: Map<number, Landmark> }
+/** `skip` are the buildings they take the place of, `outlines` where those stand and where a sight beyond the riding area does: the city as drawn from afar has no block there. `late`: sights that come with a tile, by its key; their buildings are in `skip`, and their blocks stay in the city as drawn from afar. */
+export interface Sights { meshes: THREE.Mesh[]; skip: Set<number>; outlines: Vec[][]; late: Map<string, Landmark[]> }
 /** Builds them a piece at a time, so the caller can let the page breathe in between. `all`: those that come with their tile too. */
 export function* sights(city: City, all = false): Generator<void, Sights> {
-  const marks = city.streets.landmarks ?? [], flames = marks.filter((l) => FLAMES.includes(l.id)), hub = middle(flames.map((l) => middle(l.pts))), meshes: THREE.Mesh[] = [], skip = new Set<number>(), outlines: Vec[][] = [], late = new Map<number, Landmark>()
+  const marks = city.streets.landmarks ?? [], flames = marks.filter((l) => FLAMES.includes(l.id)), hub = middle(flames.map((l) => middle(l.pts))), meshes: THREE.Mesh[] = [], skip = new Set<number>(), outlines: Vec[][] = [], late: Sights['late'] = new Map()
   for (const l of marks) {
-    if (!all && NEAR.has(l.id)) { for (const b of [l, ...(l.also ?? [])]) if (b.building !== undefined) late.set(b.building, l); continue }
+    if (!all && WITH_TILE.has(l.id)) { const key = tileOf(l.pts[0], city.info.tiles.size); late.set(key, [...(late.get(key) ?? []), l]); for (const b of [l, ...(l.also ?? [])]) if (b.building !== undefined) skip.add(b.building); continue }
     const made = FLAMES.includes(l.id) ? [flame(l, city, hub)] : l.id === MAIDEN ? [maiden(l, city)] : MODELS[l.id]?.(l, city).meshes() ?? front(l, city)
     if (!made) continue
     meshes.push(...made); for (const b of [l, ...(l.also ?? [])]) { outlines.push(b.pts); if (b.building !== undefined) skip.add(b.building) }
@@ -83,13 +90,9 @@ export function* sights(city: City, all = false): Generator<void, Sights> {
   meshes.push(...(yield* quays(city)))
   return { meshes, skip, outlines, late }
 }
-/** The sights that come with a tile: those whose own building stands on it. */
-export function* withTile(city: City, buildings: PackTile['buildings'], late: Map<number, Landmark>): Generator<void, THREE.Mesh[]> {
-  const out: THREE.Mesh[] = []
-  if (late.size) for (const b of buildings) { const l = late.get(b.id); if (l?.building === b.id) { out.push(...MODELS[l.id](l, city).meshes()); yield } }
-  return out
-}
-/** All of them at once. */
+/** Builds the sights that come with a tile, one in each step. */
+export function* lateSights(city: City, list: Landmark[] = []): Generator<void, THREE.Mesh[]> { const out: THREE.Mesh[] = []; for (const l of list) { out.push(...(MODELS[l.id]?.(l, city).meshes() ?? [])); yield } return out }
+/** All of them at once, without waiting for a tile. */
 export function monuments(city: City): Sights { const work = sights(city, true); for (;;) { const s = work.next(); if (s.done) return s.value } }
 /** The buildings of a tile that are not drawn with it: those with a model of their own, and the walls of an old city. */
 export function elsewhere(city: City, buildings: PackTile['buildings'], own: Set<number>): Set<number> { const out = new Set(own); for (const b of buildings) if (isWall(city, b.ring)) out.add(b.id); return out }

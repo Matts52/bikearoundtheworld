@@ -11,16 +11,18 @@ import { masonryOf } from '../src/world/masonry.ts'
 import { Solid } from '../src/world/solid.ts'
 import { filling, FROM_FINE, openOverview } from '../src/world/overview.ts'
 import { roofOf } from '../src/world/fronts.ts'
-import { elsewhere, MODELS, monuments, sights, withTile } from '../src/render/monuments.ts'
+import { elsewhere, lateSights, MODELS, monuments, sights } from '../src/render/monuments.ts'
 import { LANDMARKS } from '../src/render/landmarks.ts'
 import { load, newYork, pack, saskatoon, skip } from './load.ts'
 
 const baku = pack('baku')
-const CITIES = [['sf-wiggle', load, skip, 18], ['new-york', newYork.load, newYork.skip, 23], ['saskatoon', saskatoon.load, saskatoon.skip, 3], ['baku', baku.load, baku.skip, 14]] as const
+const CITIES = [['sf-wiggle', load, skip, 29], ['new-york', newYork.load, newYork.skip, 23], ['saskatoon', saskatoon.load, saskatoon.skip, 14], ['baku', baku.load, baku.skip, 14]] as const
 /** Published heights of tips that no roof survey holds, metres. */
 const TIPS: Record<string, number> = { 'st-mary': 87.4, coit: 64, sutro: 298, 'one-wtc': 541, 'empire-state': 443, chrysler: 319, woolworth: 241, liberty: 93,
   // Judged from photos in the models themselves, as each says there: no record has them.
-  domino: 80.2, jarmulowsky: 59.1, grace: 57, 'government-house': 52.6, juma: 24, philharmonic: 32.7, 'taza-pir': 29.7, 'four-seasons': 46.9 }
+  domino: 80.2, jarmulowsky: 59.1, grace: 57, 'government-house': 52.6, juma: 24, philharmonic: 32.7, 'taza-pir': 29.7, 'four-seasons': 46.9,
+  // As the laser survey of downtown of 2023 saw them, whose thin spires the pack leaves out; its record of the ballpark, of 2010, has a point 18 m over the lights.
+  'peter-paul': 60, 'grace-cathedral': 75, 'oracle-park': 56 }
 for (const [id, open, left, many] of CITIES) test(`${id}: every sight on the list has its own model, in its place and at its height, and no plain block from afar`, { skip: left }, () => {
   const city = open(), marks = (city.streets.landmarks ?? []).filter((l) => l.kind === 'building' || l.kind === 'tower'), { meshes, skip: gone, outlines } = monuments(city)
   assert.equal(marks.length, many)
@@ -45,7 +47,8 @@ for (const [id, open, left, many] of CITIES) test(`${id}: every sight on the lis
       if (dist(c, l.pts[0]) > 300) continue
       const within = ring.every((p) => inside(p, l.pts)); if (out.has(b) && (within || ring.every((p) => beside(p) || inside(p, l.pts)))) mine++; if (within) assert.ok(out.has(b), `${l.name}: a block is left`)
     }
-    assert.ok(mine > 0, `${l.name}: its block was not found`)
+    // A sign on a roof, and a building the pack left out for the path under it, have no block of their own.
+    if (l.building !== undefined) assert.ok(mine > 0, `${l.name}: its block was not found`)
   }
   assert.ok(out.size < 200, `${out.size}`)
 })
@@ -58,11 +61,14 @@ test('saskatoon: a building newer than both surveys has the height on the map, a
 })
 /** Runs a loading step to its end. */
 const done = <T>(work: Generator<void, T>): T => { for (;;) { const step = work.next(); if (step.done) return step.value } }
-test('sights that are seen only from near come with the tile their building stands on, once, and leave no plain house there', { skip: newYork.skip || baku.skip }, () => {
-  for (const [p, some] of [[newYork, 'jarmulowsky'], [baku, 'juma']] as const) {
-    const city = p.load(), { meshes, skip: gone, late } = done(sights(city)), whole = monuments(city), names: string[] = []; assert.ok([...late.values()].some((l) => l.id === some))
-    for (const key of city.info.tiles.have) { const tile = p.tile(key), own = done(withTile(city, tile.buildings, late)); names.push(...new Set(own.map((m) => m.name))); assert.ok(own.length <= 9, `${key}: ${own.length} meshes`); const out = elsewhere(city, tile.buildings, new Set([...gone, ...late.keys()])); for (const b of tile.buildings) if (late.has(b.id)) assert.ok(out.has(b.id)) }
-    assert.equal(new Set(names).size, names.length); assert.deepEqual(names.sort(), [...new Set([...late.values()].map((l) => l.name))].sort()); assert.equal(meshes.filter((m) => names.includes(m.name)).length, 0); assert.equal(new Set([...meshes.map((m) => m.name), ...names]).size, new Set(whole.meshes.map((m) => m.name)).size)
+test('sights that are seen only from near come with their tile, once, and leave no plain house there', { skip: newYork.skip || baku.skip || skip || saskatoon.skip }, () => {
+  for (const [open, tiles, some] of [[newYork.load, newYork.everything, 'jarmulowsky'], [baku.load, baku.everything, 'juma'], [load, undefined, 'dutch-windmill'], [saskatoon.load, saskatoon.everything, 'knox']] as const) {
+    const city = open(), { meshes, skip: gone, late } = done(sights(city)), whole = monuments(city), names: string[] = [], list = [...late.values()].flat(), have = new Set(city.info.tiles.have)
+    assert.ok(list.some((l) => l.id === some)); for (const key of late.keys()) assert.ok(have.has(key), `${key} is no tile of the pack`)
+    for (const l of list) for (const b of [l, ...(l.also ?? [])]) if (b.building !== undefined) assert.ok(gone.has(b.building), l.name)
+    for (const [key, own] of late) { const made = done(lateSights(city, own)); names.push(...new Set(made.map((m) => m.name))); assert.ok(made.length <= 12, `${key}: ${made.length} meshes`) }
+    if (tiles) { const { buildings } = tiles(), out = elsewhere(city, buildings, gone); for (const l of list) if (l.building !== undefined) assert.ok(out.has(l.building), l.name) }
+    assert.deepEqual(names.sort(), list.map((l) => l.name).sort()); assert.equal(meshes.filter((m) => names.includes(m.name)).length, 0); assert.equal(new Set([...meshes.map((m) => m.name), ...names]).size, new Set(whole.meshes.map((m) => m.name)).size)
   }
 })
 test('one rides through the arch of the Manhattan Bridge and between its columns, and not through the stones', { skip: newYork.skip }, () => {
