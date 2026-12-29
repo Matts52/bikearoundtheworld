@@ -1,7 +1,8 @@
 // What the air and the light do, shared by every material: time of day, wind, reflections, and seeing past what hides the rider. The sky itself is in sky.ts.
 import * as THREE from 'three/webgpu'
-import { abs, attribute, cameraPosition, clamp, dot, equirectUV, float, Fn, fract, mix, normalWorld, positionLocal, positionWorld, renderGroup, screenCoordinate, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl'
+import { abs, attribute, cameraPosition, clamp, dot, equirectUV, exp, float, Fn, fract, If, Loop, mix, normalWorld, positionLocal, positionWorld, renderGroup, screenCoordinate, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { rng } from '../geo/random.ts'
+import { NEAR_BANK } from './presets.ts'
 
 /** What a part is made of, kept on each corner of the small models. */
 export const PART = { matt: 0, lamp: 1, leaf: 3 } as const
@@ -9,12 +10,16 @@ export const PART = { matt: 0, lamp: 1, leaf: 3 } as const
 /** Seconds that the wind has blown and the water has run. The view moves it on, and stops it with the world: three's own `time` goes on while the game is paused. */
 export const clock = { now: 0 }
 export const time = uniform(0).setGroup(renderGroup).onRenderUpdate(() => clock.now)
+/** A value that is the same for the whole picture. Without this, three compares and sends it again for every object drawn: a dozen of them cost most of a millisecond a frame. */
+export const shared = ((v: any) => (uniform(v) as any).setGroup(renderGroup)) as unknown as typeof uniform
 /** Values every material reads. The view sets them; materials never need rebuilding when the light changes. */
 export const air = {
-  night: uniform(0), sway: uniform(1), rider: uniform(new THREE.Vector3()), top: uniform(new THREE.Color()), middle: uniform(new THREE.Color()), haze: uniform(new THREE.Color()),
-  /** The way to the sun, or by night to the moon, and what it gives. */ sun: uniform(new THREE.Vector3(0, 1, 0)), sunColour: uniform(new THREE.Color()), drift: uniform(1), bank: uniform(1), clear: uniform(100), hidden: uniform(12000),
+  night: shared(0), sway: shared(1), rider: shared(new THREE.Vector3()), top: shared(new THREE.Color()), middle: shared(new THREE.Color()), haze: shared(new THREE.Color()),
+  /** The way to the sun, or by night to the moon, and what it gives. */ sun: shared(new THREE.Vector3(0, 1, 0)), sunColour: shared(new THREE.Color()), drift: shared(1), bank: shared(1), clear: shared(100), hidden: shared(12000),
+  /** Weather. `bed`: the underside of the drifting layer in the west and in the east, its top, and where the east begins; `slope`: metres over which its underside climbs. `lit`: its colour. `beat` moves the grain of each frame, 0 where frames are not laid over one another. */
+  bankThick: shared(0), bed: shared(new THREE.Vector4()), slope: shared(1), lit: shared(new THREE.Color()), beat: shared(0), white: shared(0),
   /** Takes a place in the world to a box from -1 to 1 round the vehicle the camera is inside, or to nowhere. */
-  inside: uniform(new THREE.Matrix4()),
+  inside: shared(new THREE.Matrix4()),
 }
 /** The sky with the ground below it, all round and without the sun, as sky.ts bakes it: it lights the city, and shiny things show it. */
 export const lightOf = (() => { const t = new THREE.DataTexture(new Uint16Array(512 * 256 * 4), 512, 256, THREE.RGBAFormat, THREE.HalfFloatType); t.mapping = THREE.EquirectangularReflectionMapping; t.wrapS = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.colorSpace = THREE.LinearSRGBColorSpace; return { value: t } })()
@@ -32,6 +37,31 @@ export const noise = (() => {
   const t = new THREE.DataTexture(data, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true
   return t
 })()
+
+/** What stands at `p`, or in the far sky, as the drifting layer of fog or dust leaves it: a few looks along the way there, scattered from dot to dot, so that few are enough. */
+export const banked = (Fn as any)(([colour, p]: any[]) => {
+  const out: any = vec3(colour).toVar()
+  If(air.bankThick.greaterThan(0), () => {
+    const way: any = p.sub(cameraPosition).toVar(), long: any = way.length().toVar(), y0: any = cameraPosition.y, up: any = way.y.div(long).toVar(), slant: any = up.abs().max(1e-4).mul(up.lessThan(0).select(float(-1), float(1)))
+    // Only the part of the way that lies between the lowest underside and the highest top.
+    const low: any = air.bed.x.min(air.bed.y).sub(60).sub(y0).div(slant), high: any = air.bed.z.add(60).sub(y0).div(slant), from: any = low.min(high).max(NEAR_BANK).toVar(), to: any = low.max(high).min(long).min(5000).toVar()
+    If(to.greaterThan(from), () => {
+      const grain: any = fract(fract(dot(screenCoordinate.add(air.beat.mul(5.588)), vec2(0.06711056, 0.00583715))).mul(52.9829189)), hid: any = float(0).toVar(), light: any = float(0).toVar(), ray: any = way.div(long)
+      Loop(LOOKS, ({ i: n0 }: { i: any }) => {
+        // Closer together near the eye.
+        const at = (k: any): any => from.add(to.sub(from).mul(k.mul(k))), i: any = float(n0).toVar(), t: any = at(grain.add(i).div(LOOKS)), step: any = at(i.add(1).div(LOOKS)).sub(at(i.div(LOOKS))), q: any = cameraPosition.add(ray.mul(t)).toVar()
+        const n: any = (texture(noise, q.xz.add(vec2(q.y.mul(0.8), q.y.mul(-0.5))).sub(vec2(9, 2.5).mul(time.mul(air.drift))).mul(0.00062)) as any).level(0).r.toVar(), swell: any = n.sub(0.5).mul(air.bed.z.sub(air.bed.y).mul(0.75).min(190))
+        const east: any = smoothstep(air.bed.w.sub(air.slope), air.bed.w, q.x), foot: any = mix(air.bed.x, air.bed.y, east).sub(swell), soft = 28
+        const here: any = smoothstep(foot.sub(soft), foot.add(soft), q.y).mul(smoothstep(air.bed.z.add(swell).add(soft), air.bed.z.add(swell).sub(soft), q.y)).mul(smoothstep(0.3, 0.46, n)).mul(smoothstep(air.bed.w.add(500), air.bed.w.sub(500), q.x.add(swell.mul(5)))).mul(air.bankThick).mul(step)
+        hid.addAssign(here); light.addAssign(here.mul(smoothstep(foot.sub(soft), air.bed.z, q.y)))
+      })
+      const shade: any = light.div(hid.max(1e-5)).mul(0.42).add(0.7)
+      out.assign(mix(out, air.lit.mul(shade), float(1).sub(exp(hid.negate()))))
+    })
+  })
+  return out
+})
+const LOOKS = 6
 
 /** What a shiny surface shows, by the way it faces: the photographed sky, a line of house fronts that is the same everywhere, and the road. */
 export const mirrored = Fn(() => texture(lightOf.value, equirectUV(positionWorld.sub(cameraPosition).normalize().reflect(normalWorld))).rgb)

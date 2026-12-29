@@ -6,7 +6,7 @@ import { attribute, cameraPosition, cameraViewMatrix, clamp as limit, float, flo
 import type { Vec } from '../geo/coords.ts'
 import type { Frame, Pane } from '../world/house.ts'
 import type { Fill, Panes_, Round, WallName } from '../world/house-style.ts'
-import { air, noise } from './air.ts'
+import { air, banked, noise } from './air.ts'
 import { LAYERS, surface, wallLayer } from './stock.ts'
 
 export type { Frame, Pane } from '../world/house.ts'
@@ -270,6 +270,6 @@ export function solidMaterial(afar = false): THREE.Material {
 /** Towers rise out of the haze that hides the streets in front of them, so theirs is thinner. */
 export function hazy(m: THREE.MeshStandardNodeMaterial) {
   m.fog = false
-  m.outputNode = Fn(() => vec4(mix(output.rgb, air.haze, smoothstep(air.clear, air.hidden.mul(3), positionWorld.sub(cameraPosition).length())), 1))()
+  m.outputNode = Fn(() => vec4(banked(mix(output.rgb, air.haze, smoothstep(air.clear, air.hidden.mul(3), positionWorld.sub(cameraPosition).length())), positionWorld), 1))()
 }
 void limit

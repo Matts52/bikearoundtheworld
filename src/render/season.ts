@@ -6,7 +6,9 @@ export interface Turn { green: string; turned: string[]; gone: [number, number];
 export interface Season { kinds: Partial<Record<StreetKind, Turn>>; rest: Turn; /** Fallen leaves on the ground, 0 to 1. */ litter: number; shrubs: Turn; grass: [string, string] }
 const turn = (green: string, turned: string[], gone: [number, number], bare: [number, number] = [0, 0]): Turn => ({ green, turned, gone, bare }), still = (green: string, turned = '#a09a4a', gone: [number, number] = [0, 0.16]) => turn(green, [turned], gone)
 
-/** Kinds that keep their leaves, the same in every city. */
+/** Kinds that stay green under snow. */
+export const EVERGREEN: ReadonlySet<StreetKind> = new Set<StreetKind>(['box', 'magnolia', 'fig', 'evergreen', 'olive', 'gum', 'strawberry', 'conifer', 'pine', 'spruce', 'feather', 'fan'])
+/** Kinds whose colours hardly change, the same in every city. */
 const EVER: Season['kinds'] = {
   box: still('#4f6b2c', '#8f8a3a'), magnolia: still('#3f5a28', '#8a7434'), fig: still('#37521f'), evergreen: still('#4c662c'), olive: still('#77805a', '#a3a583', [0.1, 0.5]), gum: still('#667350', '#a0895c', [0.05, 0.35]), strawberry: still('#45622a', '#9b5a34'), conifer: still('#35491f', '#6b6a34'), pine: still('#48602e', '#7d7a3e'), spruce: still('#48604a', '#5d7257', [0, 0.5]),
   feather: still('#5a6f35', '#a58f52', [0.05, 0.25]), fan: still('#627a38', '#a5925a', [0.05, 0.3]), red: turn('#4d5f3c', ['#a4252a'], [0.42, 0.5]), weeping: still('#66803a', '#a9a04a'), plum: turn('#4a2530', ['#6d3540'], [0.2, 0.7]),

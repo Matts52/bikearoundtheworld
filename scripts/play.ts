@@ -2,6 +2,7 @@
 // Usage: npm run play:shots -- [--keys] [--ride wiggle|shortest|lon,lat] [--every 15] [--for 60] [--webgl] [--window] [--city saskatoon] [--out artifacts/shots] [--query "a=b"]
 //        npm run play:shots -- --tour   pictures of every screen and of the known hard places in the fidelity-check skill
 //        --tour --only castro,title     only places or screens whose name holds one of these words; 'place-' is all places, no screens
+// --weather own|clear|cloud|fog|snow|dust and --much 0.2..1 set the weather of the city shown.
 // --light day|golden|fog|dusk and --quality low|medium|high set those choices first.
 //        npm run play:shots -- --places   finds a cafe by name, rides to it, and takes the landmarks and some shop fronts
 //        npm run play:shots -- --parks   every large park, without words on the screen
@@ -54,7 +55,7 @@ mkdirSync(out, { recursive: true })
 const server = await createServer({ server: { port: 5199, strictPort: false }, logLevel: 'error' })
 await server.listen()
 const browser = await chromium.launch({ channel: 'chrome', headless: !has('window'), args: ['--enable-unsafe-webgpu', '--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu', ...(has('free') ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : [])] })
-const problems: string[] = [], choices = Object.fromEntries(['light', 'quality'].filter(has).map((k) => [k, flag(k)]))
+const problems: string[] = [], choices = { ...Object.fromEntries(['light', 'quality'].filter(has).map((k) => [k, flag(k)])), ...(has('much') ? { much: Number(flag('much')) } : {}), ...(has('weather') ? { weatherIn: { [city]: flag('weather') } } : {}) }
 async function open() {
   // A context each, so pages opened side by side do not share a save.
   const page = await (await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 })).newPage()

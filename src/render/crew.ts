@@ -3,6 +3,7 @@
 // different people in different steps, and moving a person costs the script sixteen numbers.
 import * as THREE from 'three/webgpu'
 import { attribute, cameraViewMatrix, cross, dFdx, dFdy, dot, float, Fn, fract, int, ivec2, mix, positionWorld, screenCoordinate, smoothstep, texture, textureLoad, uniform, varyingProperty, vec2, vec3, vec4, vertexIndex } from 'three/tsl'
+import { dry } from './snow.ts'
 import { card, castMayCome, send, sheets, stockUrl } from './stock.ts'
 
 type N = any // a node of three's shading language; its types say less than they cost
@@ -135,7 +136,7 @@ export const jacketOf = (crew: Crew, f: Figure): Jacket => { const at = (n: stri
 export const LOOK = { jacket: '#dd9a1c', band: '#efe6d0', gloves: '#1c4a4e' }
 /** One material for everybody. `poses` holds the rows that `play` points at. */
 export function crewMaterial(crew: Crew, poses: THREE.Texture, own?: { colour: THREE.Texture; slope: THREE.Texture; /** 1 when the picture is taken from the rider's eyes. */ eyes: N; /** 1 with gloves on. */ gloves: N; jacket: Jacket }): THREE.MeshStandardNodeMaterial {
-  const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), who = attribute('who', 'vec4') as N, play = attribute('play', 'vec4') as N, place = attribute('place', 'vec4') as N, turn = attribute('turn', 'vec4') as N
+  const m = dry(new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide })), who = attribute('who', 'vec4') as N, play = attribute('play', 'vec4') as N, place = attribute('place', 'vec4') as N, turn = attribute('turn', 'vec4') as N
   const vNormal = varyingProperty('vec3', 'crewNormal') as N, vUv = varyingProperty('vec2', 'crewUv') as N, vMore = varyingProperty('vec3', 'crewMore') as N, vPart = varyingProperty('vec2', 'crewPart') as N, vRest = varyingProperty('vec2', 'crewRest') as N, spin = (v: N): N => v.add(cross(turn.xyz, cross(turn.xyz, v).add(v.mul(turn.w))).mul(2))
   m.positionNode = Fn(() => {
     // Figures have different numbers of triangles: the rest fall together into nothing.

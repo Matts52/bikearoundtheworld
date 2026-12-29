@@ -5,6 +5,7 @@ import { attribute, cameraPosition, cameraViewMatrix, dFdx, dFdy, exp2, float, f
 import { air, noise, time } from './air.ts'
 import type { Ask, Drawn, Level } from './ground-worker.ts'
 import { NAMES, type Sheet, type Surface, type SurfaceName, SURFACES } from './pen.ts'
+import { holds } from './snow.ts'
 import { groundLayer, leaning, reading, stacks } from './stock.ts'
 
 type N = any // a node of three's shading language; its types say less than they cost
@@ -81,6 +82,7 @@ export function groundMaterial(side: THREE.Side = THREE.FrontSide) {
   let m = made.get(side); if (m) return m
   m = new THREE.MeshStandardNodeMaterial({ side }); made.set(side, m)
   const what = brought('what', BLANK), grime = brought('grime', CLEAN), at: N = vec2(uv().x, float(1).sub(uv().y)), metres: N = positionWorld.xz
+  const lies: N = float(0).toVar('groundSnow')
   const look: N = Fn(() => {
     const dims: N = vec2(what.size(int(0))).toVar(), px: N = at.mul(dims).toVar(), ax: N = dFdx(px).toVar(), ay: N = dFdy(px).toVar(), mx: N = dFdx(metres).toVar(), my: N = dFdy(metres).toVar(), big: N = max(ax.length(), ay.length()).toVar(), small: N = min(ax.length(), ay.length())
     const broad: N = texture(noise, metres.mul(0.021)).toVar(), fine: N = texture(noise, metres.mul(0.61)).toVar(), wide: N = texture(noise, metres.mul(0.0047)).r.toVar()
@@ -125,13 +127,15 @@ export function groundMaterial(side: THREE.Side = THREE.FrontSide) {
       colour.assign(mix(colour, waterColour(vec2(0.1)), film.mul(0.85))); rough.assign(mix(rough, float(0.08), film)); lean.mulAssign(film.oneMinus())
     })
     // Road paint throws light back at dusk, as the real thing does, so lanes stay plain to see.
+    // Snow: whole on grass and paving; on the road only in patches, for wheels carry it off, and never over a line.
+    lies.assign(feel.w.greaterThan(0.5).select(smoothstep(0.42, 0.66, broad.r.mul(0.6).add(fine.r.mul(0.4))).mul(0.5).add(0.08), float(1)).mul(on.mul(0.92).oneMinus()).mul(smoothstep(0.1, 0.4, over.abs())).mul(wet.oneMinus()))
     glow.assign(ink.mul(on).mul(paint).mul(air.night).mul(0.16)); bent.assign(vec3(lean, wet))
     return vec4(colour, rough.clamp(0.04, 1))
   })
   const glow: N = vec3(0).toVar('groundGlow'), bent: N = vec3(0).toVar('groundLean'), out: N = look().toVar('groundLook')
   m.colorNode = vec4(out.rgb, 1); m.roughnessNode = out.a; m.metalnessNode = float(0)
   m.normalNode = mix(leaning(bent.xy, metres, float(1)), leanUp(bent.xy), bent.z); m.emissiveNode = glow
-  return m
+  return holds(m, lies)
 }
 let plain: THREE.MeshStandardNodeMaterial | null = null
 /** Ground in one colour for each corner, as it is far off and until its pictures come. Where the corners say `wet` it is the same water as beside the rider. */
@@ -141,6 +145,7 @@ export function plainMaterial() {
   const wet: N = varying(attribute('wet', 'float') as N), off: N = positionWorld.sub(cameraPosition).length(), bent: N = vec2(0).toVar('plainLean')
   plain.colorNode = Fn(() => { const c: N = (attribute('color', 'vec3') as N).toVar(); If(wet.greaterThan(0.02), () => { const s: N = (waves(positionWorld.xz, off, vec2(0)) as N).mul(calm).toVar(); bent.assign(s); c.assign(mix(c, waterColour(s), wet)) }); return vec4(c, 1) })()
   plain.roughnessNode = mix(float(1), waterRough(off), wet); plain.normalNode = mix(normalView, leanUp(bent), wet)
+  holds(plain, wet.oneMinus().mul(0.85))
   return plain
 }
 /** The normal in view space of water, by how its waves lean. Seen at a slant one sees the sides of waves that face one, and they mirror sky from well up: without that, water mirrors the house fronts that the light has round the horizon for the sake of streets (sky.ts), and a river looks like mud. */

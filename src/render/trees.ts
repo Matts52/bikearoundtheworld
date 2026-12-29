@@ -9,7 +9,7 @@ import type { FormName } from './grow.ts'
 import { type Grove, type Planted, planted } from './grove.ts'
 import { pose } from './place.ts'
 import type { AddPool, Item, Pool } from './pool.ts'
-import { seasonOf } from './season.ts'
+import { EVERGREEN, seasonOf } from './season.ts'
 import { merge, paint } from './shapes.ts'
 import { dressed, looksOf, turnOf } from './street-trees.ts'
 
@@ -49,7 +49,7 @@ export class ParkTrees {
       // Low branches never reach over a street or a path: a rider has to see, and to fit.
       if (base > 0 && h * base < 3.4) for (const e of g.around(p, r + 12)) if (e.src.kind !== 'freeway') r = Math.min(r, Math.max(0.9, e.line.nearest(p).d - Math.max(e.section.left, e.section.right) - 0.3))
       const v = 0.86 + c() * 0.22
-      list.push(planted({ form, look: Math.floor(c() * looksOf(form)), p, foot: this.city.ground.height(x, y) - 0.08, wide: r * 2, high: h * (1 - base), clear: Math.max(0.06, h * base), r: Math.min(0.75, Math.max(0.05, h * 0.017)), turn: c() * 6.283, lean: [(c() - 0.5) * 0.08, (c() - 0.5) * 0.08], ...dressed(turnOf(season, as), c, [v, 0.96 + c() * 0.08, 0.94 + c() * 0.08]) }))
+      list.push(planted({ form, look: Math.floor(c() * looksOf(form)), p, foot: this.city.ground.height(x, y) - 0.08, wide: r * 2, high: h * (1 - base), clear: Math.max(0.06, h * base), r: Math.min(0.75, Math.max(0.05, h * 0.017)), turn: c() * 6.283, lean: [(c() - 0.5) * 0.08, (c() - 0.5) * 0.08], ever: EVERGREEN.has(as), ...dressed(turnOf(season, as), c, [v, 0.96 + c() * 0.08, 0.94 + c() * 0.08]) }))
     }
     yield* this.grove.ready(list); street.push(...list)
     return [...this.rocks.map((pool, i): [Pool, Item[]] => [pool, rocks[i]])]

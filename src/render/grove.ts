@@ -9,13 +9,13 @@ import type { Level } from './presets.ts'
 import { arrived, sheets } from './stock.ts'
 
 /** One tree or shrub, in metres: its foot, crown width and height, the bare trunk below, the trunk's radius. */
-export interface Sprout { form: FormName; look: number; p: Vec; foot: number; wide: number; high: number; clear: number; r: number; turn: number; lean: [number, number]; /** How far its leaves have turned, and how many are gone, 0 to 1. */ gone: number; bare: number; green: THREE.Color; turned: THREE.Color }
+export interface Sprout { form: FormName; look: number; p: Vec; foot: number; wide: number; high: number; clear: number; r: number; turn: number; lean: [number, number]; /** How far its leaves have turned, and how many are gone, 0 to 1. */ gone: number; bare: number; /** It keeps its leaves in winter. */ ever?: boolean; green: THREE.Color; turned: THREE.Color }
 export interface Planted extends Item { own: Float32Array; key: string }
-const NONE = new THREE.Matrix4(), EACH = 20
+const NONE = new THREE.Matrix4(), EACH = 20, /** Stands for no leaves gone, and none to go. */ EVER = -0.001
 export function planted(s: Sprout): Planted {
   // Sprays are as large as life. Only on a young tree they are smaller, or it would be all leaf, and on a giant a little larger, to fill it.
   const f = FORMS[s.form], size = Math.min(1.5, Math.max(0.42, Math.sqrt((s.wide * s.high) / (f.wide * f.high)) ** 0.85))
-  return { p: s.p, m: NONE, key: `${s.form} ${s.look}`, own: new Float32Array([s.p[0], s.foot, -s.p[1], s.turn, s.wide / 2, s.high, s.clear, s.r, s.gone, s.bare, size, farLayer(s.form, s.look), s.green.r, s.green.g, s.green.b, s.lean[0], s.turned.r, s.turned.g, s.turned.b, s.lean[1]]) }
+  return { p: s.p, m: NONE, key: `${s.form} ${s.look}`, own: new Float32Array([s.p[0], s.foot, -s.p[1], s.turn, s.wide / 2, s.high, s.clear, s.r, s.gone, s.ever ? EVER : s.bare, size, farLayer(s.form, s.look), s.green.r, s.green.g, s.green.b, s.lean[0], s.turned.r, s.turned.g, s.turned.b, s.lean[1]]) }
 }
 
 const geometryOf = (g: Grown) => { const o = new THREE.InstancedBufferGeometry(), n = g.at.length / 3, data = new Float32Array(n * 15), b = new THREE.InterleavedBuffer(data, 15); for (let i = 0; i < n; i++) { data.set(g.at.subarray(i * 3, i * 3 + 3), i * 15); data.set(g.arm.subarray(i * 3, i * 3 + 3), i * 15 + 3); data.set(g.face.subarray(i * 3, i * 3 + 3), i * 15 + 6); data.set(g.uv.subarray(i * 2, i * 2 + 2), i * 15 + 9); data.set(g.more.subarray(i * 4, i * 4 + 4), i * 15 + 11) } for (const [name, size, at] of [['position', 3, 0], ['arm', 3, 3], ['normal', 3, 6], ['uv', 2, 9], ['more', 4, 11]] as const) o.setAttribute(name, new THREE.InterleavedBufferAttribute(b, size, at)); o.setIndex(new THREE.BufferAttribute(n < 65536 ? new Uint16Array(g.ids) : g.ids, 1)); return o }

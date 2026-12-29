@@ -23,7 +23,7 @@ import { piers, sea } from './sea.ts'
 import { Skyline } from './towers.ts'
 import { Far, type FarFiles } from './far.ts'
 import { type Label, Labels, shopBoards } from './names.ts'
-import { type Air, type Level, LEVELS, named, Pace, type Quality, type Sky, skyAt } from './presets.ts'
+import { type Air, DIM, type Level, LEVELS, named, Pace, type Quality, type Sky, skyAt, weathered } from './presets.ts'
 import { eyeAt, understudies } from './crew.ts'
 import { Rider } from './rider.ts'
 import { elsewhere, lateSights, sights, type Sights } from './monuments.ts'
@@ -31,9 +31,12 @@ import { Movers } from './movers.ts'
 import { Slabs } from './pavement.ts'
 import { type Block, Signals, Still } from './things.ts'
 import { Walkers } from './walkers.ts'
+import { Weather } from './weather.ts'
+import { CLEAR, type Shown } from '../world/weather.ts'
 
 export interface Look { camera: 'behind' | 'near' | 'eyes'; back: boolean; fov: number; calm: boolean; motor: boolean; quality: Quality; air: Air
   /** Time of day, 0 to 24. When given it wins over `air`. */ hour?: number
+  /** Clear when not given. */ weather?: Shown
   /** The player drags to look round: radians left, radians up, and how much nearer (1 is the usual distance). */ orbit?: { yaw: number; pitch: number; near: number }
   /** The world stands still, and the wind and the water with it. */ still?: boolean
   /** What the rider is doing with the bike. */ pose?: Pose; /** For the display on the bars; the city's own when not given. */ units?: 'mph' | 'km/h'
@@ -63,6 +66,7 @@ export class View {
   private rider = new Rider()
   private movers!: Movers
   private walkers!: Walkers
+  private weather!: Weather
   private signals!: Signals
   private still!: Still
   private looks!: ReturnType<typeof materials>
@@ -83,7 +87,9 @@ export class View {
   /** The light that is shown. */
   sky!: Sky
   private lamp = new THREE.SpotLight('#fff0cf', 0, 34, 0.5, 0.7, 1)
-  private shown: { quality: Quality | null; air: Air | null; hour: number } = { quality: null, air: null, hour: -1 }
+  private shown: { quality: Quality | null; air: Air | null; hour: number; weather: Shown } = { quality: null, air: null, hour: -1, weather: CLEAR }
+  /** Metres above the sea of the streets, for fog that lies on them. */
+  private streets = 0
   private size: [number, number] = [1, 1]
   private labels = new Labels()
   private ahead = new THREE.Vector3()
@@ -103,7 +109,8 @@ export class View {
   private world = 0
   constructor(city: City, canvas: HTMLCanvasElement, webgl: boolean, base = '') {
     setBase(base)
-    this.city = city; this.eye = new Camera(city.ground); this.camera = this.eye.eye; air.bank.value = city.settings.fogBank ? 1 : 0
+    this.streets = city.ground.height(0, 0)
+    this.city = city; this.eye = new Camera(city.ground); this.camera = this.eye.eye
     this.renderer = new THREE.WebGPURenderer({ canvas, antialias: false /* lens.ts smooths */, alpha: false, forceWebGL: webgl, powerPreference: 'high-performance' })
     const lost = this.renderer.onDeviceLost.bind(this.renderer)
     this.renderer.onDeviceLost = (why) => { lost(why); this.onLost() }
@@ -127,7 +134,7 @@ export class View {
     // The sights are built a piece at a time, and the page gets a turn whenever a few milliseconds are used up.
     for (let work = sights(this.city), since = performance.now(); ; ) { const s = work.next(); if (s.done) { this.stand = s.value; break } if (performance.now() - since > 8) { await new Promise((ok) => setTimeout(ok)); since = performance.now() } }
     for (const m of this.stand.meshes) this.scene.add(m)
-    await tell(0.6, 'Timing the lights'); this.signals = new Signals(this.city); this.movers = new Movers(this.city); this.walkers = new Walkers(this.city); this.scene.add(this.movers.group, this.walkers.group, this.still.group)
+    await tell(0.6, 'Timing the lights'); this.signals = new Signals(this.city); this.movers = new Movers(this.city); this.walkers = new Walkers(this.city); this.weather = new Weather(this.city); this.scene.add(this.weather.group, this.movers.group, this.walkers.group, this.still.group)
   }
   /** Puts up the tall buildings of the whole city. They come after the ride has begun. */
   rise(tall: Tall[]) { if (this.far) return; const late = new Set([...this.stand.late.values()].flat().flatMap((l) => [l.building, ...(l.also ?? []).map((o) => o.building)])); this.rising = Skyline.build(this.city, tall.filter((b) => !this.stand.skip.has(b.id) || late.has(b.id))) }
@@ -142,8 +149,11 @@ export class View {
   /** With the camera up over the city, leaves out what cannot be seen from there and reaches further. */
   private lift(above: Look['above'], dt: number) {
     const c = this.camera, up = above ? above.eye[2] - this.city.ground.height(above.eye[0], above.eye[1]) : null, aloft = this.far?.show(up, dt, above?.whole) ?? false, near = up !== null && up > 60 ? 3 : 0.15, far = up !== null && up > 60 ? 40000 : 7000
+    // From high up the city must be plain to see: the layer melts away, and the air clears.
+    const high = clamp(((up ?? 0) - 60) / 500, 0, 1), { bank } = this.sky.weather ?? {}
+    air.bankThick.value = bank ? bank.thick * (1 - high) : 0; air.hidden.value = this.sky.hidden + Math.max(0, 9000 - this.sky.hidden) * high
     if (c.near !== near || c.far !== far) { c.near = near; c.far = far; c.updateProjectionMatrix() }
-    for (const o of [this.land.group, this.slabs.group, this.trims.group, this.rider.group, this.movers.group, this.walkers.group, this.still.group, this.labels.group]) o.visible = !aloft
+    for (const o of [this.land.group, this.slabs.group, this.trims.group, this.rider.group, this.movers.group, this.walkers.group, this.still.group, this.labels.group, this.weather.group]) o.visible = !aloft
     for (const t of this.tiles.values()) t.group.visible = !aloft
   }
   private rising: Generator<void, Skyline> | null = null
@@ -200,19 +210,20 @@ export class View {
   resize(w: number, h: number) { this.stale = true; this.size = [w, h]; this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.sharpen(this.shown.quality ?? 'high') }
   private sharpen(q: Quality) { const [w, h] = this.size; this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt((LEVELS[q].dots * 1e6) / Math.max(1, w * h)))); this.renderer.setSize(w, h, false) }
   /** Changes how much is drawn and in what light. Costs nothing when neither has changed. */
-  private dress(q: Quality, a: Air, hour?: number) {
+  private dress(q: Quality, a: Air, hour?: number, w: Shown = CLEAR) {
     if (q !== this.shown.quality) {
       this.shown.quality = q; this.sharpen(q); this.pace.set(LEVELS[q]); this.lens?.dispose(); this.lens = new Lens(this.renderer, this.scene, this.camera, LEVELS[q])
       this.shade?.dispose(); this.shade = null; const rings = LEVELS[q].rings; this.sun.castShadow = rings.length > 0
       if (rings.length) { this.shade = new Shade(this.sun, rings); (this.sun.shadow as unknown as { shadowNode: Shade }).shadowNode = this.shade }
     }
     const h = hour ?? -1, first = this.sky === undefined
-    if (a !== this.shown.air || Math.abs(h - this.shown.hour) > 0.004) {
-      this.shown.air = a; this.shown.hour = h
-      const s = this.sky = hour === undefined ? named(a, this.city.info.origin.lat) : skyAt(((hour % 24) + 24) % 24, this.city.info.origin.lat); this.heavens.set(s)
+    if (a !== this.shown.air || Math.abs(h - this.shown.hour) > 0.004 || w.sort !== this.shown.weather.sort || w.much !== this.shown.weather.much) {
+      this.shown.air = a; this.shown.hour = h; this.shown.weather = w
+      const { lat } = this.city.info.origin, s = this.sky = weathered(hour === undefined ? named(a, lat) : skyAt(((hour % 24) + 24) % 24, lat), w), bank = s.weather?.bank; this.heavens.set(s); air.bank.value = this.city.settings.fogBank && w.sort === 'hills' ? 1 : 0
+      if (bank) { const z = bank.sea ? 0 : this.streets; air.bed.value.set(bank.foot[0] + z, bank.foot[1] + z, bank.top + z, bank.over[1]); air.slope.value = bank.over[1] - bank.over[0] }
       this.renderer.toneMappingExposure = s.exposure; if (first) this.fresh = true
       this.sun.color.copy(this.heavens.sun.colour)
-      this.lamp.visible = s.night > 0.3; this.lamp.intensity = s.night * 26
+      this.lamp.visible = s.night > DIM; this.lamp.intensity = s.night * 26
     }
     this.sun.intensity = this.heavens.sun.power; this.sun.color.copy(this.heavens.sun.colour)
   }
@@ -245,7 +256,7 @@ export class View {
   private extras: THREE.Group | null = understudies()
   /** Has the graphics card make its programs for everything that can come into the picture, hidden things too, while the start is still being built: made at first sight, they held a cold browser up for seconds (BUG-42). Three leaves shadows and the lens out of this: the first picture makes those. */
   private async rehearse(b: Bike, look: Look) {
-    this.dress(look.quality, look.air, look.hour); this.still.pools.update(b.p, LEVELS[look.quality], true); if (this.extras) this.scene.add(this.extras); await turn()
+    this.dress(look.quality, look.air, look.hour, look.weather); this.still.pools.update(b.p, LEVELS[look.quality], true); if (this.extras) this.scene.add(this.extras); await turn()
     if (!look.above) { const ground = this.city.ground.height(b.p[0], b.p[1], b.z); this.eye.update(b, ground, look, 0, true) }
     const met = new Set<string>(), hidden: THREE.Object3D[] = [], culled: THREE.Object3D[] = []
     this.scene.traverse((o) => {
@@ -273,8 +284,9 @@ export class View {
     const began = performance.now(), gap = began - this.beat.was; this.beat.was = began; if (gap < 250) { this.beat.gap += (gap - this.beat.gap) * 0.05; this.pace.add(gap, this.beat.script, this.every) }
     this.stale = false; this.heard = news.count; if (!look.still) clock.now += Math.min(gap, 100) / 1000
     const g = this.city.ground, eyes = look.camera === 'eyes' && !look.above, calm = look.calm
-    this.dress(look.quality, look.air, look.hour)
+    this.dress(look.quality, look.air, look.hour, look.weather)
     const level = LEVELS[look.quality]
+    air.beat.value = level.steady && this.backend === 'WebGPU' ? (air.beat.value + 1) % 64 : 0
     // Bodies and wheels go by the world's own time, so nothing stirs while the game is paused.
     const world = traffic.time + alpha / 30, passed = clamp(world - this.world, 0, 0.1); this.world = world
     const up = pavementOf(this.city).lift(b.p[0], b.p[1], b.z); this.step = this.fresh ? up : this.step + (up - this.step) * (1 - Math.exp(-dt * 12))
@@ -287,6 +299,8 @@ export class View {
     const p = this.camera.position, d = this.camera.getWorldDirection(this.way); this.home = { eye: [p.x, -p.z, p.y], at: [p.x + d.x * 5, -p.z - d.z * 5, p.y + d.y * 5], fov: this.camera.fov }
     if (look.above) this.eye.update(b, ground, look, 0, false)
     this.lift(look.above, dt)
+    // Falling snow is motion all over the screen: with reduced motion it only lies.
+    this.weather.update(b.p, calm ? 0 : this.sky.weather?.flakes ?? 0, look.weather?.steam ? 0.45 + 0.55 * look.weather.much : 0)
     this.movers.lookFrom(this.camera.position); this.still.parked.lookFrom(this.camera.position, this.camera.getWorldDirection(this.ahead))
     // In the rider's own eyes nothing can stand in the way, so nothing is faded.
     if (eyes) air.rider.value.copy(this.camera.position); else air.rider.value.set(b.p[0], ground + 1.15, -b.p[1])

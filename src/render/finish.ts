@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu'
 import { attribute, float } from 'three/tsl'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { dry } from './snow.ts'
 import { air, clearOfRider, outOfView } from './air.ts'
 
 export type P3 = [number, number, number]
@@ -55,7 +56,7 @@ const made = new Map<string, THREE.MeshStandardNodeMaterial>()
 export function finish(use: 'rider' | 'parked' | 'moving' | 'leaving' = 'rider'): THREE.MeshStandardNodeMaterial {
   let m = made.get(use)
   if (m) return m
-  m = new THREE.MeshStandardNodeMaterial({ vertexColors: true, color: '#c4c4c4', side: THREE.DoubleSide })
+  m = dry(new THREE.MeshStandardNodeMaterial({ vertexColors: true, color: '#c4c4c4', side: THREE.DoubleSide }))
   const f = attribute<'vec2'>('finish', 'vec2'); m.roughnessNode = f.x; m.metalnessNode = f.y
   if (use !== 'parked') m.emissiveNode = attribute<'vec3'>('color', 'vec3').mul(f.x.sub(STUFF.lamp[0]).abs().lessThan(0.004).select(float(1), float(0))).mul(air.night.mul(1.5))
   if (use === 'moving') { m.maskNode = clearOfRider(0.5).and(outOfView()); m.maskShadowNode = float(1).greaterThan(0) }

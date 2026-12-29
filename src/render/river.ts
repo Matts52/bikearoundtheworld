@@ -5,6 +5,7 @@ import { attribute, cameraPosition, float, mix, positionWorld, smoothstep, textu
 import type { Vec } from '../geo/coords.ts'
 import { Line } from '../geo/polyline.ts'
 import type { Flow } from '../world/pack.ts'
+import { dry } from './snow.ts'
 import { air, noise, time } from './air.ts'
 import { leanUp, waterColour, waterRough, waves } from './ground.ts'
 
@@ -57,7 +58,7 @@ export function riverShape(rings: Vec[][], { line: pts, z }: Flow): THREE.Buffer
   return g
 }
 export function riverSheet(rings: Vec[][], flow: Flow): THREE.Mesh {
-  const m = new THREE.MeshStandardNodeMaterial(), off: N = positionWorld.sub(cameraPosition).length(), way: N = varying(attribute('way', 'vec2') as N), run: N = varying(attribute('run', 'vec2') as N), sort: N = varying(attribute('sort', 'vec2') as N)
+  const m = dry(new THREE.MeshStandardNodeMaterial()), off: N = positionWorld.sub(cameraPosition).length(), way: N = varying(attribute('way', 'vec2') as N), run: N = varying(attribute('run', 'vec2') as N), sort: N = varying(attribute('sort', 'vec2') as N)
   const gone: N = time.mul(air.drift).mul(SPEED), at: N = vec2(way.x, way.y), s: N = (waves(at, off, vec2(gone, 0)) as N).mul(sort.y.mul(1.6).add(CALM)).toVar()
   // From along and across the river to east and south.
   const lean: N = vec2(run.x.mul(s.x).sub(run.y.mul(s.y)), run.y.mul(s.x).add(run.x.mul(s.y)).negate())

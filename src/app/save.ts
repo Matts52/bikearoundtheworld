@@ -1,6 +1,7 @@
 // What the game remembers, kept on this device only. Places are stored as longitude and latitude, so they survive a new city pack.
 import { QUALITIES, type Quality } from '../render/presets.ts'
 import { CITIES, cityOf, HOME, listed } from '../world/cities.ts'
+import { LEAST, type Weather, WEATHERS } from '../world/weather.ts'
 import { type Kind, KINDS } from '../world/places.ts'
 import type { NamesShown } from './names.ts'
 import { type RateChoice, RATES } from './rest.ts'
@@ -47,6 +48,12 @@ export interface Settings {
   fov: number
   /** Time of day, 0 to 24. */
   hour: number
+  /** Weather chosen in a city. One that is not here has its own. */
+  weatherIn: Record<string, Weather>
+  /** How strong the weather is, up to 1. */
+  much: number
+  /** Steam from the street, where a city has it. */
+  steam: boolean
   /** Less motion: no head bob, little lean, a view that does not widen with speed. */
   calm: boolean
   /** The bike settles parallel to the street when nobody steers. */
@@ -66,7 +73,7 @@ export interface Settings {
   keys: Partial<Record<Action, string[]>>
 }
 export const DEFAULTS: Settings = {
-  units: 'mph', unitsIn: {}, bike: 'electric', cars: 'normal', bikes: 'normal', people: 'normal', camera: 'eyes', fov: 75, hour: 14.5, calm: false, assist: true,
+  units: 'mph', unitsIn: {}, bike: 'electric', cars: 'normal', bikes: 'normal', people: 'normal', camera: 'eyes', fov: 75, hour: 14.5, weatherIn: {}, much: 0.6, steam: true, calm: false, assist: true,
   quality: 'auto', rate: 'screen', volume: 0.6, bigText: false, labels: true, kinds: ['sight', 'park', 'food', 'bike', 'water'], names: 'both', keys: {},
 }
 export interface Ride { id: string; name: string; made: string; metres: number; climb: number; seconds: number; path: [number, number][]; /** Left out in San Francisco, as in every save from before there was a second city. */ city?: string }
@@ -88,29 +95,29 @@ export interface Saved {
 const KEY = 'bike-game', BEFORE = `${KEY}-before-free-roam`
 /** The four lights there once were, as hours. */
 const HOURS: Record<string, number> = { day: 14.5, golden: 18, fog: 9, dusk: 19.5 }
-const fresh = (): Saved => ({ version: 2, settings: { ...DEFAULTS, kinds: [...DEFAULTS.kinds], unitsIn: {}, keys: {} }, rides: [], metres: 0, ridden: [], found: [], rodeBefore: false, city: HOME })
+const fresh = (): Saved => ({ version: 2, settings: { ...DEFAULTS, kinds: [...DEFAULTS.kinds], unitsIn: {}, weatherIn: {}, keys: {} }, rides: [], metres: 0, ridden: [], found: [], rodeBefore: false, city: HOME })
 type Old = Partial<Record<string, unknown>>
 
 /** Settings from a save, with anything the game would choke on put back to normal, and what no longer exists left out. */
 function checked(from: unknown, version: number): Settings {
   const was = (from && typeof from === 'object' ? from : {}) as Old, s = fresh().settings
   const one = <K extends keyof Settings>(k: K, ok: readonly Settings[K][]) => { if (ok.includes(was[k] as Settings[K])) s[k] = was[k] as Settings[K] }
-  const within = (k: 'fov' | 'volume' | 'hour', lo: number, hi: number) => { if (Number.isFinite(was[k])) s[k] = Math.min(hi, Math.max(lo, was[k] as number)) }
+  const within = (k: 'fov' | 'volume' | 'hour' | 'much', lo: number, hi: number) => { if (Number.isFinite(was[k])) s[k] = Math.min(hi, Math.max(lo, was[k] as number)) }
   // Saves from before people came had one choice for motor traffic and cyclists together. None of it meant an empty street.
   const old = (was.traffic === 'none' ? 'off' : was.traffic) as Amount
   if (AMOUNTS.includes(old)) { s.cars = s.bikes = old; if (old === 'off') s.people = old }
   one('units', ['mph', 'km/h']); one('bike', ['electric', 'ordinary']); for (const k of Object.keys(LIFE) as Life[]) one(k, AMOUNTS)
-  one('names', ['both', 'own', 'english']); one('quality', ['auto', ...QUALITIES]); one('rate', RATES); for (const k of ['calm', 'assist', 'bigText', 'labels'] as const) one(k, [true, false])
+  one('names', ['both', 'own', 'english']); one('quality', ['auto', ...QUALITIES]); one('rate', RATES); for (const k of ['calm', 'assist', 'bigText', 'labels', 'steam'] as const) one(k, [true, false])
   // Saves from before the picture had one choice: keep what someone turned down for speed.
   const sharp = typeof was.sharpness === 'number' ? was.sharpness : 1
   if (was.quality === undefined && (was.shadows === false || sharp < 1)) s.quality = was.shadows === false || sharp <= 0.5 ? 'low' : 'medium'
-  within('volume', 0, 1); within('hour', 0, 24)
+  within('volume', 0, 1); within('hour', 0, 24); within('much', LEAST, 1)
   if (was.hour === undefined && typeof was.light === 'string') s.hour = HOURS[was.light] ?? s.hour
   // The view and its width were made for another camera before: everyone starts with the new one.
   if (version >= 2) { one('camera', ['eyes', 'behind']); within('fov', 55, 95) }
   if (Array.isArray(was.kinds)) s.kinds = was.kinds.filter((k): k is Kind => typeof k === 'string' && k in KINDS)
-  const units = (was.unitsIn ?? {}) as Old, keys = (was.keys ?? {}) as Old
-  for (const c of CITIES) { const u = units[c.id]; if (u === 'mph' || u === 'km/h') s.unitsIn[c.id] = u }
+  const units = (was.unitsIn ?? {}) as Old, skies = (was.weatherIn ?? {}) as Old, keys = (was.keys ?? {}) as Old
+  for (const c of CITIES) { const u = units[c.id]; if (u === 'mph' || u === 'km/h') s.unitsIn[c.id] = u; const w = skies[c.id] as Weather; if (WEATHERS.includes(w)) s.weatherIn[c.id] = w }
   for (const [k, list] of Object.entries(keys)) { const a = k in ACTIONS ? k as Action : ONCE[k]; if (a && Array.isArray(list) && list.every((x) => typeof x === 'string')) s.keys[a] = list }
   return s
 }

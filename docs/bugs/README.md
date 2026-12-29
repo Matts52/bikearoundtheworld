@@ -70,6 +70,7 @@ Something the game does wrong today. A bug says what happens, what should happen
 | [BUG-64](bug-64-search-stalls-when-first-opened.md) | The first press on the search box stalls the page | Measurement, by the builder | Low | open |
 | [BUG-65](bug-65-water-brown-after-dark.md) | Water looks brown after dark | Pictures, by the builder | Low | open |
 | [BUG-66](bug-66-street-things-depend-on-loading-order.md) | A hydrant may stand or not by the order in which tiles arrive | Reading the code, in review; not seen | Low | open |
+| [BUG-67](bug-67-second-sky-photograph-never-shown.md) | The second photograph of the sky was never shown | Pictures, by the builder | Medium | fixed 2026-12-29 |
 
 **Latent** means the fault is in the code and cannot be met in San Francisco or Saskatoon as they are built today. Each of these would show in Baku. BUG-2 to BUG-7 belong to [the Baku lifecycle](../cycles/baku-lifecycle.md), stage A. BUG-6 left that list on 2026-12-27: the Broadway and Stockton tunnels are downtown.
 

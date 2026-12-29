@@ -5,7 +5,8 @@ import { attribute, cameraPosition, dFdx, dFdy, dot, float, floor, Fn, fract, fw
 import type { Vec } from '../geo/coords.ts'
 import type { City } from '../world/city.ts'
 import type { Overview } from '../world/overview.ts'
-import { air, noise, time } from './air.ts'
+import { air, banked, noise, time } from './air.ts'
+import { SNOW } from './snow.ts'
 import { waterColour } from './ground.ts'
 import { veil } from './sky.ts'
 import type { Sheet } from './stock-worker.ts'
@@ -85,7 +86,7 @@ export class Far {
   /** What the air leaves of it. Beyond the edge of the pictures there is only haze. */
   private through(c: N, p: N): N {
     const d = p.sub(cameraPosition).length(), e = this.edge as N, x = p.x, y = p.z.negate(), rim = x.sub(e.x).min(y.sub(e.y)).min(e.z.sub(x)).min(e.w.sub(y)), thick = veil(d, float(1).add(cameraPosition.y.max(0).add(p.y.max(0)).div(350))), blue = dulled(mix(air.middle as N, air.haze as N, smoothstep(0.35, 0.95, thick)), 0.3)
-    return mix(c, blue, thick.max(float(1).sub(smoothstep(100, 2200, rim))))
+    return banked(mix(c, blue, thick.max(float(1).sub(smoothstep(100, 2200, rim)))), p)
   }
   private speck(): N { return fract(fract(dot(screenCoordinate, vec2(0.06711056, 0.00583715))).mul(52.9829189)) }
   private picture(p: N, pics: { near: THREE.Texture; wide: THREE.Texture }, h: Overview): N {
@@ -110,7 +111,7 @@ export class Far {
       const dark = mix(vec3(0.035, 0.042, 0.05), vec3(0.12, 0.115, 0.1), chance.mul(clear)), glass = mix(dark, body.mul(0.5), glassy.mul(0.6)).add(sky.mul(mix(float(0.1), float(0.34), glassy)))
       const stain = (texture(noise, vec2(p.x.add(p.z).mul(0.013), p.y.mul(0.009))) as N).r.mul(0.24).add(0.88), low = smoothstep(0, 5, p.y.sub(foot)).mul(0.25).add(0.75)
       const wall = body.mul(stain).mul(low), light = this.light(p, n, mix(float(0.4), float(1.4), roof))
-      const real = this.picture(p, pics, h).mul(1.12), gravel = body.mul((texture(noise, p.xz.mul(0.045)) as N).g.mul(0.5).add(0.75)), top = mix(mix(real, body, 0.18), gravel, plain)
+      const real = this.picture(p, pics, h).mul(1.12), gravel = body.mul((texture(noise, p.xz.mul(0.045)) as N).g.mul(0.5).add(0.75)), top = snowed(mix(mix(real, body, 0.18), gravel, plain), 0.9)
       const lamp = vec3(1, 0.74, 0.42).mul(step(0.58, chance)).mul(clear).add(vec3(0.42, 0.31, 0.18).mul(float(1).sub(clear))).mul(smoothstep(0.1, 0.9, air.night)).mul(pane).mul(0.9)
       const out = mix(mix(wall.mul(light), mix(glass.mul(light), glass, 0.35), pane.mul(0.92)).add(lamp), top.mul(light), roof)
       return vec4(this.through(out, p), 1)
@@ -128,7 +129,7 @@ export class Far {
     const m = new THREE.MeshBasicNodeMaterial({ fog: false }), p: N = positionWorld, lean: N = varying(attribute('normal', 'vec3') as N)
     m.maskNode = this.speck().greaterThan(this.melt) as never
     m.colorNode = Fn(() => {
-      const b = h.wide, wet = smoothstep(0.35, 0.62, (texture(pics.wet, vec2(p.x.sub(b[0]).div(b[2] - b[0]), p.z.add(b[3]).div(b[3] - b[1]))) as N).r), land = this.picture(p, pics, h).mul(this.light(p, lean.normalize(), float(0.9)))
+      const b = h.wide, wet = smoothstep(0.35, 0.62, (texture(pics.wet, vec2(p.x.sub(b[0]).div(b[2] - b[0]), p.z.add(b[3]).div(b[3] - b[1]))) as N).r), land = snowed(this.picture(p, pics, h), 0.75).mul(this.light(p, lean.normalize(), float(0.9)))
       // Water: the colours it has beside the rider (ground.ts), wind on it in broad patches, and the sky at a slant. Waves too small to see from here still spread the sun's image wide and weak: a bright patch, never a white sheet.
       const d = p.sub(cameraPosition), far = d.length(), slip = time.mul(air.drift).mul(0.004), broad = (texture(noise, p.xz.mul(0.00055).add(slip.mul(0.3))) as N).r, mid = (texture(noise, p.xz.mul(vec2(0.0036, 0.0052)).add(slip)) as N).r, fine = (texture(noise, p.xz.mul(vec2(0.031, 0.043)).add(slip.mul(5))) as N).g.sub(0.5).mul(float(1).sub(smoothstep(300, 2200, far)))
       const slant = float(1).sub(d.normalize().y.abs()), shine = slant.pow(4).mul(0.42).add(0.03), sky = mix(air.middle as N, air.haze as N, 0.4).mul(broad.sub(0.5).mul(0.5).add(1).add(fine.mul(0.5))), glint = dot(d.normalize().reflect(vec3(fine.mul(0.12), 1, mid.sub(0.5).mul(0.1)).normalize()), air.sun as N).max(0).pow(26).mul(0.16)
@@ -145,7 +146,7 @@ export class Far {
     const own: N = varying(some), p: N = positionWorld
     m.colorNode = Fn(() => {
       const raw: N = (dFdx(p) as N).cross(dFdy(p)).normalize(), flat: N = raw.mul(dot(raw, cameraPosition.sub(p)).sign()), leaf = this.picture(foot, pics, h), tone = mix(leaf.mul(0.7), mix(vec3(0.05, 0.062, 0.022), vec3(0.15, 0.1, 0.035), own), 0.6), speck = (texture(noise, p.xz.add(p.y).mul(0.11)) as N).g.mul(0.9).add(0.5)
-      return vec4(this.through(tone.mul(speck).mul(this.light(p, flat, float(3))), p), 1)
+      return vec4(this.through(snowed(tone.mul(speck), 0.4).mul(this.light(p, flat, float(3))), p), 1)
     })()
     const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.name = 'far-trees'; return mesh
   }
@@ -166,6 +167,8 @@ export class Far {
     return aloft
   }
 }
+/** Under snow, where so much of it is covered. */
+const snowed = (c: N, share: number): N => mix(c, vec3(...SNOW), air.white.mul(share))
 /** A colour with a share of its hue taken out. */
 const dulled = (c: N, by: number): N => mix(c, vec3(dot(c, vec3(0.25, 0.6, 0.15))), by)
 const half0 = 0xf800 // far below any ground, as a half: no shadow yet

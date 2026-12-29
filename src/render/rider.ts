@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu'
 import { uniform } from 'three/tsl'
 import { angleDiff, clamp } from '../geo/polyline.ts'
 import type { Bike } from '../sim/bike.ts'
+import { dry } from './snow.ts'
 import { Body, type Crew, Crowd, crewMaterial, during, jacketOf, liveRows, LOOK, openOwn } from './crew.ts'
 import { CONSOLE, FRONT, GLASS, REAR, TILT } from './cycle.ts'
 import { ASIDE, BONES, Cyclists, type Outfit, people, STRIDE, touch } from './cyclists.ts'
@@ -107,7 +108,7 @@ class Display {
   private said = ''
   private place = new THREE.Matrix4()
   constructor() {
-    const m = new THREE.MeshStandardNodeMaterial({ color: '#050607', roughness: 0.12, metalness: 0 }), g = new THREE.PlaneGeometry(GLASS[1] * 2, GLASS[0] * 2)
+    const m = dry(new THREE.MeshStandardNodeMaterial({ color: '#050607', roughness: 0.12, metalness: 0 })), g = new THREE.PlaneGeometry(GLASS[1] * 2, GLASS[0] * 2)
     // It lies on the console and is read from behind the bars: right is to the right, up is ahead.
     g.rotateX(-Math.PI / 2).rotateY(-Math.PI / 2).translate(0, 0.0131, 0).rotateZ(TILT).translate(...CONSOLE)
     if (typeof document !== 'undefined') {

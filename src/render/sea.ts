@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu'
 import { cameraPosition, float, positionWorld, vec2 } from 'three/tsl'
 import type { City } from '../world/city.ts'
 import { outline } from '../world/fronts.ts'
+import { dry } from './snow.ts'
 import { solidMaterial, Solids } from './facade.ts'
 import { dressWater, leanUp, waterColour, waterRough, waves } from './ground.ts'
 
@@ -10,7 +11,7 @@ import { dressWater, leanUp, waterColour, waterRough, waves } from './ground.ts'
 const LEVEL = 0.4
 export function sea(city: City): THREE.Mesh {
   dressWater(city.settings.id)
-  const { x, y, stepX, stepY, nx, ny } = city.info.far, m = new THREE.MeshStandardNodeMaterial(), off: any = positionWorld.sub(cameraPosition).length(), slope: any = waves(positionWorld.xz, off, vec2(0)).toVar()
+  const { x, y, stepX, stepY, nx, ny } = city.info.far, m = dry(new THREE.MeshStandardNodeMaterial()), off: any = positionWorld.sub(cameraPosition).length(), slope: any = waves(positionWorld.xz, off, vec2(0)).toVar()
   // The photographed sky does the shining: it is mirrored by how each wave leans.
   m.colorNode = waterColour(slope); m.normalNode = leanUp(slope); m.roughnessNode = waterRough(off); m.metalnessNode = float(0)
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(nx * stepX, ny * stepY).rotateX(-Math.PI / 2).translate(x + (nx * stepX) / 2, LEVEL, -(y + (ny * stepY) / 2)), m)
