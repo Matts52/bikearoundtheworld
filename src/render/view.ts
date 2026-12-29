@@ -41,6 +41,8 @@ export interface Look { camera: 'behind' | 'near' | 'eyes'; back: boolean; fov: 
 export interface Pose { hop: number; wheelie: number; skid: number; stand: number; hands: number; /** Radians the bars are turned, left more than 0. */ steer: number }
 /** Script time for building new tiles in one frame, milliseconds. */
 const BUILD = 3, GROW = 1, ASIDE = 6
+/** Metres: the start of a ride waits for the houses this near. Those beyond follow in the first seconds of it, nearest first. */
+const CLOSE = 300
 /** How far off the parked cars, and the kerbs, wires and names, of a tile are drawn, metres. */
 const NEAR = 340, MID = 620
 interface Standing extends Block { group: THREE.Group; x: number; y: number }
@@ -212,26 +214,39 @@ export class View {
     }
     this.sun.intensity = this.heavens.sun.power; this.sun.color.copy(this.heavens.sun.colour)
   }
-  /** Builds and paints everything asked for around a place at once, for the start of a ride. `ms`: how much of each turn it may take, less while a flight is on the screen. */
-  async settle(p: Vec, ms = 40) {
+  /** Gets everything round a place ready for the start of a ride: builds and paints it and has the graphics card make its programs. Then people and vehicles may be fetched. `ms`: how much of each turn it may take, less while a flight is on the screen. `fetched`: when the last tile has come; what comes before is built meanwhile. Stops when no longer `wanted`. */
+  async settle(b: Bike, traffic: Traffic, look: Look, ms: number, fetched: Promise<unknown>, wanted: () => boolean) {
+    const { p } = b; let there = false; void fetched.then(() => { there = true })
+    while (!there && wanted()) { this.toil(ms); await turn() }
+    if (wanted()) await this.surround(p, ms, wanted)
+    if (wanted()) await this.rehearse(b, look)
+    if (!wanted()) return
+    // The first picture of all makes what cannot be made without one. It is taken behind the loading screen, unless a flight is on it.
+    if (!look.above) { this.draw(b, traffic, 0, look, 0); this.fresh = true }
+    letCastIn()
+  }
+  private async surround(p: Vec, ms: number, wanted: () => boolean) {
+    const size = this.city.info.tiles.size, off = (key: string) => { const [i, j] = key.split(',').map(Number); return Math.hypot(Math.max(i * size - p[0], 0, p[0] - (i + 1) * size), Math.max(j * size - p[1], 0, p[1] - (j + 1) * size)) }
+    const rest = [...this.work].sort((a, b) => off(a[0]) - off(b[0])); this.work.clear(); for (const [key, job] of rest) this.work.set(key, job)
     for (;;) {
-      const spent = within(ms)
+      const spent = within(ms); let left = 0
       // The ground first: workers draw it meanwhile.
-      let left = this.land.update(p[0], p[1], ms < 40 ? 1 : 6)
-      if (!this.toil(Math.max(1, ms / 2)) || !this.trims.tend(p, 0, 1, ms / 4) || !this.still.tend(p, 1, ms / 4)) left++
+      this.land.update(p[0], p[1], ms < 40 ? 1 : 6); left += this.land.lacking
+      if ([...this.work.keys()].some((key) => off(key) < CLOSE)) { this.toil(Math.max(1, ms / 2)); left++ }
+      if (!this.trims.tend(p, 0, 1, ms / 4) || !this.still.tend(p, 1, ms / 4)) left++
       if ((left += this.slabs.update(p[0], p[1], spent)) === 0) break
-      await turn()
+      await turn(); if (!wanted()) return
     }
     this.fresh = true
   }
   /** What is only shown later, shown to the graphics card now: empty lists of cars, people and posts. */
   private cast: { o: THREE.Object3D; was: boolean }[] = []
-  /** Has the graphics card make its programs for everything that can come into the picture, shadows too, while the start is still being built: made at first sight, they held a cold browser up for seconds (BUG-42). */
-  async rehearse(b: Bike, look: Look) {
-    this.dress(look.quality, look.air, look.hour)
+  /** Has the graphics card make its programs for everything that can come into the picture, shadows too, while the start is still being built: made at first sight, they held a cold browser up for seconds (BUG-42). Three leaves shadows and the lens out of this: the first picture makes those. */
+  private async rehearse(b: Bike, look: Look) {
+    this.dress(look.quality, look.air, look.hour); this.still.pools.update(b.p, LEVELS[look.quality], true); await turn()
     const { cast } = this, met = new Set<string>(), culled: THREE.Object3D[] = [], still = !look.above; if (cast.length) return
     this.scene.traverse((o) => {
-      const { geometry: g, material: m } = o as THREE.Mesh<THREE.InstancedBufferGeometry, THREE.Material>; if (!m) { if (!o.visible) cast.push({ o, was: false }); return }
+      const { geometry: g, material: m } = o as THREE.Mesh<THREE.InstancedBufferGeometry, THREE.Material>; if (!m) { if (!o.visible && !(o as THREE.Light).isLight) cast.push({ o, was: false }); return } // another lamp would be another program
       const key = `${m.uuid} ${o.castShadow} ${o.receiveShadow} ${(o as THREE.InstancedMesh).isInstancedMesh === true} ${Object.entries(g.attributes).map(([k, a]) => k + a.itemSize)}`; if (met.has(key)) return
       met.add(key); if (!o.visible) cast.push({ o, was: false }); if (o.frustumCulled) { o.frustumCulled = false; culled.push(o) }
     })
@@ -240,8 +255,6 @@ export class View {
     for (const c of cast) c.o.visible = true
     try { await this.lens!.ready(this.renderer) } catch (e) { console.warn('The first pictures may stall', e) } finally { for (const c of cast) c.o.visible = c.was; cast.length = 0; for (const o of culled) o.frustumCulled = true }
   }
-  /** Lets the people and the vehicles be fetched: the city has all it needs. */
-  callCast() { letCastIn() }
   /** The graphics device went away: nothing more can be drawn until the page is loaded again. */
   onLost: () => void = () => {}
   /** Changes the names on the street signs. `say` gives the name to show for the map's own. Call it after `open`, and again when the player chooses other names. */

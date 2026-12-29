@@ -193,6 +193,8 @@ export class Game {
     const q = e.line.place(clamp(s.s, e.trimA, Math.max(e.trimA, e.line.length - e.trimB)), graph.rideSide(e, dir))
     return { p: q.p, heading: angleDiff(q.heading + (dir === 1 ? 0 : Math.PI), 0), z: ground.on(e.id, q.p) }
   }
+  /** Sends for the streets round a place where a ride will soon begin, while the rest of the game gets ready. */
+  expect(at: Vec) { const s = this.onStreet(at); if (s) this.nearby.expect(s.p, START) }
   /** Puts the rider on the nearest street to a place and lets them go. With `auto` the bike rides by itself, as behind the title. */
   async begin(at: Vec, name: string, auto = false, look?: number) {
     const start = this.onStreet(at, look)
@@ -209,13 +211,10 @@ export class Game {
     if (!this.nearby.ready(this.bike.p)) this.say(FETCHING, 'info', 'fetch', 0)
     // On a very slow line, start anyway: the ride waits where walls are missing, and says so.
     let late: ReturnType<typeof setTimeout> | undefined
-    await Promise.race([this.nearby.settle(this.bike.p, START), new Promise((ok) => { late = setTimeout(ok, SLOW) })])
-    clearTimeout(late)
-    if (call === this.begun) {
-      const look: Look = { ...this.look(), ...(this.sky.flight.up ? { above: this.view.home } : {}) }
-      await this.view.settle(this.bike.p, this.sky.flight.up ? 5 : 40); await this.view.rehearse(this.bike, look); await moving
-      if (call === this.begun) { this.view.callCast(); await this.sky.down() }
-    }
+    const wanted = () => call === this.begun, { up } = this.sky.flight, seen: Look = { ...this.look(), ...(up ? { above: this.view.home } : {}) }
+    const fetched = Promise.race([this.nearby.settle(this.bike.p, START), new Promise((ok) => { late = setTimeout(ok, SLOW) })]).then(() => clearTimeout(late))
+    await Promise.all([fetched, moving, this.view.settle(this.bike, this.traffic, seen, up ? 5 : 40, fetched, wanted)])
+    if (wanted()) await this.sky.down()
     if (call !== this.begun) return
     this.starting = false; if (this.nearby.ready(this.bike.p)) this.notes = this.notes.filter((n) => n.text !== FETCHING)
     this.setState(auto ? 'title' : 'riding'); void this.sky.fetch().then((up) => { if (!up) void this.raiseSkyline() })

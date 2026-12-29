@@ -46,9 +46,14 @@ export class Nearby {
       this.get(key, now)
     }
   }
+  private sooner = new Map<string, Promise<PackTile>>()
+  /** Asks for the tiles round a place where a ride will start, before there is anything to stand them in. */
+  expect(p: Vec, reach: number) {
+    for (const { key } of this.around(p, reach)) if (this.have.has(key) && !this.there.has(key) && !this.sooner.has(key)) { const got = this.fetch(key); if (got instanceof Promise) { got.catch(() => {}); this.sooner.set(key, got) } }
+  }
   private get(key: string, now: number): Promise<void> | void {
     const put = (tile: PackTile) => { this.there.add(key); this.failed.delete(key); this.trouble = this.failed.size > 0; this.open(key, tile) }
-    const got = this.have.has(key) ? this.fetch(key) : EMPTY
+    const got = this.sooner.get(key) ?? (this.have.has(key) ? this.fetch(key) : EMPTY); this.sooner.delete(key)
     if (!(got instanceof Promise)) return put(got)
     const job = got.then(put, () => { const times = (this.failed.get(key)?.times ?? 0) + 1; this.failed.set(key, { times, again: now + Math.min(20, 2 ** times) }); this.trouble = true }).finally(() => this.coming.delete(key))
     this.coming.set(key, job)

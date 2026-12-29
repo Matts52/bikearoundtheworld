@@ -27,7 +27,7 @@ test('a start that is overtaken by a later one changes nothing, and nothing move
   const slow = new Map<string, () => void>(), far = at(-122.49, 37.7625), hold = { on: true }
   const kept = new Map<string, string>(), box = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) } as unknown as Storage
   const g = new Game(load(), new Store(box), 1, (key) => (hold.on ? new Promise<PackTile>((ok) => slow.set(key, () => ok(tile(key)))) : tile(key))); Object.assign(g.settings, { cars: 'off', bikes: 'off', people: 'off' })
-  g.view = { settle: async () => {}, rehearse: async () => {}, callCast() {}, raise() {}, raze() {}, setRoute() {}, setMarkers() {}, setLabels() {}, cut() {}, draw() {} } as unknown as Game['view']
+  g.view = { settle: async () => {}, raise() {}, raze() {}, setRoute() {}, setMarkers() {}, setLabels() {}, cut() {}, draw() {} } as unknown as Game['view']
   const first = g.begin(far, 'first', true)
   await turn(); const ticks = g.traffic.time; g.frame(1000); g.frame(1100); assert.equal(g.traffic.time, ticks, 'traffic waits too')
   hold.on = false

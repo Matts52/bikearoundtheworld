@@ -12,19 +12,18 @@ import { pavementOf } from '../src/world/pavement.ts'
 import { load, skip, somewhere, tile } from './load.ts'
 
 const at = (lon: number, lat: number): Vec => projection(load().info.origin).toLocal(lon, lat)
-const game = (calls: string[]) => {
+const game = () => {
   Object.assign(globalThis, { window: { addEventListener() {} } })
-  const box = { getItem: () => null, setItem() {}, removeItem() {} } as unknown as Storage, g = new Game(load(), new Store(box), 1, async (key) => tile(key)), say = (n: string) => async () => { calls.push(n) }
-  g.view = { settle: say('settle'), rehearse: say('rehearse'), callCast: () => void calls.push('cast'), raise() {}, raze() {}, setRoute() {}, setMarkers() {}, setLabels() {}, cut() {}, draw() {} } as unknown as Game['view']
+  const box = { getItem: () => null, setItem() {}, removeItem() {} } as unknown as Storage, g = new Game(load(), new Store(box), 1, async (key) => tile(key))
+  g.view = { settle: async () => {}, raise() {}, raze() {}, setRoute() {}, setMarkers() {}, setLabels() {}, cut() {}, draw() {} } as unknown as Game['view']
   return g
 }
 test('traffic that is warmed up in slices stands exactly where it stands when warmed up at once', { skip }, async () => {
-  const calls: string[] = [], g = game(calls); await g.begin(at(-122.4331, 37.7694), 'one')
+  const g = game(); await g.begin(at(-122.4331, 37.7694), 'one')
   const whole = new Traffic(g.city.graph, 1, 0, 0, 0, g.city.ground), had = g.traffic; g.traffic = whole; (g as unknown as { crowd(): void }).crowd(); whole.fill(g.bike)
   for (let i = 0; i < 90; i++) whole.step(1 / 30, { ...g.bike, v: 0 })
   assert.ok(had.vehicles.length > 5); assert.equal(had.time, whole.time)
   assert.deepEqual(had.vehicles.map((v) => [v.id, v.p]), whole.vehicles.map((v) => [v.id, v.p]))
-  assert.deepEqual(calls, ['settle', 'rehearse', 'cast'], 'people and vehicles are fetched last')
 })
 test('the quick look at a sidewalk says the same as the whole answer', { skip }, () => {
   const city = load(), walk = pavementOf(city); for (const k of city.info.tiles.have.slice(0, 40)) walk.open(k, tile(k))

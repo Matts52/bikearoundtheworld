@@ -1,6 +1,6 @@
 # BUG-22: Tile work overruns its slice
 
-Status: open, found by measurement 2026-12-27 ([research 9, finding 3](../research/09-performance-investigation.md#3-the-frames-that-stall)). Severity: low. Owner: `rendering-engineer` agent. Size: small. Part of [FRQ-24](../frq/frq-24-world-class-speed.md).
+Status: open; the longest step was named on 2026-12-28 and waits for its owner, see [Named](#named-2026-12-28). Found by measurement 2026-12-27 ([research 9, finding 3](../research/09-performance-investigation.md#3-the-frames-that-stall)). Severity: low. Owner: `rendering-engineer` agent. Size: small. Part of [FRQ-24](../frq/frq-24-world-class-speed.md).
 
 ## What happens
 
@@ -36,3 +36,17 @@ Also not counted in the slice: `Still.tend`, pools refilling, and the first draw
 ## Not tested
 
 A slow line, where tiles arrive in bursts. WebGL 2. Saskatoon.
+
+## Named, 2026-12-28
+
+Every step of a tile's build was timed one by one, for 40 tiles across San Francisco, in Node on a busy M1 Pro (load 21), second pass so that the code was warm. Without parked cars, and without the graphics card's part. 15 of 3,680 steps took over 3 ms:
+
+| Step | Mean, ms | Worst, ms |
+|---|--:|--:|
+| **`furniture()` in `src/render/furniture.ts`: all street furniture of a tile in one step** | 2.1 | **13.7** |
+| One large building (`shape` in `raise`) | 0.1 | 7.4 |
+| The end of a tile: everything put into its pools | 0.8 | 4.9 |
+| Joining a tile's roofs or walls into one shape | 0.5 | 3.5 |
+| Shop boards | 0.2 | 3.1 |
+
+It was the longest step on both runs. **What is left:** make `furniture()` a generator that hands back control after each street (`yield` at the end of its loop over `edges`, `yield*` in `Still.build`). Not done in cycle 11: another builder was moving that file at the time.

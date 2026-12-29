@@ -66,6 +66,13 @@ else {
   ui.prepend(map.el); side.restore(); if (!side.open) map.focus(); poll()
   // Once the map is up and the page is idle: the program, and the pictures and streets of the city chosen, so that the flight is short. Not for someone who saves data.
   const thrifty = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData
-  const soon = () => { if (going || thrifty) return; map?.warm(); void code().catch(() => {}); const id = map?.chosen ?? chosen; for (const f of ['pack.json', 'streets.json', 'city.json', 'ground.bin', 'far.bin']) void fetch(`${base}${id}/${f}`, { priority: 'low' } as RequestInit).then((r) => r.blob()).catch(() => {}) }
-  const wait = setInterval(() => { if (root.dataset.map === 'yes' || map?.el.classList.contains('plain')) { clearInterval(wait); (window.requestIdleCallback ?? setTimeout)(() => setTimeout(soon, 900)) } }, 100)
+  const quietly = (files: string[]) => Promise.all(files.map((f) => fetch(base + f, { priority: 'low' } as RequestInit).then((r) => r.blob()).catch(() => {})))
+  const soon = async () => {
+    if (going || thrifty) return
+    map?.warm(); void code().catch(() => {}); const id = map?.chosen ?? chosen
+    await quietly(['pack.json', 'streets.json', 'city.json', 'ground.bin', 'far.bin'].map((f) => `${id}/${f}`))
+    // Then the people and the vehicles, the same in every city. A start that has begun by now has better use for the line.
+    for (const f of ['people/people.json', 'people/people.bin', 'vehicles/models.bin']) if (!going) await quietly([`stock/${f}`])
+  }
+  const wait = setInterval(() => { if (root.dataset.map === 'yes' || map?.el.classList.contains('plain')) { clearInterval(wait); (window.requestIdleCallback ?? setTimeout)(() => setTimeout(() => void soon(), 900)) } }, 100)
 }

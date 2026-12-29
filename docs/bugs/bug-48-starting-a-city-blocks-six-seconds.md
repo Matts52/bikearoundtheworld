@@ -25,7 +25,7 @@ One profiled start of San Francisco (`?ride=wiggle`, WebGPU, M1 Pro at load 5 to
 | of that, ground painting (`write`, `paintAll`, `Painter.steps`) | ~750 | Writing down what lies on each ground square, before a worker draws it |
 | of that, sidewalks (`Slabs.make`) | ~780 | Marching the half-metre grid; `Pavement.at` under it |
 | **`Pavement.at`** (`src/world/pavement.ts`) | **888 (592 in itself)** | The sidewalk under a point, a fresh object and arrays per call. **The same function was a quarter of the start a year of cycles ago ([research 9, finding 7](../research/09-performance-investigation.md#7-the-start)) and has never been touched** |
-| The cast's sheets: `fill`, `portrait`, `skeleton`, `shrunk`, `grow` in `src/render/crew.ts` | ~1,000 | People drawn into sprite sheets on the page's thread, after `people.bin` arrives ([BUG-49](bug-49-the-cast-downloads-before-the-first-pedal.md)) |
+| The flat pictures of far **trees**: `fill`, `portrait`, `skeleton`, `shrunk`, `grow` in `src/render/leaves.ts` and `grow.ts` | ~1,000 | Whole trees drawn into pictures on the page's thread. Corrected 2026-12-28: this row first blamed the people in `crew.ts`, which has no such functions |
 | First frames: `renderObject`, `getNodeBuilderState`, `_createBindings` | ~630 | Materials met for the first time; the cold-driver case is far worse ([BUG-42](bug-42-freezes-just-after-the-start.md)) |
 | `Land` far ground and plain squares (`land`, `height`, `farLand`) | ~300 | Colouring far ground by testing corners against outlines |
 | `openCity` (lane graph, heights, junctions) | 263 | Fine as it is |
