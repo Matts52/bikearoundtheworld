@@ -63,6 +63,13 @@ Something the game does wrong today. A bug says what happens, what should happen
 | [BUG-57](bug-57-near-and-far-water-disagree.md) | Near water and far water are two different waters; far goes white against the sun | Matt, in play; then pictures | High | fixed in [cycle 11](../cycles/cycle-11-many-hands.md): rivers were painted as asphalt |
 | [BUG-58](bug-58-riding-fast-works-the-machine-hard.md) | Riding fast makes the machine work far harder than standing on the same street: 118% of a core against 70% | Matt, in play; then measured | High | open |
 | [BUG-59](bug-59-hard-work-near-landmarks.md) | The machine works hard near landmarks | Matt, in play; then measured | High; partly reproduced | open: which landmark, and riding or standing? |
+| [BUG-60](bug-60-a-lane-over-the-cycleway-in-baku.md) | A car lane is drawn over the cycleway beside Zərifə Əliyeva Street | A test of the merged cycle; counted | Medium | open |
+| [BUG-61](bug-61-lakes-that-are-not-level.md) | Lakes in San Francisco are not level | Measurement, by the builder of the level river | Medium | open |
+| [BUG-62](bug-62-houses-before-government-house.md) | Six low houses hide Government House from the seafront street | The builder of the landmark, beside a photo of 2024 | Medium | open |
+| [BUG-63](bug-63-traffic-after-the-held-crossings.md) | Holding cars at bikeways made some junctions worse, and a step dearer | `npm run traffic:report` and `perf:sim`, by the builder | Medium | open |
+| [BUG-64](bug-64-search-stalls-when-first-opened.md) | The first press on the search box stalls the page | Measurement, by the builder | Low | open |
+| [BUG-65](bug-65-water-brown-after-dark.md) | Water looks brown after dark | Pictures, by the builder | Low | open |
+| [BUG-66](bug-66-street-things-depend-on-loading-order.md) | A hydrant may stand or not by the order in which tiles arrive | Reading the code, in review; not seen | Low | open |
 
 **Latent** means the fault is in the code and cannot be met in San Francisco or Saskatoon as they are built today. Each of these would show in Baku. BUG-2 to BUG-7 belong to [the Baku lifecycle](../cycles/baku-lifecycle.md), stage A. BUG-6 left that list on 2026-12-27: the Broadway and Stockton tunnels are downtown.
 
@@ -83,6 +90,8 @@ BUG-24 to BUG-27 are why "every city looks the exact same", in the player's word
 BUG-32 and BUG-33 came out of building Baku, are in every city, and were fixed in [cycle 5](../cycles/cycle-5-baku-a.md). They were called BUG-8 and BUG-9 on that branch until it met this list.
 
 BUG-36 to BUG-41 come from the [second critique of Baku](../critiques/baku-round-2.md) and are left for after its first release.
+
+BUG-60 to BUG-66 are what cycle 11 found and did not mend ([record](../cycles/cycle-11-many-hands.md)).
 
 ## Life of a bug
 
