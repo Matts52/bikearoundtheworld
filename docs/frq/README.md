@@ -71,6 +71,7 @@ Written 2026-12-26, then revised against the first playable version (pull reques
 | [FRQ-64](frq-64-the-city-beyond-the-boxes.md) | The city beyond the boxes: buildings and a skyline past the riding area | CITY-1 | Medium | No | parts A and B built in [cycle 11](../cycles/cycle-11-many-hands.md), little to see from Traffic Bridge; waiting for Matt |
 | [FRQ-65](frq-65-water-that-acts-like-water.md) | Water that looks and acts like water: waves on rivers, current, a living shore | CITY-1 | Medium; after FRQ-63 | No | parts A to C built in [cycle 11](../cycles/cycle-11-many-hands.md), D declined on cost; waiting for Matt |
 | [FRQ-66](frq-66-the-view-goes-where-the-hand-goes.md) | The view goes where the hand goes, and looks ahead again when let go | RIDE-2 | Small | No | built 2026-12-28, waiting for the player's verdict |
+| [FRQ-67](frq-67-turn-the-city-from-above.md) | Turn the city while hovering over it | MAP-1, RIDE-2 | Small | No | built 2026-12-28, waiting for the player's verdict |
 
 Sizes are guesses. Requirements are in [the product PRD](../prd/01-product.md).
 
