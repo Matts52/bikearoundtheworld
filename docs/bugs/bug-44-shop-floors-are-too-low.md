@@ -26,3 +26,5 @@ Store the ground floor's height with the building in the pack, from floors and m
 | Baku | 2.18 m | 2.74 m |
 
 In New York 50 of 6,063 signs hang lower than 2 m, before 595: they are on low roofs or at the steep end of a front. The pack grows by 0.005 to 0.08 MB a city. Tests: "BUG-44" in `tests/fronts.test.ts`.
+
+Looked at after the change: Orchard Street, 3rd Avenue, Columbus Avenue and Sutter Street (both sloping), Valencia Street, one shop street each in Baku and Saskatoon. Fronts step down with the sidewalk. The picture taken on 2nd Avenue shows no shop front near enough to judge. Triangles in four still views: 0.1 to 0.3% more, draw calls the same.
