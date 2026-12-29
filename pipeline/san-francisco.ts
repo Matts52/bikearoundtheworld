@@ -42,8 +42,11 @@ export async function sanFrancisco({ raw, taken, pt, toLonLat, inArea, osm }: Fr
   const old = (p: Vec) => p[0] > w1 && p[0] < e1 && p[1] > s1 && p[1] < n1, core = (p: Vec, pad = 0) => p[0] > w0 - pad && p[0] < e0 + pad && p[1] > s0 - pad && p[1] < n0 + pad, newer = (p: Vec) => core(p) || (core(p, 150) && !old(p))
   const towers = readBuildings(JSON.parse(raw(`buildings${PART}.json`).toString()).elements, pt, newer, surface, roof.at), over = new Grid<Building>(40)
   for (const b of towers) { const xs = b.ring.map((p) => p[0]), ys = b.ring.map((p) => p[1]); over.add(b, Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)) }
+  /** The highest point of each building of 2010, by its outline: `h` is only the middle of its roofs. */
+  const tops = new Map<Vec[], number>()
   const older = read('buildings').flatMap((f) => f.geometry.coordinates.map((poly: number[][][]) => {
     const rings = poly.map((r) => simplify(r.slice(0, -1).map(pt), 0.2)).filter((r) => r.length >= 3)
+    if (rings[0]) tops.set(rings[0], cm(Number(f.properties.hgt_maxcm) / 100))
     return { ring: rings[0], holes: rings.slice(1).filter((r) => Math.abs(area(r)) > 4), h: cm(Number(f.properties.hgt_median_m)) }
   })).filter((b) => {
     if (!b.ring || Math.abs(area(b.ring)) <= 6 || b.h < 2 || newer(b.ring[0])) return false
@@ -253,7 +256,7 @@ export async function sanFrancisco({ raw, taken, pt, toLonLat, inArea, osm }: Fr
   }
   const layers = new Map(osm.filter((o) => o.type === 'way' && o.tags?.bridge).map((o) => [o.id, Number(o.tags!.layer) || 1]))
   return {
-    surface, far, sea: true, buildings, piers, passages: passages(osm, pt), road: readRoads(surface, roof.at, roof.covers, osm.filter((o) => o.type === 'way' && o.tags?.tunnel === 'yes' && o.geometry && ['primary', 'secondary', 'tertiary', 'residential'].includes(o.tags.highway)).flatMap((o) => [o.geometry![0], o.geometry![o.geometry!.length - 1]]).map((g) => pt([g.lon, g.lat]))), decks: (graph, land) => readDecks(graph, land, roof.at, roof.covers, layers), plain, fit, trees, parkTrees, tally,
+    surface, far, sea: true, buildings, peak: (ring) => tops.get(ring), piers, passages: passages(osm, pt), road: readRoads(surface, roof.at, roof.covers, osm.filter((o) => o.type === 'way' && o.tags?.tunnel === 'yes' && o.geometry && ['primary', 'secondary', 'tertiary', 'residential'].includes(o.tags.highway)).flatMap((o) => [o.geometry![0], o.geometry![o.geometry!.length - 1]]).map((g) => pt([g.lon, g.lat]))), decks: (graph, land) => readDecks(graph, land, roof.at, roof.covers, layers), plain, fit, trees, parkTrees, tally,
     dates: { parkTrees: '', bikeways: asOf(bikeRows), speeds: asOf(speedRows), stops: asOf(stopRows), signals: asOf(signalRows), buildings: '2010; downtown 2023' },
     kerbside: features('bikeways').filter((f) => f.properties.facility_t === 'CLASS IV').flatMap((f) => lines(f).map((line) => ({ line, name: plain(f.properties.streetname ?? '') }))),
     sources: {

@@ -50,7 +50,7 @@ function wander(g: LaneGraph, from: [number, number], metres: number) {
 const rows: Record<string, unknown>[] = []
 let over = false
 for (const id of cities) {
-  const dir = `data/packs/${id}/`, json = (n: string) => JSON.parse(readFileSync(dir + n, 'utf8')), bin = (n: string) => { let b = readFileSync(dir + n); if (b[0] === 0x1f && b[1] === 0x8b) b = gunzipSync(b); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer }
+  const dir = `data/packs/${id}/`, plain = (n: string) => { const b = readFileSync(dir + n); return b[0] === 0x1f && b[1] === 0x8b ? gunzipSync(b) : b }, json = (n: string) => JSON.parse(plain(n).toString()), bin = (n: string) => { const b = plain(n); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer }
   const info = json('pack.json'), city = openCity(info, json('streets.json'), json('city.json'), bin('ground.bin'), bin('far.bin')), line = wander(city.graph, projection(info.origin).toLocal(...(STARTS[id] ?? info.origin)), seconds * SPEED + 50)
   for (const [level, [cars, bikes, people]] of Object.entries(LEVELS)) {
     const q0 = line.place(0), me = { p: q0.p, heading: q0.heading, v: SPEED, z: city.ground.height(...q0.p) }, t = new Traffic(city.graph, 1, cars, bikes, people, city.ground)

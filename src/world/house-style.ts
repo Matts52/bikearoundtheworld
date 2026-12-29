@@ -1,8 +1,13 @@
 // The style sheet: what the buildings of each city look like, as kinds with weights. A kind is picked from what records say of a building (`Facts`: year, floors, use, walls, colour) and, where they say nothing, from its size, height, street and number.
 // Every kind is an ordinary one of its city, never a copy of one house: which house has which is INVENTED unless a record says it.
-import type { Facts } from '../world/pack.ts'
-import type { Panes_, Round, Stuff } from './facade.ts'
-import type { WallName } from './stock.ts'
+import type { Facts } from './pack.ts'
+
+/** The photographed walls there are (src/render/stock.ts), and the surfaces beyond them. */
+export type WallName = 'brickRed' | 'brickOld' | 'brickDark' | 'brickTan' | 'brickPainted' | 'stone' | 'brownstone' | 'plaster' | 'stucco' | 'concrete' | 'siding' | 'wood' | 'shingles' | 'metal' | 'marble'
+/** What fills an opening, how a window is divided, and what is round it: see src/render/facade.ts. */
+export type Fill = 'sash' | 'shop' | 'door' | 'garage' | 'curtain' | 'shutter'
+export type Panes_ = 'one' | 'two' | 'six' | 'leaves' | 'steel' | 'three' | 'single' | 'tall'
+export type Round = 'none' | 'stone' | 'arch' | 'boards'
 
 export interface About {
   facts: Facts; high: number; floors: number; /** Square metres. */ size: number; /** Metres of its longest wall on a street. */ front: number
@@ -129,4 +134,3 @@ export function choose(sheet: Style[], a: About, roll: number): Style {
   let at = roll * all; for (let i = 0; i < sheet.length; i++) { at -= w[i]; if (at < 0) return sheet[i] }
   return sheet[sheet.length - 1]
 }
-export type { Stuff }

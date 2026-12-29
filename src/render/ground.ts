@@ -1,7 +1,7 @@
 // The one material of the ground. Small pictures say what each spot is (pen.ts, ground-worker.ts); the photographs of stock.ts show it.
 // What a surface looks like between the records, its cracks, stains, patches and leaves, is INVENTED. Where the lanes, lines and kerbs run is not.
 import * as THREE from 'three/webgpu'
-import { cameraPosition, cameraViewMatrix, dFdx, dFdy, exp2, float, floor, Fn, fract, If, int, ivec2, max, min, mix, normalWorld, positionWorld, smoothstep, texture, uniform, uniformArray, uv, vec2, vec3, vec4 } from 'three/tsl'
+import { attribute, cameraPosition, cameraViewMatrix, dFdx, dFdy, exp2, float, floor, Fn, fract, If, int, ivec2, max, min, mix, normalView, normalWorld, positionWorld, smoothstep, texture, uniform, uniformArray, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
 import { air, noise, time } from './air.ts'
 import type { Ask, Drawn, Level } from './ground-worker.ts'
 import { NAMES, type Sheet, type Surface, type SurfaceName, SURFACES } from './pen.ts'
@@ -47,11 +47,11 @@ export function photo(layer: N, metres: N, dx: N, dy: N, tar: N = float(0)): { c
   })
   return { colour: c, slope: mix(p.s, q.s, weight) }
 }
-/** Open water: small waves on larger ones, by the way they lean. `at` in metres. Far off they blur into a rougher sheet, as real ones do. */
-export const waves = Fn(([at, off]: N[]) => {
+/** Open water: small waves on larger ones, by the way they lean. `at` in metres, `run` how far the water has carried them by now. Far off they blur into a rougher sheet, as real ones do. */
+export const waves = Fn(([at, off, run]: N[]) => {
   const t: N = time.mul(air.sway.min(1)), slope: N = vec2(0).toVar()
   for (const [scale, sx, sy, much] of [[0.0091, 0.009, 0.004, 0.16], [0.031, -0.012, 0.019, 0.24], [0.11, 0.05, 0.034, 0.3], [0.37, -0.09, 0.11, 0.28]]) {
-    const p: N = at.mul(scale).add(vec2(sx, sy).mul(t)), fade: N = float(1).sub(smoothstep(12 / scale, 60 / scale, off))
+    const p: N = at.sub(run).mul(scale).add(vec2(sx, sy).mul(t)), fade: N = float(1).sub(smoothstep(12 / scale, 60 / scale, off))
     slope.addAssign(vec2(texture(noise, p).r.sub(0.5), texture(noise, p.yx.mul(0.93).add(0.37)).r.sub(0.5)).mul(much).mul(fade))
   }
   return slope
@@ -59,7 +59,13 @@ export const waves = Fn(([at, off]: N[]) => {
 /** Colour of deep water, a little greener where the light goes through a wave. */
 export const DEEP: Record<string, [string, string]> = { 'new-york': ['#0f1c1e', '#24332f'], baku: ['#0d2226', '#1d3c3e'], saskatoon: ['#18221f', '#33402f'] }
 const deep = uniform(new THREE.Color('#0e1c20')), shoal = uniform(new THREE.Color('#1c3334'))
-export function dressWater(city: string) { const [a, b] = DEEP[city] ?? ['#0c1d23', '#1b3639']; deep.value.set(a); shoal.value.set(b) }
+/** How high waves stand on the water that is painted with the ground, 1 on the open sea: ponds, lakes and the arms of a harbour are calmer. JUDGED BY EYE. */
+const calm = uniform(1), CALM: Record<string, number> = { baku: 1, 'new-york': 0.7 }
+/** The height of a river beside the ground, metres, for the wet edge of its banks, or `DRY` where there is none to draw. */
+export const DRY = -1e5, waterline = uniform(DRY)
+export function dressWater(city: string) { const [a, b] = DEEP[city] ?? ['#0c1d23', '#1b3639']; deep.value.set(a); shoal.value.set(b); calm.value = CALM[city] ?? 0.35 }
+/** How rough a sheet of water looks from so many metres off. */
+export const waterRough = (off: N): N => smoothstep(40, 900, off).mul(0.22).add(0.06)
 export const waterColour = (slope: N): N => mix(deep, shoal, smoothstep(-0.12, 0.25, slope.x.add(slope.y)))
 
 const flat = (a: number, b: number) => { const t = new THREE.DataTexture(new Uint8Array([a, b]), 1, 1, THREE.RGFormat); t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t }
@@ -108,7 +114,14 @@ export function groundMaterial(side: THREE.Side = THREE.FrontSide) {
     const clump: N = texture(noise, metres.mul(0.17)).r, crumb: N = texture(noise, metres.mul(2.6)).g, heap: N = smoothstep(0.53, 0.6, soft.y.mul(0.5).mul(clump.mul(1.5)).add(crumb.mul(0.62)).add(fine.r.sub(0.5).mul(0.25))).mul(smoothstep(0.02, 0.1, soft.y)).toVar()
     If(soft.y.greaterThan(0.02), () => { const k = groundLayer('leaves'), size = stacks.ground.metres.element(int(k)), u: N = metres.div(size), fallen: N = reading(stacks.ground.colour, u).depth(int(k)).grad(mx.div(size), my.div(size)).rgb; colour.assign(mix(colour, mix(vec3(fallen.dot(vec3(0.3, 0.6, 0.1))), fallen, 0.6).mul(vec3(1.05, 0.86, 0.6)), heap)); rough.assign(mix(rough, float(0.85), heap)) })
     const off: N = positionWorld.sub(cameraPosition).length(), wet: N = feel.z.max(0)
-    If(wet.greaterThan(0.5), () => { const s: N = waves(metres, off).toVar(); lean.assign(s); colour.assign(waterColour(s)); rough.assign(smoothstep(40, 900, off).mul(0.22).add(0.06)) })
+    If(wet.greaterThan(0.5), () => { const s: N = waves(metres, off, vec2(0)).mul(calm).toVar(); lean.assign(s); colour.assign(waterColour(s)); rough.assign(waterRough(off)) })
+    // The bank of a river: earth dark with water up to a hand and a half over it, and an edge that comes and goes with its slowest waves. INVENTED, all of it paint: no ground moves.
+    const over: N = positionWorld.y.sub(waterline).toVar()
+    If(over.abs().lessThan(0.34), () => {
+      const lap: N = texture(noise, metres.mul(0.057).add(vec2(0.021, -0.013).mul(time.mul(air.drift)))).r.sub(0.5).mul(0.16).add(0.05), soaked: N = smoothstep(0.3, 0.12, over.add(fine.r.sub(0.5).mul(0.12))), film: N = smoothstep(0.02, -0.02, over.sub(lap))
+      colour.mulAssign(soaked.mul(0.52).oneMinus()); rough.assign(mix(rough, float(0.42), soaked)); lean.mulAssign(soaked.mul(0.5).oneMinus())
+      colour.assign(mix(colour, waterColour(vec2(0.1)), film.mul(0.85))); rough.assign(mix(rough, float(0.08), film)); lean.mulAssign(film.oneMinus())
+    })
     // Road paint throws light back at dusk, as the real thing does, so lanes stay plain to see.
     glow.assign(ink.mul(on).mul(paint).mul(air.night).mul(0.16)); bent.assign(vec3(lean, wet))
     return vec4(colour, rough.clamp(0.04, 1))
@@ -118,8 +131,18 @@ export function groundMaterial(side: THREE.Side = THREE.FrontSide) {
   m.normalNode = mix(leaning(bent.xy, metres, float(1)), leanUp(bent.xy), bent.z); m.emissiveNode = glow
   return m
 }
-/** The normal in view space of something nearly level that leans by `slope` to the east and south. */
-export const leanUp = (slope: N): N => (normalWorld.add(vec3(slope.x.negate(), 0, slope.y.negate())).normalize() as N).transformDirection(cameraViewMatrix)
+let plain: THREE.MeshStandardNodeMaterial | null = null
+/** Ground in one colour for each corner, as it is far off and until its pictures come. Where the corners say `wet` it is the same water as beside the rider. */
+export function plainMaterial() {
+  if (plain) return plain
+  plain = new THREE.MeshStandardNodeMaterial()
+  const wet: N = varying(attribute('wet', 'float') as N), off: N = positionWorld.sub(cameraPosition).length(), bent: N = vec2(0).toVar('plainLean')
+  plain.colorNode = Fn(() => { const c: N = (attribute('color', 'vec3') as N).toVar(); If(wet.greaterThan(0.02), () => { const s: N = (waves(positionWorld.xz, off, vec2(0)) as N).mul(calm).toVar(); bent.assign(s); c.assign(mix(c, waterColour(s), wet)) }); return vec4(c, 1) })()
+  plain.roughnessNode = mix(float(1), waterRough(off), wet); plain.normalNode = mix(normalView, leanUp(bent), wet)
+  return plain
+}
+/** The normal in view space of water, by how its waves lean. Seen at a slant one sees the sides of waves that face one, and they mirror sky from well up: without that, water mirrors the house fronts that the light has round the horizon for the sake of streets (sky.ts), and a river looks like mud. */
+export const leanUp = (slope: N): N => { const to: N = cameraPosition.sub(positionWorld).normalize(); return (normalWorld.add(vec3(slope.x.negate(), 0, slope.y.negate())).add(vec3(to.x, 0, to.z).mul(float(0.24).sub(to.y.abs().mul(0.5)).max(0))).normalize() as N).transformDirection(cameraViewMatrix) }
 
 /** Pictures of one square of ground, to hang on its mesh. */
 export interface Pictures { what: THREE.DataTexture; grime: THREE.DataTexture | null; bytes: number }

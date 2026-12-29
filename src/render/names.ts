@@ -4,6 +4,7 @@ import * as THREE from 'three/webgpu'
 import type { Vec } from '../geo/coords.ts'
 import { hash, rng } from '../geo/random.ts'
 import type { City } from '../world/city.ts'
+import { mannerOf, soldAt } from '../world/fronts.ts'
 import type { PackTile } from '../world/pack.ts'
 import { type Face, facing, type Frame, MADE, moved, behind, openLetters, type Writer, written } from './letters.ts'
 
@@ -34,12 +35,6 @@ const MANNERS: Record<string, Manner> = {
   health: { faces: ['plain', 'poppins', 'archivo'], forms: ['lit', 'letters'], inks: [['#f3f5f3', '#17643f'], ['#1c7a4c', '#ffffff'], ['#eef3f7', '#1c4c80'], ['#1a4f86', '#ffffff']], blade: 0.4 },
   other: { faces: ['bebas', 'poppins', 'slab', 'dmserif', 'archivo', 'anton', 'plain'], forms: ['board', 'letters', 'lit', 'awning'], inks: [['#22313f', '#ffffff'], ['#f4efe2', '#22262b'], ['#274b3a', '#f7f3e6'], ['#6d2430', '#fbf3e7'], ['#ece6d6', '#5a2320'], ['#1f3f63', '#ffffff'], ['#33302d', '#f3dfae']], blade: 0.3 },
 }
-const KINDS: [RegExp, string][] = [[/^(bar|pub|nightclub|liquor|tattoo|casino)/, 'bar'], [/cafe|coffee|bakery|pastry|ice cream|confection|tea|chocolate|florist|bookshop/, 'cafe'], [/fast food/, 'fast'], [/restaurant|food court/, 'food'], [/corner|supermarket|deli|grocer|butcher|seafood|variety|tobacco|convenience|hardware|department/, 'corner'], [/hairdresser|beauty|cosmetic|massage|perfum|nail/, 'beauty'], [/bank|bureau|insurance|estate|hotel|hostel|post office/, 'bank'], [/clothes|jewel|shoe|optician|fashion|furniture|art|gift|boutique|bag|interior|gallery/, 'cloth'], [/laundry|dry clean|phone|electronics|computer|copy|car|fuel|tyres/, 'wash'], [/pharmacy|clinic|dentist|doctor|chemist|hospital|veterinary|social|school/, 'health']]
-const kinds = new WeakMap<City, Map<string, string>>()
-/** What a place on the map sells, in the map's words: 'restaurant', 'corner shop'. */
-export function soldAt(city: City, id: string): string { let m = kinds.get(city); if (!m) kinds.set(city, (m = new Map((city.streets.places ?? []).map((p) => [p.id, p.what])))); return m.get(id) ?? '' }
-export const mannerOf = (what: string) => KINDS.find(([r]) => r.test(what))?.[1] ?? 'other'
-
 const METAL = '#5b5f62', TRIM = '#b9bcbd'
 /** Splits a name into lines of like length. */
 function lines(name: string, most: number): string[] {

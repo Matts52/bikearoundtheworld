@@ -14,8 +14,9 @@ Ride anywhere in a real city that looks like a photograph of itself. Free roam: 
 - `npm run perf:counts`: is the picture heavier? Draw calls, triangles, megabytes against `scripts/counts.json`; `-- --write` keeps new ones, only in a commit that says why.
 - `npm run perf:sim`: what does a step of traffic cost, and how much garbage does it make? No browser. `-- --src <older src>` compares two versions.
 - `npm run perf:still`: does a stopped game rest? Pictures a second and how busy the computer is when paused, on the maps and on the menu, against a budget. After `npm run build`.
-- `npm run perf:load`: time to first pedal, download size and what blocks the page, from an empty cache at 50 Mbit/s. About a minute, after `npm run build`.
+- `npm run perf:load`: time to first pedal, through the world map and straight into a ride, and what blocks the page, from an empty cache at 50 Mbit/s. **Fails when the start downloads more than `scripts/counts.json` says.** Under a minute a city, `--all` for four, after `npm run build`. Run after a change to the start, a pack or `stock`; `-- --write` keeps new numbers, only in a commit that says why.
 - `npm run play:menus`: uses every menu by keys and by a simulated gamepad, changes city, and checks six window sizes, in under a minute. Run after a menu or HUD change.
+- `npm run play:looks`: measures how the screens look: text size, contrast, cards over panels, what shows while waiting. About two minutes; `-- --prove` puts each fault back to show it is seen. Run after a menu or HUD change.
 - `npm run traffic:report`: how traffic and people on foot behave at a city's hard places. Add `-- --people 0` to compare.
 - `npm run design:deal -- "topic"`: deals six hands of idea cards for the `creative-design` skill; the same topic gives the same hands.
 - `npm run check:places`: 20 random places beside the city's own records, San Francisco only, live, for you to judge.

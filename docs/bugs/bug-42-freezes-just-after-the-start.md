@@ -1,6 +1,6 @@
 # BUG-42: The game freezes for seconds just after a ride starts
 
-Status: open, found while building [cycle 9](../cycles/cycle-9-photoreal.md), 2026-12-28; cause narrowed by measurement on 2026-12-28 ([research 14](../research/14-the-start-after-photoreal.md)). Severity: high. Owner: `performance-engineer` agent, with the `rendering-engineer` agent for the fix in `src/render`.
+Status: open, the freeze at the first picture is gone in cycle 11 and one frame of 100 to 125 ms is left, see [Cycle 11](#cycle-11-2026-12-28). Found while building [cycle 9](../cycles/cycle-9-photoreal.md), 2026-12-28; cause narrowed by measurement on 2026-12-28 ([research 14](../research/14-the-start-after-photoreal.md)). Severity: high. Owner: `performance-engineer` agent, with the `rendering-engineer` agent for the fix in `src/render`.
 
 ## What happens
 
@@ -42,3 +42,11 @@ The second-run numbers say a warm driver still blocks 0.6 to 0.8 s: compilation 
 ## Not tested
 
 A genuinely cold driver cache (after a reboot); Windows and its very different driver behaviour; whether photographs arriving late ([BUG-45](bug-45-things-appear-late.md)) account for the warm-run 0.6 to 0.8 s; `film` quality.
+
+## Cycle 11, 2026-12-28
+
+`View.rehearse` compiles what the scene can show with `compileAsync`, and the first picture is drawn behind the loading screen, because three.js leaves shadows and the lens out of `compileAsync`. Programs first made after the ride began: 72 before and 6 after in San Francisco, 80 and 7 in New York.
+
+- "First frame", a new browser process for each run: 0.64 to 0.99 s before, **0.03 to 0.05 s** after. The target is 0.5 s: met. **But the driver's own cache on disk was warm**, as the 0.6 s before shows against the 3.5 s measured above. A cold one was not tested; the programs are now made behind the bar, so there it should lengthen the bar and not freeze the ride.
+- WebGL 2, San Francisco, two pairs of runs beside other work. First pair: first frame 11.3 s before and 0.05 s after, first pedal 19.4 and 8.4 s. Second pair, the driver's cache now warm: 1.5 and 0.03 s, 9.6 and 5.5 s. One block is left behind the loading bar there, 2.3 s and then 0.26 s, over the 0.2 s of BUG-48.
+- **What is left:** the target of no frame over 100 ms in the first minute is missed by one frame of 100 to 125 ms about a second in, in [BUG-49](bug-49-the-cast-downloads-before-the-first-pedal.md#cycle-11-2026-12-28). Only the first 8 s were watched. When the arrival flight comes down, the shadows' programs are still made at first sight.

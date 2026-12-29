@@ -26,6 +26,8 @@ export const PLACES: Record<string, Places> = {
     scenes: [['broadway', 'ride=-106.6566,52.1193&look=90', 4], ['downtown', 'ride=-106.66,52.1296&look=180', 4], ['trail', 'ride=-106.65737,52.12594&look=50', 4], ['river', 'ride=wiggle&auto', 10]],
     // From the hard places of the fidelity-check skill, at the junctions of the built pack.
     junctions: [['Broadway and 12th, Five Corners', -106.65671, 52.11984], ['Broadway and 8th', -106.65676, 52.11463], ['University Bridge, west end', -106.65336, 52.13029], ['University Bridge, east end', -106.6435, 52.12891], ['19th under the freeway', -106.66814, 52.12438], ['3rd and Spadina, the roundabout', -106.66397, 52.12471]],
+    // From the streets west of downtown over the river to those east of Broadway: 3 km.
+    across: [[-106.68, 52.13], [-106.6425, 52.1165], [-106.65737, 52.12594], [-106.645, 52.132]],
   },
   'new-york': {
     scenes: [['chrystie', 'ride=-73.9934,40.7199&look=240', 4], ['2nd-av', 'ride=-73.9907,40.7235&look=60', 4], ['bridge', 'ride=-73.9720,40.7135&look=160', 4], ['own-ride', 'ride=wiggle&auto', 10]],
@@ -38,6 +40,8 @@ export const PLACES: Record<string, Places> = {
     scenes: [['old-city', 'ride=49.83612,40.36632&look=90', 4], ['nizami', 'ride=49.83778,40.37227&look=20', 4], ['seafront', 'ride=49.8417,40.36877&look=200', 4], ['sea-ride', 'ride=wiggle&auto', 10]],
     // Read off the built pack: a roundabout with lights, a cycleway beside turning traffic, two where nobody knows who must stop, four lanes that become one.
     junctions: [['Azneft, the roundabout', 49.83528, 40.36248], ['Bülbül and 28 May', 49.84332, 40.37507], ['Bülbül and Neftçilər', 49.84559, 40.37028], ['Behbudov and Hacıbəyli', 49.84738, 40.37321], ['Ələsgərov and Əliyeva, no signs known', 49.84418, 40.37669], ['İstiqlaliyyət by the Old City', 49.83469, 40.36915]],
+    // From below the Flame Towers over the Old City and the shops of Nizami to the north-east corner: 3 km.
+    across: [[49.826, 40.362], [49.857, 40.379], [49.8417, 40.36877], [49.83, 40.379]],
   },
 }
 

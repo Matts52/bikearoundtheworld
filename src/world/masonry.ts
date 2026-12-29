@@ -4,6 +4,7 @@
 // JUDGED BY EYE from the photos: the thickness of the walls, the size of the smallest towers and of the gates, how far the railing stands from the water, and the size and spacing of its posts.
 import type { Vec } from '../geo/coords.ts'
 import { dist, Grid, Line } from '../geo/polyline.ts'
+import { archOf } from './bridge-arch.ts'
 import type { City } from './city.ts'
 
 /** The part of a line that a stretch between two places runs along: metres on the line, in the order of the two places, or null. Found by nearness, so it holds when the map cuts the line into other pieces. `bow`: how far the way may leave the straight line between the two, as a part of its length. */
@@ -63,15 +64,15 @@ export function broadPlan() {
   return { ring: [put(0, 0), ...arc(r, Math.PI, 0.35), ...arc(L - r, Math.PI - 0.35, 0), put(L, 0)], put, u, L, flat: deep - r + Math.sin(0.35) * r }
 }
 /** A gate in the wall from `from` to `to`, with the town to the left. `doors`: metres from `from` to the middle of each arch, or the map's own point for the gate. Heights over the ground, metres. */
-export interface Gate { id?: string; group: string; from: Vec; to: Vec; doors: number[]; half: number; spring: number; crown: number; high: number; deep: number; top: 'round' | 'square'; slots?: true; frame?: true; photo: string }
+export interface Gate { id?: string; group: string; from: Vec; to: Vec; doors: number[]; half: number; spring: number; crown: number; high: number; deep: number; top: 'round' | 'square'; slots?: true; frame?: true; /** Ironwork fills the arch over the way through. */ iron?: true; photo: string }
 /** Qoşa Qala: two pointed arches side by side with a row of slots over each. The point is the map's. The barriers and guard boxes of 2025 are not drawn. */
 export const GATE: Gate = { id: 'n4827120023', group: 'north', from: [-514.3, -4], to: [-540.5, -4.1], doors: [-5.3, 5.3], half: 2.1, spring: 2.9, crown: 5.2, high: 9, deep: 2.4, top: 'round', slots: true, photo: 'BakuFortress ShamakhyGate 004 1121, 2019; Baku Walled City - 54632599163, 2025' }
 /** Single gates, each in a gap of the outline where the map has a walk or steps. Their iron doors are not drawn. One more gap in the west, at (-887, -320), has a walk but no photo that must be of it, so it stays open. */
 export const GATES: Gate[] = [
   GATE,
   { group: 'west', from: [-697.2, -54.5], to: [-701.7, -56.6], doors: [2.5], half: 1.5, spring: 2.5, crown: 4.3, high: 6.2, deep: 1.7, top: 'square', frame: true, photo: 'Baku Walled City - 54632579654, 2025-04-24' },
-  // The photo is close up; its place and its square battlements say it is this gap.
-  { group: 'north', from: [-634.2, -28.6], to: [-638.6, -31], doors: [2.5], half: 1.5, spring: 2.5, crown: 4.3, high: 6.2, deep: 1.7, top: 'square', frame: true, photo: 'Icheri Sheher walls in 2026 05, 2026' },
+  // The photo is close up; its place and its square battlements say it is this gap. It shows ironwork in the top of the arch and not whether the gate below is shut: the way stays open, and cities.ts has what the game says there (BUG-40).
+  { group: 'north', from: [-634.2, -28.6], to: [-638.6, -31], doors: [2.5], half: 1.5, spring: 2.5, crown: 4.3, high: 6.2, deep: 1.7, top: 'square', frame: true, iron: true, photo: 'Icheri Sheher walls in 2026 05, 2026' },
   // Right of the big round tower, as seen from the west.
   { group: 'west', from: [-898.1, -297.7], to: [-891.8, -304.2], doors: [4.5], half: 2.8, spring: 2, crown: 5.3, high: 6.6, deep: THICK, top: 'round', frame: true, photo: 'BakuFortress Gate 004 1032, 2019-04-15; Baku 15 19 22 635000, 2020-01-20; Baku, old and new (3408472447), 2009' },
   { group: 'south', from: [-742.4, -559.5], to: [-734.6, -564], doors: [3.8], half: 1.5, spring: 2, crown: 3.8, high: 5.6, deep: THICK, top: 'round', frame: true, photo: 'Fortress of Baku 7 and 8, 2014-06-13; "Baku Fortress" 3, 2015-12-24' },
@@ -134,7 +135,7 @@ const fronts = new WeakMap<City, Front[]>()
 export function frontsOf(city: City): Front[] {
   let out = fronts.get(city); if (out) return out
   const { shore: sea } = city.ground; fronts.set(city, (out = []))
-  if (sea && 'rings' in sea) for (const ring of sea.rings) {
+  if (sea && 'rings' in sea && !sea.flow) for (const ring of sea.rings) {
     const shore = new Line([...ring, ring[0]])
     for (const quay of QUAYS) { const at = shareOf(shore, quay.from, quay.to, 0.2); if (at) { const s0 = Math.min(...at), s1 = Math.max(...at); if (s1 - s0 < 2 * dist(quay.from, quay.to)) out.push({ quay, shore, s0, s1, side: city.ground.isSea(...shore.place((s0 + s1) / 2, 0.5).p) ? -1 : 1 }) } }
   }
@@ -176,7 +177,7 @@ export class Masonry {
   private city: City
   constructor(city: City, pieces: Piece[]) { this.city = city; this.pieces = pieces }
   /** Whether a building of the pack is drawn as masonry instead: then its own outline, which knows no gates, stops nobody. */
-  replaces(ring: Vec[]): boolean { return isWall(this.city, ring) }
+  replaces(ring: Vec[]): boolean { return isWall(this.city, ring) || (this.city.streets.landmarks ?? []).some((l) => l.id === 'bridge-arch' && dist(l.pts[0], ring[0]) < 0.05 && l.pts.length === ring.length) }
   /** What stands in a tile or in one next to it: a tile without buildings, as by the sea, is not in the pack and is never opened. */
   round(key: string, size: number): Piece[] {
     const [x, y] = key.split(',').map((v) => Number(v) * size); return this.pieces.filter(({ box }) => box[0] < x + 2 * size && box[2] > x - size && box[1] < y + 2 * size && box[3] > y - size)
@@ -190,6 +191,7 @@ export function masonryOf(city: City): Masonry | null {
   for (const plan of all) add(plan.path, () => { const walls = curtains(plan); return [...walls.map(({ path }) => { const { front, back } = faces(path, plan.out); return [...front, ...back.reverse()] }), ...plan.towers.filter((t) => walls.length < 2 || !near(t.mid, OPEN)).map((t) => footing(t))] })
   if (all.some((p) => p.stretch.group === 'west')) add([BROAD[0], BROAD[1]], () => [broadPlan().ring])
   for (const g of gatesOf(city)) add([g.from, g.to], () => { const { solid, put, back } = gatePlan(city, g); return solid.map(([x0, x1]) => [put(x0, -back), put(x1, -back), put(x1, g.deep - back), put(x0, g.deep - back)]) })
+  for (const l of city.streets.landmarks ?? []) if (l.id === 'bridge-arch') add(l.pts, () => { const { solid, put } = archOf(l.pts); return solid.map((r) => r.map(put)) })
   for (const f of frontsOf(city)) add(f.shore.offset(f.side * f.quay.inset, f.s0, f.s1), () => railing(city, f).map((run) => round(run, POST)))
   stands.set(city, (out = pieces.length ? new Masonry(city, pieces) : null)); return out
 }

@@ -1,13 +1,15 @@
-// Things a bike can hit that never move: walls and parked cars. Parked cars are INFERRED from where parking is mapped or assumed.
+// Things a bike can hit that never move: walls, parked cars, trees and what stands on the sidewalk (furniture.ts). Parked cars are INFERRED from where parking is mapped or assumed.
 import type { Vec } from '../geo/coords.ts'
 import { Grid } from '../geo/polyline.ts'
 import { hash, rng } from '../geo/random.ts'
 import type { LaneGraph } from './graph.ts'
 import { apart, type Ground, RIM } from './ground.ts'
 import { type PackStreets, type PackTile, tileOf } from './pack.ts'
+import type { City } from './city.ts'
+import { type Body, mayReach, thingsIn } from './furniture.ts'
 import type { Masonry, Piece } from './masonry.ts'
 
-export type What = 'parked car' | 'wall' | 'tree'
+export type What = 'parked car' | 'wall' | 'tree' | 'street thing'
 export interface Parked { p: Vec; heading: number; len: number; width: number; tint: number; shape: 0 | 1 | 2 }
 /** Length and width of a parked car by shape, metres. */
 export const PARKED_SIZE: [number, number][] = [[4.5, 1.78], [4.7, 1.85], [5.4, 1.95]]
@@ -16,21 +18,30 @@ interface Wall { a: Vec; b: Vec; nx: number; ny: number; z?: number; top?: numbe
 
 /** Where a tree stands, and half its thickness, metres. */
 type Trunk = [x: number, y: number, r: number]
+/** How deep in a thing a rider can get in one step, metres: whoever is deeper was there before it, and may ride out. */
+const DEEP = 0.75
 /** Holds what stands in the tiles that are open. What a tile holds never depends on which others are open. */
 export class Solid {
   private graph: LaneGraph
   private ground?: Ground
   private size: number
   private share: number
-  private tiles = new Map<string, { parked: Parked[]; walls: Wall[]; trunks: Trunk[] }>()
+  private tiles = new Map<string, { parked: Parked[]; walls: Wall[]; trunks: Trunk[]; bodies: Body[] }>()
   private trunks = new Grid<Trunk>(12)
   private cars = new Grid<Parked>(12)
   private walls = new Grid<Wall>(12)
+  private bodies = new Grid<Body>(6)
+  /** Tiles whose street things are not looked up yet: it is done when a rider comes near, and by then the drawing has worked them out. */
+  private bare: { key: string; tile: PackTile }[] = []
+  /** Where they were last looked for. */
+  private last: Vec = [Infinity, Infinity]
+  private city: City | null
   private stone: Masonry | null
   private stood = new Set<Piece>()
   /** Railings along the bridges, for drawing: pieces a few metres long, with the height of each end. They and the river banks stand whatever tiles are open. */
   readonly rails: { a: Vec; b: Vec; za: number; zb: number }[] = []
-  constructor(graph: LaneGraph, size: number, share = 0.82, ground?: Ground, areas: PackStreets['areas'] = [], stone: Masonry | null = null) {
+  constructor(graph: LaneGraph, size: number, share = 0.82, ground?: Ground, areas: PackStreets['areas'] = [], stone: Masonry | null = null, /** With it, things on the sidewalk stop a bike too. */ city: City | null = null) {
+    this.city = city
     this.stone = stone
     this.graph = graph; this.size = size; this.share = share
     this.ground = ground
@@ -42,6 +53,7 @@ export class Solid {
   open(key: string, tile: PackTile): Parked[] {
     this.close(key)
     const parked = this.park(key), walls: Wall[] = []
+    if (this.city) { this.bare.push({ key, tile }); this.last = [Infinity, Infinity] }
     if (this.stone) tile = this.masonry(this.stone, key, tile)
     for (const c of parked) this.cars.add(c, ...carBox(c))
     for (const b of tile.buildings) { const top = this.ground?.decks.size ? Math.max(...b.ring.map((p) => this.ground!.height(...p))) + b.h : undefined; for (const [a, c] of b.lift ? b.legs ?? [] : b.ring.map((p, i): [Vec, Vec] => [p, b.ring[(i + 1) % b.ring.length]])) {
@@ -51,7 +63,7 @@ export class Solid {
     // Thickness is ASSUMED: thin enough that nobody hits a tree they seem to pass. A bush or a boulder in a park stops nobody.
     const trunks: Trunk[] = [...tile.trees.map((t): Trunk => [t[0], t[1], 0.14]), ...(tile.parkTrees ?? []).filter((t) => t[4] !== 'bush').map((t): Trunk => [t[0], t[1], 0.2])]
     for (const t of trunks) this.trunks.add(t, t[0], t[1])
-    this.tiles.set(key, { parked, walls, trunks })
+    this.tiles.set(key, { parked, walls, trunks, bodies: [] })
     return parked
   }
   /** Walls, gates and railings that stand for good, put up when a tile by them first opens. The tile without the buildings they replace. */
@@ -65,6 +77,8 @@ export class Solid {
     for (const c of t.parked) this.cars.remove(c, ...carBox(c))
     for (const w of t.walls) this.walls.remove(w, ...wallBox(w))
     for (const k of t.trunks) this.trunks.remove(k, k[0], k[1])
+    for (const b of t.bodies) this.bodies.remove(b, ...bodyBox(b))
+    this.bare = this.bare.filter((b) => b.key !== key)
     this.tiles.delete(key)
   }
   private park(key: string): Parked[] {
@@ -113,6 +127,16 @@ export class Solid {
       if (![...graph.around(p, 14)].some((e) => e.src.bikeOk && !ground.decks.has(e.id) && e.line.nearest(p).d < 13)) this.wall(at(k), at(k + 1), ground.height(...p))
     } })
   }
+  /** Puts up the street things of the tiles round a place. */
+  private furnish(p: Vec) {
+    if (Math.abs(p[0] - this.last[0]) + Math.abs(p[1] - this.last[1]) < 5) return
+    this.last[0] = p[0]; this.last[1] = p[1]
+    for (let i = this.bare.length - 1; i >= 0; i--) {
+      const { key, tile } = this.bare[i]; if (!mayReach(this.city!, key, p)) continue
+      this.bare.splice(i, 1); const work = thingsIn(this.city!, key, tile), list = this.tiles.get(key)!.bodies
+      for (;;) { const step = work.next(); if (!step.done) continue; for (const b of step.value.bodies) { list.push(b); this.bodies.add(b, ...bodyBox(b)) } break }
+    }
+  }
   parkedNear(p: Vec, r: number) { return this.cars.around(p, r) }
   /** Pushes a circle out of anything solid on its level. Returns what was hit and the way out, or null. Of several things it is the deepest, so the order in which tiles came does not matter. */
   push(p: Vec, r: number, z?: number): { what: What; p: Vec; nx: number; ny: number } | null {
@@ -126,6 +150,13 @@ export class Solid {
     for (const [x, y, thick] of this.trunks.around(p, r + 0.3)) {
       const dx = p[0] - x, dy = p[1] - y, d = Math.hypot(dx, dy), out = r + thick
       if (d < out && d > 1e-6 && !(z !== undefined && this.ground?.decks.size && z - this.ground.height(x, y) > RIM * 4)) take('tree', { p: [x + (dx / d) * out, y + (dy / d) * out], nx: dx / d, ny: dy / d })
+    }
+    if (this.bare.length) this.furnish(p)
+    for (const b of this.bodies.here(p[0], p[1])) {
+      const dx = p[0] - b.x, dy = p[1] - b.y, d = Math.hypot(dx, dy), out = b.u + r
+      if (d >= out + b.v || d < 1e-6 || (z !== undefined && Math.abs(z - b.z) > 1.5)) continue
+      if (b.v) { const o = outOfBox(p, r, [b.x, b.y], b.h, b.u * 2, b.v * 2); if (o && Math.hypot(o.p[0] - p[0], o.p[1] - p[1]) < DEEP) take('street thing', o) }
+      else if (out - d < DEEP) take('street thing', { p: [b.x + (dx / d) * out, b.y + (dy / d) * out], nx: dx / d, ny: dy / d })
     }
     for (const w of this.walls.around(p, r)) {
       if (apart(w.z, z) || (w.rail && z !== undefined && Math.abs(z - w.z!) > 0.6) || (w.top !== undefined && z !== undefined && z > w.top)) continue
@@ -151,6 +182,8 @@ export class Solid {
 }
 type Box = [number, number, number, number]
 const carBox = (c: Parked): Box => [c.p[0] - 3, c.p[1] - 3, c.p[0] + 3, c.p[1] + 3]
+/** With room for a bike's reach round it, so that one square holds all that can touch a place. */
+const bodyBox = (b: Body): Box => { const r = Math.hypot(b.u, b.v) + 0.5; return [b.x - r, b.y - r, b.x + r, b.y + r] }
 const wallBox = (w: Wall): Box => [Math.min(w.a[0], w.b[0]), Math.min(w.a[1], w.b[1]), Math.max(w.a[0], w.b[0]), Math.max(w.a[1], w.b[1])]
 
 /** If a circle touches a turned box, the nearest place outside it. */

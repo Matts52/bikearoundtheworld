@@ -16,7 +16,7 @@ export class HudView {
   private game: Game
   private mini = h('canvas', { width: MINI * 2, height: MINI * 2, 'aria-hidden': true }); private north = h('i', {}, 'N')
   private street = h('b'); private at = h('span'); private speed = h('b'); private unit = h('span')
-  private area = h('div.area', { 'aria-live': 'polite' }); private line = h('div.line', { 'aria-live': 'polite' }); private behind = h('div.behind', { hidden: true }, icon('M6 15l6-6 6 6', 2.4) as unknown as Node, h('span')); private light = h('div.light', { hidden: true }, h('i'), h('span')); private hint = h('div.hint', { hidden: true, 'aria-live': 'polite' })
+  private area = h('div.area', { 'aria-live': 'polite' }); private line = h('div.line', { 'aria-live': 'polite' }); private behind = h('div.behind', { hidden: true }, icon('M6 15l6-6 6 6', 2.4) as unknown as Node, h('span')); private light = h('div.light', { hidden: true }, h('i'), h('span')); private hint = h('div.teach', { hidden: true, 'aria-live': 'polite' })
   private was: Record<string, string> = {}
   private tick = 0
   private upTo = { note: 0, seen: 0 }
@@ -59,7 +59,8 @@ export class HudView {
     if (!s.labels) return
     this.once('speed', `${pace(Math.abs(d.speed), u)}${u}`, () => { this.speed.textContent = String(pace(Math.abs(d.speed), u)); this.unit.textContent = u })
     this.once('street', d.street + shown, () => { this.street.replaceChildren(...spoken(names.pieces(d.street))); this.street.classList.toggle('long', d.street.length > 26) })
-    this.once('at', `${d.at}|${d.area}${shown}`, () => this.at.replaceChildren(...(d.at ? ['at ', ...spoken(names.pieces(d.at))] : []), d.at && d.area ? ', ' : '', ...spoken(names.pieces(d.area))))
+    const area = d.area === d.street ? '' : d.area // a trail can have the name of its neighbourhood
+    this.once('at', `${d.at}|${area}${shown}`, () => this.at.replaceChildren(...(d.at ? ['at ', ...spoken(names.pieces(d.at))] : []), d.at && area ? ', ' : '', ...spoken(names.pieces(area))))
     this.enter(d.area, now); this.guide(now)
     const lamp = d.signal && d.signal.metres < 60 ? d.signal.light : null
     this.once('light', lamp ?? '', () => { this.light.hidden = !lamp; if (lamp) { this.light.className = `light ${lamp}`; this.light.lastElementChild!.textContent = LIGHTS[lamp] } })

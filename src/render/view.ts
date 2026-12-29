@@ -11,7 +11,7 @@ import { pavementOf } from '../world/pavement.ts'
 import { bridges, viaducts } from './bridges.ts'
 import { materials, raise, Trimmings } from './buildings.ts'
 import { air, clock, lightOf } from './air.ts'
-import { news, openSurfaces, setBase } from './stock.ts'
+import { card, letCastIn, news, openSurfaces, setBase } from './stock.ts'
 import { Camera } from './camera.ts'
 import { Heavens } from './sky.ts'
 import { Shade } from './shade.ts'
@@ -23,9 +23,9 @@ import { Skyline } from './towers.ts'
 import { Far, type FarFiles } from './far.ts'
 import { type Label, Labels, shopBoards } from './names.ts'
 import { type Air, type Level, LEVELS, named, Pace, type Quality, type Sky, skyAt } from './presets.ts'
-import { eyeAt } from './crew.ts'
+import { eyeAt, understudies } from './crew.ts'
 import { Rider } from './rider.ts'
-import { elsewhere, sights, type Sights } from './monuments.ts'
+import { elsewhere, lateSights, sights, type Sights } from './monuments.ts'
 import { Movers } from './movers.ts'
 import { Slabs } from './pavement.ts'
 import { type Block, Signals, Still } from './things.ts'
@@ -41,6 +41,8 @@ export interface Look { camera: 'behind' | 'near' | 'eyes'; back: boolean; fov: 
 export interface Pose { hop: number; wheelie: number; skid: number; stand: number; hands: number; /** Radians the bars are turned, left more than 0. */ steer: number }
 /** Script time for building new tiles in one frame, milliseconds. */
 const BUILD = 3, GROW = 1, ASIDE = 6
+/** Metres: the start of a ride waits for the houses this near. Those beyond follow in the first seconds of it, nearest first. */
+const CLOSE = 300
 /** How far off the parked cars, and the kerbs, wires and names, of a tile are drawn, metres. */
 const NEAR = 340, MID = 620
 interface Standing extends Block { group: THREE.Group; x: number; y: number }
@@ -109,7 +111,7 @@ export class View {
   }
   /** Builds the city. `tell` is called between steps so a loading bar can move. */
   async open(tell: (part: number, what: string) => Promise<void>, rails: Solid['rails'] = []) {
-    await this.renderer.init()
+    await this.renderer.init(); card.parts = this.backend === 'WebGPU'; card.upload = (t) => this.renderer.initTexture(t)
     // Photographs come when they come: the ride starts in plain colours and sharpens.
     openSurfaces(this.packs).catch((e) => console.warn('No photographed surfaces', e));
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap
@@ -126,7 +128,7 @@ export class View {
     await tell(0.6, 'Timing the lights'); this.signals = new Signals(this.city); this.movers = new Movers(this.city); this.walkers = new Walkers(this.city); this.scene.add(this.movers.group, this.walkers.group, this.still.group)
   }
   /** Puts up the tall buildings of the whole city. They come after the ride has begun. */
-  rise(tall: Tall[]) { if (!this.far) this.rising = Skyline.build(this.city, tall.filter((b) => !this.stand.skip.has(b.id))) }
+  rise(tall: Tall[]) { if (this.far) return; const late = new Set([...this.stand.late.values()].flat().flatMap((l) => [l.building, ...(l.also ?? []).map((o) => o.building)])); this.rising = Skyline.build(this.city, tall.filter((b) => !this.stand.skip.has(b.id) || late.has(b.id))) }
   /** The city from above. Until it is there, or where a pack has none, the skyline of tall buildings does. */
   far: Far | null = null
   /** Where the rider's own camera stands, also while the picture is taken from somewhere else. */
@@ -147,8 +149,8 @@ export class View {
   /** Starts building what stands on a tile. It appears when it is done, a few frames later. */
   raise(key: string, tile: PackTile, parked: Parked[]) { this.raze(key); this.slabs.open(key, tile); this.land.open(key, tile); this.work.set(key, this.build(key, tile, parked)) }
   private *build(key: string, tile: PackTile, parked: Parked[]): Generator<void, Standing> {
-    const gone = elsewhere(this.city, tile.buildings, this.stand.skip); this.trims.open(key, tile, gone); const houses = yield* raise(this.city, tile, this.looks, this.slant, gone), boards = shopBoards(tile.signs ?? [], this.city), { near, mid } = yield* this.still.build(key, tile, parked), lights = this.signals.build(key), group = new THREE.Group(), size = this.city.info.tiles.size, [i, j] = key.split(',').map(Number)
-    for (const m of [...houses, ...boards, ...near, ...mid, ...lights]) group.add(m)
+    const gone = elsewhere(this.city, tile.buildings, this.stand.skip); this.trims.open(key, tile, gone); const houses = yield* raise(this.city, tile, this.looks, this.slant, gone), boards = shopBoards(tile.signs ?? [], this.city), marks = yield* lateSights(this.city, this.stand.late.get(key)), { near, mid } = yield* this.still.build(key, tile, parked), lights = this.signals.build(key), /* these two put things up at once, so no pause may follow them: raze() would not know of them */ group = new THREE.Group(), size = this.city.info.tiles.size, [i, j] = key.split(',').map(Number)
+    for (const m of [...houses, ...boards, ...near, ...mid, ...lights, ...marks]) group.add(m)
     group.matrixAutoUpdate = false
     return { group, near, mid: [...mid, ...boards], x: (i + 0.5) * size, y: (j + 0.5) * size }
   }
@@ -212,8 +214,50 @@ export class View {
     }
     this.sun.intensity = this.heavens.sun.power; this.sun.color.copy(this.heavens.sun.colour)
   }
-  /** Builds and paints everything asked for around a place at once, for the start of a ride. `ms`: how much of each turn it may take, less while a flight is on the screen. */
-  async settle(p: Vec, ms = 40) { while (!this.toil(ms) || !this.trims.tend(p, 0, 1, ms) || !this.still.tend(p, 1, ms)) await new Promise((ok) => setTimeout(ok)); while (this.land.update(p[0], p[1], ms < 40 ? 1 : 6) + this.slabs.update(p[0], p[1], within(ms))) await new Promise((ok) => setTimeout(ok)); this.fresh = true }
+  /** Gets everything round a place ready for the start of a ride: builds and paints it and has the graphics card make its programs. Then people and vehicles may be fetched. `ms`: how much of each turn it may take, less while a flight is on the screen. `fetched`: when the last tile has come; what comes before is built meanwhile. Stops when no longer `wanted`. */
+  async settle(b: Bike, traffic: Traffic, look: Look, ms: number, fetched: Promise<unknown>, wanted: () => boolean) {
+    const { p } = b; let there = false; void fetched.then(() => { there = true })
+    while (!there && wanted()) { this.toil(ms); await turn() }
+    if (wanted()) await this.surround(p, ms, wanted)
+    if (wanted()) await this.rehearse(b, look)
+    if (!wanted()) return
+    // The first picture of all makes what cannot be made without one. It is taken behind the loading screen, unless a flight is on it.
+    if (!look.above) { this.draw(b, traffic, 0, look, 0); this.fresh = true }
+    letCastIn()
+  }
+  private async surround(p: Vec, ms: number, wanted: () => boolean) {
+    const size = this.city.info.tiles.size, off = (key: string) => { const [i, j] = key.split(',').map(Number); return Math.hypot(Math.max(i * size - p[0], 0, p[0] - (i + 1) * size), Math.max(j * size - p[1], 0, p[1] - (j + 1) * size)) }
+    const rest = [...this.work].sort((a, b) => off(a[0]) - off(b[0])); this.work.clear(); for (const [key, job] of rest) this.work.set(key, job)
+    for (;;) {
+      const spent = within(ms); let left = 0
+      // The ground first: workers draw it meanwhile.
+      this.land.update(p[0], p[1], ms < 40 ? 1 : 6); left += this.land.lacking
+      if ([...this.work.keys()].some((key) => off(key) < CLOSE)) { this.toil(Math.max(1, ms / 2)); left++ }
+      if (!this.trims.tend(p, 0, 1, ms / 4) || !this.still.tend(p, 1, ms / 4)) left++
+      if ((left += this.slabs.update(p[0], p[1], spent)) === 0) break
+      await turn(); if (!wanted()) return
+    }
+    this.fresh = true
+  }
+  /** Plain nobodies, for the programs that draw people. They leave once those are made. */
+  private extras: THREE.Group | null = understudies()
+  /** Has the graphics card make its programs for everything that can come into the picture, hidden things too, while the start is still being built: made at first sight, they held a cold browser up for seconds (BUG-42). Three leaves shadows and the lens out of this: the first picture makes those. */
+  private async rehearse(b: Bike, look: Look) {
+    this.dress(look.quality, look.air, look.hour); this.still.pools.update(b.p, LEVELS[look.quality], true); if (this.extras) this.scene.add(this.extras); await turn()
+    if (!look.above) { const ground = this.city.ground.height(b.p[0], b.p[1], b.z); this.eye.update(b, ground, look, 0, true) }
+    const met = new Set<string>(), hidden: THREE.Object3D[] = [], culled: THREE.Object3D[] = []
+    this.scene.traverse((o) => {
+      const { geometry: g, material: m } = o as THREE.Mesh<THREE.InstancedBufferGeometry, THREE.Material>; if (!m) { if (!o.visible && !(o as THREE.Light).isLight) hidden.push(o); return } // another lamp would be another program
+      const key = `${m.uuid} ${o.castShadow} ${o.receiveShadow} ${(o as THREE.InstancedMesh).isInstancedMesh === true} ${Object.entries(g.attributes).map(([k, a]) => k + a.itemSize)}`; if (met.has(key)) return
+      met.add(key); if (!o.visible) hidden.push(o); if (o.frustumCulled) culled.push(o)
+    })
+    // Three takes its list before it first waits, so all is hidden again before any picture is drawn: some of it has nothing to draw yet, and that is an error.
+    for (const o of hidden) o.visible = true; for (const o of culled) o.frustumCulled = false
+    const made = this.lens!.ready(this.renderer)
+    for (const o of hidden) o.visible = false; for (const o of culled) o.frustumCulled = true
+    await made.catch((e) => console.warn('The first pictures may stall', e))
+    this.extras?.removeFromParent(); this.extras = null
+  }
   /** The graphics device went away: nothing more can be drawn until the page is loaded again. */
   onLost: () => void = () => {}
   /** Changes the names on the street signs. `say` gives the name to show for the map's own. Call it after `open`, and again when the player chooses other names. */
@@ -254,5 +298,6 @@ export class View {
     const r = this.renderer.info.render; this.info.calls = r.drawCalls; this.info.triangles = r.triangles; this.info.painted = this.land.painted
   }
 }
+const turn = () => new Promise((ok) => setTimeout(ok))
 /** Says when so many milliseconds have gone. */
 const within = (ms: number) => { const end = performance.now() + ms; return () => performance.now() > end }

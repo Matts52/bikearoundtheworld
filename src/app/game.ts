@@ -104,6 +104,9 @@ export class Game {
   private rough = 0
   /** Steps spent pedalling without getting anywhere, and the way to turn out of it. */
   private jam = 0
+  /** Where the bike last got a foot further while pedalling, and for how many steps it has not since. */
+  private foot: Vec = [0, 0]
+  private idle = 0
   private out = 1
   private noteId = 0
   private cool = 0
@@ -125,7 +128,7 @@ export class Game {
     this.places = city.streets.places.filter((p) => p.find)
     if (this.id === HOME) store.data.found = foundIds(store.data.found, this.places) // names alone are from before there was a second city
     this.found = new Set(store.data.found); this.search = new Search(city)
-    this.solid = new Solid(city.graph, city.info.tiles.size, undefined, city.ground, city.streets.areas, masonryOf(city))
+    this.solid = new Solid(city.graph, city.info.tiles.size, undefined, city.ground, city.streets.areas, masonryOf(city), city)
     this.nearby = new Nearby(city, fetch, (key, tile) => this.view.raise(key, tile, this.solid.open(key, tile)), (key) => { this.solid.close(key); this.view.raze(key) })
     this.bike = newBike([0, 0], 0); this.traffic = new Traffic(city.graph, seed, 0, 0, 0, city.ground)
     this.sky = new Sky(this)
@@ -193,6 +196,8 @@ export class Game {
     const q = e.line.place(clamp(s.s, e.trimA, Math.max(e.trimA, e.line.length - e.trimB)), graph.rideSide(e, dir))
     return { p: q.p, heading: angleDiff(q.heading + (dir === 1 ? 0 : Math.PI), 0), z: ground.on(e.id, q.p) }
   }
+  /** Sends for the streets round a place where a ride will soon begin, while the rest of the game gets ready. */
+  expect(at: Vec) { const s = this.onStreet(at); if (s) this.nearby.expect(s.p, START) }
   /** Puts the rider on the nearest street to a place and lets them go. With `auto` the bike rides by itself, as behind the title. */
   async begin(at: Vec, name: string, auto = false, look?: number) {
     const start = this.onStreet(at, look)
@@ -200,22 +205,27 @@ export class Game {
     const { p, heading, z } = start
     this.keepRide()
     const call = ++this.begun // a later start wins over one that is still fetching
-    this.starting = true; this.held = 0; this.auto = auto; this.bike = newBike(p, heading, z); this.notes = []; this.told.clear(); this.cool = this.bank = this.tick = this.kept = this.rough = this.jam = 0
+    this.starting = true; this.held = 0; this.auto = auto; this.bike = newBike(p, heading, z); this.notes = []; this.told.clear(); this.cool = this.bank = this.tick = this.kept = this.rough = this.jam = this.idle = 0
     this.traffic = new Traffic(this.city.graph, this.seed, 0, 0, 0, this.city.ground); this.crowd(); this.traffic.fill(this.bike)
-    for (let i = 0; i < 90; i++) this.traffic.step(1 / 30, { ...this.bike, v: 0 })
+    const moving = this.warmUp(this.traffic, { ...this.bike, v: 0 }, () => call === this.begun)
     this.pilot = null; if (auto) this.ridePilot()
     this.ride = auto ? null : { id: `${Date.now()}`, name, made: new Date().toISOString(), metres: 0, climb: 0, seconds: 0, path: [this.world(p)], ...mark(this.id) }
     this.controls.resetView(); this.locate(); this.nearby.update(this.bike.p, performance.now() / 1000)
     if (!this.nearby.ready(this.bike.p)) this.say(FETCHING, 'info', 'fetch', 0)
     // On a very slow line, start anyway: the ride waits where walls are missing, and says so.
     let late: ReturnType<typeof setTimeout> | undefined
-    await Promise.race([this.nearby.settle(this.bike.p, START), new Promise((ok) => { late = setTimeout(ok, SLOW) })])
-    clearTimeout(late)
-    if (call === this.begun) { await this.view.settle(this.bike.p, this.sky.flight.up ? 5 : 40); await this.sky.down() }
+    const wanted = () => call === this.begun, { up } = this.sky.flight, seen: Look = { ...this.look(), ...(up ? { above: this.view.home } : {}) }
+    const fetched = Promise.race([this.nearby.settle(this.bike.p, START), new Promise((ok) => { late = setTimeout(ok, SLOW) })]).then(() => clearTimeout(late))
+    await Promise.all([fetched, moving, this.view.settle(this.bike, this.traffic, seen, up ? 5 : 40, fetched, wanted)])
+    if (wanted()) await this.sky.down()
     if (call !== this.begun) return
     this.starting = false; if (this.nearby.ready(this.bike.p)) this.notes = this.notes.filter((n) => n.text !== FETCHING)
     this.setState(auto ? 'title' : 'riding'); void this.sky.fetch().then((up) => { if (!up) void this.raiseSkyline() })
     if (!auto) { this.store.data.rodeBefore = true; this.store.write() }
+  }
+  /** Lets traffic drive for three seconds before anybody sees it, a few steps in each turn of the page. Always the same steps, so the same seed gives the same ride. */
+  private async warmUp(traffic: Traffic, bike: Bike, wanted: () => boolean) {
+    for (let i = 0; i < 90 && wanted(); i++) { traffic.step(1 / 30, bike); if (i % 10 === 9) await new Promise((ok) => setTimeout(ok)) }
   }
   /** Lets the bike ride by itself: through some places, or wherever the seed leads. False where the streets do not join the places. */
   ridePilot(stops?: Vec[]): boolean {
@@ -359,7 +369,7 @@ export class Game {
     this.unjam(input, before)
     if (this.ride) { this.ride.metres += dist(b.p, before); this.ride.climb += b.climb - climb; this.ride.seconds += STEP }
     if (this.tick % 6 === 0) { this.locate(); this.explore() }
-    if (this.tick % 30 === 0) this.label()
+    if (this.tick % 30 === 0) { this.label(); if (!this.auto) this.warn() }
     if (this.ride && this.tick % 120 === 0) { const l = this.ride.path[this.ride.path.length - 1]; if (dist(this.local(l), b.p) > 6) this.ride.path.push(this.world(b.p)) }
     if (this.ride && this.tick % 600 === 0) this.keepRide()
   }
@@ -389,7 +399,9 @@ export class Game {
   /** In a corner, or nose to nose with a car, the handlebars go round by themselves until there is a way on. */
   private unjam(input: Input, before: Vec) {
     const b = this.bike
-    if (input.pedal < 0.2 || this.pilot || dist(b.p, before) > 0.006) { this.jam = Math.max(0, this.jam - 1); return }
+    // Rocking to and fro between two things is no way on either: a second of it without getting a foot further counts too.
+    if (input.pedal < 0.2 || dist(b.p, this.foot) > 0.3) { this.foot = [b.p[0], b.p[1]]; this.idle = 0 } else this.idle++
+    if (input.pedal < 0.2 || this.pilot || (dist(b.p, before) > 0.006 && this.idle < 75)) { this.jam = Math.max(0, this.jam - 1); return }
     if (!this.jam) this.out = Math.sign(input.steer) || (this.tick % 2 ? 1 : -1)
     if (++this.jam > 20) { this.jam = 60; b.heading = angleDiff(b.heading + this.out * 0.035, 0) }
   }
@@ -432,7 +444,7 @@ export class Game {
       this.dir = Math.cos(angleDiff(heading, b.heading)) >= 0 ? 1 : -1
       if (!edge.inner || !h.street) h.street = edge.src.name || (edge.src.kind === 'path' ? 'Bike path' : '')
       const ap = g.approachOf(edge.id, this.dir), j = ap && g.junctions[ap.junction], to = (this.dir === 1 ? edge.line.length - edge.trimB - s : s - edge.trimA) - (j?.marked ? 4.2 : 1.2)
-      if (ap?.control === 'signal' && j && j.approaches.length > 2 && !noLight(g, ap) && to < 70 && to > -6) h.signal = { light: light(j, ap.group, this.traffic.time).light, metres: Math.max(0, to) }
+      if (ap?.control === 'signal' && this.facing(this.on) && j && j.approaches.length > 2 && !noLight(g, ap) && to < 70 && to > -6) h.signal = { light: light(j, ap.group, this.traffic.time).light, metres: Math.max(0, to) }
     }
     if (this.tick % 30 && h.at) return
     // The nearest junction with a street of another name.
@@ -448,6 +460,8 @@ export class Game {
     const spots = this.city.streets.spots ?? []; let area = 1200; h.area = ''
     for (const s of spots) if (s.rank < 3 && dist(s.p, b.p) < area) { area = dist(s.p, b.p); h.area = s.name }
   }
+  /** On that street or its sidewalk, and going along it: only then is its light the rider's. Not from the grass beside it, nor while crossing it. */
+  private facing({ edge, d, heading }: OnStreet) { const c = edge.section; return d < Math.max(c.left + c.sidewalkL, c.right + c.sidewalkR) + 0.5 && Math.abs(Math.cos(angleDiff(heading, this.bike.heading))) > 0.7 }
   /** Puts the names the player wants on the street signs and over the roofs. */
   rename() { if (!this.names.two) return; this.view.setNames((name) => this.names.line(name)); this.label() }
   /** Names over the roofs: the two nearest landmarks ahead. Few, so the street stays clear. */
@@ -460,6 +474,8 @@ export class Game {
     }
     this.view.setLabels(near.map(({ p }) => ({ id: p.id, text: this.names.line(p.name), p: p.p, z: this.city.ground.height(p.p[0], p.p[1]) + (p.kind === 'park' ? 12 : 20), goal: false })))
   }
+  /** A word at a place where the drawing shows more than anybody knows. */
+  private warn() { for (const { at, text } of this.city.settings.words ?? []) if (dist(this.local(at), this.bike.p) < 25) this.say(text, 'info', text, 600) }
   /** Which streets were ridden, and which places found. */
   private explore() {
     if (this.auto) return

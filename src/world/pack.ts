@@ -5,7 +5,7 @@
 import type { Origin, Vec } from '../geo/coords.ts'
 import type { Place } from './places.ts'
 
-export const PACK_VERSION = 9
+export const PACK_VERSION = 10
 export type Bikeway = 'path' | 'separated' | 'buffered' | 'lane' | 'shared' | 'none'
 
 export interface GroundGrid { x: number; y: number; step: number; nx: number; ny: number }
@@ -106,12 +106,17 @@ export interface Walk {
 }
 /** Other names of a street, only as the map has them: the English one, and old or Russian ones to search by, parted by semicolons. */
 export interface StreetName { en?: string; alt?: string }
+/** The middle of a river, downstream, and how high the water stands at each of its points, metres above the zero of the ground: as the survey saw it on its day. It never rises on the way, and between two points close together it falls over a weir.
+ * `how`: read from the fine survey, or from the coarse one around it. */
+export interface Flow { line: Vec[]; z: number[]; how: ('surveyed' | 'coarse')[]; /** As the map names the river. */ name?: string }
 export interface PackStreets {
   nodes: Vec[]; edges: PackEdge[]
   /** By the `name` of the street. A street without an entry has one name. */
   names?: Record<string, StreetName>
   /** The sea, from the map's coastline: closed rings that reach past the far land. A ring inside a ring is an island. Absent where no source draws the shore. */
   sea?: Vec[][]
+  /** That water is a river, and this is its course: `sea` then holds the river's edge. */
+  flow?: Flow
   tracks: Vec[][]
   areas: Area[]
   walks: Walk[]
@@ -184,7 +189,7 @@ export interface Facts { year?: number; floors?: number; /** What it is for. */ 
 /** One square of the city: what stands on it. A building belongs to the square its first corner is in. */
 export interface PackTile {
   /** Outline, courtyards, and height of the lowest roof above ground (m). `id` is the same whatever else is loaded. Without `how`, all heights come from the source the city's settings name. `tiers` stand on that roof, lowest first. `lift`: a street runs under it, and it begins this far up, but for the walls in `legs`. */
-  buildings: { id: number; ring: Vec[]; holes?: Vec[][]; h: number; facts?: Facts; how?: HeightHow; tiers?: Tier[]; lift?: number; legs?: [Vec, Vec][]; /** The map says it is old or a landmark, or gives its colour: then it is stone and not glass. 'stone', or that colour. 'glass' where the map says glass. */ look?: string }[]
+  buildings: { id: number; ring: Vec[]; holes?: Vec[][]; h: number; /** Height of its ground floor where it has a shop, metres: INFERRED from its floors and height, or usual for the city (fronts.ts). The signs of its shops hang by this. Absent: no shop is known there. */ shop?: number; facts?: Facts; how?: HeightHow; tiers?: Tier[]; lift?: number; legs?: [Vec, Vec][]; /** The map says it is old or a landmark, or gives its colour: then it is stone and not glass. 'stone', or that colour. 'glass' where the map says glass. */ look?: string }[]
   /** Trees, those in parks too in a city without `parkTrees`: x, y, trunk diameter as recorded (inches, 0 unknown), or with `treeHeights` the measured height in metres; then the species by its number in `species`, and metres to the nearest wall when it is close */
   trees: [x: number, y: number, size: number, species: number, wall?: number][]
   /** What stands in the parks. A barrier belongs to the square its middle is in. */

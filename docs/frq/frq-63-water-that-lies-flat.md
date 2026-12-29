@@ -1,6 +1,6 @@
 # FRQ-63: Water that lies flat, in every city
 
-Status: requested by Matt on 2026-12-28: "the water has a lot of messed up areas". Requirement: CITY-1. Evidence: [research 16](../research/16-saskatoon-and-baku-truer-to-life.md); the faults are [BUG-56](../bugs/bug-56-the-river-is-not-level.md) and [BUG-57](../bugs/bug-57-near-and-far-water-disagree.md).
+Status: A, B and C built in cycle 11 for Saskatoon, C also in the other cities, not yet reviewed. Requested by Matt on 2026-12-28: "the water has a lot of messed up areas". Requirement: CITY-1. Evidence: [research 16](../research/16-saskatoon-and-baku-truer-to-life.md); the faults are [BUG-56](../bugs/bug-56-the-river-is-not-level.md) and [BUG-57](../bugs/bug-57-near-and-far-water-disagree.md).
 
 ## Request
 
@@ -39,3 +39,11 @@ And two renderers draw it: tiles near the rider, `far.ts` beyond, each with its 
 - The done-when of [BUG-56](../bugs/bug-56-the-river-is-not-level.md) and [BUG-57](../bugs/bug-57-near-and-far-water-disagree.md), in all four cities' tour pictures.
 - A pack test: inside any water ring with a level, the drawn surface varies under 0.2 m across and never rises downstream.
 - The licence and report lines say where each level came from.
+
+## What was built, cycle 11
+
+- **A.** `Flow` in `src/world/pack.ts`: a line down the river with a level at each place and how it is known. `Ground.water(x, y)` gives the level for a river and for Baku's sea. San Francisco and New York stay as they were.
+- **B.** The land is cut along the river's shore as along Baku's, with a strip of bare earth in place of stone. The far mesh takes the same levels.
+- **C.** See [BUG-57](../bugs/bug-57-near-and-far-water-disagree.md).
+
+Still open: lakes in San Francisco are not level; the count is in [BUG-56](../bugs/bug-56-the-river-is-not-level.md).

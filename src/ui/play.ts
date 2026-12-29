@@ -20,6 +20,11 @@ export interface Wants {
 }
 export async function play({ city, store, base, ask, ui, canvas, shell, side, tell, leave }: Wants): Promise<Game> {
   const game = await Game.load(base, city.id, store, tell, Number(ask.get('seed') ?? 1))
+  // For tests and pictures: ?ride=lon,lat (&look=degrees, 90 is north) starts at a place, ?ride=wiggle where the city's own ride begins. &auto lets the bike ride by itself.
+  const ride = ask.get('ride') ?? '', at = ride.split(',').map(Number), place = at.length === 2 && at.every(Number.isFinite) ? game.local([at[0], at[1]]) : null
+  const own = (city.more?.[ride] ?? city.ride).stops.map((p) => game.local(p)), home = game.local(city.wander.at), look = ask.get('look') ?? (ride ? null : city.wander.look)
+  const start = place && game.snap(place) ? place : ride ? own[0] : home, way = look === null ? undefined : (Number(look) * Math.PI) / 180
+  game.expect(start) // on their way while the graphics card gets ready
   await game.show(canvas, ask.has('webgl'), base, tell)
   document.title = `Wiggle: ${city.name}`
   if (store.data.city !== city.id) { store.data.city = city.id; store.write() }
@@ -49,7 +54,7 @@ export async function play({ city, store, base, ask, ui, canvas, shell, side, te
     const s = game.state as string, stopped = s === 'paused'
     chart(s === 'map' && !game.sky.flight.up); screen.hidden = !stopped; side.tab.hidden = !stopped; if (!stopped) side.toggle(false, false)
     hud.el.hidden = s !== 'riding'; by.hidden = s === 'photo' || game.sky.flight.up; document.documentElement.dataset.state = s
-    if (stopped && was !== game.state) { where.textContent = [game.names.line(game.hud.street), game.names.line(game.hud.area)].filter(Boolean).join(', '); first.focus({ preventScroll: true }) }
+    if (stopped && was !== game.state) { where.textContent = [...new Set([game.names.line(game.hud.street), game.names.line(game.hud.area)])].filter(Boolean).join(', '); first.focus({ preventScroll: true }) }
     if (s === 'riding') { (document.activeElement as HTMLElement | null)?.blur(); canvas.focus({ preventScroll: true }) }
     was = game.state
   }
@@ -64,11 +69,7 @@ export async function play({ city, store, base, ask, ui, canvas, shell, side, te
   addEventListener('pagehide', () => game.keepRide())
   document.addEventListener('visibilitychange', () => { if (document.hidden) paused(); else game.wake() })
 
-  // For tests and pictures: ?ride=lon,lat (&look=degrees, 90 is north) starts at a place, ?ride=wiggle where the city's own ride begins. &auto lets the bike ride by itself.
-  const ride = ask.get('ride') ?? '', at = ride.split(',').map(Number), place = at.length === 2 && at.every(Number.isFinite) ? game.local([at[0], at[1]]) : null
-  const own = (city.more?.[ride] ?? city.ride).stops.map((p) => game.local(p)), home = game.local(city.wander.at), look = ask.get('look') ?? (ride ? null : city.wander.look)
   const fresh = !store.data.rodeBefore
-  const start = place && game.snap(place) ? place : ride ? own[0] : home, way = look === null ? undefined : (Number(look) * Math.PI) / 180
   if (ride || ask.has('auto')) await game.begin(start, 'Free ride', false, way); else await game.sky.arrive(start, 'Free ride', way)
   if (ask.has('auto') && !(ride && !place && game.ridePilot(own))) game.ridePilot()
   if (fresh && !ask.has('auto')) hud.teach()

@@ -1,6 +1,6 @@
 # CHORE-32: Count Saskatoon like the others, and carry the bike across Baku
 
-Status: open. Owner: the `performance-engineer` agent. Serves: [FRQ-63](../frq/frq-63-water-that-lies-flat.md), [FRQ-64](../frq/frq-64-the-city-beyond-the-boxes.md), and any other growth in these two cities.
+Status: **done 2026-12-28.** `perf:counts` holds Saskatoon downtown and the riverbank below the Bessborough with the river in view, counted before FRQ-63 and FRQ-64 change them. `perf:tiles`, 25 s at 45 m/s, busy machine: Saskatoon 1,094 m and Baku 1,125 m, 0 frames held in both. Each carry covers a little over a third of its 3 km line, so the far end was not reached. A place without a record now fails `perf:counts`. Draw calls and triangles were read from one frame, by chance with or without its shadows redrawn (393, 455 or 513 at the riverbank); they are now the heaviest of 60. **The rows of the other three cities are still single frames and have to be recorded again.** Before: open. Owner: the `performance-engineer` agent. Serves: [FRQ-63](../frq/frq-63-water-that-lies-flat.md), [FRQ-64](../frq/frq-64-the-city-beyond-the-boxes.md), and any other growth in these two cities.
 
 ## What
 

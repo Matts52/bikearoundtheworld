@@ -1,6 +1,6 @@
 # FRQ-23: Text you can read: sizes and contrast
 
-Status: built in [cycle 9](../cycles/cycle-9-photoreal.md) with the new screens; contrast not measured. Before: requested 2026-12-27. From the player's ask for "a better designed experience"; the parts below are a playtest's reading, to be confirmed ([critique](../critiques/cycle-3-design-and-feel.md), [direction](../design/experience-direction.md)). Requirement: RIDE-2, comfort settings, and the accessibility line of [the quality PRD](../prd/02-quality.md). Size: small to medium. Continues backlog item 15, "larger small print", which the first playtest also found. Owner: `gameplay-engineer` agent, for `src/ui`.
+Status: built in [cycle 9](../cycles/cycle-9-photoreal.md) with the new screens. Measured since 2026-12-28 by `npm run play:looks`: no text under 16 px, and the floors for contrast hold wherever text has a ground. Still open: larger text is one step of 125%, not steps to 200% (scope 2), and the reason for 16 px and not 18 is not in the quality PRD. Before: requested 2026-12-27. From the player's ask for "a better designed experience"; the parts below are a playtest's reading, to be confirmed ([critique](../critiques/cycle-3-design-and-feel.md), [direction](../design/experience-direction.md)). Requirement: RIDE-2, comfort settings, and the accessibility line of [the quality PRD](../prd/02-quality.md). Size: small to medium. Continues backlog item 15, "larger small print", which the first playtest also found. Owner: `gameplay-engineer` agent, for `src/ui`.
 
 ## Request
 

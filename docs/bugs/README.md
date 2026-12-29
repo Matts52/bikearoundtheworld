@@ -16,16 +16,16 @@ Something the game does wrong today. A bug says what happens, what should happen
 | [BUG-10](bug-10-start-shows-nothing.md) | The start shows empty cards, then nothing | Playtest | Medium | fixed in [cycle 9](../cycles/cycle-9-photoreal.md): the world map shows first |
 | [BUG-11](bug-11-held-against-parked-car.md) | Held against a parked car, the bike crawls and nothing says why | Playtest | Low to medium | fixed in [cycle 9](../cycles/cycle-9-photoreal.md): the bike slides along cars and walls |
 | [BUG-12](bug-12-one-way-lanes.md) | Wide one-way streets are scored as if half as wide | Playtest, then reading the code | High: route advice | fixed in [cycle 3, downtown](../cycles/cycle-3-downtown.md) |
-| [BUG-13](bug-13-search-misses-known-names.md) | The place search misses names the game itself uses | Playtest | Low to medium | open; search now finds places to fly to |
+| [BUG-13](bug-13-search-misses-known-names.md) | The place search misses names the game itself uses | Playtest | Low to medium | fixed in [cycle 11](../cycles/cycle-11-many-hands.md), `tests/search.test.ts` |
 | [BUG-14](bug-14-panels-over-the-ride.md) | The ride's cards show behind and beside open panels | Playtest | Low | closed: new screens in [cycle 9](../cycles/cycle-9-photoreal.md) |
-| [BUG-15](bug-15-small-truths.md) | Small things that say or show the wrong thing | Playtest; two parts seen once | Low each | open |
+| [BUG-15](bug-15-small-truths.md) | Small things that say or show the wrong thing | Playtest; two parts seen once | Low each | five of six parts closed in [cycle 11](../cycles/cycle-11-many-hands.md); the streetcar tracks at Duboce are open |
 | [BUG-16](bug-16-touch-screens.md) | On a touch screen the ride starts and cannot be ridden | Reading the code; not seen on a device | Low for now | open; touch controls written in [cycle 9](../cycles/cycle-9-photoreal.md), never tried on a device |
 | [BUG-17](bug-17-memory-grows-as-you-ride.md) | Memory grows as you ride: about 50 MB a kilometre | Measurement | High | the growth is fixed in [the Baku lifecycle](../critiques/baku-round-2.md), `tests/memory.test.ts`; the long rides are still to be measured |
 | [BUG-18](bug-18-ground-painting-stalls-frames.md) | Painting the ground stalls frames | Measurement | Medium | better in [cycle 9](../cycles/cycle-9-photoreal.md): worst paint 11.8 ms, was 21; still over 8 ms at times |
 | [BUG-19](bug-19-garbage-while-riding.md) | Riding makes 102 MB of garbage a second | Measurement | Medium | better in [cycle 9](../cycles/cycle-9-photoreal.md): a traffic step makes half to a quarter of the garbage; the whole frame not re-measured |
 | [BUG-20](bug-20-people-on-foot-cost.md) | People on foot cost a twentieth of every frame | Measurement | Low | better in [cycle 9](../cycles/cycle-9-photoreal.md): 0.70 to 0.30 ms of script for drawing them |
 | [BUG-21](bug-21-graphics-memory.md) | The graphics card holds 650 to 880 MB | Measurement | Medium | ground pictures fixed in [cycle 9](../cycles/cycle-9-photoreal.md) (477 to 660 MB, now about 110); the total is worse: [BUG-46](bug-46-memory-over-budget.md) |
-| [BUG-22](bug-22-tile-slices-overrun.md) | Tile work overruns its slice | Measurement | Low | open |
+| [BUG-22](bug-22-tile-slices-overrun.md) | Tile work overruns its slice | Measurement | Low | open; see the file |
 | [BUG-23](bug-23-uneven-simulation-steps.md) | Simulation steps are uneven, and the worst sits at the budget | Measurement | Low; evidence mixed | better in [cycle 9](../cycles/cycle-9-photoreal.md); worst step about 5 ms, over the budget of 4 |
 | [BUG-24](bug-24-san-francisco-houses-in-saskatoon.md) | San Francisco's houses in Saskatoon | Matt; cause from the code | High | fixed in [cycle 9](../cycles/cycle-9-photoreal.md), `tests/fronts.test.ts` |
 | [BUG-25](bug-25-a-garage-every-three-metres.md) | A garage and a front door every three metres | Pictures, then counted | Medium | fixed in [cycle 9](../cycles/cycle-9-photoreal.md), `tests/fronts.test.ts` |
@@ -38,31 +38,38 @@ Something the game does wrong today. A bug says what happens, what should happen
 | [BUG-32](bug-32-route-cards-in-feet.md) | Route cards in a metric city say feet | An agent, in the running game | Medium | fixed in [cycle 5](../cycles/cycle-5-baku-a.md), `tests/unknown-screen.test.ts` |
 | [BUG-33](bug-33-exported-ride-comes-back-short.md) | An exported ride can come back cut short | An agent, with a test | High | fixed in [cycle 5](../cycles/cycle-5-baku-a.md), `tests/round-trip.test.ts` |
 | [BUG-34](bug-34-crossing-told-at-a-stop.md) | A stop in mid-block, or an imported ride, tells of the next crossing far too early | An agent, with a test | Medium | closed: no route directions since [cycle 9](../cycles/cycle-9-photoreal.md) |
-| [BUG-35](bug-35-bikeway-shares-green-with-crossed-cars.md) | A bikeway's green light is also the green of the cars it crosses | An agent, in the running game | High | open in San Francisco, Saskatoon and New York; in Baku fixed from bikeways, the rest is BUG-36 |
-| [BUG-36](bug-36-crossing-from-a-street-in-baku.md) | In Baku, a rider who crosses from a street is not always told when the cars are held | An agent, by riding 320 routes | High | open for the self-riding bike only |
+| [BUG-35](bug-35-bikeway-shares-green-with-crossed-cars.md) | A bikeway's green light is also the green of the cars it crosses | An agent, in the running game | High | fixed in [cycle 11](../cycles/cycle-11-many-hands.md), `tests/crossings-held.test.ts`: 124 of 561 ways, by name, cross cars that are never all held |
+| [BUG-36](bug-36-crossing-from-a-street-in-baku.md) | In Baku, a rider who crosses from a street is not always told when the cars are held | An agent, by riding 320 routes | High | closed in [cycle 11](../cycles/cycle-11-many-hands.md) but for what is under Still open |
 | [BUG-37](bug-37-badge-says-no-bike-lane.md) | In Baku, the badge says "No bike lane on the map" where the map has one | An agent; cause from the code | Medium | closed: the badge is gone since [cycle 9](../cycles/cycle-9-photoreal.md) |
-| [BUG-38](bug-38-assumed-lanes-jump-in-baku.md) | In Baku, an assumed number of lanes jumps from one block to the next | An agent; cause from the code | Low | open |
-| [BUG-39](bug-39-raised-sidewalk-beside-baku-track.md) | A raised sidewalk drawn between cars and cycle track on Azərbaycan Avenue | An agent, beside a photo | Medium | open |
-| [BUG-40](bug-40-small-north-gate-may-be-shut.md) | The Old City's small north gate is drawn open and may be shut | An agent, beside a photo | Medium | open |
+| [BUG-38](bug-38-assumed-lanes-jump-in-baku.md) | In Baku, an assumed number of lanes jumps from one block to the next | An agent; cause from the code | Low | fixed in [cycle 11](../cycles/cycle-11-many-hands.md), `tests/baku-pack.test.ts` |
+| [BUG-39](bug-39-raised-sidewalk-beside-baku-track.md) | A raised sidewalk drawn between cars and cycle track on Azərbaycan Avenue | An agent, beside a photo | Medium | fixed in [cycle 11](../cycles/cycle-11-many-hands.md) |
+| [BUG-40](bug-40-small-north-gate-may-be-shut.md) | The Old City's small north gate is drawn open and may be shut | An agent, beside a photo | Medium | fixed in [cycle 11](../cycles/cycle-11-many-hands.md) |
 | [BUG-41](bug-41-cutting-a-bend-takes-you-off-the-bike.md) | In Baku, cutting a bend of a path takes you off the bike | An agent, in the running game | Medium | fixed in [cycle 9](../cycles/cycle-9-photoreal.md): nothing takes the rider off the bike |
-| [BUG-42](bug-42-freezes-just-after-the-start.md) | The game freezes for seconds just after a ride starts | Measurement | High | open; the cold-driver case pinned to pipeline compilation in [research 14](../research/14-the-start-after-photoreal.md) |
-| [BUG-43](bug-43-street-things-are-not-solid.md) | The bike rides through mailboxes, sheds, steps and planters | Reading the code | Medium | open |
-| [BUG-44](bug-44-shop-floors-are-too-low.md) | Shop floors are 3 m high in New York, and long fronts on a slope get a tall blank base | Pictures | Medium | open |
+| [BUG-42](bug-42-freezes-just-after-the-start.md) | The game freezes for seconds just after a ride starts | Measurement | High | open; the first picture no longer freezes since [cycle 11](../cycles/cycle-11-many-hands.md), one frame of 100 to 125 ms is left, a cold driver not tested |
+| [BUG-43](bug-43-street-things-are-not-solid.md) | The bike rides through mailboxes, sheds, steps and planters | Reading the code | Medium | fixed in [cycle 11](../cycles/cycle-11-many-hands.md) but for sign posts, bikeway posts, tree guards and things in parks |
+| [BUG-44](bug-44-shop-floors-are-too-low.md) | Shop floors are 3 m high in New York, and long fronts on a slope get a tall blank base | Pictures | Medium | fixed in [cycle 11](../cycles/cycle-11-many-hands.md) |
 | [BUG-46](bug-46-memory-over-budget.md) | At high, New York holds 1.5 GB on the graphics card | Measurement | High | open |
 | [BUG-45](bug-45-things-appear-late.md) | Trees, cars and the rider show as plain shapes until their files arrive | Pictures | Medium | open |
 | [BUG-47](bug-47-flame-towers-wrong-shape.md) | The Flame Towers do not look like the ones in Baku | Matt, in play | High | fixed, `tests/baku-picture.test.ts` and pictures beside dated photos |
-| [BUG-48](bug-48-starting-a-city-blocks-six-seconds.md) | Starting a city does about six seconds of work on the page's thread | Measurement | High | open |
-| [BUG-49](bug-49-the-cast-downloads-before-the-first-pedal.md) | The whole cast downloads, and its sheets are built on the thread, before the first pedal | Measurement | Medium; high within BUG-1 | open |
+| [BUG-48](bug-48-starting-a-city-blocks-six-seconds.md) | Starting a city does about six seconds of work on the page's thread | Measurement | High | open; about 6 s became 2.4 to 3.2 in [cycle 11](../cycles/cycle-11-many-hands.md), the target is 1.5 |
+| [BUG-49](bug-49-the-cast-downloads-before-the-first-pedal.md) | The whole cast downloads, and its sheets are built on the thread, before the first pedal | Measurement | Medium; high within BUG-1 | open, mostly done in [cycle 11](../cycles/cycle-11-many-hands.md): 11 to 13 MB less before the first pedal |
 | [BUG-50](bug-50-sights-as-plain-blocks.md) | The sights of San Francisco, New York and Saskatoon are plain blocks | Matt, in play | High | fixed for 28 sights, `tests/sights.test.ts`; others are still blocks |
 | [BUG-51](bug-51-parked-cars-face-the-traffic.md) | Parked cars face the traffic, and stand along medians | Matt, in play | High | fixed, `tests/parked-cars.test.ts` |
 | [BUG-52](bug-52-nutrien-tower-missing.md) | Nutrien Tower is missing, and its neighbour is a block of flats | Matt, in play | High | fixed, `tests/sights.test.ts` and pictures beside dated photos |
 | [BUG-53](bug-53-baku-not-photoreal.md) | Baku does not look like a photograph of itself; the ground of every city could stay without its photographs | Matt, in play | High | fixed, `tests/surfaces-read.test.ts`, `tests/green.test.ts`; what is left is listed |
 | [BUG-54](bug-54-dragging-is-janky.md) | Dragging with the mouse is janky, on the bike and over the city | Matt, in play | High | fixed, `tests/game.test.ts` and `tests/flight.test.ts`; Matt has not tried it yet |
 | [BUG-55](bug-55-stopped-screens-draw-at-full-rate.md) | Stopped screens are drawn at full rate: paused costs 38 to 43% of a core, the 2D map 99.9% | Measurement | Medium; sharpest piece of FRQ-58 | fixed in [cycle 10](../cycles/cycle-10-quiet-when-stopped.md) |
-| [BUG-56](bug-56-the-river-is-not-level.md) | The South Saskatchewan River is not level: it climbs banks and swells 17.6 m | Matt, in play; then measured | High | open |
-| [BUG-57](bug-57-near-and-far-water-disagree.md) | Near water and far water are two different waters; far goes white against the sun | Matt, in play; then pictures | High | open |
+| [BUG-56](bug-56-the-river-is-not-level.md) | The South Saskatchewan River is not level: it climbs banks and swells 17.6 m | Matt, in play; then measured | High | fixed in Saskatoon in [cycle 11](../cycles/cycle-11-many-hands.md), `tests/river.test.ts`; San Francisco's lakes are BUG-61 |
+| [BUG-57](bug-57-near-and-far-water-disagree.md) | Near water and far water are two different waters; far goes white against the sun | Matt, in play; then pictures | High | fixed in [cycle 11](../cycles/cycle-11-many-hands.md): rivers were painted as asphalt |
 | [BUG-58](bug-58-riding-fast-works-the-machine-hard.md) | Riding fast makes the machine work far harder than standing on the same street: 118% of a core against 70% | Matt, in play; then measured | High | open |
 | [BUG-59](bug-59-hard-work-near-landmarks.md) | The machine works hard near landmarks | Matt, in play; then measured | High; partly reproduced | open: which landmark, and riding or standing? |
+| [BUG-60](bug-60-a-lane-over-the-cycleway-in-baku.md) | A car lane is drawn over the cycleway beside Zərifə Əliyeva Street | A test of the merged cycle; counted | Medium | open |
+| [BUG-61](bug-61-lakes-that-are-not-level.md) | Lakes in San Francisco are not level | Measurement, by the builder of the level river | Medium | open |
+| [BUG-62](bug-62-houses-before-government-house.md) | Six low houses hide Government House from the seafront street | The builder of the landmark, beside a photo of 2024 | Medium | open |
+| [BUG-63](bug-63-traffic-after-the-held-crossings.md) | Holding cars at bikeways made some junctions worse, and a step dearer | `npm run traffic:report` and `perf:sim`, by the builder | Medium | open |
+| [BUG-64](bug-64-search-stalls-when-first-opened.md) | The first press on the search box stalls the page | Measurement, by the builder | Low | open |
+| [BUG-65](bug-65-water-brown-after-dark.md) | Water looks brown after dark | Pictures, by the builder | Low | open |
+| [BUG-66](bug-66-street-things-depend-on-loading-order.md) | A hydrant may stand or not by the order in which tiles arrive | Reading the code, in review; not seen | Low | open |
 
 **Latent** means the fault is in the code and cannot be met in San Francisco or Saskatoon as they are built today. Each of these would show in Baku. BUG-2 to BUG-7 belong to [the Baku lifecycle](../cycles/baku-lifecycle.md), stage A. BUG-6 left that list on 2026-12-27: the Broadway and Stockton tunnels are downtown.
 
@@ -83,6 +90,8 @@ BUG-24 to BUG-27 are why "every city looks the exact same", in the player's word
 BUG-32 and BUG-33 came out of building Baku, are in every city, and were fixed in [cycle 5](../cycles/cycle-5-baku-a.md). They were called BUG-8 and BUG-9 on that branch until it met this list.
 
 BUG-36 to BUG-41 come from the [second critique of Baku](../critiques/baku-round-2.md) and are left for after its first release.
+
+BUG-60 to BUG-66 are what cycle 11 found and did not mend ([record](../cycles/cycle-11-many-hands.md)).
 
 ## Life of a bug
 

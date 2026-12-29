@@ -23,7 +23,7 @@ What the real street has and what the game shows. The counterpart of Quillody's 
 | Street trees | Look, shade, finding your way | DataSF | partial: place, species and trunk from the city list, drawn as 18 kinds; height and width estimated, crowns pruned by us; moved off the road where our street is too wide, and 276 records left out, many on medians we do not draw ([record](../cycles/cycle-3-trees.md)) |
 | Park trees | Look, finding your way | USGS laser survey of 2023; kinds assumed | partial: place, height and width measured, some trunks moved off paths. 76% and 90% of the trees mapped one by one in Alamo Square and Duboce Park have their own within 5 m; 34% and 24% by chance ([record](../cycles/cycle-2-parks.md)) |
 | Park ground, courts, fences, furniture | Look, finding your way | OpenStreetMap | partial: what the map has; heights assumed; colours by eye |
-| Shops and landmarks | Finding your way | OpenStreetMap | partial: searchable, with date; names on shop fronts, on a wall chosen by us; 18 sights modelled by eye ([BUG-50](../bugs/bug-50-sights-as-plain-blocks.md)). 2 of 20 sampled places wrong, 3 unsettled ([record](../cycles/cycle-2-places.md)) |
+| Shops and landmarks | Finding your way | OpenStreetMap | partial: searchable, with date; names on shop fronts, on a wall chosen by us; 29 sights modelled by eye ([FRQ-59](../frq/frq-59-san-francisco-landmarks.md)). 2 of 20 sampled places wrong, 3 unsettled ([record](../cycles/cycle-2-places.md)) |
 | Cars | Stress | Volumes assumed | partial: volumes assumed; twelve bodies from real models, without makes; the mix by city is assumed |
 | Buses and streetcars | Stress, hazards | To be found (Muni schedules) | partial: buses have their own shape but behave as large cars, no routes or stops; no streetcars |
 | Cyclists and people | Life, hazards | Volumes assumed | partial: people from scanned models since [cycle 9](../cycles/cycle-9-photoreal.md); how many, and what they do, is assumed; bikes made up |
@@ -46,7 +46,7 @@ Checked by the builder, not by an independent critic: [critique 2](../critiques/
 | Traffic signals | City; timings assumed | partial: 66 of 67; button signals not simulated |
 | Stop and yield signs | City | partial: unverified for most stops; unknown where records are missing or disagree |
 | Buildings | OpenStreetMap, NRCan lidar | partial: 63% within 2 m of mapped heights; buildings newer than both surveys, such as Nutrien Tower, have the map's height ([BUG-52](../bugs/bug-52-nutrien-tower-missing.md)) |
-| Shops and landmarks | OpenStreetMap | partial: searchable, with date; names on shop fronts; no sample checked; the Bessborough, Nutrien Tower and River Landing East Tower modelled by eye |
+| Shops and landmarks | OpenStreetMap | partial: searchable, with date; names on shop fronts; no sample checked; 14 sights modelled by eye ([FRQ-60](../frq/frq-60-saskatoon-landmarks.md)) |
 | Trees | NRCan lidar, 2021 | partial: inferred from the height of crowns |
 
 ## New York
@@ -63,7 +63,7 @@ Checked by independent critics against a second record, not against photos: [cri
 | Traffic signals | OpenStreetMap; timings assumed | partial: the city publishes no list |
 | Stop signs | City | partial: 255 street ends unknown; 21 signs known to be missing |
 | Buildings | City; year, floors and use from city records (16,683 buildings, a year for 16,397) | partial: one outline and one height each |
-| Landmarks | City outlines and roofs; shapes by eye, spires from published heights | partial: nine modelled ([BUG-50](../bugs/bug-50-sights-as-plain-blocks.md)), four of them without a photo to compare; not judged by anyone else |
+| Landmarks | City outlines and roofs; shapes by eye, spires from published heights | partial: 23 modelled ([FRQ-61](../frq/frq-61-new-york-landmarks.md)), four of them without a photo to compare; not judged by anyone else |
 | Trees | City, with species and trunk | partial: height inferred |
 | Parked cars | Nearly all assumed | partial: mapped on 20 of 279 km |
 
@@ -82,4 +82,4 @@ Checked by independent critics against a second record, not against photos: [cri
 | Trees | OpenStreetMap, or an open canopy height map | partial, unverified: 353 trees mapped one by one; the canopy map sees a tree at 49% of them |
 | Sea and shore | OpenStreetMap coastline; the level from one dated source | partial, unverified: the Caspian lies near -28 m |
 | Streets for walking, steps, underpasses | OpenStreetMap | partial, unverified: 7.7 km of pedestrian streets say nothing about bicycles |
-| Shops and landmarks | OpenStreetMap; landmarks by eye from dated photos | partial: the towers, the double gate and the walls were compared with photos. Government House is not built |
+| Shops and landmarks | OpenStreetMap; landmarks by eye from dated photos | partial: the towers, the double gate and the walls were compared with photos. Ten more are built since cycle 11, Government House among them ([FRQ-62](../frq/frq-62-baku-landmarks.md)); the Palace of Happiness is not |

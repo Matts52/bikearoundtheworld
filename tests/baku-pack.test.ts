@@ -69,6 +69,13 @@ test('lanes nobody counted come from what runs into a ring and out of it, or fro
   ] as Parameters<typeof missingLanes>[0], (t) => (t.lanes ? Number(t.lanes) : null), () => 1)
   assert.deepEqual([...lanes].sort((a, b) => a[0] - b[0]), [[1, 2], [2, 2], [7, 3], [14, 3]])
 })
+test('a lane count is carried along the same street over pieces nobody counted, as far as it holds true on the map and no farther', () => {
+  const way = (id: number, nodes: number[], tags: Record<string, string>) => ({ type: 'way' as const, id, nodes, tags: { highway: 'primary', oneway: 'yes', name: 'A', ...tags } }), long = new Map([[4, 390], [12, 390], [13, 20]])
+  const run = (all: ReturnType<typeof way>[]) => [...missingLanes(all as Parameters<typeof missingLanes>[0], (t) => (t.lanes ? Number(t.lanes) : null), (o) => long.get(o.id) ?? 50).lanes].sort((a, b) => a[0] - b[0])
+  assert.deepEqual(run([way(1, [1, 2], { lanes: '4' }), way(2, [2, 3], {}), way(3, [3, 4], {}), way(5, [4, 5], {}), way(6, [5, 6], { lanes: '3' })]), [[2, 4], [3, 3], [5, 3]], 'the nearest count, and between two as near the narrower')
+  assert.deepEqual(run([way(1, [1, 2], { lanes: '4' }), way(12, [2, 3], {}), way(13, [3, 4], {}), way(14, [4, 5], {})]), [[12, 4], [13, 4]], 'not over more than 400 m')
+  assert.deepEqual(run([way(1, [1, 2], { lanes: '4' }), way(2, [2, 3], {}), way(3, [3, 4], { name: 'B' }), way(5, [4, 5], {}), way(6, [3, 6], { highway: 'secondary' }), way(7, [3, 7], { oneway: 'no' })]), [[2, 4]], 'not round another street, class or kind')
+})
 test('heights are read as points: the first lies on the corner of the file, not half a cell inside it', () => {
   // A slope that rises 1 m a step to the east and 2 m a step to the south. Read as cells it would land 12 m east and 15 m south.
   const step = 1 / 3600, x = 49.84, y = 40.37, nx = 8, ny = 6, { file } = packWindow({ x, y, step, nx, ny, plane: 'degrees' }, Array.from({ length: nx * ny }, (_, k) => (k % nx) + 2 * Math.floor(k / nx)), null), { toLocal } = projection({ lon: 49.84, lat: 40.37 })
@@ -181,7 +188,7 @@ it('every building says how its height is known, and the landmarks are buildings
   assert.ok(buildings.length > 1000 && buildings.every((b) => b.how && b.h > 0)); assert.ok(new Set(buildings.map((b) => b.how)).size === 4)
   assert.deepEqual(towers.map((l) => l.name).sort(), ['Qız Qalası', 'Tower 1', 'Tower 2', 'Tower 3']); for (const l of towers) { assert.equal(l.how, 'mapped'); assert.deepEqual(byId.get(l.building!)!.ring, l.pts); assert.equal(byId.get(l.building!)!.h, l.h) }
   // The map has neither the height of the Old City's wall nor which parts stand.
-  const wall = streets.landmarks!.filter((l) => l.kind !== 'tower'); assert.equal(wall.filter((l) => l.kind === 'gate').length, 1); for (const l of wall) assert.deepEqual([l.h, l.how], [0, 'unknown'])
+  const wall = streets.landmarks!.filter((l) => l.kind === 'wall' || l.kind === 'gate'); assert.equal(wall.filter((l) => l.kind === 'gate').length, 1); for (const l of wall) assert.deepEqual([l.h, l.how], [0, 'unknown'])
 })
 it('trees stand on land, off the road and out of buildings', () => {
   const { graph, ground } = baku.load(), { trees, buildings } = baku.everything()
@@ -203,7 +210,7 @@ it('the first ride is about 2.2 km on joined cycleways, by the water only at its
   assert.ok(line.length > 2180 && line.length < 2300, `${line.length}`)
   // The words promise water at the start and nowhere else: a harbour basin, then a park.
   const shore = city.streets.sea!.map((r) => new Line([...r, r[0]])), water = (s: number) => Math.min(...shore.map((l) => l.nearest(line.place(s).p).d)); for (let s = 5; s < 180; s += 25) assert.ok(water(s) < 40, `${s} m: ${water(s)}`); for (let s = 300; s < line.length; s += 25) assert.ok(water(s) > 80, `${s} m: ${water(s)}`)
-  const { ride: words, wander, start } = city.settings; assert.match(start, /by the water/); for (const s of [words.name, words.detail(''), wander.detail]) assert.doesNotMatch(s, /along the sea|Caspian|by the sea/)
+  const { ride: words } = city.settings; assert.match(words.detail, /^The water by the ferry terminal/); for (const s of [words.name, words.detail]) assert.doesNotMatch(s, /along the sea|Caspian|by the sea/)
   // One line, without a jump.
   for (let i = 1; i < ride.pts.length; i++) assert.ok(dist(ride.pts[i], ride.pts[i - 1]) < 120)
 })

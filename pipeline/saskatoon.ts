@@ -6,9 +6,13 @@ import { angleDiff, area, clamp, dist, Grid, inside, Line, simplify } from '../s
 import { bridges } from './bridges.ts'
 import { mapBikeways } from './bikeways.ts'
 import { LaneGraph } from '../src/world/graph.ts'
+import { levels, shoreOf } from '../src/world/ground.ts'
+import { closeRings } from './baku.ts'
 import { openHeights } from './canada.ts'
 import { giveFromMap } from './facts.ts'
-import { type Building, cm, count, type Feature, type Frame, linesOf, type Records } from './frame.ts'
+import { type Building, cm, count, type Feature, type Frame, linesOf, type Osm, type Records } from './frame.ts'
+import { SASKATOON } from './pilot-area.ts'
+import { boxed, river } from './water.ts'
 
 /** What the city's road network calls each end of a street. Codes and names are the service's own. */
 const CONTROL = { unknown: 0, open: 10, yield: 15, stop: 20, signal: 25, button: 30, corridor: 31, flashing: 32, roundabout: 60 }
@@ -24,6 +28,15 @@ export async function saskatoon({ raw, taken, pt, toLonLat, inArea, osm }: Frame
   const far = (x: number, y: number) => { const z = wide.at(...toLonLat(x, y)); if (!Number.isFinite(z)) throw new Error('the far ground has a gap'); return z }
   const surface = (x: number, y: number) => { const z = bare.at(...toLonLat(x, y)); return Number.isFinite(z) ? z : far(x, y) }
   const roof = (x: number, y: number) => top.at(...toLonLat(x, y)), roof2019 = (x: number, y: number) => older.at(...toLonLat(x, y))
+
+  // ---------- The river: the map says where it is, the survey how high it stood in 2021 and where its edge was then
+  const { rings: outline } = closeRings(osm.filter((o) => o.type === 'relation' && o.tags?.natural === 'water' && o.tags.name === 'South Saskatchewan River').flatMap((o) => (o.members ?? []).filter((m) => m.geometry).map((m) => m.geometry!.map((q) => pt([q.lon, q.lat])))))
+  const [w0, s0] = pt([SASKATOON.west, SASKATOON.south]), [e0, n0] = pt([SASKATOON.east, SASKATOON.north]), PAST = 4600
+  // Ways on the ground stay dry; one on a bridge has the river under it.
+  const no = (v = 'no') => v === 'no', ways = osm.filter((o) => o.type === 'way' && o.geometry && o.tags?.highway && no(o.tags.tunnel)), line = (o: Osm) => simplify(o.geometry!.map((q) => pt([q.lon, q.lat])), 0.3)
+  const water = river(outline.map((r) => boxed(simplify([...r, r[0]], 0.3).slice(0, -1), [w0 - PAST, s0 - PAST, e0 + PAST, n0 + PAST])).filter((r) => r.length > 3 && Math.abs(area(r)) > 200), (x, y) => bare.at(...toLonLat(x, y)), far, ways.filter((o) => no(o.tags!.bridge)).map(line), ways.filter((o) => !no(o.tags!.bridge)).map(line))
+  const inRiver = shoreOf(water.rings), stands = levels(water.flow), distant = (x: number, y: number) => (inRiver(x, y) ? stands(x, y) : far(x, y)), here = water.flow.z.filter((_, i) => inArea(water.flow.line[i], 0)).sort((a, b) => a - b)
+
   /** The newer survey misses towers. Where the older one saw a roof this much higher, metres, the older one is right. */
   const TOWER = 10
   const mapped = taken('osm.json').slice(0, 10), listed = new Date(JSON.parse(raw('roads-item.json').toString()).modified).toISOString().slice(0, 10)
@@ -157,15 +170,16 @@ export async function saskatoon({ raw, taken, pt, toLonLat, inArea, osm }: Frame
   }
 
   return {
-    surface, far, base: 450, buildings, peak, kerbside: [], plain, bikeways: bikeways.read, tell: bikeways.tell, fit, road, decks, trees,
+    around: JSON.parse(raw('around.json').toString()).elements, skyline: 30,
+    surface, far: distant, sea: { rings: water.rings, flow: water.flow, level: { level: here[here.length >> 1], source: 'Natural Resources Canada, height survey', date: '2021' } }, base: 450, buildings, peak, kerbside: [], plain, bikeways: bikeways.read, tell: bikeways.tell, fit, road, decks, trees,
     dates: { parkTrees: '', bikeways: mapped, speeds: listed, stops: listed, signals: listed, buildings: '2021, towers 2019' },
-    tally: { bikeways: {}, get joins() { return { 'street ends by who must stop': tallied, 'streets matched by place, names differ': renamed.size, 'what records say of buildings': factsTally } }, get trees() { return crowns } },
+    tally: { more: { 'the river, as high as the surveys saw it': water.report }, bikeways: {}, get joins() { return { 'street ends by who must stop': tallied, 'streets matched by place, names differ': renamed.size, 'what records say of buildings': factsTally } }, get trees() { return crowns } },
     sources: {
       streets: { name: '© OpenStreetMap contributors', licence: 'ODbL 1.0', taken: taken('osm.json'), url: 'https://www.openstreetmap.org/copyright' },
       city: { name: 'City of Saskatoon, Open Data', licence: 'City of Saskatoon open data terms', taken: taken('roads.geojson'), url: 'https://opendata.saskatoon.ca' },
       ground: { name: 'Natural Resources Canada, height survey of 2021, and of 2019 for towers', licence: 'Open Government Licence - Canada 2.0', taken: taken('dtm.gz'), url: 'https://open.canada.ca/en/open-government-licence-canada' },
     },
-    licence: 'streets.json, city.json, ground.bin and tiles contain information from OpenStreetMap, © OpenStreetMap contributors, and are available under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).\ncity.json also holds speed limits, signals, stop and yield signs from "Road Network - Divided", City of Saskatoon Open Data (https://opendata.saskatoon.ca), fitted to OpenStreetMap streets. All rights, title and interest in that information remain vested in the City of Saskatoon, which gives no warranty of its accuracy.\nground.bin, far.bin, the bridge decks in city.json, and the building heights and trees in tiles contain information licensed under the Open Government Licence - Canada (Natural Resources Canada: HRDEM lidar surveys of 2019 and 2021, MRDEM-30).\nMade by pipeline/build.ts in the project this pack comes with.\n',
+    licence: 'streets.json, city.json, ground.bin, far.bin, skyline.json, outskirts.json, overview.bin and tiles contain information from OpenStreetMap, © OpenStreetMap contributors, and are available under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).\ncity.json also holds speed limits, signals, stop and yield signs from "Road Network - Divided", City of Saskatoon Open Data (https://opendata.saskatoon.ca), fitted to OpenStreetMap streets. All rights, title and interest in that information remain vested in the City of Saskatoon, which gives no warranty of its accuracy.\nground.bin, far.bin, the bridge decks in city.json, and the building heights and trees in tiles contain information licensed under the Open Government Licence - Canada (Natural Resources Canada: HRDEM lidar surveys of 2019 and 2021, MRDEM-30).\nThe edge of the river in streets.json is the outline in OpenStreetMap, moved by up to 24 m to where the 2021 survey saw water, and its height along its course is the low median of that survey and, outside it, of MRDEM-30. It is how high the water stood on the day of the survey, not today.\nMade by pipeline/build.ts in the project this pack comes with.\n',
     joins: () => { console.log('street ends with no record:', lost); console.log('matched by place:', [...renamed], count(buildings, (b) => (b.h === 3.2 ? 'assumed' : 'surveyed')), heights) },
   }
 }

@@ -2,34 +2,12 @@
 // Usage: npm run play:menus -- [--out artifacts/menus] [--city saskatoon]    Pictures go there. Stops with an error if a step fails.
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
-import { chromium, type Page } from 'playwright-core'
-import { createServer } from 'vite'
+import type { Page } from 'playwright-core'
+import { gone, type Live, start, state } from './pages.ts'
 
 const flag = (name: string, fallback: string) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? fallback : process.argv[i + 1] }, out = flag('out', 'artifacts/menus'), city = flag('city', 'saskatoon')
 mkdirSync(out, { recursive: true })
-// Without watching: a file saved meanwhile must not reload the page under test.
-const server = await createServer({ server: { port: 5299, strictPort: false, hmr: false, watch: null }, logLevel: 'error' }); await server.listen()
-const base = server.resolvedUrls!.local[0], problems: string[] = [], began = Date.now()
-const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu'] })
-interface Pad { press(i: number): void }
-type Live = Window & { game?: { state: string; id: string; settings: { hour: number; labels: boolean } }; pad: Pad }
-
-async function open([width, height]: [number, number], settings: object = {}): Promise<Page> {
-  const page = await (await browser.newContext({ viewport: { width, height } })).newPage(); page.setDefaultTimeout(30_000)
-  page.on('pageerror', (e) => problems.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text().slice(0, 300)) })
-  await page.addInitScript(({ settings, city }) => {
-    if (!localStorage.getItem('bike-game')) localStorage.setItem('bike-game', JSON.stringify({ version: 2, city, settings: { quality: 'low', ...settings } }))
-    // A gamepad that a script can press. A button stays down for a few frames, as under a thumb.
-    const buttons = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })), pad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons, index: 0, id: 'test' }; let there = false
-    navigator.getGamepads = () => (there ? [pad] : []) as unknown as Gamepad[]
-    ;(window as unknown as Live).pad = { press(i) { there = true; buttons[i].pressed = true; buttons[i].value = 1; setTimeout(() => { buttons[i].pressed = false; buttons[i].value = 0 }, 70) } }
-  }, { settings, city })
-  await page.goto(`${base}?seed=1`); await page.waitForFunction(() => document.documentElement.dataset.map === 'yes', undefined, { timeout: 20_000 })
-  return page
-}
-const state = (p: Page, s: string) => p.waitForFunction((x) => (window as unknown as Live).game?.state === x, s, { timeout: 45_000 })
-/** The world map has faded and is taken away once the ride is there. */
-const gone = (p: Page) => p.locator('.world').waitFor({ state: 'detached' })
+const { open, server, browser, problems } = await start(city), began = Date.now()
 const focus = (p: Page) => p.evaluate(() => { const e = document.activeElement as HTMLElement; return e.getAttribute('aria-label') ?? (e.textContent || e.id) })
 /** Anything that can be pressed and is cut off by the window or lies under something else. */
 async function look(p: Page, name: string) {

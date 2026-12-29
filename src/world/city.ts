@@ -11,7 +11,7 @@ export function openCity(info: PackInfo, streets: PackStreets, data: PackCity, g
   if (info.version !== PACK_VERSION) throw new Error(`This city pack is version ${info.version}; the game needs ${PACK_VERSION}. Rebuild it.`)
   const settings = cityOf(info.id), graph = new LaneGraph(streets, data, settings), heights = new Int16Array(far)
   // A mapped shore goes first. Elsewhere low ground looks like the sea, unless heights are counted from another base, and only a pack that says so keeps riders out of it.
-  const shore: Sea | undefined = streets.sea ? { rings: streets.sea, ...(typeof info.sea === 'object' ? { level: info.sea.level } : {}) } : info.base ? undefined : { below: SEA, ...(info.sea ? {} : { looks: true }) }
+  const shore: Sea | undefined = streets.sea ? { rings: streets.sea, ...(typeof info.sea === 'object' ? { level: info.sea.level } : {}), ...(streets.flow ? { flow: streets.flow } : {}) } : info.base ? undefined : { below: SEA, ...(info.sea ? {} : { looks: true }) }
   return { settings, info, streets, data, ground: new Ground(unpackGrids(new Int16Array(ground), info.ground).map((z, i) => ({ z, g: info.ground[i] })), info.base, decksOf(graph, data.decks ?? {}), { z: heights, g: info.far }, shore), far: heights, graph }
 }
 /** How wide each bridge is. Widths are INFERRED like those of streets; bridges side by side share the space between them, so no gap opens over the water. */

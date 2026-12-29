@@ -1,6 +1,6 @@
 # BUG-15: Small things that say or show the wrong thing
 
-Status: open, found by playtest 2026-12-27 ([critique](../critiques/cycle-3-design-and-feel.md)), not reported by the player. Severity: low each. They are together because each is small; the owners differ, so each part can be taken alone. Parts 2 and 6 were seen once and must be confirmed first.
+Status: **five of six parts closed 2026-12-28; part 4, the tracks, is open** and belongs to `src/render`. See [Today](#today). Before: found by playtest 2026-12-27 ([critique](../critiques/cycle-3-design-and-feel.md)), not reported by the player. Severity: low each. They are together because each is small; the owners differ, so each part can be taken alone. Parts 2 and 6 were seen once and must be confirmed first.
 
 ## What happens
 
@@ -36,3 +36,20 @@ Parts 4 and 6 were not traced.
 ## Not tested
 
 Saskatoon, for any of these. Whether part 3 also turns the cars that pull out of those spaces.
+
+## Today
+
+Each part against the game of 2026-12-28, after cycle 9 took away route planning and changed every screen.
+
+| # | Verdict | Evidence |
+|--:|---|---|
+| 1 | Void | Cycle 9 took the note away: nothing is said on leaving the road, and nothing walks the bike. The words it used are now out of `src/world/cities.ts` too |
+| 2 | **Fixed** | The light on the screen was still that of the nearest street up to 12 m past its edge, whichever way the rider faced. It is told now only on that street or its sidewalk, and only to who goes along it (`facing` in `src/app/game.ts`). `tests/lights-told.test.ts`, in San Francisco and Saskatoon, fails without it |
+| 3 | Fixed before | `tests/parked-cars.test.ts` holds the parked cars of all four cities to the way of the nearest lane, and allows two in a thousand to be wrong. One picture of Oak Street was looked at too |
+| 4 | **Open** | Seen again at the start of the Wiggle: the ramp beside the path is a pale slab with two faint white lines, which reads as a road with lane lines and not as rails. The `rendering-engineer` agent owns it |
+| 5 | Void | Notes on the steepest climb went with the planner |
+| 6 | Not seen again | Three minutes with 90 people at each of four places, two of them on Duboce Avenue: nobody stood still on a road more than 8 m from a junction. A few walked there, by Market and Castro. One seed; no test keeps it |
+
+Going back five seconds is gone as well, and with it the question whether it should undo a setting.
+
+Found on the way and fixed: a trail named like its neighbourhood was said twice ("Meewasin Trail, Meewasin Trail"), while riding and on the pause screen.

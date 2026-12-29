@@ -12,6 +12,7 @@ import { type Area, AREAS, BAKU, chosen, DOWNTOWN, NEW_YORK, ORIGIN, PART, PILOT
 import { roadside } from './kerb.ts'
 import { newYork } from './new-york.ts'
 import { areaKind, type ParkRecord, readParks, treeShapes } from './parks.ts'
+import { outskirts, toBoxes } from './outskirts.ts'
 import { giveDoors, kindOf as kindOfPlace, openStreets, readPlaces } from './places.ts'
 import { sanFrancisco } from './san-francisco.ts'
 import { saskatoon } from './saskatoon.ts'
@@ -22,7 +23,7 @@ import { projection, type Vec } from '../src/geo/coords.ts'
 import { sectionOf } from '../src/world/section.ts'
 import { angleDiff, area, boxOf, Grid, inside, Line, simplify } from '../src/geo/polyline.ts'
 import { packGrids, PACK_VERSION, type PackCity, type PackEdge, type PackInfo, type PackStreets, type PackTile, type Tall, tileOf } from '../src/world/pack.ts'
-import { roofOf, shopSigns, strollsOf } from '../src/world/fronts.ts'
+import { roofOf, shopFloor, shopSigns, strollsOf } from '../src/world/fronts.ts'
 import { openCity } from '../src/world/city.ts'
 import { LaneGraph } from '../src/world/graph.ts'
 import { middleTrunks, treeKind, wallsBeside } from '../src/world/street-trees.ts'
@@ -338,7 +339,7 @@ export async function build(AREA: Area, city: (frame: Frame) => Promise<Records>
   const anyWay = mapped.filter(({ tags: t }) => !['motorway', 'motorway_link', 'corridor', 'proposed', 'construction', 'elevator'].includes(t!.highway) && t!.indoor !== 'yes' && t!.area !== 'yes').flatMap((o) => within(ringOf(o.geometry!), inArea))
   const tracks = osm.filter((o) => o.type === 'way' && o.geometry && o.tags?.railway && o.tags.tunnel !== 'yes' && !(Number(o.tags.layer) < 0)).map((o) => o.geometry!.map((g) => pt([g.lon, g.lat])).filter((p) => inArea(p, 100))).filter((g) => g.length > 1)
   const streets: PackStreets = { nodes, edges, tracks, areas, walks, places: [] }
-  if (records.sea && records.sea !== true) streets.sea = records.sea.rings
+  if (records.sea && records.sea !== true) { streets.sea = records.sea.rings; if (records.sea.flow) streets.flow = records.sea.flow }
   if (records.underpasses) {
     // One tunnel is often several ways. Where it comes up beside nothing we keep, there is nothing to say.
     const left = under.map((o) => ({ name: o.tags.name ?? '', kind: o.kind === 'path' ? 'path' as const : 'street' as const, nodes: o.nodes!, ends: [0, o.nodes!.length - 1].map((i) => ({ id: o.nodes![i], p: pt([o.geometry![i].lon, o.geometry![i].lat]) })) })), kept = edges.map((o) => new Line(o.pts))
@@ -487,9 +488,11 @@ export async function build(AREA: Area, city: (frame: Frame) => Promise<Records>
     for (let k = 0; k < land.length; k++) if (weight[k] > 0) land[k] += (sum[k] / weight[k] - land[k]) * cover[k]
     // The sea is level. Points of the grid within QUAY metres of land keep the height the land has there, so that land is level right up to its mapped shore and the grid does not show in it. The water itself is drawn at its own level.
     if (records.sea && records.sea !== true && records.sea.level) {
-      const { rings, level: { level } } = records.sea, { nx, ny } = ground, shore = new Ground([{ z: new Int16Array(4), g: { ...ground, nx: 2, ny: 2 } }], 0, [], undefined, { rings, level }), wet = Uint8Array.from(land, (_, k) => +shore.isSea(ground.x + (k % nx) * step, ground.y + Math.floor(k / nx) * step))
+      const { rings, level: { level }, flow } = records.sea, { nx, ny } = ground, shore = new Ground([{ z: new Int16Array(4), g: { ...ground, nx: 2, ny: 2 } }], 0, [], undefined, { rings, level, flow }), wet = Uint8Array.from(land, (_, k) => +shore.isSea(ground.x + (k % nx) * step, ground.y + Math.floor(k / nx) * step))
       const QUAY = 5, reach = Math.floor(QUAY / step), dry = (k: number) => { const i = k % nx, j = Math.floor(k / nx); for (let v = Math.max(0, j - reach); v <= Math.min(ny - 1, j + reach); v++) for (let u = Math.max(0, i - reach); u <= Math.min(nx - 1, i + reach); u++) if (!wet[v * nx + u] && Math.hypot(u - i, v - j) * step <= QUAY) return true; return false }
-      for (let k = 0; k < land.length; k++) if (land[k] < level || (wet[k] && cover[k] < 0.5 && !dry(k))) land[k] = level
+      // A river has a height for each place, and land far from it may lie lower than it stands.
+      const stands = (k: number) => (flow ? (wet[k] ? shore.water(ground.x + (k % nx) * step, ground.y + Math.floor(k / nx) * step)! : -Infinity) : level)
+      for (let k = 0; k < land.length; k++) { const h = stands(k); if (land[k] < h || (wet[k] && cover[k] < 0.5 && !dry(k))) land[k] = h }
     }
   }
   // To the centimetre on and beside every street and path. Elsewhere to 4 cm, far finer than the survey is right: that takes an eighth off the download.
@@ -563,7 +566,7 @@ export async function build(AREA: Area, city: (frame: Frame) => Promise<Records>
   giveDoors(places, graph, reachable)
   streets.places = places.map(({ ring: _, ...p }) => p)
   if (records.names) { const used = new Set([...edges, ...walks, ...places].map((o) => o.name)); streets.names = Object.fromEntries(Object.entries(records.names).filter(([name]) => used.has(name)).sort(([a], [b]) => (a < b ? -1 : 1))) }
-  const sights = [...(records.landmarks?.(standing, streets) ?? []), ...sightsOf(AREA.id, standing, pt, records.peak), ...(records.beyond ?? [])]
+  const sights = [...(records.landmarks?.(standing, streets) ?? []), ...sightsOf(AREA.id, standing, pt, records.peak, buildings), ...(records.beyond ?? [])]
   if (sights.length) streets.landmarks = sights
 
   // ---------- Report and write
@@ -607,7 +610,9 @@ export async function build(AREA: Area, city: (frame: Frame) => Promise<Records>
   const tileAt = (p: Vec) => { const k = tileOf(p, TILE); let t = tiles.get(k); if (!t) tiles.set(k, (t = { buildings: [], trees: [] })); return t }
   standing.forEach((b, id) => tileAt(b.ring[0]).buildings.push({ id, ...b }))
   // Shop names hang on a wall, so they go where the building goes.
-  const { signs: boards, left: signsLeft } = shopSigns(graph, whole(), places, standing.map((b, id) => ({ id, ...b })), records.strolls && strollsOf(streets.walks))
+  const { signs: boards, walls: fronts, left: signsLeft } = shopSigns(AREA.id, graph, whole(), places, standing.map((b, id) => ({ id, ...b })), records.strolls && strollsOf(streets.walks))
+  // The height of a ground floor with a shop goes with its building, so that signs and fronts are drawn to one line.
+  const shops = new Set([...fronts].map((w) => Number(w.split(':')[0]))); for (const t of tiles.values()) for (const b of t.buildings) if (shops.has(b.id) || b.facts?.use === 'mixed' || b.facts?.use === 'shop') b.shop = shopFloor(AREA.id, b)
   for (const { place, p, heading, z, width, height, wall } of boards) (tileAt(standing[Number(wall.split(':')[0])].ring[0]).signs ??= []).push({ id: place.id, name: place.name, wall, p: [cm(p[0]), cm(p[1])], heading: Math.round(heading * 1e4) / 1e4, z: cm(z), width: cm(width), height: cm(height) })
   for (const t of trees) tileAt([t[0], t[1]]).trees.push(t)
   for (const t of parkTrees) (tileAt([t[0], t[1]]).parkTrees ??= []).push(t)
@@ -620,10 +625,18 @@ export async function build(AREA: Area, city: (frame: Frame) => Promise<Records>
   report['place records by year last changed'] = count(places, (p) => p.date.slice(0, 4))
   report['shop signs'] = { hung: boards.length, ...signsLeft }
   Object.assign(report, records.tally.more)
-  // Everything tall downtown, once more, for seeing it from across the city before its tile is open.
-  const TALL = 45, core = AREA === PILOT ? ([...pt([DOWNTOWN.west, DOWNTOWN.south]), ...pt([DOWNTOWN.east, DOWNTOWN.north])] as Bounds) : undefined, final = whole()
-  const skyline: Tall[] = core ? standing.flatMap((b, id) => { const top = Math.max(b.h, ...(b.tiers ?? []).map((t) => t.h)); if (top < TALL || b.ring[0][0] < core[0] || b.ring[0][0] > core[2] || b.ring[0][1] < core[1] || b.ring[0][1] > core[3]) return []; const ring = b.ring, { low, top: roof } = roofOf(final, ring, b.h), up = roof - b.h; return [{ id, tile: tileOf(ring[0], TILE), ring: simplify(ring, 1), foot: cm(low), top: cm(roof), ...(b.look ? { look: b.look } : {}), ...(b.tiers ? { tiers: b.tiers.map((t) => ({ ring: t.ring, top: cm(up + t.h) })) } : {}) }] }) : []
+  // The town past the edge: worked out here so that it is counted, drawn by overview.ts.
+  const past = 300, beyond = records.around && outskirts(records.around, pt, standing, toBoxes(boxes), ([x, y]) => x > far.x + past && y > far.y + past && x < far.x + (far.nx - 1) * far.stepX - past && y < far.y + (far.ny - 1) * far.stepY - past)
+  if (beyond) report['buildings beyond the riding area'] = beyond.report as unknown as Report[string]
+  // Everything tall downtown, or in the whole of a smaller city, once more, for seeing it from across the city before its tile is open.
+  const TALL = records.skyline ?? 45, core = AREA === PILOT ? ([...pt([DOWNTOWN.west, DOWNTOWN.south]), ...pt([DOWNTOWN.east, DOWNTOWN.north])] as Bounds) : undefined, final = whole()
+  const skyline: Tall[] = core || records.skyline ? standing.flatMap((b, id) => { const top = Math.max(b.h, ...(b.tiers ?? []).map((t) => t.h)); if (top < TALL || (core && (b.ring[0][0] < core[0] || b.ring[0][0] > core[2] || b.ring[0][1] < core[1] || b.ring[0][1] > core[3]))) return []; const ring = b.ring, { low, top: roof } = roofOf(final, ring, b.h), up = roof - b.h; return [{ id, tile: tileOf(ring[0], TILE), ring: simplify(ring, 1), foot: cm(low), top: cm(roof), ...(b.look ? { look: b.look } : {}), ...(b.tiers ? { tiers: b.tiers.map((t) => ({ ring: t.ring, top: cm(up + t.h) })) } : {}) }] }) : []
   report['tall buildings kept for the skyline'] = skyline.length
+  // A river is drawn and ridden by as the sea is, and is no lake as well.
+  if (streets.flow) {
+    const { line } = streets.flow, river = areas.filter((a) => a.kind === 'water' && line.some((p) => inside(p, a.ring))), name = river.find((a) => a.name)?.name
+    streets.areas = areas.filter((a) => !river.includes(a)); if (name) streets.flow = { ...streets.flow, name }
+  }
   const info: PackInfo = {
     version: PACK_VERSION, id: AREA.id, name: AREA.name, origin, bounds, boxes, ...(core ? { core } : {}), ...(skyline.length ? { skyline: true as const } : {}), ground: grids.map((o) => o.g), far, tiles: { size: TILE, have: [...tiles.keys()].sort() }, hash: '', report,
     sources: records.sources, ...(base ? { base } : {}), ...(records.sea === true ? { sea: true as const } : records.sea?.level ? { sea: records.sea.level } : {}),
@@ -631,6 +644,7 @@ export async function build(AREA: Area, city: (frame: Frame) => Promise<Records>
   const files: Record<string, Buffer> = {
     'streets.json': Buffer.from(JSON.stringify(streets)), 'city.json': Buffer.from(JSON.stringify(data)),
     'ground.bin': Buffer.from(packGrids(grids).buffer), 'far.bin': Buffer.from(zFar.buffer), ...(skyline.length ? { 'skyline.json': Buffer.from(JSON.stringify(skyline)) } : {}),
+    ...(beyond ? { 'outskirts.json': Buffer.from(JSON.stringify({ taken: taken('around.json'), buildings: beyond.buildings })) } : {}),
     'LICENCE.txt': Buffer.from(records.licence),
   }
   for (const [k, t] of tiles) files[`tiles/${k}.json`] = Buffer.from(JSON.stringify(t))
@@ -639,7 +653,7 @@ export async function build(AREA: Area, city: (frame: Frame) => Promise<Records>
   info.hash = digest.digest('hex').slice(0, 12)
   rmSync(OUT, { recursive: true, force: true }); mkdirSync(new URL('tiles/', OUT), { recursive: true })
   // What the start needs is written compressed: hosts leave .bin files alone, and not all of them compress text. The hash above is of what is inside.
-  for (const [name, body] of Object.entries(files)) writeFileSync(new URL(name, OUT), ['streets.json', 'city.json', 'ground.bin'].includes(name) ? gzipSync(body, { level: 9 }) : body)
+  for (const [name, body] of Object.entries(files)) writeFileSync(new URL(name, OUT), ['streets.json', 'city.json', 'ground.bin', 'outskirts.json'].includes(name) ? gzipSync(body, { level: 9 }) : body)
   writeFileSync(new URL('pack.json', OUT), JSON.stringify(info, null, 1))
   return { report, joins: records.joins, summary: `Pack ${info.id} ${info.hash}: ${Object.entries(files).filter(([k]) => !k.startsWith('tiles/')).map(([k, v]) => `${k} ${(v.length / 1e6).toFixed(1)} MB`).join(', ')}, ${tiles.size} tiles ${(Object.entries(files).reduce((n, [k, v]) => n + (k.startsWith('tiles/') ? v.length : 0), 0) / 1e6).toFixed(1)} MB` }
 }

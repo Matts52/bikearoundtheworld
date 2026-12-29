@@ -61,8 +61,8 @@ export class Pilot {
       if (x.ap.control === 'signal') { const l = light(x.j, x.ap.group, traffic.time).light; if (l === 'red' || (l === 'yellow' && to > (b.v * b.v) / 5)) stop = Math.min(stop, to) }
       if (x.ap.control === 'stop' && x.waited < 1) { stop = Math.min(stop, to + 0.3); if (b.v < 0.6 && to < 2.5) x.waited += dt }
     }
-    // Over a street from a bikeway at lights: while its cars are held, for long enough.
-    const roads = traffic.crossings(b, this.line, this.s, mouths), next = roads[0], over = roads.find((x) => !x.on && !(x.held && x.left >= x.need))
+    // Over a street from a bikeway at lights: while its cars are held, for long enough, or in a gap where they never all are.
+    const roads = traffic.crossings(b, this.line, this.s, mouths), next = roads[0], over = roads.find((x) => !x.on && !x.gap && !(x.held && x.left >= x.need))
     // Half way over it waits in the middle of the room there is. Round a bend the straight way is shorter than the line.
     const short = (x: { to: number }) => { const at = this.s + x.to, last = mouths.findLast((m) => m.to < at); return last ? clamp((at + 0.9 - last.to - 1.8) / 2, 0.3, 1.5) : 1.5 }
     if (over && over.to < 40) { const at = this.line.place(this.s + over.to).p; stop = Math.min(stop, Math.max(0, Math.min(over.to, Math.hypot(at[0] - b.p[0], at[1] - b.p[1])) - short(over))) }

@@ -61,7 +61,7 @@ export interface Records {
   /** Lanes INFERRED for ways nobody counted. They are drawn and driven on, and stay marked as not known. */
   lanes?: ReadonlyMap<number, number>
   /** `true`: the ground under `SEA` (src/world/ground.ts) is the sea here, by the city's own survey, and somebody looked at the shore. Otherwise the sea inside a mapped shore, in rings, and how high it stands where a source says. */
-  sea?: true | { rings: Vec[][]; level?: Exclude<PackInfo['sea'], true> }
+  sea?: true | { rings: Vec[][]; level?: Exclude<PackInfo['sea'], true>; /** It is a river. */ flow?: PackStreets['flow'] }
   /** Other names, by the map's own name. Those of no street or way on foot here are left out. */
   names?: Record<string, StreetName>
   /** What to say of a way on foot, from its tags: its name, why no bike goes there, unless one may, and whether it is a street or a square. */
@@ -76,12 +76,16 @@ export interface Records {
   quarters?: true
   /** What a building the map tags as a town hall is called here. Left out: a town hall. */
   halls?: string
+  /** Every building on the map well past the riding area, for the view from afar (outskirts.ts). */
+  around?: Osm[]
+  /** Metres: buildings this tall anywhere in the riding area are kept for the skyline. */
+  skyline?: number
   /** Sights to draw from far away. `kept` are the buildings of the pack, in the order of their numbers. */
   landmarks?: (kept: { ring: Vec[] }[], streets: PackStreets) => Landmark[]
   /** Sights beyond the riding area, which are no buildings of the pack. */
   beyond?: Landmark[]
   /** How high the highest point inside an outline is, where a survey can say and `h` is only the middle of its roofs. */
-  peak?: (ring: Vec[]) => number
+  peak?: (ring: Vec[]) => number | undefined
   /** Where hills are estimated: how sure the grade of each street piece is. */
   grades?: (graph: LaneGraph, land: Height) => PackCity['grades']
   /** Something about a piece of street that must not be lost by joining it to the next. */
