@@ -55,7 +55,7 @@ The near scene is not the problem: inside the riding area every street edge has 
 | **Drawn from afar** | **4,579** | **4,254** |
 | Tall buildings kept for the skyline (30 m and up, 45 m and up) | 43 | 99 |
 
-- **The allowance decides how many are drawn.** 60,000 triangles are 23,000 corners (`CORNERS`). The largest to the eye come first, so Saskatoon's houses stop about 500 m past the edge and only large buildings go on. With twice the corners Baku was drawn nearly whole (8,603), at +126,000 triangles.
+- **The allowance decides how many are drawn.** It is 60,000 triangles (`TRIANGLES`). The largest to the eye come first, so Saskatoon's houses stop about 500 m past the edge and only large buildings go on. With twice as many Baku was drawn nearly whole (8,603), at +126,000 triangles.
 - `core` stays San Francisco's: it also chooses styles of fronts and draws viaducts. The skyline has a setting of its own (`skyline`). `skyline.json` is fetched only where the city from above cannot be.
 - The pack holds `outskirts.json`, with each height and how it is known. The game never fetches it.
 

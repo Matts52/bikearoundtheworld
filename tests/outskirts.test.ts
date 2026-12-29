@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { gunzipSync } from 'node:zlib'
 import type { Osm } from '../pipeline/frame.ts'
-import { CORNERS, type Outskirts, outskirts, plainRing, toBoxes } from '../pipeline/outskirts.ts'
+import { type Outskirts, outskirts, plainRing, toBoxes, TRIANGLES, trianglesOf } from '../pipeline/outskirts.ts'
 import type { Vec } from '../src/geo/coords.ts'
 import { area } from '../src/geo/polyline.ts'
 import type { PackInfo } from '../src/world/pack.ts'
@@ -23,8 +23,8 @@ test('what is in the riding area already, or was left out of it, does not come b
   const pack = [{ ring: [[95, 0], [130, 0], [130, 30], [95, 30]] as Vec[], h: 9 }]
   assert.deepEqual(outskirts([house(1, 50, 50), house(2, 110, 10), house(3, 140, 0)], pt, pack, edge, all).buildings.map((b) => b.id), [3])
 })
-test('when the corners are used up the small and far go first, in whatever order the map came', () => {
-  const list = [house(1, 200, 0), house(2, 3000, 0), house(3, 3000, 200, {}, 80), house(4, 260, 0)], ids = (l: Osm[]) => outskirts(l, pt, [], edge, all, 12).buildings
+test('when the triangles are used up the small and far go first, in whatever order the map came', () => {
+  const list = [house(1, 200, 0), house(2, 3000, 0), house(3, 3000, 200, {}, 80), house(4, 260, 0)], ids = (l: Osm[]) => outskirts(l, pt, [], edge, all, 30).buildings
   assert.deepEqual(ids(list).map((b) => b.id).sort(), [1, 3, 4]); assert.deepEqual(ids(list), ids([...list].reverse()))
 })
 test('a thinned outline runs counter-clockwise and keeps its size', () => { const r = plainRing([[0, 0], [0, 10], [5, 10.2], [10, 10], [10, 0]], 1); assert.equal(r.length, 4); assert.equal(area(r), 100) })
@@ -33,7 +33,7 @@ for (const id of ['saskatoon', 'baku']) test(`${id}: the city from above draws t
   const read = (name: string) => { const b = readFileSync(new URL(`../data/packs/${id}/${name}`, import.meta.url)); return b[0] === 0x1f && b[1] === 0x8b ? gunzipSync(b) : b }
   const { buildings } = JSON.parse(read('outskirts.json').toString()) as Outskirts, info = JSON.parse(read('pack.json').toString()) as PackInfo, said = info.report['buildings beyond the riding area'] as unknown as Record<string, any>, from = edgeOf(info)
   assert.equal(said['drawn from afar'], buildings.length); assert.equal(Object.values(said['heights of those drawn'] as Record<string, number>).reduce((a, b) => a + b, 0), buildings.length)
-  assert.ok(buildings.length > 4000 && buildings.reduce((n, b) => n + b.ring.length, 0) <= CORNERS && buildings.reduce((n, b) => n + 3 * b.ring.length - 2, 0) <= 60_000); assert.ok(buildings.every((b) => b.h > 0 && b.how && from(b.ring[0]) >= 0))
+  assert.ok(buildings.length > 4000 && buildings.reduce((n, b) => n + trianglesOf(b.ring), 0) <= TRIANGLES); assert.ok(buildings.every((b) => b.h > 0 && b.how && from(b.ring[0]) >= 0))
   const far = openOverview(new Uint8Array(read('overview.bin')).buffer); assert.equal(far.tile.filter((t) => t < 0).length, buildings.length); assert.ok(far.head.sources.outskirts.licence.startsWith('ODbL'))
   assert.ok(info.skyline && (info.report['tall buildings kept for the skyline'] as unknown as number) > 20)
 })

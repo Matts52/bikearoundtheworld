@@ -19,8 +19,10 @@ export function plainRing(ring: Vec[], tol: number, most = 200): Vec[] {
   return out.length < 3 ? ring.slice(0, most) : area(out) > 0 ? out : out.reverse()
 }
 
-/** Corners of all outlines together: 60,000 triangles whichever way one looks (docs/frq/frq-64-the-city-beyond-the-boxes.md). A house has four, and makes ten triangles. */
-export const CORNERS = 23_000
+/** What all of them together may cost, whichever way one looks (docs/frq/frq-64-the-city-beyond-the-boxes.md). A house with four corners makes ten. */
+export const TRIANGLES = 60_000
+/** Two for each wall, and the roof. */
+export const trianglesOf = (ring: Vec[]) => 3 * ring.length - 2
 /** Smallest outline worth a block, square metres, and how many buildings of a kind and size must be known before others are given their height. */
 const LEAST = 20, ENOUGH = 5
 /** Metres: buildings at the edge of the riding area are about this far from an eye inside it. */
@@ -30,7 +32,7 @@ const middle = (l: number[]) => l.slice().sort((a, b) => a - b)[l.length >> 1]
 const centre = (r: Vec[]): Vec => r.reduce((a, q): Vec => [a[0] + q[0] / r.length, a[1] + q[1] / r.length], [0, 0] as Vec)
 
 /** `pack`: the buildings the riding area has already, whose heights serve as examples. `edge`: metres from a place to the riding area, 0 inside it. `within`: is it on the ground seen from afar? */
-export function outskirts(osm: Osm[], pt: (lonLat: number[]) => Vec, pack: { ring: Vec[]; h: number; how?: HeightHow }[], edge: (p: Vec) => number, within: (p: Vec) => boolean, corners = CORNERS): { buildings: Outskirts['buildings']; report: Report } {
+export function outskirts(osm: Osm[], pt: (lonLat: number[]) => Vec, pack: { ring: Vec[]; h: number; how?: HeightHow }[], edge: (p: Vec) => number, within: (p: Vec) => boolean, most = TRIANGLES): { buildings: Outskirts['buildings']; report: Report } {
   const left = { 'only a roof, or under the ground': 0, 'no closed outline': 0, 'in the riding area': 0, 'smaller than 20 square metres': 0, 'past the far ground': 0 }
   const line = (g: { lat: number; lon: number }[]) => g.filter((q) => q !== null).map((q) => pt([q.lon, q.lat]))
   const own = new Grid<Vec[]>(25), first = new Map(pack.map((b) => [b.ring[0].join(), b]))
@@ -64,10 +66,10 @@ export function outskirts(osm: Osm[], pt: (lonLat: number[]) => Vec, pack: { rin
     const h = b.kind === 'yes' ? null : usual.get(`${b.kind} ${sized(b.size)}`)
     if (h) { b.h = h; b.how = 'inferred'; from['known buildings of the same kind and size']++ } else b.h = usual.get(`${sized(b.size)}`) ?? every // only the size to go by: drawn, and still marked as not known
   }
-  // ---------- What is large enough to see from inside, until the corners are used up. The rest is counted, not hidden
+  // ---------- What is large enough to see from inside, until the triangles are used up. The rest is counted, not hidden
   const show = all.map((b) => { const away = edge(b.p); return { b, ring: plainRing(b.ring, 1 + away / 400, 24), seen: (b.h * Math.sqrt(b.size)) / (away + EYE) ** 2 } }).sort((x, y) => y.seen - x.seen || (x.b.id < y.b.id ? -1 : 1)), kept: typeof show = []
   let used = 0
-  for (const s of show) { if (used + s.ring.length > corners) break; used += s.ring.length; kept.push(s) }
+  for (const s of show) { if (used + trianglesOf(s.ring) > most) break; used += trianglesOf(s.ring); kept.push(s) }
   const round = (v: number) => Math.round(v * 4) / 4, square = (p: Vec) => Math.floor(p[0] / 512) * 1000 + Math.floor(p[1] / 512)
   const say = (list: One[]) => count(list, (b) => b.how)
   const buildings = kept.sort((x, y) => square(x.b.p) - square(y.b.p) || (x.b.id < y.b.id ? -1 : 1)).map(({ b, ring }) => ({ id: b.way, ring: ring.map(([x, y]): Vec => [round(x), round(y)]), h: b.h, how: b.how }))
