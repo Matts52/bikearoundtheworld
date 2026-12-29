@@ -1,0 +1,44 @@
+# BUG-56: The South Saskatchewan River is not level
+
+Status: open. Found 2026-12-28, after Matt said the water has a lot of messed-up areas; then measured in the pack. Severity: high; the river is the middle of every Saskatoon ride. Owner: the `geospatial-engineer` agent for the level, the `rendering-engineer` agent for the shore. Evidence: [research 16](../research/16-saskatoon-and-baku-truer-to-life.md).
+
+![River Landing: the water climbs the bank beside Traffic Bridge](bug-56-river-climbs-the-bank.jpg)
+
+## What happens
+
+The river is painted at the ground's own height, and the ground under it is wrong in places. Sampled every 25 m inside the mapped river ring, in the riding box, pack `5bb0b8ce724e`:
+
+| | Height |
+|---|--:|
+| Median | 472.80 m |
+| Lowest | 471.82 m |
+| Highest | **490.40 m** |
+| More than 0.5 m off the median | 4.7% of samples |
+| More than 1 m off | 2.2% |
+
+The worst swell stands 17.6 m above the water around it, at -106.6479, 52.1297 by the east bank near University Bridge. A second, 2 to 4 m high, lies against the Traffic Bridge end at -106.6666, 52.1218: in the picture above the water visibly climbs the bank. Beyond the riding box the same ring runs 9.1 by 11.5 km over the coarse far grid, where heights range over 10.5 m.
+
+**Expected:** a river is flat from bank to bank and falls, slightly and only downstream. The shore is a line, not a smear of half-wet squares.
+
+## To reproduce
+
+`?city=saskatoon&ride=-106.6666,52.1218&look=40`, or `npm run play:shots -- --tour --city saskatoon` and open `place-idylwyld-trail.png` and `place-meewasin-bessborough.png`.
+
+## Why
+
+Saskatoon's pack has no `sea` record, so `Ground.shore` is unset and `isSea` is false everywhere. `levelOf` in `src/render/land.ts` then returns undefined — the comment says it itself: "Elsewhere water lies as high as the ground says". The water is only an OSM area painted onto the lumpy lidar ground. Baku already has the opposite: mapped rings and one level, shore squares cut along the line (`brink` in `src/render/land.ts`), the land ending as high as it came and the water flat. Nothing gives a river that treatment, because `Sea` knows one level, and a river needs a level per reach.
+
+The lidar's own reading of the water surface is mostly good — the median band is within ±0.5 m for 95% of samples — so the level per reach can come from the same survey: the low median of the cells under the ring, held monotone downstream.
+
+## Done when
+
+- Water inside the mapped river ring varies by less than 0.2 m across the river at any point, and never rises downstream. A test on the pack holds it.
+- The shore is cut along the mapped ring as Baku's is, with the brink drawn on the land side.
+- The pictures at River Landing, Meewasin Trail and both bridges have been looked at again.
+- Riders are still held out of the river, and the four bridge crossings stay open (`tests/` already cover the crossings).
+- New York's rivers are checked for the same fault and counted, fixed or filed.
+
+## Not checked
+
+- Where the real river surface sat on the day of the 2021 flight, against a gauge record. The level used is the survey's own, named as such.
+- Whether the swell at the east bank is the weir. If it is, the weir is real and wants a drop in the level there, not a smoothing-away.

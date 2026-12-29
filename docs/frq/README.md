@@ -63,6 +63,8 @@ Written 2026-12-26, then revised against the first playable version (pull reques
 | [FRQ-56](frq-56-more-life-on-the-street.md) | More life on the street | LIFE-1 | Medium, in parts | No | requested |
 | [FRQ-57](frq-57-a-rider-of-our-own.md) | A rider of our own, unlike the reference's | CITY-1, LIFE-1 | Small | No | built 2026-12-28, waiting for the player's verdict |
 | [FRQ-58](frq-58-no-work-the-player-cannot-see.md) | No work the player cannot see: stopped screens nearly free, a calm menu, a frame-rate choice | RIDE-1 | Medium, in parts | No | A, B and C in [cycle 10](../cycles/cycle-10-quiet-when-stopped.md); the player judges the fan |
+| [FRQ-59](frq-59-water-that-lies-flat.md) | Water that lies flat, in every city | CITY-1 | Medium | No | requested |
+| [FRQ-60](frq-60-the-city-beyond-the-boxes.md) | The city beyond the boxes: buildings and a skyline past the riding area | CITY-1 | Medium | No | requested |
 
 Sizes are guesses. Requirements are in [the product PRD](../prd/01-product.md).
 

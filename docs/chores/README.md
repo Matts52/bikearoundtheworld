@@ -37,6 +37,7 @@ Measuring and hosting for world-class speed. From the [performance investigation
 | [CHORE-29](chore-29-measure-on-a-quiet-machine.md) | Measure cycle 9 on a quiet machine | 0 | `performance-engineer` agent | Agreeing the budgets | open |
 | [CHORE-30](chore-30-a-gate-on-the-start.md) | A gate on the start: bytes and requests before the first pedal | 0 | `performance-engineer` agent | Holding what FRQ-25 wins | open |
 | [CHORE-31](chore-31-a-command-that-measures-the-game-at-rest.md) | A command that measures the game at rest | 0 | `performance-engineer` agent | Holding what FRQ-58 wins | done in [cycle 10](../cycles/cycle-10-quiet-when-stopped.md): `npm run perf:still` |
+| [CHORE-32](chore-32-counts-and-tiles-for-saskatoon-and-baku.md) | Count Saskatoon like the others, and carry the bike across Baku | 0 | `performance-engineer` agent | FRQ-59, FRQ-60 | open |
 
 Preparing for a photoreal city. The first two must exist before the first borrowed file comes in; the last needs Matt.
 

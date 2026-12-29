@@ -59,6 +59,8 @@ Something the game does wrong today. A bug says what happens, what should happen
 | [BUG-53](bug-53-baku-not-photoreal.md) | Baku does not look like a photograph of itself; the ground of every city could stay without its photographs | Matt, in play | High | fixed, `tests/surfaces-read.test.ts`, `tests/green.test.ts`; what is left is listed |
 | [BUG-54](bug-54-dragging-is-janky.md) | Dragging with the mouse is janky, on the bike and over the city | Matt, in play | High | fixed, `tests/game.test.ts` and `tests/flight.test.ts`; Matt has not tried it yet |
 | [BUG-55](bug-55-stopped-screens-draw-at-full-rate.md) | Stopped screens are drawn at full rate: paused costs 38 to 43% of a core, the 2D map 99.9% | Measurement | Medium; sharpest piece of FRQ-58 | fixed in [cycle 10](../cycles/cycle-10-quiet-when-stopped.md) |
+| [BUG-56](bug-56-the-river-is-not-level.md) | The South Saskatchewan River is not level: it climbs banks and swells 17.6 m | Matt, in play; then measured | High | open |
+| [BUG-57](bug-57-near-and-far-water-disagree.md) | Near water and far water are two different waters; far goes white against the sun | Matt, in play; then pictures | High | open |
 
 **Latent** means the fault is in the code and cannot be met in San Francisco or Saskatoon as they are built today. Each of these would show in Baku. BUG-2 to BUG-7 belong to [the Baku lifecycle](../cycles/baku-lifecycle.md), stage A. BUG-6 left that list on 2026-12-27: the Broadway and Stockton tunnels are downtown.
 
@@ -69,6 +71,8 @@ BUG-17 to BUG-23 were found by measuring the game as built, commit `de14df6` ([r
 BUG-48 and BUG-49 were found by measuring commit `cc9c5ec`, after the photoreal cycle ([research 14](../research/14-the-start-after-photoreal.md)). With BUG-42 they are the three causes of the slow start the player reported as [BUG-1](bug-1-slow-first-load.md); [FRQ-25](../frq/frq-25-instant-start.md) holds the plan around them.
 
 BUG-55 was found by measuring commit `70fb678` at rest ([research 15](../research/15-what-the-machine-does-when-the-player-stops.md)), after the player asked about system load on 2026-12-28. It belongs to [FRQ-58](../frq/frq-58-no-work-the-player-cannot-see.md).
+
+BUG-56 and BUG-57 came from Matt's words of 2026-12-28 — "the water has a lot of messed up areas" — pinned down in pictures and in the Saskatoon pack ([research 16](../research/16-saskatoon-and-baku-truer-to-life.md)). They belong to [FRQ-59](../frq/frq-59-water-that-lies-flat.md), water that lies flat.
 
 BUG-24 to BUG-27 are why "every city looks the exact same", in the player's words of 2026-12-27, commit `8ec54dc`. They can be met today, mostly in Saskatoon, and can be mended without any photograph. They belong to [FRQ-34](../frq/frq-34-photoreal-city.md), wave 1.
 
