@@ -5,6 +5,7 @@ import { output, texture, uv, vec3, vec4 } from 'three/tsl'
 import type { Vec } from '../geo/coords.ts'
 import { angleDiff } from '../geo/polyline.ts'
 import { light } from '../sim/signals.ts'
+import { noLight } from '../world/mouths.ts'
 import type { City } from '../world/city.ts'
 import type { Approach, Junction } from '../world/graph.ts'
 import { tileOf } from '../world/pack.ts'
@@ -27,7 +28,7 @@ export function plan(city: City, junctions: Junction[]): Plan {
   const at = (p: Vec, z: number, h: number) => pose(p[0], z, p[1], h).clone()
   for (const j of junctions) if (j.signal) for (const a of j.approaches) {
     const e = g.edges[a.edge]
-    if (!g.carMay(e, a.dir) && !g.bikeMay(e, a.dir)) continue
+    if ((!g.carMay(e, a.dir) && !g.bikeMay(e, a.dir)) || noLight(g, a)) continue // no source has a light for bicycles: BUG-35
     const path = e.src.kind === 'path', far = arms && !path ? j.approaches.filter((b) => b !== a && Math.abs(angleDiff(b.heading, a.heading + Math.PI)) < 0.5 && g.edges[b.edge].src.kind !== 'path').sort((x, y) => Math.abs(angleDiff(x.heading, a.heading + Math.PI)) - Math.abs(angleDiff(y.heading, a.heading + Math.PI)))[0] : undefined
     for (const side of path ? [1] : [1, -1]) {
       const q = beside(a, side); out.posts.push({ p: q.p, m: at(q.p, q.z, a.heading) })

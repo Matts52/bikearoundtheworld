@@ -1,6 +1,6 @@
 # BUG-36: In Baku, a rider who crosses from a street is not always told when the cars are held
 
-Status: open. The worst of it, words and a card that sent a rider over six lanes in front of cars, is mended. Found 2026-12-28 by the `cycling-safety-expert` agent in [round 2](../critiques/baku-round-2.md). Severity: high. Owners: the `traffic-engineer`, `gameplay-engineer` and `geospatial-engineer` agents. The same fault from a bikeway, and in the other cities, is [BUG-35](bug-35-bikeway-shares-green-with-crossed-cars.md).
+Status: closed 2026-12-28 but for what is under Still open. Most of it was about route cards and directions, which left the game in cycle 9. Found 2026-12-28 by the `cycling-safety-expert` agent in [round 2](../critiques/baku-round-2.md). Severity: high. Owners: the `traffic-engineer`, `gameplay-engineer` and `geospatial-engineer` agents. The same fault from a bikeway, and in the other cities, is [BUG-35](bug-35-bikeway-shares-green-with-crossed-cars.md).
 
 ## What happens
 
@@ -24,15 +24,32 @@ The critic rode 160 calm and 160 direct rides by a program, and read the words a
 - A sharp turn at 49.85884, 40.37650 crosses two phases. Nobody has checked whether a ride uses it.
 - Two of eleven merged walks are too long by the critic's ruling, at most 30 s more for each push saved (rides 14 and 85). The first note at a crossing should have at most about 25 words.
 
+## What became of each, 2026-12-28
+
+**Void, because no route, card, note or sign tells the rider when to cross any more:** pushes without a word on when to go; the sign that says "Wait" for ever; the ride that turns left at 49.84534, 40.37692; the second "Wait" that comes late; the sign that goes blank on the road; the two mapped crossings without a sign; merged walks and the length of notes. Rides 14 and 85 no longer exist.
+
+**Mended, in every city**
+
+- Simulated cyclists who turn left from a street rode from the right-hand lane across the other lanes of their own street, whose cars have the same green. They now wait for a gap, as they did for cars coming the other way, and after 40 s (ASSUMED) give the turn up and ride straight on. In Baku another rule did this already. A test tries at least 20 places in San Francisco; the old code fails at the first.
+- Drivers who turn wait for the player who rides or pushes over from a bikeway: the rule worked in Baku only.
+- The HUD shows a rider on a street that street's light, which is theirs, and a rider on a bikeway none ([BUG-35](bug-35-bikeway-shares-green-with-crossed-cars.md)).
+
+## Still open
+
+- Turning drivers wait only for a rider who is moving, at 0.5 m/s or more, or who stands in their way. For one who stands at the kerb they drive on.
+- A cyclist who turns left from a street goes by gaps on green, not while all cars are held. That is ordinary riding, but not the rule below word for word.
+- At about ten mapped crossings close to lights in Baku, cars that wait at red stand across the crossing. Not looked at again.
+- The sharp turn at 49.85884, 40.37650 crosses two phases. It is on the list of ways never held in `tests/crossings-held.test.ts`: simulated cyclists do not take it, the player can.
+- The safety critic has not looked again.
+
 ## Expected
 
 One rule for every crossing at lights, riding or pushing: go only while the cars you cross are held. One sign says so, and it never goes blank while those cars have green and the rider is at the crossing or on it.
 
 ## Done when
 
-- On the same rides, no push at lights is without a word or a sign on when to go.
-- At the 16 places with a second road, a rider who brakes early stops clear of the cars.
 - Drivers who turn give way to a rider on the crossing.
 - The safety critic has looked again.
+- Void with the routes: words and signs at each push, and stopping between two roads on the 16 places.
 
 Evidence: `artifacts/round2-safety/`. A draft that marks every crossing on the route and walks round the corners: `artifacts/route/r7`. Neither is in the repository.

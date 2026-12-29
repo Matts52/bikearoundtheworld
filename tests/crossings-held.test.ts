@@ -5,7 +5,7 @@ import { projection } from '../src/geo/coords.ts'
 import { held, light } from '../src/sim/signals.ts'
 import { SIZE, SLOW, Traffic, unheld } from '../src/sim/traffic.ts'
 import { CITIES } from '../src/world/cities.ts'
-import type { Dir } from '../src/world/graph.ts'
+import { type Dir, LaneGraph } from '../src/world/graph.ts'
 import { exits, type Mouth, mouthsOf, noLight } from '../src/world/mouths.ts'
 import { pack } from './load.ts'
 
@@ -88,3 +88,34 @@ for (const { id } of CITIES) {
     assert.ok(ways > 40 && roads >= ways && never < ways / 3, `${ways} ways over ${roads} roads, ${never} never held`)
   })
 }
+
+// BUG-36: somebody on a bike rides on the right, and turns left over the other lanes of their own street, which have the same green.
+const sf = pack('sf-wiggle')
+test('on a bike, a left turn from a street waits for the cars beside one that go straight on', { skip: sf.skip }, () => {
+  const g = sf.load().graph; let tried = 0
+  for (const j of g.junctions) if (j.signal && j.groups > 1 && tried < 25) for (const a of j.approaches) {
+    const e = g.edges[a.edge]; if (e.src.kind !== 'street' || g.lanes(e, a.dir).length < 2 || e.line.length < 60 || !g.bikeMay(e, a.dir)) continue
+    const t = new Traffic(g, 1, 0, 0), T = t as any, run = { edge: e, dir: a.dir }, left = T.exitsOf(run, 'bike').find((x: any) => x.turn > 1.2 && x.turn < 1.9), on = T.exitsOf(run, 'car').find((x: any) => Math.abs(x.turn) < 0.2)
+    if (!left || !on) continue
+    const from = T.lane(run, true, 0), n = g.lanes(e, a.dir).length, other = T.lane(run, false, a.dir === 1 ? 0 : n - 1), next = T.link(from, T.lane(left, true, 0), left)
+    if (from === other) continue
+    const base = { v: 0, a: 0, lat: 0, latGoal: 0, cleared: false, waited: 0, arrived: 0, stuck: 0, held: 0, creep: -9, bold: 1, fade: 1, going: false, byRider: false, tint: 0, blink: 0, braking: false, passing: false }
+    const put = (id: number, kind: 'bike' | 'car', leg: any, link: any, back: number, v: number) => { const [len, width] = SIZE[kind], s = leg.stopAt - len / 2 - back, q = leg.line.place(s); return { ...base, id, kind, len, width, leg, next: link, s, v, p: q.p, heading: q.heading, was: q.p, wasHeading: q.heading } }
+    const bike = put(1, 'bike', from, next, 0.5, 0), car = put(2, 'car', other, T.link(other, T.lane(on, false, Math.min(g.lanes(on.edge, on.dir).length - 1, a.dir === 1 ? 0 : n - 1)), on), 20, 9)
+    if (!T.clash(next, car.next)) continue
+    while (light(j, a.group, t.time).left < 10 || light(j, a.group, t.time).light !== 'green') t.time += 0.5
+    t.vehicles.push(bike as any); assert.equal(T.mayGo(bike, 0.5), true, `${j.id}: nobody there`)
+    t.vehicles.push(car as any); assert.equal(T.mayGo(bike, 0.5), false, `${j.id}: in front of a car that goes straight on`); tried++
+  }
+  assert.ok(tried >= 20, `${tried} places`)
+})
+test('on a short street a driver sees whoever stands beyond it', { skip: sf.skip }, () => {
+  // Three streets in a row, the middle one 3 m long. Somebody stands just past it; a driver comes at 14 m/s.
+  const nodes: [number, number][] = [[0, 0], [150, 0], [153, 0], [300, 0]], none: any = { bike: {}, speed: {}, signals: [], stops: [], bans: [], crosswalks: [], treeShapes: {}, species: [], dates: {} }
+  const g = new LaneGraph({ nodes, tracks: [], areas: [], walks: [], places: [], edges: [0, 1, 2].map((i) => ({ a: i, b: i + 1, way: i, name: 'Row', kind: 'street', cls: 'primary', pts: [nodes[i], nodes[i + 1]], fwd: 1, back: 0, mid: 0, busF: 0, busB: 0, lanesKnown: true, oneway: true, bikeBack: false, bikeOk: true, bikeLeft: false, parkL: false, parkR: false, roomL: 20, roomR: 20, bridge: false, crossF: false, crossB: false })) } as any, none, { units: 'mph', speed: 35 })
+  const t = new Traffic(g, 1, 2, 0), T = t as any; T.spawn = () => {}
+  const put = (id: number, edge: number, s: number, v: number) => { const leg = T.lane({ edge: g.edges[edge], dir: 1 }, false, 0), [len, width] = SIZE.car, q = leg.line.place(s), c: any = { id, kind: 'car', len, width, leg, next: null, s, v, a: 0, lat: 0, latGoal: 0, cleared: false, waited: 0, arrived: 0, stuck: 0, held: 0, creep: -9, bold: 1, fade: 1, going: false, byRider: false, tint: 0, blink: 0, braking: false, passing: false, p: q.p, heading: 0, was: q.p, wasHeading: 0 }; T.plan(c); t.vehicles.push(c); return c }
+  const first = put(1, 1, 1, 3), second = put(2, 0, 60, 14); let least = 99
+  for (let i = 0; i < 30 * 20; i++) { t.step(1 / 30, { p: [150, 60], heading: 0, v: 0 }); if (first.leg.run?.edge === g.edges[2] && first.s > 1) first.v = 0; least = Math.min(least, first.p[0] - second.p[0] - SIZE.car[0]) }
+  assert.ok(least > 0.5, `came within ${least.toFixed(2)} m`); assert.ok(second.p[0] > 140, `stopped at ${second.p[0].toFixed(0)} m`)
+})
