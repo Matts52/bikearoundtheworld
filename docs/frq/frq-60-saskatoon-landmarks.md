@@ -1,6 +1,6 @@
 # FRQ-60: More landmarks for Saskatoon: spires on the riverbank, Broadway and Civic Square
 
-Status: built 2026-12-28, @@S60@@. Requested 2026-12-28 by the player: more landmarks in every city, researched with photographs to build from. Requirements: CITY-1, CITY-3, EXPL-1. Size: medium, in slices; each landmark ships alone.
+Status: built 2026-12-28, all eleven candidates modelled (see Built). Requested 2026-12-28 by the player: more landmarks in every city, researched with photographs to build from. Requirements: CITY-1, CITY-3, EXPL-1. Size: medium, in slices; each landmark ships alone.
 
 ## Why
 
@@ -63,6 +63,7 @@ All eleven candidates have a model: `src/render/sights-saskatoon-churches.ts` an
 - **City Hall has no clock** in any photo found, so the model has none.
 - **The Broadway Theatre's name** is from its Commons category, as the map gives none; **Third Avenue United** is shown as St. Vincent of Lerins Orthodox Church.
 - **The Sturdy Stone Building** is made from its outline and the surveys alone; its windows and parapets are invented.
-@@E60@@
+- **Measured** on the development laptop while other builds ran, so times are rough. About 6,300 triangles for the eleven sights, of an allowance of 8,000. Time to first pedal 5.75 s before and 5.79 s after. `perf:counts`: 7 more draw calls on Broadway and 24 downtown, triangles level.
+- **Seen** by day from the street and from above the trees. At dusk: the lit marquee, the Remai Modern and four churches. On WebGL 2: the theatre and the Remai Modern.
 
 Left open: in summer and autumn the street trees hide much of the churches' fronts, as they do in the photos of 2024.

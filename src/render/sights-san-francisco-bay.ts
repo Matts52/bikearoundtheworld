@@ -46,7 +46,7 @@ export function grace(l: Landmark, city: City): Model {
   for (const y of [-11.2, 9.9]) {
     const X = 41, h = 4.9, side = (q: number) => square(q, X, y); m.round(side(h), up + 14, up + 45.4, { tint: stone, stuff: 'concrete' }); m.round(side(h), -1, up + 14, { tint: stone, stuff: 'concrete' })
     for (const ax of ['x', 'y'] as const) for (const s of [1, -1] as const) { const c = (ax === 'x' ? X : y) + s * (h + 0.04), o = ax === 'x' ? y : X; for (const k of [-1.9, 1.9]) { lancet(m, ax, s, c, o + k, up + 33.4, 2, 10, dark); lancet(m, ax, s, c, o + k, up + 20, 1.5, 7.4, dark) } }
-    for (const [a, b] of side(h)) { m.box(a - 0.75, a + 0.75, b - 0.75, b + 0.75, -1, up + 46, pale, 'concrete'); spire(m, square(0.75, a, b), up + 46, up + 49.8, pale, 'concrete') } m.band(side(h), up + 31.4, up + 32, 0.3, pale, 'concrete'); m.band(side(h), up + 45, up + 46.6, 0.3, pale, 'concrete')
+    for (const [a, b] of side(h)) { m.box(a - 0.75, a + 0.75, b - 0.75, b + 0.75, -1, up + 46, pale, 'concrete'); spire(m, square(0.75, a, b), up + 46, up + 47.4, pale, 'concrete') } m.band(side(h), up + 31.4, up + 32, 0.3, pale, 'concrete'); m.band(side(h), up + 45, up + 46.6, 0.3, pale, 'concrete')
   }
   m.loft(eight(-13.6, 0.4, 2), up + 36, eight(-13.6, 0.4, 1.7), up + 51, '#8b8f8e', 'metal'); pinnacles(m, -13.6, 0.4, 1.9, 0.3, up + 44, up + 50, up + 54, '#8b8f8e'); spire(m, eight(-13.6, 0.4, 1.6), up + 51, up + 72.4, '#7f8887', 'metal'); cross(m, -13.6, 0.4, up + 71.8, 3.2, '#c9a44c', 'y')
   return m

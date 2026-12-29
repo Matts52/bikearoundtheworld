@@ -1,6 +1,6 @@
 # FRQ-59: More landmarks for San Francisco: the park, the west side and North Beach
 
-Status: built 2026-12-28, @@S59@@. Requested 2026-12-28 by the player: more landmarks in every city, researched with photographs to build from. Requirements: CITY-1, EXPL-1. Size: medium, in slices; each landmark ships alone.
+Status: built 2026-12-28, all eleven candidates modelled (see Built). Requested 2026-12-28 by the player: more landmarks in every city, researched with photographs to build from. Requirements: CITY-1, EXPL-1. Size: medium, in slices; each landmark ships alone.
 
 ## Why
 
@@ -66,6 +66,7 @@ All eleven candidates have a model: `src/render/sights-san-francisco-west.ts` an
 - **From the start**: St Ignatius, Hamon Tower, Mission High, Saints Peter and Paul. The other seven come with their tile, and are plain blocks from afar until then (`WITH_TILE` in `src/render/monuments.ts`).
 - **The Ghirardelli sign** has no outline on record, so its place and size are written in `pipeline/sights.ts` (`bare`). Its letters are lit after dark.
 - **Oracle Park** has an inside: two decks of seats, a field, bleachers, the score board. Its arcade stands five metres back from the path along the cove; no street or path meets a wall of any new sight.
-@@E59@@
+- **Measured** on the development laptop while other builds ran, so times are rough. About 10,200 triangles for the eleven sights, of an allowance of 12,000. Time to first pedal 9.04 s before and 8.96 s after. `perf:counts` gives one of two readings at each place from run to run, with the old build as with the new (Valencia 4.29 or 5.38 million triangles); reading against like reading, the new build adds 2 draw calls and at most about 1,100 triangles.
+- **Seen** by day, at dusk (the sign, the ballpark, Saints Peter and Paul, Mission High) and on WebGL 2 (the ballpark, Saints Peter and Paul).
 
 Left open: the windmills' sails stand still. Trees planted inside a sight's surroundings are the pack's and hide some fronts. The California Academy of Sciences and SFMOMA were not modelled.
