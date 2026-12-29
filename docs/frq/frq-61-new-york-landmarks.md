@@ -1,6 +1,6 @@
 # FRQ-61: More landmarks for New York: Civic Center, the Lower East Side and both banks
 
-Status: requested, 2026-12-28, by the player: more landmarks in every city, researched with photographs to build from. Requirements: CITY-1, CITY-3, EXPL-1. Size: medium, in slices; each landmark ships alone.
+Status: built, 2026-12-28, all twelve and the two of the far skyline; not yet judged by a critic. Asked for by the player: more landmarks in every city, researched with photographs to build from. Requirements: CITY-1, CITY-3, EXPL-1. Size: medium, in slices; each landmark ships alone.
 
 ## Why
 
@@ -58,3 +58,16 @@ Photographs are on Wikimedia Commons: looked at to model by eye, never stored, c
 - Riding the Brooklyn Bridge toward Manhattan, the player can tell the Municipal Building before any label, and the arch stands at the Manhattan Bridge's foot.
 - Each new sight holds in `tests/sights.test.ts`, in its place at its height, with wrong city heights listed and their source named.
 - `npm run perf:counts` and `npm run perf:load` stay within the allowance given.
+
+## Built, 2026-12-28
+
+- All candidates have a model in `src/render/sights-new-york.ts`, each with the dates of its photos and what is INVENTED over it. `tests/sights.test.ts` holds each in its place at its height, 23 sights in all.
+- The arch of the Manhattan Bridge has one ground plan, `src/world/bridge-arch.ts`, for the picture and for what stops a rider. A test rides through the arch in three lines and between every two columns, and into each stone.
+- Those of the third slice come and go with their tile (`NEAR` in `src/render/monuments.ts`). Seen from the air they are plain blocks.
+- Added: 18,105 triangles and 1.0 MB of geometry, of the 20,000 and 1.5 MB allowed; ALLOWANCE_NOTE
+
+Left open:
+
+- Cooper Union has no pointed gables with skylights: its walls run together towards the south, and the first ones floated.
+- One Vanderbilt's crown is four plain leaning parts. The podium of 432 Park Avenue is 20 m by eye.
+- The arch's groups of figures are plain shapes, and the low plinth between its columns is left out so that a bike fits through.

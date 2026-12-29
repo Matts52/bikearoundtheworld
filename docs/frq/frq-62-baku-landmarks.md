@@ -1,6 +1,6 @@
 # FRQ-62: More landmarks for Baku: Government House, the Old City's palaces and the boulevard
 
-Status: requested, 2026-12-28, by the player: more landmarks in every city, researched with photographs to build from. Requirements: CITY-1, CITY-3, EXPL-1. Size: medium, in slices; each landmark ships alone.
+Status: built, 2026-12-28, ten of eleven; the Palace of Happiness is open, and no critic has judged them yet. Asked for by the player: more landmarks in every city, researched with photographs to build from. Requirements: CITY-1, CITY-3, EXPL-1. Size: medium, in slices; each landmark ships alone.
 
 ## Why
 
@@ -54,3 +54,17 @@ Photographs are on Wikimedia Commons: looked at to model by eye, never stored, c
 - Riding the boulevard from the funicular to 28 May, the player can tell Government House and the Carpet Museum before any label.
 - The Shirvanshahs' palace reads as the Old City's centre from the Maiden Tower.
 - Each new sight holds in `tests/sights.test.ts` (or Baku's equivalent), in its place, with every invented height marked, and `npm run perf:counts` and `npm run perf:load` stay within the allowance given.
+
+## Built, 2026-12-28
+
+- Ten candidates have a model in `src/render/sights-baku.ts`, each with the dates of its photos over it. `how` is the map's count of storeys for all but the Puppet Theatre, whose height is `unknown`. Towers, domes and minarets above that are judged by eye, and each model says so.
+- The Shirvanshahs' palace is six buildings of the map: the palace, the family's tomb, the mosque, the Divankhana, its court, and Bakuvi's tomb. Each stands on its own ground. `tests/sights.test.ts` checks that every part goes into the ground at its foot and shows above the ground uphill.
+- Names are the map's own, so `streets.names` finds the second one for six of them. The Four Seasons and the Hilton need none. The Juma Mosque and the Philharmonic have no second name on the map.
+- The Juma Mosque, Ismailiyya, the Philharmonic and the Puppet Theatre come and go with their tile. The rest stand from the start.
+- Added: 14,966 triangles and 0.9 MB of geometry, of the 15,000 and 1.2 MB allowed; ALLOWANCE_NOTE
+
+Left open:
+
+- **The Palace of Happiness.** Its front is a cut corner with three gables, and neither the photos nor the map say for sure which end of the outline that is.
+- INVENTED or worked out: the corner the Juma minaret stands on; the porch of Taza Pir on the north, away from Mecca.
+- The low white houses between Government House and the sea are the map's, with no count of storeys. The photos show an open square there, or the stands of the race. Not looked into.
