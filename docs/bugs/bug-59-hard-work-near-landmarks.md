@@ -1,6 +1,6 @@
 # BUG-59: The machine works hard near landmarks
 
-Status: open, **partly reproduced**, 2026-12-28. Reported by Matt, in play: "it also works extremely hard when near landmarks". Measured the same day, commit `27c1978`. Severity: high as the player's own complaint; the cause he met is not yet pinned down. Owner: `performance-engineer` agent to find it, then the `rendering-engineer` agent. Part of [FRQ-24](../frq/frq-24-world-class-speed.md).
+Status: open, **partly reproduced**; on 2026-12-29 riding up to two landmarks was measured and is no heavier than a street, and the standing cost was traced to the number of objects: see [Found, 2026-12-29](#found-2026-12-29). Before: 2026-12-28. Reported by Matt, in play: "it also works extremely hard when near landmarks". Measured the same day, commit `27c1978`. Severity: high as the player's own complaint; the cause he met is not yet pinned down. Owner: `performance-engineer` agent to find it, then the `rendering-engineer` agent. Part of [FRQ-24](../frq/frq-24-world-class-speed.md).
 
 ## What happens
 
@@ -64,7 +64,30 @@ Most triangles are trees at Coit Tower (2.3 of 4.5 million) and, at 8 Spruce Str
 - **Arriving, not standing.** Everything above was read after the tiles had come. Riding up to a landmark opens dense tiles at speed: that is [BUG-58](bug-58-riding-fast-works-the-machine-hard.md), and the first readings after arriving were the highest (City Hall 14.3 ms, then 10.6).
 - **The graphics card.** A model's walls and mirrored glass (`src/render/facade.ts`, `src/render/mirror.ts`) are costly for each dot and fill the screen up close. No command can see that ([CHORE-14](../chores/chore-14-time-the-graphics-card.md)). A try with three.js's timer gave a time that only followed the script's.
 
+## Found, 2026-12-29
+
+Commit `a793119`, load 3 to 12, one run of each. All of it is in [research 17](../research/17-smooth-fast-riding.md#3-near-landmarks).
+
+**Arriving is not it, at these two.** Carried 400 m up to the landmark (`scripts/probes/threads.ts --to coit`, `--city new-york --to spruce`):
+
+| | Page's process | Script, 99th | Worst | Over 16.7 ms |
+|---|--:|--:|--:|--:|
+| The Wiggle, 11.4 m/s | 95% | 15.5 | 27.6 | 8 of 993 |
+| To Coit Tower, standing half way | 62% | 11.5 | 12.5 | 0 of 721 |
+| To Coit Tower, 11.4 m/s | 87% | 14.4 | 19.2 | 2 of 1,046 |
+| To 8 Spruce Street, standing half way | 79% | 13.3 | 15.6 | 0 of 721 |
+| To 8 Spruce Street, 11.4 m/s | 105% | 14.8 | 21.2 | 3 of 1,046 |
+
+The work more at speed is what [BUG-58](bug-58-riding-fast-works-the-machine-hard.md) found on any street: the ground's workers and the browser's compiler.
+
+**Why standing costs what it does.** three.js goes through every object's own numbers, writes them and sends them again in every pass of every frame: 620 objects a frame on the Wiggle, none skipped (`scripts/probes/refresh.ts`). Ground squares are 168 of them, houses 163, trees and street things 115. It never skips an unchanged object, for two reasons: our materials are made of nodes, which three.js 0.188 takes as always changing; and under that, the main pass writes how far each dot moved, for the smoothing between frames, which makes three.js refresh everything. So script time goes with the **number of objects in each pass**, which is why fewer dots did not help. The graphics process works 50 to 60% of a core standing still as well.
+
+**Step 2 below is done. Steps 1 and 3 stand:** nobody has asked Matt, and the card is not timed.
+
 ## Where to start
+
+**Since 2026-12-29:** fewer objects in a pass, the ground's squares and the houses first: [research 17, step E](../research/17-smooth-fast-riding.md#e-fewer-objects-in-a-pass-bug-59). The list of 2026-12-28:
+
 
 1. **Ask Matt which landmark, in which city, and riding or standing.** One answer settles most of this.
 2. Ride up to Coit Tower and 8 Spruce Street at 6 and 11.4 m/s from 600 m, and compare with the same length of ordinary street.
@@ -74,7 +97,7 @@ Most triangles are trees at Coit Tower (2.3 of 4.5 million) and, at 8 Spruce Str
 ## Fixed when
 
 - The place Matt met is named here, with a measurement that shows it.
-- There, and at Coit Tower and 8 Spruce Street, script takes at most as long as on the ordinary streets of the same city in the same sitting, standing and riding up.
+- There, and at Coit Tower and 8 Spruce Street, script takes at most as long as on the ordinary streets of the same city in the same sitting, standing and riding up. Riding up already does, 2026-12-29.
 - The card's time there is known, and leaves room at 60 a second on Matt's screen.
 - The landmarks look the same: `npm run play:shots -- --tour`.
 
