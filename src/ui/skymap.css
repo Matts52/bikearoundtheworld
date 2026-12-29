@@ -1,14 +1,15 @@
 .sky { position: absolute; inset: 0; z-index: 5; pointer-events: auto; touch-action: none; cursor: grab; overflow: hidden; outline: none; user-select: none; -webkit-user-select: none; transition: opacity .35s; color: #fff }
 .sky.drag { cursor: grabbing } .sky.drag > * { pointer-events: none }
 .sky.off { opacity: 0; pointer-events: none }
-.sky .spot { position: absolute; left: 0; top: 0; padding: .28rem .6rem; border: 0; border-radius: .25rem; background: rgba(28, 28, 28, .82); color: #fff; font-size: .9rem; font-weight: 600; white-space: nowrap; will-change: transform; transition: opacity .2s }
+.sky .spot { position: absolute; left: 0; top: 0; padding: .28rem .6rem; border: 0; border-radius: .25rem; background: rgba(28, 28, 28, .82); color: #fff; font-weight: 600; white-space: nowrap; will-change: transform; transition: opacity .2s }
 .sky .spot::before { content: ''; position: absolute; left: 50%; top: 100%; height: 14px; border-left: 1px solid rgba(255, 255, 255, .75) }
 .sky .spot::after { content: ''; position: absolute; left: calc(50% - 3px); top: calc(100% + 13px); width: 7px; height: 7px; border-radius: 50%; background: #fff; box-shadow: 0 0 2px rgba(0, 0, 0, .6) }
 .sky .spot:hover, .sky .spot:focus-visible { background: #fff; color: #16181b; z-index: 2 }
 .sky .spot.away { opacity: 0; pointer-events: none }
-.sky .hint { position: absolute; left: 4.5vw; bottom: 8vh; max-width: 28rem; margin: 0; font-size: 1.05rem; line-height: 1.4; text-shadow: 0 1px 4px rgba(0, 0, 0, .75) }
-.sky .under { position: absolute; left: 0; top: 0; padding: .15rem .45rem; border-radius: .25rem; background: rgba(28, 28, 28, .6); font-size: .8rem; pointer-events: none; white-space: nowrap }
-.sky .find { position: absolute; right: 1.4rem; top: 1.4rem; width: min(17rem, calc(100vw - 2.8rem)); cursor: default }
+.sky .ask { position: absolute; left: 4.5vw; bottom: 8vh; max-width: 28rem; margin: 0; font-size: 1.05rem; line-height: 1.4; text-shadow: var(--shadow) }
+.sky .under { position: absolute; left: 0; top: 0; padding: .15rem .45rem; border-radius: .25rem; background: rgba(28, 28, 28, .82); pointer-events: none; white-space: nowrap }
+.sky .find { position: absolute; right: 1.4rem; top: 1.4rem; width: min(17rem, calc(100vw - 2.8rem)); cursor: default; z-index: 3 }
 .sky .find input { width: 100%; padding: .6rem .8rem; border: 0; border-radius: .4rem; background: rgba(28, 28, 28, .82); color: #fff } .sky .find input::placeholder { color: #cfd2d4 }
 .sky .find button { display: block; width: 100%; margin-top: 2px; border: 0; background: rgba(28, 28, 28, .82); color: #fff } .sky .find button:hover, .sky .find button:focus-visible { background: #fff; color: #16181b }
-.sky .from { position: absolute; right: 1rem; bottom: .6rem; margin: 0; font-size: .75rem; text-align: right; text-shadow: 0 1px 3px #000; max-width: 60vw }
+.sky .also { display: block; font-weight: 500; opacity: .85 } .sky .find p { margin-top: 2px; padding: .6rem .8rem; border-radius: .4rem; background: rgba(28, 28, 28, .82) }
+.sky .from { position: absolute; right: 1rem; bottom: .6rem; margin: 0; line-height: 1.25; text-align: right; text-shadow: var(--shadow); max-width: 60vw }

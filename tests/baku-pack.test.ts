@@ -203,7 +203,7 @@ it('the first ride is about 2.2 km on joined cycleways, by the water only at its
   assert.ok(line.length > 2180 && line.length < 2300, `${line.length}`)
   // The words promise water at the start and nowhere else: a harbour basin, then a park.
   const shore = city.streets.sea!.map((r) => new Line([...r, r[0]])), water = (s: number) => Math.min(...shore.map((l) => l.nearest(line.place(s).p).d)); for (let s = 5; s < 180; s += 25) assert.ok(water(s) < 40, `${s} m: ${water(s)}`); for (let s = 300; s < line.length; s += 25) assert.ok(water(s) > 80, `${s} m: ${water(s)}`)
-  const { ride: words, wander, start } = city.settings; assert.match(start, /by the water/); for (const s of [words.name, words.detail(''), wander.detail]) assert.doesNotMatch(s, /along the sea|Caspian|by the sea/)
+  const { ride: words } = city.settings; assert.match(words.detail, /^The water by the ferry terminal/); for (const s of [words.name, words.detail]) assert.doesNotMatch(s, /along the sea|Caspian|by the sea/)
   // One line, without a jump.
   for (let i = 1; i < ride.pts.length; i++) assert.ok(dist(ride.pts[i], ride.pts[i - 1]) < 120)
 })

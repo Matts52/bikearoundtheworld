@@ -26,6 +26,7 @@
     "perf:still": "node scripts/perf-still.ts",
     "perf:load": "node scripts/load.ts",
     "play:menus": "node scripts/menus.ts",
+    "play:looks": "node scripts/looks.ts",
     "check": "node scripts/check.mjs",
     "types": "tsc --noEmit",
     "test": "node --test \"tests/*.test.mjs\" \"tests/*.test.ts\"",

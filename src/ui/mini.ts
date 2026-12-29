@@ -8,7 +8,8 @@ type Box = [number, number, number, number]
 const boxes = new WeakMap<Vec[], Box>()
 const boxOf = (pts: Vec[]): Box => { let b = boxes.get(pts); if (!b) { b = [Infinity, Infinity, -Infinity, -Infinity]; for (const [x, y] of pts) { if (x < b[0]) b[0] = x; if (y < b[1]) b[1] = y; if (x > b[2]) b[2] = x; if (y > b[3]) b[3] = y } boxes.set(pts, b) } return b }
 const GREEN = new Set<AreaKind>(['park', 'wood', 'scrub', 'garden', 'dog', 'grass', 'cemetery', 'shrubs'])
-const INK = { ground: '#2a323a', green: '#33473c', water: '#22465c', small: 'rgb(214 222 228 / .5)', main: 'rgb(238 243 246 / .85)' }
+/** Lines of the smaller streets are at least 3 to 1 against every ground they cross (tests/looks.test.ts). */
+export const INK = { ground: '#2a323a', green: '#33473c', water: '#22465c', small: 'rgb(214 222 228 / .5)', main: 'rgb(238 243 246 / .85)' }
 const MAIN = /^(primary|secondary|tertiary|trunk|motorway)/
 
 /** `w` and `hgt` in the page's pixels. */

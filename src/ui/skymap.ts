@@ -5,10 +5,9 @@ import { SPOTS } from '../app/spots.ts'
 import type { P3 } from '../app/flight.ts'
 import { area } from '../geo/polyline.ts'
 import type { PackStreets } from '../world/pack.ts'
-import { h } from './dom.ts'
+import { h, metres, spoken } from './dom.ts'
 
 type Spot = NonNullable<PackStreets['spots']>[number]
-const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 /** Names for a city: the pack's own list, or else the short one kept here, or else its largest parks. */
 export function spotsOf(game: Game): Spot[] {
   const { spots, areas } = game.city.streets
@@ -38,7 +37,7 @@ export class SkyMap {
     this.game = game
     const from = this.from = h('p.from', {}, '© OpenStreetMap contributors')
     this.el = h('div.sky.off', { tabindex: 0, role: 'application', 'aria-label': 'The city from above. Arrow keys move, plus and minus come closer and go away, Q and E turn, Escape goes back down. Tab goes through the places.' },
-      h('p.hint', {}, 'Choose a place, or click anywhere. Scroll to come closer, drag to move, right-drag to turn.'), this.under, h('div.find', {}, this.find, this.found), from)
+      h('p.ask', {}, 'Choose a place, or click anywhere. Scroll to come closer, drag to move, right-drag to turn.'), this.under, h('div.find', {}, this.find, this.found), from)
     this.el.hidden = true; ui.append(this.el)
     for (const spot of spotsOf(game)) {
       const el: HTMLButtonElement = h('button.spot' as 'button', { onclick: () => { if (this.moved < 6) this.go(spot.p, spot.name, spot.look) }, onfocus: () => el.classList.remove('away') }, spot.name)
@@ -116,18 +115,15 @@ export class SkyMap {
       if (e.code === 'Enter' && e.target === el) { const { at } = f().pose; this.go([at[0], at[1]], 'Free ride') }
     })
     addEventListener('keyup', (e) => this.keys.delete(e.code)); addEventListener('blur', () => { this.keys.clear(); this.drop() })
+    this.find.addEventListener('focus', () => setTimeout(() => this.game.search.ready())) // before the first letter
     this.find.addEventListener('input', () => this.look())
     this.find.addEventListener('keydown', (e) => { if (e.key === 'Enter') this.found.querySelector('button')?.click(); if (e.key === 'ArrowDown') { e.preventDefault(); this.found.querySelector('button')?.focus() } })
   }
-  /** Names above first, then the places and streets of the pack. */
+  /** What the city has by that name (search.ts). A ride is a place to fly to as well: one lands where it begins, facing the way it goes. */
   private look() {
-    const q = plain(this.find.value.trim()), out: { name: string; also: string; p: Spot['p']; look?: number }[] = [], seen = new Set<string>()
-    const add = (name: string, also: string, p: Spot['p'], look?: number) => { const k = `${name}|${also}`; if (out.length < 7 && !seen.has(k)) { seen.add(k); out.push({ name, also, p, look }) } }
-    if (q.length > 1) {
-      const { spots, places, edges } = { spots: this.names.map((n) => n.spot), ...this.game.city.streets }
-      for (const s of spots) if (plain(s.name).includes(q)) add(s.name, '', s.p, s.look)
-      for (const starts of [true, false]) { for (const p of places) if (out.length < 7 && (starts ? plain(p.name).startsWith(q) : plain(p.name).includes(q))) add(p.name, p.street ?? '', p.p); for (const e of edges) if (out.length < 7 && e.name && e.kind === 'street' && (starts ? plain(e.name).startsWith(q) : plain(e.name).includes(q))) add(e.name, 'Street', e.pts[e.pts.length >> 1]) }
-    }
-    this.found.replaceChildren(...out.map((o) => h('button', { onclick: () => this.go(o.p, o.name, o.look) }, o.name, o.also ? h('span', {}, o.also) : null)))
+    const { game } = this, typed = this.find.value.trim(), { at } = game.sky.flight.pose, hits = typed.length > 1 ? game.search.find(typed, [at[0], at[1]], 7) : []
+    const about = (n: (typeof hits)[number]) => [game.names.beside(n.name, typed), n.detail, n.metres ? metres(n.metres, game.units) : ''].filter(Boolean).join(', ')
+    this.found.replaceChildren(...hits.map((n) => h('button', { onclick: () => this.go(n.p, n.name, n.look) }, ...spoken(game.names.pieces(n.name)), about(n) ? h('span.also', {}, about(n)) : null)),
+      ...(typed.length > 2 && !hits.length ? [h('p', { role: 'status' }, `Nothing by that name here. This map covers ${game.city.settings.covers}.`)] : []))
   }
 }
