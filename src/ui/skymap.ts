@@ -32,7 +32,7 @@ export class SkyMap {
   private under = h('div.under', { 'aria-hidden': true })
   private mouse: [number, number] | null = null
   private find = h('input', { type: 'text', placeholder: 'Find a place or street', 'aria-label': 'Find a place or street', autocomplete: 'off' })
-  private found = h('div')
+  private found = h('div.scrolls')
   constructor(game: Game, ui: HTMLElement) {
     this.game = game
     const from = this.from = h('p.from', {}, '© OpenStreetMap contributors')
@@ -108,7 +108,7 @@ export class SkyMap {
       if (e.type === 'pointerup' && was.button === 0 && this.moved < 6 && !this.held.size && e.target === el) { const p = f().pick(e.clientX, e.clientY); if (p) this.go([p[0], p[1]], 'Free ride') }
     }
     addEventListener('pointerup', up); addEventListener('pointercancel', up)
-    el.addEventListener('wheel', (e) => { e.preventDefault(); f().zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaY * (e.deltaMode ? 20 : 1))) * (e.ctrlKey ? 0.012 : 0.0035)), e.clientX, e.clientY) }, { passive: false })
+    el.addEventListener('wheel', (e) => { if (search(e)) return; e.preventDefault(); f().zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaY * (e.deltaMode ? 20 : 1))) * (e.ctrlKey ? 0.012 : 0.0035)), e.clientX, e.clientY) }, { passive: false })
     el.addEventListener('keydown', (e) => {
       if (search(e) || e.metaKey || e.ctrlKey || e.altKey) return
       if (/^(Arrow|Page|Key[WASDQERF]$|Minus|Equal|Numpad(Add|Sub))/.test(e.code)) { e.preventDefault(); this.keys.add(e.code) }
