@@ -633,7 +633,10 @@ export async function build(AREA: Area, city: (frame: Frame) => Promise<Records>
   const skyline: Tall[] = core || records.skyline ? standing.flatMap((b, id) => { const top = Math.max(b.h, ...(b.tiers ?? []).map((t) => t.h)); if (top < TALL || (core && (b.ring[0][0] < core[0] || b.ring[0][0] > core[2] || b.ring[0][1] < core[1] || b.ring[0][1] > core[3]))) return []; const ring = b.ring, { low, top: roof } = roofOf(final, ring, b.h), up = roof - b.h; return [{ id, tile: tileOf(ring[0], TILE), ring: simplify(ring, 1), foot: cm(low), top: cm(roof), ...(b.look ? { look: b.look } : {}), ...(b.tiers ? { tiers: b.tiers.map((t) => ({ ring: t.ring, top: cm(up + t.h) })) } : {}) }] }) : []
   report['tall buildings kept for the skyline'] = skyline.length
   // A river is drawn and ridden by as the sea is, and is no lake as well.
-  if (streets.flow) streets.areas = areas.filter((a) => a.kind !== 'water' || !streets.flow!.line.some((p) => inside(p, a.ring)))
+  if (streets.flow) {
+    const { line } = streets.flow, river = areas.filter((a) => a.kind === 'water' && line.some((p) => inside(p, a.ring))), name = river.find((a) => a.name)?.name
+    streets.areas = areas.filter((a) => !river.includes(a)); if (name) streets.flow = { ...streets.flow, name }
+  }
   const info: PackInfo = {
     version: PACK_VERSION, id: AREA.id, name: AREA.name, origin, bounds, boxes, ...(core ? { core } : {}), ...(skyline.length ? { skyline: true as const } : {}), ground: grids.map((o) => o.g), far, tiles: { size: TILE, have: [...tiles.keys()].sort() }, hash: '', report,
     sources: records.sources, ...(base ? { base } : {}), ...(records.sea === true ? { sea: true as const } : records.sea?.level ? { sea: records.sea.level } : {}),

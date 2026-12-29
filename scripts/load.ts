@@ -32,10 +32,11 @@ const visitor = async (browser: Awaited<ReturnType<typeof launch>>) => browser.n
 
 /** One start. `map`: through the world map, with a press on the city. Otherwise straight into the suggested ride. */
 async function begin(context: BrowserContext, map: boolean) {
-  const page = await context.newPage(), wire = await context.newCDPSession(page), asked: Request[] = []
+  const page = await context.newPage(), wire = await context.newCDPSession(page), asked: Request[] = [], under = new Set<Request>()
   page.on('pageerror', (e) => problems.add(e.message)); page.on('console', (m) => { if (m.type() === 'error') problems.add(m.text()) })
   // Playwright tells of the workers' requests too, which a session on the page alone does not see.
-  page.on('requestfinished', (r) => { if (r.url().startsWith('http')) asked.push(r) })
+  page.on('request', (r) => { if (r.url().startsWith('http')) under.add(r) }); page.on('requestfailed', (r) => under.delete(r))
+  page.on('requestfinished', (r) => { under.delete(r); if (r.url().startsWith('http')) asked.push(r) })
   await wire.send('Network.enable')
   await wire.send('Network.emulateNetworkConditions', { offline: false, latency: LATENCY, downloadThroughput: (mbit * 1e6) / 8, uploadThroughput: (mbit * 1e6) / 8 })
   await page.addInitScript((q) => {
@@ -68,8 +69,11 @@ async function begin(context: BrowserContext, map: boolean) {
   }
   await page.waitForFunction(() => (window as any).seen.riding > 0, undefined, { timeout: 120_000 })
   await page.waitForTimeout(3000); await inCity(page)
+  // A large file that is still on its way would not be counted, and the gate would pass wrongly.
+  for (const end = Date.now() + 30_000; under.size && Date.now() < end; ) await page.waitForTimeout(200)
+  for (const r of under) problems.add(`still under way after 30 s, not counted: ${r.url()}`)
   const { seen, zero, backend } = await page.evaluate(() => ({ seen: (window as any).seen as Seen, zero: performance.timeOrigin, backend: (window as any).game.view.backend as string }))
-  const got: Got[] = await Promise.all(asked.map(async (r) => { const t = r.timing(), s = await r.sizes().catch(() => null); return { url: new URL(r.url()).pathname, at: t.startTime - zero, done: t.startTime - zero + t.responseEnd, bytes: s ? s.responseBodySize + s.responseHeadersSize : 0 } }))
+  const got: Got[] = await Promise.all(asked.map(async (r) => { const t = r.timing(), s = await r.sizes().catch(() => null); if (!s) problems.add(`no size known, not counted: ${r.url()}`); return { url: new URL(r.url()).pathname, at: t.startTime - zero, done: t.startTime - zero + t.responseEnd, bytes: s ? s.responseBodySize + s.responseHeadersSize : 0 } }))
   await wire.send('HeapProfiler.collectGarbage')
   const heap = Math.round((await wire.send('Runtime.getHeapUsage')).usedSize / 1e6)
   await page.close()

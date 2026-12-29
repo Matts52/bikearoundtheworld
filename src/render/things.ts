@@ -74,7 +74,7 @@ export class Still {
     const matt = modelMaterial()
     this.trees = new StreetPools({ height: (x, y) => city.ground.height(x, y) + pavementOf(city).lift(x, y) }, grove, city.info.id); this.grove = grove; this.pools.add(grove)
     const low = new Grove(this.group, { near: 15, mid: 70, reach: 90, far: false }); this.pools.add(low) // shrubs, hedges and beds
-    const stand = standing(city.graph, city.streets, []); this.parkTrees = new ParkTrees(city, pool, grove, matt); this.parks = new ParkThings(city, pool, stand, low); this.meadow = new Meadow(city, pool, this.pools, stand, grove)
+    const stand = standing(city.graph, city.streets, [], [], city.streets.flow ? (p) => city.ground.isSea(p[0], p[1]) : undefined); this.parkTrees = new ParkTrees(city, pool, grove, matt); this.parks = new ParkThings(city, pool, stand, low); this.meadow = new Meadow(city, pool, this.pools, stand, grove)
     const own = streetMaterial(), id = city.info.id, look = lightsOf(city), mine = (geometry: THREE.BufferGeometry, tinted = false): Part[] => [{ geometry, material: own, tinted }], close = { reach: 90, shadow: true }
     const dye = { 'new-york': '#2b2d2f', saskatoon: '#d39a1e' }[id] ?? '#e4e1d6'
     this.kinds = {

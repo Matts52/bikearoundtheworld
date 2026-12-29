@@ -60,7 +60,7 @@ function wish<K extends keyof Answers>(w: Extract<Wish, { kind: K }>, give: Tran
   if (!desk) {
     desk = new Worker(new URL('./sheet-worker.ts', import.meta.url), { type: 'module' })
     desk.onmessage = (e: MessageEvent<{ id: number; error?: string; answer: never }>) => { const { id, error, answer } = e.data, w = waits.get(id); waits.delete(id); if (error) w?.no(new Error(error)); else w?.ok(answer) }
-    desk.onerror = () => { for (const w of waits.values()) w.no(new Error('the worker for pictures stopped')); waits.clear() }
+    desk.onerror = () => { desk?.terminate(); desk = null; for (const w of waits.values()) w.no(new Error('the worker for pictures stopped')); waits.clear() }
   }
   const id = ++wishes; return new Promise((ok, no) => { waits.set(id, { ok, no }); desk!.postMessage({ id, base: new URL(`${base || './'}stock/`, document.baseURI).href, ...w }, give) })
 }

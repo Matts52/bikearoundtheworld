@@ -128,7 +128,7 @@ export class View {
     await tell(0.6, 'Timing the lights'); this.signals = new Signals(this.city); this.movers = new Movers(this.city); this.walkers = new Walkers(this.city); this.scene.add(this.movers.group, this.walkers.group, this.still.group)
   }
   /** Puts up the tall buildings of the whole city. They come after the ride has begun. */
-  rise(tall: Tall[]) { if (!this.far) this.rising = Skyline.build(this.city, tall.filter((b) => !this.stand.skip.has(b.id))) }
+  rise(tall: Tall[]) { if (this.far) return; const late = new Set([...this.stand.late.values()].flat().flatMap((l) => [l.building, ...(l.also ?? []).map((o) => o.building)])); this.rising = Skyline.build(this.city, tall.filter((b) => !this.stand.skip.has(b.id) || late.has(b.id))) }
   /** The city from above. Until it is there, or where a pack has none, the skyline of tall buildings does. */
   far: Far | null = null
   /** Where the rider's own camera stands, also while the picture is taken from somewhere else. */
@@ -149,7 +149,7 @@ export class View {
   /** Starts building what stands on a tile. It appears when it is done, a few frames later. */
   raise(key: string, tile: PackTile, parked: Parked[]) { this.raze(key); this.slabs.open(key, tile); this.land.open(key, tile); this.work.set(key, this.build(key, tile, parked)) }
   private *build(key: string, tile: PackTile, parked: Parked[]): Generator<void, Standing> {
-    const gone = elsewhere(this.city, tile.buildings, this.stand.skip); this.trims.open(key, tile, gone); const houses = yield* raise(this.city, tile, this.looks, this.slant, gone), boards = shopBoards(tile.signs ?? [], this.city), { near, mid } = yield* this.still.build(key, tile, parked), lights = this.signals.build(key), marks = yield* lateSights(this.city, this.stand.late.get(key)), group = new THREE.Group(), size = this.city.info.tiles.size, [i, j] = key.split(',').map(Number)
+    const gone = elsewhere(this.city, tile.buildings, this.stand.skip); this.trims.open(key, tile, gone); const houses = yield* raise(this.city, tile, this.looks, this.slant, gone), boards = shopBoards(tile.signs ?? [], this.city), marks = yield* lateSights(this.city, this.stand.late.get(key)), { near, mid } = yield* this.still.build(key, tile, parked), lights = this.signals.build(key), /* these two put things up at once, so no pause may follow them: raze() would not know of them */ group = new THREE.Group(), size = this.city.info.tiles.size, [i, j] = key.split(',').map(Number)
     for (const m of [...houses, ...boards, ...near, ...mid, ...lights, ...marks]) group.add(m)
     group.matrixAutoUpdate = false
     return { group, near, mid: [...mid, ...boards], x: (i + 0.5) * size, y: (j + 0.5) * size }

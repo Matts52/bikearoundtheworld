@@ -108,7 +108,7 @@ export interface Walk {
 export interface StreetName { en?: string; alt?: string }
 /** The middle of a river, downstream, and how high the water stands at each of its points, metres above the zero of the ground: as the survey saw it on its day. It never rises on the way, and between two points close together it falls over a weir.
  * `how`: read from the fine survey, or from the coarse one around it. */
-export interface Flow { line: Vec[]; z: number[]; how: ('surveyed' | 'coarse')[] }
+export interface Flow { line: Vec[]; z: number[]; how: ('surveyed' | 'coarse')[]; /** As the map names the river. */ name?: string }
 export interface PackStreets {
   nodes: Vec[]; edges: PackEdge[]
   /** By the `name` of the street. A street without an entry has one name. */

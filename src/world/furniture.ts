@@ -41,7 +41,7 @@ export function* furnish(city: City, tile: PackTile, edges: Edge[]): Generator<v
   for (const { ring } of tile.buildings) { const x = ring.map((p) => p[0]), y = ring.map((p) => p[1]); walls.add(ring, Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)) }
   // Where there are bridges, nothing stands under one, in the water or on a freeway.
   const water = city.streets.areas.filter((a) => a.kind === 'water')
-  const clear = (p: Vec) => !ground.decks.size || (ground.height(p[0], p[1], Infinity) - ground.height(p[0], p[1]) < 0.5 && !water.some((a) => inside(p, a.ring)) && ![...city.graph.around(p, 9)].some((e) => e.src.kind === 'freeway' && e.line.nearest(p).d < e.section.left + 0.35))
+  const clear = (p: Vec) => !ground.decks.size || (ground.height(p[0], p[1], Infinity) - ground.height(p[0], p[1]) < 0.5 && !water.some((a) => inside(p, a.ring)) && !(city.streets.flow && ground.isSea(p[0], p[1])) && ![...city.graph.around(p, 9)].some((e) => e.src.kind === 'freeway' && e.line.nearest(p).d < e.section.left + 0.35))
   /** Stands a thing somewhere if the place is free: `room` metres to whatever stands there already. */
   const put = (list: Placed[], p: Vec, heading: number, own: Edge | null, room = 0.9, o: { c?: string; size?: number } = {}) => {
     if (own && city.settings.flushStrips) { const n = own.line.nearest(p); if (stripAt(city, own, n.side > 0 ? 1 : -1, n.s)) return false }

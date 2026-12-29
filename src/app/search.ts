@@ -81,7 +81,7 @@ export class Search {
     }
     for (const s of streets.spots ?? []) if (!told(s.name, s.p, 3000)) add(Rank.Spot, s.name, '', s.p, () => ({ p: s.p, look: s.look }), forms(s.name))
     for (const p of this.places) if ((p.kind === 'park' || p.kind === 'sight' || p.find)) { this.mine.add(p.id); if (!told(p.name, p.p, p.kind === 'park' ? 6000 : 1500)) add(p.kind === 'park' ? (/^(park|square)$/.test(p.what) ? Rank.Green : Rank.Lesser) : p.why || /attraction|museum|square|castle|viewpoint/.test(p.what) ? Rank.Green : Rank.Lesser, p.name, asNamed(p).detail, p.p, () => ({ p: p.door ?? p.p }), this.waysOf(p), p) }
-    for (const a of streets.areas) {
+    for (const a of [...streets.areas, ...(streets.flow?.name ? [{ kind: 'water', name: streets.flow.name, ring: streets.flow.line }] : [])]) {
       const [rank, what] = AREAS[a.kind] ?? []; if (!a.name || rank === undefined || !what) continue
       const on = a.ring.filter((p) => onMap(city.info, p)); if (!on.length) continue
       const mid: Vec = [on.reduce((t, p) => t + p[0], 0) / on.length, on.reduce((t, p) => t + p[1], 0) / on.length]
