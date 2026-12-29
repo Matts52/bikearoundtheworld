@@ -9,7 +9,7 @@ import { cutWindow } from './canada.ts'
 import { toNewYorkFeet } from './lambert.ts'
 import { type Area, AREAS, BAKU, type Box, chosen, DOWNTOWN, NEW_YORK, NEW_YORK_SURVEY, ORIGIN, PART, PILOT, SASKATOON, SURVEY, WEST } from './pilot-area.ts'
 import { type Box as Corners, parkBoxes, ROOFS as DEEP_ENOUGH, surveyCanopy, SURVEY as LASER } from './canopy.ts'
-import { BAKU_ALSO, mark, streetsQuery } from './map-query.ts'
+import { aroundQuery, BAKU_ALSO, mark, streetsQuery } from './map-query.ts'
 import { BAKU_FROM_ORBIT, greenUrl, readPicture } from './green.ts'
 import { onBridge } from './new-york.ts'
 import { FACADES } from './facts.ts'
@@ -49,27 +49,27 @@ function folder(P: Area): { save: Save; tidy: () => void } {
   }
 }
 
+/** One question to the map. A second server is asked where the first does not answer whole. */
+const overpass = (save: Save) => (name: string, query: string) =>
+  save(name, `https://overpass-api.de/api/interpreter#${mark(query)}`, async () => {
+    let last: unknown
+    for (const host of ['https://overpass-api.de', 'https://overpass.private.coffee']) {
+      try {
+        const data = await get(`${host}/api/interpreter`, { method: 'POST', body: new URLSearchParams({ data: query }) })
+        const json = JSON.parse(data.toString())
+        if (json.remark || !json.elements?.length) throw new Error(json.remark ?? 'empty')
+        return data
+      } catch (error) { last = error }
+    }
+    throw last
+  })
 /** Streets, parks and places. `also` asks for more in cities whose own records have less, `more` for files of their own, `sights` for more places. `part` marks the files of a second box. A question in `more` that names its own box keeps it. */
 async function openStreetMap(P: Box, save: Save, also: string[] = [], natural = 'wood|scrub|grassland', part = '', more: Record<string, string[]> = {}, sights: string[] = []) {
-  const area = `(${P.south},${P.west},${P.north},${P.east})`
-  const overpass = (name: string, query: string) => {
-    return save(name, `https://overpass-api.de/api/interpreter#${mark(query)}`, async () => {
-      let last: unknown
-      for (const host of ['https://overpass-api.de', 'https://overpass.private.coffee']) {
-        try {
-          const data = await get(`${host}/api/interpreter`, { method: 'POST', body: new URLSearchParams({ data: query }) })
-          const json = JSON.parse(data.toString())
-          if (json.remark || !json.elements?.length) throw new Error(json.remark ?? 'empty')
-          return data
-        } catch (error) { last = error }
-      }
-      throw last
-    })
-  }
-  await overpass(`osm${part}.json`, streetsQuery(P, also, natural))
-  await overpass(`places${part}.json`, placesQuery(area, sights))
-  await overpass(`parks${part}.json`, parksQuery(area))
-  for (const [name, wanted] of Object.entries(more)) await overpass(`${name}${part}.json`, `[out:json][timeout:120];(${wanted.map((q) => `${q}${q.endsWith(')') ? '' : area};`).join('')});out body geom;`)
+  const area = `(${P.south},${P.west},${P.north},${P.east})`, ask = overpass(save)
+  await ask(`osm${part}.json`, streetsQuery(P, also, natural))
+  await ask(`places${part}.json`, placesQuery(area, sights))
+  await ask(`parks${part}.json`, parksQuery(area))
+  for (const [name, wanted] of Object.entries(more)) await ask(`${name}${part}.json`, `[out:json][timeout:120];(${wanted.map((q) => `${q}${q.endsWith(')') ? '' : area};`).join('')});out body geom;`)
 }
 
 /** Runs downloads a few at a time: faster than one by one, and still polite. */
@@ -184,6 +184,7 @@ async function saskatoon(P: Area, save: Save) {
   const item = 'https://www.arcgis.com/sharing/rest/content/items/57aa82f49fff4755b90c8305b5aecfae?f=json'
   await save('roads-item.json', item, () => get(item))
   await openStreetMap(P, save, ['way[building]', 'relation[building]', 'way[natural=water]', 'relation[natural=water]', 'node[highway=crossing]', 'node[highway=stop]', 'node[highway=give_way]'])
+  await overpass(save)('around.json', aroundQuery(P))
   const near: [number, number, number, number] = [P.west - 0.004, P.south - 0.0025, P.east + 0.004, P.north + 0.0025]
   await Promise.all((['dtm', 'dsm'] as const).map((kind) => save(`${kind}.gz`, `${LIDAR}-${kind}.tif`, () => heights(`${LIDAR}-${kind}.tif`, near, 1, CANADA))))
   await save('dsm-2019.gz', ROOFS, () => heights(ROOFS, near, 1, { ...CANADA, most: 0.6 }))
@@ -200,6 +201,7 @@ async function baku(P: Area, write: Save) {
   // The shore and its piers, far enough out to close it beyond the land that can be seen.
   const wide = `(${[P.south - 0.06, P.west - 0.08, P.north + 0.06, P.east + 0.08].map((v) => v.toFixed(4)).join(',')})`
   await openStreetMap(P, save, BAKU_ALSO, undefined, '', { coast: [`way[natural=coastline]${wide}`, `way[man_made=pier]${wide}`] }, ['nwr[name][place~"^(neighbourhood|quarter|square)$"]'])
+  await overpass(save)('around.json', aroundQuery(P))
   const far: [number, number, number, number] = [P.west - 0.062, P.south - 0.047, P.east + 0.062, P.north + 0.047]
   // The whole file once, to be sure that it is the one the fit was tried on. We keep our window of it.
   await save(HEIGHTS.file, `${HEIGHTS.url}#${HEIGHTS.sha256.slice(0, 8)}`, async () => {

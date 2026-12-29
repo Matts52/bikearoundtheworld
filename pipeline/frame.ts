@@ -76,6 +76,10 @@ export interface Records {
   quarters?: true
   /** What a building the map tags as a town hall is called here. Left out: a town hall. */
   halls?: string
+  /** Every building on the map well past the riding area, for the view from afar (outskirts.ts). */
+  around?: Osm[]
+  /** Metres: buildings this tall anywhere in the riding area are kept for the skyline. */
+  skyline?: number
   /** Sights to draw from far away. `kept` are the buildings of the pack, in the order of their numbers. */
   landmarks?: (kept: { ring: Vec[] }[], streets: PackStreets) => Landmark[]
   /** Sights beyond the riding area, which are no buildings of the pack. */

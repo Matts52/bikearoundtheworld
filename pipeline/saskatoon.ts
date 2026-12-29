@@ -157,6 +157,7 @@ export async function saskatoon({ raw, taken, pt, toLonLat, inArea, osm }: Frame
   }
 
   return {
+    around: JSON.parse(raw('around.json').toString()).elements, skyline: 30,
     surface, far, base: 450, buildings, peak, kerbside: [], plain, bikeways: bikeways.read, tell: bikeways.tell, fit, road, decks, trees,
     dates: { parkTrees: '', bikeways: mapped, speeds: listed, stops: listed, signals: listed, buildings: '2021, towers 2019' },
     tally: { bikeways: {}, get joins() { return { 'street ends by who must stop': tallied, 'streets matched by place, names differ': renamed.size, 'what records say of buildings': factsTally } }, get trees() { return crowns } },
@@ -165,7 +166,7 @@ export async function saskatoon({ raw, taken, pt, toLonLat, inArea, osm }: Frame
       city: { name: 'City of Saskatoon, Open Data', licence: 'City of Saskatoon open data terms', taken: taken('roads.geojson'), url: 'https://opendata.saskatoon.ca' },
       ground: { name: 'Natural Resources Canada, height survey of 2021, and of 2019 for towers', licence: 'Open Government Licence - Canada 2.0', taken: taken('dtm.gz'), url: 'https://open.canada.ca/en/open-government-licence-canada' },
     },
-    licence: 'streets.json, city.json, ground.bin and tiles contain information from OpenStreetMap, © OpenStreetMap contributors, and are available under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).\ncity.json also holds speed limits, signals, stop and yield signs from "Road Network - Divided", City of Saskatoon Open Data (https://opendata.saskatoon.ca), fitted to OpenStreetMap streets. All rights, title and interest in that information remain vested in the City of Saskatoon, which gives no warranty of its accuracy.\nground.bin, far.bin, the bridge decks in city.json, and the building heights and trees in tiles contain information licensed under the Open Government Licence - Canada (Natural Resources Canada: HRDEM lidar surveys of 2019 and 2021, MRDEM-30).\nMade by pipeline/build.ts in the project this pack comes with.\n',
+    licence: 'streets.json, city.json, ground.bin, skyline.json, outskirts.json, overview.bin and tiles contain information from OpenStreetMap, © OpenStreetMap contributors, and are available under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).\ncity.json also holds speed limits, signals, stop and yield signs from "Road Network - Divided", City of Saskatoon Open Data (https://opendata.saskatoon.ca), fitted to OpenStreetMap streets. All rights, title and interest in that information remain vested in the City of Saskatoon, which gives no warranty of its accuracy.\nground.bin, far.bin, the bridge decks in city.json, and the building heights and trees in tiles contain information licensed under the Open Government Licence - Canada (Natural Resources Canada: HRDEM lidar surveys of 2019 and 2021, MRDEM-30).\nMade by pipeline/build.ts in the project this pack comes with.\n',
     joins: () => { console.log('street ends with no record:', lost); console.log('matched by place:', [...renamed], count(buildings, (b) => (b.h === 3.2 ? 'assumed' : 'surveyed')), heights) },
   }
 }
