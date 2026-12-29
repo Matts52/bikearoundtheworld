@@ -8,7 +8,8 @@ export const mix = (a: Vec, b: Vec, t: number): Vec => [lerp(a[0], b[0], t), ler
 /** Walls with windows under a roof with a ridge along x or y, and a gable of the wall's own stuff at each end. `over`: how far the gable stands above the roof. */
 export function hall(m: Model, along: 'x' | 'y', x0: number, x1: number, y0: number, y1: number, eave: number, ridge: number, skin: Skin, roof: string, over = 0.4, stuff: Stuff = 'shingles') {
   m.round(rect(x0, x1, y0, y1), -1, eave, skin)
-  if (along === 'x') m.ridge(x0, x1, y0 - 0.3, y1 + 0.3, eave, ridge, roof, stuff)
+  // The slopes alone: a roof's own end would lie in the gable's plane.
+  if (along === 'x') { const c = (y0 + y1) / 2; m.quad([x0, y0 - 0.3, eave], [x1, y0 - 0.3, eave], [x1, c, ridge], [x0, c, ridge], roof, stuff); m.quad([x1, y1 + 0.3, eave], [x0, y1 + 0.3, eave], [x0, c, ridge], [x1, c, ridge], roof, stuff) }
   else { const c = (x0 + x1) / 2; m.quad([x1 + 0.3, y0, eave], [x1 + 0.3, y1, eave], [c, y1, ridge], [c, y0, ridge], roof, stuff); m.quad([x0 - 0.3, y1, eave], [x0 - 0.3, y0, eave], [c, y0, ridge], [c, y1, ridge], roof, stuff) }
   const [a, b] = along === 'x' ? [y0, y1] : [x0, x1], shape: Vec[] = [[a, eave - 0.3], [b, eave - 0.3], [b, eave + over], [(a + b) / 2, ridge + over], [a, eave + over]]
   for (const [d, s] of along === 'x' ? [[x0, 1], [x1, -1]] : [[y0, 1], [y1, -1]]) m.plate(along === 'x' ? 'x' : 'y', shape, d, d + s * 0.6, skin.tint, skin.stuff)

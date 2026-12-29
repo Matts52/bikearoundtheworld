@@ -10,7 +10,7 @@ import { cross, disc, eight, hall, lancet, lerp, pinnacles, spire } from './sigh
 
 /** Red brick with pale bands, a tower over the door, an open eight-sided belfry and a green spire. x runs towards the front. */
 export function stPaul(l: Landmark, city: City): Model {
-  const { mid, turn } = boxOf(l.pts), m = new Model(l, city, mid, quarter(turn, -107)), brick = '#7f4736', stone = '#cbbd9f', slate = '#5d5f5c', green = '#56695a', dark = '#3b3d40'
+  const { mid, turn } = boxOf(l.pts), m = new Model(l, city, mid, quarter(turn, -107)), brick = '#70493d', stone = '#cbbd9f', slate = '#5d5f5c', green = '#56695a', dark = '#3b3d40'
   const skin: Skin = { tint: brick, stuff: 'brickRed', trim: stone, pitch: 4.2, tall: 11.5, win: [1.3, 4.6, 4], rise: 0.65, round: 'arch', frame: 6 }
   m.block(m.ring, -1, 3.8, { ...skin, tall: 4, win: [1.1, 1.6, 1.1] }, '#8a8680'); m.block(rect(-18, -5.4, -4.4, 6), 3, 7.4, { ...skin, tall: 3.6, win: [1.1, 1.7, 0.9] }, '#8a8680')
   hall(m, 'x', -11.5, 17, 0.4, 13.3, 11.6, 16.4, skin, slate, 0.5); m.round(circle(-11.5, 6.9, 5, 10), -1, 9.6, skin); spire(m, circle(-11.5, 6.9, 5.3, 10), 9.6, 14.4, slate)
@@ -24,7 +24,7 @@ export function stPaul(l: Landmark, city: City): Model {
 
 /** Red brick and terracotta, a cross in plan, with the tallest spire of the riverbank, itself of brick. x runs towards the river. */
 export function stJohn(l: Landmark, city: City): Model {
-  const { mid, turn } = boxOf(l.pts), m = new Model(l, city, mid, quarter(turn, -16)), T = m.top + 2, brick = '#8c443a', clay = '#b9784f', slate = '#5b6266', glass = '#59646c'
+  const { mid, turn } = boxOf(l.pts), m = new Model(l, city, mid, quarter(turn, -16)), T = m.top + 2, brick = '#7a473e', clay = '#b9784f', slate = '#5b6266', glass = '#59646c'
   const skin: Skin = { tint: brick, stuff: 'brickRed', trim: clay, pitch: 4.4, tall: 10.6, win: [2, 5, 2.6], rise: 1.6, frame: 6, panes: 'three', round: 'stone' }
   m.block(m.ring, -1, 5, { ...skin, tall: 5, win: [1.2, 2, 1.6], rise: 0.8 }, '#85837d'); hall(m, 'x', -22.4, 21.4, -7.8, 7.6, 10.6, 16.4, skin, slate, 0.7); hall(m, 'y', 2.6, 12.4, -13.8, 13.8, 10.4, 15, skin, slate, 0.7); m.round(circle(21.2, -0.4, 5.6, 10), -1, 10.8, { ...skin, pitch: 3.6 }); spire(m, circle(21.2, -0.4, 5.9, 10), 10.8, 15.8, slate)
   for (const s of [1, -1] as const) { const y = s * 13.85; for (const [w, h, o, tint] of [[4.6, 7.2, 0, clay], [3.9, 6.5, 0.05, glass]] as const) lancet(m, 'y', s, y + s * o, 7.5, 3, w, h, tint, o ? 'metal' : 'stone'); for (const o of [-0.65, 0.65]) m.box(7.5 + o - 0.09, 7.5 + o + 0.09, Math.min(y, y + s * 0.12), Math.max(y, y + s * 0.12), 3, 7.6, clay) }
@@ -44,7 +44,7 @@ export function knox(l: Landmark, city: City): Model {
   // Gables in steps, higher than the roofs, with a pale coping, and the window in each.
   for (const [ax, s, d, c, h] of [['x', 1, 18.4, 0.1, 5.6], ['x', -1, -18.4, 0.1, 5.6], ['y', 1, 12.4, -2.55, 6.8], ['y', -1, -12.4, -2.55, 6.8]] as const) {
     const steps: Vec[] = [[1, 12.8], [1, 15.4], [0.72, 15.8], [0.68, 17.6], [0.42, 18], [0.38, 19.6], [0.2, 20.2]], half = steps.map(([u, z]): Vec => [c + u * h, z]), other = steps.map(([u, z]): Vec => [c - u * h, z]).reverse(); m.plate(ax, [[c - h, -1], [c + h, -1], ...half, ...other], d - s * 0.5, d + s * 0.35, brick, 'brickOld'); const o = d + s * 0.38
-    for (const u of [0.86, 0.55, 0.2]) { const z = u > 0.8 ? 15.6 : u > 0.5 ? 17.8 : 20.2, w = u > 0.3 ? 0.17 : 0.21; for (const q of u > 0.3 ? [-1, 1] : [0]) { const y = c + q * u * h; if (ax === 'x') m.box(d - 0.6, d + 0.6, y - w * h, y + w * h, z, z + 0.35, stone); else m.box(y - w * h, y + w * h, d - 0.6, d + 0.6, z, z + 0.35, stone) } }
+    for (const u of [0.86, 0.55, 0.2]) { const z = u > 0.8 ? 15.6 : u > 0.5 ? 17.8 : 20.2, w = u > 0.3 ? 0.145 : 0.2; for (const q of u > 0.3 ? [-1, 1] : [0]) { const y = c + q * u * h; if (ax === 'x') m.box(Math.min(d - s * 0.52, d + s * 0.45), Math.max(d - s * 0.52, d + s * 0.45), y - w * h, y + w * h, z, z + 0.35, stone); else m.box(y - w * h, y + w * h, Math.min(d - s * 0.52, d + s * 0.45), Math.max(d - s * 0.52, d + s * 0.45), z, z + 0.35, stone) } }
     lancet(m, ax, s, o, c, 6, h * 1.15, 10.4, stone, 'stone'); lancet(m, ax, s, o + s * 0.05, c, 6.3, h * 1.02, 9.6, glass, 'metal'); for (const q of [-1, 1]) { const y = c + q * h * 0.19; if (ax === 'x') m.box(Math.min(o, o + s * 0.3), Math.max(o, o + s * 0.3), y - 0.2, y + 0.2, 6, 14.4, stone); else m.box(y - 0.2, y + 0.2, Math.min(o, o + s * 0.3), Math.max(o, o + s * 0.3), 6, 14.4, stone) }
     if (ax === 'x' && s > 0) { m.plate('x', [[c - 2.9, -1], [c + 2.9, -1], [c + 2.9, 4.6], [c, 5.8], [c - 2.9, 4.6]], o - 0.2, o + 0.7, stone); lancet(m, 'x', 1, o + 0.74, c, 0.3, 4, 4.2, '#8a5630', 'paint', true) }
     for (const q of [-1, 1]) { const y = c + q * h * 0.93; if (ax === 'x') m.box(Math.min(d, d + s), Math.max(d, d + s), y - 0.45, y + 0.45, -1, 13.4, brick, 'brickOld'); else m.box(y - 0.45, y + 0.45, Math.min(d, d + s), Math.max(d, d + s), -1, 13.4, brick, 'brickOld') }

@@ -1,6 +1,6 @@
 # FRQ-60: More landmarks for Saskatoon: spires on the riverbank, Broadway and Civic Square
 
-Status: requested, 2026-12-28, by the player: more landmarks in every city, researched with photographs to build from. Requirements: CITY-1, CITY-3, EXPL-1. Size: medium, in slices; each landmark ships alone.
+Status: built 2026-12-28, @@S60@@. Requested 2026-12-28 by the player: more landmarks in every city, researched with photographs to build from. Requirements: CITY-1, CITY-3, EXPL-1. Size: medium, in slices; each landmark ships alone.
 
 ## Why
 
@@ -52,3 +52,17 @@ Photographs are on Wikimedia Commons: looked at to model by eye, never stored, c
 - Riding the Meewasin trail past Kiwanis Park, the player can tell the two cathedrals apart before any label.
 - The Broadway Theatre's marquee reads from the street and is lit after dark.
 - Each new sight holds in `tests/sights.test.ts`, in its place at its height, and `npm run perf:counts` and `npm run perf:load` stay within the allowance given.
+
+## Built, 2026-12-28
+
+All eleven candidates have a model: `src/render/sights-saskatoon-churches.ts` and `src/render/sights-saskatoon-town.ts`.
+
+- **Heights** are from the surveys of 2019 and 2021. They see one point a metre and miss the last of a thin spire, so the tips of St Paul's and St John's go on 3 and 2 m past the highest point, by eye.
+- **From the start**: the two cathedrals. The other nine come with their tile (`WITH_TILE` in `src/render/monuments.ts`); Knox has no spire, so it does too.
+- **The Remai Modern was not in the pack at all**: a path runs through its outline, and the build takes such buildings away. `sightsOf` now also looks among those. The lowest point over the paths and the drive under it is 5.9 m, and no wall stands across them.
+- **City Hall has no clock** in any photo found, so the model has none.
+- **The Broadway Theatre's name** is from its Commons category, as the map gives none; **Third Avenue United** is shown as St. Vincent of Lerins Orthodox Church.
+- **The Sturdy Stone Building** is made from its outline and the surveys alone; its windows and parapets are invented.
+@@E60@@
+
+Left open: in summer and autumn the street trees hide much of the churches' fronts, as they do in the photos of 2024.
