@@ -21,6 +21,11 @@ test('let go in motion, the ground runs on and comes to rest; after a pause or w
   const on = run(false, false); assert.ok(on[0] > 5); for (let i = 1; i < on.length; i++) assert.ok(on[i] <= on[i - 1] + 1e-9); assert.equal(on.at(-1), 0)
   for (const s of [run(true, false), run(false, true)]) assert.ok(Math.max(...s) < 1e-6)
 })
+test('north up turns the shortest way round, and the place in the middle stays', () => {
+  const f = flight(); f.start([100, 200], 1); f.swing(Math.PI * 4 - 0.4, 0); for (let i = 0; i < 300; i++) f.step(1 / 60, home)
+  const was = f.pose.turn; f.face(Math.PI / 2); for (let i = 0; i < 300; i++) f.step(1 / 60, home)
+  assert.ok(Math.abs(Math.sin(f.pose.turn - Math.PI / 2)) < 1e-6 && Math.cos(f.pose.turn - Math.PI / 2) > 0); assert.ok(Math.abs(f.pose.turn - was) <= Math.PI); assert.ok(Math.hypot(f.pose.at[0] - 100, f.pose.at[1] - 200) < 1e-6)
+})
 test('a hand at the horizon does not throw the city away', () => {
   const f = flight(); f.start([0, 0], 1); f.swing(0, -1); for (let i = 0; i < 120; i++) f.step(1 / 60, home)
   f.grab(800, 5); for (let i = 0; i < 40; i++) { const a = [...f.pose.at]; f.pull(800, 5 + i * 5); f.step(1 / 60, home); assert.ok(Math.hypot(f.pose.at[0] - a[0], f.pose.at[1] - a[1]) < f.pose.far * 0.3) }

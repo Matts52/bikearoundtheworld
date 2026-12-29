@@ -17,6 +17,9 @@ export function spotsOf(game: Game): Spot[] {
   return areas.filter((a) => a.kind === 'park' && a.name).map((a) => ({ a, size: Math.abs(area(a.ring)) })).sort((a, b) => b.size - a.size).filter(({ a }) => !seen.has(a.name) && seen.add(a.name)).slice(0, 12).map(({ a }, i) => ({ name: a.name, p: [a.ring.reduce((s, p) => s + p[0], 0) / a.ring.length, a.ring.reduce((s, p) => s + p[1], 0) / a.ring.length], rank: i < 4 ? 1 : i < 8 ? 2 : 3 }))
 }
 
+/** One press of a turn button. */
+const STEP = Math.PI / 4
+
 export class SkyMap {
   readonly el: HTMLElement
   private game: Game
@@ -31,13 +34,16 @@ export class SkyMap {
   private running = false
   private under = h('div.under', { 'aria-hidden': true })
   private mouse: [number, number] | null = null
+  /** North on the screen, and the turn it was last drawn for. */
+  private needle = h('i', { 'aria-hidden': true }, '↑')
+  private turned = NaN
   private find = h('input', { type: 'text', placeholder: 'Find a place or street', 'aria-label': 'Find a place or street', autocomplete: 'off' })
   private found = h('div.scrolls')
   constructor(game: Game, ui: HTMLElement) {
     this.game = game
     const from = this.from = h('p.from', {}, '© OpenStreetMap contributors')
     this.el = h('div.sky.off', { tabindex: 0, role: 'application', 'aria-label': 'The city from above. Arrow keys move, plus and minus come closer and go away, Q and E turn, Escape goes back down. Tab goes through the places.' },
-      h('p.ask', {}, 'Choose a place, or click anywhere. Scroll to come closer, drag to move, right-drag to turn.'), this.under, h('div.find', {}, this.find, this.found), from)
+      h('p.ask', {}, 'Choose a place, or click anywhere. Scroll to come closer, drag to move, right-drag to turn.'), this.compass(), this.under, h('div.find', {}, this.find, this.found), from)
     this.el.hidden = true; ui.append(this.el)
     for (const spot of spotsOf(game)) {
       const el: HTMLButtonElement = h('button.spot' as 'button', { onclick: () => { if (this.moved < 6) this.go(spot.p, spot.name, spot.look) }, onfocus: () => el.classList.remove('away') }, spot.name)
@@ -45,6 +51,11 @@ export class SkyMap {
     }
     this.names.sort((a, b) => a.spot.rank - b.spot.rank)
     this.listen()
+  }
+  /** Turning by a press, for who has no second button or does not know of it. */
+  private compass() {
+    const f = () => this.game.sky.flight, button = (name: string, act: () => void, ...face: (Node | string)[]) => h('button', { 'aria-label': name, title: name, onclick: act }, ...face)
+    return h('div.turn', { role: 'group', 'aria-label': 'Turn the map' }, button('Turn left', () => f().swing(STEP, 0), '↺'), button('North up', () => f().face(Math.PI / 2), this.needle, h('b', {}, 'N')), button('Turn right', () => f().swing(-STEP, 0), '↻'))
   }
   /** Climbs from the ride. */
   open(): boolean { const up = this.game.sky.rise(); if (up) this.show(); return up }
@@ -76,15 +87,16 @@ export class SkyMap {
       const focus = document.activeElement === n.el, fits = shown && q !== null && x > 4 && y > 4 && x + n.wide < w - 4 && y < high - 40 && (focus || (n.spot.rank <= least && q.far < Math.max(9000, f.pose.far * 3) && !taken.some(([a, b, c, d]) => x < c && x + n.wide > a && y < d && y + 46 > b)))
       n.el.classList.toggle('away', !fits); if (q) n.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; if (fits) taken.push([x - 5, y - 4, x + n.wide + 5, y + 46])
     }
+    if (f.pose.turn !== this.turned) { this.turned = f.pose.turn; this.needle.style.transform = `rotate(${(this.turned - Math.PI / 2).toFixed(3)}rad)` }
     const p = this.mouse && f.way === 'over' && !this.held.size ? f.pick(...this.mouse) : null, s = p ? this.game.snap([p[0], p[1]]) : null, street = s?.edge.src.name
     this.under.hidden = !street; if (street && this.mouse) { this.under.textContent = street; this.under.style.transform = `translate(${this.mouse[0] + 16}px, ${this.mouse[1] + 14}px)` }
   }
 
   private listen() {
     const el = this.el, f = () => this.game.sky.flight, two = () => { const [a, b] = [...this.held.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1, turn: Math.atan2(b.y - a.y, b.x - a.x) } }
-    const search = (e: Event) => this.find.parentElement!.contains(e.target as Node)
+    const search = (e: Event) => this.find.parentElement!.contains(e.target as Node), onTurn = (e: Event) => (e.target as Element).closest('.turn') !== null
     el.addEventListener('contextmenu', (e) => e.preventDefault())
-    el.addEventListener('pointerdown', (e) => { if (search(e)) return; if (!this.held.size) this.moved = 0; this.held.set(e.pointerId, { x: e.clientX, y: e.clientY, button: e.button }); this.panning = false; f().letGo(true); if (e.target === el) el.focus({ preventScroll: true }) })
+    el.addEventListener('pointerdown', (e) => { if (search(e) || onTurn(e)) return; if (!this.held.size) this.moved = 0; this.held.set(e.pointerId, { x: e.clientX, y: e.clientY, button: e.button }); this.panning = false; f().letGo(true); if (e.target === el) el.focus({ preventScroll: true }) })
     // The window is asked and not the map, so that a drag may begin on a name and still end as a click when it does not move.
     addEventListener('pointermove', (e) => {
       this.mouse = e.target === el && e.pointerType === 'mouse' ? [e.clientX, e.clientY] : null
@@ -108,7 +120,13 @@ export class SkyMap {
       if (e.type === 'pointerup' && was.button === 0 && this.moved < 6 && !this.held.size && e.target === el) { const p = f().pick(e.clientX, e.clientY); if (p) this.go([p[0], p[1]], 'Free ride') }
     }
     addEventListener('pointerup', up); addEventListener('pointercancel', up)
-    el.addEventListener('wheel', (e) => { if (search(e)) return; e.preventDefault(); f().zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaY * (e.deltaMode ? 20 : 1))) * (e.ctrlKey ? 0.012 : 0.0035)), e.clientX, e.clientY) }, { passive: false })
+    el.addEventListener('wheel', (e) => {
+      if (search(e)) return; e.preventDefault()
+      const by = (d: number) => Math.max(-60, Math.min(60, d * (e.deltaMode ? 20 : 1)))
+      // Sideways, by two fingers or with Shift held, turns. It goes the way a right-drag does: ctrlKey is a pinch.
+      if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) f().swing(by(e.deltaX) * 0.005, 0)
+      else f().zoom(Math.exp(by(e.deltaY) * (e.ctrlKey ? 0.012 : 0.0035)), e.clientX, e.clientY)
+    }, { passive: false })
     el.addEventListener('keydown', (e) => {
       if (search(e) || e.metaKey || e.ctrlKey || e.altKey) return
       if (/^(Arrow|Page|Key[WASDQERF]$|Minus|Equal|Numpad(Add|Sub))/.test(e.code)) { e.preventDefault(); this.keys.add(e.code) }

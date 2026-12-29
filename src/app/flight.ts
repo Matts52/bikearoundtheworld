@@ -145,6 +145,8 @@ export class Flight {
   slide(right: number, ahead: number) { if (this.way !== 'over') return; const w = this.want, d = w.far, c = Math.cos(w.turn), s = Math.sin(w.turn); this.keep({ ...w, at: [w.at[0] + (c * ahead + s * right) * d, w.at[1] + (s * ahead - c * right) * d, w.at[2]] }) }
   /** `byHand`: the view keeps up with a drag; keys ease it. */
   swing(turn: number, tilt: number, byHand = false) { this.swinging = byHand; if (this.way === 'over') this.keep({ ...this.want, turn: this.want.turn + turn, tilt: this.want.tilt + tilt }) }
+  /** Turns the shortest way round to look that way, radians, 0 east. */
+  face(turn: number) { this.swing(angleDiff(turn, this.want.turn), 0) }
   /** Nearer (less than 1) or further, towards a place on the screen. */
   zoom(times: number, x = this.size[0] / 2, y = this.size[1] / 2) {
     if (this.way !== 'over') return
