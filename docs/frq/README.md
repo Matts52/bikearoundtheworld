@@ -67,6 +67,9 @@ Written 2026-12-26, then revised against the first playable version (pull reques
 | [FRQ-60](frq-60-saskatoon-landmarks.md) | More landmarks for Saskatoon: spires on the riverbank, Broadway and Civic Square | CITY-1, CITY-3, EXPL-1 | Medium, in slices | No | requested |
 | [FRQ-61](frq-61-new-york-landmarks.md) | More landmarks for New York: Civic Center, the Lower East Side and both banks | CITY-1, CITY-3, EXPL-1 | Medium, in slices | No | requested |
 | [FRQ-62](frq-62-baku-landmarks.md) | More landmarks for Baku: Government House, the Old City's palaces and the boulevard | CITY-1, CITY-3, EXPL-1 | Medium, in slices | No | requested |
+| [FRQ-63](frq-63-water-that-lies-flat.md) | Water that lies flat, in every city | CITY-1 | Medium | No | requested |
+| [FRQ-64](frq-64-the-city-beyond-the-boxes.md) | The city beyond the boxes: buildings and a skyline past the riding area | CITY-1 | Medium | No | requested |
+| [FRQ-65](frq-65-water-that-acts-like-water.md) | Water that looks and acts like water: waves on rivers, current, a living shore | CITY-1 | Medium; after FRQ-63 | No | requested |
 
 Sizes are guesses. Requirements are in [the product PRD](../prd/01-product.md).
 
