@@ -1,11 +1,12 @@
 // What is drawn as masonry in Baku is what stops the rider: the walls and gates of the Old City and the railing by the sea, all from src/world/masonry.ts.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { Vec } from '../src/geo/coords.ts'
+import { projection, type Vec } from '../src/geo/coords.ts'
 import { dist, inside, Line } from '../src/geo/polyline.ts'
 import type { City } from '../src/world/city.ts'
 import { broadPlan, curtains, faces, footing, frontsOf, GATES, gatePlan, gatesOf, masonryOf, near, OPEN, plans, POST, railing, THICK } from '../src/world/masonry.ts'
 import { Solid } from '../src/world/solid.ts'
+import { walls } from '../src/render/walls.ts'
 import { pack, saskatoon, skip } from './load.ts'
 
 const baku = pack('baku'), R = 0.32 // as wide as the game takes a rider to be
@@ -71,4 +72,12 @@ test('a city without masonry has the walls it had: the sides of its buildings an
     for (const key of city.info.tiles.have.slice(0, 12)) { const tile = p.tile(key); a.open(key, tile); b.open(key, tile); assert.equal((b as unknown as { tiles: Map<string, { walls: unknown[] }> }).tiles.get(key)!.walls.length, tile.buildings.flatMap((o) => o.ring.filter((q, i) => dist(q, o.ring[(i + 1) % o.ring.length]) > 0.1)).length) }
     assert.deepEqual(b, a)
   }
+})
+test('BUG-40: iron bars fill the arch of the small north gate over a rider\'s head, nowhere lower, and the game has words for it', { skip: baku.skip }, () => {
+  const city = baku.load(), g = gatesOf(city).filter((o) => o.iron); assert.equal(g.length, 1); assert.match(g[0].photo, /2026/)
+  const { put, back, L } = gatePlan(city, g[0]), zero = Math.max(...[2, L / 2, L - 2].map((x) => city.ground.height(...put(x, 0)))), way = put(L / 2, g[0].deep / 2 - back)
+  let bars = 0; const work = walls(city); let s = work.next(); while (!s.done) s = work.next()
+  for (const m of s.value) { const p = m.geometry.getAttribute('position'), c = m.geometry.getAttribute('color'); for (let i = 0; i < p.count; i++) if (c.getX(i) < 0.02 && dist([p.getX(i), -p.getZ(i)], way) < g[0].half + 0.1 && Math.abs(c.getX(i) - c.getZ(i)) < 0.005) { bars++; assert.ok(p.getY(i) > zero + 2.2, `a bar at ${(p.getY(i) - zero).toFixed(2)} m`) } }
+  assert.ok(bars > 60, `${bars}`)
+  const words = city.settings.words ?? []; assert.equal(words.length, 1); assert.match(words[0].text, /may be shut/); assert.ok(dist(projection(city.info.origin).toLocal(...words[0].at), way) < 5)
 })

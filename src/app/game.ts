@@ -104,6 +104,9 @@ export class Game {
   private rough = 0
   /** Steps spent pedalling without getting anywhere, and the way to turn out of it. */
   private jam = 0
+  /** Where the bike last got a foot further while pedalling, and for how many steps it has not since. */
+  private foot: Vec = [0, 0]
+  private idle = 0
   private out = 1
   private noteId = 0
   private cool = 0
@@ -125,7 +128,7 @@ export class Game {
     this.places = city.streets.places.filter((p) => p.find)
     if (this.id === HOME) store.data.found = foundIds(store.data.found, this.places) // names alone are from before there was a second city
     this.found = new Set(store.data.found); this.search = new Search(city)
-    this.solid = new Solid(city.graph, city.info.tiles.size, undefined, city.ground, city.streets.areas, masonryOf(city))
+    this.solid = new Solid(city.graph, city.info.tiles.size, undefined, city.ground, city.streets.areas, masonryOf(city), city)
     this.nearby = new Nearby(city, fetch, (key, tile) => this.view.raise(key, tile, this.solid.open(key, tile)), (key) => { this.solid.close(key); this.view.raze(key) })
     this.bike = newBike([0, 0], 0); this.traffic = new Traffic(city.graph, seed, 0, 0, 0, city.ground)
     this.sky = new Sky(this)
@@ -200,7 +203,7 @@ export class Game {
     const { p, heading, z } = start
     this.keepRide()
     const call = ++this.begun // a later start wins over one that is still fetching
-    this.starting = true; this.held = 0; this.auto = auto; this.bike = newBike(p, heading, z); this.notes = []; this.told.clear(); this.cool = this.bank = this.tick = this.kept = this.rough = this.jam = 0
+    this.starting = true; this.held = 0; this.auto = auto; this.bike = newBike(p, heading, z); this.notes = []; this.told.clear(); this.cool = this.bank = this.tick = this.kept = this.rough = this.jam = this.idle = 0
     this.traffic = new Traffic(this.city.graph, this.seed, 0, 0, 0, this.city.ground); this.crowd(); this.traffic.fill(this.bike)
     for (let i = 0; i < 90; i++) this.traffic.step(1 / 30, { ...this.bike, v: 0 })
     this.pilot = null; if (auto) this.ridePilot()
@@ -359,7 +362,7 @@ export class Game {
     this.unjam(input, before)
     if (this.ride) { this.ride.metres += dist(b.p, before); this.ride.climb += b.climb - climb; this.ride.seconds += STEP }
     if (this.tick % 6 === 0) { this.locate(); this.explore() }
-    if (this.tick % 30 === 0) this.label()
+    if (this.tick % 30 === 0) { this.label(); if (!this.auto) this.warn() }
     if (this.ride && this.tick % 120 === 0) { const l = this.ride.path[this.ride.path.length - 1]; if (dist(this.local(l), b.p) > 6) this.ride.path.push(this.world(b.p)) }
     if (this.ride && this.tick % 600 === 0) this.keepRide()
   }
@@ -389,7 +392,9 @@ export class Game {
   /** In a corner, or nose to nose with a car, the handlebars go round by themselves until there is a way on. */
   private unjam(input: Input, before: Vec) {
     const b = this.bike
-    if (input.pedal < 0.2 || this.pilot || dist(b.p, before) > 0.006) { this.jam = Math.max(0, this.jam - 1); return }
+    // Rocking to and fro between two things is no way on either: a second of it without getting a foot further counts too.
+    if (input.pedal < 0.2 || dist(b.p, this.foot) > 0.3) { this.foot = [b.p[0], b.p[1]]; this.idle = 0 } else this.idle++
+    if (input.pedal < 0.2 || this.pilot || (dist(b.p, before) > 0.006 && this.idle < 75)) { this.jam = Math.max(0, this.jam - 1); return }
     if (!this.jam) this.out = Math.sign(input.steer) || (this.tick % 2 ? 1 : -1)
     if (++this.jam > 20) { this.jam = 60; b.heading = angleDiff(b.heading + this.out * 0.035, 0) }
   }
@@ -462,6 +467,8 @@ export class Game {
     }
     this.view.setLabels(near.map(({ p }) => ({ id: p.id, text: this.names.line(p.name), p: p.p, z: this.city.ground.height(p.p[0], p.p[1]) + (p.kind === 'park' ? 12 : 20), goal: false })))
   }
+  /** A word at a place where the drawing shows more than anybody knows. */
+  private warn() { for (const { at, text } of this.city.settings.words ?? []) if (dist(this.local(at), this.bike.p) < 25) this.say(text, 'info', text, 600) }
   /** Which streets were ridden, and which places found. */
   private explore() {
     if (this.auto) return

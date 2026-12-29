@@ -1,8 +1,9 @@
-// Buildings, tile by tile. Footprints and roof heights are the city's (2010), or downtown the map's and a laser survey's (2023), or the map's in Baku. What their fronts look like is chosen from a style sheet (facade-style.ts) and worked out in facade-plan.ts: INVENTED, but for what records say of a house.
+// Buildings, tile by tile. Footprints and roof heights are the city's (2010), or downtown the map's and a laser survey's (2023), or the map's in Baku. What their fronts look like is chosen from a style sheet (world/house-style.ts) and worked out in world/house.ts: INVENTED, but for what records say of a house.
 import * as THREE from 'three/webgpu'
 import type { Vec } from '../geo/coords.ts'
 import type { City } from '../world/city.ts'
 import { muralWall, type Wall } from '../world/fronts.ts'
+import { noteSteps } from '../world/furniture.ts'
 import type { PackTile } from '../world/pack.ts'
 import { Solids, solidMaterial, wallMaterial, Walls } from './facade.ts'
 import { type Plan, planOf, shape, trimmings } from './facade-plan.ts'
@@ -17,7 +18,7 @@ const signed = (tile: PackTile) => new Set((tile.signs ?? []).map((s) => s.wall)
 /** The buildings of one tile, a few at a time: the caller decides how long to go on before drawing the next frame. Walls with a named shop always get a shop front. `skip` are buildings drawn elsewhere, as landmarks. */
 export function* raise(city: City, tile: PackTile, looks: Looks, anisotropy: number, skip: Set<number>): Generator<void, THREE.Mesh[]> {
   const out: THREE.Mesh[] = [], walls = new Walls(), solid = new Solids(), named = signed(tile), painted = muralWall(city, tile.buildings)
-  for (const b of tile.buildings) { if (skip.has(b.id)) continue; shape(city, planOf(city, b, named), { walls, solid }); yield }
+  for (const b of tile.buildings) { if (skip.has(b.id)) continue; const plan = planOf(city, b, named); noteSteps(city, plan); shape(city, plan, { walls, solid }); yield }
   if (walls.count) out.push(still(walls.geometry(), looks.walls, 'walls')); yield
   if (solid.count) out.push(still(solid.geometry(), looks.solid, 'roofs and cornices')); yield
   if (painted) out.push(muralMesh(city, painted, anisotropy))

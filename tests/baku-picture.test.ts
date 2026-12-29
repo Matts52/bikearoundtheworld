@@ -7,7 +7,7 @@ import type { Vec } from '../src/geo/coords.ts'
 import { dist, inside, Line } from '../src/geo/polyline.ts'
 import { raise } from '../src/render/buildings.ts'
 import { FILL } from '../src/render/facade.ts'
-import { furniture } from '../src/render/furniture.ts'
+import { furniture } from '../src/world/furniture.ts'
 import { Land } from '../src/render/land.ts'
 import { filling, openOverview } from '../src/world/overview.ts'
 import { elsewhere, monuments, sights } from '../src/render/monuments.ts'
@@ -131,7 +131,7 @@ test('Baku has no boards, garages, bays, wooden poles, wires or hydrants, and a 
   for (const key of city.info.tiles.have) {
     const tile = baku.tile(key), work = raise(city, tile, looks, 1, new Set()); let s = work.next(); while (!s.done) s = work.next()
     const open = s.value.find((m) => m.name === 'walls')?.geometry.attributes.open.array, codes = open ? Array.from({ length: open.length / 4 }, (_, i) => open[i * 4 + 3] % 8) : [], made = codes.includes(FILL.shop); assert.ok(!codes.includes(FILL.garage), key); if (made) { shops++; assert.ok(tile.signs?.length, key) }
-    const f = furniture(city, tile, city.graph.edges, () => new THREE.Matrix4()); assert.deepEqual([f.poles.length, f.wires.length, f.hydrants.length], [0, 0, 0])
+    const f = furniture(city, tile, city.graph.edges); assert.deepEqual([f.poles.length, f.wires.length, f.hydrants.length], [0, 0, 0])
     if (shops > 3) break
   }
   assert.ok(shops > 0)

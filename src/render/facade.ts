@@ -4,19 +4,20 @@
 import * as THREE from 'three/webgpu'
 import { attribute, cameraPosition, cameraViewMatrix, clamp as limit, float, floor, Fn, fract, fwidth, hash, mix, output, positionWorld, select, sign, smoothstep, step, texture, uv, vec2, vec3, vec4 } from 'three/tsl'
 import type { Vec } from '../geo/coords.ts'
+import type { Frame, Pane } from '../world/house.ts'
+import type { Fill, Panes_, Round, WallName } from '../world/house-style.ts'
 import { air, noise } from './air.ts'
-import { LAYERS, surface, type WallName, wallLayer } from './stock.ts'
+import { LAYERS, surface, wallLayer } from './stock.ts'
+
+export type { Frame, Pane } from '../world/house.ts'
 
 type N = any // a node of three's shading language
 /** What fills an opening. */
-export const FILL = { sash: 0, shop: 1, door: 2, garage: 3, curtain: 4, shutter: 5 } as const
-export type Fill = keyof typeof FILL
+export const FILL = { sash: 0, shop: 1, door: 2, garage: 3, curtain: 4, shutter: 5 } as const satisfies Record<Fill, number>
 /** How a window is divided: one pane over one, two over two, six over six, two leaves, small steel panes, three side by side, one pane, two leaves under a fanlight. */
-export const PANES = { one: 0, two: 1, six: 2, leaves: 3, steel: 4, three: 5, single: 6, tall: 7 } as const
-export type Panes_ = keyof typeof PANES
+export const PANES = { one: 0, two: 1, six: 2, leaves: 3, steel: 4, three: 5, single: 6, tall: 7 } as const satisfies Record<Panes_, number>
 /** What is round an opening: nothing, a stone over it and one under it, an arch of bricks, boards all round. */
-export const ROUND = { none: 0, stone: 1, arch: 2, boards: 3 } as const
-export type Round = keyof typeof ROUND
+export const ROUND = { none: 0, stone: 1, arch: 2, boards: 3 } as const satisfies Record<Round, number>
 /** Paint of window frames and doors' frames. */
 export const FRAMES = ['#e8e4da', '#2b2723', '#1f2a26', '#6b4a35', '#8d9094', '#4a2622', '#c9bfa6', '#39424c']
 /** Surfaces beyond the photographed walls: flat paint, iron, a roof of tar or gravel, a lamp. */
@@ -24,13 +25,6 @@ const MORE = { paint: 15, iron: 16, roof: 17, lamp: 18 } as const
 export type Stuff = WallName | keyof typeof MORE
 const layerOf = (s: Stuff) => (s in MORE ? MORE[s as keyof typeof MORE] : wallLayer(s as WallName))
 
-/** One piece of wall with openings on a grid. Metres. */
-export interface Pane {
-  /** From the start of the grid to this piece's left end, and the height of the grid's first floor line. */ from?: number; datum: number
-  pitch: number; tall: number; wide: number; high: number; sill: number; rise?: number
-  fill?: Fill; panes?: Panes_; round?: Round; frame?: number; /** Share of openings that are there, 0 to 1. */ share?: number; /** It stands on the ground, so it is dirty at its foot. */ low?: boolean
-  /** How little the weather shows on it, 0 to 1. */ clean?: number; /** Cut into deep courses with joints between them. */ rustic?: boolean
-}
 const grow = <T extends Float32Array | Uint16Array | Int16Array | Uint8Array | Uint32Array>(old: T): T => { const out = new (old.constructor as new (n: number) => T)(old.length * 2); out.set(old as never); return out }
 /** Colours are kept as square roots, so that eight bits are enough for dark ones. */
 const eight = (v: number) => Math.min(255, Math.round(Math.sqrt(Math.max(0, v)) * 255)), sixteen = (metres: number) => Math.max(0, Math.min(65535, Math.round(metres * 1000)))
@@ -90,8 +84,6 @@ export class Walls extends Quads {
     return g
   }
 }
-/** Where something stands: a place, the way along it and the way out of it, level. */
-export interface Frame { p: Vec; u: Vec; n: Vec }
 export class Solids extends Quads {
   protected more() {}
   /** Corners anticlockwise from outside, as east, north, up. Two in one place make a triangle. */

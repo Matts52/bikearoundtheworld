@@ -71,7 +71,7 @@ export const treeGuard = () => {
 export const shedBay = (deep = 2.6) => {
   const steel = '#7c8486', green = '#1f4a38', L = 2.4, H = 2.75, out: THREE.BufferGeometry[] = []
   for (const z of [0, -deep]) { out.push(rod([-L / 2, 0, z], [-L / 2, H, z], 0.045, steel, 7, 0.045, STEEL), box(0.2, 0.02, 0.2, -L / 2, 0.01, z, '#8a6b48', WOOD), box(L, 0.16, 0.08, 0, H, z, steel, STEEL)); out.push(rod([-L / 2, H - 0.75, z], [-L / 2 + 0.7, H - 0.06, z], 0.022, steel, 5, 0.022, STEEL)) }
-  out.push(rod([-L / 2, 1.05, 0], [L / 2, 1.05, 0], 0.022, steel, 5, 0.022, STEEL), rod([-L / 2, H - 0.12, 0], [L / 2, 1.1, -0.02], 0.016, steel, 5, 0.016, STEEL))
+  out.push(rod([-L / 2, 2.15, 0], [L / 2, 2.15, 0], 0.022, steel, 5, 0.022, STEEL), rod([-L / 2, H - 0.12, 0], [L / 2, 2.15, -0.02], 0.016, steel, 5, 0.016, STEEL))
   for (const x of [-0.8, 0, 0.8]) out.push(box(0.07, 0.16, deep + 0.5, x, H + 0.14, -deep / 2, steel, STEEL))
   out.push(box(L, 0.05, deep + 0.6, 0, H + 0.24, -deep / 2, '#9a7a52', WOOD), box(L, 1.1, 0.03, 0, H + 0.82, 0.28, green, WOOD), box(L, 0.05, 0.06, 0, H + 1.38, 0.28, green, WOOD), box(0.05, 1.1, 0.05, -L / 2, H + 0.8, 0.24, '#9a7a52', WOOD), box(0.62, 0.05, 0.1, 0, H + 0.03, -deep / 2, '#fff1cf', PART.lamp))
   return merge(out)

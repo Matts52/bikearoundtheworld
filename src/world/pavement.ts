@@ -5,6 +5,7 @@ import { clamp, dist, Grid, within } from '../geo/polyline.ts'
 import type { City } from './city.ts'
 import type { Edge } from './graph.ts'
 import type { PackTile } from './pack.ts'
+import { stripAt } from './strips.ts'
 import { walksOf } from './walks.ts'
 
 /** Metres. Heights, joints and ramps are guesses at common San Francisco practice. */
@@ -148,7 +149,7 @@ export class Pavement {
   /** What is at a place. With `behind` off it leaves out the back of the sidewalk, which takes longer to find. */
   at(x: number, y: number, behind = true): Spot {
     const near = this.near(x, y), sides: Side[] = [], seen: Seen[] = []
-    let road = Infinity, walk = Infinity, median = false, wall = Infinity, link = false, best = Infinity, toStreet = Infinity, toPath = Infinity
+    let strip = -Infinity, road = Infinity, walk = Infinity, median = false, wall = Infinity, link = false, best = Infinity, toStreet = Infinity, toPath = Infinity
     for (const e of near.edges) {
       // The nearest place on the line, without making objects for every piece.
       const { pts, at } = e.line
@@ -172,6 +173,7 @@ export class Pavement {
       if (!behind || (e.inner && !within)) continue
       if (e.inner && out < own) link = true
       const i = Math.round(clamp(s, 0, e.line.length)), w = out - (within ? this.back(e, side, i) : own)
+      if (within && out > 0 && out < stripAt(this.city, e, side, i)) strip = out
       walk = Math.min(walk, w)
       if (within && w < 0 && (this.backs.get(e.id * 2 + (side > 0 ? 1 : 0))?.[i] ?? 0) > 0) wall = Math.min(wall, Math.max(0, -w - 0.15))
       if (w < 0.8) { seen.push({ edge: e.id, s, out, side, ux, uy }); if (out < best) { best = out; median = this.isMedian(e, side) } }
@@ -184,8 +186,8 @@ export class Pavement {
       if (p.out <= 0 || q.out <= 0 || c < -0.77 || c > 0.87 || a <= 0 || b <= 0 || a <= b * c || b <= a * c) continue
       road = Math.min(road, r - Math.sqrt((a * a + b * b - 2 * a * b * c) / (1 - c * c)))
     }
-    // A strip between a street and a path beside it stays flat if it is too thin to be a sidewalk.
-    walk = Math.max(walk, THIN - toStreet - toPath)
+    // A strip between a street and a path beside it stays flat if it is too thin to be a sidewalk, and all along some streets (strips.ts).
+    walk = Math.max(walk, THIN - toStreet - toPath, strip)
     seen.sort((p, q) => p.out - q.out)
     const a = seen[0] ?? null, b = seen.find((o) => Math.abs(o.ux * a!.ux + o.uy * a!.uy) < 0.8) ?? null
     return { road, walk, cut: plain > 0 && road <= 0, open: link && walk > 0, median, wall, a, b }

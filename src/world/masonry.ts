@@ -64,15 +64,15 @@ export function broadPlan() {
   return { ring: [put(0, 0), ...arc(r, Math.PI, 0.35), ...arc(L - r, Math.PI - 0.35, 0), put(L, 0)], put, u, L, flat: deep - r + Math.sin(0.35) * r }
 }
 /** A gate in the wall from `from` to `to`, with the town to the left. `doors`: metres from `from` to the middle of each arch, or the map's own point for the gate. Heights over the ground, metres. */
-export interface Gate { id?: string; group: string; from: Vec; to: Vec; doors: number[]; half: number; spring: number; crown: number; high: number; deep: number; top: 'round' | 'square'; slots?: true; frame?: true; photo: string }
+export interface Gate { id?: string; group: string; from: Vec; to: Vec; doors: number[]; half: number; spring: number; crown: number; high: number; deep: number; top: 'round' | 'square'; slots?: true; frame?: true; /** Ironwork fills the arch over the way through. */ iron?: true; photo: string }
 /** Qoşa Qala: two pointed arches side by side with a row of slots over each. The point is the map's. The barriers and guard boxes of 2025 are not drawn. */
 export const GATE: Gate = { id: 'n4827120023', group: 'north', from: [-514.3, -4], to: [-540.5, -4.1], doors: [-5.3, 5.3], half: 2.1, spring: 2.9, crown: 5.2, high: 9, deep: 2.4, top: 'round', slots: true, photo: 'BakuFortress ShamakhyGate 004 1121, 2019; Baku Walled City - 54632599163, 2025' }
 /** Single gates, each in a gap of the outline where the map has a walk or steps. Their iron doors are not drawn. One more gap in the west, at (-887, -320), has a walk but no photo that must be of it, so it stays open. */
 export const GATES: Gate[] = [
   GATE,
   { group: 'west', from: [-697.2, -54.5], to: [-701.7, -56.6], doors: [2.5], half: 1.5, spring: 2.5, crown: 4.3, high: 6.2, deep: 1.7, top: 'square', frame: true, photo: 'Baku Walled City - 54632579654, 2025-04-24' },
-  // The photo is close up; its place and its square battlements say it is this gap.
-  { group: 'north', from: [-634.2, -28.6], to: [-638.6, -31], doors: [2.5], half: 1.5, spring: 2.5, crown: 4.3, high: 6.2, deep: 1.7, top: 'square', frame: true, photo: 'Icheri Sheher walls in 2026 05, 2026' },
+  // The photo is close up; its place and its square battlements say it is this gap. It shows ironwork in the top of the arch and not whether the gate below is shut: the way stays open, and cities.ts has what the game says there (BUG-40).
+  { group: 'north', from: [-634.2, -28.6], to: [-638.6, -31], doors: [2.5], half: 1.5, spring: 2.5, crown: 4.3, high: 6.2, deep: 1.7, top: 'square', frame: true, iron: true, photo: 'Icheri Sheher walls in 2026 05, 2026' },
   // Right of the big round tower, as seen from the west.
   { group: 'west', from: [-898.1, -297.7], to: [-891.8, -304.2], doors: [4.5], half: 2.8, spring: 2, crown: 5.3, high: 6.6, deep: THICK, top: 'round', frame: true, photo: 'BakuFortress Gate 004 1032, 2019-04-15; Baku 15 19 22 635000, 2020-01-20; Baku, old and new (3408472447), 2009' },
   { group: 'south', from: [-742.4, -559.5], to: [-734.6, -564], doors: [3.8], half: 1.5, spring: 2, crown: 3.8, high: 5.6, deep: THICK, top: 'round', frame: true, photo: 'Fortress of Baku 7 and 8, 2014-06-13; "Baku Fortress" 3, 2015-12-24' },

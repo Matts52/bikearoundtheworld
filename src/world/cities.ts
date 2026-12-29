@@ -50,6 +50,10 @@ export interface CitySettings {
   bare?: true
   /** Bikeways of their own carry white edge lines, bicycles and arrows, as in dated photos. Left out: a path without marks. */
   cycleMarks?: true
+  /** Between a street and a bikeway of its own close beside it lies a strip on the level of the road, not a raised sidewalk, as in a photo of 2026-06-06 (strips.ts). Left out: a sidewalk wherever there is a metre for one. */
+  flushStrips?: true
+  /** Said once to a rider who comes near a place where something is not known that the drawing cannot show, by longitude and latitude. */
+  words?: { at: [number, number]; text: string }[]
   /** What of the drawing no source gives, said where the game tells how it knows. Left out: nothing is said. */
   drawn?: string
   /** No wooden poles, overhead wires or hydrants are invented on the smaller streets. */
@@ -120,8 +124,9 @@ export const CITIES: CitySettings[] = [
     id: 'baku', name: 'Baku', language: 'az', units: 'km/h', speed: 60 / 1.609344, allTrees: true,
     // White on the two-way bikeway of Əziz Əliyev Street in a photo of 2025-03-14. ASSUMED for the line between cars going opposite ways: no photo seen, and the law's rule not read.
     // Stone fronts: docs/research/07-baku-photos.md, Buildings. No wires: none in the few photos looked at, which is no proof.
-    centreLine: 'white', walls: 'stone', bare: true, cycleMarks: true, wires: false, crossHeld: true,
-    drawn: 'Building heights come mostly from floors or neighbours: the map gives few. The heights and thickness of the Old City walls, the low wall beside the Maiden Tower, lane arrows and centre lines are our own drawing, not a record. Most trees stand where a satellite saw green in July 2026: their exact places, kinds and sizes are ours. Green paint is drawn only where a photo shows it.',
+    centreLine: 'white', walls: 'stone', bare: true, cycleMarks: true, wires: false, crossHeld: true, flushStrips: true,
+    words: [{ at: [49.835007, 40.368532], text: 'This gate of the Old City stands open here, but it may be shut: neither the map nor the photos say.' }],
+    drawn: 'Building heights come mostly from floors or neighbours: the map gives few. The heights and thickness of the Old City walls, the low wall beside the Maiden Tower, lane arrows and centre lines are our own drawing, not a record. Most trees stand where a satellite saw green in July 2026: their exact places, kinds and sizes are ours. Green paint is drawn only where a photo shows it. The striped ground between a street and the bikeway beside it is seen in one photo and ours elsewhere. The small north gate of the Old City stands open here; a photo of 2026 does not show whether it is shut.',
     unchecked: 'Not checked on the street. Baku here is what the map says; almost none of it could be compared with recent photos. Do not plan a real ride on it alone.',
     // No record of the city's may be used, and there is no survey of the ground (docs/adr/0004-cities-without-official-records.md).
     facts: { ground: { name: 'Copernicus GLO-30', kind: 'model', date: '2011 to 2015', silence: 'unknown' }, bikeways: osm, speeds: osm, usual: { name: LAW_517.name, kind: 'law', date: LAW_517.asOf, silence: 'unknown' }, signals: osm, signs: osm, buildings: osm, trees: osm },

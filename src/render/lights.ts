@@ -3,46 +3,34 @@
 import * as THREE from 'three/webgpu'
 import { output, texture, uv, vec3, vec4 } from 'three/tsl'
 import type { Vec } from '../geo/coords.ts'
-import { angleDiff } from '../geo/polyline.ts'
 import { light } from '../sim/signals.ts'
-import { noLight } from '../world/mouths.ts'
 import type { City } from '../world/city.ts'
-import type { Approach, Junction } from '../world/graph.ts'
+import { ARMS, type SignalPost, signalPosts } from '../world/furniture.ts'
+import type { Junction } from '../world/graph.ts'
 import { tileOf } from '../world/pack.ts'
-import { pose, stand as footing } from './place.ts'
+import { pose } from './place.ts'
 import type { Item } from './pool.ts'
 import { HUNG } from './shapes.ts'
 
-export interface Manner { /** Colour of the cases and of the posts. */ head: string; steel: string; /** Lamps hang from arms over the far side of the crossing. */ arms: boolean }
-export const lightsOf = (city: City): Manner => ({ 'new-york': { head: '#d9a21b', steel: '#8b9092', arms: true }, saskatoon: { head: '#d9a21b', steel: '#9da2a3', arms: true }, baku: { head: '#1d2022', steel: '#8b9092', arms: false } } as Record<string, Manner>)[city.info.id] ?? { head: '#24302c', steel: '#7f8a86', arms: false }
-/** Lengths of arm there are, metres. */
-export const ARMS = [4.5, 6.5, 8.5] as const
+export interface Manner { /** Colour of the cases and of the posts. */ head: string; steel: string }
+export const lightsOf = (city: City): Manner => ({ 'new-york': { head: '#d9a21b', steel: '#8b9092' }, saskatoon: { head: '#d9a21b', steel: '#9da2a3' }, baku: { head: '#1d2022', steel: '#8b9092' } } as Record<string, Manner>)[city.info.id] ?? { head: '#24302c', steel: '#7f8a86' }
 interface Head { m: THREE.Matrix4; p: Vec; junction: Junction; group: number }
 export interface Plan { posts: Item[]; masts: Item[][]; heads: Head[]; walks: Head[] }
 
-/** Where everything stands at some junctions. */
-export function plan(city: City, junctions: Junction[]): Plan {
-  const g = city.graph, out: Plan = { posts: [], masts: ARMS.map(() => []), heads: [], walks: [] }, { arms } = lightsOf(city)
-  /** Beside the street at an approach's own stop line; `side` 1 is on the right of those who come. */
-  const beside = (a: Approach, side: number, off = 0.7) => { const e = g.edges[a.edge], d = -a.dir * side; return footing(city, e.line.place(a.dir === 1 ? e.line.length - e.trimB + 0.2 : e.trimA - 0.2, d * ((d > 0 ? e.section.left : e.section.right) + off)).p, e.id) }
-  const at = (p: Vec, z: number, h: number) => pose(p[0], z, p[1], h).clone()
-  for (const j of junctions) if (j.signal) for (const a of j.approaches) {
-    const e = g.edges[a.edge]
-    if ((!g.carMay(e, a.dir) && !g.bikeMay(e, a.dir)) || noLight(g, a)) continue // no source has a light for bicycles: BUG-35
-    const path = e.src.kind === 'path', far = arms && !path ? j.approaches.filter((b) => b !== a && Math.abs(angleDiff(b.heading, a.heading + Math.PI)) < 0.5 && g.edges[b.edge].src.kind !== 'path').sort((x, y) => Math.abs(angleDiff(x.heading, a.heading + Math.PI)) - Math.abs(angleDiff(y.heading, a.heading + Math.PI)))[0] : undefined
-    for (const side of path ? [1] : [1, -1]) {
-      const q = beside(a, side); out.posts.push({ p: q.p, m: at(q.p, q.z, a.heading) })
-      if (!far || side > 0) out.heads.push({ p: q.p, m: at(q.p, q.z + 3.15 + 0.62, a.heading), junction: j, group: a.group })
+/** Everything on the posts of some junctions (world/furniture.ts). */
+export function plan(posts: SignalPost[]): Plan {
+  const out: Plan = { posts: [], masts: ARMS.map(() => []), heads: [], walks: [] }, at = (p: Vec, z: number, h: number) => pose(p[0], z, p[1], h).clone()
+  for (const { junction, approach: { group }, side, p, z, h, path, far, arm } of posts) {
+    if (arm === undefined) {
+      out.posts.push({ p, m: at(p, z, h) })
+      if (!far || side > 0) out.heads.push({ p, m: at(p, z + 3.15 + 0.62, h), junction, group })
       // For people on foot, who cross in front of the stop line: each post faces the kerb across the street.
-      if (!path) { const h = a.heading - side * (Math.PI / 2); out.walks.push({ p: q.p, m: at([q.p[0] - Math.cos(h) * 0.24, q.p[1] - Math.sin(h) * 0.24], q.z + 2.55, h), junction: j, group: a.group }) }
+      if (!path) { const f = h - side * (Math.PI / 2); out.walks.push({ p, m: at([p[0] - Math.cos(f) * 0.24, p[1] - Math.sin(f) * 0.24], z + 2.55, f), junction, group }) }
+      continue
     }
-    if (far) {
-      // The arm reaches from the far right corner back over the lanes of those who come.
-      const f = g.edges[far.edge], q = beside(far, -1, 0.9), wide = f.section.left + f.section.right, k = wide < 8.5 ? 0 : wide < 13 ? 1 : 2, h = a.heading, left: Vec = [-Math.sin(h), Math.cos(h)]
-      out.masts[k].push({ p: q.p, m: at(q.p, q.z, h) })
-      for (const t of k ? [0.94, 0.52] : [0.94]) { const p: Vec = [q.p[0] + left[0] * ARMS[k] * t, q.p[1] + left[1] * ARMS[k] * t]; out.heads.push({ p, m: at(p, q.z + HUNG + 0.3 * t, h), junction: j, group: a.group }) }
-      const s: Vec = [q.p[0] - Math.cos(h) * 0.26, q.p[1] - Math.sin(h) * 0.26]; out.heads.push({ p: s, m: at(s, q.z + 3.4, h), junction: j, group: a.group })
-    }
+    const left: Vec = [-Math.sin(h), Math.cos(h)]; out.masts[arm].push({ p, m: at(p, z, h) })
+    for (const t of arm ? [0.94, 0.52] : [0.94]) { const q: Vec = [p[0] + left[0] * ARMS[arm] * t, p[1] + left[1] * ARMS[arm] * t]; out.heads.push({ p: q, m: at(q, z + HUNG + 0.3 * t, h), junction, group }) }
+    const s: Vec = [p[0] - Math.cos(h) * 0.26, p[1] - Math.sin(h) * 0.26]; out.heads.push({ p: s, m: at(s, z + 3.4, h), junction, group })
   }
   return out
 }
@@ -77,7 +65,7 @@ export class Signals {
   }
   /** The lamps of one tile. Their cases and posts are drawn by things.ts. */
   build(key: string): THREE.Mesh[] {
-    const { heads, walks } = plan(this.city, this.at.get(key) ?? [])
+    const { heads, walks } = plan(signalPosts(this.city, this.at.get(key) ?? []))
     if (!heads.length) return []
     const lamps = new THREE.InstancedMesh(this.bulb, this.glow, heads.length * 3), up = new THREE.Matrix4()
     heads.forEach((h, i) => { for (const k of [0, 1, 2]) { lamps.setMatrixAt(i * 3 + k, up.copy(h.m).multiply(DOWN[k])); lamps.setColorAt(i * 3 + k, NONE) } }); lamps.computeBoundingSphere(); lamps.matrixAutoUpdate = false
