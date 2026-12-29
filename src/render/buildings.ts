@@ -7,6 +7,7 @@ import { noteSteps } from '../world/furniture.ts'
 import type { PackTile } from '../world/pack.ts'
 import { Solids, solidMaterial, wallMaterial, Walls } from './facade.ts'
 import { type Plan, planOf, shape, trimmings } from './facade-plan.ts'
+import { wallsOf } from './bounce.ts'
 import { paintMural } from './mural.ts'
 
 /** `walls` have windows and doors cut into them by the shader, `solid` is all else. */
@@ -15,10 +16,11 @@ export const materials = (): Looks => ({ walls: wallMaterial(), solid: solidMate
 const still = (geo: THREE.BufferGeometry, look: THREE.Material, name: string) => { const m = new THREE.Mesh(geo, look); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = name; return m }
 const signed = (tile: PackTile) => new Set((tile.signs ?? []).map((s) => s.wall))
 
-/** The buildings of one tile, a few at a time: the caller decides how long to go on before drawing the next frame. Walls with a named shop always get a shop front. `skip` are buildings drawn elsewhere, as landmarks. */
-export function* raise(city: City, tile: PackTile, looks: Looks, anisotropy: number, skip: Set<number>): Generator<void, THREE.Mesh[]> {
-  const out: THREE.Mesh[] = [], walls = new Walls(), solid = new Solids(), named = signed(tile), painted = muralWall(city, tile.buildings)
-  for (const b of tile.buildings) { if (skip.has(b.id)) continue; const plan = planOf(city, b, named); noteSteps(city, plan); shape(city, plan, { walls, solid }); yield }
+/** The buildings of one tile, a few at a time: the caller decides how long to go on before drawing the next frame. Walls with a named shop always get a shop front. `skip` are buildings drawn elsewhere, as landmarks. `told` is handed the walls that sunlight comes back from. */
+export function* raise(city: City, tile: PackTile, looks: Looks, anisotropy: number, skip: Set<number>, told?: (walls: Float32Array) => void): Generator<void, THREE.Mesh[]> {
+  const out: THREE.Mesh[] = [], walls = new Walls(), solid = new Solids(), named = signed(tile), painted = muralWall(city, tile.buildings), bright: number[] = []
+  for (const b of tile.buildings) { if (skip.has(b.id)) continue; const plan = planOf(city, b, named); noteSteps(city, plan); shape(city, plan, { walls, solid }); if (told) wallsOf(plan, bright); yield }
+  told?.(Float32Array.from(bright))
   if (walls.count) out.push(still(walls.geometry(), looks.walls, 'walls')); yield
   if (solid.count) out.push(still(solid.geometry(), looks.solid, 'roofs and cornices')); yield
   if (painted) out.push(muralMesh(city, painted, anisotropy))

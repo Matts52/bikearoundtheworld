@@ -99,6 +99,8 @@ export function groundMaterial(side: THREE.Side = THREE.FrontSide) {
       const steep: N = smoothstep(0.985, 0.955, (normalWorld as N).y.add(fine.r.sub(0.5).mul(0.012))), earth: N = texture(noise, metres.mul(0.23)).g.sub(0.5).mul(1.1).add(0.95).clamp(0.5, 1.4); colour.assign(mix(colour, mix(blend('#6f6148') as N, blend('#5f5c38') as N, smoothstep(0.35, 0.7, broad.r)).mul(earth), steep)); rough.assign(mix(rough, float(1), steep)) })
     // Broad stains and bleaching: no street is one colour.
     colour.mulAssign(float(0.9).add(broad.g.mul(0.1)).add(wide.mul(0.1)))
+    // Asphalt most of all: loads of it were never quite alike, and years of sun bleach some of it.
+    const road: N = feel.w.max(0); colour.mulAssign(mix(float(1), broad.r.sub(0.5).mul(0.34).add(wide.sub(0.5).mul(0.3)).add(1), road))
     // Grass and earth are uneven to the eye from any distance, when single blades no longer show.
     const tuft: N = texture(noise, metres.mul(0.23)).g.sub(0.5).mul(1.5).add(fine.r.sub(0.5).mul(0.7)); colour.mulAssign(feel.w.lessThan(-0.5).select(tuft.add(0.95).clamp(0.4, 1.5), float(1))); rough.assign(feel.w.lessThan(-0.5).select(float(1), rough))
     // Dirt that the painter put down: oil in the lanes, gutters, the foot of walls.
@@ -107,7 +109,7 @@ export function groundMaterial(side: THREE.Side = THREE.FrontSide) {
     const cover: N = what.sample(at).r.toVar(), kindAt = (a: N, b: N): N => f.x.lessThan(0.5).select(a, b), kind: N = floor(f.y.lessThan(0.5).select(kindAt(v00, v10), kindAt(v01, v11)).div(64)).toVar()
     const loose: N = smoothstep(0.12, 0.6, big), edge: N = mix(smoothstep(0.34, 0.56, cover.add(fine.g.sub(0.5).mul(0.07))), cover, loose).toVar(), tar: N = kind.equal(2).select(float(1), float(0)), rail: N = kind.equal(3).select(float(1), float(0)), paint: N = tar.add(rail).oneMinus()
     // Paint goes first where the stones stand up and where wheels run. It never goes so far that a line is lost.
-    const chips: N = smoothstep(0.5, 0.72, broad.g.mul(0.45).add(fine.r.mul(0.35)).add(high.mul(0.3))).mul(0.62).add(smoothstep(0.55, 0.8, high).mul(0.18)), on: N = edge.mul(mix(float(1), chips.oneMinus(), paint)).toVar()
+    const rubbed: N = smoothstep(0.14, 0.46, soft.x), chips: N = smoothstep(rubbed.mul(-0.12).add(0.5), 0.72, broad.g.mul(0.45).add(fine.r.mul(0.35)).add(high.mul(0.3))).mul(0.62).add(smoothstep(0.55, 0.8, high).mul(0.18)).add(rubbed.mul(fine.g.mul(0.5).add(0.05))).min(0.8), on: N = edge.mul(mix(float(1), chips.oneMinus(), paint)).toVar()
     const ink: N = kind.equal(0).select(vec3(0.62, 0.61, 0.57), kind.equal(1).select(vec3(0.62, 0.36, 0.035), kind.equal(2).select(vec3(0.014, 0.014, 0.015), vec3(0.17, 0.165, 0.16))))
     colour.assign(mix(colour, ink.mul(mix(float(1), light.g, 0.35)).mul(dark.mul(0.35).oneMinus()), on)); rough.assign(mix(rough, tar.mul(-0.2).add(rail.mul(-0.34)).add(0.62), on)); lean.mulAssign(on.mul(0.45).oneMinus())
     // Leaves lie where the wind left them.

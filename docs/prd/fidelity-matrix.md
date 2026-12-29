@@ -27,7 +27,7 @@ What the real street has and what the game shows. The counterpart of Quillody's 
 | Cars | Stress | Volumes assumed | partial: volumes assumed; twelve bodies from real models, without makes; the mix by city is assumed |
 | Buses and streetcars | Stress, hazards | To be found (Muni schedules) | partial: buses have their own shape but behave as large cars, no routes or stops; no streetcars |
 | Cyclists and people | Life, hazards | Volumes assumed | partial: people from scanned models since [cycle 9](../cycles/cycle-9-photoreal.md); how many, and what they do, is assumed; bikes made up |
-| Road surface | Comfort, tracks | OpenStreetMap | partial: photographed surfaces; which street has which, and every crack, patch and manhole, is invented |
+| Road surface | Comfort, tracks | OpenStreetMap | partial: photographed surfaces; which street has which, and every crack, patch, trench, manhole, tyre track and oil stain, is invented |
 | The bay, piers, bridges and freeways | Finding your way, slopes | OpenStreetMap; USGS laser survey of 2023 | partial: level bay, decks at their surveyed height, the Bay Bridge modelled by eye; tunnels left out and named ([critique](../critiques/cycle-3-downtown.md)) |
 | Lakes, sea and beach | Finding your way | OpenStreetMap; the sea from ground height | partial: small waves, no tide |
 | Wind, fog, dusk | Feel, visibility | None used | partial: any hour of the day with the sun in its true place for the season; no weather, no wind in the riding |

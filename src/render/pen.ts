@@ -8,7 +8,7 @@ export interface Surface { ink: string; photo: GroundName; tint: string; other: 
 const s = (ink: string, photo: GroundName, tint: string, other: string, rough = 0, bump = 1, depth = 1): Surface => ({ ink, photo, tint, other, rough, bump, depth })
 /** `ink` is what the painter calls it: the colour it had when the ground was a picture, still used for the map-like ground far away. Tints are JUDGED BY EYE against the usual albedo of each material: asphalt 0.05 to 0.12, concrete 0.25 to 0.4. */
 export const SURFACES = {
-  asphalt: s('#5b5d62', 'asphalt', '#575653', '#5e5d5a', 0, 1.7, 1.5), asphaltOld: s('#63656a', 'asphaltOld', '#5a5855', '#605e5b', 0.02, 1.7, 1.45), asphaltNew: s('#43454a', 'asphalt', '#494846', '#4e4d4b', -0.05, 1.1, 1.1),
+  asphalt: s('#5b5d62', 'asphalt', '#575653', '#5e5d5a', 0, 1.7, 1.5), asphaltOld: s('#63656a', 'asphaltOld', '#65625d', '#6d6a64', 0.02, 1.7, 1.45), asphaltNew: s('#43454a', 'asphalt', '#424140', '#484745', -0.05, 1.1, 1.1),
   alley: s('#66686b', 'asphaltOld', '#6a6968', '#7c7974', 0.05, 1.4, 1.2), path: s('#6d6f70', 'asphalt', '#545350', '#5a5956', 0, 1),
   sidewalk: s('#a29e93', 'walk', '#928e86', '#817d76'), kerb: s('#b5b0a4', 'concrete', '#b6b2a9', '#a5a199'), pathside: s('#a5a196', 'gravel', '#7a756e', '#6b6558'), slab: s('#c6beac', 'walk', '#67645d', '#5d5951'), seawall: s('#a39c8f', 'concrete', '#a9a297', '#918b80'), brink: s('#aaa290', 'concrete', '#ada591', '#98907f'),
   paved: s('#96938b', 'concrete', '#98938b', '#827e77', 0.05), yard: s('#8f9a70', 'grass', '#48552c', '#615e34', 0.1, 1.2), bare: s('#a29d90', 'soil', '#e5d6ba', '#fceed3', 0.1), grass: s('#7a9a52', 'grass', '#415427', '#5a622e', 0.1, 1.4, 1.1), dry: s('#84824b', 'grass', '#6d643b', '#585c32', 0.1, 1.4, 1.1),
