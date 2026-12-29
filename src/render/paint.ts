@@ -6,6 +6,7 @@ import type { City } from '../world/city.ts'
 import type { Dir, Edge } from '../world/graph.ts'
 import type { PackTile } from '../world/pack.ts'
 import { pavementOf, TRACK } from '../world/pavement.ts'
+import { stripAt } from '../world/strips.ts'
 import { BUFFER, type Mark, marked, marksOf, TRACK_EDGE, TRACK_LINE } from './bikeways.ts'
 import { Parkland } from './parkland.ts'
 import { lawnOf } from './pavement.ts'
@@ -112,6 +113,7 @@ export class Painter {
     if (k > 0.9) for (const { e, side, l } of lawns) this.band(ctx, e, side * (e.section.left + l[0]), side * (e.section.left + l[1]), 0, e.line.length, COLOUR.sidewalk)
     for (const e of streets) if (e.section.sidewalkL > 0 && e.src.cls !== 'service' && !e.inner) this.stroke(ctx, e.src.pts, 2 * e.section.left + 0.3, COLOUR.kerb)
     for (const t of this.inStreet) if (hits(t.box)) this.stroke(ctx, t.pts, 2 * TRACK + 0.04, COLOUR.asphalt)
+    if (this.city.settings.flushStrips) for (const e of streets) this.strips(ctx, e, k > 6)
     for (const e of paths) this.stroke(ctx, e.src.pts, 2 * e.section.left + 0.5, COLOUR.pathside)
     const here = k > SHADE ? [...this.standing.values()].filter((t) => hits(t.box)) : []
     for (const t of here) { this.shade(ctx, t.buildings, hits); yield }
@@ -243,6 +245,14 @@ export class Painter {
     }
   }
   /** How wide the asphalt of a street or path is painted. */
+  /** Between a street and the bikeway beside it: asphalt with slanting stripes, as in the one photo there is (world/strips.ts). */
+  private strips(ctx: Ctx, e: Edge, fine: boolean) {
+    for (const side of [1, -1] as const) {
+      const half = e.section.left, at = (s: number) => stripAt(this.city, e, side, s), end = e.line.length - e.trimB
+      for (let s = e.trimA; s < end; s += 2) { const t = Math.min(end, s + 2), a = at(s), b = at(t); if (a && b) this.quad(ctx, e, [[s - 0.05, side * (half - 0.2)], [t + 0.05, side * (half - 0.2)], [t + 0.05, side * (half + b + 0.3)], [s - 0.05, side * (half + a + 0.3)]], COLOUR.asphalt) }
+      if (fine) for (let s = e.trimA + 1.5; s < end - 3; s += 1.6) { const wide = Math.min(at(s), at(s + 2)); if (wide > 0.7) this.quad(ctx, e, [[s, side * (half + 0.2)], [s + 0.3, side * (half + 0.2)], [s + 0.3 + wide * 0.6, side * (half + wide - 0.2)], [s + wide * 0.6, side * (half + wide - 0.2)]], COLOUR.white) }
+    }
+  }
   private wide(e: Edge) { return 2 * (marked(this.city, e) ? Math.min(TRACK_EDGE, e.section.left) : e.section.left) }
   /** What is painted on a path: the line between the two ways, and on a marked bikeway its edges, bicycles, arrows and what photos show there. */
   private path(ctx: Ctx, e: Edge, k: number) {

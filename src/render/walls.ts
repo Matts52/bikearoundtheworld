@@ -14,7 +14,7 @@ export { isWall } from '../world/masonry.ts'
 const HIGH = 6.4, INSIDE = 3.6
 /** Towers that stand higher over the wall than the others in their photos: place, metres. */
 const TALL: [Vec, number][] = [[[-542, -4], 4], [[-513, -4], 2], [[-857, -472], 3.4], [CORNER, 0.7]]
-const STONE = new THREE.Color('#bca580'), ink = new THREE.Color(), dim = (k: number) => ink.copy(STONE).multiplyScalar(k), DARK = 0.2
+const STONE = new THREE.Color('#bca580'), IRON = new THREE.Color('#1b1a19'), ink = new THREE.Color(), dim = (k: number) => ink.copy(STONE).multiplyScalar(k), DARK = 0.2
 
 /** A battlement with a round top: its middle at the foot, the way along the wall and the way out, all level. */
 function merlon(s: Shell, at: Vec, z: number, u: Vec, n: Vec, wide: number, k: number) {
@@ -79,6 +79,12 @@ function gate(s: Shell, city: City, g: Gate, chance: () => number) {
     for (let i = 0; i < N; i++) { const t0 = -1 + (2 * i) / N, t1 = -1 + (2 * (i + 1)) / N, z0 = arch(t0), z1 = arch(t1); wall(c + t0 * half, c + t1 * half, z0, z1, top, top, 1.03); dim(0.6); s.quad([...put(c + t0 * half, -back), z0], [...put(c + t1 * half, -back), z1], [...put(c + t1 * half, deep - back), z1], [...put(c + t0 * half, deep - back), z0], ink) }
     for (const side of [-1, 1]) { const p = put(c + side * half, -back), q = put(c + side * half, deep - back), z = zero + spring; dim(0.7); if (side < 0) s.quad([...p, low], [...q, low], [...q, z], [...p, z], ink); else s.quad([...q, low], [...p, low], [...p, z], [...q, z], ink) }
     if (g.slots) for (let i = 0; i < 8; i++) { const x = c - 1.9 + (i * 3.8) / 7; hole(s, put(x, -back - 0.05), [-u[0], -u[1]], zero + 6.6, 0.26, 0.6); hole(s, put(x, deep - back + 0.05), u, zero + 6.6, 0.26, 0.6) }
+    // Iron bars in the top of the arch, over the heads of those who go through. INVENTED: how many there are.
+    if (g.iron) {
+      const y = deep / 2 - back, foot = zero + spring - 0.04, flat = (x0: number, x1: number, z0: number, z1: number, z2 = z1) => { for (const [a, b, h, k] of [[x1, x0, z2, z1], [x0, x1, z1, z2]]) { const o = a > b ? y - 0.02 : y + 0.02; s.quad([...put(c + a, o), z0], [...put(c + b, o), z0], [...put(c + b, o), k], [...put(c + a, o), h], IRON) } }
+      for (const z of [foot, foot + (crown - spring) * 0.42]) { const reach = z === foot ? half : half * 0.86; flat(-reach, reach, z, z + 0.07) }
+      for (let x = -half + 0.17; x < half - 0.1; x += 0.19) flat(x - 0.018, x + 0.018, foot, arch((x - 0.018) / half), arch((x + 0.018) / half))
+    }
     // Dressed stone round the arch, a little proud of the wall, on both faces.
     if (g.frame) for (const [y, face] of [[-back - 0.09, -1], [deep - back + 0.09, 1]]) {
       const inner: [number, number][] = [[-half, low], ...Array.from({ length: N + 1 }, (_, i): [number, number] => { const t = -1 + (2 * i) / N; return [t * half, arch(t)] }), [half, low]], wide = 0.42, mid0 = zero + spring, outer = inner.map(([x, z]): [number, number] => { const k = z <= mid0 ? 0 : (z - mid0) / (crown - spring); return [x + Math.sign(x) * wide * (1 - k * 0.35), z <= mid0 ? z : z + wide * (0.35 + 0.9 * k)] })
