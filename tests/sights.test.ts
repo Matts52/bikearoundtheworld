@@ -4,17 +4,23 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import * as THREE from 'three/webgpu'
 import { gunzipSync } from 'node:zlib'
-import { dist, inside } from '../src/geo/polyline.ts'
+import type { Vec } from '../src/geo/coords.ts'
+import { dist, inside, Line } from '../src/geo/polyline.ts'
+import { archOf } from '../src/world/bridge-arch.ts'
+import { masonryOf } from '../src/world/masonry.ts'
+import { Solid } from '../src/world/solid.ts'
 import { filling, FROM_FINE, openOverview } from '../src/world/overview.ts'
 import { roofOf } from '../src/world/fronts.ts'
-import { MODELS, monuments } from '../src/render/monuments.ts'
+import { elsewhere, MODELS, monuments, sights, withTile } from '../src/render/monuments.ts'
 import { LANDMARKS } from '../src/render/landmarks.ts'
 import { load, newYork, pack, saskatoon, skip } from './load.ts'
 
 const baku = pack('baku')
-const CITIES = [['sf-wiggle', load, skip, 18], ['new-york', newYork.load, newYork.skip, 9], ['saskatoon', saskatoon.load, saskatoon.skip, 3], ['baku', baku.load, baku.skip, 4]] as const
+const CITIES = [['sf-wiggle', load, skip, 18], ['new-york', newYork.load, newYork.skip, 23], ['saskatoon', saskatoon.load, saskatoon.skip, 3], ['baku', baku.load, baku.skip, 14]] as const
 /** Published heights of tips that no roof survey holds, metres. */
-const TIPS: Record<string, number> = { 'st-mary': 87.4, coit: 64, sutro: 298, 'one-wtc': 541, 'empire-state': 443, chrysler: 319, woolworth: 241, liberty: 93 }
+const TIPS: Record<string, number> = { 'st-mary': 87.4, coit: 64, sutro: 298, 'one-wtc': 541, 'empire-state': 443, chrysler: 319, woolworth: 241, liberty: 93,
+  // Judged from photos in the models themselves, as each says there: no record has them.
+  domino: 80.2, jarmulowsky: 59.1, grace: 57, 'government-house': 52.6, juma: 24, philharmonic: 32.7, 'taza-pir': 29.7, 'four-seasons': 46.9 }
 for (const [id, open, left, many] of CITIES) test(`${id}: every sight on the list has its own model, in its place and at its height, and no plain block from afar`, { skip: left }, () => {
   const city = open(), marks = (city.streets.landmarks ?? []).filter((l) => l.kind === 'building' || l.kind === 'tower'), { meshes, skip: gone, outlines } = monuments(city)
   assert.equal(marks.length, many)
@@ -39,7 +45,7 @@ for (const [id, open, left, many] of CITIES) test(`${id}: every sight on the lis
       if (dist(c, l.pts[0]) > 300) continue
       const within = ring.every((p) => inside(p, l.pts)); if (out.has(b) && (within || ring.every((p) => beside(p) || inside(p, l.pts)))) mine++; if (within) assert.ok(out.has(b), `${l.name}: a block is left`)
     }
-    assert.ok(mine > 0, `${l.name}: its block was not found`)
+    assert.ok(mine > 0 || l.id === 'bridge-arch', `${l.name}: its block was not found`) // The arch is no building to the city, so it never had a block.
   }
   assert.ok(out.size < 200, `${out.size}`)
 })
@@ -49,4 +55,30 @@ test('saskatoon: a building newer than both surveys has the height on the map, a
   assert.equal(tower.h, 88.5); assert.equal(tower.how, 'mapped'); assert.equal(all.find((b) => b.id === tower.building)!.h, 88.5)
   // Its neighbour was surveyed, under cranes: their tips are not its roof.
   assert.equal(east.how, undefined); assert.equal(east.top, undefined); assert.ok(east.h > 50 && east.h < 60, `${east.h}`)
+})
+/** Runs a loading step to its end. */
+const done = <T>(work: Generator<void, T>): T => { for (;;) { const step = work.next(); if (step.done) return step.value } }
+test('sights that are seen only from near come with the tile their building stands on, once, and leave no plain house there', { skip: newYork.skip || baku.skip }, () => {
+  for (const [p, some] of [[newYork, 'jarmulowsky'], [baku, 'juma']] as const) {
+    const city = p.load(), { meshes, skip: gone, late } = done(sights(city)), whole = monuments(city), names: string[] = []; assert.ok([...late.values()].some((l) => l.id === some))
+    for (const key of city.info.tiles.have) { const tile = p.tile(key), own = done(withTile(city, tile.buildings, late)); names.push(...new Set(own.map((m) => m.name))); assert.ok(own.length <= 9, `${key}: ${own.length} meshes`); const out = elsewhere(city, tile.buildings, new Set([...gone, ...late.keys()])); for (const b of tile.buildings) if (late.has(b.id)) assert.ok(out.has(b.id)) }
+    assert.equal(new Set(names).size, names.length); assert.deepEqual(names.sort(), [...new Set([...late.values()].map((l) => l.name))].sort()); assert.equal(meshes.filter((m) => names.includes(m.name)).length, 0); assert.equal(new Set([...meshes.map((m) => m.name), ...names]).size, new Set(whole.meshes.map((m) => m.name)).size)
+  }
+})
+test('one rides through the arch of the Manhattan Bridge and between its columns, and not through the stones', { skip: newYork.skip }, () => {
+  const city = newYork.load(), l = city.streets.landmarks!.find((o) => o.id === 'bridge-arch')!, { put, arms, solid } = archOf(l.pts), s = new Solid(city.graph, city.info.tiles.size, 0, undefined, [], masonryOf(city)); for (const key of city.info.tiles.have) s.open(key, { buildings: [], trees: [] })
+  assert.equal(solid.length, 18); assert.equal(l.how, 'mapped')
+  for (const x of [-4.4, 0, 4.4]) for (let y = -6; y <= 40; y += 0.25) assert.ok(!s.push(put([x, y]), 0.6), `${x}, ${y}`)
+  for (const { at, side } of arms) for (let i = 1; i < at.length; i++) { const p: Vec = [(at[i].p[0] + at[i - 1].p[0]) / 2, (at[i].p[1] + at[i - 1].p[1]) / 2], u = at[i].u; for (let d = -4; d <= 4; d += 0.25) assert.ok(!s.push(put([p[0] - u[1] * d, p[1] + u[0] * d]), 0.6), `gap ${i} on side ${side}`) }
+  for (const x of [-8, 8]) assert.ok(s.push(put([x, 0.3]), 0.6)); for (const { at } of arms) for (const { p } of at) assert.ok(s.push(put([p[0] + 0.5, p[1]]), 0.6))
+  // Its plan is that of the map: the piers and columns lie on the outline there.
+  for (const r of solid) for (const p of r) { const q = put(p); assert.ok(inside(q, l.pts) || new Line([...l.pts, l.pts[0]]).nearest(q).d < 1.2, `${p}`) }
+})
+test('the palace of the Shirvanshahs neither floats nor sinks: each of its parts goes into the ground at its foot, and its walls show', { skip: baku.skip }, () => {
+  const city = baku.load(), l = city.streets.landmarks!.find((o) => o.id === 'shirvanshahs')!, spots = monuments(city).meshes.filter((m) => m.name === l.name).flatMap((m) => { const a = m.geometry.attributes.position; return Array.from({ length: a.count }, (_, i) => [a.getX(i), -a.getZ(i), a.getY(i)]) })
+  assert.equal(l.also?.length, 5)
+  for (const pts of [l.pts, ...l.also!.map((o) => o.pts)]) {
+    const grounds = pts.map((p) => city.ground.height(...p)), own = spots.filter((p) => pts.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.3)).map((p) => p[2])
+    assert.ok(own.length && Math.min(...own) < Math.min(...grounds) - 0.3, 'floats'); assert.ok(Math.max(...own) > Math.max(...grounds) + 0.5, `sinks: ${Math.max(...own)} against ${Math.max(...grounds)}`)
+  }
 })

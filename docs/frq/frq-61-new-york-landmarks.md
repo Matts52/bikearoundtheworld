@@ -11,11 +11,11 @@ New York has four modelled sights inside the riding area and five on the skyline
 Buildings and heights are the city's footprints (`height_roof`, feet). Where a candidate stands:
 
 - Municipal Building 552.4, Grace Church 170, the Clocktower at 1 Main Street 265, Empire Stores 86.5, the Williamsburgh Savings Bank dome at 175 Broadway 99, Cooper Union 106.7: all present and plausible.
-- **The Eldridge Street Synagogue reads 12.4 feet** — one storey, for a landmark front with a rose window. The record is wrong and the model will need a published height, said so.
-- **The Domino Refinery reads 15 feet** where the 1884 brick building stands; it was being rebuilt when surveyed. Same care needed.
-- **The Jarmulowsky Bank's block reads about 56 feet** — the 12-storey bank with the round tempietto on its roof is far taller. Check which record is its before building.
-- The Bayard-Condict Building reads 80.7 feet; published figures say about twice that. Unsettled.
-- **The Manhattan Bridge Arch and Colonnade may not be in the footprints at all**: the records around Canal and the Bowery are ordinary blocks. If absent, place it from OpenStreetMap as Baku's double gate was, keeping one source per property.
+Corrected while building, 2026-12-28. The wrong heights first written here were those of neighbours, met by points a little off; each model now stands on the footprint its photos show:
+
+- The Eldridge Street Synagogue is 21.3 m on record, not 12.4 feet. The Domino Refinery is 45.8 m, the top of its brick. The Jarmulowsky Bank is 47.2 m, its roof. The Bayard-Condict Building is 49.1 m with 13 floors, which settles it. No published height was needed for them.
+- The city gives one height for a building, and for some it is a tower's: the Municipal Building 168.4 m, 240 Centre Street 54.9 m, the Clocktower 80.8 m. Their main roofs are judged from photos.
+- **The Manhattan Bridge's arch and colonnade are not in the footprints.** They stand by OpenStreetMap way 278241774, with its outline and its height of 14 m, which fits the colonnade. The arch, 22 m, is judged from photos against its published opening of 36 by 40 feet.
 
 ## Candidates, researched 2026-12-28
 

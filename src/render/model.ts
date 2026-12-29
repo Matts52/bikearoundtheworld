@@ -32,6 +32,12 @@ export function boxOf(ring: Vec[]): { mid: Vec; turn: number; long: number; wide
 /** An angle in degrees turned by quarters until it is nearest to the one asked for: outlines say how a square stands, not which side is its front. */
 export const quarter = (turn: number, near: number) => { const q = Math.PI / 2, want = (near * Math.PI) / 180; return turn + Math.round((want - turn) / q) * q }
 
+/** A model that stands square to its box with its front, at the least y, looking about this way, degrees with 0 east; and how far its outline reaches. */
+export function fronted(l: Landmark, city: City, looks: number) {
+  const { mid, turn } = boxOf(l.pts), m = new Model(l, city, mid, quarter(turn, looks + 90)), xs = m.ring.map((p) => p[0]), ys = m.ring.map((p) => p[1])
+  return { m, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }
+}
+
 export class Model {
   readonly walls = new Walls()
   readonly mirrors = new Walls()

@@ -12,7 +12,7 @@ import { fromMap, giveNewYork } from './facts.ts'
 import { type Building, cm, count, type Feature, type Frame, linesOf, type Records } from './frame.ts'
 import { fromNewYorkFeet } from './lambert.ts'
 import { NEW_YORK_SURVEY, newYorkPieceAt } from './pilot-area.ts'
-import { beyond } from './sights.ts'
+import { beyond, onMap } from './sights.ts'
 import { openPicture } from './usgs.ts'
 
 const FOOT = 0.3048
@@ -231,7 +231,7 @@ export async function newYork({ raw, taken, pt, toLonLat, inArea, osm }: Frame):
   }
   const middleOf = (dates: string[]) => dates.sort()[dates.length >> 1] ?? ''
   return {
-    beyond: beyond(rows('sights'), pt),
+    beyond: [...beyond(rows('sights'), pt), ...onMap(rows('places').elements, pt)],
     surface, far: (x, y) => farLand(...toLonLat(x, y)), buildings, plain, fit, road, decks, trees,
     dates: { parkTrees: '', bikeways: bikesOf, speeds: speedsOf, stops: middleOf(signs.map((s) => (s.order_completed_on_date ?? '').slice(0, 10))), signals: mapped, buildings: taken('buildings.geojson') },
     kerbside: bikeRows.filter(({ f }) => onRoad(f.properties) && [f.properties.ft_facilit, f.properties.tf_facilit].includes('Protected')).flatMap(({ f, lines, name }) => lines.map((line) => ({ line, name, both: !!f.properties.ft_facilit && !!f.properties.tf_facilit }))), sides: true,

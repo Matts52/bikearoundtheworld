@@ -181,7 +181,7 @@ it('every building says how its height is known, and the landmarks are buildings
   assert.ok(buildings.length > 1000 && buildings.every((b) => b.how && b.h > 0)); assert.ok(new Set(buildings.map((b) => b.how)).size === 4)
   assert.deepEqual(towers.map((l) => l.name).sort(), ['Qız Qalası', 'Tower 1', 'Tower 2', 'Tower 3']); for (const l of towers) { assert.equal(l.how, 'mapped'); assert.deepEqual(byId.get(l.building!)!.ring, l.pts); assert.equal(byId.get(l.building!)!.h, l.h) }
   // The map has neither the height of the Old City's wall nor which parts stand.
-  const wall = streets.landmarks!.filter((l) => l.kind !== 'tower'); assert.equal(wall.filter((l) => l.kind === 'gate').length, 1); for (const l of wall) assert.deepEqual([l.h, l.how], [0, 'unknown'])
+  const wall = streets.landmarks!.filter((l) => l.kind === 'wall' || l.kind === 'gate'); assert.equal(wall.filter((l) => l.kind === 'gate').length, 1); for (const l of wall) assert.deepEqual([l.h, l.how], [0, 'unknown'])
 })
 it('trees stand on land, off the road and out of buildings', () => {
   const { graph, ground } = baku.load(), { trees, buildings } = baku.everything()
