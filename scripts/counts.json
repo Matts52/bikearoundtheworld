@@ -58,5 +58,65 @@
   "shapes held": 408,
   "pictures held": 169,
   "graphics MB": 885
+ },
+ "saskatoon downtown": {
+  "MB before the first pedal": 26.6,
+  "files before the first pedal": 83,
+  "draw calls": 554,
+  "triangles": 2527958,
+  "objects": 986,
+  "shapes held": 432,
+  "pictures held": 237,
+  "graphics MB": 907
+ },
+ "saskatoon riverbank": {
+  "MB before the first pedal": 26.5,
+  "files before the first pedal": 77,
+  "draw calls": 393,
+  "triangles": 2062157,
+  "objects": 955,
+  "shapes held": 334,
+  "pictures held": 213,
+  "graphics MB": 877
+ },
+ "sf-wiggle start": {
+  "pack": "a0c19f0263c1",
+  "MB before the first screen": 0.45,
+  "requests before the first screen": 8,
+  "MB before the first pedal": 33.16,
+  "requests before the first pedal": 95,
+  "MB from opening to riding": 34.32,
+  "requests from opening to riding": 91,
+  "MB on a second visit": 0.01
+ },
+ "saskatoon start": {
+  "pack": "5bb0b8ce724e",
+  "MB before the first screen": 0.45,
+  "requests before the first screen": 8,
+  "MB before the first pedal": 25.99,
+  "requests before the first pedal": 95,
+  "MB from opening to riding": 27.2,
+  "requests from opening to riding": 91,
+  "MB on a second visit": 0.01
+ },
+ "new-york start": {
+  "pack": "d0c292362882",
+  "MB before the first screen": 0.45,
+  "requests before the first screen": 8,
+  "MB before the first pedal": 29.85,
+  "requests before the first pedal": 96,
+  "MB from opening to riding": 31.02,
+  "requests from opening to riding": 92,
+  "MB on a second visit": 0.01
+ },
+ "baku start": {
+  "pack": "7a80a9c482ce",
+  "MB before the first screen": 0.45,
+  "requests before the first screen": 8,
+  "MB before the first pedal": 25.74,
+  "requests before the first pedal": 94,
+  "MB from opening to riding": 26.85,
+  "requests from opening to riding": 88,
+  "MB on a second visit": 0.01
  }
 }

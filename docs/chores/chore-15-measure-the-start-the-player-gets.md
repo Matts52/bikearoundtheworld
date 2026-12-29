@@ -1,6 +1,6 @@
 # CHORE-15: Measure the start the player gets
 
-Status: open, 2026-12-27. Wave 0 of [FRQ-24](../frq/frq-24-world-class-speed.md), world-class speed. Owner: the `performance-engineer` agent. Size: small. Needed before: BUG-1, FRQ-25.
+Status: **done 2026-12-28.** `npm run perf:load` starts through the world map on a first and a second visit, then straight into a ride, for the city after `--city` or for all four with `--all`. It says `within` or `OVER`: the agreed budgets for the first pedal, the proposed and not agreed ones of FRQ-25 for the map, the press and the longest block. Both probes are deleted. A second visit is in the same browser process, against a local server: a new process, and a real host, are not measured. Before: open, 2026-12-27. Wave 0 of [FRQ-24](../frq/frq-24-world-class-speed.md), world-class speed. Owner: the `performance-engineer` agent. Size: small. Needed before: BUG-1, FRQ-25.
 
 ## Why
 
