@@ -44,6 +44,7 @@ const SIGHTS: Record<string, Sight[]> = {
     { id: 'shirvanshahs', name: 'Şirvanşahlar Sarayı Bakı', at: [49.83350, 40.36622], parts: [[49.83285, 40.36620], [49.83301, 40.36608], [49.83315, 40.36654], [49.83329, 40.36643], [49.83353, 40.36587]] },
     { id: 'juma', name: 'Cümə Məscidi', at: [49.83565, 40.36540] }, { id: 'ismailiyya', name: 'Ismailiyya Palace', at: [49.83378, 40.36849] }, { id: 'philharmonic', name: 'Azərbaycan Dövlət Filarmoniyası', at: [49.83168, 40.36406] },
     { id: 'taza-pir', name: 'Təzəpir Məscidi', at: [49.82868, 40.37211] }, { id: 'puppet', name: 'Azərbaycan Dövlət Kukla Teatrı', at: [49.83912, 40.36702] }, { id: 'four-seasons', name: 'Four Seasons', at: [49.83492, 40.36337] }, { id: 'hilton', name: 'Hilton', at: [49.84951, 40.37232] },
+    { id: 'crescent', name: 'Crescent Hotel', at: [49.85844, 40.37180] },
   ],
 }
 /** Beyond New York's riding area, seen from its streets and bridges. */

@@ -11,7 +11,7 @@ import { type Pane, solidMaterial, Solids, type Stuff, wallMaterial, Walls } fro
 
 export type P3 = [number, number, number]
 /** What a wall is made of and how its openings lie. Pitch and storey are fitted to whole ones. */
-export interface Skin { tint: string; stuff?: Stuff; trim?: string; pitch?: number; tall?: number; /** Width, height and height over the floor of an opening. Left out: a blank wall. */ win?: [number, number, number]; rise?: number; fill?: Pane['fill']; panes?: Pane['panes']; round?: Pane['round']; frame?: number; share?: number; low?: boolean; /** Glass from edge to edge that mirrors the sky (mirror.ts), in panes of pitch by tall. */ mirror?: true }
+export interface Skin { tint: string; stuff?: Stuff; trim?: string; pitch?: number; tall?: number; /** Width, height and height over the floor of an opening. Left out: a blank wall. */ win?: [number, number, number]; rise?: number; fill?: Pane['fill']; panes?: Pane['panes']; round?: Pane['round']; frame?: number; share?: number; low?: boolean; /** Glass from edge to edge that mirrors the sky (mirror.ts), in panes of pitch by tall. */ mirror?: true; /** Panes keep their exact width and line up from one face to the next in the same upright plane, for a flat wall whose edges are curves. */ grid?: true }
 const known = new Map<string, THREE.Color>()
 const colour = (c: string) => { let v = known.get(c); if (!v) known.set(c, (v = new THREE.Color(c))); return v }
 /** A smooth line through points given from low to high. */
@@ -60,9 +60,9 @@ export class Model {
   p([x, y, z]: P3): P3 { const q = this.at(x, y); return [q[0], q[1], this.low + z] }
   /** One flat piece between two outlines' edges, anticlockwise from outside: two corners low, then two high. */
   face(a: P3, b: P3, c: P3, d: P3, k: Skin, datum = a[2], storeys?: number) {
-    const L = Math.max(Math.hypot(b[0] - a[0], b[1] - a[1]), Math.hypot(c[0] - d[0], c[1] - d[1])), H = c[2] - datum, n = Math.max(1, Math.round(L / (k.pitch ?? 3))), floors = storeys ?? Math.max(1, Math.round(H / (k.tall ?? 3.6))), pitch = L / n, tall = H / floors, [w, h, sill] = k.win ?? [0, 0, 0], A = this.p(a), B = same(a, b) ? A : this.p(b), C = this.p(c), D = same(c, d) ? C : this.p(d)
+    const L = Math.max(Math.hypot(b[0] - a[0], b[1] - a[1]), Math.hypot(c[0] - d[0], c[1] - d[1])), H = c[2] - datum, n = k.grid ? 1 : Math.max(1, Math.round(L / (k.pitch ?? 3))), floors = storeys ?? Math.max(1, Math.round(H / (k.tall ?? 3.6))), pitch = k.grid ? k.pitch ?? 3 : L / n, tall = H / floors, [w, h, sill] = k.win ?? [0, 0, 0], A = this.p(a), B = same(a, b) ? A : this.p(b), C = this.p(c), D = same(c, d) ? C : this.p(d)
     // An even number of columns has a wall in the middle, an odd one a window.
-    ;(k.mirror ? this.mirrors : this.walls).lean(A, B, C, D, { datum: this.low + datum, pitch, tall: tall + 0.0005, wide: Math.min(w, pitch - 0.04), high: Math.min(h, tall - sill - 0.02), sill, rise: k.rise, fill: k.fill, panes: k.panes ?? 'one', round: k.round, frame: k.frame, share: k.win ? k.share ?? 1 : 0, low: k.low, from: n % 2 ? pitch / 2 : 0 }, colour(k.tint), k.stuff ?? 'stone', colour(k.trim ?? k.tint), this.seed)
+    ;(k.mirror ? this.mirrors : this.walls).lean(A, B, C, D, { datum: this.low + datum, pitch, tall: tall + 0.0005, wide: Math.min(w, pitch - 0.04), high: Math.min(h, tall - sill - 0.02), sill, rise: k.rise, fill: k.fill, panes: k.panes ?? 'one', round: k.round, frame: k.frame, share: k.win ? k.share ?? 1 : 0, low: k.low, from: k.grid ? along(a, b, c, d) : n % 2 ? pitch / 2 : 0 }, colour(k.tint), k.stuff ?? 'stone', colour(k.trim ?? k.tint), this.seed)
   }
   /** Walls round an outline from one height to another; with `upper`, they lean to that outline. */
   round(ring: Vec[], z0: number, z1: number, k: Skin, upper = ring) { ring.forEach((a, i) => { const j = (i + 1) % ring.length; this.face([...a, z0], [...ring[j], z0], [...upper[j], z1], [...upper[i], z1], k) }) }
@@ -102,6 +102,8 @@ export class Model {
 /** Drawn once wherever the camera looks, so that a material few sights have is made ready while the city loads and not in the middle of a ride. */
 const early = (mesh: THREE.Mesh) => { mesh.frustumCulled = false; mesh.onAfterRender = (_r, _s, camera) => { if ((camera as THREE.PerspectiveCamera).isPerspectiveCamera) { mesh.frustumCulled = true; mesh.onAfterRender = () => {} } } }
 let paints: { walls: THREE.Material; solid: THREE.Material } | null = null
+/** How far along its own plane the middle of a face's edge is from the middle of the model, metres. */
+const along = (a: P3, b: P3, c: P3, d: P3) => { const [e, f] = same(a, b) ? [d, c] : [a, b], x = f[0] - e[0], y = f[1] - e[1]; return ((e[0] + f[0]) * x + (e[1] + f[1]) * y) / 2 / (Math.hypot(x, y) || 1) }
 const same = (a: P3, b: P3) => a[0] === b[0] && a[1] === b[1]
 export const rect = (x0: number, x1: number, y0: number, y1: number): Vec[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
 export const square = (half: number, x = 0, y = 0) => rect(x - half, x + half, y - half, y + half)

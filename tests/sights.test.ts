@@ -16,7 +16,7 @@ import { LANDMARKS } from '../src/render/landmarks.ts'
 import { load, newYork, pack, saskatoon, skip } from './load.ts'
 
 const baku = pack('baku')
-const CITIES = [['sf-wiggle', load, skip, 29], ['new-york', newYork.load, newYork.skip, 23], ['saskatoon', saskatoon.load, saskatoon.skip, 14], ['baku', baku.load, baku.skip, 14]] as const
+const CITIES = [['sf-wiggle', load, skip, 29], ['new-york', newYork.load, newYork.skip, 23], ['saskatoon', saskatoon.load, saskatoon.skip, 14], ['baku', baku.load, baku.skip, 15]] as const
 /** Published heights of tips that no roof survey holds, metres. */
 const TIPS: Record<string, number> = { 'st-mary': 87.4, coit: 64, sutro: 298, 'one-wtc': 541, 'empire-state': 443, chrysler: 319, woolworth: 241, liberty: 93,
   // Judged from photos in the models themselves, as each says there: no record has them.
@@ -87,4 +87,18 @@ test('the palace of the Shirvanshahs neither floats nor sinks: each of its parts
     const grounds = pts.map((p) => city.ground.height(...p)), own = spots.filter((p) => pts.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.3)).map((p) => p[2])
     assert.ok(own.length && Math.min(...own) < Math.min(...grounds) - 0.3, 'floats'); assert.ok(Math.max(...own) > Math.max(...grounds) + 0.5, `sinks: ${Math.max(...own)} against ${Math.max(...grounds)}`)
   }
+})
+test('FRQ-68: the sky shows through the arch of the Crescent Hotel, its points reach the ground, and its foot stops the bike', { skip: baku.skip }, () => {
+  const city = baku.load(), l = city.streets.landmarks!.find((o) => o.id === 'crescent')!, meshes = monuments(city).meshes.filter((m) => m.name === l.name), mid: Vec = [0, 1].map((k) => l.pts.reduce((t, p) => t + p[k], 0) / l.pts.length) as Vec, [a, b] = [...l.pts.map((p, i): [Vec, Vec] => [p, l.pts[(i + 1) % l.pts.length]])].sort((p, q) => dist(...q) - dist(...p))[0], L = dist(a, b), u: Vec = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], n: Vec = [-u[1], u[0]], low = roofOf(city.ground, l.pts, l.h).low
+  assert.equal(l.h, 166); assert.equal(l.how, 'mapped'); assert.ok(meshes.length <= 3)
+  let triangles = 0; for (const m of meshes) { triangles += m.geometry.index!.count / 3; m.geometry.computeBoundingSphere(); (m.material as THREE.Material).side = THREE.DoubleSide }
+  assert.ok(triangles <= 6000, `${triangles}`)
+  /** What a look across it meets, so many metres along from its middle and up from its ground. */
+  const met = (along: number, up: number) => new THREE.Raycaster(new THREE.Vector3(mid[0] + u[0] * along + n[0] * 90, low + up, -(mid[1] + u[1] * along + n[1] * 90)), new THREE.Vector3(-n[0], 0, n[1])).intersectObjects(meshes).length
+  for (const [x, z] of [[0, 40], [0, 100], [-38, 60], [38, 60]]) assert.equal(met(x, z), 0, `closed at ${x}, ${z}`)
+  for (const [x, z] of [[0, 120], [0, 160], [-60, 60], [60, 60], [-80, 55], [80, 55], [0, 12]]) assert.ok(met(x, z) > 0, `open at ${x}, ${z}`)
+  for (const [x, z] of [[-84, 130], [84, 130]]) assert.equal(met(x, z), 0, `not round at ${x}, ${z}`)
+  const s = new Solid(city.graph, city.info.tiles.size, 0, undefined, [], masonryOf(city)); for (const key of city.info.tiles.have) s.open(key, { buildings: [], trees: [] })
+  const at = (x: number, y: number): Vec => [mid[0] + u[0] * x + n[0] * y, mid[1] + u[1] * x + n[1] * y]
+  for (const y of [-25, 25]) assert.ok(s.push(at(0, y), 0.6), `rides in at ${y}`); for (const y of [-29, 29]) assert.ok(!s.push(at(0, y), 0.6), `held off at ${y}`)
 })
