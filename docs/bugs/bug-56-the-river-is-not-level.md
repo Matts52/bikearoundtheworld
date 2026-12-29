@@ -42,3 +42,29 @@ The lidar's own reading of the water surface is mostly good — the median band 
 
 - Where the real river surface sat on the day of the 2021 flight, against a gauge record. The level used is the survey's own, named as such.
 - Whether the swell at the east bank is the weir. If it is, the weir is real and wants a drop in the level there, not a smoothing-away.
+
+## What was built, cycle 11
+
+`pipeline/water.ts` reads a river from its outline and the height surveys; `pipeline/saskatoon.ts` asks it for the South Saskatchewan.
+
+- **Level.** A line down the middle of the river carries a height at each of about 300 places: the low median of the survey's cells there, never rising downstream, the same from bank to bank. Each says how it is known, `surveyed` or `coarse` (the 30 m grid outside the riding box).
+- **The weir** stays a step: 2.56 m in the pack. It is about 600 m north of the riding box. The survey smears it over about 150 m; that it falls within 8 m is ASSUMED.
+- **The swell was not the weir.** The 17.6 m at University Bridge and the bulge at Traffic Bridge are the survey's own remains of the bridges, and bank under a rough outline. Within 45 m of a bridge the mapped outline alone counts.
+- **Shore.** Cut where the survey sees ground leave the water, not along the rough outline. Real bars and islands stay land. The river is no longer also a lake in `areas`.
+- **Bank.** A 3.2 m strip of bare earth in place of Baku's stone brink. INVENTED.
+
+Tests: `tests/water.test.ts`, on a made-up river and on the pack.
+
+### The other cities, counted
+
+Heights every 25 m inside each water outline of more than 50 corners, in the riding box:
+
+| Water | Samples | Median | Highest | More than 0.5 m off |
+|---|--:|--:|--:|--:|
+| New York, East River | 7,288 | -1.60 m | 2.87 m | 2.0% |
+| San Francisco, Blue Heron Lake | 175 | 87.55 m | 129.78 m | 82.9% |
+| San Francisco, Mission Creek | 122 | 0.00 m | 3.84 m | 21.3% |
+| San Francisco, Middle Lake | 11 | 20.90 m | 22.83 m | 45.5% |
+| San Francisco, North Lake | 22 | 18.13 m | 19.94 m | 13.6% |
+
+Not fixed: this change covers Saskatoon only. Strawberry Hill, the island in Blue Heron Lake, lies inside that lake's outline, which would explain most of its row; that was not followed up.

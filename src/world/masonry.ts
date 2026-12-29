@@ -134,7 +134,7 @@ const fronts = new WeakMap<City, Front[]>()
 export function frontsOf(city: City): Front[] {
   let out = fronts.get(city); if (out) return out
   const { shore: sea } = city.ground; fronts.set(city, (out = []))
-  if (sea && 'rings' in sea) for (const ring of sea.rings) {
+  if (sea && 'rings' in sea && !sea.flow) for (const ring of sea.rings) {
     const shore = new Line([...ring, ring[0]])
     for (const quay of QUAYS) { const at = shareOf(shore, quay.from, quay.to, 0.2); if (at) { const s0 = Math.min(...at), s1 = Math.max(...at); if (s1 - s0 < 2 * dist(quay.from, quay.to)) out.push({ quay, shore, s0, s1, side: city.ground.isSea(...shore.place((s0 + s1) / 2, 0.5).p) ? -1 : 1 }) } }
   }

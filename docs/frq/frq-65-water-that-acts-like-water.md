@@ -45,3 +45,9 @@ What no water has, sea included:
 
 - What the South Saskatchewan actually looks like week to week (ice much of the year; winter is backlog item 33, not this request).
 - Whether WebGL 2 fallback handles any reflection choice in part D; the fallback budget is FRQ-24's.
+
+## What was built, cycle 11
+
+- **A and B.** `src/render/river.ts` draws the river as one sheet from end to end with the sea's material. Its waves are 0.42 of the sea's height and drift downstream at 1 m/s. Both numbers are INVENTED.
+- **C.** The ground shader darkens the bank up to about 25 cm over the water and moves the water's edge with slow noise. Under the weir the water is white and fades over 70 m. INVENTED, and all paint. The wet band uses one height, the level in the riding box, so it is missing where the river stands higher or lower. Baku's quay and San Francisco's beaches do not have it.
+- **D is declined this cycle, on cost.** The cycle's allowance is +0.3 ms on the middle frame in Saskatoon and 4 draw calls; a mirror needs the scene drawn a second time. No version was built or measured, so this is a judgement and not a price. Only the sky stands in the water.

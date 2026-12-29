@@ -33,3 +33,13 @@ The two meet where the detailed tiles end, each with its own colour, light and h
 
 - Baku's far sea against the sun: its tour pictures do not face it. One picture from the hill at dusk would tell.
 - Whether the white is clipped by tone mapping or by the glint term alone; the fix should say which it was.
+
+## What it was, and what was built, cycle 11
+
+The cause was not the one written above. `far.ts` is only drawn from the air, not while riding, so neither its glint nor tone mapping made the white sheet on the bridge. The water's colour in `src/render/parkland.ts` was read by `pen.ts` as the blue of a tennis court, so rivers, lakes and the East River were drawn as painted asphalt. Asphalt against the sun is a wide pale sheet; away from the sun it is flat blue.
+
+- Inland water now has the colour that `pen.ts` knows as water, so the waves run on it, in all cities.
+- Saskatoon's river is one sheet from end to end (`src/render/river.ts`): no line where near tiles stop.
+- Plain ground far off and the hills beyond the pack use the same water colours where they are wet.
+- `far.ts` uses those colours too, and its glint is wide and weak instead of narrow and strong.
+- One fault showed only after that: at a slant the river looked like brown mud, because the light has house fronts painted round the horizon (`sky.ts`) and flat water mirrored them. The water's normal now leans to the viewer at a slant, as the visible sides of real waves do. By how much is JUDGED BY EYE. It changes the sea in San Francisco and Baku as well.

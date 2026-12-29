@@ -66,8 +66,9 @@ test('FRQ-63: the ground leaves the river to its sheet, and the sheet covers it'
   assert.ok(id.count / 3 < 6000, `${id.count / 3} triangles`)
   for (let i = 0; i < id.count; i += 3) { const t = [0, 1, 2].map((o): Vec => [p.getX(id.getX(i + o)), -p.getZ(id.getX(i + o))]); assert.ok(area(t) >= -1e-3, `the sheet folds at ${t[0].map(Math.round)}`); under.forEach((q, k) => { if (inside(q, t)) hit[k] = p.getY(id.getX(i)) }) }
   under.forEach((q, k) => assert.ok(Math.abs(hit[k] - ground.water(...q)!) < 0.2, `${q}: ${hit[k]} for ${ground.water(...q)}`))
-  const land = new Land(c, 1) as unknown as { geometry(x: number, y: number, size: number): THREE.BufferGeometry }, [x, y] = under.find((q) => ground.sea(...q) === null)!, g = land.geometry(x - 8, y - 8, 16), at = g.index!
-  for (let i = 0; i < at.count; i += 3) { const m = [0, 1].map((k) => [0, 1, 2].reduce((t, o) => t + (k ? -g.attributes.position.getZ(at.getX(i + o)) : g.attributes.position.getX(at.getX(i + o))), 0) / 3) as Vec; assert.ok(!ground.isSea(...m), 'ground in the river') }
+  const land = new Land(c, 1) as unknown as { geometry(x: number, y: number, size: number): THREE.BufferGeometry }, [x, y] = under[0], g = land.geometry(x - 32, y - 32, 64), at = g.index!
+  for (let i = 0; i < at.count; i += 3) { if (Math.abs(area([0, 1, 2].map((o): Vec => [g.attributes.position.getX(at.getX(i + o)), -g.attributes.position.getZ(at.getX(i + o))]))) < 1e-3) continue // the drop at the shore, which stands on the line itself
+    const m = [0, 1].map((k) => [0, 1, 2].reduce((t, o) => t + (k ? -g.attributes.position.getZ(at.getX(i + o)) : g.attributes.position.getX(at.getX(i + o))), 0) / 3) as Vec; assert.ok(!ground.isSea(...m), 'ground in the river') }
 })
 test('a ground without a river says how high its sea stands, or nothing', () => {
   const g = { x: 0, y: 0, step: 2, nx: 2, ny: 2 }, z = new Int16Array(4), box: Vec[][] = [[[0, 0], [9, 0], [9, 9]]]

@@ -141,8 +141,8 @@ export function plainMaterial() {
   plain.roughnessNode = mix(float(1), waterRough(off), wet); plain.normalNode = mix(normalView, leanUp(bent), wet)
   return plain
 }
-/** The normal in view space of something nearly level that leans by `slope` to the east and south. */
-export const leanUp = (slope: N): N => (normalWorld.add(vec3(slope.x.negate(), 0, slope.y.negate())).normalize() as N).transformDirection(cameraViewMatrix)
+/** The normal in view space of water, by how its waves lean. Seen at a slant one sees the sides of waves that face one, and they mirror sky from well up: without that, water mirrors the house fronts that the light has round the horizon for the sake of streets (sky.ts), and a river looks like mud. */
+export const leanUp = (slope: N): N => { const to: N = cameraPosition.sub(positionWorld).normalize(); return (normalWorld.add(vec3(slope.x.negate(), 0, slope.y.negate())).add(vec3(to.x, 0, to.z).mul(float(0.24).sub(to.y.abs().mul(0.5)).max(0))).normalize() as N).transformDirection(cameraViewMatrix) }
 
 /** Pictures of one square of ground, to hang on its mesh. */
 export interface Pictures { what: THREE.DataTexture; grime: THREE.DataTexture | null; bytes: number }
