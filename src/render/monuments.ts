@@ -14,7 +14,8 @@ import { front } from './landmarks.ts'
 import type { Model } from './model.ts'
 import { quays } from './quay.ts'
 import { rounded, Shell } from './shell.ts'
-import { chrysler, cityHall as newYorkCityHall, empireState, liberty, oneWtc, savingsBank, spruce, washingtonArch, woolworth } from './sights-new-york.ts'
+import { carpetMuseum, fourSeasons, governmentHouse, hilton, ismailiyya, juma, philharmonic, puppetTheatre, shirvanshahs, tazaPir } from './sights-baku.ts'
+import { bridgeArch, chrysler, cityHall as newYorkCityHall, clocktower, condict, cooper, domino, eldridge, empireState, empireStores, graceChurch, jarmulowsky, liberty, municipal, oneWtc, park432, police, savingsBank, savingsBankDome, spruce, vanderbilt, washingtonArch, woolworth } from './sights-new-york.ts'
 import { cityHall, coit, conservatory, ferry, salesforce, stMary, sutro, transamerica } from './sights-san-francisco.ts'
 import { bessborough, eastTower, nutrien } from './sights-saskatoon.ts'
 import { isWall, walls } from './walls.ts'
@@ -58,15 +59,20 @@ export const MODELS: Record<string, (l: Landmark, city: City) => Model> = {
   transamerica, coit, salesforce, ferry, 'city-hall': cityHall, sutro, 'st-mary': stMary, conservatory,
   woolworth, spruce, arch: washingtonArch, 'ny-city-hall': newYorkCityHall, 'one-wtc': oneWtc, 'empire-state': empireState, chrysler, liberty, 'savings-bank': savingsBank,
   bessborough, nutrien, 'river-landing-east': eastTower,
+  municipal, 'bridge-arch': bridgeArch, clocktower, 'empire-stores': empireStores, domino, 'savings-bank-dome': savingsBankDome, eldridge, jarmulowsky, grace: graceChurch, cooper, condict, police, vanderbilt, 'park-432': park432,
+  'government-house': governmentHouse, 'carpet-museum': carpetMuseum, shirvanshahs, juma, ismailiyya, philharmonic, 'taza-pir': tazaPir, puppet: puppetTheatre, 'four-seasons': fourSeasons, hilton,
 }
 /** Those with a shape of another kind, by the map's own record. A sight without a model is drawn in its tile like any building. */
 const FLAMES = ['w253081850', 'w253082095', 'w253081914'], MAIDEN = 'w299418016'
-/** `skip` are the buildings they take the place of, `outlines` where those stand and where a sight beyond the riding area does: the city as drawn from afar has no block there. */
-export interface Sights { meshes: THREE.Mesh[]; skip: Set<number>; outlines: Vec[][] }
-/** Builds them a piece at a time, so the caller can let the page breathe in between. */
-export function* sights(city: City): Generator<void, Sights> {
-  const marks = city.streets.landmarks ?? [], flames = marks.filter((l) => FLAMES.includes(l.id)), hub = middle(flames.map((l) => middle(l.pts))), meshes: THREE.Mesh[] = [], skip = new Set<number>(), outlines: Vec[][] = []
+/** Seen from the streets round them only: they come and go with their tile (see `late`). */
+const NEAR = new Set(['eldridge', 'jarmulowsky', 'grace', 'cooper', 'condict', 'police', 'juma', 'ismailiyya', 'philharmonic', 'puppet'])
+/** `late` are the buildings of those that come with their tile, by number, each part of one too. `skip` are the buildings they take the place of, `outlines` where those stand and where a sight beyond the riding area does: the city as drawn from afar has no block there. */
+export interface Sights { meshes: THREE.Mesh[]; skip: Set<number>; outlines: Vec[][]; late: Map<number, Landmark> }
+/** Builds them a piece at a time, so the caller can let the page breathe in between. `all`: those that come with their tile too. */
+export function* sights(city: City, all = false): Generator<void, Sights> {
+  const marks = city.streets.landmarks ?? [], flames = marks.filter((l) => FLAMES.includes(l.id)), hub = middle(flames.map((l) => middle(l.pts))), meshes: THREE.Mesh[] = [], skip = new Set<number>(), outlines: Vec[][] = [], late = new Map<number, Landmark>()
   for (const l of marks) {
+    if (!all && NEAR.has(l.id)) { for (const b of [l, ...(l.also ?? [])]) if (b.building !== undefined) late.set(b.building, l); continue }
     const made = FLAMES.includes(l.id) ? [flame(l, city, hub)] : l.id === MAIDEN ? [maiden(l, city)] : MODELS[l.id]?.(l, city).meshes() ?? front(l, city)
     if (!made) continue
     meshes.push(...made); for (const b of [l, ...(l.also ?? [])]) { outlines.push(b.pts); if (b.building !== undefined) skip.add(b.building) }
@@ -75,9 +81,15 @@ export function* sights(city: City): Generator<void, Sights> {
   meshes.push(...(yield* walls(city)))
   const low = rubber(city); if (low) meshes.push(low)
   meshes.push(...(yield* quays(city)))
-  return { meshes, skip, outlines }
+  return { meshes, skip, outlines, late }
+}
+/** The sights that come with a tile: those whose own building stands on it. */
+export function* withTile(city: City, buildings: PackTile['buildings'], late: Map<number, Landmark>): Generator<void, THREE.Mesh[]> {
+  const out: THREE.Mesh[] = []
+  if (late.size) for (const b of buildings) { const l = late.get(b.id); if (l?.building === b.id) { out.push(...MODELS[l.id](l, city).meshes()); yield } }
+  return out
 }
 /** All of them at once. */
-export function monuments(city: City): Sights { const work = sights(city); for (;;) { const s = work.next(); if (s.done) return s.value } }
+export function monuments(city: City): Sights { const work = sights(city, true); for (;;) { const s = work.next(); if (s.done) return s.value } }
 /** The buildings of a tile that are not drawn with it: those with a model of their own, and the walls of an old city. */
 export function elsewhere(city: City, buildings: PackTile['buildings'], own: Set<number>): Set<number> { const out = new Set(own); for (const b of buildings) if (isWall(city, b.ring)) out.add(b.id); return out }

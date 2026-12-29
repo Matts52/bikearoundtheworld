@@ -4,6 +4,7 @@
 // JUDGED BY EYE from the photos: the thickness of the walls, the size of the smallest towers and of the gates, how far the railing stands from the water, and the size and spacing of its posts.
 import type { Vec } from '../geo/coords.ts'
 import { dist, Grid, Line } from '../geo/polyline.ts'
+import { archOf } from './bridge-arch.ts'
 import type { City } from './city.ts'
 
 /** The part of a line that a stretch between two places runs along: metres on the line, in the order of the two places, or null. Found by nearness, so it holds when the map cuts the line into other pieces. `bow`: how far the way may leave the straight line between the two, as a part of its length. */
@@ -176,7 +177,7 @@ export class Masonry {
   private city: City
   constructor(city: City, pieces: Piece[]) { this.city = city; this.pieces = pieces }
   /** Whether a building of the pack is drawn as masonry instead: then its own outline, which knows no gates, stops nobody. */
-  replaces(ring: Vec[]): boolean { return isWall(this.city, ring) }
+  replaces(ring: Vec[]): boolean { return isWall(this.city, ring) || (this.city.streets.landmarks ?? []).some((l) => l.id === 'bridge-arch' && dist(l.pts[0], ring[0]) < 0.05 && l.pts.length === ring.length) }
   /** What stands in a tile or in one next to it: a tile without buildings, as by the sea, is not in the pack and is never opened. */
   round(key: string, size: number): Piece[] {
     const [x, y] = key.split(',').map((v) => Number(v) * size); return this.pieces.filter(({ box }) => box[0] < x + 2 * size && box[2] > x - size && box[1] < y + 2 * size && box[3] > y - size)
@@ -190,6 +191,7 @@ export function masonryOf(city: City): Masonry | null {
   for (const plan of all) add(plan.path, () => { const walls = curtains(plan); return [...walls.map(({ path }) => { const { front, back } = faces(path, plan.out); return [...front, ...back.reverse()] }), ...plan.towers.filter((t) => walls.length < 2 || !near(t.mid, OPEN)).map((t) => footing(t))] })
   if (all.some((p) => p.stretch.group === 'west')) add([BROAD[0], BROAD[1]], () => [broadPlan().ring])
   for (const g of gatesOf(city)) add([g.from, g.to], () => { const { solid, put, back } = gatePlan(city, g); return solid.map(([x0, x1]) => [put(x0, -back), put(x1, -back), put(x1, g.deep - back), put(x0, g.deep - back)]) })
+  for (const l of city.streets.landmarks ?? []) if (l.id === 'bridge-arch') add(l.pts, () => { const { solid, put } = archOf(l.pts); return solid.map((r) => r.map(put)) })
   for (const f of frontsOf(city)) add(f.shore.offset(f.side * f.quay.inset, f.s0, f.s1), () => railing(city, f).map((run) => round(run, POST)))
   stands.set(city, (out = pieces.length ? new Masonry(city, pieces) : null)); return out
 }
