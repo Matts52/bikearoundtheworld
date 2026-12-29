@@ -69,6 +69,13 @@ test('lanes nobody counted come from what runs into a ring and out of it, or fro
   ] as Parameters<typeof missingLanes>[0], (t) => (t.lanes ? Number(t.lanes) : null), () => 1)
   assert.deepEqual([...lanes].sort((a, b) => a[0] - b[0]), [[1, 2], [2, 2], [7, 3], [14, 3]])
 })
+test('a lane count is carried along the same street over pieces nobody counted, as far as it holds true on the map and no farther', () => {
+  const way = (id: number, nodes: number[], tags: Record<string, string>) => ({ type: 'way' as const, id, nodes, tags: { highway: 'primary', oneway: 'yes', name: 'A', ...tags } }), long = new Map([[4, 390], [12, 390], [13, 20]])
+  const run = (all: ReturnType<typeof way>[]) => [...missingLanes(all as Parameters<typeof missingLanes>[0], (t) => (t.lanes ? Number(t.lanes) : null), (o) => long.get(o.id) ?? 50).lanes].sort((a, b) => a[0] - b[0])
+  assert.deepEqual(run([way(1, [1, 2], { lanes: '4' }), way(2, [2, 3], {}), way(3, [3, 4], {}), way(5, [4, 5], {}), way(6, [5, 6], { lanes: '3' })]), [[2, 4], [3, 3], [5, 3]], 'the nearest count, and between two as near the narrower')
+  assert.deepEqual(run([way(1, [1, 2], { lanes: '4' }), way(12, [2, 3], {}), way(13, [3, 4], {}), way(14, [4, 5], {})]), [[12, 4], [13, 4]], 'not over more than 400 m')
+  assert.deepEqual(run([way(1, [1, 2], { lanes: '4' }), way(2, [2, 3], {}), way(3, [3, 4], { name: 'B' }), way(5, [4, 5], {}), way(6, [3, 6], { highway: 'secondary' }), way(7, [3, 7], { oneway: 'no' })]), [[2, 4]], 'not round another street, class or kind')
+})
 test('heights are read as points: the first lies on the corner of the file, not half a cell inside it', () => {
   // A slope that rises 1 m a step to the east and 2 m a step to the south. Read as cells it would land 12 m east and 15 m south.
   const step = 1 / 3600, x = 49.84, y = 40.37, nx = 8, ny = 6, { file } = packWindow({ x, y, step, nx, ny, plane: 'degrees' }, Array.from({ length: nx * ny }, (_, k) => (k % nx) + 2 * Math.floor(k / nx)), null), { toLocal } = projection({ lon: 49.84, lat: 40.37 })

@@ -15,6 +15,8 @@ export type Told = { kind: 'shapes'; head: Overview; chunks: Chunk[]; ground: Gr
 
 const post = (m: Told, move: Transferable[]) => (self as unknown as Worker).postMessage(m, move)
 const CHUNK = 1024
+/** Beyond a small riding area the town is thin: eight pieces, one for each side and corner, so that it costs a handful of draws. `b` is the box in the middle. */
+const sideOf = (b: Overview['near'], x: number, y: number) => `past ${x < b[0] ? -1 : +(x > b[2])},${y < b[1] ? -1 : +(y > b[3])}`
 const read = (n: Net, x: number, y: number) => { const u = Math.min(n.nx - 1.001, Math.max(0, (x - n.x) / n.step)), v = Math.min(n.ny - 1.001, Math.max(0, (y - n.y) / n.step)), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * n.nx + i; return (n.z[k] * (1 - a) + n.z[k + 1] * a) * (1 - b) + (n.z[k + n.nx] * (1 - a) + n.z[k + n.nx + 1] * a) * b }
 const holds = (n: Net, x: number, y: number) => x >= n.x && y >= n.y && x <= n.x + (n.nx - 1) * n.step && y <= n.y + (n.ny - 1) * n.step
 
@@ -40,7 +42,7 @@ const PLACE = { 'sf': hex('d6cfc0 c9beaa dcd6ca b7bdbb c8b49c e0dace aeb4b0 cdbf
 function build(gone: Set<number>): Chunk[] {
   const { count, corners, x, y, foot, high, tile, wall, seed, head } = city, groups = new Map<string, number[]>(), first = new Uint32Array(count + 1)
   const lon = head.sources, dress = 'around' in lon ? null : /T13UCT/.test(lon.sentinel?.url ?? '') ? PLACE.saskatoon : 'sentinel' in lon ? PLACE.baku : PLACE.sf
-  for (let b = 0; b < count; b++) { first[b + 1] = first[b] + corners[b]; if (gone.has(b)) continue; const at = first[b], key = `${Math.floor((x[at] * FROM_FINE) / CHUNK)},${Math.floor((y[at] * FROM_FINE) / CHUNK)},${tile[b] < 0 ? 0 : 1}`, g = groups.get(key); if (g) g.push(b); else groups.set(key, [b]) }
+  for (let b = 0; b < count; b++) { first[b + 1] = first[b] + corners[b]; if (gone.has(b)) continue; const at = first[b], key = tile[b] < 0 && 'outskirts' in lon ? sideOf(head.near, x[at] * FROM_FINE, y[at] * FROM_FINE) : `${Math.floor((x[at] * FROM_FINE) / CHUNK)},${Math.floor((y[at] * FROM_FINE) / CHUNK)},${tile[b] < 0 ? 0 : 1}`, g = groups.get(key); if (g) g.push(b); else groups.set(key, [b]) }
   return [...groups.values()].map((list) => {
     let edges = 0; for (const b of list) edges += corners[b]
     const pos = new Float32Array(edges * 5 * 3), paint = new Uint8Array(edges * 5 * 4), own = new Uint16Array(edges * 5 * 4), ids = new Uint32Array(edges * 9)

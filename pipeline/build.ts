@@ -12,6 +12,7 @@ import { type Area, AREAS, BAKU, chosen, DOWNTOWN, NEW_YORK, ORIGIN, PART, PILOT
 import { roadside } from './kerb.ts'
 import { newYork } from './new-york.ts'
 import { areaKind, type ParkRecord, readParks, treeShapes } from './parks.ts'
+import { outskirts, toBoxes } from './outskirts.ts'
 import { giveDoors, kindOf as kindOfPlace, openStreets, readPlaces } from './places.ts'
 import { sanFrancisco } from './san-francisco.ts'
 import { saskatoon } from './saskatoon.ts'
@@ -620,9 +621,12 @@ export async function build(AREA: Area, city: (frame: Frame) => Promise<Records>
   report['place records by year last changed'] = count(places, (p) => p.date.slice(0, 4))
   report['shop signs'] = { hung: boards.length, ...signsLeft }
   Object.assign(report, records.tally.more)
-  // Everything tall downtown, once more, for seeing it from across the city before its tile is open.
-  const TALL = 45, core = AREA === PILOT ? ([...pt([DOWNTOWN.west, DOWNTOWN.south]), ...pt([DOWNTOWN.east, DOWNTOWN.north])] as Bounds) : undefined, final = whole()
-  const skyline: Tall[] = core ? standing.flatMap((b, id) => { const top = Math.max(b.h, ...(b.tiers ?? []).map((t) => t.h)); if (top < TALL || b.ring[0][0] < core[0] || b.ring[0][0] > core[2] || b.ring[0][1] < core[1] || b.ring[0][1] > core[3]) return []; const ring = b.ring, { low, top: roof } = roofOf(final, ring, b.h), up = roof - b.h; return [{ id, tile: tileOf(ring[0], TILE), ring: simplify(ring, 1), foot: cm(low), top: cm(roof), ...(b.look ? { look: b.look } : {}), ...(b.tiers ? { tiers: b.tiers.map((t) => ({ ring: t.ring, top: cm(up + t.h) })) } : {}) }] }) : []
+  // The town past the edge: worked out here so that it is counted, drawn by overview.ts.
+  const past = 300, beyond = records.around && outskirts(records.around, pt, standing, toBoxes(boxes), ([x, y]) => x > far.x + past && y > far.y + past && x < far.x + (far.nx - 1) * far.stepX - past && y < far.y + (far.ny - 1) * far.stepY - past)
+  if (beyond) report['buildings beyond the riding area'] = beyond.report as unknown as Report[string]
+  // Everything tall downtown, or in the whole of a smaller city, once more, for seeing it from across the city before its tile is open.
+  const TALL = records.skyline ?? 45, core = AREA === PILOT ? ([...pt([DOWNTOWN.west, DOWNTOWN.south]), ...pt([DOWNTOWN.east, DOWNTOWN.north])] as Bounds) : undefined, final = whole()
+  const skyline: Tall[] = core || records.skyline ? standing.flatMap((b, id) => { const top = Math.max(b.h, ...(b.tiers ?? []).map((t) => t.h)); if (top < TALL || (core && (b.ring[0][0] < core[0] || b.ring[0][0] > core[2] || b.ring[0][1] < core[1] || b.ring[0][1] > core[3]))) return []; const ring = b.ring, { low, top: roof } = roofOf(final, ring, b.h), up = roof - b.h; return [{ id, tile: tileOf(ring[0], TILE), ring: simplify(ring, 1), foot: cm(low), top: cm(roof), ...(b.look ? { look: b.look } : {}), ...(b.tiers ? { tiers: b.tiers.map((t) => ({ ring: t.ring, top: cm(up + t.h) })) } : {}) }] }) : []
   report['tall buildings kept for the skyline'] = skyline.length
   const info: PackInfo = {
     version: PACK_VERSION, id: AREA.id, name: AREA.name, origin, bounds, boxes, ...(core ? { core } : {}), ...(skyline.length ? { skyline: true as const } : {}), ground: grids.map((o) => o.g), far, tiles: { size: TILE, have: [...tiles.keys()].sort() }, hash: '', report,
@@ -631,6 +635,7 @@ export async function build(AREA: Area, city: (frame: Frame) => Promise<Records>
   const files: Record<string, Buffer> = {
     'streets.json': Buffer.from(JSON.stringify(streets)), 'city.json': Buffer.from(JSON.stringify(data)),
     'ground.bin': Buffer.from(packGrids(grids).buffer), 'far.bin': Buffer.from(zFar.buffer), ...(skyline.length ? { 'skyline.json': Buffer.from(JSON.stringify(skyline)) } : {}),
+    ...(beyond ? { 'outskirts.json': Buffer.from(JSON.stringify({ taken: taken('around.json'), buildings: beyond.buildings })) } : {}),
     'LICENCE.txt': Buffer.from(records.licence),
   }
   for (const [k, t] of tiles) files[`tiles/${k}.json`] = Buffer.from(JSON.stringify(t))
@@ -639,7 +644,7 @@ export async function build(AREA: Area, city: (frame: Frame) => Promise<Records>
   info.hash = digest.digest('hex').slice(0, 12)
   rmSync(OUT, { recursive: true, force: true }); mkdirSync(new URL('tiles/', OUT), { recursive: true })
   // What the start needs is written compressed: hosts leave .bin files alone, and not all of them compress text. The hash above is of what is inside.
-  for (const [name, body] of Object.entries(files)) writeFileSync(new URL(name, OUT), ['streets.json', 'city.json', 'ground.bin'].includes(name) ? gzipSync(body, { level: 9 }) : body)
+  for (const [name, body] of Object.entries(files)) writeFileSync(new URL(name, OUT), ['streets.json', 'city.json', 'ground.bin', 'outskirts.json'].includes(name) ? gzipSync(body, { level: 9 }) : body)
   writeFileSync(new URL('pack.json', OUT), JSON.stringify(info, null, 1))
   return { report, joins: records.joins, summary: `Pack ${info.id} ${info.hash}: ${Object.entries(files).filter(([k]) => !k.startsWith('tiles/')).map(([k, v]) => `${k} ${(v.length / 1e6).toFixed(1)} MB`).join(', ')}, ${tiles.size} tiles ${(Object.entries(files).reduce((n, [k, v]) => n + (k.startsWith('tiles/') ? v.length : 0), 0) / 1e6).toFixed(1)} MB` }
 }

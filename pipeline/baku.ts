@@ -133,10 +133,11 @@ export const wider = (ring: Vec[], by: number) => { const turn = Math.sign(area(
 /** ASSUMED, metres: one storey. The map has both a height and floors for about 16 buildings here, most of them towers with tall floors (4.2 m, the middle one), so it cannot settle this. */
 export const STOREY = 3.3
 /** Neighbours to ask for a building nobody wrote anything about: how many, how far, metres, and how unlike in size. */
-const ASK = 7, LEAST = 3, REACH = 120, ALIKE = 4
+const ASK = 7, LEAST = 3, ALIKE = 4
+export const REACH = 120
 const metres = (v?: string) => { const x = parseFloat(v ?? ''); return Number.isFinite(x) && x > 0 ? x : null }
 const middle = (l: number[]) => l.slice().sort((a, b) => a - b)[l.length >> 1]
-interface Known extends Building { how: HeightHow; id: string; p: Vec; size: number }
+export interface Known extends Building { how: HeightHow; id: string; p: Vec; size: number }
 /** Heights where nobody measured: the map's, or its floors, or what the known neighbours of a like size have. Where there are too few of those, the middle of all known buildings of a like size, marked as unknown. */
 export function giveHeights(list: Known[]) {
   const known = list.filter((b) => b.how !== 'unknown'), near = new Grid<Known>(60)
@@ -151,10 +152,12 @@ export function giveHeights(list: Known[]) {
 }
 
 const MOTOR = /^((trunk|primary|secondary|tertiary)(_link)?|residential|unclassified|living_street)$/
+/** Metres of uncounted street a count is carried over. Tried on the counted pieces of Baku's map of 2026-12-28, two at a time: the same count in 322 pairs of 348 that touch, 528 of 576 less than 200 m apart, 386 of 458 up to 400 m, and only 102 of 174 up to 600 m. The default of one lane was right in fewer than 40 of them all. */
+const CARRY = 400
 /** Lanes for streets nobody counted, INFERRED from what the map counts right beside them, in both directions together. Nothing here makes the count known.
- * A roundabout takes what flows through it: the most lanes that enter it or that leave it, whichever is fewer. Any other piece goes on as the piece of the same name, class and kind that it touches; between two different ones, as the narrower. So does a piece without a name that is the only way from one counted street to the next. */
+ * A roundabout takes what flows through it: the most lanes that enter it or that leave it, whichever is fewer. Any other piece goes on as the nearest counted piece of the same name, class and kind, over uncounted ones in between and no farther than `CARRY`; between two as near, as the narrower. So does a piece without a name that is the only way from one counted street to the next. */
 export function missingLanes(roads: Osm[], lanesOf: (t: Record<string, string>) => number | null, lengthOf: (o: Osm) => number) {
-  const lanes = new Map<number, number>(), bare = (o: Osm) => count(o) === null, count = (o: Osm) => lanesOf(o.tags!), round = (o: Osm) => ['roundabout', 'circular'].includes(o.tags!.junction ?? ''), ends = (o: Osm) => [o.nodes![0], o.nodes![o.nodes!.length - 1]], metres = { ring: 0, along: 0, link: 0 }
+  const lanes = new Map<number, number>(), bare = (o: Osm) => count(o) === null, count = (o: Osm) => lanesOf(o.tags!), round = (o: Osm) => ['roundabout', 'circular'].includes(o.tags!.junction ?? ''), ends = (o: Osm) => [o.nodes![0], o.nodes![o.nodes!.length - 1]], metres = { ring: 0, along: 0, on: 0, link: 0 }
   const rings: Osm[][] = []
   for (const o of roads.filter((x) => round(x) && bare(x)).sort((a, b) => a.id - b.id)) { const touching = rings.filter((r) => r.some((x) => x.nodes!.some((k) => o.nodes!.includes(k)))), one = [o, ...touching.flat()]; for (const r of touching) rings.splice(rings.indexOf(r), 1); rings.push(one) }
   for (const ring of rings) {
@@ -162,11 +165,19 @@ export function missingLanes(roads: Osm[], lanesOf: (t: Record<string, string>) 
     for (const o of roads) if (!round(o)) { const [a, b] = ends(o), n = count(o) ?? 0, back = o.tags!.oneway === '-1', two = !isOneway(o.tags!); if (on.has(back ? a : b) || (two && on.has(a))) flow.in = Math.max(flow.in, n); if (on.has(back ? b : a) || (two && on.has(b))) flow.out = Math.max(flow.out, n) }
     const n = Math.min(flow.in, flow.out); if (n > 1) for (const o of ring) { lanes.set(o.id, n); metres.ring += lengthOf(o) }
   }
-  const at = new Map<number, Osm[]>(); for (const o of roads) if (!bare(o) && o.tags!.name) for (const k of new Set(ends(o))) at.set(k, [...(at.get(k) ?? []), o])
+  const at = new Map<number, Osm[]>(); for (const o of roads) if (!round(o) && o.tags!.name) for (const k of new Set(ends(o))) at.set(k, [...(at.get(k) ?? []), o])
+  const next = (o: Osm) => ends(o).flatMap((k) => at.get(k) ?? []).filter((x) => x !== o && x.tags!.name === o.tags!.name && x.tags!.highway === o.tags!.highway && isOneway(x.tags!) === isOneway(o.tags!))
   for (const o of roads) if (bare(o) && !round(o) && o.tags!.name) {
-    const next = ends(o).flatMap((k) => at.get(k) ?? []).filter((x) => x.tags!.name === o.tags!.name && x.tags!.highway === o.tags!.highway && isOneway(x.tags!) === isOneway(o.tags!)); if (!next.length) continue
-    const n = Math.min(...next.map((x) => count(x)!)); if (n < 2) continue
-    lanes.set(o.id, isOneway(o.tags!) ? n : 2 * n); metres.along += lengthOf(o)
+    // Outwards over pieces that nobody counted, the shortest way first, to the nearest one that somebody did.
+    const far = new Map([[o, 0]]), done = new Set<Osm>(), found: { n: number; d: number }[] = []
+    for (;;) {
+      const [x, d] = [...far].filter(([y]) => !done.has(y)).reduce((a, b) => (b[1] < a[1] ? b : a), [o, Infinity] as [Osm, number]); if (d > (found[0]?.d ?? CARRY)) break
+      done.add(x); if (!bare(x)) { found.push({ n: count(x)!, d }); continue }
+      const to = x === o ? 0 : d + lengthOf(x); for (const y of next(x)) if (to < (far.get(y) ?? Infinity)) far.set(y, to)
+    }
+    if (!found.length) continue
+    const n = Math.min(...found.map((x) => x.n)); if (n < 2) continue
+    lanes.set(o.id, isOneway(o.tags!) ? n : 2 * n); metres[found[0].d ? 'on' : 'along'] += lengthOf(o)
   }
   const meet = new Map<number, Set<Osm>>(); for (const o of roads) for (const k of o.nodes!) meet.set(k, (meet.get(k) ?? new Set()).add(o))
   for (const o of roads) if (bare(o) && !round(o) && !o.tags!.name) {
@@ -174,7 +185,7 @@ export function missingLanes(roads: Osm[], lanesOf: (t: Record<string, string>) 
     const n = Math.min(...next.map(([x]) => count(x)!)); if (n < 2) continue
     lanes.set(o.id, isOneway(o.tags!) ? n : 2 * n); metres.link += lengthOf(o)
   }
-  return { lanes, more: { 'lanes nobody counted, inferred, metres': { 'in a roundabout, from the roads into and out of it': Math.round(metres.ring), 'from the next piece of the same street': Math.round(metres.along), 'no name, the only way from one counted street to the next': Math.round(metres.link) } } }
+  return { lanes, more: { 'lanes nobody counted, inferred, metres': { 'in a roundabout, from the roads into and out of it': Math.round(metres.ring), 'from the next piece of the same street': Math.round(metres.along), 'from farther along the same street': Math.round(metres.on), 'no name, the only way from one counted street to the next': Math.round(metres.link) } } }
 }
 
 /** One-way on the map, and an open photo drive of 2019 went the other way: docs/chores/chore-10-errors-back-to-the-map.md. The map was edited later, so it may well be right. Its direction stands, and the rider is told to look at the signs. */
@@ -471,11 +482,11 @@ const all = (c: Record<string, number>) => Object.values(c).reduce((x, y) => x +
       if (left || right) { e.bikewayOn = left && right ? 'both' : left ? 'left' : 'right'; hands[e.bikewayOn] += l.length }
     }
     more['streets with a bikeway of its own beside them, metres, by the hand of their points'] = { left: Math.round(hands.left), right: Math.round(hands.right), both: Math.round(hands.both) }
-    // The two halves of a road, drawn as two one-way streets: where our widths would lay one over the other, each gets its share of what the map leaves between them. Not where they run into one: the 15th percentile, as for the walls.
-    const wide = lines.filter(({ e }) => e.oneway && !e.roundabout).map(({ e, l }) => ({ e, l, w: 2 * sectionOf(e, data.bike[edges.indexOf(e)]?.f ?? null, data.bike[edges.indexOf(e)]?.b ?? null).left })), narrowed: [PackEdge, number][] = []
+    // The two halves of a road, drawn as two one-way streets: where our widths would lay one over the other, each gets its share of what the map leaves between them, and what the other cannot do with less than is not there to share. Not where they run into one: the 15th percentile, as for the walls.
+    const wide = lines.filter(({ e }) => e.oneway && !e.roundabout).map(({ e, l }) => { const b = data.bike[edges.indexOf(e)], wide = (x: PackEdge) => 2 * sectionOf(x, b?.f ?? null, b?.b ?? null).left; return { e, l, w: wide(e), least: wide({ ...e, fits: 0 }) } }), narrowed: [PackEdge, number][] = []
     let tight = 0
     for (const { e, l, w } of wide) {
-      const n = Math.max(3, Math.round(l.length / 3)), room = Array.from({ length: n }, (_, i) => { const q = l.place(((i + 0.5) / n) * l.length); return Math.min(...wide.filter((o) => o.e !== e).map((o) => { const h = o.l.nearest(q.p); return h.s > 0 && h.s < o.l.length && Math.cos(angleDiff(h.heading, q.heading)) < -0.9 ? (2 * h.d * w) / (w + o.w) : Infinity })) }).sort((a, b) => a - b)[Math.floor(n * 0.15)]
+      const n = Math.max(3, Math.round(l.length / 3)), room = Array.from({ length: n }, (_, i) => { const q = l.place(((i + 0.5) / n) * l.length); return Math.min(...wide.filter((o) => o.e !== e).map((o) => { const h = o.l.nearest(q.p); return h.s > 0 && h.s < o.l.length && Math.cos(angleDiff(h.heading, q.heading)) < -0.9 ? Math.min((2 * h.d * w) / (w + o.w), 2 * h.d - o.least) : Infinity })) }).sort((a, b) => a - b)[Math.floor(n * 0.15)]
       if (room < w) { narrowed.push([e, cm(room)]); tight += l.length }
     }
     for (const [e, room] of narrowed) e.fits = room
@@ -617,7 +628,8 @@ const all = (c: Record<string, number>) => Object.values(c).reduce((x, y) => x +
       get joins() { return { 'signs on the map': signs, 'street ends by who must stop': ends } }, get trees() { return planted }, more,
     },
     sources,
-    licence: `streets.json, city.json, ground.bin, far.bin and tiles contain information from OpenStreetMap, © OpenStreetMap contributors, and are available under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).\n\nground.bin and far.bin hold ground heights, city.json holds how sure the grades worked out from them are and how high bridges stand, the files in tiles hold how high each shop sign hangs above zero, and pack.json holds the height of the sea. The heights are estimates: we fitted them to the streets. They stay under the terms of their source (${HEIGHTS.licence}). Whoever passes any of these five on, changed or not, must keep the words below and ask the same of the next.\n${HEIGHTS.notice}\n\nWhere trees stand that the map does not have, in tiles, follows how green the ground is in a picture of ${dayOf(orbit.item)}. Contains modified Copernicus Sentinel data ${dayOf(orbit.item).slice(0, 4)}.\n\nMade by pipeline/build.ts in the project this pack comes with.\n`,
+    around: JSON.parse(raw('around.json').toString()).elements, skyline: 45,
+    licence: `streets.json, city.json, ground.bin, far.bin, skyline.json, outskirts.json, overview.bin and tiles contain information from OpenStreetMap, © OpenStreetMap contributors, and are available under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).\n\nground.bin and far.bin hold ground heights, city.json holds how sure the grades worked out from them are and how high bridges stand, the files in tiles hold how high each shop sign hangs above zero, and pack.json holds the height of the sea. The heights are estimates: we fitted them to the streets. They stay under the terms of their source (${HEIGHTS.licence}). Whoever passes any of these five on, changed or not, must keep the words below and ask the same of the next.\n${HEIGHTS.notice}\n\nWhere trees stand that the map does not have, in tiles, follows how green the ground is in a picture of ${dayOf(orbit.item)}. Contains modified Copernicus Sentinel data ${dayOf(orbit.item).slice(0, 4)}.\n\nMade by pipeline/build.ts in the project this pack comes with.\n`,
     joins: () => { for (const o of opened.list) console.log('onto a bikeway', o.cycleway, 'from the point', o.from, 'on', ways.get(o.street)?.tags?.name ?? '', o.street, toLonLat(...o.p).map((v) => v.toFixed(5)).join(', '), o.metres, 'm', o.by, o.reaches ? 'reaches it' : 'comes near', 'crossing:', o.crossing ?? '-', 'kerb:', o.kerb ?? '-'); console.log(count(list, (b) => b.how)) },
   }
 }

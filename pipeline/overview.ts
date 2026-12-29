@@ -6,7 +6,7 @@ import { gzipSync } from 'node:zlib'
 import { fromArrayBuffer } from 'geotiff'
 import sharp from 'sharp'
 import { projection, type Vec } from '../src/geo/coords.ts'
-import { area, simplify } from '../src/geo/polyline.ts'
+import { area } from '../src/geo/polyline.ts'
 import { shoreOf } from '../src/world/ground.ts'
 import type { PackInfo, PackStreets, PackTile } from '../src/world/pack.ts'
 import { type Box, type Overview, packOverview, type Tower, WALLS } from '../src/world/overview.ts'
@@ -14,6 +14,7 @@ import { openCity } from '../src/world/city.ts'
 import { roofOf } from '../src/world/fronts.ts'
 import { gunzipSync } from 'node:zlib'
 import { BAKU_FROM_ORBIT, dayOf } from './green.ts'
+import { type Outskirts, plainRing } from './outskirts.ts'
 import { AREAS, chosen } from './pilot-area.ts'
 
 type Source = Overview['sources'][string]
@@ -124,14 +125,6 @@ export async function overview(id: string) {
 
   // ---------- Buildings
   const towers: Tower[] = [], index = new Map(info.tiles.have.map((k, i) => [k, i])), trees: { p: Vec; high: number; wide: number }[] = []
-  const plain = (ring: Vec[], tol: number): Vec[] => {
-    let out = ring, t = tol
-    do { // A closed outline is thinned in two halves, so that no corner is where it happens to begin.
-      let far = 0; ring.forEach((p, i) => { if (Math.hypot(p[0] - ring[0][0], p[1] - ring[0][1]) > Math.hypot(ring[far][0] - ring[0][0], ring[far][1] - ring[0][1])) far = i })
-      out = [...simplify(ring.slice(0, far + 1), t).slice(0, -1), ...simplify([...ring.slice(far), ring[0]], t).slice(0, -1)]; t *= 1.6
-    } while (out.length > 200)
-    return out.length < 3 ? ring.slice(0, 200) : area(out) > 0 ? out : out.reverse()
-  }
   const files = readdirSync(new URL('tiles/', PACK)).filter((n) => n.endsWith('.json')).map((n) => n.slice(0, -5)).sort((p, q) => { const [a, b] = p.split(',').map(Number), [c, d] = q.split(',').map(Number); return a - c || b - d })
   const crowd = id === 'sf-wiggle' ? 2 : 1 // of two trees that a survey found in a park, one is kept: they stand for the wood
   for (const key of files) {
@@ -139,8 +132,8 @@ export async function overview(id: string) {
     for (const b of sorted) {
       const { low, top } = roofOf(ground, b.ring, b.h), wall = Math.max(0, WALLS.indexOf((b.facts?.walls ?? (b.look === 'glass' ? 'glass' : b.look ? 'stone' : 'unknown')) as never)), seed = (b.id * 2654435761 >>> 24) & 255, size = Math.abs(area(b.ring))
       if (size < 12) continue
-      towers.push({ ring: plain(b.ring, 0.7), foot: low - 1, top, tile, wall, seed })
-      let base = top; for (const s of [...(b.tiers ?? [])].sort((p, q) => p.h - q.h)) { const up = top - b.h + s.h; towers.push({ ring: plain(s.ring, 0.7), foot: Math.min(base, up) - 0.5, top: up, tile, wall, seed }); base = Math.min(base, up) }
+      towers.push({ ring: plainRing(b.ring, 0.7), foot: low - 1, top, tile, wall, seed })
+      let base = top; for (const s of [...(b.tiers ?? [])].sort((p, q) => p.h - q.h)) { const up = top - b.h + s.h; towers.push({ ring: plainRing(s.ring, 0.7), foot: Math.min(base, up) - 0.5, top: up, tile, wall, seed }); base = Math.min(base, up) }
     }
     for (const [x, y, size] of t.trees) { const high = city.data.treeHeights ? size : 4 + Math.min(16, (size || 6) * 0.75); trees.push({ p: [x, y], high, wide: Math.min(7, high * 0.34) }) }
     for (const [i, [x, y, high, wide]] of (t.parkTrees ?? []).entries()) if (i % crowd === 0) trees.push({ p: [x, y], high, wide: wide * (crowd > 1 ? 1.25 : 1) })
@@ -155,11 +148,17 @@ export async function overview(id: string) {
       for (const r of rows) for (const poly of r.g?.coordinates ?? []) {
         const ring = poly[0].slice(0, -1).map(([lon, lat]) => geo.toLocal(lon, lat)), [x, y] = ring[0], h = Number(r.height_roof) * FOOT, size = Math.abs(area(ring))
         if (ring.length < 3 || size < 70 || info.boxes.some((b) => x > b[0] && y > b[1] && x < b[2] && y < b[3]) || x < wide[0] + 300 || y < wide[1] + 300 || x > wide[2] - 300 || y > wide[3] - 300) continue
-        const z = ground.height(x, y); found.push({ t: { ring: plain(ring, h > 45 ? 0.8 : 1.8).slice(0, h > 45 ? 200 : 60), foot: z - 2, top: z + h, tile: -1, wall: 0, seed: (Number(r.bin) * 2654435761 >>> 24) & 255 }, key: Math.floor(x / 512) * 1000 + Math.floor(y / 512) })
+        const z = ground.height(x, y); found.push({ t: { ring: plainRing(ring, h > 45 ? 0.8 : 1.8).slice(0, h > 45 ? 200 : 60), foot: z - 2, top: z + h, tile: -1, wall: 0, seed: (Number(r.bin) * 2654435761 >>> 24) & 255 }, key: Math.floor(x / 512) * 1000 + Math.floor(y / 512) })
       }
       if (rows.length < 25000) break
     } } catch (e) { console.warn(`${(e as Error).message}. Some buildings beyond the riding area are left out.`) }
     found.sort((p, q) => p.key - q.key || p.t.ring[0][1] - q.t.ring[0][1]); for (const { t } of found) towers.push(t)
+  }
+  // Worked out with the pack, from the map: no hole between its last tile and the first of these.
+  if (existsSync(new URL('outskirts.json', PACK))) {
+    const { taken, buildings } = json('outskirts.json') as Outskirts
+    sources.outskirts = { name: 'OpenStreetMap, buildings beyond the riding area', licence: 'ODbL 1.0', taken, url: 'https://www.openstreetmap.org/copyright' }
+    for (const b of buildings) { const { low, top } = roofOf(ground, b.ring, b.h); towers.push({ ring: b.ring, foot: low - 2, top, tile: -1, wall: 0, seed: (b.id * 2654435761 >>> 24) & 255 }) }
   }
   const head: Overview = { wide, near, tiles: info.tiles.have, sources }, data = gzipSync(packOverview(head, towers, trees), { level: 9 })
   writeFileSync(new URL('overview.bin', PACK), data); bytes += data.length
