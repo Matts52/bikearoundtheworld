@@ -1,4 +1,4 @@
-# FRQ-59: Water that lies flat, in every city
+# FRQ-63: Water that lies flat, in every city
 
 Status: requested by Matt on 2026-12-28: "the water has a lot of messed up areas". Requirement: CITY-1. Evidence: [research 16](../research/16-saskatoon-and-baku-truer-to-life.md); the faults are [BUG-56](../bugs/bug-56-the-river-is-not-level.md) and [BUG-57](../bugs/bug-57-near-and-far-water-disagree.md).
 
@@ -25,7 +25,7 @@ And two renderers draw it: tiles near the rider, `far.ts` beyond, each with its 
 
 **B. One shore.** The `brink` cut in `src/render/land.ts`, today only for mapped sea rings, runs for every water ring with a level: land ends as high as it came, a 40 cm brink, flat water below. Riders are already held out by the ring (`src/world/solid.ts`); that must not regress, and paths over water stay open.
 
-**C. One look.** Near water and far water share colour and light; the far glint stops saturating to white. The waves of `src/render/ground.ts` run on river water too, scaled down: a river is calmer than a bay. Making the surface alive beyond that — current, a shore that acts, things standing in the water — is [FRQ-61](frq-61-water-that-acts-like-water.md), which starts where this one ends.
+**C. One look.** Near water and far water share colour and light; the far glint stops saturating to white. The waves of `src/render/ground.ts` run on river water too, scaled down: a river is calmer than a bay. Making the surface alive beyond that — current, a shore that acts, things standing in the water — is [FRQ-65](frq-65-water-that-acts-like-water.md), which starts where this one ends.
 
 ## Watch out
 

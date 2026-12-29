@@ -72,7 +72,7 @@ BUG-48 and BUG-49 were found by measuring commit `cc9c5ec`, after the photoreal 
 
 BUG-55 was found by measuring commit `70fb678` at rest ([research 15](../research/15-what-the-machine-does-when-the-player-stops.md)), after the player asked about system load on 2026-12-28. It belongs to [FRQ-58](../frq/frq-58-no-work-the-player-cannot-see.md).
 
-BUG-56 and BUG-57 came from Matt's words of 2026-12-28 — "the water has a lot of messed up areas" — pinned down in pictures and in the Saskatoon pack ([research 16](../research/16-saskatoon-and-baku-truer-to-life.md)). They belong to [FRQ-59](../frq/frq-59-water-that-lies-flat.md), water that lies flat.
+BUG-56 and BUG-57 came from Matt's words of 2026-12-28 — "the water has a lot of messed up areas" — pinned down in pictures and in the Saskatoon pack ([research 16](../research/16-saskatoon-and-baku-truer-to-life.md)). They belong to [FRQ-63](../frq/frq-63-water-that-lies-flat.md), water that lies flat.
 
 BUG-24 to BUG-27 are why "every city looks the exact same", in the player's words of 2026-12-27, commit `8ec54dc`. They can be met today, mostly in Saskatoon, and can be mended without any photograph. They belong to [FRQ-34](../frq/frq-34-photoreal-city.md), wave 1.
 

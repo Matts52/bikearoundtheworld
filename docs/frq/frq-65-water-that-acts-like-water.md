@@ -1,6 +1,6 @@
-# FRQ-61: Water that looks and acts like water
+# FRQ-65: Water that looks and acts like water
 
-Status: requested by Matt on 2026-12-28: "make it so the water actually looks real not just a painted blob... and hopefully acts a bit real". Requirement: CITY-1. Builds on [FRQ-59](frq-59-water-that-lies-flat.md), which gives rivers a level and a shore; this one makes the surface alive. Evidence: [research 16](../research/16-saskatoon-and-baku-truer-to-life.md).
+Status: requested by Matt on 2026-12-28: "make it so the water actually looks real not just a painted blob... and hopefully acts a bit real". Requirement: CITY-1. Builds on [FRQ-63](frq-63-water-that-lies-flat.md), which gives rivers a level and a shore; this one makes the surface alive. Evidence: [research 16](../research/16-saskatoon-and-baku-truer-to-life.md).
 
 ## Request
 
@@ -18,9 +18,9 @@ What no water has, sea included:
 
 ## Scope
 
-**A. Rivers join the living water.** Once FRQ-59 gives the river rings and levels, the flat sheet takes the same material as the sea: waves, sky shine, the Saskatoon `DEEP` colours that already wait in the code. Mostly wiring, not new shading.
+**A. Rivers join the living water.** Once FRQ-63 gives the river rings and levels, the flat sheet takes the same material as the sea: waves, sky shine, the Saskatoon `DEEP` colours that already wait in the code. Mostly wiring, not new shading.
 
-**B. Current.** Each reach knows its downstream direction from the level chain of FRQ-59. The wave octaves gain a steady drift along it — a metre a second reads right and is INVENTED; say so. Wind still roughens the surface across it. The sea keeps wind alone.
+**B. Current.** Each reach knows its downstream direction from the level chain of FRQ-63. The wave octaves gain a steady drift along it — a metre a second reads right and is INVENTED; say so. Wind still roughens the surface across it. The sea keeps wind alone.
 
 **C. The shore acts.** A darker, slightly glossy wet band on the land within ~25 cm above the waterline, and the water's edge modulated by the slowest wave octave so the line is not frozen. Below the weir by the university, a short stretch of broken white — the one place the river visibly churns. All painted, no geometry moving.
 
