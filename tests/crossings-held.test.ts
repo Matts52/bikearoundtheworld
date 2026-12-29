@@ -11,6 +11,7 @@ import { pack } from './load.ts'
 
 /** Ways over cars of every phase of the lights with less than 2.2 m between them, so there is no moment when all are held and nowhere to wait half way.
  * `corner`: cars that go straight on in both streets, crossed near the corner where the two meet. `end`: a street ends there, and all its cars turn into the one that is crossed.
+ * The phases are ours: no source has them, so this says nothing about the real junctions.
  * Nobody simulated rides them. The player may, and the cars wait while they are on the road. By place, since numbers change when a pack is built. */
 const NEVER: Record<string, [number, number, string, 'corner' | 'end'][]> = {
   'sf-wiggle': [
@@ -52,6 +53,8 @@ const NEVER: Record<string, [number, number, string, 'corner' | 'end'][]> = {
   ],
 }
 const NEAR = 40
+/** How many such ways each city has in all, so that a new one at a junction already listed is noticed. */
+const MOST: Record<string, number> = { 'sf-wiggle': 49, saskatoon: 4, 'new-york': 43, baku: 28 }
 for (const { id } of CITIES) {
   const city = pack(id)
   test(`${id}: every way over a street from a bikeway goes while its cars are held, and they wait until the rider is off the road`, { skip: city.skip }, () => {
@@ -85,6 +88,7 @@ for (const { id } of CITIES) {
     }
     assert.deepEqual([...new Set(unlisted)], [], 'ways that are not on the list of those whose cars are never held together')
     assert.ok(alone <= points / 500, `at ${alone} of ${points} places on the road no car waits`) // where the model of a car's path ends
+    assert.ok(never <= MOST[id], `${never} never held, was ${MOST[id]}`)
     assert.ok(ways > 40 && roads >= ways && never < ways / 3, `${ways} ways over ${roads} roads, ${never} never held`)
   })
 }

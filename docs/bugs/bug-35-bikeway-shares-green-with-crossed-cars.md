@@ -61,3 +61,7 @@ A bikeway that joins a street without crossing its cars' path is not counted as 
 | Baku | 65.2 to 66.7% | 0.38 to 0.05% | 67 to 49 | 0 to 0 |
 
 Worse at single places: Broadway and 8th in Saskatoon (135 to 159 stood over a minute), Duboce and Church (108 to 123), Mott and Canal (77 to 87). In New York a moving car touched somebody on foot for 0.3 s a place, 0.05 before.
+
+## Safety critic, 2026-12-28
+
+No blocker. The 124 ways left are a limit of the light phases we invented, not a fact about real junctions. The About screen now says that no bicycle light is shown because no source has one, and that cars here stop even on their green. Not looked at: Fell and Shrader, and Sands and Jay, which should be compared with dated photos first. A separated lane that is mapped as part of a street still gets that street's light.

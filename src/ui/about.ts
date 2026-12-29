@@ -11,7 +11,7 @@ export function told(c: CitySettings): { real: string[]; made: string[] } {
       'Streets, their names and where they meet: OpenStreetMap.', `Bikeways: ${by(bikeways)}.`, ground.kind === 'model' ? `Hills, estimated and not measured: ${by(ground)}.` : `Hills, from a survey: ${by(ground)}.`,
       `Where buildings stand and how high they are: ${by(buildings)}.${buildings.kind === 'map' ? ' Most heights are estimated.' : ''}`, `Where trees stand: ${by(trees)}.${trees.kind === 'city record' ? '' : ' Their kinds are mostly assumed.'}`, `Which junctions have lights: ${by(signals)}.`,
     ],
-    made: ['House fronts, doors and windows, unless a record gives their colour or material.', 'Traffic, parked cars and everyone you meet.', 'The timing of the lights.', 'Weather, clouds and the season. The hour is the one you choose.', ...(c.drawn ? [c.drawn] : [])],
+    made: ['House fronts, doors and windows, unless a record gives their colour or material.', 'Traffic, parked cars and everyone you meet.', 'The timing of the lights.', 'What happens where a bikeway meets a street with lights. Our sources do not say which bikeways have a light for bicycles, so none is shown; real junctions may have one, and it may differ from the light of the street. Cars here stop for you even on their green. Real ones may not.', 'Weather, clouds and the season. The hour is the one you choose.', ...(c.drawn ? [c.drawn] : [])],
   }
 }
 export function about(d: Desk): Page {

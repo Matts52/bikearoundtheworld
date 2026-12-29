@@ -95,6 +95,7 @@ export const CITIES: CitySettings[] = [
     more: { embarcadero: { name: 'The Embarcadero', detail: 'The bay shore from the ballpark to Pier 39, mostly on a promenade shared with people walking', stops: [[-122.38775, 37.7788], [-122.41, 37.8086]] } },
     scene: [[-122.43215, 37.77085], [-122.4344, 37.772], [-122.4425, 37.773]], fogBank: true, // the middle of the Wiggle
     wander: { at: [-122.4331, 37.76935], look: 0 },
+    drawn: 'Downtown the outlines of buildings are the map\'s, not the city\'s. A building no record has a height for is drawn low, and nothing in the game marks which. The heights of a few spires and towers are published figures or judged from photos.',
     covers: 'the north of the city, with the Ferry Building, Fisherman\'s Wharf, the Mission and Ocean Beach', crossing: 'haight scott',
   },
   {
@@ -106,6 +107,7 @@ export const CITIES: CitySettings[] = [
     ride: { name: 'Over the river', detail: 'The riverbank trail and the Broadway Bridge to Five Corners', stops: [[-106.65737, 52.12594], [-106.6564, 52.1199]] },
     fogBank: false,
     wander: { at: [-106.65737, 52.12594], look: 50 },
+    drawn: 'A building neither survey has a height for is drawn one storey high, and nothing in the game marks which. Beyond the riding area most heights are estimated. The river lies as high as a survey found it in 2021; its current, waves and white water are ours and say nothing of the real river.',
     covers: 'downtown, the river and the streets around Broadway', crossing: 'broadway main',
   },
   {
@@ -126,7 +128,7 @@ export const CITIES: CitySettings[] = [
     // Stone fronts: docs/research/07-baku-photos.md, Buildings. No wires: none in the few photos looked at, which is no proof.
     centreLine: 'white', walls: 'stone', bare: true, cycleMarks: true, wires: false, crossHeld: true, flushStrips: true,
     words: [{ at: [49.835007, 40.368532], text: 'This gate of the Old City stands open here, but it may be shut: neither the map nor the photos say.' }],
-    drawn: 'Building heights come mostly from floors or neighbours: the map gives few. The heights and thickness of the Old City walls, the low wall beside the Maiden Tower, lane arrows and centre lines are our own drawing, not a record. Most trees stand where a satellite saw green in July 2026: their exact places, kinds and sizes are ours. Green paint is drawn only where a photo shows it. The striped ground between a street and the bikeway beside it is seen in one photo and ours elsewhere. The small north gate of the Old City stands open here; a photo of 2026 does not show whether it is shut.',
+    drawn: 'Building heights come mostly from floors or neighbours: the map gives few. The heights and thickness of the Old City walls, the low wall beside the Maiden Tower, lane arrows and centre lines are our own drawing, not a record. Most trees stand where a satellite saw green in July 2026: their exact places, kinds and sizes are ours. Green paint is drawn only where a photo shows it. Beyond the riding area most heights are estimated too. The striped ground between a street and the bikeway beside it is seen in one photo and ours elsewhere. The small north gate of the Old City stands open here; a photo of 2026 does not show whether it is shut.',
     unchecked: 'Not checked on the street. Baku here is what the map says; almost none of it could be compared with recent photos. Do not plan a real ride on it alone.',
     // No record of the city's may be used, and there is no survey of the ground (docs/adr/0004-cities-without-official-records.md).
     facts: { ground: { name: 'Copernicus GLO-30', kind: 'model', date: '2011 to 2015', silence: 'unknown' }, bikeways: osm, speeds: osm, usual: { name: LAW_517.name, kind: 'law', date: LAW_517.asOf, silence: 'unknown' }, signals: osm, signs: osm, buildings: osm, trees: osm },
