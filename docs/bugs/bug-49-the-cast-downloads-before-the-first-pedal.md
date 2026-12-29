@@ -1,6 +1,6 @@
 # BUG-49: The whole cast downloads, and its sheets are built on the page's thread, before the first pedal
 
-Status: open, found by measurement on 2026-12-28 ([research 14](../research/14-the-start-after-photoreal.md)). Severity: medium alone; high as part of [BUG-1](bug-1-slow-first-load.md)'s wait. Owner: `rendering-engineer` agent. Sibling of [BUG-45](bug-45-things-appear-late.md), which is about the stand-ins shown meanwhile.
+Status: open, mostly done in cycle 11, see [Cycle 11](#cycle-11-2026-12-28). Found by measurement on 2026-12-28 ([research 14](../research/14-the-start-after-photoreal.md)). Severity: medium alone; high as part of [BUG-1](bug-1-slow-first-load.md)'s wait. Owner: `rendering-engineer` agent. Sibling of [BUG-45](bug-45-things-appear-late.md), which is about the stand-ins shown meanwhile.
 
 ## What happens
 
@@ -31,3 +31,12 @@ So the player pays twice: the download blocks the first pedal, and the building 
 ## Not tested
 
 How late the real cast arrives on a 10 Mbit/s line once deferred; whether a worker can decode AVIF everywhere (Safari). The 1.0 s thread cost is from one profile on a busy machine.
+
+## Cycle 11, 2026-12-28
+
+- People and vehicles are asked for once the start is built. Before the first pedal 13.1 MB less comes down in San Francisco and 11.2 to 13.2 MB less in New York; the target was 6. The conditions are in [BUG-48](bug-48-starting-a-city-blocks-six-seconds.md#cycle-11-2026-12-28).
+- The rider's own figure and pictures come first, then the clothes of the others, then the vehicles. All are opened in a worker (`src/render/sheet-worker.ts`) and sent to the graphics card a few at a time.
+- While the world map is up, `people.bin` and `models.bin` are fetched after the chosen city's files, and not for someone who saves data.
+- Pictures 8 s after the start, looked at side by side in San Francisco (also WebGL 2) and New York: the same but for where the traffic is.
+
+**What is left.** One frame of 100 to 125 ms about a second after the start, when the cast arrives; the target is 50. Which step of it takes that long was not found. Not measured: when the rider's own arms replace the plain ones, a 10 Mbit/s line, Safari.

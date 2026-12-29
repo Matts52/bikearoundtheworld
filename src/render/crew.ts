@@ -63,7 +63,7 @@ export class Crew {
       const moves = Object.fromEntries((Object.keys(p.moves) as MoveName[]).map((m) => { const f = file.moves[`${p.sex}-${m}`], at = row; row += f.frames; return [m, { at, frames: f.frames, seconds: f.seconds, round: f.round, stride: p.moves[m].stride }] })) as Record<MoveName, Move>
       this.figures.push({ id: p.id, sex: p.sex, long: p.long, rest: p.rest.map((r) => new THREE.Vector3(r[0], r[1], r[2])), facing: p.rest.map((r) => new THREE.Quaternion(r[3], r[4], r[5], r[6])), levels, moves, ride: row }); row += TURNS + 1
     }
-    this.rows = new Float32Array(bones * 12 * row)
+    this.rows = new Float32Array(bones * 12 * Math.max(1, row))
     this.corners = plain(float32(Math.max(1, total * 2), 4), WIDE, THREE.RGBAFormat); this.ids = plain(float32(Math.max(1, order), 1), WIDE, THREE.RedFormat); this.poses = plain(this.rows, bones * 3, THREE.RGBAFormat)
   }
   /** Reads the corners of everybody, a level of a figure at a time. */
@@ -221,7 +221,7 @@ export function during(m: Move, at: number, out: { a: number; b: number; t: numb
 }
 
 /** Nobody, in the same form: with it the card's programs for people are made while the city loads, so that nothing stalls when they come. */
-const nobody = () => { const t = new THREE.DataArrayTexture(new Uint8Array(4), 1, 1, 1); likeSkin(t); t.needsUpdate = true; const c = new Crew({ size: 1, riders: [], bones: [['Hips', null]], people: [], moves: {} }, t); c.most.fill(3); return c }
+export const nobody = () => { const t = new THREE.DataArrayTexture(new Uint8Array(4), 1, 1, 1); likeSkin(t); t.needsUpdate = true; const c = new Crew({ size: 1, riders: [], bones: [['Hips', null]], people: [], moves: {} }, t); c.most.fill(3); return c }
 const likeSkin = (t: THREE.DataArrayTexture) => { t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4 }
 export function understudies(): THREE.Group {
   const c = nobody(), g = new THREE.Group(), own = (d: number[]) => { const t = new THREE.DataTexture(new Uint8Array(d), 1, 1); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t }, colour = own([0, 0, 0, 0]); colour.colorSpace = THREE.SRGBColorSpace

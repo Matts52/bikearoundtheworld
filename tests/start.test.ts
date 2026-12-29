@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Game } from '../src/app/game.ts'
 import { Store } from '../src/app/save.ts'
+import { nobody } from '../src/render/crew.ts'
 import { FAR, portrait } from '../src/render/portrait.ts'
 import { FORMS, grow } from '../src/render/grow.ts'
 import { stack } from '../src/render/sheet-worker.ts'
@@ -39,4 +40,7 @@ test('the flat picture of a tree has a crown and is the same each time', () => {
   const n = 32, data = new Uint8Array(n * n * 4 * 64).fill(200), sprays = () => ({ data, n, small: new Map() }), tree = grow('elm', 0).mid, form = FORMS.elm
   const a = portrait(sprays(), 0, tree, form); assert.equal(a.length, FAR.wide * FAR.high * 4); let full = 0; for (let i = 3; i < a.length; i += 4) if (a[i] > 128) full++
   assert.ok(full > 1000, `${full} dots`); assert.deepEqual(a, portrait(sprays(), 0, tree, form))
+})
+test('the nobodies that stand in for people while programs are made have no empty picture: WebGL 2 refuses those', () => {
+  const c = nobody(); for (const t of [c.corners, c.ids, c.poses, c.skins]) { const { width, height, data } = t.image as unknown as { width: number; height: number; data: ArrayLike<number> }; assert.ok(width > 0 && height > 0 && data.length > 0, `${width} by ${height}`) }
 })
