@@ -9,6 +9,7 @@ import { ASIDE, BONES, Cyclists, type Outfit, people, STRIDE, touch } from './cy
 import { finish } from './finish.ts'
 import { sit } from './seat.ts'
 import type { Pose } from './view.ts'
+import { arrived } from './stock.ts'
 
 const YOU: Outfit = { frame: '#1f5a5e', shirt: LOOK.jacket, shorts: '#2c3442', legs: '#2c3442', skin: '#c08e6b', helmet: '#ece3cf', hair: '#3a2a20', pack: null, motor: true }
 /** Between the wheels, metres: how sharply the bars must turn for a bend. */
@@ -62,7 +63,7 @@ export class Rider {
       this.dressing = false; if (dress !== this.dress) { own.colour.dispose(); own.slope.dispose(); return }
       const old = this.real, rows = liveRows(crew, 1), eyes = uniform(0), gloves = uniform(dress.gloves ? 1 : 0), crowd = new Crowd(crew, [1], crewMaterial(crew, rows, { ...own, eyes, gloves, jacket: jacketOf(crew, crew.figures[figure]) }))
       if (old) { this.group.remove(old.crowd.group); old.crowd.dispose(); old.rows.dispose(); old.own.colour.dispose(); old.own.slope.dispose() }
-      this.group.add(crowd.group); this.worn = true; this.real = { crew, crowd, body: new Body(crew.names.length), rows, figure, eyes, gloves, own }
+      this.group.add(crowd.group); this.worn = true; this.real = { crew, crowd, body: new Body(crew.names.length), rows, figure, eyes, gloves, own }; arrived()
     }, (e) => { this.worn = true; console.warn('No rider', e) })
   }
   update(b: Bike, z: number, dt: number, calm: boolean, firstPerson: boolean, motor: boolean, pose: Pose = STILL, units: 'mph' | 'km/h' = 'mph') {

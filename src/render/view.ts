@@ -10,8 +10,8 @@ import type { Parked, Solid } from '../world/solid.ts'
 import { pavementOf } from '../world/pavement.ts'
 import { bridges, viaducts } from './bridges.ts'
 import { materials, raise, Trimmings } from './buildings.ts'
-import { air, lightOf } from './air.ts'
-import { openSurfaces, setBase } from './stock.ts'
+import { air, clock, lightOf } from './air.ts'
+import { news, openSurfaces, setBase } from './stock.ts'
 import { Camera } from './camera.ts'
 import { Heavens } from './sky.ts'
 import { Shade } from './shade.ts'
@@ -34,12 +34,13 @@ import { Walkers } from './walkers.ts'
 export interface Look { camera: 'behind' | 'near' | 'eyes'; back: boolean; fov: number; calm: boolean; motor: boolean; quality: Quality; air: Air
   /** Time of day, 0 to 24. When given it wins over `air`. */ hour?: number
   /** The player drags to look round: radians left, radians up, and how much nearer (1 is the usual distance). */ orbit?: { yaw: number; pitch: number; near: number }
+  /** The world stands still, and the wind and the water with it. */ still?: boolean
   /** What the rider is doing with the bike. */ pose?: Pose; /** For the display on the bars; the city's own when not given. */ units?: 'mph' | 'km/h'
   /** The camera is somewhere of its own, as east, north, up: over the city, or in photo mode. The rider is still drawn. */ above?: { eye: [number, number, number]; at: [number, number, number]; fov: number; /** Only the city from above is to be seen, however near the eye comes: the streets there are not open. */ whole?: boolean } }
 /** Each 0 when nothing is done. `hop`: metres off the ground. `wheelie`: radians the front wheel is up, less than 0 for the back wheel. `skid`: radians the bike slides sideways. `stand`, `hands`: 0 to 1, standing on the pedals and letting go of the bars. */
 export interface Pose { hop: number; wheelie: number; skid: number; stand: number; hands: number; /** Radians the bars are turned, left more than 0. */ steer: number }
 /** Script time for building new tiles in one frame, milliseconds. */
-const BUILD = 3, GROW = 1
+const BUILD = 3, GROW = 1, ASIDE = 6
 /** How far off the parked cars, and the kerbs, wires and names, of a tile are drawn, metres. */
 const NEAR = 340, MID = 620
 interface Standing extends Block { group: THREE.Group; x: number; y: number }
@@ -83,6 +84,18 @@ export class View {
   private labels = new Labels()
   private ahead = new THREE.Vector3()
   private fresh = true
+  /** Something was put up, taken down or resized since the last picture; and something is still being painted or grown, a little in every picture. */
+  private stale = true
+  private making = false
+  /** How much of what is fetched the last picture could show. */
+  private heard = 0
+  /** There is more to show than the last picture did. Tiles being built count when they are done: see `aside`. */
+  get busy() { return this.stale || this.fresh || this.making || this.heard !== news.count }
+  get building() { return this.work.size > 0 || this.rising !== null }
+  /** Goes on building tiles for some milliseconds in a turn without a picture. Nobody rides then, so it may take more of the turn. */
+  aside() { if (this.building) this.toil(ASIDE) }
+  /** Milliseconds between pictures as meant, 0 for the screen's own. */
+  every = 0
   private world = 0
   constructor(city: City, canvas: HTMLCanvasElement, webgl: boolean, base = '') {
     setBase(base)
@@ -121,7 +134,7 @@ export class View {
   private way = new THREE.Vector3()
   /** The graphics card reads colours packed eight to one. */
   private get packs() { return this.backend === 'WebGPU' && this.renderer.hasFeature('texture-compression-bc') }
-  async overlook(files: FarFiles) { const far = await Far.make(this.city, files, this.packs, this.stand.outlines); if (this.skyline) { this.scene.remove(this.skyline.group); this.skyline = null } this.rising = null; for (const key of this.tiles.keys()) far.hide(key, true); this.far = far; this.scene.add(far.group) }
+  async overlook(files: FarFiles) { const far = await Far.make(this.city, files, this.packs, this.stand.outlines); if (this.skyline) { this.scene.remove(this.skyline.group); this.skyline = null } this.rising = null; for (const key of this.tiles.keys()) far.hide(key, true); this.far = far; this.stale = true; this.scene.add(far.group) }
   /** With the camera up over the city, leaves out what cannot be seen from there and reaches further. */
   private lift(above: Look['above'], dt: number) {
     const c = this.camera, up = above ? above.eye[2] - this.city.ground.height(above.eye[0], above.eye[1]) : null, aloft = this.far?.show(up, dt, above?.whole) ?? false, near = up !== null && up > 60 ? 3 : 0.15, far = up !== null && up > 60 ? 40000 : 7000
@@ -141,7 +154,7 @@ export class View {
   }
   /** Takes a tile down and gives its memory back. */
   raze(key: string) {
-    this.work.delete(key); this.trims.close(key); this.land.close(key); this.slabs.close(key)
+    this.stale = true; this.work.delete(key); this.trims.close(key); this.land.close(key); this.slabs.close(key)
     const t = this.tiles.get(key)
     if (!t) return
     this.scene.remove(t.group); this.signals.drop(key); this.still.drop(key); this.tiles.delete(key); this.skyline?.hide(key, false); this.far?.hide(key, false)
@@ -153,12 +166,12 @@ export class View {
     for (const [key, job] of this.work) for (;;) {
       if (performance.now() >= end) return false
       const step = job.next()
-      if (step.done) { this.work.delete(key); this.tiles.set(key, step.value); this.scene.add(step.value.group); this.skyline?.hide(key, true); this.far?.hide(key, true); break }
+      if (step.done) { this.work.delete(key); this.tiles.set(key, step.value); this.scene.add(step.value.group); this.skyline?.hide(key, true); this.far?.hide(key, true); this.stale = true; break }
     }
     while (this.rising) {
       if (performance.now() >= end) return false
       const step = this.rising.next()
-      if (step.done) { this.rising = null; this.skyline = step.value; for (const key of this.tiles.keys()) this.skyline.hide(key, true); this.scene.add(this.skyline.group) }
+      if (step.done) { this.rising = null; this.skyline = step.value; for (const key of this.tiles.keys()) this.skyline.hide(key, true); this.scene.add(this.skyline.group); this.stale = true }
     }
     return true
   }
@@ -180,7 +193,7 @@ export class View {
     const c = this.renderer.domElement, k = this.pace.share
     return { backend: this.backend, level: LEVELS[this.shown.quality ?? 'high'].name, drawn: [Math.floor(c.width * k), Math.floor(c.height * k)], shown: [c.width, c.height], fps: Math.round(1000 / this.beat.gap), memoryMB: Math.round((this.renderer.info.memory as unknown as { total: number }).total / 1e6) }
   }
-  resize(w: number, h: number) { this.size = [w, h]; this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.sharpen(this.shown.quality ?? 'high') }
+  resize(w: number, h: number) { this.stale = true; this.size = [w, h]; this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.sharpen(this.shown.quality ?? 'high') }
   private sharpen(q: Quality) { const [w, h] = this.size; this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt((LEVELS[q].dots * 1e6) / Math.max(1, w * h)))); this.renderer.setSize(w, h, false) }
   /** Changes how much is drawn and in what light. Costs nothing when neither has changed. */
   private dress(q: Quality, a: Air, hour?: number) {
@@ -204,14 +217,15 @@ export class View {
   /** The graphics device went away: nothing more can be drawn until the page is loaded again. */
   onLost: () => void = () => {}
   /** Changes the names on the street signs. `say` gives the name to show for the map's own. Call it after `open`, and again when the player chooses other names. */
-  setNames(say: (name: string) => string) { this.still.setNames(say) }
+  setNames(say: (name: string) => string) { this.stale = true; this.still.setNames(say) }
   /** Names that float over places far off. */
-  setLabels(list: Label[]) { this.labels.set(list) }
+  setLabels(list: Label[]) { this.stale = true; this.labels.set(list) }
   /** The camera jumps to its place on the next frame instead of gliding there. */
   cut() { this.fresh = true }
 
   draw(b: Bike, traffic: Traffic, alpha: number, look: Look, dt: number) {
-    const began = performance.now(), gap = began - this.beat.was; this.beat.was = began; if (gap < 250) { this.beat.gap += (gap - this.beat.gap) * 0.05; this.pace.add(gap, this.beat.script) }
+    const began = performance.now(), gap = began - this.beat.was; this.beat.was = began; if (gap < 250) { this.beat.gap += (gap - this.beat.gap) * 0.05; this.pace.add(gap, this.beat.script, this.every) }
+    this.stale = false; this.heard = news.count; if (!look.still) clock.now += Math.min(gap, 100) / 1000
     const g = this.city.ground, eyes = look.camera === 'eyes' && !look.above, calm = look.calm
     this.dress(look.quality, look.air, look.hour)
     const level = LEVELS[look.quality]
@@ -220,7 +234,7 @@ export class View {
     const up = pavementOf(this.city).lift(b.p[0], b.p[1], b.z); this.step = this.fresh ? up : this.step + (up - this.step) * (1 - Math.exp(-dt * 12))
     eyeAt.copy(this.camera.position); this.rider.update(b, g.height(b.p[0], b.p[1], b.z) + this.step, passed, calm, eyes && !look.above, look.motor, look.pose, look.units ?? this.city.settings.units)
     this.movers.update(traffic, alpha, b.p, passed, level, calm); this.walkers.update(traffic.people.list, alpha, world, this.camera); this.signals.update(traffic.time)
-    this.toil(BUILD); this.trims.tend(this.fresh ? b.p : [this.camera.position.x, -this.camera.position.z], this.fresh ? 0 : Math.max(0, this.camera.position.y - g.height(b.p[0], b.p[1], b.z) - 25), level.reach, GROW); this.still.tend(b.p, level.reach, GROW); this.still.pools.update(b.p, level, this.fresh); this.still.parked.update(b.p, level); this.cull(b.p, level)
+    this.toil(BUILD); const trimmed = this.trims.tend(this.fresh ? b.p : [this.camera.position.x, -this.camera.position.z], this.fresh ? 0 : Math.max(0, this.camera.position.y - g.height(b.p[0], b.p[1], b.z) - 25), level.reach, GROW), grown = this.still.tend(b.p, level.reach, GROW); this.still.pools.update(b.p, level, this.fresh); this.still.parked.update(b.p, level); this.cull(b.p, level)
     air.sway.value = level.sway && !calm ? 1 : 0; air.drift.value = calm ? 0 : 1
     const ground = g.height(b.p[0], b.p[1], b.z) + this.step
     this.eye.update(b, ground, look.above ? { ...look, above: undefined } : look, dt, this.fresh)
@@ -232,7 +246,7 @@ export class View {
     if (eyes) air.rider.value.copy(this.camera.position); else air.rider.value.set(b.p[0], ground + 1.15, -b.p[1])
     if (this.lamp.visible) { const lx = Math.cos(b.heading), ly = Math.sin(b.heading); this.lamp.position.set(b.p[0] + lx * 0.6, ground + 1.05, -(b.p[1] + ly * 0.6)); this.lamp.target.position.set(b.p[0] + lx * 13, g.height(b.p[0] + lx * 13, b.p[1] + ly * 13), -(b.p[1] + ly * 13)) }
     const cut = this.fresh; this.fresh = false
-    this.land.update(b.p[0], b.p[1], 1); this.slabs.update(b.p[0], b.p[1], within(1.5))
+    const left = this.land.update(b.p[0], b.p[1], 1) + this.slabs.update(b.p[0], b.p[1], within(1.5)); this.making = !trimmed || !grown || left > 0 || this.land.pending
     const way = this.heavens.sun.way; this.sun.target.position.set(b.p[0], ground, -b.p[1]); this.sun.position.copy(this.sun.target.position).addScaledVector(way, 100)
     if (this.shade && this.heavens.sun.power > 0) { this.camera.getWorldDirection(this.ahead).setY(0).normalize(); this.shade.follow(this.scene, this.sun.target.position, this.ahead, way, cut) }
     this.heavens.dome.position.copy(this.camera.position)

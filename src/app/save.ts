@@ -3,6 +3,7 @@ import { QUALITIES, type Quality } from '../render/presets.ts'
 import { CITIES, cityOf, HOME, listed } from '../world/cities.ts'
 import { type Kind, KINDS } from '../world/places.ts'
 import type { NamesShown } from './names.ts'
+import { type RateChoice, RATES } from './rest.ts'
 
 export { QUALITIES }
 export type Action = 'pedal' | 'brake' | 'left' | 'right' | 'stand' | 'hop' | 'wheelie' | 'skid' | 'hands' | 'bell' | 'look' | 'view' | 'hide' | 'photo' | 'map' | 'street' | 'pause' | 'mute'
@@ -52,6 +53,8 @@ export interface Settings {
   assist: boolean
   /** auto: the game picks for this machine. */
   quality: Quality | 'auto'
+  /** How many frames a second: the screen's own, sixty, or half the screen's. */
+  rate: RateChoice
   volume: number
   bigText: boolean
   /** Names, map and speed on the screen. H turns them off and on. */
@@ -64,7 +67,7 @@ export interface Settings {
 }
 export const DEFAULTS: Settings = {
   units: 'mph', unitsIn: {}, bike: 'electric', cars: 'normal', bikes: 'normal', people: 'normal', camera: 'eyes', fov: 75, hour: 14.5, calm: false, assist: true,
-  quality: 'auto', volume: 0.6, bigText: false, labels: true, kinds: ['sight', 'park', 'food', 'bike', 'water'], names: 'both', keys: {},
+  quality: 'auto', rate: 'screen', volume: 0.6, bigText: false, labels: true, kinds: ['sight', 'park', 'food', 'bike', 'water'], names: 'both', keys: {},
 }
 export interface Ride { id: string; name: string; made: string; metres: number; climb: number; seconds: number; path: [number, number][]; /** Left out in San Francisco, as in every save from before there was a second city. */ city?: string }
 export interface Saved {
@@ -97,7 +100,7 @@ function checked(from: unknown, version: number): Settings {
   const old = (was.traffic === 'none' ? 'off' : was.traffic) as Amount
   if (AMOUNTS.includes(old)) { s.cars = s.bikes = old; if (old === 'off') s.people = old }
   one('units', ['mph', 'km/h']); one('bike', ['electric', 'ordinary']); for (const k of Object.keys(LIFE) as Life[]) one(k, AMOUNTS)
-  one('names', ['both', 'own', 'english']); one('quality', ['auto', ...QUALITIES]); for (const k of ['calm', 'assist', 'bigText', 'labels'] as const) one(k, [true, false])
+  one('names', ['both', 'own', 'english']); one('quality', ['auto', ...QUALITIES]); one('rate', RATES); for (const k of ['calm', 'assist', 'bigText', 'labels'] as const) one(k, [true, false])
   // Saves from before the picture had one choice: keep what someone turned down for speed.
   const sharp = typeof was.sharpness === 'number' ? was.sharpness : 1
   if (was.quality === undefined && (was.shadows === false || sharp < 1)) s.quality = was.shadows === false || sharp <= 0.5 ? 'low' : 'medium'

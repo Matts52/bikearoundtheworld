@@ -1,10 +1,10 @@
 // The sky: photographs to look at, the light they give, the haze that things far off sink into, and the sun that goes with them.
 // Two photographs are blended for every hour. Each is turned so that its own sun stands where the lamp for the sun shines from.
 import * as THREE from 'three/webgpu'
-import { cameraPosition, equirectUV, exp, float, fog, Fn, If, mix, positionLocal, positionWorld, screenCoordinate, smoothstep, texture, time, uniform, vec2, vec3 } from 'three/tsl'
-import { air, lightOf, noise } from './air.ts'
+import { cameraPosition, equirectUV, exp, float, fog, Fn, If, mix, positionLocal, positionWorld, screenCoordinate, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl'
+import { air, lightOf, noise, time } from './air.ts'
 import type { Photo, Sky } from './presets.ts'
-import { pull } from './stock.ts'
+import { arrived, pull } from './stock.ts'
 
 type N = any // a node of three's shading language; its types say less than they cost
 const FILES: Record<Photo, string> = { noon: 'kloofendal_48d_partly_cloudy_puresky', low: 'table_mountain_1_puresky', grey: 'kloofendal_overcast_puresky', dusk: 'qwantani_dusk_2_puresky', night: 'qwantani_moonrise_puresky' }
@@ -75,7 +75,7 @@ export class Heavens {
       const [wide, little] = await Promise.all([`${id}.avif`, `${id}-light.webp`].map(async (n) => createImageBitmap(await (await pull(`skies/${n}`)).blob(), how)))
       const c = new OffscreenCanvas(little.width, little.height), g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(little, 0, 0); const dots = g.getImageData(0, 0, c.width, c.height).data, small = new Float32Array(c.width * c.height * 3)
       for (let i = 0, o = 0; i < dots.length; i += 4, o += 3) { small[o] = LOOSE[dots[i]]; small[o + 1] = LOOSE[dots[i + 1]]; small[o + 2] = LOOSE[dots[i + 2]] }
-      little.close(); this.plates.set(p, { wide: sharp(new THREE.Texture(wide)), small, w: c.width, h: c.height, under: about.under, ...about.skies[id] }); this.baked = ''; if (this.now) this.set(this.now)
+      little.close(); this.plates.set(p, { wide: sharp(new THREE.Texture(wide)), small, w: c.width, h: c.height, under: about.under, ...about.skies[id] }); this.baked = ''; if (this.now) this.set(this.now); arrived()
     }
     this.asked.set(p, get().catch((e) => { console.warn('No photographed sky', e) }))
   }

@@ -5,7 +5,7 @@ import { attribute, cameraPosition, cameraViewMatrix, dot, faceDirection, float,
 import { clamp } from '../geo/polyline.ts'
 import { air, clearOfRider, noise, outOfView } from './air.ts'
 import { blob, coat, join, type P3, sheet, STUFF, type Stuff, turned } from './finish.ts'
-import { stockUrl } from './stock.ts'
+import { arrived, stockUrl } from './stock.ts'
 
 type N = any // a node of three's shading language
 type BufferGeometry = THREE.BufferGeometry
@@ -188,7 +188,7 @@ export function openVehicles() {
     // One at a time: eight of these pictures side by side are 32 MB, and nobody is waiting.
     for (let part = 0; part * 8 < layers; part++) { const c = (await dots(`skin-${part}.avif`)).data; await breath(); const m = (await dots(`skin-${part}-metal.avif`)).data; for (let i = 0; i < m.length; i += 4) c[i + 3] = m[i]; data.set(c, part * 8 * size * size * 4); await breath() }
     skin.dispose(); skin.image = { data, width: size, height: size, depth: layers } as never; skin.needsUpdate = true
-    fleet.models = list; fleet.turn++
+    fleet.models = list; fleet.turn++; arrived()
   })().catch((e) => console.warn('No vehicle models; plain shapes stay', e))
 }
 const breath = () => new Promise((ok) => setTimeout(ok, 0))

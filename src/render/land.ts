@@ -111,6 +111,8 @@ export class Land {
     this.toil(todo, end); if (budget <= 1) this.worst = Math.max(this.worst, performance.now() - since)
     return missing
   }
+  /** Squares are being painted, for the first time or again. */
+  get pending() { return !!this.job || this.away.size > 0 || this.came.length > 0 }
   /** The renderer remembers each mesh, and so its arrays, until the mesh is told to go. The material is everyone's. */
   private forget(t: Tile) { this.group.remove(t.mesh); t.mesh.dispose(); t.mesh.geometry.dispose(); this.strip(t.own) }
   private strip(p: Pictures) { p.what.dispose(); p.grime?.dispose(); this.bytes -= p.bytes }

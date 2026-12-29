@@ -48,4 +48,4 @@ The graphics card's time and power (no command sees it: [CHORE-14](../chores/cho
 
 ## To take the numbers again
 
-`npm run build`, then `node scripts/probes/still.ts`. Write the machine's load beside the result (`uptime`). [CHORE-31](../chores/chore-31-a-command-that-measures-the-game-at-rest.md) turns this into a command with budgets.
+`npm run build`, then `npm run perf:still`, which replaced the probe. For the numbers above, give it a build of `70fb678` with `--dist`. Write the machine's load beside the result (`uptime`). [CHORE-31](../chores/chore-31-a-command-that-measures-the-game-at-rest.md) turns this into a command with budgets.

@@ -1,14 +1,15 @@
 // The city from above: every building, the ground from an aerial picture, water, trees and haze, in a few dozen draws. Near the rider the detailed tiles take over, one dissolving into the other.
 // Outlines and heights are records; wall colours are INVENTED where no record gives them, and so are all windows. The picture on the ground is of the very place.
 import * as THREE from 'three/webgpu'
-import { attribute, cameraPosition, dFdx, dFdy, dot, float, floor, Fn, fract, fwidth, hash, instanceIndex, int, ivec2, mix, positionGeometry, positionWorld, screenCoordinate, smoothstep, step, texture, textureLoad, time, uniform, varying, vec2, vec3, vec4 } from 'three/tsl'
+import { attribute, cameraPosition, dFdx, dFdy, dot, float, floor, Fn, fract, fwidth, hash, instanceIndex, int, ivec2, mix, positionGeometry, positionWorld, screenCoordinate, smoothstep, step, texture, textureLoad, uniform, varying, vec2, vec3, vec4 } from 'three/tsl'
 import type { Vec } from '../geo/coords.ts'
 import type { City } from '../world/city.ts'
 import type { Overview } from '../world/overview.ts'
-import { air, noise } from './air.ts'
+import { air, noise, time } from './air.ts'
 import { veil } from './sky.ts'
 import type { Sheet } from './stock-worker.ts'
 import type { Ask, Chunk, Ground, Net, Shade, Told } from './far-work.ts'
+import { arrived } from './stock.ts'
 
 type N = any // a node of three's shading language
 /** What the game fetches for it. */
@@ -71,7 +72,7 @@ export class Far {
     this.group.add((this.ground = this.land(land, pictures, head)), (this.trees = this.wood(trees, pictures, head)))
   }
   private shadow({ data, nx, ny, x, y, step }: Shade) {
-    const { t } = this.shade; t.dispose(); t.image = { data, width: nx, height: ny } as never; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; this.shade.at.value.set(x, y, 1 / (nx * step), 1 / (ny * step)); this.busy = false
+    const { t } = this.shade; t.dispose(); t.image = { data, width: nx, height: ny } as never; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; this.shade.at.value.set(x, y, 1 / (nx * step), 1 / (ny * step)); this.busy = false; arrived()
   }
 
   // ---------- Light and air, the same for all of it

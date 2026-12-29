@@ -124,7 +124,7 @@ async function closeup() {
   })
   const views: [string, number[], number[], number][] = [['back', [-3.4, 1.1, 1.7], [0, 0, 0.95], 36], ['side', [0.1, -3.6, 1.1], [0, 0, 0.92], 36], ['front', [3, -1.7, 1.5], [0, 0, 0.95], 36]]
   const look = async (name: string, eye: number[], at: number[], fov: number, kind = '') => {
-    await page.evaluate(([eye, at, fov, kind]) => { const g = (window as any).game, v = kind ? g.traffic.vehicles.find((v: any) => v.show === kind) : g.bike; if (kind) { g.bike.p = [v.p[0] - Math.sin(v.heading) * 25, v.p[1] + Math.cos(v.heading) * 25]; g.traffic.time = Math.floor(g.traffic.time / 0.8) * 0.8 + 0.1 } /* the rider stands 25 m to the left, so full models show; indicators are lit */ (window as any).shoot = { p: v.p, h: v.heading, eye, at, fov } }, [eye, at, fov, kind] as const)
+    await page.evaluate(([eye, at, fov, kind]) => { const g = (window as any).game, v = kind ? g.traffic.vehicles.find((v: any) => v.show === kind) : g.bike; if (kind) { g.bike.p = [v.p[0] - Math.sin(v.heading) * 25, v.p[1] + Math.cos(v.heading) * 25]; g.traffic.time = Math.floor(g.traffic.time / 0.8) * 0.8 + 0.1 } /* the rider stands 25 m to the left, so full models show; indicators are lit */ g.wake() /* the game is paused, and would not draw */; (window as any).shoot = { p: v.p, h: v.heading, eye, at, fov } }, [eye, at, fov, kind] as const)
     await page.waitForTimeout(350); await shot(`close-${name}`)
   }
   const start = await page.evaluate(() => { const b = (window as any).game.bike; return { p: [...b.p], heading: b.heading } })

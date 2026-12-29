@@ -2,13 +2,13 @@
 // Where they stand, their outlines and heights are the pack's (streets.landmarks). The shape above the outline is our own model, made after looking at dated photos on Wikimedia Commons: 2013, 2015, 2016, 2024 and 2025. No photo is stored or copied.
 // INVENTED: how fast each tower narrows (read off photos by eye), the size of its panes and their shades, which hatches in the dark band stand open, and how the light moves. The light is red because it is in the photo of 2015; in the city it changes.
 import * as THREE from 'three/webgpu'
-import { abs, attribute, cameraViewMatrix, clamp, float, floor, Fn, fract, fwidth, hash as chanceOf, max, mix, normalWorldGeometry, positionWorld, smoothstep, step, texture, time, uv, vec2, vec3 } from 'three/tsl'
+import { abs, attribute, cameraViewMatrix, clamp, float, floor, Fn, fract, fwidth, hash as chanceOf, max, mix, normalWorldGeometry, positionWorld, smoothstep, step, texture, uv, vec2, vec3 } from 'three/tsl'
 import type { Vec } from '../geo/coords.ts'
 import { dist } from '../geo/polyline.ts'
 import type { City } from '../world/city.ts'
 import { outline, roofOf } from '../world/fronts.ts'
 import type { Landmark } from '../world/pack.ts'
-import { air, noise } from './air.ts'
+import { air, noise, time } from './air.ts'
 import { rounded, type P3 } from './shell.ts'
 
 type N = any // a node of three's shading language

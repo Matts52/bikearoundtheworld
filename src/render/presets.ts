@@ -112,9 +112,10 @@ export class Pace {
   private least = 0.5; private most = 1
   /** Starts at the best a level allows. */
   set(level: Level) { this.least = level.least; this.most = this.share = level.drawn; this.gaps = []; this.work = []; this.calm = 0; this.wait = 4; this.rose = false }
-  /** Takes the time since the last frame and the script's part of it, milliseconds. True when the share has just changed. */
-  add(gap: number, script: number): boolean {
+  /** Takes the time since the last frame and the script's part of it, milliseconds. `every`: the time between frames as the player chose it, when that is longer than a sixtieth of a second. True when the share has just changed. */
+  add(gap: number, script: number, every = 0): boolean {
     if (gap > 250) return false
+    const slack = Math.max(1, every / (1000 / 60)); gap /= slack; script /= slack
     this.gaps.push(gap); this.work.push(script); if (this.gaps.length < 60) return false
     const middle = (l: number[]) => l.sort((a, b) => a - b)[l.length >> 1], g = middle(this.gaps), s = middle(this.work), i = SHARES.indexOf(this.share); this.gaps = []; this.work = []
     // A slow script is not mended by drawing fewer dots.

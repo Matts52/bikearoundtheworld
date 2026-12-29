@@ -19,7 +19,6 @@ npx vite build --minify false --outDir artifacts/dist-profile
 | `node scripts/probes/calls.ts --dist artifacts/dist-profile` | Which kind of thing costs how many draw calls and triangles? How large are the shapes? | the second build | 1 min |
 | `node scripts/probes/dpr.ts` | Does the time between frames change with four times the dots? | `dist/` | 3 min |
 | `node scripts/probes/pack.mjs [city]` | What does the pack weigh, and what would other encodings weigh? | the pack | 1 min |
-| `node scripts/probes/still.ts` | What does the machine do when the player stops? Frames a second and the page thread's busy share while standing, paused, on the 2D map and on the world-map menu. For [research 15](../../docs/research/15-what-the-machine-does-when-the-player-stops.md) and [CHORE-31](../../docs/chores/chore-31-a-command-that-measures-the-game-at-rest.md) | `dist/` | 1 min |
 | `node scripts/probes/reference.ts [url] [--shots dir]` | What does another web game ask of the browser: downloads, draw calls, passes, memory? Used for [research 12](../../docs/research/12-how-the-reference-does-it.md) | a network | 45 s |
 
 Read them with care:

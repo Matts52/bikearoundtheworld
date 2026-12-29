@@ -359,6 +359,9 @@ export class Traffic {
     this.people.fade(dt, rider)
   }
 
+  /** Someone is still coming or going, also while paused. */
+  get fading() { return this.vehicles.some((v) => v.going) || this.people.list.some((w) => w.going || w.fade < 1) }
+
   /** A copy of the traffic for rewinding after a crash. */
   save() { return { time: this.time, vehicles: this.vehicles.map((v) => ({ ...v, meets: undefined })), people: this.people.save(), ...(this.silent ? { stood: [...this.stood], came: this.came } : {}) } }
   restore(was: ReturnType<Traffic['save']>) { this.honks.length = 0; this.time = was.time; this.vehicles.splice(0, this.vehicles.length, ...was.vehicles.map((v) => ({ ...v, meets: undefined }))); this.people.restore(was.people); this.stood = new Map(was.stood); this.came = was.came ?? -1 }
