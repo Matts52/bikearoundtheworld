@@ -30,7 +30,7 @@ What the real street has and what the game shows. The counterpart of Quillody's 
 | Road surface | Comfort, tracks | OpenStreetMap | partial: photographed surfaces; which street has which, and every crack, patch, trench, manhole, tyre track and oil stain, is invented |
 | The bay, piers, bridges and freeways | Finding your way, slopes | OpenStreetMap; USGS laser survey of 2023 | partial: level bay, decks at their surveyed height, the Bay Bridge modelled by eye; tunnels left out and named ([critique](../critiques/cycle-3-downtown.md)) |
 | Lakes, sea and beach | Finding your way | OpenStreetMap; the sea from ground height | partial: small waves, no tide |
-| Wind, fog, dusk | Feel, visibility | None used | partial: any hour of the day with the sun in its true place for the season; no weather, no wind in the riding |
+| Wind, fog, dusk | Feel, visibility | None used | partial: any hour of the day with the sun in its true place for the season; each city's own weather, or one the player picks, judged by eye ([FRQ-70](../frq/frq-70-each-citys-own-weather.md)); no rain, no wind in the riding |
 
 ## Saskatoon
 

@@ -5,7 +5,7 @@ import type { Ground } from '../world/ground.ts'
 import { type StreetKind, type Tree } from '../world/street-trees.ts'
 import type { FormName } from './grow.ts'
 import { type Grove, type Planted, planted } from './grove.ts'
-import { type Season, seasonOf, type Turn } from './season.ts'
+import { EVERGREEN, type Season, seasonOf, type Turn } from './season.ts'
 
 /** The model of each kind. */
 export const MODEL: Record<StreetKind, FormName> = { plain: 'round', sycamore: 'plane', box: 'box', magnolia: 'magnolia', fig: 'fig', evergreen: 'evergreen', plum: 'cherry', cherry: 'cherry', narrow: 'narrow', elm: 'elm', red: 'red', weeping: 'weeping', olive: 'olive', gum: 'gum', strawberry: 'strawberry', conifer: 'cypress', feather: 'feather', fan: 'fan', locust: 'locust', oak: 'pinOak', maple: 'maple', linden: 'linden', pear: 'pear', ginkgo: 'ginkgo', ash: 'ash', pine: 'pine', spruce: 'spruce' }
@@ -30,7 +30,7 @@ export class StreetPools {
       const chance = rng(Math.round(t.p[0] * 90 + t.p[1] * 17)), form = MODEL[t.kind], look = Math.floor(chance() * looksOf(form)), turn = turnOf(this.season, t.kind), dress = dressed(turn, chance, t.tint)
       // Not every red-flowered tree is in bloom, and never one beside a signal (src/world/street-trees.ts).
       if (t.kind === 'red' && t.look === 1) dress.gone = 0
-      return planted({ form, look, p: t.p, foot: this.ground.height(t.p[0], t.p[1]), wide: t.w, high: t.h - t.clear, clear: t.clear, r: t.r, turn: t.turn, lean: [Math.sin(t.lean) * Math.cos(t.toward), -Math.sin(t.lean) * Math.sin(t.toward)], ...dress })
+      return planted({ form, look, p: t.p, foot: this.ground.height(t.p[0], t.p[1]), wide: t.w, high: t.h - t.clear, clear: t.clear, r: t.r, turn: t.turn, lean: [Math.sin(t.lean) * Math.cos(t.toward), -Math.sin(t.lean) * Math.sin(t.toward)], ever: EVERGREEN.has(t.kind), ...dress })
     })
     yield; yield* this.grove.ready(list); return list
   }

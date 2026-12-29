@@ -44,7 +44,7 @@ export interface Edges { near: N; mid: N; reach: N }
 export const edges = (near: number, mid: number, reach: number): Edges => ({ near: uniform(near), mid: uniform(mid), reach: uniform(reach) })
 export const BAND = 5
 type Level = 'near' | 'mid' | 'far'
-/** What each copy brings: [x, foot, z, turn], [half width, crown height, bare trunk, trunk radius], [how far turned, how bare, size of its sprays, far picture], [green, lean x], [turned, lean z]. */
+/** What each copy brings: [x, foot, z, turn], [half width, crown height, bare trunk, trunk radius], [how far turned, how bare or below 0 where it is evergreen, size of its sprays, far picture], [green, lean x], [turned, lean z]. */
 const own = (i: number): N => attribute(`own${i}`, 'vec4')
 const speck: N = Fn(() => fract(fract(dot(screenCoordinate, vec2(0.06711056, 0.00583715))).mul(52.9829189)))()
 /** How much of a tree has given way to the next level at `edge`, and to this one before it. */
@@ -84,8 +84,8 @@ function leafy(o: { colour: N; solid: N; keep: N; normal: N; position: N; bare: 
   return m
 }
 const spray = (layer: N): N => (reading(pictures.sprays, vec2((uv() as N).x, float(1).sub((uv() as N).y))) as N).depth(layer.add(0.5).toInt())
-/** Drops single leaves of a tree that is losing them. */
-const hangs = (id: N): N => id.lessThan(0.06).or(id.sub(0.1).greaterThan((varying(own(2).y) as N).mul(0.55)))
+/** Drops single leaves of a tree that is losing them. In snow only the twigs are left, but on a tree that keeps its leaves (EVER), whose number is below 0. */
+const hangs = (id: N): N => { const bare: N = varying(own(2).y); return id.lessThan(0.06).or(id.sub(0.1).greaterThan(bare.mul(0.55)).and(air.white.lessThanEqual(0).or(bare.lessThan(0)))) }
 export function leafMaterial(level: 'near' | 'mid', e: Edges) {
   const more: N = varying(attribute('more', 'vec4')), f = fading(level, e), t = spray(more.x).toVar(), solid = solidity(t.a, 512).toVar(), n: N = varying(spun(attribute('normal', 'vec3')))
   return leafy({ colour: coloured(t, more.z, more.y.mul(0.72).add(0.28)), solid, keep: f.keep, normal: inView(n), position: standing(own(2).z, f.there, true), bare: hangs(t.g), shadow: t.a.greaterThan(0.36).and(hangs(t.g)).and(f.keep) })

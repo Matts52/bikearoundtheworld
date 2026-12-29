@@ -1,4 +1,5 @@
 // The choices behind the picture: how much to draw, and what light to draw it in. Plain numbers, so tests can read them.
+import type { Shown } from '../world/weather.ts'
 import type { Ring } from './shade.ts'
 export type Quality = 'low' | 'medium' | 'high' | 'film'
 export interface Level {
@@ -36,6 +37,15 @@ export interface Sky {
   clear: number; hidden: number
   /** 0 by day; 1 when lamps and windows are lit. */
   night: number
+  /** What the weather adds; left out on a clear day. */ weather?: Extra
+}
+/** What weather does beyond changing the light. */
+export interface Extra {
+  /** How far up the sky the colour of the horizon climbs, 0 to 1. */ murk: number
+  /** What the air does to the colour of the light. */ tint: [number, number, number]
+  /** A layer of drifting fog or dust. `thick`: how much a metre of it hides, `foot` and `top` in metres: its underside in the west and in the east, and how high it reaches, over sea level where `sea`, else over the ground in the middle of the city. `over`: from where to where, metres east, its underside climbs; beyond, it thins out. */
+  bank: { thick: number; foot: [number, number]; top: number; over: [number, number]; sea: boolean } | null
+  /** Snow lying, and flakes in the air, 0 to 1. */ white: number; flakes: number
 }
 const rad = Math.PI / 180, mixed = (a: number, b: number, t: number) => a + (b - a) * t, share = (a: number, b: number, x: number) => Math.min(1, Math.max(0, (x - a) / (b - a)))
 /** ASSUMED: one day for every city, early in October, when the sun stands at 45 degrees at midday in New York; summer time, so midday is a little before one. */
@@ -67,6 +77,26 @@ export function skyAt(hour: number, lat: number): Sky {
     top: blend(a.colours[0], b.colours[0], t), middle: blend(a.colours[1], b.colours[1], t), haze: blend(a.colours[2], b.colours[2], t),
     clear: mixed(a.clear, b.clear, t), hidden: mixed(a.hidden, b.hidden, t), night: share(5, -3, deg),
   }
+}
+const NOTHING: Extra = { murk: 0, tint: [1, 1, 1], bank: null, white: 0, flakes: 0 }, EVERYWHERE: [number, number] = [1e6, 2e6]
+/** Metres before the rider in which the drifting layer hides nothing. */
+export const NEAR_BANK = 60
+/** The same hour in other weather. INVENTED, all numbers tuned by eye; none may hide what a rider must see in time (tests/weather.test.ts). */
+/** Darker than this and the bike's lamp comes on. No weather does that by day: one light more means every program is made anew. */
+export const DIM = 0.3
+export function weathered(s: Sky, { sort, much }: Pick<Shown, 'sort' | 'much'>): Sky {
+  if (sort === 'clear') return s
+  const m = share(0, 1, much), [a, b, t] = s.photos, main = t < 0.5 ? a : b
+  /** So much of the overcast photograph, and of its colours until it has come. */
+  const grey = (k: number): Partial<Sky> => (k <= 0 ? {} : { photos: [main, 'grey', k], top: blend(s.top, '#c3ccd0', k), middle: blend(s.middle, '#ced5d7', k), haze: blend(s.haze, '#d6dbdb', k) })
+  const air = (clear: number, hidden: number) => ({ clear: Math.min(s.clear, clear), hidden: Math.min(s.hidden, hidden) })
+  if (sort === 'cloud') { const k = mixed(0.5, 1, m); return { ...s, ...grey(k), ...air(100, mixed(11000, 6000, m)), name: 'Overcast', sunPower: s.sunPower * (1 - k) ** 1.3, gain: s.gain * mixed(1, 0.85, m), night: Math.max(s.night, 0.2 * m) } }
+  // The layer is measured from one height, that of the middle of the city: riders on San Francisco's higher hills are above it and have only the general haze.
+  if (sort === 'fog') return { ...s, ...grey(1), ...air(100, mixed(3000, 750, m)), name: 'Fog', sunPower: 0, gain: s.gain * 0.8, exposure: s.exposure * 1.1, night: Math.max(s.night, DIM), weather: { ...NOTHING, murk: mixed(0.4, 1, m), bank: { thick: mixed(0.0004, 0.0022, m), foot: [-60, -60], top: 26, over: EVERYWHERE, sea: false } } }
+  if (sort === 'hills') return { ...s, ...air(100, mixed(10000, 5500, m)), name: 'Fog over the hills', sunPower: s.sunPower * mixed(1, 0.8, m), weather: { ...NOTHING, murk: 0.12 * m, bank: { thick: mixed(0.003, 0.0062, m), foot: [mixed(130, 45, m), mixed(210, 95, m)], top: 330, over: [-4200, -450], sea: true } } }
+  if (sort === 'snow') { const k = mixed(0.6, 1, m); return { ...s, ...grey(k), ...air(90, mixed(5000, 900, m)), name: 'Snow', sunPower: s.sunPower * (1 - k) ** 1.3, gain: s.gain * 0.85, exposure: s.exposure * 0.94, night: Math.max(s.night, 0.25 * m), weather: { ...NOTHING, murk: mixed(0.15, 0.7, m), tint: [0.97, 1, 1.05], white: mixed(0.6, 1, m), flakes: m } } }
+  return { ...s, ...grey(0.45 * m), ...air(70, mixed(6500, 1500, m)), name: 'Dust', sunPower: s.sunPower * mixed(0.9, 0.5, m), sunColour: blend(s.sunColour, '#ffc98a', 0.6 * m),
+    haze: blend(s.haze, '#d8c19a', m), weather: { ...NOTHING, murk: mixed(0.3, 0.9, m), tint: [mixed(1.04, 1.12, m), mixed(0.97, 0.91, m), mixed(0.78, 0.52, m)], bank: { thick: mixed(0.0002, 0.0011, m), foot: [-60, -60], top: 70, over: EVERYWHERE, sea: false } } }
 }
 /** The hour that each of the four named lights stands for. */
 export const HOURS: Record<Air, number> = { day: 15, golden: 17, fog: 12, dusk: 18.75 }
