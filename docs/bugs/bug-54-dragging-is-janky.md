@@ -1,6 +1,6 @@
 # BUG-54: Dragging with the mouse is janky
 
-Status: fixed, 2026-12-28, `tests/game.test.ts` and `tests/flight.test.ts`. Reported by Matt the same day: "very janky and awkward". Severity: high, it is how one looks round. Matt has not yet tried the fix.
+Status: fixed, 2026-12-28, `tests/game.test.ts` and `tests/flight.test.ts`. Reported by Matt the same day: "very janky and awkward". Severity: high, it is how one looks round. Matt has not yet tried the fix. Since then [FRQ-66](../frq/frq-66-the-view-goes-where-the-hand-goes.md) turned the direction on the bike round, and took the run-out there away.
 
 ## What happened
 
@@ -30,6 +30,6 @@ The change of speed between frames on the bike is not compared: the run before h
 
 ## Assumed, and not tested
 
-- How far the view turns for a hand, and how long it runs on, were chosen by reasoning, not by a player: `DRAG`, `FOLLOW` and `RUN_OUT` in `src/app/input.ts`.
+- How far the view turns for a hand, and how long it runs on, were chosen by reasoning, not by a player: `DRAG` and `FOLLOW` in `src/app/input.ts`.
 - Two fingers on a touch screen work as before and were not tried on a device.
 - A wall behind the rider still brings the camera in at once, so that it never looks through it.

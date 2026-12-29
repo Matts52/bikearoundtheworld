@@ -10,12 +10,12 @@ export const keyName = (c: string) => c.replace(/^Key|^Digit/, '').replace('Esca
 
 /** How far the player has turned the view: radians left and up, and how much nearer than usual. */
 export interface Orbit { yaw: number; pitch: number; near: number }
-/** Radians for each pixel dragged; seconds the view stays after letting go; how far up and down, and how near and far, it goes. */
+/** Radians for each pixel dragged; seconds a view turned by the right stick stays; how far up and down, and how near and far, it goes. */
 const DRAG = 0.003, STAY = 2.5, UP = 1.2, DOWN = -0.9, NEAR = 4, FAR = 0.25
 /** The camera behind the rider tilts up no further than this (render/camera.ts). Beyond it a hand coming back would move nothing. */
 const UP_BEHIND = 0.61
-/** How fast the view follows the hand, shares a second: a mouse moves in whole pixels, and this takes the steps out. After letting go it runs out more slowly, and by no more than `THROW` radians. */
-const FOLLOW = 28, RUN_OUT = 6, THROW = 0.35
+/** How fast the view follows the hand, shares a second: a mouse moves in whole pixels, and this takes the steps out. */
+const FOLLOW = 28
 /** Pixels a thumb slides for full steer or full brake, and how long and still a tap is. */
 const SLIDE = 70, TAP = 220, STILL = 12
 
@@ -30,7 +30,8 @@ export class Controls {
   private free = 0
   /** What the hand has asked for and the view has not done yet: radians left and up, and nearer as a logarithm. */
   private due = { yaw: 0, pitch: 0, near: 0 }
-  private thrown = false
+  /** A drag was let go: the view goes back to straight ahead, also when the bike stands still. */
+  private homeward = false
   readonly orbit: Orbit = { yaw: 0, pitch: 0, near: 1 }
   /** The rider's last word came from the gamepad: what to press is told in its buttons. */
   byPad = false
@@ -74,14 +75,17 @@ export class Controls {
       if (!live()) return
       const how = this.photo ? 'view' : e.pointerType === 'mouse' ? (e.button === 2 ? 'pedal' : 'view') : [...this.down.values()].some((d) => d.how === 'ride') ? 'view' : 'ride'
       this.down.set(how === 'pedal' ? -1 : e.pointerId, { how, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, since: e.timeStamp })
-      // Taking hold stops a view that still runs.
-      if (how === 'view') { this.due.yaw = this.due.pitch = 0; this.thrown = false }
+      // Taking hold stops a view on its way back.
+      if (how === 'view') this.homeward = false
       el.setPointerCapture(e.pointerId); el.style.cursor = 'grabbing'; this.byPad = false
     })
     el.addEventListener('pointermove', (e) => {
       const d = this.down.get(e.pointerId)
       if (!d) return
-      if (d.how === 'view') { this.due.yaw += (e.clientX - d.x) * DRAG; this.due.pitch += (e.clientY - d.y) * DRAG }
+      // The first button came up while the second still pedals: that comes as a move, not as a `pointerup`.
+      if (d.how === 'view' && e.pointerType === 'mouse' && !(e.buttons & ~2)) { up(e); return }
+      // The view goes where the hand goes: right looks right, up looks up.
+      if (d.how === 'view') { this.due.yaw -= (e.clientX - d.x) * DRAG; this.due.pitch -= (e.clientY - d.y) * DRAG }
       d.x = e.clientX; d.y = e.clientY
     })
     // The second mouse button lets go without a pointer of its own when the first is still down.
@@ -99,34 +103,30 @@ export class Controls {
   }
   private get looking() { return [...this.down.values()].some((d) => d.how === 'view') }
   private drag(x: number, y: number) { const o = this.orbit; o.yaw = Math.atan2(Math.sin(o.yaw + x), Math.cos(o.yaw + x)); o.pitch = clamp(o.pitch + y, DOWN, !this.photo && this.settings().camera === 'behind' ? UP_BEHIND : UP); this.free = 0 }
-  /** The view runs out at the speed it had: what is left grows by as much as it now goes slower. A hand that rested first leaves nothing to run. */
-  private letGo() {
-    const { due } = this, left = Math.hypot(due.yaw, due.pitch)
-    if (this.settings().calm || left < 1e-4) return
-    const more = 1 + Math.min(FOLLOW / RUN_OUT - 1, THROW / left)
-    due.yaw *= more; due.pitch *= more; this.thrown = true
-  }
+  /** The view sets off for straight ahead at once. In photo mode it stays, or no picture could be framed. */
+  private letGo() { if (this.photo) return; this.due.yaw = this.due.pitch = 0; this.homeward = true; this.free = STAY }
   /** A frame's share of what the hand asked for. */
   private follow(dt: number) {
-    const { due, orbit } = this, k = 1 - Math.exp(-dt * (this.thrown ? RUN_OUT : FOLLOW)), near = 1 - Math.exp(-dt * 14)
-    if (Math.hypot(due.yaw, due.pitch) > 1e-4) { this.drag(due.yaw * k, due.pitch * k); due.yaw -= due.yaw * k; due.pitch -= due.pitch * k } else { due.yaw = due.pitch = 0; this.thrown = false }
+    const { due, orbit } = this, k = 1 - Math.exp(-dt * FOLLOW), near = 1 - Math.exp(-dt * 14)
+    if (Math.hypot(due.yaw, due.pitch) > 1e-4) { this.drag(due.yaw * k, due.pitch * k); due.yaw -= due.yaw * k; due.pitch -= due.pitch * k } else due.yaw = due.pitch = 0
     const was = orbit.near; orbit.near = clamp(was * Math.exp(due.near * near), FAR, NEAR); due.near = orbit.near === FAR || orbit.near === NEAR ? 0 : due.near * (1 - near)
   }
-  /** Every frame: the right stick turns the view, and a view that was let go drifts back behind a rider who rides on. */
+  /** Every frame: the right stick turns the view. A drag that was let go goes back to straight ahead; a view the stick turned does so after a while, behind a rider who rides on. */
   turnView(dt: number, moving: boolean, calm: boolean) {
     const p = this.pad(), [x, y] = [p?.axes[2] ?? 0, p?.axes[3] ?? 0], o = this.orbit
-    if (this.riding || this.photo) if (Math.hypot(x, y) > 0.15) this.drag(-x * dt * 2.6, -y * dt * 1.8)
+    if (this.riding || this.photo) if (Math.hypot(x, y) > 0.15) { this.homeward = false; this.drag(-x * dt * 2.6, -y * dt * 1.8) }
     if (this.riding || this.photo) this.follow(dt)
     this.free += dt
     if (this.looking) this.free = 0
-    if (this.photo || !moving || this.free < STAY) return
+    if (this.photo || !(moving || this.homeward) || this.free < STAY) return
     // Slowly at first, so that nothing jerks when it sets off.
     const k = 1 - Math.exp(-dt * Math.min(1, (this.free - STAY) / 0.8) * (calm ? 1.2 : 2.2))
     o.yaw -= o.yaw * k; o.pitch -= o.pitch * k
+    if (Math.hypot(o.yaw, o.pitch) < 1e-3) this.homeward = false
   }
   /** Behind the rider again, at once. The distance stays as chosen. */
   resetView() { this.orbit.yaw = this.orbit.pitch = 0; this.free = 0; this.stop() }
-  private stop() { this.due.yaw = this.due.pitch = this.due.near = 0; this.thrown = false }
+  private stop() { this.due.yaw = this.due.pitch = this.due.near = 0; this.homeward = false }
 
   /** The keys of an action. A key that the player gave to another one is no longer among its own. */
   keysFor(a: Action) {
@@ -137,7 +137,7 @@ export class Controls {
   /** What to press for this, for the player who is told: a key or the button. Null if there is none. */
   pressFor(a: Action): string | null { if (this.byPad && PAD[a] !== undefined) return ACTIONS[a].pad.replace(/^Press /, ''); const [k] = this.keysFor(a); return k ? keyName(k) : null }
   private on(a: Action) { return this.keysFor(a).some((k) => this.held.has(k)) || (PAD[a] !== undefined && !!this.pad()?.buttons[PAD[a]]?.pressed) }
-  release() { this.held.clear(); this.down.clear(); this.steer = 0; this.stop() }
+  release() { const home = this.homeward || this.looking; this.held.clear(); this.down.clear(); this.steer = 0; this.stop(); if (home) this.letGo() }
   private pad(): Gamepad | null { return navigator.getGamepads?.().find((p) => p?.connected && p.mapping === 'standard') ?? null }
   /** Call once a frame: gamepad buttons only exist by asking. */
   poll() {
