@@ -64,7 +64,7 @@ Photographs are on Wikimedia Commons: looked at to model by eye, never stored, c
 - All candidates have a model in `src/render/sights-new-york.ts`, each with the dates of its photos and what is INVENTED over it. `tests/sights.test.ts` holds each in its place at its height, 23 sights in all.
 - The arch of the Manhattan Bridge has one ground plan, `src/world/bridge-arch.ts`, for the picture and for what stops a rider. A test rides through the arch in three lines and between every two columns, and into each stone.
 - Those of the third slice come and go with their tile (`NEAR` in `src/render/monuments.ts`). Seen from the air they are plain blocks.
-- Added: 18,105 triangles and 1.0 MB of geometry, of the 20,000 and 1.5 MB allowed; ALLOWANCE_NOTE
+- Added: 18,105 triangles and 1.0 MB of geometry, of the 20,000 and 1.5 MB allowed; the download before the first pedal is 21.0 MB, 20.9 before. First pedal on a busy Apple M1 Pro, two runs each: 8.54 and 8.46 s, against 8.60 and 8.54 s before.
 
 Left open:
 

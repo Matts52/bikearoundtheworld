@@ -61,10 +61,10 @@ Photographs are on Wikimedia Commons: looked at to model by eye, never stored, c
 - The Shirvanshahs' palace is six buildings of the map: the palace, the family's tomb, the mosque, the Divankhana, its court, and Bakuvi's tomb. Each stands on its own ground. `tests/sights.test.ts` checks that every part goes into the ground at its foot and shows above the ground uphill.
 - Names are the map's own, so `streets.names` finds the second one for six of them. The Four Seasons and the Hilton need none. The Juma Mosque and the Philharmonic have no second name on the map.
 - The Juma Mosque, Ismailiyya, the Philharmonic and the Puppet Theatre come and go with their tile. The rest stand from the start.
-- Added: 14,966 triangles and 0.9 MB of geometry, of the 15,000 and 1.2 MB allowed; ALLOWANCE_NOTE
+- Added: 14,966 triangles and 0.9 MB of geometry, of the 15,000 and 1.2 MB allowed; the download before the first pedal is 16.7 MB, 16.6 before. First pedal on a busy Apple M1 Pro, two runs each: 5.05 and 5.06 s, against 5.01 and 4.99 s before. That is 40 to 70 ms more where 25 were allowed, and single runs differ by 100 ms, so the allowance is neither shown kept nor shown broken: measure again on a quiet machine. At the Old City the busier of two views the count can meet draws 456 calls, 447 before.
 
 Left open:
 
 - **The Palace of Happiness.** Its front is a cut corner with three gables, and neither the photos nor the map say for sure which end of the outline that is.
 - INVENTED or worked out: the corner the Juma minaret stands on; the porch of Taza Pir on the north, away from Mecca.
-- The low white houses between Government House and the sea are the map's, with no count of storeys. The photos show an open square there, or the stands of the race. Not looked into.
+- **From the seafront street six low white houses hide the lower half of Government House**, up to 10 m. They are the map's ways 1413599163 to 1413599168, tagged `building=yes` and nothing else, so the pack gives them the usual height of their street. The photo of 2024-03-13 shows the stands of the race there, which are not houses.
