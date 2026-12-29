@@ -111,7 +111,7 @@ export class View {
   }
   /** Builds the city. `tell` is called between steps so a loading bar can move. */
   async open(tell: (part: number, what: string) => Promise<void>, rails: Solid['rails'] = []) {
-    await this.renderer.init(); card.parts = this.backend === 'WebGPU'; card.upload = (t) => this.renderer.initTexture(t); this.scene.add(understudies())
+    await this.renderer.init(); card.parts = this.backend === 'WebGPU'; card.upload = (t) => this.renderer.initTexture(t)
     // Photographs come when they come: the ride starts in plain colours and sharpens.
     openSurfaces(this.packs).catch((e) => console.warn('No photographed surfaces', e));
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap
@@ -239,21 +239,24 @@ export class View {
     }
     this.fresh = true
   }
-  /** What is only shown later, shown to the graphics card now: empty lists of cars, people and posts. */
-  private cast: { o: THREE.Object3D; was: boolean }[] = []
-  /** Has the graphics card make its programs for everything that can come into the picture, shadows too, while the start is still being built: made at first sight, they held a cold browser up for seconds (BUG-42). Three leaves shadows and the lens out of this: the first picture makes those. */
+  /** Plain nobodies, for the programs that draw people. They leave once those are made. */
+  private extras: THREE.Group | null = understudies()
+  /** Has the graphics card make its programs for everything that can come into the picture, hidden things too, while the start is still being built: made at first sight, they held a cold browser up for seconds (BUG-42). Three leaves shadows and the lens out of this: the first picture makes those. */
   private async rehearse(b: Bike, look: Look) {
-    this.dress(look.quality, look.air, look.hour); this.still.pools.update(b.p, LEVELS[look.quality], true); await turn()
-    const { cast } = this, met = new Set<string>(), culled: THREE.Object3D[] = [], still = !look.above; if (cast.length) return
+    this.dress(look.quality, look.air, look.hour); this.still.pools.update(b.p, LEVELS[look.quality], true); if (this.extras) this.scene.add(this.extras); await turn()
+    if (!look.above) { const ground = this.city.ground.height(b.p[0], b.p[1], b.z); this.eye.update(b, ground, look, 0, true) }
+    const met = new Set<string>(), hidden: THREE.Object3D[] = [], culled: THREE.Object3D[] = []
     this.scene.traverse((o) => {
-      const { geometry: g, material: m } = o as THREE.Mesh<THREE.InstancedBufferGeometry, THREE.Material>; if (!m) { if (!o.visible && !(o as THREE.Light).isLight) cast.push({ o, was: false }); return } // another lamp would be another program
+      const { geometry: g, material: m } = o as THREE.Mesh<THREE.InstancedBufferGeometry, THREE.Material>; if (!m) { if (!o.visible && !(o as THREE.Light).isLight) hidden.push(o); return } // another lamp would be another program
       const key = `${m.uuid} ${o.castShadow} ${o.receiveShadow} ${(o as THREE.InstancedMesh).isInstancedMesh === true} ${Object.entries(g.attributes).map(([k, a]) => k + a.itemSize)}`; if (met.has(key)) return
-      met.add(key); if (!o.visible) cast.push({ o, was: false }); if (o.frustumCulled) { o.frustumCulled = false; culled.push(o) }
+      met.add(key); if (!o.visible) hidden.push(o); if (o.frustumCulled) culled.push(o)
     })
-    if (still) { const ground = this.city.ground.height(b.p[0], b.p[1], b.z); this.eye.update(b, ground, look, 0, true); this.sun.target.position.set(b.p[0], ground, -b.p[1]); this.sun.position.copy(this.sun.target.position).addScaledVector(this.heavens.sun.way, 100) }
-    if (this.shade && this.heavens.sun.power > 0) { this.camera.getWorldDirection(this.ahead).setY(0).normalize(); this.shade.follow(this.scene, this.sun.target.position, this.ahead, this.heavens.sun.way, true) }
-    for (const c of cast) c.o.visible = true
-    try { await this.lens!.ready(this.renderer) } catch (e) { console.warn('The first pictures may stall', e) } finally { for (const c of cast) c.o.visible = c.was; cast.length = 0; for (const o of culled) o.frustumCulled = true }
+    // Three takes its list before it first waits, so all is hidden again before any picture is drawn: some of it has nothing to draw yet, and that is an error.
+    for (const o of hidden) o.visible = true; for (const o of culled) o.frustumCulled = false
+    const made = this.lens!.ready(this.renderer)
+    for (const o of hidden) o.visible = false; for (const o of culled) o.frustumCulled = true
+    await made.catch((e) => console.warn('The first pictures may stall', e))
+    this.extras?.removeFromParent(); this.extras = null
   }
   /** The graphics device went away: nothing more can be drawn until the page is loaded again. */
   onLost: () => void = () => {}
@@ -291,7 +294,6 @@ export class View {
     const way = this.heavens.sun.way; this.sun.target.position.set(b.p[0], ground, -b.p[1]); this.sun.position.copy(this.sun.target.position).addScaledVector(way, 100)
     if (this.shade && this.heavens.sun.power > 0) { this.camera.getWorldDirection(this.ahead).setY(0).normalize(); this.shade.follow(this.scene, this.sun.target.position, this.ahead, way, cut) }
     this.heavens.dome.position.copy(this.camera.position)
-    for (const k of this.cast) { k.was = k.o.visible; k.o.visible = true }
     const c = this.renderer.domElement; this.lens!.draw(c.width, c.height, this.pace.share, this.sky.exposure); this.beat.script = performance.now() - began
     const r = this.renderer.info.render; this.info.calls = r.drawCalls; this.info.triangles = r.triangles; this.info.painted = this.land.painted
   }
