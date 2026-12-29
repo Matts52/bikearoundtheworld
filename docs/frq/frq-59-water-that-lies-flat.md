@@ -25,7 +25,7 @@ And two renderers draw it: tiles near the rider, `far.ts` beyond, each with its 
 
 **B. One shore.** The `brink` cut in `src/render/land.ts`, today only for mapped sea rings, runs for every water ring with a level: land ends as high as it came, a 40 cm brink, flat water below. Riders are already held out by the ring (`src/world/solid.ts`); that must not regress, and paths over water stay open.
 
-**C. One look.** Near water and far water share colour and light; the far glint stops saturating to white. The waves of `src/render/ground.ts` run on river water too, scaled down: a river is calmer than a bay.
+**C. One look.** Near water and far water share colour and light; the far glint stops saturating to white. The waves of `src/render/ground.ts` run on river water too, scaled down: a river is calmer than a bay. Making the surface alive beyond that — current, a shore that acts, things standing in the water — is [FRQ-61](frq-61-water-that-acts-like-water.md), which starts where this one ends.
 
 ## Watch out
 

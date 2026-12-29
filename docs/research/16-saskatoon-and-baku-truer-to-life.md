@@ -13,6 +13,8 @@ Matt is right, and it is nearly all Saskatoon. Two faults, now filed:
 
 Baku's sea, for contrast, is right by construction — mapped coastline rings, one level from the radar survey, the shore cut along the line — and the Baku tour pictures show no water fault. The model Baku uses is what the river needs, plus one idea: a level per reach, held monotone downstream, so the weir by the university survives. That plan is [FRQ-59](../frq/frq-59-water-that-lies-flat.md).
 
+Worth knowing before anyone writes a water shader: one exists. `waves` in `src/render/ground.ts` is four octaves of wind-driven drift, the sky mirrored off the waves' lean, and a Saskatoon depth colour already sits unused in `DEEP`. It runs only where the pack says sea — nowhere in Saskatoon — which is why the river is a motionless painted sheet. Giving rivers that living surface, plus a downstream current and a shore that acts, is [FRQ-61](../frq/frq-61-water-that-acts-like-water.md), asked for by Matt on the same day.
+
 The lidar itself is good enough to supply the levels: 95% of river samples lie within ±0.5 m of the median. USGS practice for lidar DEMs is to flatten water bodies over 0.8 ha and rivers over 30 m wide bank to bank ([lidar base specification](https://www.usgs.gov/ngp-standards-and-specifications/lidar-base-specification-digital-elevation-model-surface)); NRCan's HRDEM evidently did not flatten this reach, so we do it ourselves, from the survey's own cells, named as the survey's reading on its day.
 
 ## The buildings: where they are missing, and where they only seem to be
@@ -45,8 +47,9 @@ Memory, no. Graphics memory brushes its 1.2 GB proposal already ([BUG-46](../bug
 ## The tasks, in the order that pays
 
 1. [BUG-56](../bugs/bug-56-the-river-is-not-level.md) + [BUG-57](../bugs/bug-57-near-and-far-water-disagree.md) via [FRQ-59](../frq/frq-59-water-that-lies-flat.md): the river lies flat, one water near and far. Pipeline and render; no new data to license.
-2. [CHORE-32](../chores/chore-32-counts-and-tiles-for-saskatoon-and-baku.md): the Saskatoon baseline, so 3 can be judged.
-3. [FRQ-60](../frq/frq-60-the-city-beyond-the-boxes.md): the city beyond the boxes — far buildings and a skyline for both cities.
+2. [FRQ-61](../frq/frq-61-water-that-acts-like-water.md): the water lives — the waves, sky shine and depth colours the renderer already owns reach the rivers, plus a downstream current and a shore that acts. Asked for by Matt in the same breath; most of it is wiring what exists.
+3. [CHORE-32](../chores/chore-32-counts-and-tiles-for-saskatoon-and-baku.md): the Saskatoon baseline, so 4 can be judged.
+4. [FRQ-60](../frq/frq-60-the-city-beyond-the-boxes.md): the city beyond the boxes — far buildings and a skyline for both cities.
 
 ## Assumed, and not tested
 
