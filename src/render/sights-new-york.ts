@@ -161,9 +161,9 @@ export function municipal(l: Landmark, city: City): Model {
   return m
 }
 /** A triumphal arch of pale granite with a curved arm of columns on either side. Photos of 2011-04-27, 2011-12-28 and 2017-03-13.
- * The map gives it one height, 14 m. In the photos that is the height of the two arms; the arch, measured by eye against its opening, is some 22 m high. */
+ * The city's one height, 21.6 m, is the arch's. The arms, 14 m, are judged from them and agree with the height on OpenStreetMap. */
 export function bridgeArch(l: Landmark, city: City): Model {
-  const plan = archOf(l.pts), m = new Model(l, city, plan.origin, plan.turn), stone = '#b9b2a1', pale = '#c6bfae', dark = '#9a9385', { half, deep, open, crown, arm, end, thick } = ARCH, H = l.h, T = 22.4, B = -1.5
+  const plan = archOf(l.pts), m = new Model(l, city, plan.origin, plan.turn), stone = '#b9b2a1', pale = '#c6bfae', dark = '#9a9385', { half, deep, open, crown, arm, end, thick } = ARCH, H = 14, T = m.roof, B = -1.5
   const hole = Array.from({ length: 17 }, (_, i): Vec => { const t = Math.PI - (i / 16) * Math.PI; return [Math.cos(t) * open, crown - open + Math.sin(t) * open] })
   m.plate('y', [[-half, B], [-open, B], ...hole, [open, B], [half, B], [half, T - 3.4], [-half, T - 3.4]], 0, deep, stone)
   m.box(-half - 1.1, half + 1.1, -1.1, deep + 1.1, T - 3.4, T - 2.4, pale, 'stone', true); m.box(-half - 0.5, half + 0.5, -0.5, deep + 0.5, T - 4.2, T - 3.4, dark, 'stone', true); m.box(-half + 0.5, half - 0.5, 0.5, deep - 0.5, T - 2.4, T, pale)
@@ -198,7 +198,7 @@ export function clocktower(l: Landmark, city: City): Model {
 }
 /** Warehouses of dark brick along the water with rows of arched openings and iron shutters, and a glass storey set back on the roof. Photos of 2017-09-29, 2018-10-13 and 2023-03-07. */
 export function empireStores(l: Landmark, city: City): Model {
-  const { m, x0, x1, y0, y1 } = fronted(l, city, 87), brick = '#7d4a3a', iron = '#33383d', R = m.roof, fl = R / 4.4, skin: Skin = { tint: brick, stuff: 'brickOld', trim: '#5e382d', pitch: 4.1, tall: fl, win: [1.5, 2.6, 0.7], rise: 0.72, round: 'arch', panes: 'single', frame: 7 }
+  const { m, x0, x1, y0, y1 } = fronted(l, city, 87), brick = '#735548', iron = '#33383d', R = m.roof, fl = R / 4.4, skin: Skin = { tint: brick, stuff: 'brickOld', trim: '#5e382d', pitch: 4.1, tall: fl, win: [1.5, 2.6, 0.7], rise: 0.72, round: 'arch', panes: 'single', frame: 7 }
   m.round(m.ring, -1, fl, { ...skin, tall: fl + 1, win: [2, 3.2, 1] }); m.round(m.ring, fl, R, { ...skin, tall: (R - fl) / 4 }); m.band(m.ring, R - 0.5, R, 0.25, '#4c423c', 'metal'); m.flat(m.ring, R - 0.4, '#6d6a64')
   // Shutters folded back beside the openings of the two long walls.
   m.ring.forEach((a, i) => { const b = m.ring[(i + 1) % m.ring.length], L = dist(a, b); if (L < 60) return; const n = Math.round(L / 4.1), u: Vec = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], step = (R - fl) / 4; for (let k = 0; k < n; k += 2) for (let f = 0; f < 4; f++) for (const s of [-1.3, 1.3]) { const at = (d: number, z: number): P3 => { const c = ((k + 0.5) * L) / n + s + d; return [a[0] + u[0] * c + u[1] * 0.12, a[1] + u[1] * c - u[0] * 0.12, z] }, z = fl + f * step + 0.7; m.quad(at(-0.38, z), at(0.38, z), at(0.38, z + 2.2), at(-0.38, z + 2.2), iron, 'iron') } })
@@ -213,7 +213,7 @@ const STROKES: Record<string, [number, number, number, number][]> = {
 /** The refinery of 1884 as it stands since its rebuilding: a shell of brick with empty arched windows, a new house of glass inside it that rises to a round roof, the old chimney and the yellow sign. Photos of 2023-10-01, 2023-11-18 and 2026-06-17; none from before the rebuilding was used.
  * The city's 45.8 m fits the top of the brick. The vault, the lower south-east corner and the chimney are judged from the photo of 2023-10-01. */
 export function domino(l: Landmark, city: City): Model {
-  const { m, x0, x1, y0, y1 } = fronted(l, city, 161), brick = '#8a4d38', dark = '#6d3b2c', R = m.roof, V = R + 21, low = R - 10, skin: Skin = { tint: brick, stuff: 'brickRed', trim: dark, pitch: 3.5, tall: R / 11, win: [1.35, 2.4, 0.9], rise: 0.6, round: 'arch', panes: 'single', frame: 7 }
+  const { m, x0, x1, y0, y1 } = fronted(l, city, 161), brick = '#936a58', dark = '#75503f', R = m.roof, V = R + 21, low = R - 10, skin: Skin = { tint: brick, stuff: 'brickRed', trim: dark, pitch: 3.5, tall: R / 11, win: [1.35, 2.4, 0.9], rise: 0.6, round: 'arch', panes: 'single', frame: 7 }
   // The front looks at the river, so the south end is at the greater x. There the brick is lower on the side of the street.
   const cx = x1 - 17, cy = 1.5, high = m.ring.flatMap((p): Vec[] => (p[0] > cx && p[1] > cy ? [[x1 - 0.1, cy], [cx, cy], [cx, y1]] : [p])).filter((p, i, a) => i === 0 || dist(p, a[i - 1]) > 0.05)
   m.block(high, -1, R, skin, '#6f6a63'); m.block(rect(cx, x1, cy, y1), -1, low, skin, '#6f6a63'); m.band(high, R - 0.8, R + 0.1, 0.45, dark, 'brickRed'); m.band(rect(cx, x1, cy, y1), low - 0.8, low + 0.1, 0.45, dark, 'brickRed')
@@ -252,7 +252,7 @@ export function savingsBankDome(l: Landmark, city: City): Model {
 /** The front of 1887: a rose window under a gable, horseshoe arches over every door and window, and little towers like minarets. Photos of 2012-08-16, 2024-04-28 and 2025-10-16. The city's height, 21.3 m, fits its gable. */
 export function eldridge(l: Landmark, city: City): Model {
   const { m, x0, x1, y0, y1 } = fronted(l, city, 158), tan = '#b99f7c', trim = '#a27f5e', pale = '#cdb796', glass = '#34465c', R = m.roof, E = R - 4, x = (x0 + x1) / 2, w = x1 - x0, G = 4.3
-  m.block(m.ring, -1, E, { tint: tan, stuff: 'brickTan', pitch: 5, tall: 6, win: [1.2, 3.6, 1.4], rise: 0.6 }, '#7b766c'); { const [f, b, t] = [y0 + 0.5, y1 - 0.3, R - 0.6], up: P3 = [x, f, t], far: P3 = [x, b, t]; m.quad([x - G, b, E], [x - G, f, E], up, far, '#6b665e', 'shingles'); m.quad([x + G, f, E], [x + G, b, E], far, up, '#6b665e', 'shingles'); m.quad([x + G, b, E], [x - G, b, E], far, far, tan, 'brickTan') }
+  m.ring.forEach((a, i) => { const b = m.ring[(i + 1) % m.ring.length]; m.face([...a, -1], [...b, -1], [...b, E], [...a, E], a[1] + b[1] < 2 * y0 + 3 ? { tint: tan, stuff: 'brickTan' } : { tint: tan, stuff: 'brickTan', pitch: 5, tall: 6, win: [1.2, 3.6, 1.4], rise: 0.6 }) }); m.flat(m.ring, E, '#7b766c'); { const [f, b, t] = [y0 + 0.5, y1 - 0.3, R - 0.6], up: P3 = [x, f, t], far: P3 = [x, b, t]; m.quad([x - G, b, E], [x - G, f, E], up, far, '#6b665e', 'shingles'); m.quad([x + G, f, E], [x + G, b, E], far, up, '#6b665e', 'shingles'); m.quad([x + G, b, E], [x - G, b, E], far, far, tan, 'brickTan') }
   const F = y0 - 0.55; m.plate('y', [[x - G - 0.7, -1], [x + G + 0.7, -1], [x + G + 0.7, E + 0.4], [x, R + 0.4], [x - G - 0.7, E + 0.4]], F, y0 + 0.4, tan, 'brickTan')
   const horseshoe = (cx: number, z: number, r: number, h: number, y: number, tint = glass): void => { const n = 14, ring = Array.from({ length: n + 1 }, (_, i): Vec => { const t = -0.55 + (i / n) * (Math.PI + 1.1); return [cx + Math.cos(t) * r, z + h + Math.sin(t) * r] }); sheet(m, y - 0.06, [[cx, z + h], ...ring.map(([a, b]): Vec => [cx + (a - cx) * 1.32, z + h + (b - z - h) * 1.32])], pale, 'stone'); sheet(m, y - 0.1, [[cx - r * 0.78, z], [cx + r * 0.78, z], [cx + r * 0.78, z + h], [cx - r * 0.78, z + h]], tint); sheet(m, y - 0.12, [[cx, z + h], ...ring], tint) }
   // The rose: a stone ring, dark glass, twelve spokes and a wheel of small circles.
@@ -293,7 +293,7 @@ export function graceChurch(l: Landmark, city: City): Model {
 }
 /** Brownstone with a porch of round arches to the south, rows of arches on the sides and a glazed attic. Photos of 2007-07, 2010-11-24, 2010-12-08 and 2013-04-29. */
 export function cooper(l: Landmark, city: City): Model {
-  const { m, y0, y1 } = fronted(l, city, 241), brown = '#8d5f4d', trim = '#9f7460', dark = '#6f4a3d', R = m.roof, E = R - 6.2, near = m.ring.filter((p) => p[1] < y0 + 3).map((p) => p[0]), x = (Math.min(...near) + Math.max(...near)) / 2, f = (E - 6.4) / 4, skin: Skin = { tint: brown, stuff: 'stone', trim, pitch: 3.5, tall: f, win: [1.7, f * 0.66, f * 0.18], frame: 2 }
+  const { m, y0, y1 } = fronted(l, city, 241), brown = '#8b7061', trim = '#9c8171', dark = '#6e574b', R = m.roof, E = R - 6.2, near = m.ring.filter((p) => p[1] < y0 + 3).map((p) => p[0]), x = (Math.min(...near) + Math.max(...near)) / 2, f = (E - 6.4) / 4, skin: Skin = { tint: brown, stuff: 'stone', trim, pitch: 3.5, tall: f, win: [1.7, f * 0.66, f * 0.18], frame: 2 }
   m.round(m.ring, -1, 6.4, { ...skin, pitch: 3.2, tall: 7.4, win: [2.2, 4.5, 1.6], rise: 1, panes: 'steel', frame: 2 }); m.band(m.ring, 6, 6.6, 0.4, trim); m.round(m.ring, 6.4, 6.4 + f, skin); m.round(m.ring, 6.4 + f, 6.4 + 3 * f, { ...skin, tall: 2 * f, win: [1.8, f * 1.6, f * 0.2], rise: 0.9, panes: 'tall' }); m.round(m.ring, 6.4 + 3 * f, E, { ...skin, rise: 0.5 }); m.band(m.ring, 6.4 + 3 * f - 0.3, 6.4 + 3 * f + 0.1, 0.35, trim); m.band(m.ring, E - 0.9, E, 0.9, trim)
   const inner = grown(m.ring, -1.6); m.flat(m.ring, E + 0.05, '#6d625b'); m.block(inner, E, R, { ...skin, tall: 3.1, win: [1.5, 1.7, 0.7] }, '#6d625b')
   // The porch: five arches on piers, and five more in the storeys over it.

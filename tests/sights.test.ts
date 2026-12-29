@@ -45,7 +45,7 @@ for (const [id, open, left, many] of CITIES) test(`${id}: every sight on the lis
       if (dist(c, l.pts[0]) > 300) continue
       const within = ring.every((p) => inside(p, l.pts)); if (out.has(b) && (within || ring.every((p) => beside(p) || inside(p, l.pts)))) mine++; if (within) assert.ok(out.has(b), `${l.name}: a block is left`)
     }
-    assert.ok(mine > 0 || l.id === 'bridge-arch', `${l.name}: its block was not found`) // The arch is no building to the city, so it never had a block.
+    assert.ok(mine > 0, `${l.name}: its block was not found`)
   }
   assert.ok(out.size < 200, `${out.size}`)
 })
@@ -66,13 +66,13 @@ test('sights that are seen only from near come with the tile their building stan
   }
 })
 test('one rides through the arch of the Manhattan Bridge and between its columns, and not through the stones', { skip: newYork.skip }, () => {
-  const city = newYork.load(), l = city.streets.landmarks!.find((o) => o.id === 'bridge-arch')!, { put, arms, solid } = archOf(l.pts), s = new Solid(city.graph, city.info.tiles.size, 0, undefined, [], masonryOf(city)); for (const key of city.info.tiles.have) s.open(key, { buildings: [], trees: [] })
-  assert.equal(solid.length, 18); assert.equal(l.how, 'mapped')
+  const city = newYork.load(), l = city.streets.landmarks!.find((o) => o.id === 'bridge-arch')!, { put, arms, solid } = archOf(l.pts), s = new Solid(city.graph, city.info.tiles.size, 0, undefined, [], masonryOf(city)); for (const key of city.info.tiles.have) s.open(key, { buildings: newYork.tile(key).buildings.filter((b) => dist(b.ring[0], l.pts[0]) < 60), trees: [] })
+  assert.equal(solid.length, 18); assert.ok(masonryOf(city)!.replaces(l.pts))
   for (const x of [-4.4, 0, 4.4]) for (let y = -6; y <= 40; y += 0.25) assert.ok(!s.push(put([x, y]), 0.6), `${x}, ${y}`)
   for (const { at, side } of arms) for (let i = 1; i < at.length; i++) { const p: Vec = [(at[i].p[0] + at[i - 1].p[0]) / 2, (at[i].p[1] + at[i - 1].p[1]) / 2], u = at[i].u; for (let d = -4; d <= 4; d += 0.25) assert.ok(!s.push(put([p[0] - u[1] * d, p[1] + u[0] * d]), 0.6), `gap ${i} on side ${side}`) }
   for (const x of [-8, 8]) assert.ok(s.push(put([x, 0.3]), 0.6)); for (const { at } of arms) for (const { p } of at) assert.ok(s.push(put([p[0] + 0.5, p[1]]), 0.6))
   // Its plan is that of the map: the piers and columns lie on the outline there.
-  for (const r of solid) for (const p of r) { const q = put(p); assert.ok(inside(q, l.pts) || new Line([...l.pts, l.pts[0]]).nearest(q).d < 1.2, `${p}`) }
+  for (const r of solid) for (const p of r) { const q = put(p); assert.ok(inside(q, l.pts) || new Line([...l.pts, l.pts[0]]).nearest(q).d < 1.6, `${p}`) }
 })
 test('the palace of the Shirvanshahs neither floats nor sinks: each of its parts goes into the ground at its foot, and its walls show', { skip: baku.skip }, () => {
   const city = baku.load(), l = city.streets.landmarks!.find((o) => o.id === 'shirvanshahs')!, spots = monuments(city).meshes.filter((m) => m.name === l.name).flatMap((m) => { const a = m.geometry.attributes.position; return Array.from({ length: a.count }, (_, i) => [a.getX(i), -a.getZ(i), a.getY(i)]) })

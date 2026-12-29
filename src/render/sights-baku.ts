@@ -26,7 +26,7 @@ export function governmentHouse(l: Landmark, city: City): Model {
   m.round(m.ring, A, R - 2.2, skin); m.block(m.ring, R - 2.2, R, { ...skin, pitch: 4.6, tall: 2.2, win: [0.9, 0.9, 0.6], rise: 1 }, '#a3947a'); m.band(m.ring, R - 0.5, R + 0.3, 0.7, PALE); spikes(m, grown(m.ring, 0.3), R + 0.3, 4.8, 2.2, PALE, 0.34, (a, b) => dist(a, b) > 10)
   columns(m, m.ring, B, A - 0.6, 4.2, 0.5, 0.42, PALE, (a, b) => dist(a, b) > 25, 4)
   // Three tiers of arches with columns before them: open loggias in the photos, dark glass here.
-  for (const x of [-41.9, 41.9]) for (const y of [-23.3, 24.4]) {
+  for (const x of [-41.9, 41.9]) for (const y of [-23.8, 24.4]) {
     const box = (h: number) => rect(x - h, x + h, y - h + 0.6, y + h - 0.6), t = box(10.7), z2 = A + 11, tier = (z0: number, z1: number) => { m.round(t, z0, z1, { ...skin, pitch: 21.4 / 3, tall: z1 - z0, win: [4.3, z1 - z0 - 2.4, 0.9], rise: 1, round: 'arch', panes: 'steel' }); if (z0 > B) columns(m, t, z0, z1 - 0.8, 21.4 / 4, 0.45, 0.45, PALE, (a, b) => Math.abs(a[0] + b[0]) > 90 || Math.abs(a[1] + b[1]) > 55, 4); m.band(t, z1 - 0.8, z1, 0.95, PALE) }
     m.round(t, -1, B, { ...skin, tint: '#bba582', pitch: 5, tall: 5, win: [1.3, 1.7, 2] }); m.band(t, B - 0.7, B, 0.7, PALE); tier(B, A); tier(A, z2); tier(z2, T - 3); m.round(t, T - 3, T, { ...skin, pitch: 3.6, tall: 3, win: [1.1, 1.3, 0.8] }); m.band(t, T - 0.7, T, 0.9, PALE); m.flat(t, T - 0.2, '#a3947a'); spikes(m, t, T, 5, 2, PALE, 0.32)
     for (const [a, b] of box(10)) { m.turned(a, b, [[1.05, T], [0.9, T + 3], [0.05, T + 7]], PALE, 'stone', 4) }
@@ -110,7 +110,7 @@ export function juma(l: Landmark, city: City): Model {
 }
 /** Venetian Gothic for a merchant's lost son: two storeys of great windows, round openings over a row of pointed ones, stepped gables at the ends, and spires and crenels along the roof. Photos of 2013-09-09, 2015-09-17, 2016-03-25, 2017-10-30 and 2020-09-27. */
 export function ismailiyya(l: Landmark, city: City): Model {
-  const { m, x0, x1, y0 } = fronted(l, city, 115), stone = '#c2a97c', pale = '#d3bf97', blue = '#7f93a3', R = m.roof + 1.2, G = 6.6, w = 9.2, F = y0 - 0.5
+  const { m, x0, x1, y0 } = fronted(l, city, 115), stone = '#cbb68e', pale = '#d9c8a5', blue = '#7f93a3', R = m.roof + 1.2, G = 6.6, w = 9.2, F = y0 - 0.5
   m.round(m.ring, -1, G, { tint: stone, trim: pale, pitch: 5.4, tall: G + 1, win: [2.7, 4.6, 1.2], rise: 1, round: 'arch', panes: 'steel', frame: 6 }); m.band(m.ring, G - 0.2, G + 0.4, 0.35, pale); m.round(m.ring, G, R, { tint: stone, trim: pale, pitch: 4.4, tall: (R - G) / 2, win: [1.4, 2.6, 0.8], panes: 'six', frame: 6 }); m.flat(m.ring, R + 0.05, '#9c8c6c'); m.band(m.ring, R - 0.6, R, 0.4, pale); spikes(m, m.ring, R, 2.4, 1.2, pale, 0.42, (a, b) => a[1] < 0 || b[1] < 0)
   // The front: a wall before the plain one, the same at both ends, with the row of windows between them.
   m.box(x0, x1, F, y0 + 0.1, G + 0.4, R, stone); m.box(x0 - 0.2, x1 + 0.2, F - 0.5, F + 0.3, R - 0.7, R, pale, 'stone', true); m.box(x0 - 0.2, x1 + 0.2, F - 0.35, F, G - 0.1, G + 0.5, pale, 'stone', true); sheet(m, F - 0.04, [[x0 + w, R - 1.6], [x1 - w, R - 1.6], [x1 - w, R - 0.9], [x0 + w, R - 0.9]], '#9d5a4c', 'stone')
@@ -128,7 +128,7 @@ export function ismailiyya(l: Landmark, city: City): Model {
 }
 /** A summer casino of 1912, yellow and white: a round hall under a low dome between two slender belvederes, an eight-sided door on the corner, and a long wing down the hill with a glazed timber gallery. Photos of 2008-03-04, 2013-06-26 and 2016-09-05. */
 export function philharmonic(l: Landmark, city: City): Model {
-  const { m, x1, y0 } = fronted(l, city, -118), yellow = '#d6ab4c', white = '#e3ddcd', R = m.roof, skin: Skin = { tint: yellow, stuff: 'plaster', trim: white, pitch: 3.7, tall: 5.2, win: [1.3, 2.9, 1.2], frame: 2 }
+  const { m, x1, y0 } = fronted(l, city, -118), yellow = '#cfae66', white = '#e3ddcd', R = m.roof, skin: Skin = { tint: yellow, stuff: 'plaster', trim: white, pitch: 3.7, tall: 5.2, win: [1.3, 2.9, 1.2], frame: 2 }
   m.block(m.ring, -1, R, skin, '#c9c1ae'); m.band(m.ring, R - 0.7, R - 0.1, 0.6, white, 'plaster')
   // The hall: columns round its foot, arched windows over them, and a dome of small scales.
   const X = -16, Y = -4, r = 11.4, hall = circle(X, Y, r, 20); m.round(hall, R - 1, R + 3.6, { ...skin, pitch: 3.6, tall: 4.6, win: [1.9, 3, 1.1], rise: 1 }); m.band(hall, R + 3.1, R + 3.7, 0.6, white, 'plaster'); m.turned(X, Y, [[r - 0.4, R + 3.7], [r * 0.9, R + 5.2], [r * 0.66, R + 6.9], [r * 0.34, R + 7.9], [1.6, R + 8.2]], '#a98f45', 'metal', 20); m.turned(X, Y, [[1.8, R + 8], [1.8, R + 9.2], [2.2, R + 9.2], [1.2, R + 10], [0.05, R + 10.6]], '#b8973f', 'metal', 10)

@@ -177,7 +177,7 @@ export class Masonry {
   private city: City
   constructor(city: City, pieces: Piece[]) { this.city = city; this.pieces = pieces }
   /** Whether a building of the pack is drawn as masonry instead: then its own outline, which knows no gates, stops nobody. */
-  replaces(ring: Vec[]): boolean { return isWall(this.city, ring) }
+  replaces(ring: Vec[]): boolean { return isWall(this.city, ring) || (this.city.streets.landmarks ?? []).some((l) => l.id === 'bridge-arch' && dist(l.pts[0], ring[0]) < 0.05 && l.pts.length === ring.length) }
   /** What stands in a tile or in one next to it: a tile without buildings, as by the sea, is not in the pack and is never opened. */
   round(key: string, size: number): Piece[] {
     const [x, y] = key.split(',').map((v) => Number(v) * size); return this.pieces.filter(({ box }) => box[0] < x + 2 * size && box[2] > x - size && box[1] < y + 2 * size && box[3] > y - size)

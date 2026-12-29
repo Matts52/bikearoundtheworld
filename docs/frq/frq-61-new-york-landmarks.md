@@ -15,7 +15,7 @@ Corrected while building, 2026-12-28. The wrong heights first written here were 
 
 - The Eldridge Street Synagogue is 21.3 m on record, not 12.4 feet. The Domino Refinery is 45.8 m, the top of its brick. The Jarmulowsky Bank is 47.2 m, its roof. The Bayard-Condict Building is 49.1 m with 13 floors, which settles it. No published height was needed for them.
 - The city gives one height for a building, and for some it is a tower's: the Municipal Building 168.4 m, 240 Centre Street 54.9 m, the Clocktower 80.8 m. Their main roofs are judged from photos.
-- **The Manhattan Bridge's arch and colonnade are not in the footprints.** They stand by OpenStreetMap way 278241774, with its outline and its height of 14 m, which fits the colonnade. The arch, 22 m, is judged from photos against its published opening of 36 by 40 feet.
+- **The Manhattan Bridge's arch and colonnade are in the footprints after all**, as one building 21.6 m high. The game drew it as a block of flats across the roadway, and a rider could not pass it. Now it is an arch and columns that stop the rider only where stone stands.
 
 ## Candidates, researched 2026-12-28
 

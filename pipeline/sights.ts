@@ -17,7 +17,7 @@ const SIGHTS: Record<string, Sight[]> = {
   ],
   'new-york': [
     { id: 'woolworth', name: 'Woolworth Building', at: [-74.00805, 40.71245] }, { id: 'spruce', name: '8 Spruce Street', at: [-74.00555, 40.71085] }, { id: 'arch', name: 'Washington Square Arch', at: [-73.99710, 40.73125] }, { id: 'ny-city-hall', name: 'New York City Hall', at: [-74.00590, 40.71275] },
-    { id: 'municipal', name: 'Manhattan Municipal Building', at: [-74.00356, 40.71292] }, { id: 'clocktower', name: 'Clocktower Building', at: [-73.99021, 40.70352] }, { id: 'empire-stores', name: 'Empire Stores', at: [-73.99165, 40.70362] },
+    { id: 'municipal', name: 'Manhattan Municipal Building', at: [-74.00356, 40.71292] }, { id: 'bridge-arch', name: 'Manhattan Bridge Arch and Colonnade', at: [-73.99511, 40.71530] }, { id: 'clocktower', name: 'Clocktower Building', at: [-73.99021, 40.70352] }, { id: 'empire-stores', name: 'Empire Stores', at: [-73.99165, 40.70362] },
     { id: 'domino', name: 'Domino Sugar Refinery', at: [-73.96737, 40.71432] }, { id: 'savings-bank-dome', name: 'Williamsburgh Savings Bank Building', at: [-73.96241, 40.71026] },
     { id: 'eldridge', name: 'Eldridge Street Synagogue', at: [-73.99350, 40.71475] }, { id: 'jarmulowsky', name: 'Jarmulowsky Bank Building', at: [-73.99219, 40.71477] }, { id: 'grace', name: 'Grace Church', at: [-73.99088, 40.73196] },
     { id: 'cooper', name: 'Cooper Union Foundation Building', at: [-73.99045, 40.72946] }, { id: 'condict', name: 'Bayard-Condict Building', at: [-73.99501, 40.72634] }, { id: 'police', name: 'Old Police Headquarters', at: [-73.99813, 40.71987] },
@@ -60,9 +60,4 @@ export function beyond(rows: { height_roof: string; the_geom: { coordinates: num
     if (!hit) throw new Error(`the footprints no longer have ${name}`)
     return { id, name, kind: 'building', pts: hit.pts.map(([x, y]): Vec => [Math.round(x * 100) / 100, Math.round(y * 100) / 100]), h: Math.round(hit.h * 100) / 100 }
   })
-}
-/** The arch and colonnade at the foot of the Manhattan Bridge are no building to the city, so their outline and height are the map's. */
-export function onMap(things: { id: number; tags?: Record<string, string>; geometry?: { lon: number; lat: number }[] }[], pt: (p: number[]) => Vec): Landmark[] {
-  const o = things.find((t) => t.id === 278241774); if (!o?.geometry || !Number(o.tags?.height)) throw new Error('the map no longer has the arch of the Manhattan Bridge')
-  return [{ id: 'bridge-arch', name: o.tags!.name, kind: 'building', pts: o.geometry.slice(0, -1).map((p): Vec => pt([p.lon, p.lat]).map((v) => Math.round(v * 100) / 100) as Vec), h: Number(o.tags!.height), how: 'mapped' }]
 }
