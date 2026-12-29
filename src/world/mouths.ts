@@ -172,10 +172,11 @@ export class Mouths {
     return [...this.graph.around(at.p, 0)].map((e) => ({ e, h: e.line.nearest(at.p) })).filter(({ e, h }) => e.src.kind === 'street' && e.src.name && h.d < e.section.left + 2 && Math.abs(Math.sin(angleDiff(h.heading, at.heading))) > Math.sin(ACROSS)).sort((a, b) => a.h.d - b.h.d || a.e.id - b.e.id).map(({ e }) => e.src.name)
   }
   /** The arms whose cars drive over this place, for someone who is not going along with them. */
-  over(p: Vec, heading: number, room: number, among = this.at): Approach[] {
-    const out = new Set<Approach>()
-    for (const j of among) if (dist(j.p, p) < j.radius + 24) for (const f of this.flowsAt(j)) if (!out.has(f.arm)) { const h = f.line.nearest(p); if (h.d < room && h.s > 0 && h.s < f.line.length && Math.abs(Math.sin(angleDiff(h.heading, heading))) > Math.sin(ACROSS)) out.add(f.arm) }
-    return [...out]
+  over(p: Vec, heading: number, room: number, among: readonly Junction[] = this.at): Approach[] { const out = new Set<Approach>(); for (const j of among) this.mark(out, p, heading, room, j); return [...out] }
+  /** The same at one junction, added to a set that is kept: asked for every bike at every step. */
+  mark(out: Set<Approach>, p: Vec, heading: number, room: number, j: Junction) {
+    if (dist(j.p, p) >= j.radius + 24) return
+    for (const f of this.flowsAt(j)) if (!out.has(f.arm)) { const h = f.line.nearest(p); if (h.d < room && h.s > 0 && h.s < f.line.length && Math.abs(Math.sin(angleDiff(h.heading, heading))) > Math.sin(ACROSS)) out.add(f.arm) }
   }
 }
 const known = new WeakMap<LaneGraph, Mouths>()

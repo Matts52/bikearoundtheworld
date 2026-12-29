@@ -96,10 +96,16 @@ export const SLOW = { start: 2, ride: 2, walk: 1.2 }
 const WAVE = 20
 /** Two roads of a junction less far apart than this, metres, are one crossing with a wait in the middle. ASSUMED. */
 const PART = 12
+/** Is there no moment at which all these cars are held? Then every phase of the lights sends some of them. */
+export const unheld = (m: Mouth) => m.groups.length >= m.junction.groups
+/** Cars wait for whoever is this near to the middle of their path, metres: no gap is left between two lanes that are crossed in one go. */
+const WIDE = 2.6
 /** How many of those in a roundabout take the next way out. ASSUMED. */
 const LEAVE = 0.4
 /** Seconds at the line, about a whole turn of the lights, after which others let someone go first. ASSUMED. */
 const PATIENCE = 50
+/** Seconds at the line after which somebody on a bike no longer waits for a gap to turn left. ASSUMED. */
+const TIRED = 40
 /** Two arms that meet at more than this angle, in radians, face each other. */
 const OPPOSITE = 2.6
 
@@ -363,7 +369,7 @@ export class Traffic {
   get fading() { return this.vehicles.some((v) => v.going) || this.people.list.some((w) => w.going || w.fade < 1) }
 
   /** A copy of the traffic for rewinding after a crash. */
-  save() { return { time: this.time, vehicles: this.vehicles.map((v) => ({ ...v, meets: undefined })), people: this.people.save(), ...(this.silent ? { stood: [...this.stood], came: this.came } : {}) } }
+  save() { return { time: this.time, vehicles: this.vehicles.map((v) => ({ ...v, meets: undefined })), people: this.people.save(), ...(this.silent || this.onFoot ? { stood: [...this.stood], came: this.came } : {}) } }
   restore(was: ReturnType<Traffic['save']>) { this.honks.length = 0; this.time = was.time; this.vehicles.splice(0, this.vehicles.length, ...was.vehicles.map((v) => ({ ...v, meets: undefined }))); this.people.restore(was.people); this.stood = new Map(was.stood); this.came = was.came ?? -1 }
 
   remove(id: number) { const i = this.vehicles.findIndex((v) => v.id === id); if (i >= 0) this.vehicles.splice(i, 1) }
@@ -385,7 +391,8 @@ export class Traffic {
       if (!leg.run) { this.on(leg.before!, leg.before!.leaving, v); if (leg.approach) this.inside.put(leg.approach.junction, v) }
     }
     this.seal(); this.inside.seal()
-    if (this.silent) { this.find(rider); this.queue(); this.cross(rider) }
+    if (this.silent) { this.find(rider); this.queue() } else if (this.onFoot) this.stands(rider)
+    this.cross(rider)
     const seen = (p: Vec) => ahead(rider, p)
     this.meet()
     this.people.step(dt, this.time, rider, this.coming(), this.vehicles)
@@ -580,6 +587,7 @@ export class Traffic {
     if (to < 12) { const by = this.pushed(v); if (by !== null && by > to) return false } // wait at the line, not half way round
     if (to > 1.5 && v.arrived === 0) { /* still coming */ } else if (v.arrived === 0) v.arrived = this.time
     const brake = (v.v * v.v) / (2 * 3.2)
+    if (v.kind === 'bike' && !this.silent && v.arrived && this.time - v.arrived > TIRED && next.to!.turn > 0.6 && this.straight(v)) return false
     const free = v.kind === 'bike' && noLight(this.graph, ap) // goes by the cars it crosses: see crossRule
     if (ap.control === 'signal' && !free) {
       if (this.road.has(ap) || (to < 12 && this.crossed(v))) return false
@@ -603,14 +611,14 @@ export class Traffic {
     if (free || to > Math.max(12, brake + 4)) return true
     const mine = { rank: this.rank(ap), at: v.arrived || this.time + to / Math.max(1, v.v) }
     for (const b of j.approaches) {
-      if (b.edge === ap.edge && b.dir === ap.dir) continue
+      if (b === ap && (this.silent || v.kind !== 'bike' || ap.control !== 'signal')) continue // on a bike, turning left from the right: over the other lanes of one's own street as well
       if (ap.control === 'signal' && (b.group !== ap.group || (next.to!.turn < 0.6))) continue // With a green light only left turns give way.
       for (const o of this.vehicles) {
         if (o.leg.approach !== b || !o.leg.run || !o.next || o === v) continue
         const far = o.leg.stopAt - o.s - o.len / 2
         if (far > 40 || !this.clash(next, o.next)) continue
         const eta = far / Math.max(0.5, o.v)
-        if (ap.control === 'signal') { if (o.next.to!.turn < 0.6 && eta < 5 && o.v > 1) return false; continue }
+        if (ap.control === 'signal') { if (o.next.to!.turn < 0.6 && (o.v > 1 ? eta < 5 : b === ap && far < 3)) return false; continue }
         const theirs = { rank: this.rank(b), at: o.arrived || this.time + eta }
         if (theirs.rank > mine.rank ? eta < 5 : theirs.rank === mine.rank && (theirs.at < mine.at - 0.05 || (Math.abs(theirs.at - mine.at) <= 0.05 && o.id < v.id)) && eta < 4) return false
       }
@@ -618,6 +626,12 @@ export class Traffic {
     return true
   }
 
+  /** No gap for a left turn: whoever rides a bike gives it up and goes straight on, where there is a way. */
+  private straight(v: Vehicle): boolean {
+    const on = this.exitsOf(v.leg.run!, 'bike').find((t) => Math.abs(t.turn) < 0.6 && this.exitsOf(t, 'bike').length)
+    if (on) { v.next = this.link(v.leg, this.lane(on, true, 0), on); v.blink = 0 }
+    return !!on
+  }
   /** With the same green light: does someone go before this one? Those going straight on, then those turning right, then left (Article 75, part I, and 77, part IV);
    * of two alike, whoever rides a bike, then of two lanes of one street the one nearer to the line, then the one from the right, where that is the rule. Cycleways of their own are streets of their own here, so this is also how a turning driver waits for whoever rides on beside the street. */
   private givesWay(v: Vehicle, ap: Approach): boolean {
@@ -800,14 +814,15 @@ export class Traffic {
     const ap = this.graph.approachOf(run.edge.id, run.dir)
     if (!ap || !noLight(this.graph, ap)) return false
     const from = this.lane(run, true, 0)
-    return this.over(from, this.link(from, this.lane(t, true, 0), t)).list.some((m) => m.groups.length > 1)
+    return this.over(from, this.link(from, this.lane(t, true, 0), t)).list.some(unheld)
   }
   /** Whose cars wait because somebody is on the road in front of them, whether or not they should be. */
   private cross(rider: Rider) {
     this.road.clear()
     if (!this.mouths.at.length) return
     let near: Junction | undefined, far = Infinity
-    for (const j of this.mouths.lit) { const d = dist(j.p, rider.p) - j.radius; if (d < 24 && d < far) { near = j; far = d } }
+    const there = rider.v > 0.5 || this.time - (this.stood.get('still') ?? this.time) < WAVE
+    for (const j of this.mouths.lit) { const d = dist(j.p, rider.p) - j.radius; if (d >= 24) continue; if (there) this.mouths.mark(this.road, rider.p, rider.heading, WIDE, j); if (d < far) { near = j; far = d } }
     if (!near) this.came = -1
     else {
       let by: Approach | undefined
@@ -815,8 +830,7 @@ export class Traffic {
       if (rider.walking || (by && noLight(this.graph, by))) this.came = near.id
       else if (by || this.came !== near.id) this.came = -1
     }
-    if (near && (rider.v > 0.5 || this.time - (this.stood.get('still') ?? this.time) < WAVE)) for (const a of this.mouths.over(rider.p, rider.heading, 1.9, [near])) this.road.add(a)
-    for (const v of this.vehicles) if (v.kind === 'bike' && v.v > 0.3 && (this.byMouths(v) || (v.leg.run && v.s < 14))) for (const a of this.mouths.over(v.p, v.heading, 1.9)) this.road.add(a)
+    for (const v of this.vehicles) if (v.kind === 'bike' && v.v > 0.3 && (this.byMouths(v) || (v.leg.run && v.s < 14))) for (const j of this.mouths.at) this.mouths.mark(this.road, v.p, v.heading, WIDE, j)
   }
   /** Is the player on foot or on such a crossing, and about to be where this driver wants to turn? */
   private crossed(v: Vehicle) {
@@ -879,6 +893,8 @@ export class Traffic {
     return this.came < 0 ? null : { line: new Line([rider.p, [rider.p[0] + Math.cos(rider.heading) * reach, rider.p[1] + Math.sin(rider.heading) * reach]]), j: this.graph.junctions[this.came] }
   }
 
+  /** The rider, and since when they have stood still: all that a city whose signs are known has to remember of them. */
+  private stands(rider: Rider) { this.player = rider; if (rider.v >= 0.5) this.stood.delete('still'); else if (!this.stood.has('still')) this.stood.set('still', this.time) }
   /** Finds the rider at the junctions close by, and remembers when they got there. */
   private find(rider: Rider) {
     const inside = new Set<number>(), arms: Traffic['me']['arms'] = [], here = new Set<string>()

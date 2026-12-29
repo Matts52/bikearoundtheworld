@@ -11,6 +11,7 @@ import { light } from '../src/sim/signals.ts'
 import { Traffic } from '../src/sim/traffic.ts'
 import { HOME } from '../src/world/cities.ts'
 import type { City } from '../src/world/city.ts'
+import { noLight } from '../src/world/mouths.ts'
 import { outOfBox } from '../src/world/solid.ts'
 import { load, newYork, pack as packOf, saskatoon } from '../tests/load.ts'
 import { city, flag, placesOf } from './scenes.ts'
@@ -31,7 +32,8 @@ function measure(at: Vec, seed: number) {
     const t0 = performance.now(); t.step(1 / 30, me); const ms = performance.now() - t0; out.stepMs += ms / steps; if (i > 300) out.worstMs = Math.max(out.worstMs, ms)
     for (const v of t.vehicles) {
       const on = v.leg.run !== null, ap = v.leg.approach
-      if (lane.get(v.id) && !on && ap?.control === 'signal') { out.entries++; const j = g.junctions[ap.junction]; if (light(j, ap.group, t.time).light === 'red' && light(j, ap.group, t.time - 1).light === 'red') out.late++ }
+      if (lane.get(v.id) && !on && ap?.control === 'signal' && !(v.kind === 'bike' && noLight(g, ap))) { // who comes from a bikeway has no light: see tests/crossings-held.test.ts
+        out.entries++; const j = g.junctions[ap.junction]; if (light(j, ap.group, t.time).light === 'red' && light(j, ap.group, t.time - 1).light === 'red') out.late++ }
       lane.set(v.id, on); out.worstWait = Math.max(out.worstWait, v.stuck); if (v.stuck > 60) long.add(v.id)
       for (const w of walkers()) if (v.v > 0.3 && Math.abs(w.p[0] - v.p[0]) < 8 && Math.abs(w.p[1] - v.p[1]) < 8 && outOfBox(w.p, 0.2, v.p, v.heading, v.len, v.width)) out.hit += 1 / 30
     }

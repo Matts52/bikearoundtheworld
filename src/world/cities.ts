@@ -58,7 +58,7 @@ export interface CitySettings {
   speed: number
   /** What the traffic law asks of a cyclist here that the game must follow. Left out where nobody has put it in. */
   law?: CityLaw
-  /** A bikeway of its own has no light of its own at a junction with lights: riders cross while the cars they cross are held. ASSUMED, by the safety critic's ruling: the map does not say. Left out: it takes the light of the street beside it. */
+  /** A bikeway of its own has no light of its own at a junction with lights: riders cross while the cars they cross are held. ASSUMED, by the safety critic's ruling: no source says which of them have a light for bicycles. All cities have it (BUG-35). Left out: it takes the light of the street beside it. */
   crossHeld?: true
   /** The trees in the pack include those in parks, so none are invented there. */
   allTrees: boolean
@@ -86,7 +86,7 @@ const osm: FactSource = { name: 'OpenStreetMap', kind: 'map', silence: 'unknown'
 const LAW_517 = { name: 'Law on Road Traffic, No. 517-IQ', asOf: '2026-10-26' }
 export const CITIES: CitySettings[] = [
   {
-    id: HOME, name: 'San Francisco', units: 'mph', speed: 25, allTrees: false,
+    id: HOME, name: 'San Francisco', units: 'mph', speed: 25, allTrees: false, crossHeld: true,
     // Downtown the buildings are the map's outlines with heights from a laser survey: the pack's sources say so.
     // The city's speed record writes 0 for its usual 25 mph (docs/research/03-san-francisco-data.md).
     facts: { ground: usgs, bikeways: datasf, speeds: { ...datasf, silence: 'unknown' }, usual: { ...datasf, silence: 'unknown' }, signals: datasf, signs: datasf, buildings: datasf, trees: datasf },
@@ -101,7 +101,7 @@ export const CITIES: CitySettings[] = [
   },
   {
     // 50 km/h where nothing else is posted: City of Saskatoon, residential speed limit review, June 2021. No record needs it today, except where the map and the city differ.
-    id: 'saskatoon', name: 'Saskatoon', units: 'km/h', speed: 50 / 1.609344, allTrees: true,
+    id: 'saskatoon', name: 'Saskatoon', units: 'km/h', speed: 50 / 1.609344, allTrees: true, crossHeld: true,
     // A building neither survey has a height for is drawn one storey high: the pack does not say which ones.
     facts: { ground: canada, bikeways: { name: 'OpenStreetMap', kind: 'map', silence: 'unlisted' }, speeds: { ...yxe, silence: 'unknown' }, usual: { name: 'City of Saskatoon, residential speed limit review', kind: 'city record', date: '2021-06', silence: 'unknown' }, signals: yxe, signs: yxe, buildings: { ...canada, date: '2021, towers 2019' }, trees: { ...canada, silence: 'unlisted' } },
     tagline: 'Ride the real streets of Saskatoon. Find your own calmer way across the river.',
@@ -115,7 +115,7 @@ export const CITIES: CitySettings[] = [
   },
   {
     // 25 mph unless signed since 7 November 2014: the city's own note on its list of speed limits (NYC Open Data, 5mad-ntua).
-    id: 'new-york', name: 'New York', units: 'mph', speed: 25, allTrees: true, walkUps: true,
+    id: 'new-york', name: 'New York', units: 'mph', speed: 25, allTrees: true, walkUps: true, crossHeld: true,
     // The city lists no traffic lights: those are the map's. What neither has is said as not listed, which proves nothing.
     facts: { ground: usgs, bikeways: nyc, speeds: { ...nyc, silence: 'unknown' }, usual: { ...nyc, silence: 'unknown' }, signals: { ...osm, silence: 'unlisted' }, signs: nyc, buildings: nyc, trees: nyc },
     tagline: 'Ride the real streets of New York. Find your own calmer way over the East River.',
