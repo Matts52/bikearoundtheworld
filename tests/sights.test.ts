@@ -30,7 +30,7 @@ for (const [id, open, left, many] of CITIES) test(`${id}: every sight on the lis
     for (const b of l.also ?? []) assert.ok(gone.has(b.building), l.name)
     if (l.kind !== 'building') continue
     const box = new THREE.Box3(); for (const m of mine) { m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox!.clone().applyMatrix4(m.matrix); assert.ok([...b.min.toArray(), ...b.max.toArray()].every(Number.isFinite), l.name); box.union(b); triangles += m.geometry.index ? m.geometry.index.count / 3 : m.geometry.attributes.position.count / 3 }
-    const xs = l.pts.map((p) => p[0]), ys = l.pts.map((p) => p[1]), near = (a: number, b: number, by: number, what: string) => assert.ok(Math.abs(a - b) <= by, `${l.name}, ${what}: ${a.toFixed(1)}, on record ${b.toFixed(1)}`)
+    const all = [l.pts, ...(l.also ?? []).map((o) => o.pts)].flat(), xs = all.map((p) => p[0]), ys = all.map((p) => p[1]), near = (a: number, b: number, by: number, what: string) => assert.ok(Math.abs(a - b) <= by, `${l.name}, ${what}: ${a.toFixed(1)}, on record ${b.toFixed(1)}`)
     near((box.min.x + box.max.x) / 2, (Math.min(...xs) + Math.max(...xs)) / 2, 9, 'middle'); near((box.min.z + box.max.z) / -2, (Math.min(...ys) + Math.max(...ys)) / 2, 9, 'middle')
     const { low, top } = roofOf(city.ground, l.pts, l.h), high = TIPS[l.id] ? low + TIPS[l.id] : top + (l.top ?? l.h) - l.h
     if (MODELS[l.id]) near(box.max.y, high, l.id === 'conservatory' ? 18 : 11, 'top'); else assert.ok(LANDMARKS[l.id])

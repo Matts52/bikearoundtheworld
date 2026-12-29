@@ -79,7 +79,8 @@ export function shirvanshahs(l: Landmark, city: City): Model {
   gate(x0 + 0.05, -7.2, 3, 7.6, 1.6, 0, m.roof + 0.6)
   for (const part of l.also ?? []) {
     const ring = outline(part.pts).map((p) => m.mine(p)), foot = Math.min(...part.pts.map((p) => low.height(...p))) - m.low, xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]), a = Math.min(...xs), b = Math.max(...xs), c = Math.min(...ys), d = Math.max(...ys), x = (a + b) / 2, y = (c + d) / 2, wide = b - a, plain: Skin = { ...skin, tall: 6, share: 0.5 }
-    const z = (h: number) => foot + h
+    // What stands on the slope is lifted until its uphill side shows as well.
+    const up = Math.max(...part.pts.map((p) => low.height(...p))) - m.low - foot, lift = wide > 20 ? Math.max(0, up - 2.6) : wide > 11 && Math.abs(wide - (d - c)) < 1.2 ? Math.max(0, up - 0.4) : 0, z = (h: number) => foot + (h > 0 ? h + lift : h)
     if (wide > 20) { // The court of the Divankhana: walls of open arches on three sides.
       m.round(ring, z(-1), z(5.6), { ...skin, pitch: 3.1, tall: 6.6, win: [2.1, 4.3, 1.3], rise: 1.1, share: 1, panes: 'single' }); m.flat(ring, z(5.6), '#ab9873'); m.band(ring, z(5.2), z(5.8), 0.2, pale)
     } else if (wide > 11 && Math.abs(wide - (d - c)) < 1.2) { // The Divankhana itself.

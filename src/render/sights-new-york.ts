@@ -335,7 +335,9 @@ export function vanderbilt(l: Landmark, city: City): Model {
 }
 /** The pencil: a square of white concrete with six great windows a side on every floor, open to the wind at five heights. Photos of 2018-01-18 and 2021-04-27. */
 export function park432(l: Landmark, city: City): Model {
-  const mid = boxOf(l.pts).mid, m = new Model(l, city, mid, boxOf(l.pts).turn), T = m.roof, H = 14.3, step = (T + 1) / 7, white = '#d9d8d2', skin: Skin = { tint: white, stuff: 'concrete', trim: white, pitch: (H * 2) / 6, tall: 4.72, win: [3.05, 3.05, 0.85], panes: 'single', frame: 4 }
+  const b = boxOf(l.pts), one = new Model(l, city, b.mid, b.turn), m = new Model(l, city, one.at(19.1, -16.3), b.turn), T = m.roof, H = 14.3, step = (T + 1) / 7, white = '#d9d8d2', skin: Skin = { tint: white, stuff: 'concrete', trim: white, pitch: (H * 2) / 6, tall: 4.72, win: [3.05, 3.05, 0.85], panes: 'single', frame: 4 }
+  // The outline is that of the whole plot. The tower fills its one square corner; the shops round it are low, 20 m by eye.
+  m.block(m.ring, -1, 20, { ...skin, pitch: 8, tall: 7, win: [6, 5, 1] }, '#a8a8a4')
   for (let i = 0; i < 7; i++) { const z0 = -1 + i * step, z1 = z0 + step - (i < 6 ? 9.4 : 0); m.round(square(H), z0, z1, skin); if (i < 6) m.round(square(H), z1, z0 + step, { ...skin, tint: '#8e9191', trim: '#8e9191', share: 0 }); if (i < 6) for (let q = 0; q < 4; q++) for (let k = 0; k <= 6; k++) { const u = lerp(-H + 0.5, H - 0.5, k / 6), [x, y] = ([[u, -H], [H, u], [u, H], [-H, u]] as Vec[])[q]; m.box(x - 0.55, x + 0.55, y - 0.55, y + 0.55, z1, z0 + step, white, 'concrete') } }
   m.flat(square(H), T, '#a8a8a4'); return m
 }
