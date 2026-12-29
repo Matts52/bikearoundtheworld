@@ -82,4 +82,4 @@ Checked by independent critics against a second record, not against photos: [cri
 | Trees | OpenStreetMap, or an open canopy height map | partial, unverified: 353 trees mapped one by one; the canopy map sees a tree at 49% of them |
 | Sea and shore | OpenStreetMap coastline; the level from one dated source | partial, unverified: the Caspian lies near -28 m |
 | Streets for walking, steps, underpasses | OpenStreetMap | partial, unverified: 7.7 km of pedestrian streets say nothing about bicycles |
-| Shops and landmarks | OpenStreetMap; landmarks by eye from dated photos | partial: the towers, the double gate and the walls were compared with photos. Ten more are built since cycle 11, Government House among them ([FRQ-62](../frq/frq-62-baku-landmarks.md)); the Palace of Happiness is not |
+| Shops and landmarks | OpenStreetMap; landmarks by eye from dated photos | partial: the towers, the double gate and the walls were compared with photos. Ten more are built since cycle 11, Government House among them ([FRQ-62](../frq/frq-62-baku-landmarks.md)), and the Crescent Hotel ([FRQ-68](../frq/frq-68-the-crescent-hotel-in-baku.md)); the Palace of Happiness is not |

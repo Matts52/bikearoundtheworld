@@ -1,9 +1,10 @@
 // Sights of Baku with a shape of their own, besides the Flame Towers (flames.ts) and the Maiden Tower (monuments.ts). Where they stand and their outlines are the map's (streets.landmarks).
-// HEIGHTS: no survey of roofs exists for Baku. The map counts storeys for all but the Puppet Theatre, and the pack takes 3.3 m for each; where that misses what the photos show, a model says so. The shapes above are judged by eye.
-// The shapes are our own simplified models, made after looking at photos on Wikimedia Commons on 2026-12-28; their dates stand over each. No photo is stored, copied or traced. INVENTED in all: the size and number of windows, columns, spikes and trims.
+// HEIGHTS: no survey of roofs exists for Baku. The map counts storeys for all but the Puppet Theatre, and the pack takes 3.3 m for each; for the Crescent Hotel it has metres; where that misses what the photos show, a model says so. The shapes above are judged by eye.
+// The shapes are our own simplified models, made after looking at photos on Wikimedia Commons on 2026-12-28 and 29; their dates stand over each. No photo is stored, copied or traced. INVENTED in all: the size and number of windows, columns, spikes and trims.
 import type { Vec } from '../geo/coords.ts'
 import { dist } from '../geo/polyline.ts'
 import type { City } from '../world/city.ts'
+import { footPlan } from '../world/crescent-foot.ts'
 import { outline } from '../world/fronts.ts'
 import type { Landmark } from '../world/pack.ts'
 import { arch, circle, fronted, grown, type Model, type P3, rect, type Skin, square } from './model.ts'
@@ -186,4 +187,47 @@ export function hilton(l: Landmark, city: City): Model {
   // Frames of stone at the ends of its long walls.
   m.ring.forEach((a, i) => { const b = m.ring[(i + 1) % m.ring.length], L = dist(a, b); if (L < 9) return; const u: Vec = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], at = (s: number, z: number): P3 => [a[0] + u[0] * s + u[1] * 0.15, a[1] + u[1] * s - u[0] * 0.15, z]; for (const s of [0, L - 1.6]) m.quad(at(s, P), at(s + 1.6, P), at(s + 1.6, R - 1), at(s, R - 1), cream, 'stone') })
   const X = 1, Y = 1.4, r = 11.6, tube = circle(X, Y, r, 20), T = R + 7; m.round(tube, -1, T, { ...glass, tint: '#5f8da8', pitch: 1.82, mirror: true }); m.band(tube, T - 0.6, T, 0.3, '#8fa9b5', 'metal'); m.flat(tube, T + 0.05, '#8f8d86'); m.block(rect(-30, -16, -3, 4), R, R + 3.6, { tint: cream }, '#8f8d86'); m.block(rect(17, 31, -3, 4), R, R + 3.6, { tint: cream }, '#8f8d86'); return m
+}
+/** A crescent of glass that stands on its two points: flat faces, one to the bay and one to the city, a broad curved back between them, and an arch one sees the sky through. In each leg a round tower of bluer glass fills the arch from the side; a foot of four storeys with white terraces lies under it all. Photos of 2024-03-13, 2024-10-29 and 2025-08-13, and the stamp of 2026.
+ * Its height, 166 m, and its outline, 176 by 33 m, are the map's. JUDGED BY EYE from the photos: the curves, the arch's crown at two thirds of the height, how far the round towers stand out, and the foot, which the map does not have and which is wider than the outline. */
+export function crescent(l: Landmark, city: City): Model {
+  const { m, x1, y1 } = fronted(l, city, -110), R = m.roof, D = y1, STOREY = 4.1, FOOT = 21.5, CROWN = R * 0.67
+  const glass: Skin = { tint: '#8ea9b8', pitch: 1.5, tall: STOREY, mirror: true, grid: true }, blue: Skin = { ...glass, tint: '#5d8ba8', pitch: 1.6, grid: undefined }, steel = '#8d959a', soffit = '#2c3238', white = '#dcdad4'
+  /** The two edges of a face, half the width at a height: an oval over its widest place, another under it. They meet in the crescent's points. */
+  const oval = (a: number, mid: number, up: number, down: number) => ({ a, mid, up, down, half: (z: number) => a * Math.sqrt(Math.max(0, 1 - ((z - mid) / (z > mid ? up : down)) ** 2)) })
+  const out = oval(x1, 55, R - 55, 73), gap = oval(70, 48, CROWN - 48, 97), TIP = 2
+  /** Points along an edge from the crescent's point up to its top, as [half the width, height]. */
+  const edge = (o: typeof out, n: number): Vec[] => { const from = -Math.asin((o.mid - TIP) / o.down); return Array.from({ length: n + 1 }, (_, i): Vec => { const t = lerp(from, Math.PI / 2, i / n), s = Math.sin(t); return [i === n ? 0 : o.a * Math.cos(t), o.mid + s * (s > 0 ? o.up : o.down)] }) }
+  const outer = edge(out, 40), inner = edge(gap, 26)
+  // The two faces, in strips between the heights where either edge has a point, so that both edges stay smooth.
+  const heights = [...outer, ...inner].map((p) => p[1]).sort((a, b) => a - b).filter((z, i, all) => !i || z - all[i - 1] > 0.02)
+  for (const side of [-1, 1]) {
+    const strip = (a: number, b: number, c: number, d: number, z0: number, z1: number) => { const y = side * D, p: P3[] = side < 0 ? [[a, y, z0], [b, y, z0], [c, y, z1], [d, y, z1]] : [[b, y, z0], [a, y, z0], [d, y, z1], [c, y, z1]]; m.face(p[0], p[1], p[2], p[3], glass, 0, z1 / STOREY) }
+    for (let i = 1; i < heights.length; i++) { const [z0, z1] = [heights[i - 1], heights[i]], [o0, o1, g0, g1] = [out.half(z0), out.half(z1), gap.half(z0), gap.half(z1)]; if (z0 >= CROWN - 0.03) strip(-o0, o0, o1, -o1, z0, z1); else { strip(-o0, Math.min(-g0, -0), Math.min(-g1, -0), -o1, z0, z1); strip(g0, o0, o1, g1, z0, z1) } }
+  }
+  for (const s of [-1, 1]) {
+    /** A piece that runs from one face's side to the other's between two points of an edge. `away`: it looks away from the arch. */
+    const across = ([a, z0]: Vec, [b, z1]: Vec, y0: number, y1: number, away: boolean): [P3, P3, P3, P3] => (s > 0) === away ? [[s * a, y0, z0], [s * a, y1, z0], [s * b, y1, z1], [s * b, y0, z1]] : [[s * a, y1, z0], [s * a, y0, z0], [s * b, y0, z1], [s * b, y1, z1]]
+    // The back, in glass up to where it is nearly level, and the dark underside of the arch.
+    outer.forEach((p, i) => { const q = outer[i + 1]; if (!q || q[1] < FOOT - 4) return; const f = across(p, q, -D, D, true), rise = q[1] - p[1]; if (rise < 1) m.quad(...f, steel, 'metal'); else { const under = Math.round(p[1] / rise); m.face(...f, { ...glass, pitch: 1.6, grid: undefined }, p[1] - under * rise, under + 1) } })
+    inner.forEach((p, i) => { const q = inner[i + 1]; if (q) m.quad(...across(p, q, -D, D, false), soffit, 'metal') })
+    // A rim of metal along both edges of both faces, a little proud of the glass.
+    for (const [line, o, turn] of [[outer, out, 1], [inner, gap, -1]] as const) for (const side of [-1, 1]) {
+      const off = ([x, z]: Vec, by: number): Vec => { const h = z > o.mid ? o.up : o.down, u = x / o.a ** 2, v = (z - o.mid) / h ** 2, L = Math.hypot(u, v); return [Math.max(0, x + (u / L) * by * turn), z + (v / L) * by * turn] }, face = side * (D + 0.3)
+      line.forEach((p, i) => { const q = line[i + 1]; if (!q) return; const a = off(p, -0.9), b = off(p, 0.35), c = off(q, 0.35), d = off(q, -0.9), v = ([x, z]: Vec): P3 => [s * x, face, z]
+        const f = [a, b, c, d].map(v) as [P3, P3, P3, P3]; if ((side < 0) === (s * turn > 0)) m.quad(...f, steel, 'metal'); else m.quad(f[1], f[0], f[3], f[2], steel, 'metal')
+        m.quad(...across(b, c, Math.min(face, side * (D - 0.5)), Math.max(face, side * (D - 0.5)), turn > 0), steel, 'metal') })
+    }
+    // The round tower in the leg: upright glass that bulges into the arch and ends under its curve.
+    const N = 14, hide = 69, reach = 45, deep = D - 0.7, plan = Array.from({ length: N + 1 }, (_, i): Vec => { const t = lerp(-Math.PI / 2, Math.PI / 2, i / N); return [s * (hide - (hide - reach) * Math.cos(t)), Math.sin(t) * deep] }), roof = ([x]: Vec) => gap.mid + gap.up * Math.sqrt(1 - Math.min(1, (x / gap.a) ** 2)) + 0.3
+    plan.forEach((p, i) => { const q = plan[i + 1]; if (!q) return; const [a, b] = s > 0 ? [q, p] : [p, q]; m.face([...a, FOOT - 0.5], [...b, FOOT - 0.5], [...b, roof(b)], [...a, roof(a)], blue, 0, roof(b) / STOREY) })
+  }
+  // The foot: broad under the legs and in the middle, drawn in where the crescent's points come down before it.
+  const foot = (less: number) => footPlan(x1, D, less)
+  const LEVELS = [7.5, 12.2, 16.9, FOOT], wall: Skin = { tint: '#4c5d66', pitch: 2.4, tall: 4.2, mirror: true }, wood: Skin = { tint: '#4f352a', stuff: 'metal', trim: '#4f352a', pitch: 3.2, tall: 4.2, win: [2.5, 3.7, 0.15], fill: 'curtain', panes: 'single', frame: 4 }
+  LEVELS.forEach((top, i) => { const ring = foot(i * 0.9 + 2.2), z0 = i ? LEVELS[i - 1] : -3; m.round(ring, z0, top - 0.9, i % 2 ? wall : wood); m.band(foot(i * 0.9), top - 1.1, top, 0, white, 'plaster') })
+  // The hall in the middle, under a low curved roof.
+  const hall = (r: number): Vec[] => Array.from({ length: 24 }, (_, i): Vec => { const t = (i / 24) * 2 * Math.PI; return [Math.cos(t) * 41 * r, Math.sin(t) * (D + 3) * r] })
+  m.round(hall(0.94), FOOT, FOOT + 4, { ...wall, tall: 4 }); m.band(hall(1), FOOT + 3.6, FOOT + 4.4, 0, steel, 'metal'); m.loft(hall(1), FOOT + 4.4, hall(0.72), FOOT + 6, '#59636a', 'metal'); m.loft(hall(0.72), FOOT + 6, hall(0.36), FOOT + 7, '#59636a', 'metal'); m.flat(hall(0.36), FOOT + 7, '#59636a', 'metal')
+  return m
 }

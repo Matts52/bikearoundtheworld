@@ -14,7 +14,7 @@ import { front } from './landmarks.ts'
 import type { Model } from './model.ts'
 import { quays } from './quay.ts'
 import { rounded, Shell } from './shell.ts'
-import { carpetMuseum, fourSeasons, governmentHouse, hilton, ismailiyya, juma, philharmonic, puppetTheatre, shirvanshahs, tazaPir } from './sights-baku.ts'
+import { carpetMuseum, crescent, fourSeasons, governmentHouse, hilton, ismailiyya, juma, philharmonic, puppetTheatre, shirvanshahs, tazaPir } from './sights-baku.ts'
 import { bridgeArch, chrysler, cityHall as newYorkCityHall, clocktower, condict, cooper, domino, eldridge, empireState, empireStores, graceChurch, jarmulowsky, liberty, municipal, oneWtc, park432, police, savingsBank, savingsBankDome, spruce, vanderbilt, washingtonArch, woolworth } from './sights-new-york.ts'
 import { cityHall, coit, conservatory, ferry, salesforce, stMary, sutro, transamerica } from './sights-san-francisco.ts'
 import { ghirardelli, grace as graceCathedral, oraclePark, peterPaul } from './sights-san-francisco-bay.ts'
@@ -64,7 +64,7 @@ export const MODELS: Record<string, (l: Landmark, city: City) => Model> = {
   woolworth, spruce, arch: washingtonArch, 'ny-city-hall': newYorkCityHall, 'one-wtc': oneWtc, 'empire-state': empireState, chrysler, liberty, 'savings-bank': savingsBank,
   bessborough, nutrien, 'river-landing-east': eastTower,
   municipal, 'bridge-arch': bridgeArch, clocktower, 'empire-stores': empireStores, domino, 'savings-bank-dome': savingsBankDome, eldridge, jarmulowsky, grace: graceChurch, cooper, condict, police, vanderbilt, 'park-432': park432,
-  'government-house': governmentHouse, 'carpet-museum': carpetMuseum, shirvanshahs, juma, ismailiyya, philharmonic, 'taza-pir': tazaPir, puppet: puppetTheatre, 'four-seasons': fourSeasons, hilton,
+  'government-house': governmentHouse, 'carpet-museum': carpetMuseum, shirvanshahs, juma, ismailiyya, philharmonic, 'taza-pir': tazaPir, puppet: puppetTheatre, 'four-seasons': fourSeasons, hilton, crescent,
   'dutch-windmill': dutchWindmill, 'murphy-windmill': murphyWindmill, 'st-ignatius': stIgnatius, 'de-young': deYoung, 'mission-high': missionHigh, spreckels, 'beach-chalet': beachChalet, 'peter-paul': peterPaul, 'grace-cathedral': graceCathedral, 'oracle-park': oraclePark, 'ghirardelli-sign': ghirardelli,
   'st-paul': stPaul, 'st-john': stJohn, knox, vimy, 'saskatoon-city-hall': saskatoonCityHall, 'third-avenue': thirdAvenue, senator, 'sturdy-stone': sturdyStone, 'remai-modern': remai, 'broadway-theatre': broadway, 'cp-station': cpStation,
 }

@@ -34,7 +34,7 @@ const PLACES: Record<string, [string, number, number, number][]> = {
   ],
   baku: [
     ['azneft', 49.83545, 40.36255, 60], ['istiqlaliyyet-track', 49.83176, 40.36795, 300], ['azerbaycan-track', 49.83379, 40.37126, 110], ['bulbul-start', 49.84337, 40.37502, 290], ['hacibeyli-left-lane', 49.84748, 40.37325, 20], ['nizami-west', 49.83778, 40.37227, 20],
-    ['old-city-lane', 49.83612, 40.36632, 90], ['neftciler-crossing', 49.83834, 40.36696, 250], ['28-may', 49.84922, 40.37987, 200], ['huseyn-climb', 49.82663, 40.36268, 250], ['seafront-towers', 49.84170, 40.36877, 200], ['maiden-tower', 49.8376, 40.3655, 150],
+    ['old-city-lane', 49.83612, 40.36632, 90], ['neftciler-crossing', 49.83834, 40.36696, 250], ['28-may', 49.84922, 40.37987, 200], ['huseyn-climb', 49.82663, 40.36268, 250], ['seafront-towers', 49.84170, 40.36877, 200], ['crescent', 49.8622, 40.3746, 225], ['maiden-tower', 49.8376, 40.3655, 150],
   ],
 }
 /** Landmarks and shopping streets: where to stand, and which way to look. The camera is a few metres behind. */
