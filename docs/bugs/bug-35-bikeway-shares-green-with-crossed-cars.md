@@ -38,7 +38,7 @@ Two places in San Francisco: Fell Street at -122.45081, 37.77238, and the Great 
 | New York | 186 | 229 | 43 | 20 |
 | Baku | 92 | 99 | 28 | 9 |
 
-**Never held:** those ways go over cars of every phase of the lights with less than 2.2 m between them, so there is no moment and nowhere to wait half way. Either two streets' cars go straight on near the corner where they meet, or a street ends there and all its cars turn into the one that is crossed. The test names every place, and fails on a new one. No simulated cyclist rides them. The player may, and the cars wait while they are on the road, but nothing tells the player that this crossing never gets a clear moment.
+**Never held:** those ways go over cars of every phase of the lights with less than 2.2 m between them, so there is no moment and nowhere to wait half way. Either two streets' cars go straight on near the corner where they meet, or a street ends there and all its cars turn into the one that is crossed. The test names every place, and fails on a new one. No simulated cyclist rides them. The bike that rides by itself, on the title screen and in tests, waits there for a gap of 5 s. The player may, and the cars wait while they are on the road, but nothing tells the player that this crossing never gets a clear moment.
 
 A bikeway that joins a street without crossing its cars' path is not counted as a way over it: that is merging, and goes by the gap.
 

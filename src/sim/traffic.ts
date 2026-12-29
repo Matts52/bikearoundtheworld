@@ -64,6 +64,8 @@ export interface Crossing {
   held: boolean; left: number; need: number
   /** Some of the cars crossed have green or yellow now. Neither this nor `held`: they have red, and some are still coming through. */
   green: boolean
+  /** These cars are never all held, and none of them is near: the only moment there is to go. They wait for whoever is on the road. */
+  gap: boolean
   street: string; lanes: number
   /** Metres to the place to wait. `on`: on the road already. */
   to: number; on: boolean
@@ -895,7 +897,7 @@ export class Traffic {
       const to = m.from - half - at, on = to < -0.6, h = held(m.junction, m.groups, this.time), mid = way!.place((m.from + m.to) / 2).p
       // Someone may still be driving over, or stand there and be about to go on.
       const clear = !h.held || !this.vehicles.some((v) => v.kind !== 'bike' && v.v > 0.5 && (!v.leg.run || v.cleared) && v.leg.approach && m.arms.includes(v.leg.approach) && (mid[0] - v.p[0]) * Math.cos(v.heading) + (mid[1] - v.p[1]) * Math.sin(v.heading) > -v.len / 2 - 1)
-      return { id: m.id, held: h.held && clear, left: h.left, green: m.groups.some((g) => light(m.junction, g, this.time).light !== 'red'), need: on ? (m.to + half - at) / pace(m) : Math.max(0, to) / Math.max(rider.walking ? SLOW.walk : SLOW.ride, rider.v) + (rider.v < 1 || to > 1 ? SLOW.start : 0) + (m.to - m.from + 2 * half) / pace(m), street: m.street, lanes: m.lanes, to, on, next: null as Crossing['next'], m }
+      return { id: m.id, gap: unheld(m) && !this.vehicles.some((v) => v.kind !== 'bike' && v.v > 0.5 && v.leg.approach && m.arms.includes(v.leg.approach) && (v.leg.run ? light(m.junction, v.leg.approach.group, this.time).light !== 'red' && this.eta(v) < GAP : (mid[0] - v.p[0]) * Math.cos(v.heading) + (mid[1] - v.p[1]) * Math.sin(v.heading) > -v.len / 2 - 1)), held: h.held && clear, left: h.left, green: m.groups.some((g) => light(m.junction, g, this.time).light !== 'red'), need: on ? (m.to + half - at) / pace(m) : Math.max(0, to) / Math.max(rider.walking ? SLOW.walk : SLOW.ride, rider.v) + (rider.v < 1 || to > 1 ? SLOW.start : 0) + (m.to - m.from + 2 * half) / pace(m), street: m.street, lanes: m.lanes, to, on, next: null as Crossing['next'], m }
     })
     return out.map(({ m, ...c }, i) => {
       const n = out[i + 1]
