@@ -49,4 +49,15 @@ A bikeway that joins a street without crossing its cars' path is not counted as 
 - [x] The screen does not show a bicycle light that no source has.
 - [x] The change to traffic is measured with `npm run traffic:report` for each city, before and after.
 
+## Traffic, before and after
 
+`npm run traffic:report -- --minutes 8 --seeds 1,2,3`, six places in each city, the mean of the six. Everything of 2026-12-28 together: this rule, cyclists who wait before a left turn, and drivers who see past a short street and brake for whoever leans into their lane. Both sides with the corrected counts: cars at the edge of the map no longer count as a queue, nor riders from a bikeway as late on red.
+
+| City | Moving | Close pairs that touch | Stood over a minute, vehicles a place | Stopped over a bike lane, s |
+|---|--:|--:|--:|--:|
+| San Francisco | 65.2 to 65.3% | 0.32 to 0.34% | 41 to 41 | 132 to 96 |
+| Saskatoon | 69.5 to 69.3% | 1.18 to 0.04% | 52 to 49 | 0 to 0 |
+| New York | 65.8 to 66.0% | 0.15 to 0.10% | 20 to 22 | 3 to 4 |
+| Baku | 65.2 to 66.7% | 0.38 to 0.05% | 67 to 49 | 0 to 0 |
+
+Worse at single places: Broadway and 8th in Saskatoon (135 to 159 stood over a minute), Duboce and Church (108 to 123), Mott and Canal (77 to 87). In New York a moving car touched somebody on foot for 0.3 s a place, 0.05 before.
