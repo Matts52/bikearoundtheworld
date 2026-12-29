@@ -62,8 +62,8 @@
  "saskatoon downtown": {
   "MB before the first pedal": 26.6,
   "files before the first pedal": 83,
-  "draw calls": 554,
-  "triangles": 2527958,
+  "draw calls": 725,
+  "triangles": 3356677,
   "objects": 986,
   "shapes held": 432,
   "pictures held": 237,
@@ -72,8 +72,8 @@
  "saskatoon riverbank": {
   "MB before the first pedal": 26.5,
   "files before the first pedal": 77,
-  "draw calls": 393,
-  "triangles": 2062157,
+  "draw calls": 513,
+  "triangles": 2827229,
   "objects": 955,
   "shapes held": 334,
   "pictures held": 213,

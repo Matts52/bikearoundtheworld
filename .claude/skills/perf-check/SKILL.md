@@ -15,7 +15,7 @@ Run `npm run build` first. The commands take `--city new-york`; compare a city w
 | Is starting quick, and no heavier? | `npm run perf:load` | Rows marked MORE, which fail it; then map, press to riding and the longest block, first and second visit |
 | What does the simulation cost? | `npm run perf:sim` | Worst step against 4 ms, `garbage KB a step`; the same `print` means everybody moved the same way |
 | Does memory grow? | `npm run perf:memory` | MB for each km; `--minutes 30` for the budget |
-| Is the picture heavier? | `npm run perf:counts` | Rows marked MORE. Counts hold on a busy machine |
+| Is the picture heavier? | `npm run perf:counts` | Rows marked MORE. Counts hold on a busy machine; draw calls are the heaviest of 60 frames, for shadows are redrawn on a beat of 12 |
 | Does a stopped game rest? | `npm run perf:still` | `page thread %` against `at most`; pictures a second, 0 when paused |
 | Do tiles come in time? | `npm run perf:tiles` | `held`, which must be 0 |
 

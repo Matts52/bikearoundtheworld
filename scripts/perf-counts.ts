@@ -1,5 +1,6 @@
 // Has the picture become heavier? Counts what is drawn, held and downloaded at two fixed places and compares with scripts/counts.json. About 30 seconds a city. Tests one thing: counts, which are the same on a busy machine, unlike times.
 // Usage: npm run build && npm run perf:counts -- [--city new-york] [--write] [--dist folder] [--shots folder]
+// Draw calls and triangles are those of the heaviest of 60 frames: the shadows are drawn anew on a beat of 12, and one frame read by chance differs by a third.
 // Fails when a count rises by more than 5% (10% where the moving traffic takes part), and when a place has nothing to compare with. Its megabytes are unpacked; what the line carries at the start is `npm run perf:load`'s, in the same file. --write keeps the new numbers: do that only in a commit that says why they rose.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { openPage } from './carry.ts'
@@ -17,7 +18,7 @@ try {
     await start(game.at(query)); await inCity(page)
     const first = { 'MB before the first pedal': +(bytes / 1e6).toFixed(1), 'files before the first pedal': files }
     await page.waitForTimeout(5000)
-    const now: Record<string, number> = { ...first, ...(await page.evaluate(() => { const v = (window as any).game.view, m = v.renderer.info.memory; let objects = 0; v.scene.traverse(() => objects++); return { 'draw calls': v.info.calls, triangles: v.info.triangles, objects, 'shapes held': m.geometries, 'pictures held': m.textures, 'graphics MB': Math.round(m.total / 1e6) } })) }
+    const now: Record<string, number> = { ...first, ...(await page.evaluate(async () => { const v = (window as any).game.view, m = v.renderer.info.memory; let objects = 0, calls = 0, triangles = 0; for (let i = 0; i < 60; i++) { await new Promise(requestAnimationFrame); calls = Math.max(calls, v.info.calls); triangles = Math.max(triangles, v.info.triangles) } v.scene.traverse(() => objects++); return { 'draw calls': calls, triangles, objects, 'shapes held': m.geometries, 'pictures held': m.textures, 'graphics MB': Math.round(m.total / 1e6) } })) }
     const key = `${city} ${name}`, was = kept[key], rows: Record<string, unknown> = {}
     for (const [k, v] of Object.entries(now)) { const old = was?.[k], room = /draw|tri|object/.test(k) ? 1.1 : 1.05, up = old !== undefined && v > old * room + 1; rows[k] = { was: old ?? '-', now: v, '': up ? 'MORE' : '' }; if (up) over.push(`${key}: ${k} ${old} to ${v}`) }
     console.log(key); console.table(rows)
