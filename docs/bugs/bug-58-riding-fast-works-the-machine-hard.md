@@ -1,6 +1,6 @@
 # BUG-58: Riding fast makes the machine work far harder than standing on the same street
 
-Status: open, 2026-12-28. Reported by Matt, in play: "the game works extremely hard when the rider is moving fast". Reproduced the same day, commit `27c1978`. Severity: high: it is the player's own complaint, and riding fast is what the game is for. Owner: `rendering-engineer` agent, with the `performance-engineer` agent to measure. Part of [FRQ-24](../frq/frq-24-world-class-speed.md).
+Status: open; **the work outside the frame was found on 2026-12-29, and the cause of the slow frames corrected**: see [Found, 2026-12-29](#found-2026-12-29) and [research 17](../research/17-smooth-fast-riding.md). Before: open, 2026-12-28. Reported by Matt, in play: "the game works extremely hard when the rider is moving fast". Reproduced the same day, commit `27c1978`. Severity: high: it is the player's own complaint, and riding fast is what the game is for. Owner: `rendering-engineer` agent, with the `performance-engineer` agent to measure. Part of [FRQ-24](../frq/frq-24-world-class-speed.md).
 
 ## What happens
 
@@ -45,7 +45,39 @@ This is work, not yet stutter: 1 to 4 frames in 1,050 came late, and the 99th pe
 
 **Outside the frame: not known, and it is the larger part.** Script in the frame grows by about 2.5 ms, which at 60 a second is 15% of a core. The process grows by nearly 50%. The other third of a core is work the frame does not see: the ground's workers, reading tiles (still text, [FRQ-29](../frq/frq-29-a-binary-city-pack.md)) and collecting memory ([BUG-19](bug-19-garbage-while-riding.md)) are the candidates. None was split out.
 
+## Found, 2026-12-29
+
+Commit `a793119`, a quiet machine (load 3 to 7), one run of each. All of it is in [research 17](../research/17-smooth-fast-riding.md).
+
+**The gap is real and a little smaller on a quiet machine:** the page's process takes 63% of a core standing and 92% at 11.4 m/s; script in a frame 8.6 and 9.8 ms, 99th percentile 11.4 and 16.3, worst 31.5; 9 frames of 1,050 over 16.7 ms.
+
+**Outside the frame, which was not known:** of 36 points of a core more at speed (`scripts/probes/threads.ts`):
+
+| | Points |
+|---|--:|
+| The page's thread, inside the frame | 11 |
+| The browser compiling our script again | 10 |
+| The ground's workers | 9.5 |
+| Collecting memory off the page's thread | 3.5 |
+| Not named | 2 |
+
+The ground is painted 9.6 times a second, 0.84 pictures a metre. Each picture makes the worker's canvases and lists anew; the browser's fast code is tied to them and is thrown away with them, 19 times a second at speed against once standing (`scripts/probes/deopts.ts`). Reading tiles, the other candidate named above, does not show.
+
+**In the slow frames: first sight, not arrival.** The second point under "Why" is wrong about the cause. A tile of houses is 6 meshes, and 0.48 arrive a second. The frames that took in 31 to 35 shapes were all corners, the camera having turned 51° to 56° in half a second: 18 to 21 ground squares, 5 to 8 meshes of houses and 2 to 5 pieces of the far city (up to 7.5 MB), all made earlier and out of sight. three.js sends a shape and a picture when it first *draws* them (`scripts/probes/arrivals.ts`). So adding a tile's meshes to the scene one or two a frame would change nothing.
+
+**Pools:** filled again 69 times a second at 11.4 m/s, walking 18,500 copies a second, and each refill sends the whole list to the card.
+
 ## Where to start
+
+**Since 2026-12-29, in this order** ([research 17](../research/17-smooth-fast-riding.md#how-to-resolve-it), steps A to C, with the measure for each):
+
+1. **The ground's workers keep their canvases and lists** between pictures. Small; up to 9.5 points in the workers and most of 10 in the compiler.
+2. **Send shapes and pictures at arrival, a few in each frame**, nearest first, not at first sight. This is what removes the frames over 16.7 ms. It puts memory on the card sooner: agree the amount with [BUG-46](bug-46-memory-over-budget.md).
+3. **Pools move copies**, as in 3 below, and send only what changed.
+4. Then the one purse, 4 below.
+
+The list of 2026-12-28, kept for the record. Step 1 is done; step 2 as written would not help:
+
 
 1. **Find the missing third of a core.** Record a profile of all the page's threads at 11.4 m/s and standing. Do this first: the answer may reorder the rest.
 2. **Hand new shapes over a few at a time.** Add a finished tile's meshes to the scene one or two a frame. The far city must go on standing in for the tile until all of it is there, or a hole shows.
@@ -56,7 +88,8 @@ This is work, not yet stutter: 1 to 4 frames in 1,050 came late, and the 99th pe
 
 By the command above, three runs, on the same machine and beside a build from before:
 
-- The page's process at 11.4 m/s uses at most a quarter more than standing on the same stretch. Today it is about two thirds more.
+- The page's process at 11.4 m/s uses at most a quarter more than standing on the same stretch. It was about two thirds more on a busy machine and is half more on a quiet one.
+- `node scripts/probes/arrivals.ts`: no frame takes in more shapes than the queue allows. Today 35.
 - Script in a frame at 11.4 m/s: 99th percentile at most 16.7 ms, and no frame over 25.
 - `npm run perf:tiles` still says `held` 0, and nothing appears later near the rider than it does today: compare a recorded ride.
 - `npm run perf:counts` no heavier.
