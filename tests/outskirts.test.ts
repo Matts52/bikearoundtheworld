@@ -33,7 +33,7 @@ for (const id of ['saskatoon', 'baku']) test(`${id}: the city from above draws t
   const read = (name: string) => { const b = readFileSync(new URL(`../data/packs/${id}/${name}`, import.meta.url)); return b[0] === 0x1f && b[1] === 0x8b ? gunzipSync(b) : b }
   const { buildings } = JSON.parse(read('outskirts.json').toString()) as Outskirts, info = JSON.parse(read('pack.json').toString()) as PackInfo, said = info.report['buildings beyond the riding area'] as unknown as Record<string, any>, from = edgeOf(info)
   assert.equal(said['drawn from afar'], buildings.length); assert.equal(Object.values(said['heights of those drawn'] as Record<string, number>).reduce((a, b) => a + b, 0), buildings.length)
-  assert.ok(buildings.length > 5000 && buildings.reduce((n, b) => n + b.ring.length, 0) <= CORNERS); assert.ok(buildings.every((b) => b.h > 0 && b.how && from(b.ring[0]) >= 0))
+  assert.ok(buildings.length > 4000 && buildings.reduce((n, b) => n + b.ring.length, 0) <= CORNERS && buildings.reduce((n, b) => n + 3 * b.ring.length - 2, 0) <= 60_000); assert.ok(buildings.every((b) => b.h > 0 && b.how && from(b.ring[0]) >= 0))
   const far = openOverview(new Uint8Array(read('overview.bin')).buffer); assert.equal(far.tile.filter((t) => t < 0).length, buildings.length); assert.ok(far.head.sources.outskirts.licence.startsWith('ODbL'))
   assert.ok(info.skyline && (info.report['tall buildings kept for the skyline'] as unknown as number) > 20)
 })

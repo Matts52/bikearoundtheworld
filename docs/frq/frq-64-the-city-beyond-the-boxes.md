@@ -1,6 +1,6 @@
 # FRQ-64: The city beyond the boxes
 
-Status: requested by Matt on 2026-12-28: "buildings just aren't there yet". Requirement: CITY-1. Evidence: [research 16](../research/16-saskatoon-and-baku-truer-to-life.md).
+Status: parts A and B built 2026-12-28, in cycle 11; Matt has not judged the pictures. Requested by Matt on 2026-12-28: "buildings just aren't there yet". Requirement: CITY-1. Evidence: [research 16](../research/16-saskatoon-and-baku-truer-to-life.md).
 
 ## Request
 
@@ -41,3 +41,27 @@ The near scene is not the problem: inside the riding area every street edge has 
 - Tour pictures from Traffic Bridge, River Landing, University Bridge and the Baku seafront show town, not plain, past the boundary; Matt judges them.
 - `perf:counts`, `perf -- --city`, `perf:load` and `perf:memory` within the agreed allowance.
 - The flying map shows the same city the ride does.
+
+## What was built (2026-12-28)
+
+`data:get` takes one more file a city, `around.json`: every building on OpenStreetMap up to 4.2 km past the box. `pipeline/outskirts.ts` reads it. `overview.ts` draws the result into the one file that serves the flying map and the far view of every ride, so both show the same town. `far-work.ts` draws it in six wedges at most.
+
+| | Saskatoon | Baku |
+|---|--:|--:|
+| Buildings on the map past the riding area | 69,480 | 8,973 |
+| Their heights: the map's / its floors | 19 / 325 | 293 / 6,071 |
+| Inferred from known buildings near by, or of the same kind and size | 54,233 | 1,414 |
+| Not known: the middle of those of a like size, marked so | 14,903 | 1,195 |
+| **Drawn from afar** | **4,579** | **4,254** |
+| Tall buildings kept for the skyline (30 m and up, 45 m and up) | 43 | 99 |
+
+- **The allowance decides how many are drawn.** 60,000 triangles are 23,000 corners (`CORNERS`). The largest to the eye come first, so Saskatoon's houses stop about 500 m past the edge and only large buildings go on. With twice the corners Baku was drawn nearly whole (8,603), at +126,000 triangles.
+- `core` stays San Francisco's: it also chooses styles of fronts and draws viaducts. The skyline has a setting of its own (`skyline`). `skyline.json` is fetched only where the city from above cannot be.
+- The pack holds `outskirts.json`, with each height and how it is known. The game never fetches it.
+
+## Left
+
+- **From the street the gain is small.** From University Bridge there is now town on the horizon, and from Baku's seafront a few more blocks. From Traffic Bridge and River Landing the pictures are nearly the same as before: trees and buildings inside the riding area stand in front. The far bank there lies inside the box. From the air the difference is large.
+- Two blocks on Baku's far hill look darker than the hill, as if they floated: `far.ts` gives buildings less haze than the ground gets.
+- Past the edge the ground is still bare, with no streets or trees (part C).
+- Not measured: `perf:load` and `perf:memory`.

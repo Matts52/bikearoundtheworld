@@ -19,8 +19,8 @@ export function plainRing(ring: Vec[], tol: number, most = 200): Vec[] {
   return out.length < 3 ? ring.slice(0, most) : area(out) > 0 ? out : out.reverse()
 }
 
-/** Corners of all outlines together: what the far picture may cost (docs/frq/frq-64-the-city-beyond-the-boxes.md). A house has four, and makes ten triangles. */
-export const CORNERS = 48_000
+/** Corners of all outlines together: 60,000 triangles whichever way one looks (docs/frq/frq-64-the-city-beyond-the-boxes.md). A house has four, and makes ten triangles. */
+export const CORNERS = 23_000
 /** Smallest outline worth a block, square metres, and how many buildings of a kind and size must be known before others are given their height. */
 const LEAST = 20, ENOUGH = 5
 /** Metres: buildings at the edge of the riding area are about this far from an eye inside it. */
@@ -65,7 +65,7 @@ export function outskirts(osm: Osm[], pt: (lonLat: number[]) => Vec, pack: { rin
     if (h) { b.h = h; b.how = 'inferred'; from['known buildings of the same kind and size']++ } else b.h = usual.get(`${sized(b.size)}`) ?? every // only the size to go by: drawn, and still marked as not known
   }
   // ---------- What is large enough to see from inside, until the corners are used up. The rest is counted, not hidden
-  const show = all.map((b) => { const away = edge(b.p); return { b, ring: plainRing(b.ring, 1 + away / 2000, 60), seen: (b.h * Math.sqrt(b.size)) / (away + EYE) ** 2 } }).sort((x, y) => y.seen - x.seen || (x.b.id < y.b.id ? -1 : 1)), kept: typeof show = []
+  const show = all.map((b) => { const away = edge(b.p); return { b, ring: plainRing(b.ring, 1 + away / 400, 24), seen: (b.h * Math.sqrt(b.size)) / (away + EYE) ** 2 } }).sort((x, y) => y.seen - x.seen || (x.b.id < y.b.id ? -1 : 1)), kept: typeof show = []
   let used = 0
   for (const s of show) { if (used + s.ring.length > corners) break; used += s.ring.length; kept.push(s) }
   const round = (v: number) => Math.round(v * 4) / 4, square = (p: Vec) => Math.floor(p[0] / 512) * 1000 + Math.floor(p[1] / 512)
