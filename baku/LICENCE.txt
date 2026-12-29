@@ -1,0 +1,8 @@
+streets.json, city.json, ground.bin, far.bin, skyline.json, outskirts.json, overview.bin and tiles contain information from OpenStreetMap, © OpenStreetMap contributors, and are available under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).
+
+ground.bin and far.bin hold ground heights, city.json holds how sure the grades worked out from them are and how high bridges stand, the files in tiles hold how high each shop sign hangs above zero, and pack.json holds the height of the sea. The heights are estimates: we fitted them to the streets. They stay under the terms of their source (Copernicus WorldDEM-30 licence, with notices that must be kept). Whoever passes any of these five on, changed or not, must keep the words below and ask the same of the next.
+Ground heights: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30. European Space Agency (2024). Copernicus Global Digital Elevation Model. Distributed by OpenTopography. https://doi.org/10.5069/G9028PQB. Accessed 2026-12-27.
+
+Where trees stand that the map does not have, in tiles, follows how green the ground is in a picture of 2026-07-23. Contains modified Copernicus Sentinel data 2026.
+
+Made by pipeline/build.ts in the project this pack comes with.

@@ -1,0 +1,511 @@
+{
+ "version": 10,
+ "id": "baku",
+ "name": "Baku: the Old City, the seafront and the Flame Towers",
+ "origin": {
+  "lon": 49.8425,
+  "lat": 40.3688
+ },
+ "bounds": [
+  -1656.19,
+  -1421.33,
+  1656.19,
+  1421.33
+ ],
+ "boxes": [
+  [
+   -1656.19,
+   -1421.33,
+   1656.19,
+   1421.33
+  ]
+ ],
+ "skyline": true,
+ "ground": [
+  {
+   "x": -1857,
+   "y": -1622,
+   "step": 2,
+   "nx": 1858,
+   "ny": 1623
+  }
+ ],
+ "far": {
+  "x": -6157,
+  "y": -5922,
+  "stepX": 60,
+  "stepY": 60,
+  "nx": 206,
+  "ny": 198
+ },
+ "tiles": {
+  "size": 256,
+  "have": [
+   "-1,-1",
+   "-1,-2",
+   "-1,-3",
+   "-1,0",
+   "-1,1",
+   "-1,2",
+   "-1,3",
+   "-1,4",
+   "-1,5",
+   "-2,-1",
+   "-2,-2",
+   "-2,-3",
+   "-2,-4",
+   "-2,-5",
+   "-2,0",
+   "-2,1",
+   "-2,2",
+   "-2,3",
+   "-2,4",
+   "-2,5",
+   "-3,-1",
+   "-3,-2",
+   "-3,-3",
+   "-3,-4",
+   "-3,-5",
+   "-3,-6",
+   "-3,0",
+   "-3,1",
+   "-3,2",
+   "-3,3",
+   "-3,4",
+   "-3,5",
+   "-4,-1",
+   "-4,-2",
+   "-4,-3",
+   "-4,-4",
+   "-4,-5",
+   "-4,-6",
+   "-4,0",
+   "-4,1",
+   "-4,2",
+   "-4,3",
+   "-4,4",
+   "-4,5",
+   "-5,-1",
+   "-5,-2",
+   "-5,-3",
+   "-5,-4",
+   "-5,-5",
+   "-5,-6",
+   "-5,0",
+   "-5,1",
+   "-5,2",
+   "-5,3",
+   "-5,4",
+   "-5,5",
+   "-6,-1",
+   "-6,-2",
+   "-6,-3",
+   "-6,-4",
+   "-6,-5",
+   "-6,-6",
+   "-6,0",
+   "-6,1",
+   "-6,2",
+   "-6,3",
+   "-6,4",
+   "-6,5",
+   "-7,-1",
+   "-7,-2",
+   "-7,-3",
+   "-7,-4",
+   "-7,-5",
+   "-7,-6",
+   "-7,0",
+   "-7,1",
+   "-7,2",
+   "-7,3",
+   "-7,4",
+   "-7,5",
+   "0,-1",
+   "0,0",
+   "0,1",
+   "0,2",
+   "0,3",
+   "0,4",
+   "0,5",
+   "1,-3",
+   "1,0",
+   "1,1",
+   "1,2",
+   "1,3",
+   "1,4",
+   "1,5",
+   "2,0",
+   "2,1",
+   "2,2",
+   "2,3",
+   "2,4",
+   "2,5",
+   "3,-2",
+   "3,0",
+   "3,1",
+   "3,2",
+   "3,3",
+   "3,4",
+   "3,5",
+   "4,0",
+   "4,1",
+   "4,2",
+   "4,3",
+   "4,4",
+   "4,5",
+   "5,1",
+   "5,2",
+   "5,3",
+   "5,4",
+   "5,5",
+   "6,1",
+   "6,2",
+   "6,3",
+   "6,4",
+   "6,5"
+  ]
+ },
+ "hash": "a23fcf8fa356",
+ "report": {
+  "one-way streets whose bikeway the map draws on the left": {},
+  "copies of a kerbside bikeway laid on it": {
+   "paths": 0,
+   "metres": 0
+  },
+  "places to fly to": {
+   "found": 16,
+   "not on this map": "",
+   "looking against a one-way street": ""
+  },
+  "street km": 83.4,
+  "path km": 17.2,
+  "map pieces joined": 191,
+  "edges": {
+   "street": 963,
+   "path": 230
+  },
+  "stone paving, km": 3,
+  "pieces of path that cross a road": 47,
+  "one-way on the map, driven the other way once": {
+   "edge 456, way 399167862": 2019,
+   "edge 464, way 439575238": 2019,
+   "edge 504, way 493137435": 2019,
+   "edge 1046, way 1574938348": 2019
+  },
+  "paths the map says are shared with people on foot, km": 5.3,
+  "streets in a tunnel, left out, metres": {
+   "no name, footway way 702655306": 91,
+   "no name, cycleway way 781128844": 70,
+   "Mirzəağa Əliyev küçəsi": 52,
+   "Füzuli küçəsi": 52,
+   "no name, cycleway way 1445572433": 53
+  },
+  "grade, km": {
+   "an estimate": 91,
+   "not known": 11.8
+  },
+  "lane count, km": {
+   "mapped": 23.6,
+   "inferred": 59.8
+  },
+  "speed limit, km": {
+   "posted": 34.6,
+   "city default": 0,
+   "unknown": 48.7
+  },
+  "parking, km": {
+   "mapped": 5.7,
+   "assumed present": 77.6
+  },
+  "lane, parking and kerb widths": "all inferred",
+  "streets narrowed to fit between buildings": 263,
+  "which way bikeways on streets run, km": {
+   "the map says": 0.2,
+   "inferred, the map does not say": 6
+  },
+  "cycleways, km": {
+   "apart from any street": 8.8,
+   "beside a street, a track by its tag": 2.3,
+   "beside a street, a painted lane by its tag": 2.9,
+   "beside a street closed to cars, a painted lane by its tag": 0.3,
+   "beside a street, the map does not say what parts them": 2.8
+  },
+  "bikeway direction-km by type": {
+   "separated": 1.9,
+   "lane": 4.5
+  },
+  "signs on the map": {
+   "stop": 20,
+   "give way": 9,
+   "two at one street end": 0,
+   "not at the end of a street": 3
+  },
+  "street ends by who must stop": {
+   "signal": 246,
+   "stop": 20,
+   "give way": 9,
+   "not known": 1252
+  },
+  "banned turns": {
+   "used": 44,
+   "bikes exempt": 0,
+   "part of the day": 0,
+   "over more than one street, not used": 0,
+   "outside the area": 18
+  },
+  "bikeways drawn twice on the map": {
+   "tag dropped, the line beside the street kept, metres": 5586,
+   "line on the other side from the tag, both kept, metres": 356
+  },
+  "unpaved path km": 0,
+  "bus lanes on the map with no side given, not placed": 0,
+  "junctions": {
+   "signal": 50,
+   "with a stop sign": 18,
+   "all": 606
+  },
+  "signal timings": "assumed",
+  "buildings": {
+   "kept": 1653,
+   "removed, on a street today": 1,
+   "over a street that runs through them": 0,
+   "in several heights": 0
+  },
+  "what is on record about buildings": {
+   "buildings": 1653,
+   "with any": 933,
+   "year built": 1,
+   "floors": 849,
+   "use": 223,
+   "walls": 3,
+   "wall colour": 1,
+   "roof colour": 1,
+   "roof shape": 11
+  },
+  "building heights": {
+   "inferred": 569,
+   "floors": 831,
+   "unknown": 222,
+   "mapped": 31
+  },
+  "closed to private cars, km": 0,
+  "trees": {
+   "street": 2671,
+   "moved off the road": 1832,
+   "no room beside the road": 4,
+   "mapped one by one": 384,
+   "along a mapped row, 8 m apart by assumption": 717,
+   "inside a building, left out": 11,
+   "in the sea, left out": 0,
+   "on a mapped tree already, left out": 135,
+   "at the kerb of a street that is green from orbit, places invented": 1574,
+   "kinds": {
+    "plain": 2671
+   }
+  },
+  "park trees": {
+   "broadleaf": 7018,
+   "cypress": 1759,
+   "pine": 4153,
+   "bush": 2768,
+   "palm": 469,
+   "green, but no room": 7677
+  },
+  "park tree kinds": "invented: the picture from orbit shows that something green grows there, not what",
+  "park trees where we have read nothing about the park": 16167,
+  "heights of fences and walls": "assumed where the map gives none",
+  "walks": {
+   "paved": 401,
+   "asphalt": 54,
+   "unknown": 675,
+   "steps": 220,
+   "road": 29
+  },
+  "walks, why no bikes": {
+   "unsaid": 1345,
+   "none given": 31,
+   "no": 3
+  },
+  "things in parks": {
+   "statue": 11,
+   "water": 2,
+   "bench": 31,
+   "flagpole": 1,
+   "bin": 10,
+   "lamp": 7,
+   "table": 1,
+   "fence": 3,
+   "wall": 9,
+   "no position": 3,
+   "not in a park": 143,
+   "no room to stand": 0
+  },
+  "places": {
+   "stop": 8,
+   "food": 403,
+   "sight": 99,
+   "service": 245,
+   "shop": 512,
+   "culture": 46,
+   "bike": 26,
+   "water": 31,
+   "learn": 43,
+   "park": 33
+  },
+  "places worth finding": 127,
+  "places with no street a rider can reach": 176,
+  "place records left out": {
+   "no position": 0,
+   "outside the area": 6,
+   "not a place to ride to": 70,
+   "the same place twice": 3
+  },
+  "place records by year last changed": {
+   "2011": 1,
+   "2012": 44,
+   "2013": 4,
+   "2014": 10,
+   "2015": 22,
+   "2016": 40,
+   "2017": 28,
+   "2018": 14,
+   "2019": 29,
+   "2020": 14,
+   "2021": 30,
+   "2022": 216,
+   "2023": 70,
+   "2024": 342,
+   "2025": 255,
+   "2026": 327
+  },
+  "shop signs": {
+   "hung": 899,
+   "no street wall near": 262,
+   "no room": 2
+  },
+  "piers": {
+   "taken out of the sea": 21,
+   "only a line, or past the edge": 5
+  },
+  "sea, points of its outline": 690,
+  "building heights from neighbours, tried on known buildings": {
+   "tried": 678,
+   "within one floor": 384,
+   "within two floors": 462
+  },
+  "buildings left out": {
+   "no closed outline": 0,
+   "only a roof": 14
+  },
+  "buildings cut open where a street goes through": {
+   "buildings": 4,
+   "passages": 7
+  },
+  "what the map says of buildings": {
+   "floors that do not fit the height, left out": 3,
+   "flats over 20 m, taken to have an elevator": 24
+  },
+  "ways onto a bikeway at a crossing or a lowered kerb, added": 82,
+  "ground, how": "an estimate, fitted to the streets from Copernicus GLO-30: 19% of its cells lie under roofs and only say how high the ground is at most",
+  "sea level, metres": -28,
+  "cells on land that the source saw as water or lower than the sea, not used": 251,
+  "height given to them, that of measured land along the shore, metres": -24.5,
+  "footbridges over a street or cycleway, left out": 3,
+  "lanes nobody counted, inferred, metres": {
+   "in a roundabout, from the roads into and out of it": 132,
+   "from the next piece of the same street": 2901,
+   "from farther along the same street": 3472,
+   "no name, the only way from one counted street to the next": 13
+  },
+  "drawn twice, the tag says a track, metres": {
+   "Azərbaycan prospekti": 732,
+   "Kövkəb Səfərəliyeva küçəsi": 460,
+   "Mirzəağa Əliyev küçəsi": 692,
+   "İstiqlaliyyət küçəsi": 450,
+   "no name": 14
+  },
+  "drawn twice, the tag says a painted lane, metres": {
+   "Zərifə Əliyeva küçəsi": 402,
+   "Mehdi Mehdizadə küçəsi": 382,
+   "Bülbül prospekti": 782,
+   "Mirzəağa Əliyev küçəsi": 158,
+   "Azadlıq prospekti": 102,
+   "28 May küçəsi": 660,
+   "no name": 208,
+   "Əziz Əliyev küçəsi": 290,
+   "Şəmsi Bədəlbəyli küçəsi": 254
+  },
+  "line on the other side from the tag, metres": {
+   "Azadlıq prospekti": 102,
+   "Kövkəb Səfərəliyeva küçəsi": 244,
+   "Fikrət Əmirov küçəsi": 10
+  },
+  "streets with a bikeway of its own beside them, metres, by the hand of their points": {
+   "left": 2336,
+   "right": 5625,
+   "both": 616
+  },
+  "one-way halves of a road with less room than our widths, metres": 4555,
+  "inside the old town, metres": 2321,
+  "in roundabouts, metres": 132,
+  "bridges, metres": 144,
+  "buildings beyond the riding area": {
+   "on the map": 8973,
+   "drawn from afar": 4211,
+   "too small and too far to be drawn": 4762,
+   "heights of all": {
+    "floors": 6071,
+    "inferred": 1414,
+    "unknown": 1195,
+    "mapped": 293
+   },
+   "heights of those drawn": {
+    "floors": 2929,
+    "inferred": 821,
+    "unknown": 352,
+    "mapped": 109
+   },
+   "inferred from": {
+    "neighbours": 1356,
+    "known buildings of the same kind and size": 58
+   },
+   "farthest drawn, metres past the edge": 5903,
+   "left out": {
+    "only a roof, or under the ground": 22,
+    "no closed outline": 0,
+    "in the riding area": 1648,
+    "smaller than 20 square metres": 12,
+    "past the far ground": 66
+   }
+  },
+  "tall buildings kept for the skyline": 99
+ },
+ "sources": {
+  "streets": {
+   "name": "© OpenStreetMap contributors",
+   "licence": "ODbL 1.0",
+   "taken": "2026-12-28",
+   "url": "https://www.openstreetmap.org/copyright"
+  },
+  "ground": {
+   "name": "Copernicus GLO-30",
+   "licence": "Copernicus WorldDEM-30 licence, with notices that must be kept",
+   "taken": "2026-12-28",
+   "url": "https://doi.org/10.5069/G9028PQB",
+   "notice": "Ground heights: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30. European Space Agency (2024). Copernicus Global Digital Elevation Model. Distributed by OpenTopography. https://doi.org/10.5069/G9028PQB. Accessed 2026-12-27."
+  },
+  "parkTrees": {
+   "name": "Copernicus Sentinel-2, picture of 2026-07-23",
+   "licence": "Copernicus Sentinel data, free, full and open",
+   "taken": "2026-12-28",
+   "url": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/sentinel-2-l2a/items/S2B_MSIL2A_20260723T072619_R049_T39TUE_20260723T094118",
+   "notice": "Contains modified Copernicus Sentinel data 2026"
+  }
+ },
+ "sea": {
+  "level": -28,
+  "source": "Copernicus GLO-30",
+  "date": "2011 to 2015"
+ }
+}
