@@ -39,4 +39,4 @@ How late the real cast arrives on a 10 Mbit/s line once deferred; whether a work
 - While the world map is up, `people.bin` and `models.bin` are fetched after the chosen city's files, and not for someone who saves data.
 - Pictures 8 s after the start, looked at side by side in San Francisco (also WebGL 2) and New York: the same but for where the traffic is.
 
-**What is left.** One frame of 100 to 125 ms about a second after the start, when the cast arrives; the target is 50. Which step of it takes that long was not found. Not measured: when the rider's own arms replace the plain ones, a 10 Mbit/s line, Safari.
+**What is left.** One frame of 100 to 125 ms about a second after the start; the target is 50. It comes about when the cast does, but its cause was not found, and the old build had one of up to 105 ms at the same moment. Not measured: when the rider's own arms replace the plain ones, a 10 Mbit/s line, Safari.
