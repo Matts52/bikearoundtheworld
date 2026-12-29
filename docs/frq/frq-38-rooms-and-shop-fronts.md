@@ -2,6 +2,10 @@
 
 Status: built in [cycle 9](../cycles/cycle-9-photoreal.md), waiting for the player's verdict. Before: requested, 2026-12-27, as part of [FRQ-34](frq-34-photoreal-city.md). Requirements: CITY-1, EXPL-1. Owner: `rendering-engineer` agent. Size: medium. After [FRQ-37](frq-37-each-citys-own-buildings.md) part C.
 
+**2026-12-28, after the player said the buildings do not look great:** the grid of coloured blocks that stood for shop goods is gone. Shops are cafes, shelves, clothes or offices, chosen by chance and not by the map's trade, with things in the window. Glass reflects softer houses and trees, and walls carry patches, stains and splashed dirt. Shading only. The wall wear is faint. Part 2 as written below is not built.
+
+![Before on the left, after on the right: Canal Street, Haight Street, Broadway Avenue](frq-38-before-after.jpg)
+
 ## Request
 
 Windows you can look into, and shops that look open.

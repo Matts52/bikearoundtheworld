@@ -8,7 +8,7 @@ Status: requested, 2026-12-28, leftovers of cycle 9. Requirement: LIFE-1. Size: 
 - No driver sits at a wheel, plates are missing, and trucks and vans are all 5.4 m long.
 - Subway entrances are not drawn: the records in the pack give stations, not entrances.
 - Cyclists further than 55 m keep the old shape, and change at that line.
-- Every shop window shows the same shelves, whatever is sold.
+- Shop windows are now of four invented kinds (cafe, shelves, clothes, office), but not by what the map says is sold.
 - No ivy, no flowers, no standing grass.
 - Churches and schools have no building kind of their own.
 
