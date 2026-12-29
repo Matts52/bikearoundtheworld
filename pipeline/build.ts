@@ -22,7 +22,7 @@ import { projection, type Vec } from '../src/geo/coords.ts'
 import { sectionOf } from '../src/world/section.ts'
 import { angleDiff, area, boxOf, Grid, inside, Line, simplify } from '../src/geo/polyline.ts'
 import { packGrids, PACK_VERSION, type PackCity, type PackEdge, type PackInfo, type PackStreets, type PackTile, type Tall, tileOf } from '../src/world/pack.ts'
-import { roofOf, shopSigns, strollsOf } from '../src/world/fronts.ts'
+import { roofOf, shopFloor, shopSigns, strollsOf } from '../src/world/fronts.ts'
 import { openCity } from '../src/world/city.ts'
 import { LaneGraph } from '../src/world/graph.ts'
 import { middleTrunks, treeKind, wallsBeside } from '../src/world/street-trees.ts'
@@ -607,7 +607,9 @@ export async function build(AREA: Area, city: (frame: Frame) => Promise<Records>
   const tileAt = (p: Vec) => { const k = tileOf(p, TILE); let t = tiles.get(k); if (!t) tiles.set(k, (t = { buildings: [], trees: [] })); return t }
   standing.forEach((b, id) => tileAt(b.ring[0]).buildings.push({ id, ...b }))
   // Shop names hang on a wall, so they go where the building goes.
-  const { signs: boards, left: signsLeft } = shopSigns(graph, whole(), places, standing.map((b, id) => ({ id, ...b })), records.strolls && strollsOf(streets.walks))
+  const { signs: boards, walls: fronts, left: signsLeft } = shopSigns(AREA.id, graph, whole(), places, standing.map((b, id) => ({ id, ...b })), records.strolls && strollsOf(streets.walks))
+  // The height of a ground floor with a shop goes with its building, so that signs and fronts are drawn to one line.
+  const shops = new Set([...fronts].map((w) => Number(w.split(':')[0]))); for (const t of tiles.values()) for (const b of t.buildings) if (shops.has(b.id) || b.facts?.use === 'mixed' || b.facts?.use === 'shop') b.shop = shopFloor(AREA.id, b)
   for (const { place, p, heading, z, width, height, wall } of boards) (tileAt(standing[Number(wall.split(':')[0])].ring[0]).signs ??= []).push({ id: place.id, name: place.name, wall, p: [cm(p[0]), cm(p[1])], heading: Math.round(heading * 1e4) / 1e4, z: cm(z), width: cm(width), height: cm(height) })
   for (const t of trees) tileAt([t[0], t[1]]).trees.push(t)
   for (const t of parkTrees) (tileAt([t[0], t[1]]).parkTrees ??= []).push(t)

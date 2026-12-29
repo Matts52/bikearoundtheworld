@@ -2,9 +2,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { rng } from '../src/geo/random.ts'
-import { type About, choose, NEW_YORK, SHEETS } from '../src/render/facade-style.ts'
+import { type About, choose, NEW_YORK, SHEETS } from '../src/world/house-style.ts'
 import { planOf } from '../src/render/facade-plan.ts'
 import { CITIES } from '../src/world/cities.ts'
+import { roofOf, shopFloor, standsOf } from '../src/world/fronts.ts'
 import { load, newYork, saskatoon, skip, tile } from './load.ts'
 
 const about = (a: Partial<About>): About => ({ facts: {}, high: 15, floors: 5, size: 180, front: 7.6, street: 'residential', shop: false, core: false, across: false, ...a })
@@ -24,4 +25,23 @@ for (const [name, place] of [['San Francisco', { load, skip, tile }], ['Saskatoo
     for (const r of p.rows) for (const v of Object.values(r.pane)) if (typeof v === 'number') assert.ok(Number.isFinite(v), `${b.id}`)
   }
   assert.ok(seen > 200); if (name === 'San Francisco') assert.ok(garages > seen * 0.2, `${garages} of ${seen}`)
+})
+test('BUG-44: a long front on a slope steps down, and on flat ground it has one level', () => {
+  const lie = (k: number) => ({ height: (x: number) => 10 + x * k }) as unknown as Parameters<typeof standsOf>[0]
+  assert.equal(standsOf(lie(0), [0, 0], [30, 0], 30, 4.3).length, 1)
+  const s = standsOf(lie(0.1), [0, 0], [30, 0], 30, 4.3); assert.ok(s.length > 4)
+  s.forEach((o, i) => { assert.ok(o.s1 - o.s0 > 3.3 && o.ground - o.foot < 0.75, `${o.ground - o.foot}`); assert.ok(Math.abs(o.floor - o.ground - 4.3) < 1e-9); if (i) assert.ok(Math.abs(o.s0 - s[i - 1].s1) < 1e-9 && o.ground > s[i - 1].ground) })
+})
+for (const [name, place] of [['San Francisco', { load, skip, tile }], ['Saskatoon', saskatoon], ['New York', newYork]] as const) test(`BUG-44: the pack holds the height of a shop floor in ${name}, and the signs hang in the band over the windows`, { skip: place.skip }, () => {
+  const city = place.load(), tall: number[] = []; let signs = 0, under = 0
+  for (const k of city.info.tiles.have.filter((_, i) => i % 11 === 0)) {
+    const t = place.tile(k), all = new Map(t.buildings.map((b) => [b.id, b]))
+    for (const s of t.signs ?? []) {
+      const b = all.get(Number.parseInt(s.wall, 10)); if (!b) continue
+      assert.ok(b.shop, `${b.id} has a sign and no height`); tall.push(b.shop!); assert.equal(shopFloor(city.info.id, b), b.shop); signs++
+      const ground = city.ground.height(...s.p), low = s.z - s.height / 2 - ground
+      if (low < 2) under++; assert.ok(s.z + s.height / 2 < roofOf(city.ground, b.ring, b.h).top + 0.05, `${s.name} is over the roof`)
+    }
+  }
+  tall.sort((a, b) => a - b); assert.ok(signs > 5, `${signs}`); assert.ok(under <= signs * 0.03, `${under} of ${signs} hang lower than 2 m`); const mid = tall[tall.length >> 1]; if (name === 'New York') assert.ok(mid >= 4 && mid <= 5, `${mid}`); else assert.ok(mid >= 3 && mid <= 4.5, `${mid}`)
 })

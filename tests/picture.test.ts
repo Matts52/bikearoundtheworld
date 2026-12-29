@@ -5,7 +5,7 @@ import { DEFAULTS, Store } from '../src/app/save.ts'
 import { Grid, inside } from '../src/geo/polyline.ts'
 import type { Vec } from '../src/geo/coords.ts'
 import { AIRS, firstPick, LEVELS, Pace, QUALITIES, seen, SKIES, skyAt, sunAt, Tuner } from '../src/render/presets.ts'
-import type { Item } from '../src/render/pool.ts'
+import type { Placed } from '../src/world/furniture.ts'
 import { muralWall } from '../src/world/fronts.ts'
 import type { Edge } from '../src/world/graph.ts'
 import { tileOf } from '../src/world/pack.ts'
@@ -62,10 +62,10 @@ test('one time of day: the sun comes up in the east, stands in the south and goe
   }
 })
 for (const [name, place, least] of [['San Francisco', { load, skip, tile }, 3000], ['Saskatoon', saskatoon, 300], ['New York', newYork, 300]] as const) test(`invented street furniture stands clear of every lane, path and wall in ${name}, tile by tile`, { skip: place.skip }, async () => {
-  const { furniture } = await import('../src/render/furniture.ts'), city = place.load(), { size } = city.info.tiles, part = sample(5, 1), have = city.info.tiles.have.filter((_, i) => i % part === 0), tiles = new Map(have.map((k) => [k, place.tile(k)])), edges = new Map<string, Edge[]>(), all: Item[] = []
+  const { furniture } = await import('../src/world/furniture.ts'), city = place.load(), { size } = city.info.tiles, part = sample(5, 1), have = city.info.tiles.have.filter((_, i) => i % part === 0), tiles = new Map(have.map((k) => [k, place.tile(k)])), edges = new Map<string, Edge[]>(), all: Placed[] = []
   for (const e of city.graph.edges) { const k = tileOf(e.line.place(e.line.length / 2).p, size); edges.set(k, [...(edges.get(k) ?? []), e]) }
   let lamps = 0, poles = 0
-  for (const [k, t] of tiles) { const f = furniture(city, t, edges.get(k) ?? [], () => ({ clone() { return this }, scale() { return this } }) as never); lamps += f.lamps.length; poles += f.poles.length; for (const [kind, items] of Object.entries(f)) if (kind !== 'wires') all.push(...(items as Item[])) }
+  for (const [k, t] of tiles) { const f = furniture(city, t, edges.get(k) ?? []); lamps += f.lamps.length; poles += f.poles.length; for (const [kind, items] of Object.entries(f)) if (kind !== 'wires') all.push(...(items as Placed[])) }
   assert.ok(lamps > least / part / 2 && (city.settings.walkUps ? poles === 0 : poles > 200 / part / 2), // no wires overhead in New York
      `${lamps} lamps, ${poles} poles`)
   for (const i of all) for (const e of city.graph.around(i.p, 20)) if (e.src.kind !== 'freeway' || (city.ground.decks.size && !e.src.bridge)) assert.ok(e.line.nearest(i.p).d >= e.section.left, `${e.src.name} at ${i.p}`)

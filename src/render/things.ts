@@ -5,14 +5,14 @@ import { hash } from '../geo/random.ts'
 import type { Vec } from '../geo/coords.ts'
 import type { City } from '../world/city.ts'
 import type { Dir, Edge, Junction } from '../world/graph.ts'
+import { ARMED, ARMS, type Kind, type Placed, thingsIn } from '../world/furniture.ts'
 import { type PackTile, tileOf } from '../world/pack.ts'
 import { pavementOf } from '../world/pavement.ts'
 import type { Parked } from '../world/solid.ts'
 import { streetTrees } from '../world/street-trees.ts'
 import { air, modelMaterial } from './air.ts'
-import { furniture, type Kind } from './furniture.ts'
 import { facing, type Frame, behind, moved, openLetters, rewrite, type Writer, written } from './letters.ts'
-import { ARMS, lightsOf, plan } from './lights.ts'
+import { lightsOf, plan } from './lights.ts'
 import { ParkedCars } from './movers.ts'
 import { pose, stand as footing } from './place.ts'
 import { type AddPool, type Item, type Part, Pool, Pools } from './pool.ts'
@@ -85,7 +85,7 @@ export class Still {
       signalPosts: pool(mine(signalPost(look.steel)), { reach: 320 }), heads: pool(mine(signalHead(look.head)), { reach: 420, shadow: false }), walks: pool(mine(walkHead(look.head)), { reach: 160, shadow: false }),
       bins: pool([{ geometry: bin(), material: thin }], { reach: 160 }), hydrants: pool([{ geometry: hydrant(dye), material: thin }], { reach: 120 }),
     }
-    ARMS.forEach((l, i) => { if (look.arms) this.kinds[`mast${i}`] = pool(mine(signalMast(look.steel, l)), { reach: 420 }) })
+    ARMS.forEach((l, i) => { if (ARMED.has(id)) this.kinds[`mast${i}`] = pool(mine(signalMast(look.steel, l)), { reach: 420 }) })
     // Models by others come later than the ride begins. They take the place of the plain ones, or appear.
     const american = city.settings.wires !== false, wanted: [string, Prop, number, boolean?][] = [['hydrants', ({ 'new-york': 'hydrantBlack', saskatoon: 'hydrantYellow' } as Record<string, Prop>)[id] ?? 'hydrantWhite', 120], ['bins', 'basket', 170], ['bags', 'bag', 90], ['cans', 'can', 90], ['cartons', 'carton', 80], ['plants', 'plant', 70], ['planters', 'planter', 80], ['bushes', 'bush', 70], ['crates', 'crate', 70, true], ['chalk', 'chalkboard', 80], ['cafes', 'cafe', 90], ['cabinets', 'cabinet', 150]]
     // Baskets of green wire are New York's. Baku keeps the plain bin.
@@ -121,18 +121,18 @@ export class Still {
     }
     yield
     // Street furniture, invented, and the light on the street under each lamp, laid along the slope, above the sidewalk.
-    const extra = furniture(city, tile, edges, (p, z, h) => pose(p[0], z, p[1], h)); yield
+    const { furniture: { wires, ...placed }, posts: signals } = yield* thingsIn(city, key, tile), extra = Object.fromEntries(Object.entries(placed).map(([k, list]) => [k, list.map(({ p, z, h, size, c }: Placed): Item => ({ p, m: pose(p[0], z, p[1], h, 0, 0, size).clone(), ...(c ? { c: new THREE.Color(c) } : {}) }))])) as Record<Kind, Item[]>; yield
     const glow = extra.lamps.map(({ p, m }): Item => { const h = new THREE.Euler().setFromRotationMatrix(m, 'YZX').y, q: Vec = [p[0] + Math.cos(h) * 2.4, p[1] + Math.sin(h) * 2.4]; return { p: q, m: pose(q[0], ground.height(q[0], q[1]) + 0.19, q[1], h, Math.atan(ground.grade(q[0], q[1], h, 6)), -Math.atan(ground.grade(q[0], q[1], h + Math.PI / 2, 6))).clone() } })
-    if (extra.wires.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(extra.wires, 3)); mid.push(new THREE.LineSegments(g, this.wire)) }
+    if (wires.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3)); mid.push(new THREE.LineSegments(g, this.wire)) }
     yield
-    const { posts: signalPosts, masts, heads, walks } = plan(city, this.junctions.get(key) ?? []); yield
+    const { posts: signalPosts, masts, heads, walks } = plan(signals); yield
     const written1 = this.signs(this.junctions.get(key) ?? [], edges, control, poles), words = written(written1); this.named.set(key, { meshes: words, draw: written1 }); mid.push(...words); yield
     const guards = city.info.id === 'new-york' ? this.guards(tile) : []; yield
     const grown = yield* this.parkTrees.build(tile.parkTrees ?? [], planted), parks = yield* this.parks.build(key, tile); mid.push(...parks.meshes)
     // Last, so that they come with the rest of their tile.
     this.parked.add(key, cars)
     for (const [pool, items] of [[this.grove, planted] as [Pool, Item[]], ...grown, ...parks.items]) this.pools.put(pool, key, items)
-    const { wires: _, poles: wood, ...kinds } = extra, all: Record<string, Item[]> = { ...(kinds as Record<Exclude<Kind, 'poles'>, Item[]>), posts, poles, wood, glow, guards, signalPosts, heads, walks, ...Object.fromEntries(masts.map((m, i) => [`mast${i}`, m])) }
+    const { poles: wood, ...kinds } = extra, all: Record<string, Item[]> = { ...(kinds as Record<Exclude<Kind, 'poles'>, Item[]>), posts, poles, wood, glow, guards, signalPosts, heads, walks, ...Object.fromEntries(masts.map((m, i) => [`mast${i}`, m])) }
     for (const [k, items] of Object.entries(all)) { if (!items.length) continue; this.held.get(k)?.set(key, items); if (this.kinds[k]) this.pools.put(this.kinds[k], key, items) }
     return { near, mid }
   }
