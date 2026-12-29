@@ -1,4 +1,4 @@
-# bike-game
+# Bike Around the World
 
 Ride a bike anywhere in a real city that looks like a photograph of itself. San Francisco, Saskatoon, New York and Baku.
 
@@ -31,6 +31,15 @@ Streets, hills, bikeways, signals and stop signs come from public records, in Ba
 - Design and feel: [what was read](docs/research/08-design-and-feel.md), [what a playtest found](docs/critiques/cycle-3-design-and-feel.md), [a direction for the whole experience](docs/design/experience-direction.md)
 - A photoreal city, [first built in cycle 9](docs/cycles/cycle-9-photoreal.md): [the map of the work](docs/frq/frq-34-photoreal-city.md), [how another game does it](docs/research/12-how-the-reference-does-it.md), [where materials come from](docs/research/13-realism-resource-library.md)
 - Progress: [cycle 1](docs/cycles/cycle-1.md), [cycle 2, places](docs/cycles/cycle-2-places.md), [cycle 2, graphics](docs/cycles/cycle-2-graphics.md), [cycle 2, menus](docs/cycles/cycle-2-menus.md), [cycle 2, riders and cars](docs/cycles/cycle-2-movers.md), [cycle 2, parks](docs/cycles/cycle-2-parks.md), [cycle 2, sidewalks](docs/cycles/cycle-2-sidewalks.md), [cycle 2, Saskatoon](docs/cycles/cycle-2-saskatoon.md), [cycle 2, larger map](docs/cycles/cycle-2-larger-map.md), [cycle 3, trees](docs/cycles/cycle-3-trees.md), [cycle 3, New York](docs/cycles/cycle-3-new-york.md), Baku in cycles [4](docs/cycles/cycle-4-baku-0.md), [5](docs/cycles/cycle-5-baku-a.md), [6](docs/cycles/cycle-6-baku-b.md), [7](docs/cycles/cycle-7-baku-c.md) and [8](docs/cycles/cycle-8-baku-d.md), [backlog](docs/backlog.md)
+
+## Putting it online
+
+```
+npm run deploy -- --dry   # checks, builds and looks for missing files; pushes nothing
+npm run deploy            # the same, then replaces the gh-pages branch, from a clean and current main only
+```
+
+It needs the packs from `data:build` and `stock` on your computer. GitHub Pages then serves it at https://matts52.github.io/bikearoundtheworld/, once the repository is public and Settings > Pages is set to the `gh-pages` branch, folder `/ (root)`. Why there, and what it costs: [ADR 0006](docs/adr/0006-served-from-github-pages.md).
 
 ## Working on it
 
