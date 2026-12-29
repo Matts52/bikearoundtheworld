@@ -52,7 +52,7 @@ The near scene is not the problem: inside the riding area every street edge has 
 | Their heights: the map's / its floors | 19 / 325 | 293 / 6,071 |
 | Inferred from known buildings near by, or of the same kind and size | 54,233 | 1,414 |
 | Not known: the middle of those of a like size, marked so | 14,903 | 1,195 |
-| **Drawn from afar** | **4,579** | **4,254** |
+| **Drawn from afar** | **4,593** | **4,211** |
 | Tall buildings kept for the skyline (30 m and up, 45 m and up) | 43 | 99 |
 
 - **The allowance decides how many are drawn.** It is 60,000 triangles (`TRIANGLES`). The largest to the eye come first, so Saskatoon's houses stop about 500 m past the edge and only large buildings go on. With twice as many Baku was drawn nearly whole (8,603), at +126,000 triangles.
