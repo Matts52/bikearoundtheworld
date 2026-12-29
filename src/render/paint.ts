@@ -126,8 +126,8 @@ export class Painter {
     // Rounded corners give a little ground to the road. The hair of stroke closes the seams between squares.
     if (size <= 128) { ctx.lineWidth = 0.04; yield; for (const ring of pavementOf(this.city).cuts(x0, y0, x1, y1, size > 32 ? 0.5 : 0.25)) {
       // A corner has the stones of the street it belongs to, where all the streets round it are stone.
-      const round = stony ? [...this.city.graph.around(ring[0], 4)] : [], of = round.every(laid) ? round.map(laid)[0] : undefined
-      ctx.fillStyle = ctx.strokeStyle = COLOUR[of ?? 'asphalt']; this.fill(ctx, ring); ctx.stroke()
+      const round = [...this.city.graph.around(ring[0], 4)].filter((e) => e.src.kind === 'street' && e.src.cls !== 'service'), of = stony && round.every(laid) ? round.map(laid)[0] : undefined, next = round.filter((e) => !laid(e)).sort((a, b) => b.id - a.id)[0]
+      ctx.fillStyle = ctx.strokeStyle = of ? COLOUR[of] : next ? this.age(next) : COLOUR.asphalt; this.fill(ctx, ring); ctx.stroke()
     } yield }
     for (const t of this.tracks) if (hits(t.box)) {
       this.stroke(ctx, t.pts, 2.3, COLOUR.railbed)
@@ -148,21 +148,26 @@ export class Painter {
     for (let i = 0; i <= Math.ceil(e.line.length); i++) far.push(e.line.place(Math.min(i, e.line.length), side * (e.section.left + walk.back(e, side, i))).p)
     ctx.fillStyle = colour; this.fill(ctx, [...e.src.pts, ...far.reverse()])
   }
-  /** Patches with sawn edges, tar in the cracks, covers, drains and oil: INVENTED, and never like a marking. */
+  /** What has been dug up and closed again, tar in the cracks, covers, drains and oil: INVENTED, and never like a marking. */
   private worn(ctx: Ctx, e: Edge) {
     const s0 = e.trimA + 2, s1 = e.line.length - e.trimB - 2, chance = rng(hash(`worn${e.src.way}:${e.id}`)), half = e.section.left, own = this.age(e)
     if (e.inner || s1 - s0 < 8 || e.src.cls === 'service') return
-    const tar = (from: number, to: number, a: number, b: number) => this.band(ctx, e, Math.min(from, to), Math.max(from, to), a, b, COLOUR.tar)
+    const tar = (from: number, to: number, a: number, b: number) => this.band(ctx, e, Math.min(from, to), Math.max(from, to), a, b, COLOUR.tar), t = 0.03
+    const sealed = (a: number, b: number, s: number, end: number) => { tar(a - t, a + t, s, end); tar(b - t, b + t, s, end); tar(a, b, s - t, s + t); tar(a, b, end - t, end + t) }
+    /** Newer asphalt where the street is old. A new street was dug up long ago, if ever. */
+    const fresh = own === COLOUR.asphaltNew ? COLOUR.asphalt : COLOUR.asphaltNew
+    // A pipe or a cable: one trench down most of the block, with short ones from it to the houses.
+    if (own !== COLOUR.asphaltNew && s1 - s0 > 25 && chance() < 0.55) {
+      const at = (chance() < 0.5 ? -1 : 1) * half * (0.12 + chance() * 0.5), w = 0.3 + chance() * 0.28, from = s0 + chance() * (s1 - s0) * 0.35, to = s1 - chance() * (s1 - s0) * 0.35, fill = chance() < 0.7 ? fresh : own === COLOUR.asphaltOld ? COLOUR.asphalt : COLOUR.asphaltOld, tarred = chance() < 0.6
+      this.band(ctx, e, at - w, at + w, from, to, fill); if (tarred) sealed(at - w, at + w, from, to)
+      for (let s = from + 2 + chance() * 8; s < to - 2; s += 9 + chance() * 16) { const side = chance() < 0.5 ? -1 : 1, a = at + side * w, b = side * (half - 0.05), wide = 0.25 + chance() * 0.2; this.band(ctx, e, Math.min(a, b), Math.max(a, b), s - wide, s + wide, fill); if (tarred) { tar(a, b, s - wide - t, s - wide + t); tar(a, b, s + wide - t, s + wide + t) } }
+    }
     for (let s = s0 + chance() * 10; s < s1 - 5; s += 6 + chance() * 15) {
       const at = (chance() * 1.7 - 0.85) * half, what = chance()
-      if (what < 0.32) {
-        // A trench dug and closed again: along the street, or across one side of it.
-        const long = what < 0.1 ? 0.9 + chance() * 0.8 : 2 + chance() * 9, w = what < 0.1 ? 1.4 + chance() * 1.6 : 0.45 + chance() * 0.9, a = Math.max(-half + 0.1, at - w), b = Math.min(half - 0.1, at + w), end = Math.min(s1, s + long), t = 0.03
-        this.band(ctx, e, a, b, s, end, own === COLOUR.asphaltNew ? COLOUR.asphalt : COLOUR.asphaltNew)
-        if (chance() < 0.7) { tar(a - t, a + t, s, end); tar(b - t, b + t, s, end); tar(a, b, s - t, s + t); tar(a, b, end - t, end + t) }
-      } else if (what < 0.5) { // A cover, in a collar of newer asphalt.
-        const p = e.line.place(s, at * 0.7).p, disc = (r: number, c: Ink) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 7); ctx.fill() }
-        if (chance() < 0.6) disc(0.56 + chance() * 0.2, COLOUR.asphaltNew); disc(0.36, COLOUR.iron); ctx.strokeStyle = COLOUR.tar; ctx.lineWidth = 0.035; ctx.beginPath(); ctx.arc(p[0], p[1], 0.37, 0, 7); ctx.stroke()
+      if (what < 0.36) {
+        // A hole dug and closed again: along the street, or across one side of it.
+        const long = what < 0.14 ? 0.9 + chance() * 1.4 : 2 + chance() * 9, w = what < 0.14 ? 1.2 + chance() * 1.6 : 0.45 + chance() * 0.9, a = Math.max(-half + 0.1, at - w), b = Math.min(half - 0.1, at + w), end = Math.min(s1, s + long)
+        this.band(ctx, e, a, b, s, end, fresh); if (chance() < 0.5) sealed(a, b, s, end)
       } else { // A crack somebody closed with tar. It wanders, and sometimes runs right across.
         const across = chance() < 0.3; ctx.strokeStyle = COLOUR.tar; ctx.lineWidth = 0.035 + chance() * 0.03; ctx.lineCap = 'round'; ctx.beginPath()
         if (across) { let d = s; for (let o = -half + 0.2; o < half - 0.1; o += 0.45) { d += (chance() - 0.5) * 0.28; const p = e.line.place(d, o).p; ctx.lineTo(p[0], p[1]) } }
@@ -170,14 +175,33 @@ export class Painter {
         ctx.stroke(); ctx.lineCap = 'butt'
       }
     }
+    // Covers, most of them set anew since the street was laid: a round collar, or a square one with tar round it.
+    for (let s = s0 + 3 + chance() * 25; s < s1 - 2; s += 24 + chance() * 32) {
+      const at = (chance() - 0.5) * 1.1 * half, p = e.line.place(s, at).p, disc = (r: number, c: Ink) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 7); ctx.fill() }, collar = chance(), w = 0.62 + chance() * 0.25
+      if (collar < 0.45) { this.band(ctx, e, at - w, at + w, s - w, s + w, fresh); sealed(at - w, at + w, s - w, s + w) } else if (collar < 0.8) disc(w, fresh)
+      disc(0.36, COLOUR.iron); ctx.strokeStyle = COLOUR.tar; ctx.lineWidth = 0.035; ctx.beginPath(); ctx.arc(p[0], p[1], 0.37, 0, 7); ctx.stroke()
+    }
     // Drains at the kerb, a little before the corner.
     if (e.section.sidewalkL > 0) for (const side of [1, -1]) for (const s of [s0 + 1.5, s1 - 2.5]) if (chance() < 0.55) this.band(ctx, e, side * (half - 0.52), side * (half - 0.04), s, s + 0.95, COLOUR.drain)
-    for (const strip of e.section.strips) if (strip.kind === 'park') for (let s = s0 + chance() * 6; s < s1; s += 4 + chance() * 4) { const p = e.line.place(s, (strip.from + strip.to) / 2 + (chance() - 0.5) * 0.5).p, r = 0.25 + chance() * 0.5; for (const q of [1, 0.6]) { ctx.fillStyle = dirt(0.22); ctx.beginPath(); ctx.arc(p[0], p[1], r * q, 0, 7); ctx.fill() } }
+    // Oil under parked cars: a dark pool under where the engine stands, car after car in nearly the same place, and drops round it.
+    for (const strip of e.section.strips) if (strip.kind === 'park') for (let s = s0 + 1.5; s < s1; s += 5.9) {
+      if (chance() < 0.3) continue
+      const mid = (strip.from + strip.to) / 2, spot = (d: number, o: number, r: number, much: number) => { const p = e.line.place(s + d, mid + o).p; ctx.fillStyle = dirt(much); ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 7); ctx.fill() }, much = 0.16 + chance() * 0.2, wide = 0.7 + chance() * 0.6
+      for (let i = 0; i < 4; i++) { const d = (chance() - 0.5) * 0.7, o = (chance() - 0.5) * 0.5, r = (0.16 + chance() * 0.22) * wide; spot(d, o, r * 1.6, much * 0.5); spot(d, o, r, much) }
+      for (let i = 0; i < 4; i++) spot((chance() - 0.5) * 2.2, (chance() - 0.5) * 1.1, 0.05 + chance() * 0.05, 0.5)
+    }
   }
-  /** What the years leave: oil down the middle of each lane, the two tracks that tyres polish, and dirt and leaves along the kerbs. */
+  /** What the years leave: the two tracks that tyres blacken in each lane, oil between them, most where cars wait, and dirt and leaves along the kerbs. */
   private gutters(ctx: Ctx, e: Edge) {
     const a = e.inner ? 0 : Math.max(0, e.trimA - 1), b = e.inner ? e.line.length : e.line.length - Math.max(0, e.trimB - 1); if (b - a < 1) return
-    for (const s of e.section.strips) if (s.kind === 'drive' || s.kind === 'bus') { const m = (s.from + s.to) / 2; this.band(ctx, e, m - 0.35, m + 0.35, 0, e.line.length, dirt(0.13)); for (const o of [-0.78, 0.78]) for (const w of [0.32, 0.18]) this.band(ctx, e, m + o - w, m + o + w, 0, e.line.length, dirt(0.13)) }
+    // Inside a junction the ways of all turns lie over one another, so each leaves less.
+    const much = e.inner ? 0.45 : 1, g = this.city.graph, L = e.line.length
+    for (const s of e.section.strips) if (s.kind === 'drive' || s.kind === 'bus') {
+      const m = (s.from + s.to) / 2, apart = Math.min(0.78, (s.to - s.from) / 2 - 0.3), band = (o: number, w: number, d: number, from = 0, to = L) => this.band(ctx, e, m + o - w, m + o + w, from, to, dirt(d * much))
+      band(0, 0.3, 0.06); for (const o of [-apart, apart]) for (const [w, d] of [[0.38, 0.17], [0.27, 0.22], [0.15, 0.17]]) band(o, w, d)
+      if (e.inner) continue
+      for (const dir of s.dir ? [s.dir] : []) { const way = dir as Dir, ap = g.approachOf(e.id, way), trim = way === 1 ? e.trimB : e.trimA; if (!ap || ap.control === 'none' || trim <= 0) continue; const end = way === 1 ? L - trim - 4 : trim + 4; for (const [far, w, d] of [[17, 0.42, 0.1], [11, 0.36, 0.14], [6, 0.26, 0.18]]) { const to = end - way * Math.min(far, L * 0.4); band(0, w, d, Math.min(end, to), Math.max(end, to)) } }
+    }
     if (e.inner || e.section.sidewalkL <= 0) return
     for (const side of [1, -1]) { const h = side * e.section.left; for (const [w, d] of [[0.7, 0.12], [0.35, 0.16], [0.16, 0.24]]) this.band(ctx, e, h - side * w, h, a, b, dirt(d)); for (const w of [0.75, 0.4, 0.2]) this.band(ctx, e, h - side * w, h, a, b, litter(this.leaves / 2.6)) }
   }

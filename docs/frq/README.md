@@ -73,6 +73,7 @@ Written 2026-12-26, then revised against the first playable version (pull reques
 | [FRQ-66](frq-66-the-view-goes-where-the-hand-goes.md) | The view goes where the hand goes, and looks ahead again when let go | RIDE-2 | Small | No | built 2026-12-28, waiting for the player's verdict |
 | [FRQ-67](frq-67-turn-the-city-from-above.md) | Turn the city while hovering over it | MAP-1, RIDE-2 | Small | No | built 2026-12-28, waiting for the player's verdict |
 | [FRQ-68](frq-68-the-crescent-hotel-in-baku.md) | The Crescent Hotel in Baku, the arch on the bay | CITY-1, CITY-3, EXPL-1 | Small | No | built 2026-12-29, waiting for the player's verdict |
+| [FRQ-69](frq-69-roads-with-a-history-and-richer-shade.md) | Roads with a history, and richer shade | LOOK-1 | Medium | No | built 2026-12-29, waiting for the player's verdict |
 
 Sizes are guesses. Requirements are in [the product PRD](../prd/01-product.md).
 

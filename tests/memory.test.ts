@@ -34,7 +34,7 @@ test('BUG-17: everything on a tile that is taken down is forgotten, and shapes t
   const tileGroup = new THREE.Group(), scene = new THREE.Scene(), shared = new THREE.BoxGeometry(), paint = new THREE.MeshBasicNodeMaterial(); shared.userData.shared = true; let freed = false; shared.addEventListener('dispose', () => { freed = true })
   tileGroup.add(new THREE.Mesh(new THREE.BoxGeometry(), paint), new THREE.InstancedMesh(new THREE.BoxGeometry(), paint, 3), new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicNodeMaterial())); const own = watch(tileGroup); own.look()
   const parked = new THREE.InstancedMesh(shared, paint, 2); tileGroup.add(parked); let told = false; parked.addEventListener('dispose' as never, () => { told = true })
-  const drop = { drop() {}, close() {}, delete() {} }, view = Object.assign(Object.create(View.prototype) as object, { work: new Map(), tiles: new Map([['0,0', { group: tileGroup }]]), scene, land: drop, slabs: drop, trims: drop, signals: drop, still: drop, skyline: null }) as unknown as { raze(key: string): void }; scene.add(tileGroup)
+  const drop = { drop() {}, close() {}, delete() {} }, view = Object.assign(Object.create(View.prototype) as object, { work: new Map(), tiles: new Map([['0,0', { group: tileGroup }]]), scene, land: drop, slabs: drop, trims: drop, bounce: drop, signals: drop, still: drop, skyline: null }) as unknown as { raze(key: string): void }; scene.add(tileGroup)
   view.raze('0,0'); assert.equal(tileGroup.parent, null); for (const s of own.here()) assert.ok(s.told && s.freed); assert.ok(told && !freed)
 })
 test('BUG-17: a pool that grows forgets its smaller meshes', () => {

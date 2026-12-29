@@ -15,6 +15,7 @@ import { card, letCastIn, news, openSurfaces, setBase } from './stock.ts'
 import { Camera } from './camera.ts'
 import { Heavens } from './sky.ts'
 import { Shade } from './shade.ts'
+import { Bounce } from './bounce.ts'
 import { Lens } from './lens.ts'
 import { Land } from './land.ts'
 import { bayBridge } from './bay-bridge.ts'
@@ -75,6 +76,7 @@ export class View {
   private slant = 1
   private heavens = new Heavens()
   private shade: Shade | null = null
+  private bounce!: Bounce
   private lens: Lens | null = null
   private pace = new Pace()
   private beat = { was: 0, gap: 16.7, script: 0 }
@@ -92,7 +94,7 @@ export class View {
   /** How much of what is fetched the last picture could show. */
   private heard = 0
   /** There is more to show than the last picture did. Tiles being built count when they are done: see `aside`. */
-  get busy() { return this.stale || this.fresh || this.making || this.heard !== news.count }
+  get busy() { return this.stale || this.fresh || this.making || this.heard !== news.count || this.bounce.changed }
   get building() { return this.work.size > 0 || this.rising !== null }
   /** Goes on building tiles for some milliseconds in a turn without a picture. Nobody rides then, so it may take more of the turn. */
   aside() { if (this.building) this.toil(ASIDE) }
@@ -106,8 +108,8 @@ export class View {
     const lost = this.renderer.onDeviceLost.bind(this.renderer)
     this.renderer.onDeviceLost = (why) => { lost(why); this.onLost() }
     this.scene.fogNode = this.heavens.fog; this.scene.environment = lightOf.value
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping
-    this.scene.add(this.heavens.dome, this.sun, this.sun.target, this.rider.group, this.labels.group, this.lamp, this.lamp.target)
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.bounce = new Bounce(city)
+    this.scene.add(this.bounce, this.heavens.dome, this.sun, this.sun.target, this.rider.group, this.labels.group, this.lamp, this.lamp.target)
   }
   /** Builds the city. `tell` is called between steps so a loading bar can move. */
   async open(tell: (part: number, what: string) => Promise<void>, rails: Solid['rails'] = []) {
@@ -149,14 +151,14 @@ export class View {
   /** Starts building what stands on a tile. It appears when it is done, a few frames later. */
   raise(key: string, tile: PackTile, parked: Parked[]) { this.raze(key); this.slabs.open(key, tile); this.land.open(key, tile); this.work.set(key, this.build(key, tile, parked)) }
   private *build(key: string, tile: PackTile, parked: Parked[]): Generator<void, Standing> {
-    const gone = elsewhere(this.city, tile.buildings, this.stand.skip); this.trims.open(key, tile, gone); const houses = yield* raise(this.city, tile, this.looks, this.slant, gone), boards = shopBoards(tile.signs ?? [], this.city), marks = yield* lateSights(this.city, this.stand.late.get(key)), { near, mid } = yield* this.still.build(key, tile, parked), lights = this.signals.build(key), /* these two put things up at once, so no pause may follow them: raze() would not know of them */ group = new THREE.Group(), size = this.city.info.tiles.size, [i, j] = key.split(',').map(Number)
+    const gone = elsewhere(this.city, tile.buildings, this.stand.skip); this.trims.open(key, tile, gone); const houses = yield* raise(this.city, tile, this.looks, this.slant, gone, (walls) => this.bounce.open(key, walls)), boards = shopBoards(tile.signs ?? [], this.city), marks = yield* lateSights(this.city, this.stand.late.get(key)), { near, mid } = yield* this.still.build(key, tile, parked), lights = this.signals.build(key), /* these two put things up at once, so no pause may follow them: raze() would not know of them */ group = new THREE.Group(), size = this.city.info.tiles.size, [i, j] = key.split(',').map(Number)
     for (const m of [...houses, ...boards, ...near, ...mid, ...lights, ...marks]) group.add(m)
     group.matrixAutoUpdate = false
     return { group, near, mid: [...mid, ...boards], x: (i + 0.5) * size, y: (j + 0.5) * size }
   }
   /** Takes a tile down and gives its memory back. */
   raze(key: string) {
-    this.stale = true; this.work.delete(key); this.trims.close(key); this.land.close(key); this.slabs.close(key)
+    this.stale = true; this.work.delete(key); this.trims.close(key); this.bounce.close(key); this.land.close(key); this.slabs.close(key)
     const t = this.tiles.get(key)
     if (!t) return
     this.scene.remove(t.group); this.signals.drop(key); this.still.drop(key); this.tiles.delete(key); this.skyline?.hide(key, false); this.far?.hide(key, false)
@@ -293,6 +295,7 @@ export class View {
     const left = this.land.update(b.p[0], b.p[1], 1) + this.slabs.update(b.p[0], b.p[1], within(1.5)); this.making = !trimmed || !grown || left > 0 || this.land.pending
     const way = this.heavens.sun.way; this.sun.target.position.set(b.p[0], ground, -b.p[1]); this.sun.position.copy(this.sun.target.position).addScaledVector(way, 100)
     if (this.shade && this.heavens.sun.power > 0) { this.camera.getWorldDirection(this.ahead).setY(0).normalize(); this.shade.follow(this.scene, this.sun.target.position, this.ahead, way, cut) }
+    this.bounce.update(look.above ? [this.camera.position.x, -this.camera.position.z] : b.p, way, this.heavens.sun.colour, look.quality === 'low' || this.sky.night >= 1 ? 0 : this.heavens.sun.power)
     this.heavens.dome.position.copy(this.camera.position)
     const c = this.renderer.domElement; this.lens!.draw(c.width, c.height, this.pace.share, this.sky.exposure); this.beat.script = performance.now() - began
     const r = this.renderer.info.render; this.info.calls = r.drawCalls; this.info.triangles = r.triangles; this.info.painted = this.land.painted
