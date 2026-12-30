@@ -11,7 +11,7 @@ export type Round = 'none' | 'stone' | 'arch' | 'boards'
 
 export interface About {
   facts: Facts; high: number; floors: number; /** Square metres. */ size: number; /** Metres of its longest wall on a street. */ front: number
-  /** The class of that street, or null. */ street: string | null; shop: boolean; /** In the part with towers. */ core: boolean; /** Of New York: across the East River. */ across: boolean
+  /** The class of that street, or null. */ street: string | null; shop: boolean; /** In the part with towers. */ core: boolean; /** Of New York: across the East River. */ across: boolean; /** Of Saskatoon: when most homes around it were built. INFERRED from where it stands (house.ts). Left out: not known, or before the war. */ belt?: 'sixties' | 'eighties' | 'new'
 }
 export interface Style {
   name: string; /** Made of, by the words records use. */ of: NonNullable<Facts['walls']>
@@ -92,13 +92,19 @@ export const SAN_FRANCISCO: Style[] = [
 ]
 
 const PRAIRIE = ['#d8d3c6', '#b9c0be', '#a7a290', '#c9bfa6', '#8c9a8c', '#9aa8b0', '#cdb99c', '#7f8a92', '#e0dccf', '#a48c74', '#6f7c74'], SHINGLE = ['#4b4744', '#5b534c', '#3f4143', '#6a5a4d', '#54585a']
+/** How likely a kind is in each belt of the city: before the war or not known, 1961 to 1980, 1981 to 1990, and after. */
+const belt = (a: About, before: number, sixties: number, eighties: number, now: number) => (a.belt === 'sixties' ? sixties : a.belt === 'eighties' ? eighties : a.belt === 'new' ? now : before)
+/** Vinyl siding as it is sold on the prairies since about 1990: sand, clay, greys. ASSUMED, by eye. */
+const VINYL = ['#c9c0ae', '#b8ad99', '#d3ccbd', '#a7a59d', '#8e9191', '#9b8f7d', '#b9b7b0', '#7f8487', '#cfc7b4', '#8b8172', '#6f777c'], BIG = 420
 export const SASKATOON: Style[] = [
+  { name: 'house with its garage in front', of: 'wood', wall: 'siding', tints: VINYL, trims: WHITE, frames: [0, 5], pitch: 3.3, tall: 2.75, win: [1.6, 1.35, 0.9], panes: ['leaves', 'one', 'three'], round: 'boards', top: 'eaves', base: 'garage', doors: ['#3a3f44', '#4b2a1d', '#5a1f1c', '#22324a', '#d8d3c6'], gable: 0.6, hip: 0.4, roofs: SHINGLE,
+    weight: (a) => (a.size < BIG && a.high < 11 ? belt(a, 0, 0.3, 5, 22) : 0) * used(a, 'house') },
   { name: 'wood-frame house', of: 'wood', wall: 'siding', tints: PRAIRIE, trims: WHITE, frames: [0, 0, 5, 1], pitch: 3.1, tall: 2.75, win: [1.35, 1.25, 0.95], panes: ['leaves', 'one', 'three'], round: 'boards', top: 'eaves', base: 'door', doors: ['#5a1f1c', '#22324a', '#1d2a24', '#4b2a1d', '#e0dccf'], gable: 0.68, hip: 0.32, roofs: SHINGLE,
-    weight: (a) => (a.size < 330 && a.high < 10 ? 5 : 0) * used(a, 'house') },
+    weight: (a) => (a.size < 330 && a.high < 10 ? belt(a, 5, 3, 3, 3) : 0) * used(a, 'house') },
   { name: 'stucco bungalow', of: 'plaster', wall: 'stucco', tints: ['#d6cfbd', '#c9bda4', '#cfd0c8', '#d9cdb0', '#b9b3a8'], trims: WHITE, frames: [0, 1, 5], pitch: 3.3, tall: 2.75, win: [1.6, 1.2, 0.95], panes: ['three', 'leaves'], round: 'boards', top: 'eaves', base: 'door', doors: ['#5a1f1c', '#22324a', '#1d2a24', '#4b2a1d'], gable: 0.45, hip: 0.55, roofs: SHINGLE,
-    weight: (a) => (a.size < 330 && a.high < 8 ? 3 : 0) * used(a, 'house') },
+    weight: (a) => (a.size < 330 && a.high < 8 ? belt(a, 3, 6, 2, 0.5) : 0) * used(a, 'house') },
   { name: 'brick house', of: 'brick', wall: 'brickOld', tints: ['#8a5342', '#7a4a3c', '#9c6c54'], trims: WHITE, frames: [0, 5], pitch: 2.9, tall: 2.9, win: [1.1, 1.5, 0.85], panes: ['one', 'six'], round: 'stone', top: 'eaves', base: 'door', doors: ['#5a1f1c', '#22324a', '#1d2a24'], gable: 0.4, hip: 0.6, roofs: SHINGLE,
-    weight: (a) => (a.size < 330 && a.high < 11 ? 0.8 : 0) * used(a, 'house') },
+    weight: (a) => (a.size < 330 && a.high < 11 ? belt(a, 0.8, 0.8, 0.8, 0.2) : 0) * used(a, 'house') },
   { name: 'garage in a yard', of: 'wood', wall: 'siding', tints: PRAIRIE, trims: WHITE, frames: [0, 0], pitch: 3.2, tall: 2.6, win: [0.8, 0.7, 1.2], panes: ['single'], round: 'none', top: 'eaves', base: 'gates', doors: ['#d8d3c6', '#8d9094', '#e0dccf'], gable: 0.8, hip: 0.1, roofs: SHINGLE,
     weight: (a) => (a.facts.use === 'garage' && a.size < 160 ? 200 : 0) },
   { name: 'brick commercial block', of: 'brick', wall: 'brickRed', tints: ['#87503f', '#946450', '#a5795f', '#7a5142', '#b09070'], trims: ['#c9bda4', '#b3a58c'], frames: [1, 0, 2], pitch: 2.8, tall: 3.4, win: [1.4, 1.85, 0.8], rise: 0.12, panes: ['one', 'leaves'], round: 'arch', top: 'plain', base: 'lobby', flank: COMMON, doors: DOORS, roofs: TAR,

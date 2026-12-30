@@ -23,11 +23,14 @@ export const PLACES: Record<string, Places> = {
   },
   saskatoon: {
     // Shops and street trees; the towers; the riverbank with most of the trees; the ride over Broadway Bridge.
-    scenes: [['broadway', 'ride=-106.6566,52.1193&look=90', 4], ['downtown', 'ride=-106.66,52.1296&look=180', 4], ['trail', 'ride=-106.65737,52.12594&look=50', 4], ['river', 'ride=wiggle&auto', 10]],
+    scenes: [['broadway', 'ride=-106.6566,52.1193&look=90', 4], ['downtown', 'ride=-106.66,52.1296&look=180', 4], ['trail', 'ride=-106.65737,52.12594&look=50', 4],
+      // The southeast: houses with a garage in front and their garages, on a street with two rows of parked cars.
+      ['rosewood', 'ride=-106.5563,52.0930&look=90', 4], ['river', 'ride=wiggle&auto', 10]],
     // From the hard places of the fidelity-check skill, at the junctions of the built pack.
-    junctions: [['Broadway and 12th, Five Corners', -106.65671, 52.11984], ['Broadway and 8th', -106.65676, 52.11463], ['University Bridge, west end', -106.65336, 52.13029], ['University Bridge, east end', -106.6435, 52.12891], ['19th under the freeway', -106.66814, 52.12438], ['3rd and Spadina, the roundabout', -106.66397, 52.12471]],
-    // From the streets west of downtown over the river to those east of Broadway: 3 km.
-    across: [[-106.68, 52.13], [-106.6425, 52.1165], [-106.65737, 52.12594], [-106.645, 52.132]],
+    junctions: [['Broadway and 12th, Five Corners', -106.65671, 52.11984], ['Broadway and 8th', -106.65676, 52.11463], ['University Bridge, west end', -106.65336, 52.13029], ['University Bridge, east end', -106.6435, 52.12891], ['19th under the freeway', -106.66814, 52.12438], ['3rd and Spadina, the roundabout', -106.66397, 52.12471],
+      ['8th and Preston', -106.6226, 52.1147], ['Taylor and Preston', -106.6228, 52.1074], ['Boychuk and Rosewood', -106.5731, 52.0914], ['Stonebridge Common and Gordon', -106.6246, 52.0828]],
+    // From Eastview over Circle Drive to the middle of Rosewood, 4 km; then the riverbank to the university.
+    across: [[-106.6103, 52.1032], [-106.5536, 52.0944], [-106.65737, 52.12594], [-106.645, 52.132]],
   },
   'new-york': {
     scenes: [['chrystie', 'ride=-73.9934,40.7199&look=240', 4], ['2nd-av', 'ride=-73.9907,40.7235&look=60', 4], ['bridge', 'ride=-73.9720,40.7135&look=160', 4], ['own-ride', 'ride=wiggle&auto', 10]],

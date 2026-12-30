@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { aboveOf, between, Flight, poseOf } from '../src/app/flight.ts'
-import { FROM_FINE, FROM_TENTH, openOverview, packOverview } from '../src/world/overview.ts'
+import { FROM_TENTH, openOverview, packOverview } from '../src/world/overview.ts'
 
 const home = { eye: [100, 50, 6] as [number, number, number], at: [105, 50, 5] as [number, number, number], fov: 62 }
 const flight = () => { const f = new Flight(() => 4, [-2000, -2000, 2000, 2000]); f.resize(1600, 900); return f }
@@ -35,8 +35,13 @@ test('a landing waits until the streets are there', async () => {
   for (let i = 0; i < 900; i++) f.step(1 / 60, home); await null; assert.ok(f.up && !down)
   f.ready = true; for (let i = 0; i < 300; i++) f.step(1 / 60, home); await null; await null; assert.ok(!f.up && down)
 })
+test('a city that reaches past 8 km keeps its far houses where they are, to half a metre, and the others keep their quarters', () => {
+  const head = { wide: [0, 0, 1, 1], near: [0, 0, 1, 1], tiles: ['0,0'], sources: {} } as never, file = (far: number) => openOverview(packOverview(head, [{ ring: [[far, -far], [far + 9, -far], [far, 8.3 - far]], foot: 1, top: 5, tile: 0, wall: 0, seed: 1 }], []).buffer as ArrayBuffer)
+  const near = file(8000), long = file(13100.3); assert.equal(near.grain, 0.25); assert.equal(long.grain, 0.5)
+  assert.ok(Math.abs(long.x[0] * long.grain - 13100.3) <= 0.26 && Math.abs(long.y[0] * long.grain + 13100.3) <= 0.26); assert.throws(() => file(17000), /too far/)
+})
 test('the overview file gives back what went in, to a quarter of a metre', () => {
   const ring: [number, number][] = [[-6000.1, 5000], [-5990, 5000.3], [-5990, 5010]], head = { wide: [0, 0, 1, 1], near: [0, 0, 1, 1], tiles: ['0,0'], sources: {} } as never
   const o = openOverview(packOverview(head, [{ ring, foot: 4.2, top: 30, tile: -1, wall: 1, seed: 9 }, { ring: ring.map(([x, y]) => [-x, -y]), foot: 480, top: 500, tile: 0, wall: 0, seed: 1 }], [{ p: [10, -20], high: 8, wide: 2 }]).buffer as ArrayBuffer)
-  assert.equal(o.count, 2); assert.ok(Math.abs(o.x[0] * FROM_FINE - ring[0][0]) <= 0.13 && Math.abs(o.y[3] * FROM_FINE + ring[0][1]) <= 0.13); assert.equal(o.foot[1] * FROM_TENTH, 480); assert.equal(o.tile[0], -1); assert.equal(o.trees.y[0], -20)
+  assert.equal(o.count, 2); assert.ok(Math.abs(o.x[0] * o.grain - ring[0][0]) <= 0.13 && Math.abs(o.y[3] * o.grain + ring[0][1]) <= 0.13); assert.equal(o.foot[1] * FROM_TENTH, 480); assert.equal(o.tile[0], -1); assert.equal(o.trees.y[0], -20)
 })

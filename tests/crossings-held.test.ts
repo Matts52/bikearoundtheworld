@@ -31,6 +31,7 @@ const NEVER: Record<string, [number, number, string, 'corner' | 'end'][]> = {
   'saskatoon': [
     [-106.65336, 52.13029, 'Spadina Crescent East, 24th Street East', 'corner'], [-106.66437, 52.12375, '19th Street East, 3rd Avenue South', 'corner'],
     [-106.64642, 52.11981, '12th Street East, Clarence Avenue South', 'corner'],
+    [-106.62256, 52.08557, 'Preston Avenue, Hunter Road, Cornish Road', 'corner'], [-106.60960, 52.10499, 'Taylor Street, Arlington Avenue', 'corner'],
   ],
   'new-york': [
     [-73.99846, 40.71342, 'Chatham Square, Worth Street, Mott Street, Park Row', 'corner'], [-73.99023, 40.71442, 'Rutgers Street, Canal Street, Essex Street', 'end'],
@@ -54,7 +55,7 @@ const NEVER: Record<string, [number, number, string, 'corner' | 'end'][]> = {
 }
 const NEAR = 40
 /** How many such ways each city has in all, so that a new one at a junction already listed is noticed. */
-const MOST: Record<string, number> = { 'sf-wiggle': 49, saskatoon: 4, 'new-york': 43, baku: 28 }
+const MOST: Record<string, number> = { 'sf-wiggle': 49, saskatoon: 6, 'new-york': 43, baku: 28 }
 for (const { id } of CITIES) {
   const city = pack(id)
   test(`${id}: every way over a street from a bikeway goes while its cars are held, and they wait until the rider is off the road`, { skip: city.skip }, () => {

@@ -7,12 +7,13 @@ import { Grid } from '../geo/polyline.ts'
 
 export interface City { settings: CitySettings; info: PackInfo; streets: PackStreets; data: PackCity; ground: Ground; far: Int16Array; graph: LaneGraph }
 
-export function openCity(info: PackInfo, streets: PackStreets, data: PackCity, ground: ArrayBuffer, far: ArrayBuffer): City {
+/** `ground` as it came, or already unpacked by someone who wants to take a breath in between. */
+export function openCity(info: PackInfo, streets: PackStreets, data: PackCity, ground: ArrayBuffer | Int16Array[], far: ArrayBuffer): City {
   if (info.version !== PACK_VERSION) throw new Error(`This city pack is version ${info.version}; the game needs ${PACK_VERSION}. Rebuild it.`)
   const settings = cityOf(info.id), graph = new LaneGraph(streets, data, settings), heights = new Int16Array(far)
   // A mapped shore goes first. Elsewhere low ground looks like the sea, unless heights are counted from another base, and only a pack that says so keeps riders out of it.
   const shore: Sea | undefined = streets.sea ? { rings: streets.sea, ...(typeof info.sea === 'object' ? { level: info.sea.level } : {}), ...(streets.flow ? { flow: streets.flow } : {}) } : info.base ? undefined : { below: SEA, ...(info.sea ? {} : { looks: true }) }
-  return { settings, info, streets, data, ground: new Ground(unpackGrids(new Int16Array(ground), info.ground).map((z, i) => ({ z, g: info.ground[i] })), info.base, decksOf(graph, data.decks ?? {}), { z: heights, g: info.far }, shore), far: heights, graph }
+  return { settings, info, streets, data, ground: new Ground((Array.isArray(ground) ? ground : unpackGrids(new Int16Array(ground), info.ground)).map((z, i) => ({ z, g: info.ground[i] })), info.base, decksOf(graph, data.decks ?? {}), { z: heights, g: info.far }, shore), far: heights, graph }
 }
 /** How wide each bridge is. Widths are INFERRED like those of streets; bridges side by side share the space between them, so no gap opens over the water. */
 function decksOf(graph: LaneGraph, heights: Record<number, number[]>): Deck[] {

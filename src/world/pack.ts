@@ -55,6 +55,8 @@ export interface PackEdge {
   parkL: boolean | null; parkR: boolean | null
   /** Nobody mapped the parking, but a bike path runs where the cars would stand, so none are drawn. Scores go on taking parking as unknown. */
   tightL?: true; tightR?: true
+  /** Nobody mapped the parking, but it is a main road that is fast, or that nothing is built near on this side, so no cars are drawn there. */
+  bareL?: true; bareR?: true
   /** Free space each side from the centre line to the nearest building, metres, at most 30. */
   roomL: number; roomR: number
   bridge: boolean
@@ -207,7 +209,12 @@ export function packHeights(z: Int16Array, nx: number): Int16Array {
 }
 export function unpackHeights(d: Int16Array, nx: number): Int16Array {
   const z = new Int16Array(d.length)
-  for (let k = 0; k < d.length; k++) { const i = k % nx, west = i ? z[k - 1] : 0, south = k >= nx ? z[k - nx] : 0, corner = i && k >= nx ? z[k - nx - 1] : 0; z[k] = d[k] + west + south - corner }
+  // Millions of heights at every start: the first row and column by themselves, so that the rest asks nothing.
+  for (let k = 0; k < nx && k < d.length; k++) z[k] = d[k] + (k ? z[k - 1] : 0)
+  for (let row = nx; row < d.length; row += nx) {
+    z[row] = d[row] + z[row - nx]
+    for (let k = row + 1; k < row + nx; k++) z[k] = d[k] + z[k - 1] + z[k - nx] - z[k - nx - 1]
+  }
   return z
 }
 /** Compressors work on bytes. Differences are small and of either sign, so the sign goes to the lowest bit, and all low bytes come before all high ones: a fifth less to download. Nothing is lost. */

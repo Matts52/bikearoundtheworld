@@ -17,6 +17,8 @@ import { arrived } from './stock.ts'
 type N = any // a node of three's shading language
 /** What the game fetches for it. */
 export interface FarFiles { data: ArrayBuffer; near: ImageBitmap; wide: ImageBitmap; wet: ImageBitmap }
+/** While riding, a block of the city whose tallest house is smaller than this is left out: height over distance, two dots of a screen 1080 high. A tower keeps its block in sight. */
+const TINY = 0.0022
 /** From this far above the street only the city from above is drawn; below it the streets are there too. */
 export const ALOFT = 330
 const dotted = (image: ImageBitmap, colour: boolean) => { const t = new THREE.Texture(image as never); t.flipY = false; t.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t }
@@ -38,6 +40,7 @@ export class Far {
   private worker: Worker
   private ground: THREE.Mesh | null = null
   private trees: THREE.Mesh | null = null
+  private blocks: { mesh: THREE.Mesh; box: Chunk['box']; tall: number }[] = []
   /** How far each tile of the pack has given way to its detailed self, 0 to 255; the first is for what lies beyond. */
   private state!: THREE.DataTexture
   private open = new Set<string>()
@@ -71,7 +74,7 @@ export class Far {
     this.edge.value.set(...head.wide)
     const pictures = { near: pack ? await packed(files.near) : dotted(files.near, true), wide: pack ? await packed(files.wide) : dotted(files.wide, true), wet: dotted(files.wet, false) }
     const look = this.houses(pictures, head)
-    for (const c of chunks) { this.group.add(this.chunk(c, look)); this.stats.triangles += c.ids.length / 3; this.stats.bytes += c.pos.byteLength + c.paint.byteLength + c.own.byteLength + c.ids.byteLength; await new Promise((ok) => setTimeout(ok)) }
+    for (const c of chunks) { const mesh = this.chunk(c, look); this.group.add(mesh); this.blocks.push({ mesh, box: c.box, tall: c.rise }); this.stats.triangles += c.ids.length / 3; this.stats.bytes += c.pos.byteLength + c.paint.byteLength + c.own.byteLength + c.ids.byteLength; await new Promise((ok) => setTimeout(ok)) }
     this.group.add((this.ground = this.land(land, pictures, head)), (this.trees = this.wood(trees, pictures, head)))
   }
   private shadow({ data, nx, ny, x, y, step }: Shade) {
@@ -155,8 +158,9 @@ export class Far {
   /** A tile now draws its own houses, or no longer does. */
   hide(key: string, open: boolean) { if (open) this.open.add(key); else this.open.delete(key) }
   /** Before each frame. `up`: metres the eye is above the street, or null while riding. True when only the city from above need be drawn. */
-  show(up: number | null, dt: number, whole = false): boolean {
+  show(up: number | null, dt: number, whole = false, eye?: { x: number; z: number }): boolean {
     const aloft = up !== null && (whole || up > ALOFT), data = this.state.image.data as Uint8Array, by = Math.max(1, Math.round(dt * 640))
+    for (const { mesh, box: [w, s, e, n], tall } of this.blocks) mesh.visible = up !== null || !eye || tall > TINY * Math.hypot(Math.max(w - eye.x, 0, eye.x - e), Math.max(s + eye.z, 0, -eye.z - n))
     let moved = false
     for (const [key, i] of this.index) { const want = !aloft && this.open.has(key) ? 255 : 0, is = data[i]; if (is !== want) { data[i] = is < want ? Math.min(want, is + by) : aloft ? 0 : Math.max(want, is - by); moved = true } }
     if (moved) this.state.needsUpdate = true

@@ -79,7 +79,7 @@ export interface CitySettings {
   covers: string; crossing: string
 }
 export const HOME = 'sf-wiggle'
-const datasf: FactSource = { name: 'DataSF', kind: 'city record', silence: 'unlisted' }, nyc: FactSource = { name: 'NYC Open Data', kind: 'city record', silence: 'unlisted' }, usgs: FactSource = { name: 'USGS', kind: 'survey', silence: 'unknown' }, yxe: FactSource = { name: 'City of Saskatoon', kind: 'city record', silence: 'none' }, canada: FactSource = { name: 'Natural Resources Canada', kind: 'survey', date: '2021', silence: 'unknown' }
+const datasf: FactSource = { name: 'DataSF', kind: 'city record', silence: 'unlisted' }, nyc: FactSource = { name: 'NYC Open Data', kind: 'city record', silence: 'unlisted' }, usgs: FactSource = { name: 'USGS', kind: 'survey', silence: 'unknown' }, yxe: FactSource = { name: 'City of Saskatoon', kind: 'city record', silence: 'none' }, canada: FactSource = { name: 'Natural Resources Canada', kind: 'survey', date: '2021 and 2022', silence: 'unknown' }
 /** A map lists what its mappers saw, so what it leaves out is not known. The dates are in the pack. */
 const osm: FactSource = { name: 'OpenStreetMap', kind: 'map', silence: 'unknown' }
 /** Read at its source in the state's joined-up text, docs/research/07-baku-data.md. A new law may start on 1 July 2027. */
@@ -101,14 +101,13 @@ export const CITIES: CitySettings[] = [
   {
     // 50 km/h where nothing else is posted: City of Saskatoon, residential speed limit review, June 2021. No record needs it today, except where the map and the city differ.
     id: 'saskatoon', name: 'Saskatoon', units: 'km/h', speed: 50 / 1.609344, allTrees: true, crossHeld: true,
-    // A building neither survey has a height for is drawn one storey high: the pack does not say which ones.
-    facts: { ground: canada, bikeways: { name: 'OpenStreetMap', kind: 'map', silence: 'unlisted' }, speeds: { ...yxe, silence: 'unknown' }, usual: { name: 'City of Saskatoon, residential speed limit review', kind: 'city record', date: '2021-06', silence: 'unknown' }, signals: yxe, signs: yxe, buildings: { ...canada, date: '2021, towers 2019' }, trees: { ...canada, silence: 'unlisted' } },
+    facts: { ground: canada, bikeways: { name: 'OpenStreetMap', kind: 'map', silence: 'unlisted' }, speeds: { ...yxe, silence: 'unknown' }, usual: { name: 'City of Saskatoon, residential speed limit review', kind: 'city record', date: '2021-06', silence: 'unknown' }, signals: yxe, signs: yxe, buildings: { ...canada, date: '2021 and 2022, towers 2019' }, trees: { ...canada, silence: 'unlisted' } },
     // The Meewasin Trail below the Bessborough; Five Corners, where Broadway starts.
     ride: { name: 'Over the river', detail: 'The riverbank trail and the Broadway Bridge to Five Corners', stops: [[-106.65737, 52.12594], [-106.6564, 52.1199]] },
     fogBank: false,
     wander: { at: [-106.65737, 52.12594], look: 50 },
-    drawn: 'A building neither survey has a height for is drawn one storey high, and nothing in the game marks which. Beyond the riding area most heights are estimated. The river lies as high as a survey found it in 2021; its current, waves and white water are ours and say nothing of the real river.',
-    covers: 'downtown, the river and the streets around Broadway', crossing: 'broadway main',
+    drawn: 'A building put up since the surveys is as high as its neighbours. What a house looks like is invented, to suit the years in which its part of the city was built. Beyond the riding area most heights are estimated. The river lies as high as a survey found it in 2021; its current, waves and white water are ours and say nothing of the real river.',
+    covers: 'downtown, the river, Broadway and the southeast: from 8th Street to Stonebridge, Lakeview, Briarwood and Rosewood', crossing: 'broadway main',
   },
   {
     // 25 mph unless signed since 7 November 2014: the city's own note on its list of speed limits (NYC Open Data, 5mad-ntua).

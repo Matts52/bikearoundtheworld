@@ -13,6 +13,8 @@ import { inkOf, NAMES, Pen, SURFACES } from './pen.ts'
 import { lookOf } from './parkland.ts'
 
 const TOP = 512, LEAF = 16
+/** From this far off squares without a picture are drawn nine at a time and show one point in four each way, metres: a twelfth of the triangles and a ninth of the draw calls. */
+const COARSE = 2000, SIDE = 3
 /** Beyond this many metres the ground is plain colours. */
 const REACH = 1500
 /** Width of a tile's picture: 3 cm a dot under the wheels. Edges are drawn between the dots, so they stay sharp. */
@@ -37,6 +39,8 @@ export class Land {
   private tiles = new Map<string, Tile>()
   /** Squares of the lattice where the pack has fine heights. The one at `x0`, `y0` fixes the lattice. */
   private roots: { x: number; y: number; plain: THREE.Mesh | null }[] = []
+  /** Nine squares at a time, for when they are far off. `few` leaves out those that the shore cuts: they stay as they are. */
+  private blocks = new Map<string, { squares: Land['roots']; few: THREE.Mesh | null; in: Set<Land['roots'][number]> }>()
   private x0 = 0
   private y0 = 0
   private frame = 0
@@ -61,9 +65,10 @@ export class Land {
     const grids = city.info.ground, x = (this.x0 = Math.min(...grids.map((g) => g.x))), y = (this.y0 = Math.min(...grids.map((g) => g.y))), sea = city.ground.shore
     if (sea && 'rings' in sea && (sea.level !== undefined || sea.flow)) { this.shore = new Grid(64); for (const ring of sea.rings) ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length], box = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])]; if (grids.some((g) => box[0] < g.x + g.nx * g.step + TOP && box[2] > g.x - TOP && box[1] < g.y + g.ny * g.step + TOP && box[3] > g.y - TOP)) this.shore!.add([a, b], box[0], box[1], box[2], box[3]) }) }
     for (let i = x; i < Math.max(...grids.map((g) => g.x + g.nx * g.step)); i += TOP) for (let j = y; j < Math.max(...grids.map((g) => g.y + g.ny * g.step)); j += TOP) if (grids.some((g) => i < g.x + g.nx * g.step && i + TOP > g.x && j < g.y + g.ny * g.step && j + TOP > g.y)) this.roots.push({ x: i, y: j, plain: null })
+    for (const r of this.roots) { const k = `${Math.floor((r.x - x) / TOP / SIDE)},${Math.floor((r.y - y) / TOP / SIDE)}`, b = this.blocks.get(k); if (b) b.squares.push(r); else this.blocks.set(k, { squares: [r], few: null, in: new Set() }) }
     waterline.value = sea && 'rings' in sea && sea.flow ? sea.level ?? DRY : DRY
-    const have = new Set(this.roots.map((r) => `${Math.floor((r.x - x) / TOP)},${Math.floor((r.y - y) / TOP)}`))
-    this.group.add(farLand(city, (px, py) => have.has(`${Math.floor((px - x) / TOP)},${Math.floor((py - y) / TOP)}`)))
+    const cols = Math.max(...this.roots.map((r) => Math.floor((r.x - x) / TOP))) + 1, have = new Uint8Array(cols * (Math.max(...this.roots.map((r) => Math.floor((r.y - y) / TOP))) + 1)); for (const r of this.roots) have[Math.floor((r.y - y) / TOP) * cols + Math.floor((r.x - x) / TOP)] = 1
+    this.group.add(farLand(city, (px, py) => { const i = Math.floor((px - x) / TOP), j = Math.floor((py - y) / TOP); return i >= 0 && i < cols && j >= 0 && have[j * cols + i] === 1 }))
     if (sea && 'rings' in sea && sea.flow) this.group.add(riverSheet(sea.rings, sea.flow))
   }
   private anisotropy: number
@@ -108,7 +113,14 @@ export class Land {
       for (const r of bald.slice(0, 1)) { r.plain = this.plain(r.x, r.y); this.group.add(r.plain) }
       this.unmade = bald.length > 1; if (bald.length > 1 && far(bald[1]) < REACH + TOP * 2) missing++
     }
-    for (const r of this.roots) { if (!r.plain) continue; const gap = bare.has(`${(r.x - this.x0) / TOP},${(r.y - this.y0) / TOP}`); r.plain.visible = !close.has(r) || gap; r.plain.position.y = close.has(r) ? -0.6 : 0 }
+    const distant = new Set<Land['roots'][number]>()
+    for (const b of this.blocks.values()) {
+      const off = Math.min(...b.squares.map(({ x, y }) => Math.hypot(Math.max(x - px, 0, px - x - TOP), Math.max(y - py, 0, py - y - TOP)))) > COARSE
+      if (off && !b.few && b.squares.every((r) => r.plain)) this.thin(b)
+      if (b.few) b.few.visible = off
+      if (off && b.few) for (const r of b.in) distant.add(r)
+    }
+    for (const r of this.roots) { if (!r.plain) continue; const gap = bare.has(`${(r.x - this.x0) / TOP},${(r.y - this.y0) / TOP}`); r.plain.visible = !distant.has(r) && (!close.has(r) || gap); r.plain.position.y = close.has(r) ? -0.6 : 0 }
     for (const t of this.tiles.values()) { t.mesh.visible = show.has(t); if (t.mesh.visible) t.used = this.frame; t.mesh.position.y = 0 }
     // Where a stand-in larger tile overlaps finer ones, sink it a little so the finer picture wins.
     if (missing) for (const t of show) if (t.size > LEAF) t.mesh.position.y = -0.02 * Math.log2(t.size / LEAF)
@@ -168,6 +180,18 @@ export class Land {
     }
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setAttribute('wet', new THREE.BufferAttribute(damp, 1))
     return new THREE.Mesh(geo, plainMaterial())
+  }
+  /** One mesh of few triangles for the squares of a block. */
+  private thin(b: { squares: Land['roots']; few: THREE.Mesh | null; in: Set<Land['roots'][number]> }) {
+    const w = 35, pick = [0, 1, 5, 9, 13, 17, 21, 25, 29, 33, 34], n = pick.length, whole = this.grids.get(w), own = b.squares.filter((r) => r.plain!.geometry.index === whole), g = new THREE.BufferGeometry(), ids: number[] = []
+    own.forEach((_, q) => { for (let j = 0; j + 1 < n; j++) for (let i = 0; i + 1 < n; i++) { const a = q * n * n + j * n + i; ids.push(a, a + 1, a + n + 1, a, a + n + 1, a + n) } })
+    for (const [name, size] of [['position', 3], ['normal', 3], ['color', 3], ['wet', 1]] as const) {
+      const out = new Float32Array(own.length * n * n * size); let o = 0
+      for (const r of own) { const from = r.plain!.geometry.attributes[name].array; for (const j of pick) for (const i of pick) for (let k = 0; k < size; k++) out[o++] = from[(j * w + i) * size + k] }
+      g.setAttribute(name, new THREE.BufferAttribute(out, size))
+    }
+    g.setIndex(ids); if (own.length) g.computeBoundingSphere()
+    b.few = new THREE.Mesh(g, plainMaterial()); b.few.visible = false; b.in = new Set(own); if (own.length) this.group.add(b.few)
   }
   private geometry(x0: number, y0: number, size: number) {
     const n = size <= 32 ? 16 : 32, step = size / n, w = n + 3, g = this.city.ground, level = g.water, known = level(x0, y0) !== undefined, river = isRiver(g), near = !known || !this.shore ? [] : [...this.shore.near(x0, y0, x0 + size, y0 + size)], wet = known ? new Uint8Array(w * w) : null
@@ -271,12 +295,12 @@ function brink(g: Ground, near: [Vec, Vec][], x0: number, y0: number, step: numb
 
 /** The hills beyond the pack: real heights, plain colour. */
 function farLand(city: City, fine: (x: number, y: number) => boolean) {
-  const { x, y, stepX, stepY, nx, ny } = city.info.far, z = city.far, base = city.info.base ?? 0, level = city.ground.water, water = city.streets.areas.filter((a) => a.kind === 'water' && a.ring.length > 40), pos = new Float32Array(nx * ny * 3), col = new Float32Array(nx * ny * 3), damp = new Float32Array(nx * ny), c = new THREE.Color()
+  const { x, y, stepX, stepY, nx, ny } = city.info.far, z = city.far, base = city.info.base ?? 0, level = city.ground.water, water = city.streets.areas.filter((a) => a.kind === 'water' && a.ring.length > 40), pos = new Float32Array(nx * ny * 3), col = new Float32Array(nx * ny * 3), damp = new Float32Array(nx * ny), WET = new THREE.Color(COLOUR.water), STEEP = new THREE.Color(city.settings.bare ? '#8d8471' : '#5f6a40'), FLAT = new THREE.Color('#807b70')
   const covered = (px: number, py: number, pad: number) => (pad ? [[pad, pad], [pad, -pad], [-pad, pad], [-pad, -pad]].every(([a, b]) => fine(px + a, py + b)) : fine(px, py))
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-    const k = j * nx + i, px = x + i * stepX, py = y + j * stepY, own = z[k] / 100 + base, sea = city.ground.isSea(px, py, own), h = sea ? level(px, py) ?? own : own, up = (z[Math.min(k + 1, j * nx + nx - 1)] - z[k]) / 100 / stepX, side = j + 1 < ny ? (z[k + nx] - z[k]) / 100 / stepY : 0
+    const k = j * nx + i, px = x + i * stepX, py = y + j * stepY, own = z[k] / 100 + base; let c = FLAT; const sea = city.ground.isSea(px, py, own), h = sea ? level(px, py) ?? own : own, up = (z[Math.min(k + 1, j * nx + nx - 1)] - z[k]) / 100 / stepX, side = j + 1 < ny ? (z[k + nx] - z[k]) / 100 / stepY : 0
     pos.set([px, covered(px, py, 0) ? h - 25 : h - 1.5, -py], k * 3)
-    if (sea || water.some((a) => within([px, py], a.ring))) { c.set(COLOUR.water); damp[k] = 1 } else if (Math.hypot(up, side) > 0.17) c.set(city.settings.bare ? '#8d8471' : '#5f6a40'); else c.set('#807b70')
+    if (sea || water.some((a) => within([px, py], a.ring))) { c = WET; damp[k] = 1 } else if (Math.hypot(up, side) > 0.17) c = STEEP
     col.set([c.r, c.g, c.b], k * 3)
   }
   const ids: number[] = []

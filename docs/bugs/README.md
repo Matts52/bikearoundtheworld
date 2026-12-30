@@ -73,6 +73,8 @@ Something the game does wrong today. A bug says what happens, what should happen
 | [BUG-67](bug-67-second-sky-photograph-never-shown.md) | The second photograph of the sky was never shown | Pictures, by the builder | Medium | fixed 2026-12-29 |
 | [BUG-68](bug-68-five-tests-fail-in-the-full-run.md) | Five tests of people and street things fail when every sample is tried | `npm run test:all`; the same before cycle 12 | Medium | open |
 | [BUG-69](bug-69-automatic-never-steps-down.md) | Automatic picks a heavy picture for a weak computer and never steps down | Matt's aim for a modest Windows laptop; then measured on a slowed Mac | High | mended in [cycle 12](../cycles/cycle-12-smooth-fast-riding.md); to be tried on Windows |
+| [BUG-70](bug-70-southeast-saskatoon-lights-limits-and-zones.md) | Southeast Saskatoon: lights, limits and zones that are missing or old | `fidelity-auditor` agent, cycle 13 | Medium | open |
+| [BUG-71](bug-71-southeast-saskatoon-ground-and-buildings.md) | Southeast Saskatoon: ground and buildings that are off | `fidelity-auditor` agent, cycle 13 | Low to medium | open |
 
 **Latent** means the fault is in the code and cannot be met in San Francisco or Saskatoon as they are built today. Each of these would show in Baku. BUG-2 to BUG-7 belong to [the Baku lifecycle](../cycles/baku-lifecycle.md), stage A. BUG-6 left that list on 2026-12-27: the Broadway and Stockton tunnels are downtown.
 

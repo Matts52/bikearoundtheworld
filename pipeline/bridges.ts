@@ -48,7 +48,8 @@ export function bridges(surface: Height, roof: Height, reachAll = Infinity): Req
       const low = filled(e, s), reach = Math.min(1.8, e.section.left - 0.3), z = [-1, -0.5, 0, 0.5, 1].map((o) => roof(...e.line.place(s, o * reach).p)).filter(Number.isFinite), high = Math.min(...z)
       // On a street that comes down from a bridge the solid end is highest at the bridge. What stands higher than the street could have come down from by here is not the street but something over it, such as an elevated railway, and says nothing.
       if (reachAll < Infinity) return z.length && high > low && high - low < Math.max(0, NEAR - Math.min(from[e.a] + s, from[e.b] + e.line.length - s)) * STEEPEST + 0.3 ? high : low
-      return z.length && high > low && high - low < 7 ? high : low
+      // Right at the end of a bridge the road can stand higher over the cut than that: 7.8 m on Vic Boulevard over the highway.
+      return z.length && high > low && high - low < (Math.min(from[e.a] + s, from[e.b] + e.line.length - s) <= 20 ? 9.5 : 7) ? high : low
     }
   }
 

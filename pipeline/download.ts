@@ -7,7 +7,7 @@ import { closedOn } from './baku.ts'
 import { HEIGHTS } from './baku-ground.ts'
 import { cutWindow } from './canada.ts'
 import { toNewYorkFeet } from './lambert.ts'
-import { type Area, AREAS, BAKU, type Box, chosen, DOWNTOWN, NEW_YORK, NEW_YORK_SURVEY, ORIGIN, PART, PILOT, SASKATOON, SURVEY, WEST } from './pilot-area.ts'
+import { type Area, AREAS, BAKU, type Box, chosen, DOWNTOWN, NEW_YORK, NEW_YORK_SURVEY, ORIGIN, PART, PILOT, RIVER, SASKATOON, SOUTHEAST, STONEBRIDGE, SURVEY, WEST } from './pilot-area.ts'
 import { type Box as Corners, parkBoxes, ROOFS as DEEP_ENOUGH, surveyCanopy, SURVEY as LASER } from './canopy.ts'
 import { aroundQuery, BAKU_ALSO, mark, streetsQuery } from './map-query.ts'
 import { BAKU_FROM_ORBIT, greenUrl, readPicture } from './green.ts'
@@ -159,36 +159,49 @@ const CANADA = { mark: -32767, plane: 'lambert' } as const
 const LIDAR = 'https://canelevation-dem.s3.ca-central-1.amazonaws.com/hrdem-lidar/SK-SouthSaskatchewanRiverValley_UTM13_part1_2021-1m'
 /** Flown in 2019, for roofs only: the 2021 surface leaves out whatever stands more than 38 m above the ground, which is every tower downtown. Stops short of the south-east. */
 const ROOFS = 'https://canelevation-dem.s3.ca-central-1.amazonaws.com/hrdem-lidar/SK-Saskatoon_2019-1m-dsm.tif'
+/** Flown in 2022 for maps of floods, east of about longitude -106.64: the southeast, where neither of the others looked. Ground and roofs. */
+const EAST = 'https://canelevation-dem.s3.ca-central-1.amazonaws.com/hrdem-lidar/NRCAN-FHIMP_PICAI_SK_MultipleAreas_UTM13_2022-1m'
 /** The national 30 m model, for the land beyond: the river valley survey does not reach that far. */
 const FAR = 'https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif'
 
 async function saskatoon(P: Area, save: Save) {
   // The one street record the city lists in its open data catalogue. Its server also answers for stop signs, trees, buildings and the cycling
   // guide, but the city has not published those as open data, so they are not used (docs/adr/0002-data-and-licences.md).
-  const roads = 'https://gisext.saskatoon.ca/arcgis/rest/services/OD/Transportation/MapServer/0/query', ask = {
-    where: 'ROAD_STATUS=1', geometry: `${P.west},${P.south},${P.east},${P.north}`, geometryType: 'esriGeometryEnvelope', inSR: '4326', outSR: '4326', orderByFields: 'OBJECTID', f: 'geojson',
-    outFields: 'OBJECTID,ROAD_ID,ROAD_TYPE,ONLINE_STREET_NAME,FROM_CONTROL,TO_CONTROL,SPEED_LIMIT,SPEED_ZONE_TYPE,TRAFFIC_DIRECTION',
-  }
-  await save('roads.geojson', `${roads}?${new URLSearchParams(ask)}`, async () => {
-    const features: unknown[] = []
-    for (;;) {
-      const page = JSON.parse((await get(`${roads}?${new URLSearchParams({ ...ask, resultOffset: String(features.length), resultRecordCount: '1000' })}`)).toString())
-      if (!page.features) throw new Error(`roads.geojson: ${JSON.stringify(page.error ?? 'no rows')}`)
-      features.push(...page.features)
-      if (page.features.length < 1000) break
+  const roads = 'https://gisext.saskatoon.ca/arcgis/rest/services/OD/Transportation/MapServer/0/query'
+  for (const [i, box] of P.boxes.entries()) {
+    const name = `roads${P.parts[i]}.geojson`, ask = {
+      where: 'ROAD_STATUS=1', geometry: `${box.west},${box.south},${box.east},${box.north}`, geometryType: 'esriGeometryEnvelope', inSR: '4326', outSR: '4326', orderByFields: 'OBJECTID', f: 'geojson',
+      outFields: 'OBJECTID,ROAD_ID,ROAD_TYPE,ONLINE_STREET_NAME,FROM_CONTROL,TO_CONTROL,SPEED_LIMIT,SPEED_ZONE_TYPE,TRAFFIC_DIRECTION',
     }
-    if (features.length < 500) throw new Error(`roads.geojson: suspicious row count ${features.length}`)
-    return Buffer.from(JSON.stringify({ type: 'FeatureCollection', features }))
-  })
+    await save(name, `${roads}?${new URLSearchParams(ask)}`, async () => {
+      const features: unknown[] = []
+      for (;;) {
+        const page = JSON.parse((await get(`${roads}?${new URLSearchParams({ ...ask, resultOffset: String(features.length), resultRecordCount: '1000' })}`)).toString())
+        if (!page.features) throw new Error(`${name}: ${JSON.stringify(page.error ?? 'no rows')}`)
+        features.push(...page.features)
+        if (page.features.length < 1000) break
+      }
+      if (features.length < 300) throw new Error(`${name}: suspicious row count ${features.length}`)
+      return Buffer.from(JSON.stringify({ type: 'FeatureCollection', features }))
+    })
+  }
   // When the city last changed the listed dataset. The rows carry no dates of their own.
   const item = 'https://www.arcgis.com/sharing/rest/content/items/57aa82f49fff4755b90c8305b5aecfae?f=json'
   await save('roads-item.json', item, () => get(item))
-  await openStreetMap(P, save, ['way[building]', 'relation[building]', 'way[natural=water]', 'relation[natural=water]', 'node[highway=crossing]', 'node[highway=stop]', 'node[highway=give_way]'])
+  for (const [i, box] of P.boxes.entries()) await openStreetMap(box, save, ['way[building]', 'relation[building]', 'way[natural=water]', 'relation[natural=water]', 'node[highway=crossing]', 'node[highway=stop]', 'node[highway=give_way]'], undefined, P.parts[i])
   await overpass(save)('around.json', aroundQuery(P))
-  const near: [number, number, number, number] = [P.west - 0.004, P.south - 0.0025, P.east + 0.004, P.north + 0.0025]
-  await Promise.all((['dtm', 'dsm'] as const).map((kind) => save(`${kind}.gz`, `${LIDAR}-${kind}.tif`, () => heights(`${LIDAR}-${kind}.tif`, near, 1, CANADA))))
+  const beside = ({ west, south, east, north }: Box): [number, number, number, number] => [west - 0.004, south - 0.0025, east + 0.004, north + 0.0025], near = beside(RIVER), rest = [SOUTHEAST, STONEBRIDGE]
+  const all = beside({ south: Math.min(...rest.map((b) => b.south)), west: Math.min(...rest.map((b) => b.west)), north: Math.max(...rest.map((b) => b.north)), east: Math.max(...rest.map((b) => b.east)) })
+  // The two surveys overlap between about -106.65 and -106.63. Each is taken where it looked; its window's other cells are gaps.
+  const west: typeof all = [all[0], all[1], -106.62, all[3]]
+  await Promise.all((['dtm', 'dsm'] as const).flatMap((kind) => [
+    save(`${kind}.gz`, `${LIDAR}-${kind}.tif`, () => heights(`${LIDAR}-${kind}.tif`, near, 1, CANADA)),
+    save(`${kind}-south.gz`, `${LIDAR}-${kind}.tif#${west}`, () => heights(`${LIDAR}-${kind}.tif`, west, 1, { ...CANADA, most: 0.7 })),
+    save(`${kind}-east.gz`, `${EAST}-${kind}.tif#${all}`, () => heights(`${EAST}-${kind}.tif`, all, 1, { ...CANADA, most: 0.3 })),
+  ]))
   await save('dsm-2019.gz', ROOFS, () => heights(ROOFS, near, 1, { ...CANADA, most: 0.6 }))
-  await save('dtm-far.gz', FAR, () => heights(FAR, [P.west - 0.067, P.south - 0.041, P.east + 0.067, P.north + 0.041], 30, CANADA))
+  // Its window grew with the area. The name of the first one stays, for the address says which it is.
+  await save('dtm-far.gz', `${FAR}#${[P.west, P.south, P.east, P.north]}`, () => heights(FAR, [P.west - 0.067, P.south - 0.041, P.east + 0.067, P.north + 0.041], 30, CANADA))
 }
 
 /** Baku: the map for nearly everything, and heights measured from orbit (docs/adr/0004-cities-without-official-records.md). */

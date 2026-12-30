@@ -143,12 +143,16 @@ export class LaneGraph {
     const root = (i: number): number => (up[i] === i ? i : (up[i] = root(up[i])))
     const join = (i: number, j: number) => { up[root(i)] = root(j) }
     const degree = (n: number) => this.at[n].filter((id) => this.edges[id].src.kind !== 'freeway').length
+    // A ramp of a freeway is no way for a rider, but its cars have a phase of the light where it meets a street.
+    const ramps = (n: number) => this.at[n].filter((id) => { const { src } = this.edges[id]; return src.kind === 'freeway' && !src.bridge })
     for (const e of this.edges) if (e.inner && e.line.length < 30) join(e.a, e.b)
     const nodeGrid = new Grid<number>(30)
     this.nodes.forEach((p, n) => { if (this.at[n].some((id) => this.edges[id].src.kind === 'street')) nodeGrid.add(n, p[0], p[1]) })
     const signalled = new Set<number>()
     for (const p of city.signals) {
-      const close = [...nodeGrid.around(p, 24)].filter((n) => dist(this.nodes[n], p) < 24 && degree(n) >= 3)
+      const by = [...nodeGrid.around(p, 24)].filter((n) => dist(this.nodes[n], p) < 24), usual = by.filter((n) => degree(n) >= 3)
+      // A light with no such junction stands where a ramp meets a street.
+      const close = usual.length ? usual : by.filter((n) => ramps(n).length > 0 && this.at[n].filter((id) => this.edges[id].src.kind === 'street').length >= 2)
       // A wide divided street crosses in two halves, which run opposite ways; the signal is recorded once, for both.
       const halves = (k: number, cross: string) => this.at[k].map((i) => this.edges[i]).filter(({ src: s }) => s.kind === 'street' && s.oneway && s.name && s.name !== cross).map((e) => ({ name: e.src.name, way: this.leaving(e, k) + (e.a === k ? 0 : Math.PI) }))
       const over = (from: number, at: number, cross: string, far: number, first: ReturnType<typeof halves>): number | null => {
@@ -182,19 +186,20 @@ export class LaneGraph {
       if (ends.length < 2) continue
       const id = this.junctions.length
       const p: Vec = [nodes.reduce((s, n) => s + this.nodes[n][0], 0) / nodes.length, nodes.reduce((s, n) => s + this.nodes[n][1], 0) / nodes.length]
-      const signal = roots.has(r) && ends.length >= 3, silent = this.rules.facts?.signs.silence === 'unknown' && ends.length >= 3
+      const ramp = roots.has(r) ? nodes.flatMap((n) => ramps(n).map((id) => ({ e: this.edges[id], n }))).filter(({ e }) => !(nodes.includes(e.a) && nodes.includes(e.b))) : []
+      const signal = roots.has(r) && ends.length + ramp.length >= 3, silent = this.rules.facts?.signs.silence === 'unknown' && ends.length >= 3
       const axes: number[] = []
+      const phase = (heading: number) => {
+        const off = (x: number) => Math.min(Math.abs(angleDiff(x, heading)), Math.abs(angleDiff(x + Math.PI, heading))), at = axes.findIndex((x) => off(x) < 0.61)
+        return at >= 0 ? at : axes.length < 3 ? axes.push(heading) - 1 : axes.map(off).indexOf(Math.min(...axes.map(off)))
+      }
       const approaches = ends.map(({ e, n }): Approach => {
         const heading = this.leaving(e, n) + Math.PI, dir: Dir = e.b === n ? 1 : -1
-        let group = 0
-        if (signal) {
-          const off = (x: number) => Math.min(Math.abs(angleDiff(x, heading)), Math.abs(angleDiff(x + Math.PI, heading)))
-          group = axes.findIndex((x) => off(x) < 0.61)
-          if (group < 0) { group = axes.length < 3 ? axes.push(heading) - 1 : axes.map(off).indexOf(Math.min(...axes.map(off))) }
-        }
+        const group = signal ? phase(heading) : 0
         const key = `${e.id}:${n}`, control: Control = stops.has(key) ? 'stop' : yields.has(key) ? 'yield' : signal ? 'signal' : 'none' // a side road beside a signal can have its own sign
         return { edge: e.id, dir, heading, control, unsure: unsure.has(key) || (silent && control === 'none' && e.src.kind === 'street'), button: buttons.has(key), group, junction: id }
       })
+      if (signal && axes.length < 2) for (const { e, n } of ramp) phase(this.leaving(e, n) + Math.PI)
       const radius = Math.max(...ends.map(({ e, n }) => dist(this.nodes[n], p) + (e.a === n ? e.trimA : e.trimB)))
       const marked = signal || city.crosswalks.some((c) => dist(c, p) < Math.max(14, radius))
       this.junctions.push({ id, nodes, p, radius, signal, groups: Math.max(1, axes.length), approaches, marked })

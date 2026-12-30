@@ -150,7 +150,7 @@ export class View {
   async overlook(files: FarFiles) { const far = await Far.make(this.city, files, this.packs, this.stand.outlines); if (this.skyline) { this.scene.remove(this.skyline.group); this.skyline = null } this.rising = null; for (const key of this.tiles.keys()) far.hide(key, true); this.far = far; this.stale = true; this.scene.add(far.group); this.firsts.add(far.group) }
   /** With the camera up over the city, leaves out what cannot be seen from there and reaches further. */
   private lift(above: Look['above'], dt: number) {
-    const c = this.camera, up = above ? above.eye[2] - this.city.ground.height(above.eye[0], above.eye[1]) : null, aloft = this.far?.show(up, dt, above?.whole) ?? false, near = up !== null && up > 60 ? 3 : 0.15, far = up !== null && up > 60 ? 40000 : 7000
+    const c = this.camera, up = above ? above.eye[2] - this.city.ground.height(above.eye[0], above.eye[1]) : null, aloft = this.far?.show(up, dt, above?.whole, c.position) ?? false, near = up !== null && up > 60 ? 3 : 0.15, far = up !== null && up > 60 ? 40000 : 7000
     // From high up the city must be plain to see: the layer melts away, and the air clears.
     const high = clamp(((up ?? 0) - 60) / 500, 0, 1), { bank } = this.sky.weather ?? {}
     air.bankThick.value = bank ? bank.thick * (1 - high) : 0; air.hidden.value = this.sky.hidden + Math.max(0, 9000 - this.sky.hidden) * high

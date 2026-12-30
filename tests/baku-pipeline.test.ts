@@ -36,7 +36,7 @@ const city = (more: (frame: Frame) => Partial<Records> = () => ({})) => async (f
     dates: { parkTrees: '', bikeways: DAY, speeds: '', stops: '', signals: '', buildings: '' }, ...more(frame),
   }
 }
-const blocks = (box: Box): Area => ({ id: 'baku-blocks', raw: '', name: 'Blocks of Baku', ...box, boxes: [box] })
+const blocks = (box: Box): Area => ({ id: 'baku-blocks', raw: '', name: 'Blocks of Baku', ...box, boxes: [box], parts: [''] })
 const CENTRE = blocks({ south: 40.3635, west: 49.827, north: 40.3798, east: 49.8495 }), NORTH = blocks({ south: 40.3872, west: 49.8635, north: 40.3907, east: 49.8685 })
 /** The pack as the game opens it. Its graph has the words of a city whose bikeways come from the map. */
 async function packOf(area: Area, osm: Osm[], records = city()) {

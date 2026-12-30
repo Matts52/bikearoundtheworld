@@ -47,7 +47,7 @@ export function sectionOf(e: PackEdge, f: PackBike | null, b: PackBike | null, m
     return { strips: [{ kind: 'bus', from: -h, to: h, dir: e.oneway ? 1 : 0 }], left: h, right: h, sidewalkL: 0, sidewalkR: 0, squeezed: false }
   }
   const alley = e.cls === 'service'
-  const quiet = !e.bridge && !e.noCars && !isLink(e), middle = median && !(e.bikeLeft && f?.parkingBarrier), parkL = alley ? false : e.parkL ?? (quiet && !e.tightL && !middle), parkR = alley ? false : e.parkR ?? (quiet && !e.tightR) // nobody is assumed to park on a bridge, in a turning lane, or where cars may not go
+  const quiet = !e.bridge && !e.noCars && !isLink(e), middle = median && !(e.bikeLeft && f?.parkingBarrier), parkL = alley ? false : e.parkL ?? (quiet && !e.tightL && !e.bareL && !middle), parkR = alley ? false : e.parkR ?? (quiet && !e.tightR && !e.bareR) // nobody is assumed to park on a bridge, in a turning lane, on a main road past open land, or where cars may not go
   // Beside a bus lane against the traffic, a car can only have come the way of the buses.
   const leftWay = e.oneway && !e.busB ? 1 : -1
   const attempt = (keepL: boolean, keepR: boolean, drive: number): Part[] => {

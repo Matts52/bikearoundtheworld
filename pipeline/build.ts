@@ -8,7 +8,7 @@ import { baku } from './baku.ts'
 import { isOneway } from './bikeways.ts'
 import { coverage } from './facts.ts'
 import { cm, count, type Frame, inTunnel, type Osm, type Records, type Report } from './frame.ts'
-import { type Area, AREAS, BAKU, chosen, DOWNTOWN, NEW_YORK, ORIGIN, PART, PILOT, SASKATOON } from './pilot-area.ts'
+import { type Area, AREAS, BAKU, chosen, DOWNTOWN, NEW_YORK, PILOT, SASKATOON } from './pilot-area.ts'
 import { roadside } from './kerb.ts'
 import { newYork } from './new-york.ts'
 import { areaKind, type ParkRecord, readParks, treeShapes } from './parks.ts'
@@ -34,14 +34,14 @@ const CITIES: Record<string, (frame: Frame) => Promise<Records>> = { [PILOT.id]:
 
 /** Builds the pack of one area into the folder OUT, from its raw files and its city's reading of them. */
 export async function build(AREA: Area, city: (frame: Frame) => Promise<Records>, { raw, taken }: Pick<Frame, 'raw' | 'taken'>, OUT: URL) {
-  const origin = AREA === PILOT ? ORIGIN : { lon: (AREA.west + AREA.east) / 2, lat: (AREA.south + AREA.north) / 2 }
+  const origin = AREA.origin ?? { lon: (AREA.west + AREA.east) / 2, lat: (AREA.south + AREA.north) / 2 }
   const { toLocal, toLonLat } = projection(origin)
   const pt = ([lon, lat]: number[]): Vec => { const [x, y] = toLocal(lon, lat); return [cm(x), cm(y)] }
   const [w, s] = pt([AREA.west, AREA.south]), [e, n] = pt([AREA.east, AREA.north])
   const bounds: Bounds = [w, s, e, n], boxes = AREA.boxes.map((b): Bounds => [...pt([b.west, b.south]), ...pt([b.east, b.north])])
   const inArea = (p: Vec, pad = 25) => onMap({ boxes }, p, -pad)
   /** A record in both boxes was fetched twice: the newer one counts. */
-  const parts = AREA.boxes.map((_, i) => (i ? PART : '')), fetched = (name: string, from = parts): Osm[] => { const all = new Map<string, Osm>(); for (const file of from.map((part) => `${name}${part}.json`)) for (const o of JSON.parse(raw(file).toString()).elements as Osm[]) { const key = `${o.type}${o.id}`; if (o.tags || !all.get(key)?.tags) all.set(key, o) } return [...all.values()] }
+  const { parts } = AREA, fetched = (name: string, from = parts): Osm[] => { const all = new Map<string, Osm>(); for (const file of from.map((part) => `${name}${part}.json`)) for (const o of JSON.parse(raw(file).toString()).elements as Osm[]) { const key = `${o.type}${o.id}`; if (o.tags || !all.get(key)?.tags) all.set(key, o) } return [...all.values()] }
   const report: Report = {}
   const osm = fetched('osm')
   const records = await city({ raw, taken, pt, toLonLat, inArea, osm })
@@ -364,6 +364,18 @@ export async function build(AREA: Area, city: (frame: Frame) => Promise<Records>
   }
   records.fit(streets, data)
   if (records.sides) data.sideUnsure = edges.flatMap((e, i) => { const b = data.bike[i]?.f; return unsided.has(e) && b && b.type !== 'shared' ? [i] : [] })
+  // ASSUMED: on a main road of 60 km/h or more nobody parks, nor on a side where the nearest building is far, as on 8th Street past the lots of its shops.
+  if (records.bareRoads) {
+    const FAST = 59 / 1.609344, FAR = 25, bare: PackEdge[] = []
+    edges.forEach((e, id) => {
+      if (e.kind !== 'street' || !/^(trunk|primary|secondary|unclassified)$/.test(e.cls)) return
+      const fast = (data.speed[id]?.mph ?? 0) >= FAST, open = (room: number) => fast || (e.cls !== 'unclassified' && room >= FAR)
+      if (e.parkL === null && open(e.roomL)) e.bareL = true
+      if (e.parkR === null && open(e.roomR)) e.bareR = true
+      if (e.bareL || e.bareR) bare.push(e)
+    })
+    report['main roads with no parked cars drawn, km'] = Math.round(bare.reduce((s, e) => s + new Line(e.pts).length, 0) / 100) / 10
+  }
   // Where a mapped bike path runs through the strip where parked cars are assumed, none are drawn. INFERRED from where the two lie.
   if (!records.parkBeside) {
     const near = new Grid<Line>(30); let count = 0, stay = 0
@@ -557,7 +569,7 @@ export async function build(AREA: Area, city: (frame: Frame) => Promise<Records>
   if (planted) { data.treeShapes = treeShapes(parkTrees); data.dates.parkTrees = planted.observed }
 
   // ---------- Places (OpenStreetMap only), each with a spot on a street a rider can reach
-  const { places, left: placesLeft } = readPlaces([...fetched('places'), ...fetched('buildings', parts.slice(1)).filter((o) => kindOfPlace(o.tags ?? {})?.what === 'tower').map((o) => ({ ...o, timestamp: records.sources.streets.taken }))], pt, (p) => inArea(p, 0), records.searched, records.quarters, records.halls)
+  const { places, left: placesLeft } = readPlaces([...fetched('places'), ...(AREA === PILOT ? fetched('buildings', parts.slice(1)) : []).filter((o) => kindOfPlace(o.tags ?? {})?.what === 'tower').map((o) => ({ ...o, timestamp: records.sources.streets.taken }))], pt, (p) => inArea(p, 0), records.searched, records.quarters, records.halls)
   const reachable = openStreets(graph, boxes), fly = findSpots(AREA.id, graph, reachable, toLocal)
   streets.spots = fly.spots
   report['places to fly to'] = { found: fly.spots.length, 'not on this map': fly.lost.join(', '), 'looking against a one-way street': fly.against.join(', ') } as unknown as Report[string]

@@ -6,8 +6,8 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { openPage } from './carry.ts'
 import { city, flag, has, inCity, open, placesOf } from './scenes.ts'
 
-/** The two places counted, where they are not a city's first two scenes. Saskatoon: the towers, and the riverbank with the river across the picture. */
-const TWO: Record<string, [string, string][]> = { saskatoon: [['downtown', 'ride=-106.66,52.1296&look=180'], ['riverbank', 'ride=-106.65737,52.12594&look=320']] }
+/** The two places counted, where they are not a city's first two scenes. Saskatoon: the towers, the riverbank with the river across the picture, and the houses of Rosewood. */
+const TWO: Record<string, [string, string][]> = { saskatoon: [['downtown', 'ride=-106.66,52.1296&look=180'], ['riverbank', 'ride=-106.65737,52.12594&look=320'], ['rosewood', 'ride=-106.5563,52.0930&look=90']] }
 const FILE = new URL('counts.json', import.meta.url), kept: Record<string, Record<string, number>> = existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8')) : {}
 const game = await open(4197), { page, problems, start, close } = await openPage(), over: string[] = []
 let bytes = 0, files = 0

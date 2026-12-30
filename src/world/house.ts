@@ -1,6 +1,6 @@
 // One building, worked out: which kind it is, how its walls are divided into windows, shops and doors, and the steps before its door. src/render draws it (facade-plan.ts) and solid.ts stops a rider at its steps.
 // Outlines, heights and what `Facts` say are records. All else is INVENTED.
-import type { Vec } from '../geo/coords.ts'
+import { projection, type Vec } from '../geo/coords.ts'
 import { area, clamp } from '../geo/polyline.ts'
 import { rng } from '../geo/random.ts'
 import { inCore } from './area.ts'
@@ -42,6 +42,14 @@ const across = (city: City, p: Vec) => {
   const lat = city.info.origin.lat + p[1] / 111_320, lon = city.info.origin.lon + p[0] / (111_320 * Math.cos((city.info.origin.lat * Math.PI) / 180)); let i = 1; while (i < RIVER.length - 1 && RIVER[i][1] < lat) i++
   const [a, b] = [RIVER[i - 1], RIVER[i]]; return lon > a[0] + ((b[0] - a[0]) * (lat - a[1])) / (b[1] - a[1])
 }
+/** Belts of Saskatoon by when most homes were built: the city's neighbourhood profiles of 2025, "Age of dwelling", from the census of 2021. Holliston 40% before 1960 and 46% to 1980, Eastview 85% from 1961 to 1980; Lakeview 61% from 1981 to 1990; Briarwood, Stonebridge and Rosewood 90% or more after 1990.
+ * The lines between them are Clarence Avenue, Circle Drive, Boychuk Drive and 8th Street: College Park, north of it, has streets that the city dates to 1966 to 1977. INFERRED for each house. */
+const CLARENCE = -106.6465, CIRCLE = [-106.6046, 52.0893], BOYCHUK = -106.5735, EIGHTH = 52.1148
+export const beltOf = (city: Pick<City, 'info'>, p: Vec): About['belt'] => {
+  if (city.info.id !== 'saskatoon') return undefined
+  const [lon, lat] = projection(city.info.origin).toLonLat(...p)
+  return lat < CIRCLE[1] && lon < CIRCLE[0] ? 'new' : lon < CLARENCE ? undefined : lat > 52.119 && lon < CIRCLE[0] ? undefined : lon < CIRCLE[0] || lat > EIGHTH ? 'sixties' : lon < BOYCHUK ? 'eighties' : 'new'
+}
 /** Streets with shops in them: which fronts have one is INVENTED where no name is on record. */
 const BUSY: Record<string, number> = { primary: 0.62, secondary: 0.62, tertiary: 0.5 }
 
@@ -59,7 +67,7 @@ export function houseOf(city: City, b: Building, named: Set<string>, afar?: numb
   const size = Math.abs(area(ring)), large = size > 700 || b.h > 17, shop = seen.some((s) => s.named) || (!stone && !!main && b.h > 3.2 && facts.use !== 'house' && (facts.use === 'mixed' || facts.use === 'shop' || chance() < (BUSY[main.street!] ?? 0.04) * (large ? 1.25 : 1)))
   // Houses on one stretch of street were often put up together, so half of them take their kind from the place and not from themselves.
   const run = rng(Math.imul(Math.floor(ring[0][0] / 38), 73856093) ^ Math.imul(Math.floor(ring[0][1] / 38), 19349663)), roll = chance() < 0.45 ? run() : chance()
-  const about: About = { facts, high: highest, floors: facts.floors ?? Math.max(1, Math.round(highest / 3.15)), size, front: main?.L ?? Math.sqrt(size), street: main?.street ?? null, shop, core: inCore(city.info, ring[0]), across: across(city, ring[0]) }
+  const about: About = { facts, high: highest, floors: facts.floors ?? Math.max(1, Math.round(highest / 3.15)), size, front: main?.L ?? Math.sqrt(size), street: main?.street ?? null, shop, core: inCore(city.info, ring[0]), across: across(city, ring[0]), belt: beltOf(city, ring[0]) }
   const sheet = SHEETS[city.info.id] ?? NEW_YORK, style = choose(sheet, about, roll)
   const tint: House['paint'] = facts.colour ? { tint: facts.colour, trim: '' } : b.look?.startsWith('#') ? { tint: b.look, trim: '' } : { tint: of(style.tints, chance), shift: [(chance() - 0.5) * 0.014, (chance() - 0.5) * 0.05, (chance() - 0.5) * 0.05], trim: '' }, paint = { ...tint, trim: of(style.trims, chance) }
   if (!stone) for (const s of seen) s.shop = shop && (s.named || s === main || (s.L > 5 && chance() < 0.55)); else for (const s of seen) s.shop = s.named

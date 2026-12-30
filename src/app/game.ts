@@ -18,7 +18,7 @@ import type { Dir, Edge, OnStreet } from '../world/graph.ts'
 import { apart } from '../world/ground.ts'
 import { masonryOf } from '../world/masonry.ts'
 import { noLight } from '../world/mouths.ts'
-import type { PackInfo, PackTile, Tall } from '../world/pack.ts'
+import { type PackInfo, type PackTile, type Tall, unpackGrids } from '../world/pack.ts'
 import { foundIds, type Place } from '../world/places.ts'
 import { outOfBox, Solid } from '../world/solid.ts'
 import { shownIn } from '../world/weather.ts'
@@ -153,7 +153,10 @@ export class Game {
     const text = (b: ArrayBuffer) => JSON.parse(new TextDecoder().decode(b))
     const [info, streets, data, ground, far] = await Promise.all([get('pack.json').then((r) => r.json()), get('streets.json').then(heights).then(text), get('city.json').then(heights).then(text), get('ground.bin').then(heights), get('far.bin').then((r) => r.arrayBuffer())])
     await tell(0.35, 'Connecting the lanes')
-    const game = new Game(openCity(info, streets, data, ground, far), store, seed ?? 1, (key) => get(`tiles/${key}.json?${info.hash}`, 10).then((r) => r.json() as Promise<PackTile>))
+    // In three pieces, so that the page is never still for long: the heights, the lanes, and what the game makes of them.
+    const breath = () => new Promise((done) => setTimeout(done, 0)), grids = unpackGrids(new Int16Array(ground), (info as PackInfo).ground); await breath()
+    const city = openCity(info, streets, data, grids, far); await breath()
+    const game = new Game(city, store, seed ?? 1, (key) => get(`tiles/${key}.json?${info.hash}`, 10).then((r) => r.json() as Promise<PackTile>))
     game.sky.source(get, heights, info.hash)
     if ((info as PackInfo).skyline) game.tall = () => get(`skyline.json?${info.hash}`, 30).then((r) => r.json() as Promise<Tall[]>)
     return game
