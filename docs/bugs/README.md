@@ -48,7 +48,7 @@ Something the game does wrong today. A bug says what happens, what should happen
 | [BUG-42](bug-42-freezes-just-after-the-start.md) | The game freezes for seconds just after a ride starts | Measurement | High | open; the first picture no longer freezes since [cycle 11](../cycles/cycle-11-many-hands.md), one frame of 100 to 125 ms is left, a cold driver not tested |
 | [BUG-43](bug-43-street-things-are-not-solid.md) | The bike rides through mailboxes, sheds, steps and planters | Reading the code | Medium | fixed in [cycle 11](../cycles/cycle-11-many-hands.md) but for sign posts, bikeway posts, tree guards and things in parks |
 | [BUG-44](bug-44-shop-floors-are-too-low.md) | Shop floors are 3 m high in New York, and long fronts on a slope get a tall blank base | Pictures | Medium | fixed in [cycle 11](../cycles/cycle-11-many-hands.md) |
-| [BUG-46](bug-46-memory-over-budget.md) | At high, New York holds 1.5 GB on the graphics card | Measurement | High | open; script's second copy halved in [cycle 12](../cycles/cycle-12-smooth-fast-riding.md), 1,177 to 563 MB; the card is still over budget and fills sooner |
+| [BUG-46](bug-46-memory-over-budget.md) | At high, New York holds 1.5 GB on the graphics card | Measurement | High | open; script's second copy halved in [cycle 12](../cycles/cycle-12-smooth-fast-riding.md), 1,177 to 508 MB; the card is still over budget and fills sooner |
 | [BUG-45](bug-45-things-appear-late.md) | Trees, cars and the rider show as plain shapes until their files arrive | Pictures | Medium | open |
 | [BUG-47](bug-47-flame-towers-wrong-shape.md) | The Flame Towers do not look like the ones in Baku | Matt, in play | High | fixed, `tests/baku-picture.test.ts` and pictures beside dated photos |
 | [BUG-48](bug-48-starting-a-city-blocks-six-seconds.md) | Starting a city does about six seconds of work on the page's thread | Measurement | High | open; about 6 s became 2.4 to 3.2 in [cycle 11](../cycles/cycle-11-many-hands.md), the target is 1.5 |
@@ -71,6 +71,8 @@ Something the game does wrong today. A bug says what happens, what should happen
 | [BUG-65](bug-65-water-brown-after-dark.md) | Water looks brown after dark | Pictures, by the builder | Low | open |
 | [BUG-66](bug-66-street-things-depend-on-loading-order.md) | A hydrant may stand or not by the order in which tiles arrive | Reading the code, in review; not seen | Low | open |
 | [BUG-67](bug-67-second-sky-photograph-never-shown.md) | The second photograph of the sky was never shown | Pictures, by the builder | Medium | fixed 2026-12-29 |
+| [BUG-68](bug-68-five-tests-fail-in-the-full-run.md) | Five tests of people and street things fail when every sample is tried | `npm run test:all`; the same before cycle 12 | Medium | open |
+| [BUG-69](bug-69-automatic-never-steps-down.md) | Automatic picks a heavy picture for a weak computer and never steps down | Matt's aim for a modest Windows laptop; then measured on a slowed Mac | High | mended in [cycle 12](../cycles/cycle-12-smooth-fast-riding.md); to be tried on Windows |
 
 **Latent** means the fault is in the code and cannot be met in San Francisco or Saskatoon as they are built today. Each of these would show in Baku. BUG-2 to BUG-7 belong to [the Baku lifecycle](../cycles/baku-lifecycle.md), stage A. BUG-6 left that list on 2026-12-27: the Broadway and Stockton tunnels are downtown.
 

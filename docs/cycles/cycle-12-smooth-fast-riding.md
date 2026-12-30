@@ -11,6 +11,7 @@ Goal: riding fast through the Wiggle works the machine less and does not stall a
 | C, BUG-58 | 1 | Pools move copies in place of writing all of them again | Copies written a second fall from 18,000 to hundreds; the same copies are drawn, held by a test |
 | D, [BUG-46](../bugs/bug-46-memory-over-budget.md) | 1 | Script lets go of pictures and shapes that the card has | Number arrays in New York fall by 400 MB |
 | Trial | 1 | Smoothing between frames off, for a reading | A number; a question for the `game-director` agent only if it is large |
+| E, [BUG-69](../bugs/bug-69-automatic-never-steps-down.md) | 0 | Automatic suits a weak computer. Added by Matt during the cycle: "this thing needs to work on a not great windows for reference and be relatively smooth" | A ride that cannot keep up goes to `low` by itself, and the next start remembers; a machine that can is left alone |
 | Question | 1 | Shadows kept between frames; the ground as rings that follow the rider | An answer with numbers, nothing built |
 
 ## Design
@@ -39,9 +40,10 @@ It answers research 17's question of whether 0.84 pictures a metre are needed. A
 |---|---|
 | A | **Done.** 800 squares from San Francisco and New York, 691 million bytes, none different (`scripts/probes/ground-same.ts`). A picture takes 6.9 to 7.2 ms in place of 10.1 to 10.5 |
 | B | **Done.** Most shapes sent in one frame 37 to 5. No frame over 25 ms in three runs; 99th percentile 14.2 to 15.3 ms |
-| C | **Done.** 17,941 copies walked a second to 40 moved. Tests compare what the card would hold with a plain count, over 400 steps |
-| D | **Done for D1 and D2.** Number arrays in New York 1,177 to 563 MB; pictures still held by script 356 to 50 MB |
+| C | **Done.** 17,941 copies walked a second to 40 moved. Bytes sent fall by about two thirds, not as much: for the smoothing between frames three.js sends where all copies of a list were, after any change to it. Tests compare what the card would hold with a plain count, over 400 steps |
+| D | **Done for D1 and D2.** Number arrays in New York 1,177 to 508 MB; pictures still held by script 356 to 50 MB |
 | Trial | Off, script falls by 0.5 ms a frame and the page's process by 2 to 5 points of a core. **Small: smoothing stays** |
+| E | **Done on a slowed Mac, not tried on Windows.** With the page's thread 4 times slower: 17 to 20 pictures a second for 17 seconds, one stop of 0.9 s, then 32. At full speed it stays at `high` with 60 |
 | Question | Answered above |
 
 **Speed at 11.4 m/s**, the same 200 m of the Wiggle, old build (`28b955e`) and new in turns, three pairs (`near-and-fast.ts --what fast --speeds 11.4`):
@@ -54,6 +56,8 @@ It answers research 17's question of whether 0.84 pictures a metre are needed. A
 | Frames over 16.7 ms, of 1,050 | 14, 12, 10 | 6, 2, 1 |
 | Script in a frame, mean, ms | 10.2, 10.0, 9.9 | 10.3, 10.1, 10.1 |
 
+- **After the review's repairs**, two more runs of the new build with the old between: 97.3 and 93.6% of a core against 106.9; worst frame 24.3 and 21.3 ms against 31.7; 99th percentile 16.1 and 15.4 against 16.6. The aims for frames still hold.
+- **On a weak processor steps A to D change little on average.** Page's thread 3 times slower, 8 m/s, two runs each: `low` 51 and 50 pictures a second against 45 and 53 before, `high` 32 and 30 against 33 and 32 (`scripts/probes/weak.ts`). What helps there is `low`, which is why Automatic must reach it.
 - **Standing still is as it was:** 58 to 61% of a core, 8 ms of script.
 - **The aim "at most a quarter more than standing" is missed.** It was about 70% more and is about 55% more. BUG-58 stays open for that.
 - **At 45 m/s in New York nothing is gained:** 86 and 100 frames over 33 ms, 91 before. No frame was held for a tile.
@@ -66,7 +70,22 @@ Measured on: M1 Pro, Chrome headless, WebGPU, 1920 by 1080, `high`, seed 1; pack
 
 Checked: `npm run check`; eight places in four cities beside the old build, the same but for where people and cars had got to; 43 places of San Francisco, and 21 of New York on WebGL 2, looked at.
 
-Not tested: **no independent review was made**, so step 6 of the cycle is open. A visible window, a steered ride, a hand on the view, 120 Hz, two dots per pixel, levels other than `high`, speed on WebGL 2 or outside San Francisco at 11.4 m/s, the card's own time, the fan. `npm run test:all` was not run.
+## Critique
+
+One independent review of the code (`code-reviewer` agent). It found a blocker by playing, and all six findings are mended:
+
+| Finding | Mended by |
+|---|---|
+| **Blocker:** a shape could be let go of after a frame that three.js had skipped; later the picture froze until the page was loaded again. Seen at the 4th click on the plain map | Script lets go only of lists that the card says it has. The reviewer's own script: 25 clicks, no error |
+| Trees that grow after being let go of had no size to sort by | The size is kept; a test |
+| Shadows on the street went out for up to 12 frames, 10 times in 25 s | Only for what no ring has drawn; 0 times in 25 s |
+| 54 MB of ground buffers kept for bridge decks in New York | Squares only |
+| "Only what changed is sent" was too strong | Said as it is, above |
+| The tests missed the blocker | Five tests more; the three main faults were put back and each made one fail |
+
+The repairs were checked by their builder, not reviewed again. Not reviewed: item E.
+
+Not tested: **a real Windows computer, or any weak graphics chip.** The slowed runs brake script only. They say nothing of built-in graphics, of fewer cores for the ground's workers, or of graphics memory shared with the rest, and `low` still holds about 1.1 GB. A visible window, a steered ride, a hand on the view, 120 Hz, two dots per pixel, levels other than `high`, speed on WebGL 2 or outside San Francisco at 11.4 m/s, the card's own time, the fan. `npm run test:all`: 456 of 461 pass; the other five fail in the same way before this cycle ([BUG-68](../bugs/bug-68-five-tests-fail-in-the-full-run.md)).
 
 Surprises:
 

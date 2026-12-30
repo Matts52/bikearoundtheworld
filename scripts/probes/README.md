@@ -27,6 +27,7 @@ npx vite build --minify false --outDir artifacts/dist-profile
 | `node scripts/probes/slowest.ts [--over 14]` | What are the slowest frames of a fast ride made of: programs written, records, shapes, pictures, a single pool? For [cycle 12](../../docs/cycles/cycle-12-smooth-fast-riding.md) | `dist/` | 1 min |
 | `node scripts/probes/ground-same.ts --old artifacts/base [--city new-york]` | Does the ground's worker paint the same pictures as an older build's, to the byte? | `dist/` and an older build | 1 min |
 | `node scripts/probes/look-round.ts [--dist artifacts/base]` | How much does the card hold before and after the rider looks once all the way round? | `dist/` | 40 s |
+| `node scripts/probes/weak.ts [--slow 3] [--levels low,high]` | How does each level ride with the page's thread slowed? Script only: it says nothing of a weak graphics chip | `dist/` | 1 min |
 | `node scripts/probes/rings.ts` | What does each ring of sun shadows cost in script and draws? | `dist/` | 40 s |
 
 Read them with care:

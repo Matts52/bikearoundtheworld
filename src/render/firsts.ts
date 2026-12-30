@@ -12,7 +12,13 @@ const weigh = (g: THREE.BufferGeometry) => { let n = 0; for (const a of lists(g)
 /** Says that nobody reads or changes the numbers of a shape again once the graphics card has them, so that script lets go of them. Not for shapes that share a list with others: the card forgets a shared list with the first of them. */
 export function once<G extends THREE.BufferGeometry>(g: G): G { if (!g.boundingSphere) g.computeBoundingSphere(); g.userData.once = true; return g }
 /** three.js asks a list that it has sent only for its kind and its count, and the count is kept apart. What belongs to copies changes, and stays. */
-const empty = (g: THREE.BufferGeometry) => { for (const a of lists(g)) if (!(a as Partial<THREE.InstancedInterleavedBuffer & THREE.InstancedBufferAttribute>).meshPerAttribute) a.array = new (a.array.constructor as new (n: number) => THREE.TypedArray)(0); g.userData.once = false }
+const empty = (g: THREE.BufferGeometry, sent: Sent) => { for (const a of lists(g)) if (sent(a) && !(a as Partial<THREE.InstancedInterleavedBuffer & THREE.InstancedBufferAttribute>).meshPerAttribute) a.array = new (a.array.constructor as new (n: number) => THREE.TypedArray)(0); g.userData.once = false }
+
+/** Whether the graphics card has a list. A frame can be asked for and not drawn: three.js draws the scene once for each turn of the screen, and a second picture in the same turn only copies the first. */
+export type Sent = (list: object) => boolean
+export const sentBy = (renderer: THREE.WebGPURenderer): Sent => { const b = renderer.backend as unknown as { has: (o: object) => boolean; get: (o: object) => { buffer?: unknown; bufferGPU?: unknown } }; return (l) => b.has(l) && !!(b.get(l).buffer ?? b.get(l).bufferGPU) }
+/** Frames after which a mesh that the renderer never draws is given up. */
+const TRIES = 8
 
 /** A list of copies that has never held any. Its numbers are all 0, and so is the size of a copy. */
 const idle = (m: THREE.Mesh) => !m.visible && (m.geometry as THREE.InstancedBufferGeometry).isInstancedBufferGeometry === true && (m.geometry as THREE.InstancedBufferGeometry).instanceCount === 0
@@ -23,7 +29,10 @@ export class Firsts {
   private met = new WeakSet<object>(); private known = new WeakSet<THREE.Object3D>(); private round = new WeakMap<THREE.Object3D, THREE.Sphere>()
   private frustum = new THREE.Frustum(); private view = new THREE.Matrix4()
   private root: THREE.Object3D
-  constructor(root: THREE.Object3D) { this.root = root }
+  private sent: Sent; private tries = new WeakMap<THREE.Object3D, number>()
+  constructor(root: THREE.Object3D, sent: Sent) { this.root = root; this.sent = sent }
+  /** It has been drawn, in the picture or in a ring of shadows. */
+  private has(m: THREE.Mesh) { for (const l of lists(m.geometry)) if (this.sent(l)) return true; return false }
   /** Takes note of everything in a group that was just put up. */
   add(o: THREE.Object3D) { o.traverse((m) => { if ((m as THREE.Mesh).geometry && !this.known.has(m) && (m.frustumCulled || idle(m as THREE.Mesh))) { this.known.add(m); this.waiting.push(m as THREE.Mesh) } }) }
   /** The same for all that is ever put into a group. */
@@ -53,16 +62,18 @@ export class Firsts {
       bytes += n; this.met.add(m.material); some++; full = fresh || some >= most
       if (copies) { const l = m as THREE.Mesh<THREE.InstancedBufferGeometry>; l.visible = true; l.geometry.instanceCount = 1; this.shown.push(l) } else {
         m.frustumCulled = false; this.drawn.push(m)
-        // Only in the picture, not in each ring of shadows as well: those follow the rider, not the camera, and meet it in their own time. A new material still needs its program for them.
-        if (!fresh && m.castShadow) { m.castShadow = false; this.shaded.push(m) }
+        // Only in the picture, not in each ring of shadows as well: those follow the rider, not the camera, and meet it in their own time. A new material still needs its program for them, and a mesh that a ring has drawn already must not lose its shadow.
+        if (!fresh && m.castShadow && !this.has(m)) { m.castShadow = false; this.shaded.push(m) }
       }
     }
     this.waiting.length = kept
   }
   /** Call just after. */
   after() {
-    for (const m of this.drawn) { m.frustumCulled = true; if (m.geometry.userData.once) empty(m.geometry) }
-    for (const m of this.shown) { m.visible = false; m.geometry.instanceCount = 0; if (m.geometry.userData.once) empty(m.geometry) }
+    // What was not drawn after all waits for its next turn, and script keeps its numbers.
+    const done = (m: THREE.Mesh) => { if (this.has(m)) { if (m.geometry.userData.once) empty(m.geometry, this.sent); return } const n = (this.tries.get(m) ?? 0) + 1; this.tries.set(m, n); if (n < TRIES) this.waiting.push(m) }
+    for (const m of this.drawn) { m.frustumCulled = true; done(m) }
+    for (const m of this.shown) { m.visible = false; m.geometry.instanceCount = 0; done(m) }
     for (const m of this.shaded) m.castShadow = true
     this.drawn.length = this.shown.length = this.shaded.length = 0
   }

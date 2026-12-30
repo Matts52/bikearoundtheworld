@@ -16,7 +16,7 @@ import { Camera } from './camera.ts'
 import { Heavens } from './sky.ts'
 import { Shade } from './shade.ts'
 import { Bounce } from './bounce.ts'
-import { Firsts } from './firsts.ts'
+import { Firsts, sentBy } from './firsts.ts'
 import { Lens } from './lens.ts'
 import { Land } from './land.ts'
 import { bayBridge } from './bay-bridge.ts'
@@ -55,7 +55,7 @@ interface Standing extends Block { group: THREE.Group; x: number; y: number }
 export class View {
   readonly renderer: THREE.WebGPURenderer
   private scene = new THREE.Scene()
-  private firsts = new Firsts(this.scene)
+  private firsts = new Firsts(this.scene, (l) => sentBy(this.renderer)(l))
   /** Where the picture is taken from: camera.ts. */
   readonly eye: Camera
   private camera: THREE.PerspectiveCamera
@@ -202,6 +202,8 @@ export class View {
   get backend() { return (this.renderer.backend as unknown as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL 2' }
   /** Whether the browser draws without a graphics chip. */
   get software() { const b = this.renderer.backend as unknown as { device?: { adapterInfo?: { isFallbackAdapter?: boolean; architecture?: string; description?: string } }; gl?: WebGL2RenderingContext }, i = b.device?.adapterInfo, x = b.gl?.getExtension('WEBGL_debug_renderer_info'); return i?.isFallbackAdapter === true || /swiftshader|llvmpipe|software/i.test(`${i?.architecture} ${i?.description} ${x ? b.gl!.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''}`) }
+  /** Who made the graphics chip and of which family it is, where WebGPU says so. */
+  get chip(): { vendor?: string; architecture?: string } { const i = (this.renderer.backend as unknown as { device?: { adapterInfo?: { vendor?: string; architecture?: string } } }).device?.adapterInfo; return { vendor: i?.vendor, architecture: i?.architecture } }
   /** Draw calls and triangles of the last frame. */
   info = { calls: 0, triangles: 0, painted: 0 }
   /** For the settings page: what draws, at what level, dots drawn and dots shown, frames a second, and an estimate of the graphics memory in use, MB. */
@@ -313,7 +315,7 @@ export class View {
     if (this.shade && this.heavens.sun.power > 0) { this.camera.getWorldDirection(this.ahead).setY(0).normalize(); this.shade.follow(this.scene, this.sun.target.position, this.ahead, way, cut) }
     this.bounce.update(look.above ? [this.camera.position.x, -this.camera.position.z] : b.p, way, this.heavens.sun.colour, look.quality === 'low' || this.sky.night >= 1 ? 0 : this.heavens.sun.power)
     this.heavens.dome.position.copy(this.camera.position)
-    const c = this.renderer.domElement; this.firsts.before(this.camera, this.beat.script); this.lens!.draw(c.width, c.height, this.pace.share, this.sky.exposure); this.firsts.after(); this.beat.script = performance.now() - began
+    const c = this.renderer.domElement; this.firsts.before(this.camera, this.beat.script); try { this.lens!.draw(c.width, c.height, this.pace.share, this.sky.exposure) } finally { this.firsts.after() } this.beat.script = performance.now() - began
     const r = this.renderer.info.render; this.info.calls = r.drawCalls; this.info.triangles = r.triangles; this.info.painted = this.land.painted
   }
 }

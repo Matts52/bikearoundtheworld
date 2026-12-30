@@ -5,6 +5,7 @@ import type { Vec } from '../geo/coords.ts'
 import { BAND, type Edges, edges, FAR, farLayer, farMaterial, hangPortrait, leafMaterial, openLeaves, pictures, woodMaterial } from './leaves.ts'
 import { type FormName, FORMS, grow, type Grown, type Tree3 } from './grow.ts'
 import { boxOf, furthest, type Item, type Kept, kept, nearest, Pool, Slots } from './pool.ts'
+import { once } from './firsts.ts'
 import type { Level } from './presets.ts'
 import { arrived, sheets } from './stock.ts'
 
@@ -18,7 +19,7 @@ export function planted(s: Sprout): Planted {
   return { p: s.p, m: NONE, off: 0, key: `${s.form} ${s.look}`, own: new Float32Array([s.p[0], s.foot, -s.p[1], s.turn, s.wide / 2, s.high, s.clear, s.r, s.gone, s.ever ? EVER : s.bare, size, farLayer(s.form, s.look), s.green.r, s.green.g, s.green.b, s.lean[0], s.turned.r, s.turned.g, s.turned.b, s.lean[1]]) }
 }
 
-const geometryOf = (g: Grown) => { const o = new THREE.InstancedBufferGeometry(), n = g.at.length / 3, data = new Float32Array(n * 15), b = new THREE.InterleavedBuffer(data, 15); for (let i = 0; i < n; i++) { data.set(g.at.subarray(i * 3, i * 3 + 3), i * 15); data.set(g.arm.subarray(i * 3, i * 3 + 3), i * 15 + 3); data.set(g.face.subarray(i * 3, i * 3 + 3), i * 15 + 6); data.set(g.uv.subarray(i * 2, i * 2 + 2), i * 15 + 9); data.set(g.more.subarray(i * 4, i * 4 + 4), i * 15 + 11) } for (const [name, size, at] of [['position', 3, 0], ['arm', 3, 3], ['normal', 3, 6], ['uv', 2, 9], ['more', 4, 11]] as const) o.setAttribute(name, new THREE.InterleavedBufferAttribute(b, size, at)); o.userData.once = true; o.setIndex(new THREE.BufferAttribute(n < 65536 ? new Uint16Array(g.ids) : g.ids, 1)); return o }
+const geometryOf = (g: Grown) => { const o = new THREE.InstancedBufferGeometry(), n = g.at.length / 3, data = new Float32Array(n * 15), b = new THREE.InterleavedBuffer(data, 15); for (let i = 0; i < n; i++) { data.set(g.at.subarray(i * 3, i * 3 + 3), i * 15); data.set(g.arm.subarray(i * 3, i * 3 + 3), i * 15 + 3); data.set(g.face.subarray(i * 3, i * 3 + 3), i * 15 + 6); data.set(g.uv.subarray(i * 2, i * 2 + 2), i * 15 + 9); data.set(g.more.subarray(i * 4, i * 4 + 4), i * 15 + 11) } for (const [name, size, at] of [['position', 3, 0], ['arm', 3, 3], ['normal', 3, 6], ['uv', 2, 9], ['more', 4, 11]] as const) o.setAttribute(name, new THREE.InterleavedBufferAttribute(b, size, at)); o.setIndex(new THREE.BufferAttribute(n < 65536 ? new Uint16Array(g.ids) : g.ids, 1)); return once(o) }
 /** A card with the picture of a whole tree: bare trunk below, crown above. */
 function card() { const g = new THREE.InstancedBufferGeometry(), rows: [number, number][] = [[-1, 0], [0, FAR.trunk], [FAR.over, 1]]; g.setAttribute('position', new THREE.Float32BufferAttribute(rows.flatMap(([y]) => [-1, y, 0, 1, y, 0]), 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(rows.flatMap(() => [0, 0, 1, 0, 0, 1]), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(rows.flatMap(([, v]) => [0, v, 1, v]), 2)); g.setIndex([0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4]); return g }
 
@@ -51,7 +52,7 @@ class Copies {
     for (const m of this.meshes) this.group.remove(m)
     this.data = data; this.buffer = new THREE.InstancedInterleavedBuffer(this.data, EACH)
     this.meshes = parts.map(([old, material]) => {
-      const g = new THREE.InstancedBufferGeometry(); g.userData.once = old.userData.once; g.setIndex(old.index); for (const [k, a] of Object.entries(old.attributes)) if (!k.startsWith('own')) g.setAttribute(k, a); for (let i = 0; i < 5; i++) g.setAttribute(`own${i}`, new THREE.InterleavedBufferAttribute(this.buffer!, 4, i * 4))
+      const g = new THREE.InstancedBufferGeometry(); g.userData.once = old.userData.once; g.boundingSphere = old.boundingSphere; g.setIndex(old.index); for (const [k, a] of Object.entries(old.attributes)) if (!k.startsWith('own')) g.setAttribute(k, a); for (let i = 0; i < 5; i++) g.setAttribute(`own${i}`, new THREE.InterleavedBufferAttribute(this.buffer!, 4, i * 4))
       const m = new THREE.Mesh(g, material); m.frustumCulled = false; m.castShadow = this.shadow; m.receiveShadow = true; m.matrixAutoUpdate = false; m.visible = false; g.instanceCount = 0; this.group.add(m); return m
     })
   }

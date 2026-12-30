@@ -158,7 +158,7 @@ export function pictures(d: Pick<Drawn, 'what' | 'grime' | 'room'>, slant: numbe
   const one = (levels: Level[]) => {
     const t = new THREE.DataTexture(levels[0].data, levels[0].width, levels[0].height, THREE.RGFormat); t.mipmaps = levels as never; t.generateMipmaps = false; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = slant; t.unpackAlignment = 1; t.needsUpdate = true
     // Once on the graphics card the bytes here are of no more use: the next picture of this size is drawn into them.
-    t.onUpdate = () => { spend(t); t.onUpdate = null; if (--left === 0 && d.room) crew().spare(d.what[0].width, d.grime !== null, d.room) }
+    t.onUpdate = () => { spend(t); t.onUpdate = null; if (--left === 0 && d.room && d.what[0].width === d.what[0].height) crew().spare(d.what[0].width, d.grime !== null, d.room) }
     return t
   }
   return { what: one(d.what), grime: d.grime && one(d.grime), bytes: [...d.what, ...(d.grime ?? [])].reduce((n, l) => n + l.data.length, 0) }
@@ -168,7 +168,7 @@ class Drawers {
   private crew: { worker: Worker; busy: number }[] = []
   private waiting = new Map<number, (d: Drawn) => void>()
   private next = 0
-  /** Room that pictures on the card have left behind, for others of the same size. */
+  /** Room that pictures on the card have left behind, for others of the same size. Squares only: the deck of a bridge has a size of its own, and is painted once. */
   private rooms = new Map<string, ArrayBuffer[]>()
   spare(w: number, dirty: boolean, room: ArrayBuffer) { const k = `${w} ${dirty}`, l = this.rooms.get(k); if (!l) this.rooms.set(k, [room]); else if (l.length < 6) l.push(room) }
   /** The longest a worker took for one square, milliseconds. */

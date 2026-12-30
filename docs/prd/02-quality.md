@@ -6,6 +6,8 @@ These are targets. What was measured, and on which machine, is in `docs/cycles`.
 
 Reference machine: a base Apple silicon laptop at 1920x1080. Record the exact model when first measured.
 
+Second reference, set by Matt on 2026-12-29: **a modest Windows laptop, where the game must be relatively smooth**. No model is named, no numbers are agreed and none has been tried ([BUG-69](../bugs/bug-69-automatic-never-steps-down.md)).
+
 | What | Budget |
 |---|--:|
 | Median frame, at Automatic | 16.7 ms (60 a second) |

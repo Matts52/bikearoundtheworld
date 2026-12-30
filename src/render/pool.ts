@@ -12,7 +12,7 @@ export interface Kept { slot: Int32Array; from: Float32Array<ArrayBuffer>[] }
 export const kept = (n: number, sizes: number[]): Kept => ({ slot: new Int32Array(n), from: sizes.map((k) => new Float32Array(n * k)) })
 /** Slots apart that are still sent in one piece, and the most pieces: beyond that all between the first and the last goes. */
 const GAP = 6, PIECES = 12
-/** Lists for the card in which each copy keeps its slot for as long as it is drawn, so only what changed is written and sent. The last one takes the place of one that leaves. */
+/** Lists for the card in which each copy keeps its slot for as long as it is drawn, so only what changed is written and sent. (For the smoothing between frames three.js also keeps where each copy was, and sends that list whole after a change.) The last one takes the place of one that leaves. */
 export class Slots {
   n = 0
   lists: Float32Array<ArrayBuffer>[]

@@ -90,6 +90,7 @@ export interface Saved {
   rodeBefore: boolean
   /** The city last played. */
   city: string
+  /** What Automatic came down to on this computer, once a ride has shown it. */ pick?: Quality
 }
 
 const KEY = 'bike-game', BEFORE = `${KEY}-before-free-roam`
@@ -131,7 +132,7 @@ function read(was: Old): Saved {
   const sum = rides.reduce((t, r) => t + r.metres, 0)
   // A hidden city opens from the address bar only. What was saved there stays, under its own mark.
   const city = listed().some((c) => c.id === was.city) ? was.city as string : HOME
-  return { version: 2, settings: checked(was.settings, version), rides, metres: Math.max(sum, n(was.metres)), ridden: words('ridden'), found: words('found'), rodeBefore: was.rodeBefore === true, city }
+  return { version: 2, settings: checked(was.settings, version), rides, metres: Math.max(sum, n(was.metres)), ridden: words('ridden'), found: words('found'), rodeBefore: was.rodeBefore === true, city, ...(QUALITIES.includes(was.pick as Quality) ? { pick: was.pick as Quality } : {}) }
 }
 /** Was this made in that city? */
 export const madeIn = (x: { city?: string }, city: string) => (x.city ?? HOME) === city
