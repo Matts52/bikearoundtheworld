@@ -62,6 +62,8 @@ One round, by the `fidelity-auditor` and `code-reviewer` agents, who had not bui
 - **Of the sample drawn beforehand**, 10 blocks of 10 agree on direction, lanes and limit, and 9 junctions of 10 on who yields, the tenth being unverified. The city's own layers were the yardstick, so this is not a wholly separate source.
 - **Left:** [BUG-70](../bugs/bug-70-southeast-saskatoon-lights-limits-and-zones.md), [BUG-71](../bugs/bug-71-southeast-saskatoon-ground-and-buildings.md).
 
-Not tested: a Windows computer; a person riding it; photos of the streets; the seasons other than winter; memory on a long ride. `npm run test:all` still fails the five tests of [BUG-68](../bugs/bug-68-five-tests-fail-in-the-full-run.md), and no others; the same five fail on the version before.
+Pictures of the finished build: [Eastview](cycle-13-eastview.jpg), [Nutana Park](cycle-13-nutana-park.jpg), [Stonebridge](cycle-13-stonebridge.jpg), [Rosewood](cycle-13-rosewood.jpg), [Lakeview](cycle-13-lakeview-pond.jpg), [8th Street](cycle-13-8th-preston.jpg), [Clarence Avenue in winter](cycle-13-clarence-winter.jpg).
+
+Not tested: a Windows computer; a person riding it; photos of the streets; spring and summer; memory on a long ride. `npm run test:all` still fails the five tests of [BUG-68](../bugs/bug-68-five-tests-fail-in-the-full-run.md), and no others; the same five fail on the version before.
 
 Surprises: a test hung for ever because a light was red at the first moment and its clock stood still. The overview kept corners in numbers too small for a city 8 km wide.
