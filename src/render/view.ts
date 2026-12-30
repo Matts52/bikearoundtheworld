@@ -16,6 +16,7 @@ import { Camera } from './camera.ts'
 import { Heavens } from './sky.ts'
 import { Shade } from './shade.ts'
 import { Bounce } from './bounce.ts'
+import { Firsts } from './firsts.ts'
 import { Lens } from './lens.ts'
 import { Land } from './land.ts'
 import { bayBridge } from './bay-bridge.ts'
@@ -54,6 +55,7 @@ interface Standing extends Block { group: THREE.Group; x: number; y: number }
 export class View {
   readonly renderer: THREE.WebGPURenderer
   private scene = new THREE.Scene()
+  private firsts = new Firsts(this.scene)
   /** Where the picture is taken from: camera.ts. */
   readonly eye: Camera
   private camera: THREE.PerspectiveCamera
@@ -125,16 +127,16 @@ export class View {
     openSurfaces(this.packs).catch((e) => console.warn('No photographed surfaces', e));
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap
     const a = Math.min(16, this.renderer.getMaxAnisotropy())
-    await tell(0.45, 'Laying out the streets'); this.land = new Land(this.city, a); this.slabs = new Slabs(this.city); this.scene.add(this.land.group, this.slabs.group)
-    await tell(0.55, 'Mixing the paint'); this.looks = materials(); this.trims = new Trimmings(this.city, this.looks.solid); this.scene.add(this.trims.group); this.slant = a; this.still = new Still(this.city, a)
+    await tell(0.45, 'Laying out the streets'); this.land = new Land(this.city, a); this.slabs = new Slabs(this.city); this.scene.add(this.land.group, this.slabs.group); this.firsts.watch(this.land.group); this.firsts.watch(this.slabs.group)
+    await tell(0.55, 'Mixing the paint'); this.looks = materials(); this.trims = new Trimmings(this.city, this.looks.solid); this.scene.add(this.trims.group); this.firsts.watch(this.trims.group); this.slant = a; this.still = new Still(this.city, a)
     // Bridges are few and seen from afar, so they stand from the start and not tile by tile.
     if (this.city.ground.decks.size) { await tell(0.58, 'Building the bridges'); this.scene.add(bridges(this.city, rails, this.land.painter, a)); if (this.city.info.core) this.scene.add(viaducts(this.city)) }
     // Open water where the pack says low ground is the sea. A mapped shore is drawn with the ground (land.ts).
     if (this.city.info.sea === true) for (const m of [sea(this.city), piers(this.city), bayBridge(this.city)]) if (m) this.scene.add(m)
     // The sights are built a piece at a time, and the page gets a turn whenever a few milliseconds are used up.
     for (let work = sights(this.city), since = performance.now(); ; ) { const s = work.next(); if (s.done) { this.stand = s.value; break } if (performance.now() - since > 8) { await new Promise((ok) => setTimeout(ok)); since = performance.now() } }
-    for (const m of this.stand.meshes) this.scene.add(m)
-    await tell(0.6, 'Timing the lights'); this.signals = new Signals(this.city); this.movers = new Movers(this.city); this.walkers = new Walkers(this.city); this.weather = new Weather(this.city); this.scene.add(this.weather.group, this.movers.group, this.walkers.group, this.still.group)
+    for (const m of this.stand.meshes) { this.scene.add(m); this.firsts.add(m) }
+    await tell(0.6, 'Timing the lights'); this.signals = new Signals(this.city); this.movers = new Movers(this.city); this.walkers = new Walkers(this.city); this.weather = new Weather(this.city); this.scene.add(this.weather.group, this.movers.group, this.walkers.group, this.still.group); for (const g of [this.movers.group, this.movers.people.group, this.walkers.group, this.still.group, this.still.parked.group]) this.firsts.watch(g)
   }
   /** Puts up the tall buildings of the whole city. They come after the ride has begun. */
   rise(tall: Tall[]) { if (this.far) return; const late = new Set([...this.stand.late.values()].flat().flatMap((l) => [l.building, ...(l.also ?? []).map((o) => o.building)])); this.rising = Skyline.build(this.city, tall.filter((b) => !this.stand.skip.has(b.id) || late.has(b.id))) }
@@ -145,7 +147,7 @@ export class View {
   private way = new THREE.Vector3()
   /** The graphics card reads colours packed eight to one. */
   private get packs() { return this.backend === 'WebGPU' && this.renderer.hasFeature('texture-compression-bc') }
-  async overlook(files: FarFiles) { const far = await Far.make(this.city, files, this.packs, this.stand.outlines); if (this.skyline) { this.scene.remove(this.skyline.group); this.skyline = null } this.rising = null; for (const key of this.tiles.keys()) far.hide(key, true); this.far = far; this.stale = true; this.scene.add(far.group) }
+  async overlook(files: FarFiles) { const far = await Far.make(this.city, files, this.packs, this.stand.outlines); if (this.skyline) { this.scene.remove(this.skyline.group); this.skyline = null } this.rising = null; for (const key of this.tiles.keys()) far.hide(key, true); this.far = far; this.stale = true; this.scene.add(far.group); this.firsts.add(far.group) }
   /** With the camera up over the city, leaves out what cannot be seen from there and reaches further. */
   private lift(above: Look['above'], dt: number) {
     const c = this.camera, up = above ? above.eye[2] - this.city.ground.height(above.eye[0], above.eye[1]) : null, aloft = this.far?.show(up, dt, above?.whole) ?? false, near = up !== null && up > 60 ? 3 : 0.15, far = up !== null && up > 60 ? 40000 : 7000
@@ -180,7 +182,7 @@ export class View {
     for (const [key, job] of this.work) for (;;) {
       if (performance.now() >= end) return false
       const step = job.next()
-      if (step.done) { this.work.delete(key); this.tiles.set(key, step.value); this.scene.add(step.value.group); this.skyline?.hide(key, true); this.far?.hide(key, true); this.stale = true; break }
+      if (step.done) { this.work.delete(key); this.tiles.set(key, step.value); this.scene.add(step.value.group); this.firsts.add(step.value.group); this.skyline?.hide(key, true); this.far?.hide(key, true); this.stale = true; break }
     }
     while (this.rising) {
       if (performance.now() >= end) return false
@@ -311,7 +313,7 @@ export class View {
     if (this.shade && this.heavens.sun.power > 0) { this.camera.getWorldDirection(this.ahead).setY(0).normalize(); this.shade.follow(this.scene, this.sun.target.position, this.ahead, way, cut) }
     this.bounce.update(look.above ? [this.camera.position.x, -this.camera.position.z] : b.p, way, this.heavens.sun.colour, look.quality === 'low' || this.sky.night >= 1 ? 0 : this.heavens.sun.power)
     this.heavens.dome.position.copy(this.camera.position)
-    const c = this.renderer.domElement; this.lens!.draw(c.width, c.height, this.pace.share, this.sky.exposure); this.beat.script = performance.now() - began
+    const c = this.renderer.domElement; this.firsts.before(this.camera, this.beat.script); this.lens!.draw(c.width, c.height, this.pace.share, this.sky.exposure); this.firsts.after(); this.beat.script = performance.now() - began
     const r = this.renderer.info.render; this.info.calls = r.drawCalls; this.info.triangles = r.triangles; this.info.painted = this.land.painted
   }
 }

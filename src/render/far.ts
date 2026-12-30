@@ -11,6 +11,7 @@ import { waterColour } from './ground.ts'
 import { veil } from './sky.ts'
 import type { Sheet } from './stock-worker.ts'
 import type { Ask, Chunk, Ground, Net, Shade, Told } from './far-work.ts'
+import { once } from './firsts.ts'
 import { arrived } from './stock.ts'
 
 type N = any // a node of three's shading language
@@ -121,7 +122,7 @@ export class Far {
   private chunk(c: Chunk, look: THREE.Material) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(c.pos, 3)); g.setAttribute('paint', new THREE.BufferAttribute(c.paint, 4, true)); g.setAttribute('own', new THREE.BufferAttribute(c.own, 4, true)); g.setIndex(new THREE.BufferAttribute(c.ids, 1))
     const [w, s, e, n, t] = c.box; g.boundingSphere = new THREE.Sphere(new THREE.Vector3((w + e) / 2, t / 2, -(s + n) / 2), Math.hypot(e - w, n - s, t) / 2 + 5)
-    const m = new THREE.Mesh(g, look); m.matrixAutoUpdate = false; m.name = 'far-houses'; return m
+    const m = new THREE.Mesh(once(g), look); m.matrixAutoUpdate = false; m.name = 'far-houses'; return m
   }
   private land(l: Ground, pics: { near: THREE.Texture; wide: THREE.Texture; wet: THREE.Texture }, h: Overview) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(l.pos, 3)); g.setIndex(new THREE.BufferAttribute(l.ids, 1)); this.stats.bytes += l.pos.byteLength + l.ids.byteLength; this.stats.triangles += l.ids.length / 3

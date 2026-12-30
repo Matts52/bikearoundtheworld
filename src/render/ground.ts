@@ -6,7 +6,7 @@ import { air, noise, time } from './air.ts'
 import type { Ask, Drawn, Level } from './ground-worker.ts'
 import { NAMES, type Sheet, type Surface, type SurfaceName, SURFACES } from './pen.ts'
 import { holds } from './snow.ts'
-import { groundLayer, leaning, reading, stacks } from './stock.ts'
+import { groundLayer, leaning, reading, spend, stacks } from './stock.ts'
 
 type N = any // a node of three's shading language; its types say less than they cost
 /** What a city's surfaces look like where they differ from the common ones. JUDGED BY EYE from general knowledge of each city, not from records. */
@@ -153,11 +153,12 @@ export const leanUp = (slope: N): N => { const to: N = cameraPosition.sub(positi
 
 /** Pictures of one square of ground, to hang on its mesh. */
 export interface Pictures { what: THREE.DataTexture; grime: THREE.DataTexture | null; bytes: number }
-export function pictures(d: Pick<Drawn, 'what' | 'grime'>, slant: number): Pictures {
+export function pictures(d: Pick<Drawn, 'what' | 'grime' | 'room'>, slant: number): Pictures {
+  let left = d.grime ? 2 : 1
   const one = (levels: Level[]) => {
     const t = new THREE.DataTexture(levels[0].data, levels[0].width, levels[0].height, THREE.RGFormat); t.mipmaps = levels as never; t.generateMipmaps = false; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = slant; t.unpackAlignment = 1; t.needsUpdate = true
-    // Once on the graphics card the bytes here are of no more use.
-    t.onUpdate = () => { t.mipmaps = levels.map(({ width, height }) => ({ data: null, width, height })) as never; (t.image as { data: unknown }).data = null; t.onUpdate = null }
+    // Once on the graphics card the bytes here are of no more use: the next picture of this size is drawn into them.
+    t.onUpdate = () => { spend(t); t.onUpdate = null; if (--left === 0 && d.room) crew().spare(d.what[0].width, d.grime !== null, d.room) }
     return t
   }
   return { what: one(d.what), grime: d.grime && one(d.grime), bytes: [...d.what, ...(d.grime ?? [])].reduce((n, l) => n + l.data.length, 0) }
@@ -167,6 +168,9 @@ class Drawers {
   private crew: { worker: Worker; busy: number }[] = []
   private waiting = new Map<number, (d: Drawn) => void>()
   private next = 0
+  /** Room that pictures on the card have left behind, for others of the same size. */
+  private rooms = new Map<string, ArrayBuffer[]>()
+  spare(w: number, dirty: boolean, room: ArrayBuffer) { const k = `${w} ${dirty}`, l = this.rooms.get(k); if (!l) this.rooms.set(k, [room]); else if (l.length < 6) l.push(room) }
   /** The longest a worker took for one square, milliseconds. */
   worst = 0
   constructor() { if (typeof Worker !== 'undefined' && typeof document !== 'undefined') for (let i = 0; i < Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 4) - 2)); i++) { const c = { worker: new Worker(new URL('./ground-worker.ts', import.meta.url), { type: 'module' }), busy: 0 }; c.worker.onmessage = (e: MessageEvent<Drawn>) => { c.busy--; this.worst = Math.max(this.worst, e.data.ms); const f = this.waiting.get(e.data.id); this.waiting.delete(e.data.id); f?.(e.data) }; this.crew.push(c) } }
@@ -175,8 +179,9 @@ class Drawers {
   get room() { return this.crew.length ? this.crew.length * 2 : Infinity }
   draw(sheet: Sheet, w: number, h: number, dirty: boolean, done: (d: Drawn) => void) {
     const id = this.next++, c = this.crew.reduce((a, b) => (b.busy < a.busy ? b : a), this.crew[0])
-    if (!c) { done({ id, what: [{ data: new Uint8Array([0, NAMES.indexOf('paved')]), width: 1, height: 1 }], grime: null, ms: 0 }); return }
-    c.busy++; this.waiting.set(id, done); c.worker.postMessage({ id, sheet, w, h, dirty } satisfies Ask, [sheet.ops.buffer])
+    if (!c) { done({ id, what: [{ data: new Uint8Array([0, NAMES.indexOf('paved')]), width: 1, height: 1 }], grime: null, ms: 0, room: null }); return }
+    const room = this.rooms.get(`${w} ${dirty}`)?.pop()
+    c.busy++; this.waiting.set(id, done); c.worker.postMessage({ id, sheet, w, h, dirty, room } satisfies Ask, room ? [sheet.ops.buffer, room] : [sheet.ops.buffer])
   }
 }
 let all: Drawers | null = null

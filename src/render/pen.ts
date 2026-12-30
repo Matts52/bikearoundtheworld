@@ -82,42 +82,51 @@ export class Pen {
 type Ctx = OffscreenCanvasRenderingContext2D
 /** Surfaces are drawn in colours far apart, so that a dot on the edge between two can be told from either. */
 export const codeOf = (n: number): [number, number, number] => [(n * 5 + 3) & 255, (n * 91 + 40) & 255, (n * 37 + 200) & 255]
-const MARK_RGB = ['#ff0000', '#00ff00', '#0000ff', '#ff00ff'], hex = ([r, g, b]: number[]) => `rgb(${r},${g},${b})`
-/** Draws what a pen wrote on three canvases. `shrink`: how much smaller the grime sheet is than the others. */
+const hex = ([r, g, b]: number[]) => `rgb(${r},${g},${b})`, GROUND_INK = NAMES.map((_, n) => hex(codeOf(n))), MARK_INK = ['#ff0000', '#00ff00', '#0000ff', '#ff00ff']
+/** What is drawn next, and how. Kept out here and not in functions made for each picture: the browser would compile those again for every one (research 17). */
+const FILL = 0, STROKE = 1, TEXT = 2, now = { how: FILL as 0 | 1 | 2, path: null as Path2D | null, rule: 'nonzero' as CanvasFillRule, width: 1, cap: 'butt' as CanvasLineCap, join: 'miter' as CanvasLineJoin, font: '', text: '', x: 0, y: 0, wide: 0 }
+function mark(c: Ctx, colour: string, mix: GlobalCompositeOperation) {
+  c.globalCompositeOperation = mix; c.fillStyle = c.strokeStyle = colour
+  if (now.how === FILL) c.fill(now.path!, now.rule)
+  else if (now.how === STROKE) { c.lineWidth = now.width; c.lineCap = now.cap; c.lineJoin = now.join; c.stroke(now.path!) }
+  else { c.font = now.font; c.textAlign = 'center'; c.fillText(now.text, now.x, now.y, now.wide) }
+  c.globalCompositeOperation = 'source-over'
+}
+const used = [false, false, false]
+function ink(sheets: [Ctx, Ctx, Ctx], sheet: number, n: number, much: number) {
+  if (sheet === 0) { mark(sheets[0], GROUND_INK[n], 'source-over'); for (let k = 1; k < 3; k++) if (used[k]) mark(sheets[k], '#000', 'destination-out'); return } // new ground buries the marks and the dirt under it
+  used[sheet] = true
+  // Dirt is red and leaves are green, and each adds to its own.
+  if (sheet === 1) mark(sheets[1], MARK_INK[n], 'source-over'); else mark(sheets[2], n ? `rgba(0,255,0,${much})` : `rgba(255,0,0,${much})`, 'lighter')
+}
+/** Wipes three canvases and draws on them what a pen wrote. `shrink`: how much smaller the grime sheet is than the others. They are left as they were found but for the picture. */
 export function play({ ops, words }: Sheet, sheets: [Ctx, Ctx, Ctx], shrink: number) {
-  let path = new Path2D(), used = [false, false, false]
-  for (const c of sheets) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1 }
-  const all = (f: (c: Ctx) => void) => { for (const c of sheets) f(c) }
-  const ink = (sheet: number, n: number, much: number, draw: (c: Ctx) => void) => {
-    const c = sheets[sheet]
-    if (sheet === 0) { c.fillStyle = c.strokeStyle = hex(codeOf(n)); draw(c); for (const k of [1, 2]) if (used[k]) { sheets[k].globalCompositeOperation = 'destination-out'; sheets[k].fillStyle = sheets[k].strokeStyle = '#000'; draw(sheets[k]); sheets[k].globalCompositeOperation = 'source-over' } return } // new ground buries the marks and the dirt under it
-    used[sheet] = true
-    if (sheet === 1) { c.fillStyle = c.strokeStyle = MARK_RGB[n]; draw(c); return }
-    // Dirt is red and leaves are green, and each adds to its own.
-    c.globalCompositeOperation = 'lighter'; c.fillStyle = c.strokeStyle = n ? `rgba(0,255,0,${much})` : `rgba(255,0,0,${much})`; draw(c); c.globalCompositeOperation = 'source-over'
-  }
+  used[1] = used[2] = false; now.path = new Path2D(); let deep = 0
+  for (const c of sheets) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, c.canvas.width, c.canvas.height) }
   for (let i = 0; i < ops.length;) {
-    const o = (k: number) => ops[i + k]
+    const a = ops[i + 1], b = ops[i + 2], d = ops[i + 3], e = ops[i + 4]
     switch (ops[i]) {
-      case OP.set: sheets.forEach((c, k) => { const f = k === 2 ? 1 / shrink : 1; c.setTransform(o(1) * f, o(2) * f, o(3) * f, o(4) * f, o(5) * f, o(6) * f) }); i += 7; break
-      case OP.begin: path = new Path2D(); i += 1; break
-      case OP.move: path.moveTo(o(1), o(2)); i += 3; break
-      case OP.line: path.lineTo(o(1), o(2)); i += 3; break
-      case OP.close: path.closePath(); i += 1; break
-      case OP.arc: path.arc(o(1), o(2), o(3), o(4), o(5)); i += 6; break
-      case OP.oval: path.ellipse(o(1), o(2), o(3), o(4), o(5), o(6), o(7)); i += 8; break
-      case OP.rect: path.rect(o(1), o(2), o(3), o(4)); i += 5; break
-      case OP.fill: { const rule = o(4) ? 'evenodd' : 'nonzero'; ink(o(1), o(2), o(3), (c) => c.fill(path, rule)); i += 5; break }
-      case OP.stroke: { const w = o(4), cap = o(5) ? 'round' : 'butt', join = o(6) ? 'round' : 'miter'; ink(o(1), o(2), o(3), (c) => { c.lineWidth = w; c.lineCap = cap; c.lineJoin = join; c.stroke(path) }); i += 7; break }
-      case OP.save: all((c) => c.save()); i += 1; break
-      case OP.restore: all((c) => c.restore()); i += 1; break
-      case OP.clip: { const rule = o(1) ? 'evenodd' : 'nonzero'; all((c) => c.clip(path, rule)); i += 2; break }
-      case OP.shift: all((c) => c.translate(o(1), o(2))); i += 3; break
-      case OP.turn: all((c) => c.rotate(o(1))); i += 2; break
-      case OP.scale: all((c) => c.scale(o(1), o(2))); i += 3; break
-      case OP.dash: { const list = [...ops.subarray(i + 2, i + 2 + o(1))]; all((c) => c.setLineDash(list)); i += 2 + o(1); break }
-      case OP.text: { const [font, text] = [words[o(4)], words[o(4) + 1]], x = o(5), y = o(6), w = o(7); ink(o(1), o(2), o(3), (c) => { c.font = font; c.textAlign = 'center'; c.fillText(text, x, y, w) }); i += 8; break }
+      case OP.set: for (let k = 0; k < 3; k++) { const f = k === 2 ? 1 / shrink : 1; sheets[k].setTransform(a * f, b * f, d * f, e * f, ops[i + 5] * f, ops[i + 6] * f) } i += 7; break
+      case OP.begin: now.path = new Path2D(); i += 1; break
+      case OP.move: now.path.moveTo(a, b); i += 3; break
+      case OP.line: now.path.lineTo(a, b); i += 3; break
+      case OP.close: now.path.closePath(); i += 1; break
+      case OP.arc: now.path.arc(a, b, d, e, ops[i + 5]); i += 6; break
+      case OP.oval: now.path.ellipse(a, b, d, e, ops[i + 5], ops[i + 6], ops[i + 7]); i += 8; break
+      case OP.rect: now.path.rect(a, b, d, e); i += 5; break
+      case OP.fill: now.how = FILL; now.rule = e ? 'evenodd' : 'nonzero'; ink(sheets, a, b, d); i += 5; break
+      case OP.stroke: now.how = STROKE; now.width = e; now.cap = ops[i + 5] ? 'round' : 'butt'; now.join = ops[i + 6] ? 'round' : 'miter'; ink(sheets, a, b, d); i += 7; break
+      case OP.save: deep++; for (const c of sheets) c.save(); i += 1; break
+      case OP.restore: if (deep > 0) { deep--; for (const c of sheets) c.restore() } i += 1; break
+      case OP.clip: { const rule = a ? 'evenodd' : 'nonzero'; for (const c of sheets) c.clip(now.path, rule); i += 2; break }
+      case OP.shift: for (const c of sheets) c.translate(a, b); i += 3; break
+      case OP.turn: for (const c of sheets) c.rotate(a); i += 2; break
+      case OP.scale: for (const c of sheets) c.scale(a, b); i += 3; break
+      case OP.dash: { const list = Array.from(ops.subarray(i + 2, i + 2 + a)); for (const c of sheets) c.setLineDash(list); i += 2 + a; break }
+      case OP.text: now.how = TEXT; now.font = words[e]; now.text = words[e + 1]; now.x = ops[i + 5]; now.y = ops[i + 6]; now.wide = ops[i + 7]; ink(sheets, a, b, d); i += 8; break
       default: throw new Error(`pen: ${ops[i]}`)
     }
   }
+  // Also what a picture left open, or its clip would hold for every picture after it.
+  for (const c of sheets) for (let k = 0; k <= deep; k++) c.restore()
 }

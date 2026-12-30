@@ -24,6 +24,10 @@ npx vite build --minify false --outDir artifacts/dist-profile
 | `node scripts/probes/arrivals.ts` | What is made around the rider in a second: tiles, ground pictures, pool refills? Whose shapes reach the card, and what were the frames that took in the most made of? | `dist/` | 1 min |
 | `node scripts/probes/refresh.ts --dist artifacts/dist-profile [--skip]` | How many objects does three.js go through whole in a frame, whose, and why? | the second build | 1 min |
 | `node scripts/probes/held.ts [--city new-york] [--carry 25]` | What holds memory, on the card and in script, by owner? Which pictures does script still hold after sending? What are the shapes made of? For [BUG-46](../../docs/bugs/bug-46-memory-over-budget.md) | `dist/` | 1 min |
+| `node scripts/probes/slowest.ts [--over 14]` | What are the slowest frames of a fast ride made of: programs written, records, shapes, pictures, a single pool? For [cycle 12](../../docs/cycles/cycle-12-smooth-fast-riding.md) | `dist/` | 1 min |
+| `node scripts/probes/ground-same.ts --old artifacts/base [--city new-york]` | Does the ground's worker paint the same pictures as an older build's, to the byte? | `dist/` and an older build | 1 min |
+| `node scripts/probes/look-round.ts [--dist artifacts/base]` | How much does the card hold before and after the rider looks once all the way round? | `dist/` | 40 s |
+| `node scripts/probes/rings.ts` | What does each ring of sun shadows cost in script and draws? | `dist/` | 40 s |
 
 Read them with care:
 

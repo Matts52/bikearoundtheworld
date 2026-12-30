@@ -40,11 +40,14 @@ export function swap(old: THREE.Texture, now: THREE.Texture) { for (const n of r
 /** Sends a picture to the graphics card now and not in the frame that first shows it. The view gives it the renderer; without one, as in tests, nothing is sent. */
 export const card: { upload: ((t: THREE.Texture) => void) | null; /** Whether it takes some layers of a stack without the rest: WebGL 2 does not. */ parts: boolean } = { upload: null, parts: false }
 const turn = () => new Promise((ok) => setTimeout(ok))
-/** Sends a stack of pictures a few at a time, about 8 MB in one turn of the page: all at once they would hold up a frame. */
+/** Lets go of the bytes of a picture that the graphics card has and nobody changes again. Its size stays. */
+export function spend(t: THREE.Texture) { const { mipmaps } = t; if (mipmaps?.length) t.mipmaps = (mipmaps as { width: number; height: number }[]).map(({ width, height }) => ({ data: null, width, height })) as never; (t.image as { data: unknown }).data = null }
+/** Sends a stack of pictures a few at a time, about 8 MB in one turn of the page: all at once they would hold up a frame. Then script lets go of them. */
 export async function send(t: THREE.DataArrayTexture | THREE.CompressedArrayTexture, layers = t.image.depth) {
   if (!card.upload) { t.needsUpdate = true; return }
   const some = card.parts ? Math.max(1, Math.floor(8e6 / (t.image.width * t.image.height * 4))) : layers
   for (let k = 0; k < layers;) { for (const end = Math.min(layers, k + some); k < end; k++) t.addLayerUpdate(k); t.needsUpdate = true; card.upload(t); await turn() }
+  spend(t)
 }
 
 /** Opens when a start has all that it needs of the city: people and vehicles, about 10 MB and the same in every city, are fetched after that. Plain shapes stand in for them meanwhile. */
