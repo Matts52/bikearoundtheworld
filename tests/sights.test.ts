@@ -9,7 +9,7 @@ import { dist, inside, Line } from '../src/geo/polyline.ts'
 import { archOf } from '../src/world/bridge-arch.ts'
 import { masonryOf } from '../src/world/masonry.ts'
 import { Solid } from '../src/world/solid.ts'
-import { filling, FROM_FINE, openOverview } from '../src/world/overview.ts'
+import { filling, openOverview } from '../src/world/overview.ts'
 import { roofOf } from '../src/world/fronts.ts'
 import { elsewhere, lateSights, MODELS, monuments, sights } from '../src/render/monuments.ts'
 import { LANDMARKS } from '../src/render/landmarks.ts'
@@ -43,7 +43,7 @@ for (const [id, open, left, many] of CITIES) test(`${id}: every sight on the lis
   for (const l of marks) {
     let mine = 0; const beside = (p: [number, number]) => l.pts.some((q) => dist(p, q) < 1.5)
     for (let b = 0, from = 0; b < far.count; from += far.corners[b++]) {
-      const ring = Array.from({ length: far.corners[b] }, (_, i): [number, number] => [far.x[from + i] * FROM_FINE, far.y[from + i] * FROM_FINE]), c: [number, number] = [ring.reduce((t, p) => t + p[0], 0) / ring.length, ring.reduce((t, p) => t + p[1], 0) / ring.length]
+      const ring = Array.from({ length: far.corners[b] }, (_, i): [number, number] => [far.x[from + i] * far.grain, far.y[from + i] * far.grain]), c: [number, number] = [ring.reduce((t, p) => t + p[0], 0) / ring.length, ring.reduce((t, p) => t + p[1], 0) / ring.length]
       if (dist(c, l.pts[0]) > 300) continue
       const within = ring.every((p) => inside(p, l.pts)); if (out.has(b) && (within || ring.every((p) => beside(p) || inside(p, l.pts)))) mine++; if (within) assert.ok(out.has(b), `${l.name}: a block is left`)
     }

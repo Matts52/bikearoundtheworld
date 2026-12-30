@@ -2,12 +2,12 @@
 // @ts-expect-error three ships it without types
 import earcut from 'three/src/extras/lib/earcut.js'
 import type { Vec } from '../geo/coords.ts'
-import { filling, FROM_FINE, FROM_TENTH, openOverview, type Overview, type OverviewData } from '../world/overview.ts'
+import { filling, FROM_TENTH, openOverview, type Overview, type OverviewData } from '../world/overview.ts'
 
 /** Heights on a regular net. */
 export interface Net { x: number; y: number; step: number; nx: number; ny: number; z: Float32Array }
 export interface Ask { data: ArrayBuffer; near: Net; wide: Net; sun: [number, number, number]; level: number; /** Outlines of the buildings that have a model of their own (monuments.ts): no block is drawn there. */ own: Vec[][] }
-export interface Chunk { pos: Float32Array; paint: Uint8Array; own: Uint16Array; ids: Uint32Array; box: [number, number, number, number, number]; walls: number }
+export interface Chunk { pos: Float32Array; paint: Uint8Array; own: Uint16Array; ids: Uint32Array; box: [number, number, number, number, number]; /** The tallest house in it, metres over its own foot. */ rise: number; walls: number }
 export interface Ground { pos: Float32Array; ids: Uint32Array }
 /** `shade`: for every cell the height of the shadow over it and how high the roofs stand around it, metres over `low`, as halves. */
 export interface Shade { data: Uint16Array; nx: number; ny: number; x: number; y: number; step: number }
@@ -40,13 +40,13 @@ const BY: Record<string, number[][]> = { brick: hex('8a4a3a 7a4236 9a5a46 a06a50
 const PLACE = { 'sf': hex('d6cfc0 c9beaa dcd6ca b7bdbb c8b49c e0dace aeb4b0 cdbfa6 bfa58c d8d3cb a9a498 d2c3ae'), 'baku': hex('dccfb0 d6c7a4 e0d6bd cfc0a0 d2c8b4 d8cbae c6bfb0'), 'saskatoon': hex('b7a998 8f6350 c8c0b2 a7785f d2ccbf 9b9890 7d5445 bdb5a6') } as Record<string, number[][]>
 
 function build(gone: Set<number>): Chunk[] {
-  const { count, corners, x, y, foot, high, tile, wall, seed, head } = city, groups = new Map<string, number[]>(), first = new Uint32Array(count + 1)
+  const { count, corners, x, y, foot, high, tile, wall, seed, head, grain } = city, groups = new Map<string, number[]>(), first = new Uint32Array(count + 1)
   const lon = head.sources, dress = 'around' in lon ? null : /T13UCT/.test(lon.sentinel?.url ?? '') ? PLACE.saskatoon : 'sentinel' in lon ? PLACE.baku : PLACE.sf
-  for (let b = 0; b < count; b++) { first[b + 1] = first[b] + corners[b]; if (gone.has(b)) continue; const at = first[b], key = tile[b] < 0 && 'outskirts' in lon ? wedge(head.near, x[at] * FROM_FINE, y[at] * FROM_FINE) : `${Math.floor((x[at] * FROM_FINE) / CHUNK)},${Math.floor((y[at] * FROM_FINE) / CHUNK)},${tile[b] < 0 ? 0 : 1}`, g = groups.get(key); if (g) g.push(b); else groups.set(key, [b]) }
+  for (let b = 0; b < count; b++) { first[b + 1] = first[b] + corners[b]; if (gone.has(b)) continue; const at = first[b], key = tile[b] < 0 && 'outskirts' in lon ? wedge(head.near, x[at] * grain, y[at] * grain) : `${Math.floor((x[at] * grain) / CHUNK)},${Math.floor((y[at] * grain) / CHUNK)},${tile[b] < 0 ? 0 : 1}`, g = groups.get(key); if (g) g.push(b); else groups.set(key, [b]) }
   return [...groups.values()].map((list) => {
     let edges = 0; for (const b of list) edges += corners[b]
     const pos = new Float32Array(edges * 5 * 3), paint = new Uint8Array(edges * 5 * 4), own = new Uint16Array(edges * 5 * 4), ids = new Uint32Array(edges * 9)
-    let v = 0, n = 0, west = Infinity, south = Infinity, east = -Infinity, north = -Infinity, tall = -Infinity
+    let v = 0, n = 0, west = Infinity, south = Infinity, east = -Infinity, north = -Infinity, tall = -Infinity, rise = 0
     const put = (px: number, py: number, pz: number, c: number[], kind: number, u: number, z0: number, b: number) => { pos[v * 3] = px; pos[v * 3 + 1] = pz; pos[v * 3 + 2] = -py; paint[v * 4] = c[0]; paint[v * 4 + 1] = c[1]; paint[v * 4 + 2] = c[2]; paint[v * 4 + 3] = kind; own[v * 4] = Math.min(65535, u * 100); own[v * 4 + 1] = Math.min(65535, Math.max(0, (z0 + 1000) * 10)); own[v * 4 + 2] = tile[b] + 1; own[v * 4 + 3] = seed[b] * 256 + (b & 255); return v++ }
     for (const b of list) {
       const from = first[b], m = corners[b], z0 = foot[b] * FROM_TENTH, h = high[b] * FROM_TENTH, z1 = z0 + h, s = seed[b], says = head && wall[b] ? BY[(['', 'brick', 'brownstone', 'stone', 'concrete', 'glass', 'wood', 'plaster', 'metal', 'iron'] as const)[wall[b]]] : null
@@ -55,16 +55,16 @@ function build(gone: Set<number>): Chunk[] {
       const pale = 95 + ((s * 13) & 63), top = [pale, pale * 0.985, pale * 0.96], lid = h > 34 ? 255 : 170
       const flat: number[] = []; let u = 0
       for (let i = 0; i < m; i++) {
-        const j = i + 1 < m ? i + 1 : 0, ax = x[from + i] * FROM_FINE, ay = y[from + i] * FROM_FINE, bx = x[from + j] * FROM_FINE, by = y[from + j] * FROM_FINE, L = Math.hypot(bx - ax, by - ay)
+        const j = i + 1 < m ? i + 1 : 0, ax = x[from + i] * grain, ay = y[from + i] * grain, bx = x[from + j] * grain, by = y[from + j] * grain, L = Math.hypot(bx - ax, by - ay)
         west = Math.min(west, ax); east = Math.max(east, ax); south = Math.min(south, ay); north = Math.max(north, ay); flat.push(ax, ay)
         const bays = Math.max(1, Math.round(L / 2.7)) * 2.7, k = put(ax, ay, z0, c, kind, 0, z0, b); put(bx, by, z0, c, kind, bays, z0, b); put(bx, by, z1, c, kind, bays, z0, b); put(ax, ay, z1, c, kind, 0, z0, b)
         ids[n++] = k; ids[n++] = k + 1; ids[n++] = k + 2; ids[n++] = k; ids[n++] = k + 2; ids[n++] = k + 3; u += L
       }
-      tall = Math.max(tall, z1)
+      tall = Math.max(tall, z1); rise = Math.max(rise, h)
       const k = v; for (let i = 0; i < m; i++) put(flat[i * 2], flat[i * 2 + 1], z1, top, lid, 0, z1, b)
       for (const t of earcut(flat, [], 2)) ids[n++] = k + t
     }
-    return { pos: pos.slice(0, v * 3), paint: paint.slice(0, v * 4), own: own.slice(0, v * 4), ids: ids.slice(0, n), box: [west, south, east, north, tall] as Chunk['box'], walls: edges }
+    return { pos: pos.slice(0, v * 3), paint: paint.slice(0, v * 4), own: own.slice(0, v * 4), ids: ids.slice(0, n), box: [west, south, east, north, tall] as Chunk['box'], rise, walls: edges }
   })
 }
 /** The ground: a fine net under the riding area, a coarse one around it with that part left out. */
@@ -90,7 +90,7 @@ function raster() {
   let from = 0
   const cross: number[] = []
   for (let b = 0; b < city.count; b++) {
-    const m = city.corners[b], top = (city.foot[b] + city.high[b]) * FROM_TENTH, X = (i: number) => (city.x[from + i] * FROM_FINE - w) / step - 0.5, Y = (i: number) => (city.y[from + i] * FROM_FINE - s) / step - 0.5
+    const m = city.corners[b], top = (city.foot[b] + city.high[b]) * FROM_TENTH, X = (i: number) => (city.x[from + i] * city.grain - w) / step - 0.5, Y = (i: number) => (city.y[from + i] * city.grain - s) / step - 0.5
     let lo = Infinity, hi = -Infinity; for (let i = 0; i < m; i++) { lo = Math.min(lo, Y(i)); hi = Math.max(hi, Y(i)) }
     for (let r = Math.max(0, Math.ceil(lo)); r <= Math.min(ny - 1, Math.floor(hi)); r++) {
       cross.length = 0; for (let i = 0; i < m; i++) { const j = i + 1 < m ? i + 1 : 0, a = Y(i), c = Y(j); if (a > r !== c > r) cross.push(X(i) + ((r - a) / (c - a)) * (X(j) - X(i))) }

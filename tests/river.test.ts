@@ -58,7 +58,8 @@ test('someone on foot below a bridge is no concern of a rider on it', { skip }, 
 test('the pilot stays on the trail where the suggested ride passes under the bridge it crosses later', { skip }, () => {
   const c = load(), at = projection(c.info.origin), r = wayThrough(c, c.settings.ride.stops.map((p) => at.toLocal(...p)))!, pilot = new Pilot(c.graph, r.pts), q = pilot.line.place(2), b = newBike(q.p, q.heading, r.z0), t = new Traffic(c.graph, 1, 0, 0, 0, c.ground)
   let was = pilot.s, worst = 0
-  while (pilot.s < 700) { stepBike(b, pilot.input(b, t, 1 / 60), 1 / 60, c.ground, null, true); assert.ok(pilot.s - was < 5, `jumped from ${Math.round(was)} to ${Math.round(pilot.s)} m`); was = pilot.s; worst = Math.max(worst, pilot.line.nearest(b.p).d) }
+  // The clock runs, or a light that is red at the start stays red and the ride never ends.
+  while (pilot.s < 700) { t.time += 1 / 60; assert.ok(t.time < 600, `still at ${Math.round(pilot.s)} m after ten minutes`); stepBike(b, pilot.input(b, t, 1 / 60), 1 / 60, c.ground, null, true); assert.ok(pilot.s - was < 5, `jumped from ${Math.round(was)} to ${Math.round(pilot.s)} m`); was = pilot.s; worst = Math.max(worst, pilot.line.nearest(b.p).d) }
   assert.ok(worst < 1.2, `${worst.toFixed(1)} m off the route`)
 })
 test('what the map has in the parks stands on dry land, clear of every way, with no other city\'s trees', { skip }, () => {

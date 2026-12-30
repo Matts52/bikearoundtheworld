@@ -45,7 +45,7 @@ test('what was saved before there was a second city opens under San Francisco', 
 })
 test('places in Saskatoon can be searched for, ridden to and left, and none is reached from the bridge above it', { skip: saskatoon.skip }, () => {
   const c = saskatoon.load(), g = open(new Store(box()), c), from = g.local(c.settings.ride.stops[0]), open_ = c.streets.places.filter((p) => p.door)
-  assert.ok(open_.length > 700 && open_.length / c.streets.places.length > 0.9, `${open_.length} of ${c.streets.places.length}`); assert.ok(g.places.length > 30 && g.places.length < 80, `${g.places.length}`)
+  assert.ok(open_.length > 700 && open_.length / c.streets.places.length > 0.9, `${open_.length} of ${c.streets.places.length}`); assert.ok(g.places.length > 30 && g.places.length < 130, `${g.places.length}`)
   for (const p of open_) assert.ok(!c.ground.decks.has(g.snap(p.door!)!.edge.id), `${p.name} is reached from a bridge`)
   for (const p of open_.filter((p, i) => p.find || i % 12 === 0)) { assert.ok(wayThrough(c, [from, p.door!]), `to ${p.name}`); assert.ok(wayThrough(c, [p.door!, from]), `from ${p.name}`) }
   assert.equal(g.search.find(c.settings.crossing, from)[0].name, 'Broadway Avenue and Main Street'); assert.equal(g.search.find('bessborough gardens', from)[0].name, 'Bessborough Gardens')

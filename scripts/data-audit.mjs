@@ -6,7 +6,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 import { fromUrl } from 'geotiff'
-import { chosen, AREAS, BAKU, NEW_YORK, PART, PILOT, SASKATOON } from '../pipeline/pilot-area.ts'
+import { chosen, AREAS, BAKU, NEW_YORK, PILOT, SASKATOON } from '../pipeline/pilot-area.ts'
 import { toNewYorkFeet } from '../pipeline/lambert.ts'
 import { projection } from '../src/geo/coords.ts'
 
@@ -77,10 +77,10 @@ async function elevation() {
   return { samples: metres.length, 'source resolution (m)': Math.max(...samples.map((s) => s.resolution)), 'lowest sample (m)': Math.round(Math.min(...metres)), 'highest sample (m)': Math.round(Math.max(...metres)) }
 }
 
-const S = SASKATOON, ROADS_OF_SASKATOON = 'https://gisext.saskatoon.ca/arcgis/rest/services/OD/Transportation/MapServer/0/query'
+const ROADS_OF_SASKATOON = 'https://gisext.saskatoon.ca/arcgis/rest/services/OD/Transportation/MapServer/0/query'
 /** Pieces of the city's road network, by the value of a field. */
 const pieces = (field) => async () => {
-  const { features, error } = await fetchOk(`${ROADS_OF_SASKATOON}?${new URLSearchParams({ where: '1=1', geometry: `${S.west},${S.south},${S.east},${S.north}`, geometryType: 'esriGeometryEnvelope', inSR: '4326', spatialRel: 'esriSpatialRelIntersects', groupByFieldsForStatistics: field, outStatistics: JSON.stringify([{ statisticType: 'count', onStatisticField: 'OBJECTID', outStatisticFieldName: 'n' }]), f: 'json' })}`)
+  const { features, error } = await fetchOk(`${ROADS_OF_SASKATOON}?${new URLSearchParams({ where: '1=1', geometry: `${B.west},${B.south},${B.east},${B.north}`, geometryType: 'esriGeometryEnvelope', inSR: '4326', spatialRel: 'esriSpatialRelIntersects', groupByFieldsForStatistics: field, outStatistics: JSON.stringify([{ statisticType: 'count', onStatisticField: 'OBJECTID', outStatisticFieldName: 'n' }]), f: 'json' })}`)
   if (error || !features) throw new Error(error?.message ?? 'no answer')
   return Object.fromEntries(features.map(({ attributes: a }) => [a[field] ?? 'blank', a.n ?? a.N]))
 }
@@ -98,6 +98,8 @@ const SASKATOON_SOURCES = {
   'OpenStreetMap (Overpass)': osm({ ...OSM, ...MORE }),
   'Lidar bare ground, 2021 (NRCan)': file('hrdem-lidar/SK-SouthSaskatchewanRiverValley_UTM13_part1_2021-1m-dtm.tif'),
   'Lidar surface, 2021 (NRCan)': file('hrdem-lidar/SK-SouthSaskatchewanRiverValley_UTM13_part1_2021-1m-dsm.tif'),
+  'Lidar bare ground, 2022 (NRCan)': file('hrdem-lidar/NRCAN-FHIMP_PICAI_SK_MultipleAreas_UTM13_2022-1m-dtm.tif'),
+  'Lidar surface, 2022 (NRCan)': file('hrdem-lidar/NRCAN-FHIMP_PICAI_SK_MultipleAreas_UTM13_2022-1m-dsm.tif'),
 }
 const SF_SOURCES = {
   'DataSF buildings (ynuv-fyni)': count('ynuv-fyni'),
@@ -363,5 +365,5 @@ for (const P of chosen(AREAS)) for (const [i, one] of P.boxes.entries()) {
   if (failed.length) {
     console.error(`\n${failed.length} source(s) unavailable for ${P.name}; nothing written: ${failed.map(([n]) => n).join(', ')}`)
     process.exitCode = 1
-  } else if (process.argv.includes('--write')) await writeFile(saved(P, i ? PART : ''), JSON.stringify(report, null, 2) + '\n')
+  } else if (process.argv.includes('--write')) await writeFile(saved(P, P.parts[i]), JSON.stringify(report, null, 2) + '\n')
 }

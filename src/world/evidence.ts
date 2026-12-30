@@ -82,7 +82,7 @@ export function evidence(city: City, e: Edge, dir: Dir): Fact[] {
   out.push({ what: 'Lanes', value: e.src.oneway ? `${lanesOf(e, 1).yours}, one-way${against ? ' against you' : ''}${e.divided ? `; ${e.whole} with the other side` : ''}${bus}` : `${e.whole}, two-way${bus}`, ...(lanesOf(e, dir).counted ? { how: 'mapped' as const, ...mapped } : inferred) })
   const known = e.src.parkL !== null && e.src.parkR !== null, some = e.src.parkL !== false || e.src.parkR !== false, drawn = e.section.strips.some((s) => s.kind === 'park')
   // Where none are drawn for want of cars or room beside a bike path, nobody knows whether any stand there.
-  const why = drawn || known || !some ? null : e.src.noCars ? 'private cars may not drive here' : isLink(e.src) ? 'it is a turning lane or a ramp' : e.src.tightL || e.src.tightR ? 'a bike path runs there' : e.median ? 'that side is the middle of a divided street' : null
+  const why = drawn || known || !some ? null : e.src.noCars ? 'private cars may not drive here' : isLink(e.src) ? 'it is a turning lane or a ramp' : e.src.tightL || e.src.tightR ? 'a bike path runs there' : e.src.bareL || e.src.bareR ? 'it is a main road, fast or with nothing built near it' : e.median ? 'that side is the middle of a divided street' : null
   out.push({ what: 'Parked cars', value: !some ? 'No' : drawn ? 'Yes' : why ? `Not known. None drawn, because ${why}` : 'Yes, though our width estimate leaves no room to show them', ...(known ? { how: 'mapped' as const, ...mapped } : why ? { how: 'unknown' as const, source: '', date: '' } : inferred) })
   out.push({ what: 'Lane widths', value: 'Estimated', ...inferred })
   out.push({ what: 'Sidewalks', value: 'Widths, paving, ramps and tree wells are drawn by rule, not surveyed', ...inferred })

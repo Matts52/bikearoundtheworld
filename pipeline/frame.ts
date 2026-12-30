@@ -70,6 +70,8 @@ export interface Records {
   searched?: string[]
   /** Assumed parking stays on the street where a bike path runs, in the drawing only: no car is ever put on the path. Without it the street is narrower and its lanes move, in Baku by a metre, on to 780 m of cycleway. */
   parkBeside?: true
+  /** No cars are assumed to park on a main road that is fast, or beside which nothing is built (build.ts). For a city that has suburbs. */
+  bareRoads?: true
   /** Shops look onto streets and squares for walking too. */
   strolls?: true
   /** Quarters and squares are places to ride to here. */

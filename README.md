@@ -2,7 +2,7 @@
 
 Ride a bike anywhere in a real city that looks like a photograph of itself. San Francisco, Saskatoon, New York and Baku.
 
-**Status:** first playable version, for four cities: San Francisco from the Mission to Ocean Beach, with the Wiggle and Golden Gate Park, and downtown with the Embarcadero up to Fisherman's Wharf; downtown, the river and Broadway in Saskatoon; and in New York the Lower East Side, the East Village, Dumbo and Williamsburg, with the three bridges over the East River; and in Baku the Old City, the seafront and the streets between 28 May station and the Flame Towers. **Baku is not checked on the street**: it is what a map says, its hills are estimates, and at 20 random places 78 of 80 facts could not be verified ([how it was judged](docs/critiques/baku-round-2.md)).
+**Status:** first playable version, for four cities: San Francisco from the Mission to Ocean Beach, with the Wiggle and Golden Gate Park, and downtown with the Embarcadero up to Fisherman's Wharf; downtown, the river, Broadway and the southeast in Saskatoon; and in New York the Lower East Side, the East Village, Dumbo and Williamsburg, with the three bridges over the East River; and in Baku the Old City, the seafront and the streets between 28 May station and the Flame Towers. **Baku is not checked on the street**: it is what a map says, its hills are estimates, and at 20 random places 78 of 80 facts could not be verified ([how it was judged](docs/critiques/baku-round-2.md)).
 
 ## Play
 
@@ -10,7 +10,7 @@ Needs Node 22.18 or later and a current browser.
 
 ```
 npm install
-npm run data:get     # downloads public data, about 1.6 GB, once; -- --city saskatoon for Saskatoon only, 65 MB, or new-york, 85 MB, or baku, 8 MB
+npm run data:get     # downloads public data, about 1.6 GB, once; -- --city saskatoon for Saskatoon only, about 380 MB, or new-york, 85 MB, or baku, 8 MB
 npm run data:build   # builds the cities, a few minutes
 npm run stock        # downloads and prepares the photographs and models, about 1.2 GB once; without it everything is plain shapes
 npm run dev          # then open http://localhost:5173
