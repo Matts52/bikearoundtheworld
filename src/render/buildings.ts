@@ -8,12 +8,13 @@ import type { PackTile } from '../world/pack.ts'
 import { Solids, solidMaterial, wallMaterial, Walls } from './facade.ts'
 import { type Plan, planOf, shape, trimmings } from './facade-plan.ts'
 import { wallsOf } from './bounce.ts'
+import { once } from './firsts.ts'
 import { paintMural } from './mural.ts'
 
 /** `walls` have windows and doors cut into them by the shader, `solid` is all else. */
 export interface Looks { walls: THREE.Material; solid: THREE.Material }
 export const materials = (): Looks => ({ walls: wallMaterial(), solid: solidMaterial() })
-const still = (geo: THREE.BufferGeometry, look: THREE.Material, name: string) => { const m = new THREE.Mesh(geo, look); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = name; return m }
+const still = (geo: THREE.BufferGeometry, look: THREE.Material, name: string) => { const m = new THREE.Mesh(once(geo), look); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = name; return m }
 const signed = (tile: PackTile) => new Set((tile.signs ?? []).map((s) => s.wall))
 
 /** The buildings of one tile, a few at a time: the caller decides how long to go on before drawing the next frame. Walls with a named shop always get a shop front. `skip` are buildings drawn elsewhere, as landmarks. `told` is handed the walls that sunlight comes back from. */

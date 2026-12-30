@@ -4,6 +4,8 @@ Measured 2026-12-29 at commit `a793119`, for [BUG-58](../bugs/bug-58-riding-fast
 
 Nothing in the game was changed. Five probes were added to `scripts/probes` so that every number here can be taken again.
 
+**Since then:** steps A, B, C and D1 and D2 were built in [cycle 12](../cycles/cycle-12-smooth-fast-riding.md), which has the results. Step A did stop most of the compiling in the workers. Turning the smoothing off, asked for in step E, saves 0.5 ms a frame.
+
 ## The short answer
 
 1. **The work at speed that the frame does not see is found.** It is three things of about equal size: workers painting the ground, the browser compiling our code again and again, and the browser collecting memory. Most of the second is caused by the first.

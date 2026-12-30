@@ -4,7 +4,7 @@ import { projection, type Vec } from '../geo/coords.ts'
 import { angleDiff, clamp, dist, Grid, Line } from '../geo/polyline.ts'
 import type { Look, Pose } from '../render/view.ts'
 import { View } from '../render/view.ts'
-import { type Air, firstPick, type Quality, Tuner } from '../render/presets.ts'
+import { type Air, firstPick, type Quality, Struggle, Tuner } from '../render/presets.ts'
 import { type Bike, glance, type Input, newBike, REST, stepBike } from '../sim/bike.ts'
 import { Pilot } from '../sim/pilot.ts'
 import { type Light, light } from '../sim/signals.ts'
@@ -168,7 +168,17 @@ export class Game {
   async show(canvas: HTMLCanvasElement, webgl: boolean, base: string, tell: (part: number, what: string) => Promise<void>) {
     this.view = new View(this.city, canvas, webgl, base); await this.view.open(tell, this.solid.rails); this.rename()
     this.view.eye.sight = (a, b, z) => this.solid.sight(a, b, z); this.controls.attach(canvas)
-    this.tuner = new Tuner(firstPick({ webgpu: this.view.backend === 'WebGPU', cores: navigator.hardwareConcurrency || 4, software: this.view.software }))
+    this.tuner = new Tuner(this.store.data.pick ?? this.guess())
+  }
+  private guess() { return firstPick({ webgpu: this.view.backend === 'WebGPU', cores: navigator.hardwareConcurrency || 4, software: this.view.software, memory: (navigator as { deviceMemory?: number }).deviceMemory, ...this.view.chip }) }
+  /** Automatic was chosen anew: forget what it had come down to, and find out again. */
+  repick() { delete this.store.data.pick; this.tuner = new Tuner(this.guess()); this.struggle = new Struggle() }
+  private struggle = new Struggle()
+  /** Riding on a machine that cannot keep up: straight to the lightest picture. One change stops the picture for about a second on a slow machine, and a change to the level between stopped it for fifteen. */
+  private ease(gap: number) {
+    if (this.starting || this.state !== 'riding' || this.settings.quality !== 'auto' || this.picked === 'low' || !this.struggle.add(gap, this.frames.at(-1) ?? 0)) return
+    this.tuner = new Tuner('low'); this.store.data.pick = 'low'; this.store.write()
+    this.say('A simpler picture from here on, to keep the ride smooth. Settings has the others.', 'info', 'ease', 0)
   }
   private tuner = new Tuner('high')
   /** How much is drawn: the player's choice, or the game's pick for this machine. */
@@ -298,6 +308,7 @@ export class Game {
     const began = performance.now(), dt = Math.min(0.1, (now - this.last) / 1000 || STEP)
     // The pick is only made easier behind the title screen, where a change of picture surprises nobody.
     if (this.state === 'title' && this.settings.quality === 'auto') this.tuner.add((now - this.last) / Math.max(1, this.every / (1000 / 60)))
+    this.ease((now - this.last) / Math.max(1, this.every / (1000 / 60)))
     this.last = now
     this.controls.poll(); this.controls.turnView(dt, this.state === 'riding' && this.bike.v > 1, this.settings.calm)
     const live = !this.starting && (this.state === 'riding' || this.state === 'title')

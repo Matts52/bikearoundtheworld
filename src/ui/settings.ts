@@ -28,7 +28,7 @@ export function settings(d: Desk): Page {
   // On a clear day without steam there is nothing to have more of.
   const matters = () => { much.hidden = (v.weatherIn[city.id] ?? own.sort) === 'clear' && !(own.steam && v.steam) }; matters()
   const el = h('div', {},
-    group('Picture', choice('quality', 'Quality', [['auto', 'Automatic'], ...QUALITIES.map((q): [Settings['quality'], string] => [q, NAMED[q] ?? q])], v.quality, set('quality')), told,
+    group('Picture', choice('quality', 'Quality', [['auto', 'Automatic'], ...QUALITIES.map((q): [Settings['quality'], string] => [q, NAMED[q] ?? q])], v.quality, (x) => { if (x === 'auto') { if (game) game.repick(); else delete store.data.pick } set('quality')(x) }, 'Automatic starts from what the browser tells of this computer, and goes to Low when a ride cannot keep up.'), told,
       choice('rate', 'Frame rate', [['screen', 'Full'], ['60', '60'], ['half', 'Half']], v.rate, set('rate'), 'Fewer frames a second spare the battery and the fan. Full is as many as your screen shows.'),
       slider('hour', 'Time of day', [0, 23.75, 0.25], v.hour, (x) => clock(x, twelve), live('hour'), keep), full),
     group('Weather', choice<Weather | 'own'>('weather', 'Sky', [['own', `${city.name}’s own`], ...WEATHERS.map((w): [Weather, string] => [w, SKIES[w]])], v.weatherIn[city.id] ?? 'own', (x) => { if (x === 'own') delete v.weatherIn[city.id]; else v.weatherIn[city.id] = x; store.write(); matters(); d.changed() }, `Its own: ${own.said}. Chosen for each city by itself.`), much,

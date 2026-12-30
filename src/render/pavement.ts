@@ -8,6 +8,7 @@ import type { Edge } from '../world/graph.ts'
 import type { PackTile } from '../world/pack.ts'
 import { air, noise } from './air.ts'
 import { photo } from './ground.ts'
+import { once } from './firsts.ts'
 import { SURFACES } from './pen.ts'
 import { type GroundName, groundLayer, leaning } from './stock.ts'
 import { type Pavement, pavementOf, SLAB } from '../world/pavement.ts'
@@ -231,8 +232,7 @@ export class Slabs {
     if (!out.n) return null
     const g = new THREE.BufferGeometry()
     for (const [name, list, n] of [['position', out.pos, 3], ['normal', out.nor, 3], ['uv', out.uv, 2], ['uvA', out.a, 2], ['uvB', out.b, 2], ['look', out.look, 4]] as const) g.setAttribute(name, new THREE.BufferAttribute(list.slice(0, out.n * n), n))
-    g.computeBoundingSphere()
-    const mesh = new THREE.Mesh(g, this.material); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false
+    const mesh = new THREE.Mesh(once(g), this.material); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false
     return mesh
   }
 }

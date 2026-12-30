@@ -1,6 +1,6 @@
 # BUG-46: At high, New York holds 1.5 GB on the graphics card
 
-Status: open; on 2026-12-29 what script still holds was listed, and step 4 below turned out small: see [Found, 2026-12-29](#found-2026-12-29). Found by measurement in [cycle 9](../cycles/cycle-9-photoreal.md), 2026-12-28. Severity: high for a laptop with 8 GB. Owner: `performance-engineer` agent. Takes over [BUG-21](bug-21-graphics-memory.md).
+Status: open; **script's second copy is mostly gone since [cycle 12](../cycles/cycle-12-smooth-fast-riding.md)**: number arrays in New York 1,177 to 508 MB. The card is still over budget and fills sooner, as what is out of sight is now sent ahead: 1,407 MB at the start of a ride, and about 100 MB more than before after a fast crossing. Next: smaller numbers in shapes and [FRQ-55](../frq/frq-55-pictures-packed-on-the-card.md). Before: on 2026-12-29 what script still holds was listed, and step 4 below turned out small: see [Found, 2026-12-29](#found-2026-12-29). Found by measurement in [cycle 9](../cycles/cycle-9-photoreal.md), 2026-12-28. Severity: high for a laptop with 8 GB. Owner: `performance-engineer` agent. Takes over [BUG-21](bug-21-graphics-memory.md).
 
 ## What happens
 

@@ -162,7 +162,7 @@ export class Movers {
   private blots: Herd | null = null
   private turn = -1
   private max: number
-  private people: Cyclists
+  readonly people: Cyclists
   private distant: { shirt: Batch; rest: Batch }
   private leaving: { shirt: Leaving; rest: Leaving }
   private of: Traffic | null = null

@@ -1,6 +1,6 @@
 # BUG-59: The machine works hard near landmarks
 
-Status: open, **partly reproduced**; on 2026-12-29 riding up to two landmarks was measured and is no heavier than a street, and the standing cost was traced to the number of objects: see [Found, 2026-12-29](#found-2026-12-29). Before: 2026-12-28. Reported by Matt, in play: "it also works extremely hard when near landmarks". Measured the same day, commit `27c1978`. Severity: high as the player's own complaint; the cause he met is not yet pinned down. Owner: `performance-engineer` agent to find it, then the `rendering-engineer` agent. Part of [FRQ-24](../frq/frq-24-world-class-speed.md).
+Status: open, [cycle 12](../cycles/cycle-12-smooth-fast-riding.md) did not change the standing cost, and found that neither smoothing between frames (0.5 ms) nor keeping shadows (0.3 ms) is the way: fewer objects is. Before: open, **partly reproduced**; on 2026-12-29 riding up to two landmarks was measured and is no heavier than a street, and the standing cost was traced to the number of objects: see [Found, 2026-12-29](#found-2026-12-29). Before: 2026-12-28. Reported by Matt, in play: "it also works extremely hard when near landmarks". Measured the same day, commit `27c1978`. Severity: high as the player's own complaint; the cause he met is not yet pinned down. Owner: `performance-engineer` agent to find it, then the `rendering-engineer` agent. Part of [FRQ-24](../frq/frq-24-world-class-speed.md).
 
 ## What happens
 

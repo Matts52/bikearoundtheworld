@@ -111,9 +111,13 @@ export const AIRS = Object.keys(SKIES) as Air[]
 /** How much a thing keeps of its own colour through the air at a distance, 0 to 1. The same sum as `veil` in air.ts. */
 export const seen = (s: Sky, metres: number) => Math.exp((-3 * Math.max(0, metres - s.clear)) / (s.hidden - s.clear))
 
+/** Graphics built into the processor, by what WebGPU says of them: Intel's own but its separate cards, and AMD's older kind. ASSUMED from the names; anything else is found out by riding (`Struggle`). */
+const builtIn = (vendor = '', architecture = '') => (vendor === 'intel' && !/hpg|12hp/.test(architecture)) || (vendor === 'amd' && /^gcn/.test(architecture))
+/** `memory`: GB, where the browser says it, 8 at most. */
 /** A first pick for a machine nobody has asked about, from the little a browser tells. */
-export function firstPick(about: { webgpu: boolean; cores: number; software: boolean }): Quality {
-  if (about.software || about.cores <= 2) return 'low'
+export function firstPick(about: { webgpu: boolean; cores: number; software: boolean; memory?: number; vendor?: string; architecture?: string }): Quality {
+  if (about.software || about.cores <= 2 || (about.memory ?? 8) <= 4) return 'low'
+  if (builtIn(about.vendor, about.architecture)) return 'medium'
   return about.webgpu && about.cores >= 8 ? 'high' : 'medium'
 }
 /** Watches frame times and steps down when a machine cannot keep up. It never steps up, so it cannot swing to and fro. */
@@ -131,6 +135,20 @@ export class Tuner {
     if (middle <= 21 || this.level === 'low') return false
     this.level = this.level === 'film' ? 'high' : this.level === 'high' ? 'medium' : 'low'
     return true
+  }
+}
+/** Whether a machine cannot keep up while riding: about 12 seconds without a rest at under 28 frames a second, or at under 36 where script is what takes the time.
+ * A browser that saves the battery holds a fast machine at 30, and that is not a struggle. `Pace` has drawn as small as it may by then. */
+export class Struggle {
+  private gaps: number[] = []; private work: number[] = []; private slow = 0
+  /** Takes the time since the last frame and the script's part of it, milliseconds. */
+  add(gap: number, script: number): boolean {
+    if (gap > 250) return false
+    this.gaps.push(gap); this.work.push(script); if (this.gaps.length < 90) return false
+    const middle = (l: number[]) => l.sort((a, b) => a - b)[l.length >> 1], g = middle(this.gaps), s = middle(this.work); this.gaps = []; this.work = []
+    this.slow = g > 35 || (g > 28 && s > 18) ? this.slow + 1 : 0
+    if (this.slow < 4) return false
+    this.slow = 0; return true
   }
 }
 /** Shares of the width and height a picture is drawn at. */

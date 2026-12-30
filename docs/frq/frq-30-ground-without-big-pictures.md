@@ -2,6 +2,8 @@
 
 Status: built in [cycle 9](../cycles/cycle-9-photoreal.md): one material on small squares. Before: requested, 2026-12-27, as part of [FRQ-24](frq-24-world-class-speed.md). Requirement: CITY-1. Evidence: [research 9, findings 3 and 6](../research/09-performance-investigation.md#3-the-frames-that-stall). Owner: `rendering-engineer` agent. **Waits for [RQ-3](../research/10-performance-open-questions.md#rq-3-what-should-the-ground-be-made-of), which chooses the way.**
 
+**2026-12-29, [cycle 12](../cycles/cycle-12-smooth-fast-riding.md):** the painter is a third cheaper and its pictures are the same, but it still takes about 15% of a core at 11.4 m/s and 168 of 620 objects a frame. Rings that follow the rider (way C of RQ-3) are recommended as the next step, in a cycle of their own.
+
 ## Request
 
 Roads, lane lines and crossings that are sharp at any distance, cost little memory, and never hold up a frame.

@@ -4,7 +4,7 @@
 import * as THREE from 'three/webgpu'
 import { attribute, cameraViewMatrix, cross, dFdx, dFdy, dot, float, Fn, fract, int, ivec2, mix, positionWorld, screenCoordinate, smoothstep, texture, textureLoad, uniform, varyingProperty, vec2, vec3, vec4, vertexIndex } from 'three/tsl'
 import { dry } from './snow.ts'
-import { card, castMayCome, send, sheets, stockUrl } from './stock.ts'
+import { card, castMayCome, send, sheets, spend, stockUrl } from './stock.ts'
 
 type N = any // a node of three's shading language; its types say less than they cost
 export type MoveName = 'walk' | 'stroll' | 'stand' | 'wait' | 'phone'
@@ -250,7 +250,7 @@ export async function openOwn(crew: Crew, figure: number): Promise<{ colour: THR
   try {
     const { colour: c, slope: s, size } = await sheets.own(`people/rider-${figure}.avif`, `people/rider-${figure}-slope.avif`, `people/holes-${figure >> 2}.avif`, figure & 3)
     const make = (d: Uint8Array<ArrayBuffer>) => { const t = new THREE.DataTexture(d, size, size); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t }, colour = make(c), slope = make(s); colour.colorSpace = THREE.SRGBColorSpace
-    for (const t of [colour, slope]) { card.upload?.(t); await breath() }
+    for (const t of [colour, slope]) { if (card.upload) { card.upload(t); spend(t) } await breath() }
     return { colour, slope }
   } finally { crew.seated() }
 }

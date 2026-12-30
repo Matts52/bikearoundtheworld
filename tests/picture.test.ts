@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { DEFAULTS, Store } from '../src/app/save.ts'
 import { Grid, inside } from '../src/geo/polyline.ts'
 import type { Vec } from '../src/geo/coords.ts'
-import { AIRS, firstPick, LEVELS, Pace, QUALITIES, seen, SKIES, skyAt, sunAt, Tuner } from '../src/render/presets.ts'
+import { AIRS, firstPick, LEVELS, Pace, QUALITIES, seen, SKIES, skyAt, Struggle, sunAt, Tuner } from '../src/render/presets.ts'
 import type { Placed } from '../src/world/furniture.ts'
 import { muralWall } from '../src/world/fronts.ts'
 import type { Edge } from '../src/world/graph.ts'
@@ -40,6 +40,17 @@ test('the first pick is modest where little is known, and only ever steps down',
   const fast = new Tuner('high'); for (let i = 0; i < 1000; i++) fast.add(16.7); assert.equal(fast.level, 'high')
   const slow = new Tuner('high'); let changes = 0; for (let i = 0; i < 1000; i++) if (slow.add(40)) changes++; assert.equal(slow.level, 'low'); assert.equal(changes, 2)
   const paused = new Tuner('high'); for (let i = 0; i < 1000; i++) paused.add(5000); assert.equal(paused.level, 'high')
+})
+test('graphics built into a processor, and little memory, start with less', () => {
+  const pick = (more: object) => firstPick({ webgpu: true, cores: 8, software: false, ...more })
+  assert.deepEqual([pick({ vendor: 'intel', architecture: 'gen-9' }), pick({ vendor: 'intel', architecture: 'gen-12lp' }), pick({ vendor: 'amd', architecture: 'gcn-5' }), pick({ vendor: 'intel', architecture: 'gen-9', memory: 4 })], ['medium', 'medium', 'medium', 'low'])
+  assert.deepEqual([pick({ vendor: 'nvidia', architecture: 'turing', memory: 8 }), pick({ vendor: 'intel', architecture: 'gen-12hp' }), pick({ vendor: 'apple', architecture: 'metal-3' }), pick({})], ['high', 'high', 'high', 'high'])
+})
+test('a ride that cannot keep up is noticed after some seconds, and a short stall, a held rate or a hidden tab is not', () => {
+  const after = (n: number, gap: (i: number) => number, script: number) => { const s = new Struggle(); let t = 0; for (let i = 0; i < n; i++) { t += gap(i); if (s.add(gap(i), script)) return t / 1000 } return null }
+  const slow = after(3000, () => 50, 45)!, card = after(3000, () => 50, 6)!, script = after(3000, () => 33.3, 27)!; for (const t of [slow, card, script]) assert.ok(t > 8 && t < 25, `${t}`)
+  assert.equal(after(3000, () => 33.3, 8), null, 'a battery saver holds 30 a second'); assert.equal(after(3000, () => 16.7, 10), null); assert.equal(after(3000, () => 5000, 5), null)
+  assert.equal(after(3000, (i) => (i % 900 < 250 ? 60 : 16.7), 10), null, 'four seconds of loading now and then')
 })
 test('the picture is drawn smaller to hold the frame rate, larger again when there is time, and does not swing', () => {
   const p = new Pace(), run = (n: number, gap: (share: number) => number, script = 5) => { let changes = 0; for (let i = 0; i < n; i++) if (p.add(gap(p.share), script)) changes++; return changes }
